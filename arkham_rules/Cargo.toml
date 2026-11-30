@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Arkham Horror LCG FP rules kernel — Data foundation (World_FP ≜ Data)."
 license = "MIT"
+rust-version = "1.83"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

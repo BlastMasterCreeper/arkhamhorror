@@ -93,4 +93,4 @@ API：`query_resource_cost` / `fold_effective_resource_cost`；`evaluate_path` �
 
 - 完整 ST.5 接线 / 检定栈（费用站多源见 [41](41-fold-cost.md)）  
 - Initiation 七步、AOO、常时 COLLECT 调度实现  
-- gdext 完整宿主迁移
+- gdext 完整宿主迁移（薄竖切见 [40](40-gdext-rules-bridge.md)）
