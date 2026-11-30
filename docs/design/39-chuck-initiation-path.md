@@ -39,12 +39,12 @@ Constant（Chuck ready in play）打开路径目录
 | 路径 | 进目录的场合 | 随拍 refresh |
 |---|---|---|
 | **Fast**（②） | Fast / 玩家时间段类打出窗（Taboo：仅你的回合） | **该窗**内 COLLECT / InitiationPool 节拍 |
-| **Cheap**（③） | **允许普通（可耗行动）打出**的场合——**不**限于玩家时间段 | 那些打出场合的相关拍 |
-| default（①） | 同普通打出 | 同上 |
+| **Cheap**（③） | **任意**允许打出该牌的 `PLAY_CARD` 发起场合（含但不限于耗行动打出；**不**限玩家时间段） | 那些打出入口的相关拍 |
+| default（①） | 同：凡允许该牌 `PLAY_CARD` 的场合 | 同上 |
 
-先前若把「Chuck 路径都随玩家时间段 InitiationPool 刷」一概而论，只对 Fast 成立；**减费路线可以不只在玩家时间段**。
+先前若把「Chuck 路径都随玩家时间段 InitiationPool 刷」一概而论，只对 Fast 成立；若把 cheap 说成「仅普通/耗行动打出」，也过窄——**减费挂任意允许的打出**。
 
-本竖切 API 仍是惰性 `offer`/`evaluate`（`chuck_ready_id` 由调用方传）；完整引擎接线时按上表分流，勿把 cheap 滤进「仅玩家窗」。
+本竖切 API 仍是惰性 `offer`/`evaluate`（`chuck_ready_id` 由调用方传）；完整引擎接线时按上表分流，勿把 cheap 滤进「仅玩家窗」或「仅行动打出」。
 
 ---
 
@@ -141,7 +141,7 @@ Chuck ready → `[default, chuck_fast, chuck_cheap]`。
 
 - +2 技能选项（多半不改发起费用可行性）
 - 通用 lasting FoldCost / 多源叠费
-- 完整 Initiation 七步、AOO、效果体；按场合分流的每拍 COLLECT 接线（Fast→玩家/Fast 窗；Cheap→普通打出场合）
+- 完整 Initiation 七步、AOO、效果体；按场合分流的每拍 COLLECT 接线（Fast→玩家/Fast 窗；Cheap→任意允许的 `PLAY_CARD`）
 - Trait 自动过滤；PI 选路径 Gate；gdext
 
 ---

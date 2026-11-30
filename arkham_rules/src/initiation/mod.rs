@@ -142,9 +142,10 @@ pub fn chuck_fast_path(chuck_id: impl Into<String>, event_id: impl Into<String>)
 
 /// Chuck 09072 Constant — −2 resource additional-cost initiation path.
 ///
-/// Still PlayAction (choose one — not Fast). Resource feasibility uses `resource_cost_delta = -2`.
-/// Window: **not** Player-Window-only — eligible wherever ordinary (action) play is allowed;
-/// full-engine COLLECT must refresh it on those beats, not only InitiationPool player windows.
+/// Still PlayAction form by default (choose one — not Fast); resource feasibility uses
+/// `resource_cost_delta = -2`. Window: `None` — eligible on **any** allowed `PLAY_CARD`
+/// initiation for that card (including but not limited to spend-Play-action play);
+/// not Fast/player-window-only. Full-engine COLLECT refreshes it on those beats.
 pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
     let chuck = chuck_id.into();
     let subject_id = event_id.into();
@@ -156,7 +157,7 @@ pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>
         additional_costs: vec![AdditionalCost::Exhaust {
             card_id: chuck.clone(),
         }],
-        // Ordinary play occasions — do not bind to Fast / player-window-only.
+        // Any allowed PLAY_CARD occasion — not Fast-only / not action-play-only.
         window: WindowConstraint::None,
         resource_cost_delta: -2,
         opened_by: Some(chuck),
@@ -371,7 +372,7 @@ mod tests {
         assert_eq!(path.window, WindowConstraint::None);
 
         // Printed 3 with −2 → need 1; have 2 → ok. Without fold would need 3 and fail.
-        // `during_turn: false` — cheap is not Player-Window / Fast-only.
+        // `during_turn: false` — cheap is any allowed PLAY_CARD, not Fast/player-window-only.
         let eval = evaluate_path(&snap.data, &path, &ctx(3, false)).unwrap();
         assert_eq!(eval.play_action_cost, 1);
         assert_eq!(eval.effective_resource_cost, 1);

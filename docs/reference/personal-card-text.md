@@ -231,7 +231,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | Constant · ready in play | 持续打开路径目录，**不是** `[reaction] When you play` | 寿命随 Chuck 在场且未横置 |
 | additional cost: exhaust Chuck | `AdditionalCost::Exhaust` 挂在 **路径** 上 | 发起有效性阶段评估/支付 |
 | choose Fast | `chuck_fast_path` · `FastWindow` + `DuringControllerTurn` | `play_action_cost = 0`；进 **玩家时间段 / Fast 窗** 目录并随该窗拍 refresh |
-| choose −2 resources | `chuck_cheap_path` · `resource_cost_delta = -2` | `effective = max(0, printed+delta)`；进 **普通打出** 场合目录（**不**限玩家时间段）并随相关拍 refresh |
+| choose −2 resources | `chuck_cheap_path` · `resource_cost_delta = -2` | `effective = max(0, printed+delta)`；挂 **任意**允许的 `PLAY_CARD`（含但不限于行动打出；**不**限玩家时间段）并随相关拍 refresh |
 | kinds still PLAY_CARD | 种类仍是打出 | 06 §4.2 |
 | **禁止** Would | `is_would_rewrite ≡ false` | prefs 2026-11-28 |
 
