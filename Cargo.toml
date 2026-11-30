@@ -1,0 +1,3 @@
+[workspace]
+resolver = "2"
+members = ["arkham_rules", "arkham_gdext"]
