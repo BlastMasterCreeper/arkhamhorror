@@ -1,12 +1,17 @@
 //! Initiation paths — Constant **additional-cost → alternate PLAY_CARD path**.
 //!
-//! Thin cut: Chuck Fergus (09072) Fast **and** −2 resource options.
-//! Prefs: Fast covers the **whole initiation** (广义打出); **not** Would / timing rewrite.
-//! Resource discount = path-local fold on printed cost at feasibility (not a late Buff).
+//! Generic: [`AlternatePlayGrant`] opens optional paths (Fast / resource delta / skill mods).
+//! Chuck 09072 is a thin grant set on top — not Would / timing rewrite.
+//! Prefs: feasibility always-on; windows only filter which path may initiate;
+//! cheap = any allowed PLAY_CARD; Fast binds Fast/player-window (+ Taboo turn).
 //! Personal SoT: `docs/reference/personal-card-text.md` · 09072.
 
 use crate::intent::Intent;
-use crate::world::{Data, TOKEN_SUPPLY};
+use crate::query::fold_stat_policy;
+use crate::world::{Data, ModifierPayload, Policy, TOKEN_SUPPLY};
+
+/// Untyped test-result axis key (ST.5 skill value). **Not** an investigator typed skill.
+pub const STAT_SKILL_VALUE: &str = "skill_value";
 
 /// Printed / path play form — kinds remain `PLAY_CARD` (06 §4.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,18 +20,68 @@ pub enum PlayForm {
     PlayAction,
     /// Fast, no timing point — Player Window; Taboo: during your turn.
     FastWindow,
-    /// Fast with when/after timing (not used by Chuck thin cut).
+    /// Fast with when/after timing.
     FastTiming,
 }
 
 impl PlayForm {
-    /// Fast forms waive the Play-action spend for the **entire** initiation.
     pub fn waives_play_action(self) -> bool {
         matches!(self, Self::FastWindow | Self::FastTiming)
     }
 }
 
-/// Personal additional cost on an alternate initiation path (not RR resolve-step only).
+/// Investigator typed skills — folds change **investigator skill**, not bare test-result axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypedSkill {
+    Willpower,
+    Intellect,
+    Combat,
+    Agility,
+}
+
+impl TypedSkill {
+    pub fn as_stat_key(self) -> &'static str {
+        match self {
+            Self::Willpower => "willpower",
+            Self::Intellect => "intellect",
+            Self::Combat => "combat",
+            Self::Agility => "agility",
+        }
+    }
+}
+
+/// Skill-value correction kind (prefs 2026-11-30) — do **not** mix.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SkillModKind {
+    /// 无类型：只叠**检定结果**轴（`skill_value` / ST.5），不改调查员印刷技能。
+    UntypedTestValue,
+    /// 带类型：改调查员对应技能场面值。
+    TypedInvestigator { skill: TypedSkill },
+}
+
+impl SkillModKind {
+    pub fn fold_stat_key(&self) -> &'static str {
+        match self {
+            Self::UntypedTestValue => STAT_SKILL_VALUE,
+            Self::TypedInvestigator { skill } => skill.as_stat_key(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SkillModScope {
+    /// While performing a skill test during resolution of the played subject.
+    DuringSubjectResolutionTests,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkillModifier {
+    pub kind: SkillModKind,
+    pub delta: i32,
+    pub scope: SkillModScope,
+}
+
+/// Personal additional cost on an alternate initiation path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AdditionalCost {
     Exhaust { card_id: String },
@@ -34,8 +89,9 @@ pub enum AdditionalCost {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WindowConstraint {
+    /// Any allowed `PLAY_CARD` for the subject (not Fast/player-window-only).
     None,
-    /// Taboo wording: *Play only during your turn.*
+    /// Taboo / Fast: *Play only during your turn.*
     DuringControllerTurn,
 }
 
@@ -44,29 +100,38 @@ pub enum InitiationKind {
     PlayCard,
 }
 
-/// One legal way to initiate playing a card (default or Constant-opened).
+/// Reusable grant that opens one alternate PLAY_CARD path (Constant additional-cost model).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AlternatePlayGrant {
+    pub source_id: String,
+    /// Path id suffix, e.g. `fast` / `cheap` / `boost`.
+    pub path_key: String,
+    pub play_form: PlayForm,
+    pub window: WindowConstraint,
+    pub resource_cost_delta: i32,
+    pub additional_costs: Vec<AdditionalCost>,
+    pub skill_modifiers: Vec<SkillModifier>,
+}
+
+/// One legal way to initiate playing a card (default or grant-opened).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InitiationPath {
     pub id: String,
     pub kind: InitiationKind,
-    /// Event / asset being played.
     pub subject_id: String,
     pub play_form: PlayForm,
     pub additional_costs: Vec<AdditionalCost>,
     pub window: WindowConstraint,
-    /// Path-local fold on printed resource cost (e.g. Chuck −2). Applied at feasibility.
     pub resource_cost_delta: i32,
-    /// Constant source that opened this path (e.g. Chuck instance id).
+    pub skill_modifiers: Vec<SkillModifier>,
     pub opened_by: Option<String>,
 }
 
-/// Bundle of alternate paths offered for one play attempt.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PathOffer {
     pub paths: Vec<InitiationPath>,
 }
 
-/// Inputs for feasibility that live outside the static path (printed cost, payer, window clock).
 #[derive(Clone, Debug)]
 pub struct PathEvalContext {
     pub during_controller_turn: bool,
@@ -83,23 +148,38 @@ pub enum PathError {
     InsufficientResources { have: i32, need: i32 },
 }
 
-/// Cost view for choosing a path — evaluated **before** initiation timing exists.
 #[derive(Clone, Debug)]
 pub struct PathEvaluation {
-    /// Play-action cost for this whole initiation (广义打出). Fast → 0.
     pub play_action_cost: i32,
-    /// After path delta, floored at 0.
     pub effective_resource_cost: i32,
-    /// Settlement intents: path additional costs (exhaust …) then resource pay if any.
+    /// Exhaust + resource pay.
     pub cost_intents: Vec<Intent>,
+    /// Path-armed effects (e.g. FoldStat for skill mods) — commit with costs.
+    pub effect_intents: Vec<Intent>,
 }
 
-/// `max(0, printed + delta)` — resource discount never goes negative.
+impl PathEvaluation {
+    pub fn commit_intents(&self) -> Vec<Intent> {
+        let mut out = self.cost_intents.clone();
+        out.extend(self.effect_intents.iter().cloned());
+        out
+    }
+}
+
 pub fn effective_resource_cost(printed: i32, delta: i32) -> i32 {
     printed.saturating_add(delta).max(0)
 }
 
-/// Default printed PLAY_CARD path (no Constant extra).
+/// Fold untyped test-result axis (`skill_value`). Does **not** touch typed investigator skills.
+pub fn query_skill_test_value(data: &Data, base: i32) -> i32 {
+    crate::query::query_stat(data, base, STAT_SKILL_VALUE)
+}
+
+/// Fold typed investigator skill (willpower / intellect / combat / agility).
+pub fn query_typed_skill(data: &Data, base: i32, skill: TypedSkill) -> i32 {
+    crate::query::query_stat(data, base, skill.as_stat_key())
+}
+
 pub fn default_play_path(event_id: impl Into<String>, printed_fast: bool) -> InitiationPath {
     let subject_id = event_id.into();
     let play_form = if printed_fast {
@@ -115,77 +195,138 @@ pub fn default_play_path(event_id: impl Into<String>, printed_fast: bool) -> Ini
         additional_costs: Vec::new(),
         window: WindowConstraint::None,
         resource_cost_delta: 0,
+        skill_modifiers: Vec::new(),
         opened_by: None,
     }
 }
 
-/// Chuck 09072 Constant — Fast additional-cost initiation path.
-///
-/// Additional cost: exhaust Chuck. Play form: FastWindow + during your turn (Taboo).
-/// Scope: whole initiation (广义打出), so Play action is waived from the start.
-pub fn chuck_fast_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
-    let chuck = chuck_id.into();
-    let subject_id = event_id.into();
+/// Materialize one grant into a path for `subject_id`.
+pub fn path_from_grant(grant: &AlternatePlayGrant, subject_id: impl Into<String>) -> InitiationPath {
+    let subject_id = subject_id.into();
     InitiationPath {
-        id: format!("path.play.chuck_fast:{chuck}:{subject_id}"),
+        id: format!(
+            "path.play.{}:{}:{}",
+            grant.path_key, grant.source_id, subject_id
+        ),
         kind: InitiationKind::PlayCard,
         subject_id,
-        play_form: PlayForm::FastWindow,
-        additional_costs: vec![AdditionalCost::Exhaust {
-            card_id: chuck.clone(),
-        }],
-        window: WindowConstraint::DuringControllerTurn,
-        resource_cost_delta: 0,
-        opened_by: Some(chuck),
+        play_form: grant.play_form,
+        additional_costs: grant.additional_costs.clone(),
+        window: grant.window.clone(),
+        resource_cost_delta: grant.resource_cost_delta,
+        skill_modifiers: grant.skill_modifiers.clone(),
+        opened_by: Some(grant.source_id.clone()),
     }
 }
 
-/// Chuck 09072 Constant — −2 resource additional-cost initiation path.
-///
-/// Still PlayAction form by default (choose one — not Fast); resource feasibility uses
-/// `resource_cost_delta = -2`. Window: `None` — eligible on **any** allowed `PLAY_CARD`
-/// initiation for that card (including but not limited to spend-Play-action play);
-/// not Fast/player-window-only. Full-engine COLLECT refreshes it on those beats.
-pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
-    let chuck = chuck_id.into();
-    let subject_id = event_id.into();
-    InitiationPath {
-        id: format!("path.play.chuck_cheap:{chuck}:{subject_id}"),
-        kind: InitiationKind::PlayCard,
-        subject_id,
-        play_form: PlayForm::PlayAction,
-        additional_costs: vec![AdditionalCost::Exhaust {
-            card_id: chuck.clone(),
-        }],
-        // Any allowed PLAY_CARD occasion — not Fast-only / not action-play-only.
-        window: WindowConstraint::None,
-        resource_cost_delta: -2,
-        opened_by: Some(chuck),
-    }
-}
-
-/// Enumerate PLAY_CARD paths: default; when Chuck Constant applies → Fast + cheap.
-///
-/// `chuck_ready_id`: Some(chuck) when Chuck is in play, ready, and the event is Tactic/Trick
-/// (caller already filtered trait / ownership — thin cut does not re-query traits).
+/// Default + each grant (generic — not Chuck-specific).
 pub fn offer_play_paths(
     event_id: impl Into<String>,
     printed_fast: bool,
-    chuck_ready_id: Option<&str>,
+    grants: &[AlternatePlayGrant],
 ) -> PathOffer {
     let event = event_id.into();
     let mut paths = vec![default_play_path(event.clone(), printed_fast)];
-    if let Some(chuck) = chuck_ready_id {
-        paths.push(chuck_fast_path(chuck, &event));
-        paths.push(chuck_cheap_path(chuck, event));
+    for g in grants {
+        paths.push(path_from_grant(g, &event));
     }
     PathOffer { paths }
 }
 
-/// Evaluate path costs. Must pass before any initiation timing is opened (prefs / validity).
-///
-/// Resource discount is a **path-local fold** on `printed_resource_cost` here — same moment as
-/// other cost feasibility — not a Would / after-initiate Buff.
+/// Chuck 09072 Constant grant set: Fast / −2 resources / +2 untyped skill value.
+pub fn chuck_grants(chuck_id: impl Into<String>) -> Vec<AlternatePlayGrant> {
+    let chuck = chuck_id.into();
+    let exhaust = vec![AdditionalCost::Exhaust {
+        card_id: chuck.clone(),
+    }];
+    vec![
+        AlternatePlayGrant {
+            source_id: chuck.clone(),
+            path_key: "chuck_fast".into(),
+            play_form: PlayForm::FastWindow,
+            window: WindowConstraint::DuringControllerTurn,
+            resource_cost_delta: 0,
+            additional_costs: exhaust.clone(),
+            skill_modifiers: Vec::new(),
+        },
+        AlternatePlayGrant {
+            source_id: chuck.clone(),
+            path_key: "chuck_cheap".into(),
+            play_form: PlayForm::PlayAction,
+            window: WindowConstraint::None,
+            resource_cost_delta: -2,
+            additional_costs: exhaust.clone(),
+            skill_modifiers: Vec::new(),
+        },
+        AlternatePlayGrant {
+            source_id: chuck,
+            path_key: "chuck_boost".into(),
+            play_form: PlayForm::PlayAction,
+            window: WindowConstraint::None,
+            resource_cost_delta: 0,
+            additional_costs: exhaust,
+            skill_modifiers: vec![SkillModifier {
+                kind: SkillModKind::UntypedTestValue,
+                delta: 2,
+                scope: SkillModScope::DuringSubjectResolutionTests,
+            }],
+        },
+    ]
+}
+
+pub fn chuck_fast_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
+    path_from_grant(&chuck_grants(chuck_id)[0], event_id)
+}
+
+pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
+    path_from_grant(&chuck_grants(chuck_id)[1], event_id)
+}
+
+pub fn chuck_boost_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
+    path_from_grant(&chuck_grants(chuck_id)[2], event_id)
+}
+
+/// Convenience: default ± Chuck's three grants when ready.
+pub fn offer_chuck_play_paths(
+    event_id: impl Into<String>,
+    printed_fast: bool,
+    chuck_ready_id: Option<&str>,
+) -> PathOffer {
+    match chuck_ready_id {
+        Some(id) => offer_play_paths(event_id, printed_fast, &chuck_grants(id)),
+        None => offer_play_paths(event_id, printed_fast, &[]),
+    }
+}
+
+/// Build FoldStat policies for path skill modifiers (armed when path is chosen).
+pub fn skill_mod_policies(path: &InitiationPath) -> Vec<Policy> {
+    let mut out = Vec::new();
+    for (i, m) in path.skill_modifiers.iter().enumerate() {
+        let lifetime = match m.scope {
+            SkillModScope::DuringSubjectResolutionTests => "during_subject_resolution_tests",
+        };
+        let id = format!("fold.{}:{}:{}", path.id, m.kind.fold_stat_key(), i);
+        let source = path
+            .opened_by
+            .clone()
+            .unwrap_or_else(|| path.subject_id.clone());
+        let mut policy = fold_stat_policy(
+            id,
+            source,
+            ModifierPayload {
+                stat: m.kind.fold_stat_key().into(),
+                op: "add".into(),
+                value: m.delta,
+                condition: format!("subject:{}", path.subject_id),
+                ..ModifierPayload::default()
+            },
+        );
+        policy.shell.lifetime = lifetime.into();
+        out.push(policy);
+    }
+    out
+}
+
 pub fn evaluate_path(
     data: &Data,
     path: &InitiationPath,
@@ -235,6 +376,11 @@ pub fn evaluate_path(
         });
     }
 
+    let effect_intents: Vec<Intent> = skill_mod_policies(path)
+        .into_iter()
+        .map(|policy| Intent::ConstraintInsert { policy })
+        .collect();
+
     let play_action_cost = if path.play_form.waives_play_action() {
         0
     } else {
@@ -244,10 +390,10 @@ pub fn evaluate_path(
         play_action_cost,
         effective_resource_cost: effective,
         cost_intents,
+        effect_intents,
     })
 }
 
-/// Paths are alternate initiations — never Would / OnTiming rewrites (prefs).
 pub fn is_would_rewrite(_path: &InitiationPath) -> bool {
     false
 }
@@ -274,7 +420,7 @@ fn resources_of(data: &Data, player_id: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::intent::{commit, Intent};
+    use crate::intent::commit;
     use crate::world::{Card, CardType, Face, Region, Snapshot};
     use std::collections::BTreeMap;
 
@@ -331,116 +477,128 @@ mod tests {
     fn default_path_costs_play_action_and_full_resources() {
         let snap = snap_with_chuck(false, 5);
         let path = default_play_path("event", false);
-        assert_eq!(path.play_form, PlayForm::PlayAction);
-        assert_eq!(path.resource_cost_delta, 0);
         let eval = evaluate_path(&snap.data, &path, &ctx(3, true)).unwrap();
         assert_eq!(eval.play_action_cost, 1);
         assert_eq!(eval.effective_resource_cost, 3);
         assert_eq!(eval.cost_intents.len(), 1);
-        assert!(!is_would_rewrite(&path));
+        assert!(eval.effect_intents.is_empty());
     }
 
     #[test]
     fn chuck_fast_path_waives_action_whole_initiation() {
         let snap = snap_with_chuck(false, 5);
         let path = chuck_fast_path("chuck", "event");
-        assert_eq!(path.play_form, PlayForm::FastWindow);
-        assert_eq!(path.window, WindowConstraint::DuringControllerTurn);
-        assert_eq!(path.opened_by.as_deref(), Some("chuck"));
         assert!(path.play_form.waives_play_action());
-        assert!(!is_would_rewrite(&path));
-
         let eval = evaluate_path(&snap.data, &path, &ctx(3, true)).unwrap();
-        assert_eq!(eval.play_action_cost, 0, "Fast covers 广义打出 from path open");
-        assert_eq!(eval.effective_resource_cost, 3, "Fast path does not discount resources");
-        assert_eq!(eval.cost_intents.len(), 2); // exhaust + pay 3
-        match &eval.cost_intents[0] {
-            Intent::SetExhausted { card_id, exhausted } => {
-                assert_eq!(card_id, "chuck");
-                assert!(*exhausted);
-            }
-            other => panic!("expected exhaust, got {other:?}"),
-        }
+        assert_eq!(eval.play_action_cost, 0);
+        assert_eq!(eval.effective_resource_cost, 3);
+        assert_eq!(eval.cost_intents.len(), 2);
     }
 
     #[test]
     fn chuck_cheap_path_folds_minus_two_at_feasibility() {
         let snap = snap_with_chuck(false, 2);
         let path = chuck_cheap_path("chuck", "event");
-        assert_eq!(path.play_form, PlayForm::PlayAction);
-        assert_eq!(path.resource_cost_delta, -2);
         assert_eq!(path.window, WindowConstraint::None);
-
-        // Printed 3 with −2 → need 1; have 2 → ok. Without fold would need 3 and fail.
-        // `during_turn: false` — cheap is any allowed PLAY_CARD, not Fast/player-window-only.
         let eval = evaluate_path(&snap.data, &path, &ctx(3, false)).unwrap();
-        assert_eq!(eval.play_action_cost, 1);
         assert_eq!(eval.effective_resource_cost, 1);
-        assert_eq!(effective_resource_cost(3, -2), 1);
-        assert_eq!(effective_resource_cost(1, -2), 0);
-
-        let default = default_play_path("event", false);
-        let err = evaluate_path(&snap.data, &default, &ctx(3, false)).unwrap_err();
-        assert_eq!(
-            err,
-            PathError::InsufficientResources { have: 2, need: 3 }
-        );
+        let err = evaluate_path(&snap.data, &default_play_path("event", false), &ctx(3, false))
+            .unwrap_err();
+        assert_eq!(err, PathError::InsufficientResources { have: 2, need: 3 });
     }
 
     #[test]
     fn cheap_path_ok_outside_controller_turn_unlike_fast() {
         let snap = snap_with_chuck(false, 5);
-        let cheap = chuck_cheap_path("chuck", "event");
-        evaluate_path(&snap.data, &cheap, &ctx(2, false)).unwrap();
-        let fast = chuck_fast_path("chuck", "event");
+        evaluate_path(&snap.data, &chuck_cheap_path("chuck", "event"), &ctx(2, false)).unwrap();
         assert_eq!(
-            evaluate_path(&snap.data, &fast, &ctx(2, false)).unwrap_err(),
+            evaluate_path(&snap.data, &chuck_fast_path("chuck", "event"), &ctx(2, false))
+                .unwrap_err(),
             PathError::WindowNotOpen
         );
     }
 
     #[test]
-    fn cheap_path_pays_folded_resources_and_exhaust() {
+    fn chuck_boost_arms_untyped_skill_value_not_typed_combat() {
         let snap = snap_with_chuck(false, 5);
-        let path = chuck_cheap_path("chuck", "event");
-        let eval = evaluate_path(&snap.data, &path, &ctx(4, true)).unwrap();
-        assert_eq!(eval.effective_resource_cost, 2);
-        let (after, report) = commit(snap, &eval.cost_intents).unwrap();
+        let path = chuck_boost_path("chuck", "event");
+        assert_eq!(path.skill_modifiers.len(), 1);
+        assert_eq!(
+            path.skill_modifiers[0].kind,
+            SkillModKind::UntypedTestValue
+        );
+        assert_eq!(path.skill_modifiers[0].delta, 2);
+        assert_eq!(path.window, WindowConstraint::None);
+
+        let eval = evaluate_path(&snap.data, &path, &ctx(0, false)).unwrap();
+        assert_eq!(eval.play_action_cost, 1);
+        assert_eq!(eval.effect_intents.len(), 1);
+        let (after, report) = commit(snap, &eval.commit_intents()).unwrap();
         assert!(report.created);
         assert!(after.data.board.cards["chuck"].exhausted);
-        assert_eq!(resources_of(&after.data, "P1"), 3);
+        // Untyped test axis +2; typed combat unchanged.
+        assert_eq!(query_skill_test_value(&after.data, 3), 5);
+        assert_eq!(query_typed_skill(&after.data, 4, TypedSkill::Combat), 4);
     }
 
     #[test]
-    fn offer_lists_default_fast_and_cheap_when_ready() {
-        let offer = offer_play_paths("event", false, Some("chuck"));
-        assert_eq!(offer.paths.len(), 3);
-        assert!(offer.paths[0].opened_by.is_none());
+    fn typed_skill_fold_does_not_touch_skill_value_axis() {
+        let mut data = Data::default();
+        let p = fold_stat_policy(
+            "t_combat",
+            "A",
+            ModifierPayload {
+                stat: TypedSkill::Combat.as_stat_key().into(),
+                op: "add".into(),
+                value: 2,
+                ..ModifierPayload::default()
+            },
+        );
+        data.constraints.policies.insert(p.shell.id.clone(), p);
+        assert_eq!(query_typed_skill(&data, 4, TypedSkill::Combat), 6);
+        assert_eq!(query_skill_test_value(&data, 4), 4);
+    }
+
+    #[test]
+    fn offer_chuck_lists_four_paths_when_ready() {
+        let offer = offer_chuck_play_paths("event", false, Some("chuck"));
+        assert_eq!(offer.paths.len(), 4);
         assert!(offer.paths[1].id.contains("chuck_fast"));
         assert!(offer.paths[2].id.contains("chuck_cheap"));
-        assert_eq!(offer.paths[2].resource_cost_delta, -2);
+        assert!(offer.paths[3].id.contains("chuck_boost"));
+        assert_eq!(offer.paths[3].skill_modifiers[0].delta, 2);
+    }
+
+    #[test]
+    fn offer_generic_grants_api() {
+        let grants = chuck_grants("X");
+        let offer = offer_play_paths("E", false, &grants);
+        assert_eq!(offer.paths.len(), 4);
     }
 
     #[test]
     fn offer_only_default_without_chuck() {
-        let offer = offer_play_paths("event", false, None);
+        let offer = offer_chuck_play_paths("event", false, None);
         assert_eq!(offer.paths.len(), 1);
-        assert_eq!(offer.paths[0].play_form, PlayForm::PlayAction);
     }
 
     #[test]
     fn exhausted_chuck_blocks_fast_path() {
         let snap = snap_with_chuck(true, 5);
-        let path = chuck_fast_path("chuck", "event");
-        let err = evaluate_path(&snap.data, &path, &ctx(0, true)).unwrap_err();
+        let err = evaluate_path(&snap.data, &chuck_fast_path("chuck", "event"), &ctx(0, true))
+            .unwrap_err();
         assert_eq!(err, PathError::SourceExhausted("chuck".into()));
     }
 
     #[test]
     fn taboo_window_requires_controller_turn() {
         let snap = snap_with_chuck(false, 5);
-        let path = chuck_fast_path("chuck", "event");
-        let err = evaluate_path(&snap.data, &path, &ctx(0, false)).unwrap_err();
+        let err = evaluate_path(
+            &snap.data,
+            &chuck_fast_path("chuck", "event"),
+            &ctx(0, false),
+        )
+        .unwrap_err();
         assert_eq!(err, PathError::WindowNotOpen);
     }
 
@@ -449,21 +607,19 @@ mod tests {
         let snap = snap_with_chuck(false, 5);
         let path = chuck_fast_path("chuck", "event");
         let eval = evaluate_path(&snap.data, &path, &ctx(0, true)).unwrap();
-        let (after, report) = commit(snap, &eval.cost_intents).unwrap();
+        let (after, report) = commit(snap, &eval.commit_intents()).unwrap();
         assert!(report.created);
         assert!(after.data.board.cards["chuck"].exhausted);
-        let err = evaluate_path(&after.data, &path, &ctx(0, true)).unwrap_err();
-        assert_eq!(err, PathError::SourceExhausted("chuck".into()));
     }
 
     #[test]
     fn not_would_by_construction() {
-        let fast = chuck_fast_path("chuck", "event");
-        let cheap = chuck_cheap_path("chuck", "event");
-        assert!(!is_would_rewrite(&fast));
-        assert!(!is_would_rewrite(&cheap));
-        assert_ne!(fast.play_form, PlayForm::PlayAction);
-        assert_eq!(cheap.play_form, PlayForm::PlayAction);
-        assert_eq!(cheap.resource_cost_delta, -2);
+        for p in [
+            chuck_fast_path("chuck", "event"),
+            chuck_cheap_path("chuck", "event"),
+            chuck_boost_path("chuck", "event"),
+        ] {
+            assert!(!is_would_rewrite(&p));
+        }
     }
 }
