@@ -18,16 +18,23 @@
 ## 1. 两段式总图
 
 ```text
-┌─ 窗 / 路径 ─────────────────────────────────────────────┐
-│  InitiationPool / ResponsePool：选出一条路径或能力       │
-│  窗只过滤「此刻可发起的路径」；不替代随拍有效性           │
+┌─ 候选 / 窗 ─────────────────────────────────────────────┐
+│  offer_play_paths / 能力枚举 → 每条路径随拍算有效性        │
+│  窗只过滤「此刻可发起」；不替代有效性                       │
 └────────────────────────────┬────────────────────────────┘
                              ▼
-┌─ A. 有效性（随 Snapshot；不写 Data；不占手续栈）─────────┐
-│  限制 · 情景 · 配额 · 费用可行性 · 效果体 dry-run        │
-│  任一失败 → 不能发起（不进入突变序）                       │
+┌─ 路径的玩家选择（PI · 有限期确认）───────────────────────┐
+│  ≥2 条仍合法 → Gate 选一条（或 InitiationPool 条目即路径） │
+│  1 条 → 可直接发起；0 条 → 不能发起                         │
+│  ≠ nest · ≠ 突变序 · ≠ Resolve 里卡面 Choice               │
 └────────────────────────────┬────────────────────────────┘
-                             ▼ 过门
+                             ▼ 过门（已选定 path|ability）
+┌─ A. 有效性（随 Snapshot；不写 Data；不占手续栈）─────────┐
+│  对**选定**路径再读现态：限制 · 费用可行性 · 效果 dry-run  │
+│  （展示/高亮阶段已按路径算过；过门前可再读，非「复核仪式」） │
+│  失败 → 不进入突变序                                       │
+└────────────────────────────┬────────────────────────────┘
+                             ▼
 ┌─ B. 突变序（可记步；改 Data / nest）─────────────────────┐
 │  1. Pay costs                                            │
 │  2. AOO（条件触发；可 SKIP_AOO）                           │
@@ -36,7 +43,7 @@
 └──────────────────────────────────────────────────────────┘
 ```
 
-COLLECT / 池选用是**窗侧**事务，**不是**突变序里的一步。
+COLLECT / 池选用 / **路径选择** 都是**窗侧 · PI**，**不是**突变序里的一步。
 
 ---
 
@@ -71,7 +78,29 @@ effective_cost = fold(printed, lasting FoldStat…) ± path_delta → max(0, ·)
 | | |
 |---|---|
 | 窗 | 过滤可展示 / 可点选的路径（如 Fast 绑玩家窗；cheap = 任意允许的 PLAY_CARD） |
-| 有效性 | 对候选路径**随时**可算；高亮、AI、强制自动发起都读同一套 |
+| 有效性 | 对**每条**候选路径**随时**可算；高亮、AI、强制自动发起都读同一套 |
+
+### 2.4 路径的玩家选择（PI）
+
+同一张卡可同时有多条发起路径（默认 + `AlternatePlayGrant`，如 Chuck [39](39-chuck-initiation-path.md)）。印刷「Choose one — Fast / −2 / +2」落成 **选路径**，不是打出后效果体里的 Composition `Choice`。
+
+| | |
+|---|---|
+| **是什么** | `PlayerInteractionGate` 有限期确认（或 `InitiationPool` 里每条路径各一条目，点选即选定） |
+| **何时** | 突变序**之前**；对已过窗、随拍有效的路径菜单选一 |
+| **输入** | 合法路径列表（每条已带自己的费用 / Fast / 额外 cost） |
+| **输出** | 选定的 `InitiationPath`（或能力条目）→ 再进 §2 过门 / §3 突变 |
+| **逾期** | `default_*` / headless `DefaultChoiceResolver`；不挂死 |
+| **不是** | nest 子 `seq.*`；Pay/Resolve 砖；卡面正文 Choice（那是 §3 Resolve 内另一类 PI） |
+
+```text
+offer → 按路径 validity+窗 过滤
+  → Gate / 池：玩家选 path_k
+  → check_initiation_validity(snap, path_k)
+  → Ok → Pay(path_k) → AOO → Commence → Resolve
+```
+
+**一条路径 = 一次完整发起候选**（费用与窗已绑在路径上）。禁止：先按默认路径开启发起，再在中途「改选」成 Chuck Fast（那是 Would 失败读法）。
 
 ---
 
@@ -96,6 +125,7 @@ effective_cost = fold(printed, lasting FoldStat…) ± path_delta → max(0, ·)
 | `INIT_PRE_COST_CHECK` | 并入 §2 费用可行性 |
 | `INIT_1_APPLY_MODIFIERS` | 并入 §2.2 查询折叠（可打日志，不写 Data） |
 | COLLECT L0–L5 | 窗侧候选；发起前有效性会再读现态 |
+| 多路径「Choose one」 | §2.4 PI 选路径（非 Resolve Choice） |
 | leave / enter | 时点视角（如 SwapPlaces）；不是发起步骤 |
 
 ---
@@ -142,3 +172,4 @@ effective_cost = fold(printed, lasting FoldStat…) ± path_delta → max(0, ·)
 | 日期 | 说明 |
 |---|---|
 | 2026-11-30 | v0.1：AHLP-17 两段式重整理；有效性含费用；叠费非独立突变步 |
+| 2026-11-30 | v0.2：§2.4 路径玩家选择 = 发起前 PI；≠ Resolve 卡面 Choice |
