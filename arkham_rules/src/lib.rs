@@ -8,6 +8,7 @@
 pub mod amount;
 pub mod catalog;
 pub mod eff;
+pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
@@ -23,13 +24,17 @@ pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
     Pred, StepResult,
 };
+pub use host::{
+    AskDto, CommitReportDto, HostError, IntentDto, RulesSession, StepOutcomeDto,
+};
 pub use initiation::{
     chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants, default_play_path,
-    effective_resource_cost, evaluate_path, is_would_rewrite, offer_chuck_play_paths,
-    offer_play_paths, path_from_grant, query_skill_test_value, query_typed_skill, skill_mod_policies,
-    AdditionalCost, AlternatePlayGrant, InitiationKind, InitiationPath, PathError, PathEvalContext,
-    PathEvaluation, PathOffer, PlayForm, SkillModKind, SkillModScope, SkillModifier, TypedSkill,
-    WindowConstraint, STAT_SKILL_VALUE,
+    effective_resource_cost, evaluate_path, fold_effective_resource_cost, is_would_rewrite,
+    offer_chuck_play_paths, offer_play_paths, path_from_grant, query_resource_cost,
+    query_skill_test_value, query_typed_skill, skill_mod_policies, AdditionalCost,
+    AlternatePlayGrant, InitiationKind, InitiationPath, PathError, PathEvalContext, PathEvaluation,
+    PathOffer, PlayForm, SkillModKind, SkillModScope, SkillModifier, TypedSkill, WindowConstraint,
+    STAT_RESOURCE_COST, STAT_SKILL_VALUE,
 };
 pub use intent::{
     commit, dry_run, engagement_relation, gained, guard_policy, leave_enter_views_of_swap,

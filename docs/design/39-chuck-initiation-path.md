@@ -39,7 +39,15 @@ Chuck 第三条 = **无类型**。选 boost 路径后 `evaluate_path` 产出 `Co
 
 ## 3. 资源减费
 
-`effective = max(0, printed + path.resource_cost_delta)` — 路径局部 fold，同次可行性评估。
+```text
+printed
+  → lasting FoldStat @ resource_cost（多源 · MOD-Q-COST）
+  → + path.resource_cost_delta（路径局部，如 Chuck cheap −2）
+  → max(0, …)
+```
+
+API：`query_resource_cost` / `fold_effective_resource_cost`；`evaluate_path` 已接线。  
+详见 [41-fold-cost](41-fold-cost.md)。
 
 ---
 
@@ -83,6 +91,6 @@ Chuck 第三条 = **无类型**。选 boost 路径后 `evaluate_path` 产出 `Co
 
 ## 8. 非范围
 
-- 完整 ST.5 接线 / 检定栈；通用 lasting FoldCost 多源叠  
+- 完整 ST.5 接线 / 检定栈（费用站多源见 [41](41-fold-cost.md)）  
 - Initiation 七步、AOO、常时 COLLECT 调度实现  
-- gdext  
+- gdext 完整宿主迁移（薄竖切见 [40](40-gdext-rules-bridge.md)）

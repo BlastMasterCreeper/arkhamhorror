@@ -26,7 +26,8 @@ tests/         Headless 回归
 
 data/          YAML 卡牌数据（待导入）
 
-arkham_rules/  FP Data 地基（Rust · World_FP≜Data；`cargo test`）
+arkham_rules/  FP Data 地基（Rust · World_FP≜Data；`cargo test -p arkham_rules`）
+arkham_gdext/  Godot GDExtension 薄桥（RulesBridge · 见 docs/design/40）
 
 ```
 
