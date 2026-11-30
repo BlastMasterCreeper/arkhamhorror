@@ -15,7 +15,9 @@ Functional rules kernel (Rust). Shape follows
 - **FoldStat**：`query_stat` / `fold_stats`（`add`/`set`）
 - **AmountPlan**：建 Plan → FoldStat 叠量 → Assign（PI）→ `settle_intents`
 - **Initiation path**：通用 `AlternatePlayGrant`；Chuck 09072 = Fast / −2 资源 / +2 无类型检定技能值；**非** Would
+- **Host（M3）**：`host::RulesSession` — snapshot / query / legal / commit·dry_run JSON / Eff ask 环；gdext 见 [`arkham_gdext/`](../arkham_gdext/) · [40](../docs/design/40-gdext-rules-bridge.md)
 
 ```bash
-cd arkham_rules && cargo test
+# from repo root (workspace)
+cargo test -p arkham_rules
 ```

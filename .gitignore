@@ -26,6 +26,9 @@ Desktop.ini
 .env.*
 tools/__pycache__/
 
-# Rust (arkham_rules)
+# Rust (arkham_rules / arkham_gdext)
 arkham_rules/target/
 **/target/
+
+# Built GDExtension binaries (run scripts/install-gdext.sh)
+addons/arkham_rules/bin/

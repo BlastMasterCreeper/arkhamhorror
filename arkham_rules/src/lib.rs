@@ -8,6 +8,7 @@
 pub mod amount;
 pub mod catalog;
 pub mod eff;
+pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
@@ -22,6 +23,9 @@ pub use catalog::{Catalog, Flow};
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
     Pred, StepResult,
+};
+pub use host::{
+    AskDto, CommitReportDto, HostError, IntentDto, RulesSession, StepOutcomeDto,
 };
 pub use initiation::{
     chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants, default_play_path,
