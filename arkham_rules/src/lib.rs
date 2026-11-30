@@ -29,14 +29,16 @@ pub use host::{
 };
 pub use initiation::{
     check_initiation_validity, chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants,
-    default_play_path, effective_resource_cost, evaluate_path, fold_effective_resource_cost,
-    is_would_rewrite, offer_chuck_play_paths, offer_play_paths, path_from_grant,
+    confirm_path_choice, default_path_choice, default_play_path, effective_resource_cost,
+    evaluate_path, filter_valid_play_paths, fold_effective_resource_cost, is_would_rewrite,
+    offer_chuck_play_paths, offer_path_choice, offer_play_paths, path_from_grant,
     play_resolve_intents, query_resource_cost, query_skill_test_value, query_typed_skill,
-    restriction_allows_play, resolve_would_create, run_initiation, skill_mod_policies,
-    AdditionalCost, AlternatePlayGrant, InitiationKind, InitiationPath, InitiationReport,
-    PathError, PathEvalContext, PathEvaluation, PathOffer, PlayForm, PlayResolveSpec,
-    SkillModKind, SkillModScope, SkillModifier, TypedSkill, ValidityError, WindowConstraint,
-    STAT_RESOURCE_COST, STAT_SKILL_VALUE,
+    resolve_path_choice, restriction_allows_play, resolve_would_create, run_initiation,
+    skill_mod_policies, AdditionalCost, AlternatePlayGrant, InitiationKind, InitiationPath,
+    InitiationReport, PathChoiceError, PathChoiceRequest, PathError, PathEvalContext,
+    PathEvaluation, PathMenuItem, PathOffer, PlayForm, PlayResolveSpec, SkillModKind,
+    SkillModScope, SkillModifier, TypedSkill, ValidityError, WindowConstraint, STAT_RESOURCE_COST,
+    STAT_SKILL_VALUE,
 };
 pub use intent::{
     commit, dry_run, engagement_relation, gained, guard_policy, leave_enter_views_of_swap,
