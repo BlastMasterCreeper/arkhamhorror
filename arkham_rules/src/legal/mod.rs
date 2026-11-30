@@ -26,6 +26,8 @@ pub enum GuardedAct {
     DiscoverClue { actor_id: String },
     SpendClue { actor_id: String },
     Attack { actor_id: String },
+    /// Narrow location **move** initiation — not place swap (FAQ 2.26).
+    Move { actor_id: String },
 }
 
 impl GuardedAct {
@@ -38,7 +40,8 @@ impl GuardedAct {
             | Self::LeaveHand { actor_id }
             | Self::DiscoverClue { actor_id }
             | Self::SpendClue { actor_id }
-            | Self::Attack { actor_id } => actor_id,
+            | Self::Attack { actor_id }
+            | Self::Move { actor_id } => actor_id,
         }
     }
 
@@ -52,6 +55,7 @@ impl GuardedAct {
             Self::DiscoverClue { .. } => "discover_clue",
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
+            Self::Move { .. } => "move",
         }
     }
 }
@@ -91,7 +95,8 @@ fn gate_matches(gate: &GatePayload, act: &GuardedAct) -> bool {
         | GatePayload::LeaveHand { subject_id }
         | GatePayload::DiscoverClue { subject_id }
         | GatePayload::SpendClue { subject_id }
-        | GatePayload::Attack { subject_id } => subject_id == act.actor_id(),
+        | GatePayload::Attack { subject_id }
+        | GatePayload::Move { subject_id } => subject_id == act.actor_id(),
         GatePayload::Play { scope }
         | GatePayload::Trigger { scope }
         | GatePayload::CommitToTest { scope } => scope_matches(scope, act.actor_id()),

@@ -37,6 +37,7 @@
 - [design/37-world-structure.md](design/37-world-structure.md) — Data 分区表形状（Board=cards+regions；limits/framework/seats 顶层）
 - [design/25-functional-eff.md](design/25-functional-eff.md) — **Eff 代数**（M2：Do/Seq/If/Nest/Ask）
 - [design/39-chuck-initiation-path.md](design/39-chuck-initiation-path.md) — **Chuck 09072** Constant 额外费用 → 第二条 `PLAY_CARD` 路径（非 Would）
+- [design/42-swap-places.md](design/42-swap-places.md) — **Swap places** 原子效果（leave/enter 仅时点）
 - 实现：[`arkham_rules/`](../arkham_rules/)（`cargo test`）
 
 ## 卡池数据（离线）

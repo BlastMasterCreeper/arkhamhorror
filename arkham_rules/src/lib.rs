@@ -32,7 +32,8 @@ pub use initiation::{
     WindowConstraint, STAT_SKILL_VALUE,
 };
 pub use intent::{
-    commit, dry_run, engagement_relation, gained, guard_policy, CommitError, CommitReport, Intent,
+    commit, dry_run, engagement_relation, gained, guard_policy, leave_enter_views_of_swap,
+    CommitError, CommitReport, Intent, PlaceTimingView,
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use query::{fold_stat_policy, fold_stats, query_stat};

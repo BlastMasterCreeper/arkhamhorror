@@ -15,6 +15,7 @@ Functional rules kernel (Rust). Shape follows
 - **FoldStat**：`query_stat` / `fold_stats`（`add`/`set`）
 - **AmountPlan**：建 Plan → FoldStat 叠量 → Assign（PI）→ `settle_intents`
 - **Initiation path**：通用 `AlternatePlayGrant`；Chuck 09072 = Fast / −2 资源 / +2 无类型检定技能值；**非** Would
+- **SwapPlaces**：地点交换原子 Intent（≠ 互相 MoveCard；leave/enter 仅时点）；见 [42](../docs/design/42-swap-places.md)
 
 ```bash
 cd arkham_rules && cargo test
