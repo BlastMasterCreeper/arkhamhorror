@@ -10,8 +10,9 @@
 
 mod run;
 pub use run::{
-    check_initiation_validity, play_resolve_intents, restriction_allows_play, resolve_would_create,
-    run_initiation, InitiationReport, PlayResolveSpec, ValidityError,
+    check_initiation_validity, play_effect_intents, play_event_body_eff,
+    play_framework_finalize_intents, play_resolve_intents, restriction_allows_play,
+    resolve_would_create, run_initiation, InitiationReport, PlayResolveSpec, ValidityError,
 };
 
 use crate::intent::Intent;

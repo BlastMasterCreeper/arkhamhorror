@@ -1,6 +1,8 @@
 //! Initiation mutate pipeline (43): validity → Pay → AOO stub → Resolve.
 //!
-//! Thin cut: default `PLAY_CARD` — asset → owner's play area; event → limbo / EmptySettle.
+//! Default `PLAY_CARD`: asset → owner's play area; event → limbo → EmptySettle body →
+//! inline [`finalize_limbo_discard`](play_framework_finalize_intents) (43 §3.2.1).
+//! Framework discard is **not** counted for effect CREATED / L7.
 //! No full slot PI, AOO nest, COLLECT UI, or gdext.
 
 use super::{evaluate_path, InitiationPath, PathError, PathEvalContext, PathEvaluation};
@@ -16,8 +18,10 @@ pub struct PlayResolveSpec {
     pub hand_region: String,
     /// Owner's play area (asset dest).
     pub owner_play_area: String,
-    /// Limbo / resolving (event dest).
+    /// Limbo / resolving (event mid-shell).
     pub limbo_region: String,
+    /// Player discard (event finalize dest).
+    pub discard_region: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,8 +50,8 @@ pub fn restriction_allows_play(_snap: &Snapshot, _path: &InitiationPath) -> Resu
     Ok(())
 }
 
-/// Resolve intents for default PLAY_CARD (asset → owner play area; event → limbo).
-pub fn play_resolve_intents(
+/// Effect-body intents only (counts for CREATED). Event: hand → limbo (+ EmptySettle separately).
+pub fn play_effect_intents(
     path: &InitiationPath,
     resolve: &PlayResolveSpec,
 ) -> Result<Vec<Intent>, ValidityError> {
@@ -67,22 +71,55 @@ pub fn play_resolve_intents(
     }
 }
 
-/// L7-style: resolve package must be able to CREATED (asset/event move, or EmptySettle).
+/// Framework finalize: event still in limbo → discard (43 §3.2.1). **Not** CREATED for L7.
+pub fn play_framework_finalize_intents(
+    path: &InitiationPath,
+    resolve: &PlayResolveSpec,
+) -> Result<Vec<Intent>, ValidityError> {
+    match resolve.card_type {
+        CardType::Event => Ok(vec![Intent::MoveCard {
+            card_id: path.subject_id.clone(),
+            from_region: resolve.limbo_region.clone(),
+            to_region: resolve.discard_region.clone(),
+        }]),
+        CardType::Asset => Ok(vec![]),
+        other => Err(ValidityError::UnsupportedCardType(format!("{other:?}"))),
+    }
+}
+
+/// Full Resolve shell intents: effect body + inline framework finalize.
+pub fn play_resolve_intents(
+    path: &InitiationPath,
+    resolve: &PlayResolveSpec,
+) -> Result<Vec<Intent>, ValidityError> {
+    let mut intents = play_effect_intents(path, resolve)?;
+    intents.extend(play_framework_finalize_intents(path, resolve)?);
+    Ok(intents)
+}
+
+/// Event effect body for this cut: [`Eff::Empty`] (EmptySettle).
+pub fn play_event_body_eff(_path: &InitiationPath, resolve: &PlayResolveSpec) -> Eff {
+    match resolve.card_type {
+        CardType::Event => Eff::Empty,
+        _ => Eff::Pass,
+    }
+}
+
+/// L7-style: **effect body** must CREATED — framework discard excluded (07 §4.1.1).
 pub fn resolve_would_create(snap: &Snapshot, path: &InitiationPath, resolve: &PlayResolveSpec) -> Result<bool, ValidityError> {
-    let intents = play_resolve_intents(path, resolve)?;
+    let intents = play_effect_intents(path, resolve)?;
+    if resolve.card_type == CardType::Event {
+        // EmptySettle body is CREATED even when counting only the body leaf;
+        // limbo move also CREATED — either suffices for initiate.
+        if plan(snap, &play_event_body_eff(path, resolve)).created {
+            return Ok(true);
+        }
+    }
     if intents.is_empty() {
-        // EmptySettle (FAQ empty event body): framework-complete CREATED without writes.
         return Ok(plan(snap, &Eff::Empty).created);
     }
     let report = dry_run(snap, &intents).map_err(ValidityError::Commit)?;
-    if report.created {
-        return Ok(true);
-    }
-    // Event with EmptySettle after limbo still counts if move somehow no-ops — treat Empty as CREATED.
-    if resolve.card_type == CardType::Event {
-        return Ok(plan(snap, &Eff::Empty).created);
-    }
-    Ok(false)
+    Ok(report.created)
 }
 
 /// Snapshot validity (read-only): restriction stub + FoldCost can_pay (via evaluate_path) + effect dry-run.
@@ -153,8 +190,15 @@ pub fn run_initiation(
     // AOO stub: no nest / no attacks this cut.
     let aoo_stubbed = eval.play_action_cost > 0;
 
-    let resolve_intents = play_resolve_intents(path, resolve)?;
-    let (snap, report) = commit(snap, &resolve_intents).map_err(ValidityError::Commit)?;
+    // Resolve shell: effect (limbo / play area) then inline framework finalize.
+    let effect = play_effect_intents(path, resolve)?;
+    let (snap, effect_report) = commit(snap, &effect).map_err(ValidityError::Commit)?;
+    let body_created = match resolve.card_type {
+        CardType::Event => plan(&snap, &play_event_body_eff(path, resolve)).created,
+        _ => false,
+    };
+    let finalize = play_framework_finalize_intents(path, resolve)?;
+    let (snap, _finalize_report) = commit(snap, &finalize).map_err(ValidityError::Commit)?;
 
     Ok((
         snap,
@@ -162,7 +206,7 @@ pub fn run_initiation(
             paid_resources: eval.effective_resource_cost,
             paid_actions: eval.play_action_cost,
             aoo_stubbed,
-            resolve_created: report.created || resolve.card_type == CardType::Event,
+            resolve_created: effect_report.created || body_created,
         },
     ))
 }
@@ -189,6 +233,7 @@ mod tests {
             hand_region: "hand_inv1".into(),
             owner_play_area: "play_P1".into(),
             limbo_region: "limbo_P1".into(),
+            discard_region: "discard_P1".into(),
         }
     }
 
@@ -234,6 +279,15 @@ mod tests {
                 place: "limbo".into(),
                 host_player_id: "P1".into(),
                 limbo_kind: crate::world::LimboKind::Resolving,
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "discard_P1".into(),
+            Region {
+                id: "discard_P1".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
                 ..Region::default()
             },
         );
@@ -298,19 +352,39 @@ mod tests {
     }
 
     #[test]
-    fn run_plays_event_into_limbo_empty_settle() {
+    fn run_plays_event_limbo_empty_settle_then_finalize_discard() {
         let snap = base_snap(CardType::Event, 4, 2);
         let path = default_play_path("card1", false);
         let (out, report) =
             run_initiation(snap, &path, &eval_ctx(1), &resolve_spec(CardType::Event)).unwrap();
         assert_eq!(report.paid_resources, 1);
         assert!(report.resolve_created);
-        assert!(out.data.board.regions["limbo_P1"]
+        assert!(out.data.board.regions["discard_P1"]
+            .card_ids
+            .contains(&"card1".into()));
+        assert!(!out.data.board.regions["limbo_P1"]
             .card_ids
             .contains(&"card1".into()));
         assert!(!out.data.board.regions["hand_inv1"]
             .card_ids
             .contains(&"card1".into()));
+    }
+
+    #[test]
+    fn framework_finalize_excluded_from_effect_intents() {
+        let path = default_play_path("card1", false);
+        let effect = play_effect_intents(&path, &resolve_spec(CardType::Event)).unwrap();
+        let full = play_resolve_intents(&path, &resolve_spec(CardType::Event)).unwrap();
+        assert_eq!(effect.len(), 1);
+        assert_eq!(full.len(), 2);
+        assert!(matches!(
+            &full[1],
+            Intent::MoveCard {
+                from_region,
+                to_region,
+                ..
+            } if from_region == "limbo_P1" && to_region == "discard_P1"
+        ));
     }
 
     #[test]
