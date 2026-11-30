@@ -12,7 +12,7 @@
 
 **发起 = 随拍有效性（只读）过门 → 突变序（Pay → AOO → Resolve）。**  
 Grimoire「Commence」= **包装时点**（可 Cancel / 日志），不是与 Pay 同级的 Data 写入。  
-支援打出的 Resolve **效果**默认=入场∪所有者控制（可被改写）；事件走悬置→正文→弃置。  
+支援打出的 Resolve **效果**默认=放到**所有者的游戏区域**（可被改写）；事件走悬置→正文→弃置。  
 打出（`PLAY_CARD`）与发动能力**共用**这两段；入口种类不同，不要把打出收成能力。
 
 ---
@@ -40,7 +40,7 @@ Grimoire「Commence」= **包装时点**（可 Cancel / 日志），不是与 Pa
 ┌─ B. 突变序（可记步；改 Data / nest）─────────────────────┐
 │  1. Pay costs                                            │
 │  2. AOO（条件触发；可 SKIP_AOO）                           │
-│  3. Resolve（支援=入场∪控制±改写；事件=悬置+正文；§3.2） │
+│  3. Resolve（支援=入所有者游戏区±改写；事件=悬置+正文；§3.2）│
 │     · Commence = 进入 Resolve 时的包装时点（非第 4 突变）  │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -135,26 +135,26 @@ Grimoire「The card commences being played / effects attempt to initiate」在 F
 
 能力发动：往往无打出区划；Commence 更薄，几乎只剩时点/日志。
 
-### 3.2 打出 Resolve：支援的「打出效果」= 入场且所有者控制
+### 3.2 打出 Resolve：支援的「打出效果」= 放到所有者的游戏区域
 
 对 **支援（asset）**，打出**不是**「空壳进场再另跑正文」。Resolve 的**默认效果体**就是：
 
 ```text
-入场（场外→play）且 controller = 所有者（默认）
+放到所有者的游戏区域（owner's play area）
 ```
 
-这是可 **CREATED** 的结算（物理区划 + 控制者），不是手续旁路。支援卡自身的能力 / 关键词 / lasting **可以改写这一包**（例：进场带 Uses、改放置方式、改控制关系等）——改的是**这次打出的效果**，不是另开一条与打出无关的流程。
+这是可 **CREATED** 的结算（物理区划写入），不是手续旁路。默认落在所有者 play area，通常也因此由所有者控制；但表述以**区域**为准，不以单独的 `controller=` 口号代替。支援卡自身的能力 / 关键词 / lasting **可以改写这一包**（例：进场带 Uses、改放置区域/方式等）——改的是**这次打出的效果**，不是另开一条与打出无关的流程。
 
 | | |
 |---|---|
-| **默认** | 入场 + 所有者控制 |
+| **默认** | 放到**所有者的游戏区域** |
 | **可被改** | 同卡（及适用的 Grant/Buff）叠进本次 `PLAY_CARD` Resolve 的效果包 |
-| **与「进场不是效果」** | 听进场仍听**广义移动**再过滤，不铸 `seq.effect.enter_play` 钩；**不矛盾**——此处说的是**打出 Resolve 的结算内容**含入场包，不是把「进场」登记成可单独 nest 的效果种类 |
+| **与「进场不是效果」** | 听进场仍听**广义移动**再过滤，不铸 `seq.effect.enter_play` 钩；**不矛盾**——此处说的是**打出 Resolve 的结算内容**含该放置包 |
 
 ```text
 Resolve（PLAY_CARD）
   ├─ [时点 Commence]                 ← 包装；可 Cancel
-  ├─ 支援：打出效果 = 入场∪控制（可被卡面改写）± 其余正文
+  ├─ 支援：打出效果 = 入所有者游戏区（可被卡面改写）± 其余正文
   ├─ 事件：→悬置 → 正文 → 收尾弃置
   └─ 空正文事件：EmptySettle（框架完备；L7 仍认 CREATED）
 ```
@@ -177,7 +177,7 @@ Resolve（PLAY_CARD）
 
 | 入口 | 有效性要点 | Resolve |
 |---|---|---|
-| `PLAY_CARD` 支援 | 路径；Fast 窗约束 | **打出效果**=入场∪所有者控制（可被改写）± 其余正文 |
+| `PLAY_CARD` 支援 | 路径；Fast 窗约束 | **打出效果**=放到所有者游戏区域（可被改写）± 其余正文 |
 | `PLAY_CARD` 事件 | 同上 | 悬置 → 正文 → 弃置；空正文=`EmptySettle` |
 | 激活 / 免费 / 反应 | Hook + 能力费用 | 能力体（通常无打出效果包） |
 | Forced | 窗内自动；仍过有效性 | 同能力体 |
@@ -206,7 +206,7 @@ Resolve（PLAY_CARD）
 
 1. `check_initiation_validity(snap, path|ability) -> Ok|Forbid(reason)` — 只读；含 FoldCost `can_pay` + 效果 dry-run。  
 2. `run_initiation(snap, …) -> Snapshot'` — 仅 Ok 后：Pay intents →（AOO stub/SKIP）→ Resolve（外壳+正文）。  
-3. 首刀：`PLAY_CARD` 默认路径 + 资源费；AOO stub；支援 Resolve = 入场∪控制 Intent；事件 = limbo/`EmptySettle`。  
+3. 首刀：`PLAY_CARD` 默认路径 + 资源费；AOO stub；支援 Resolve = 入所有者游戏区 Intent；事件 = limbo/`EmptySettle`。  
 4. 不接：完整 COLLECT UI、完整 AOO nest、gdext 暴露。
 
 ---
@@ -219,4 +219,4 @@ Resolve（PLAY_CARD）
 | 2026-11-30 | v0.2：§2.4 路径玩家选择 = 发起前 PI；≠ Resolve 卡面 Choice |
 | 2026-11-30 | v0.3：选路径=用对应能力；单候选仍提示；确认仅交互层，非 Data 参数 |
 | 2026-11-30 | v0.4：突变序=Pay→AOO→Resolve；Commence=包装时点；limbo/进场并入 Resolve |
-| 2026-11-30 | v0.5：支援打出效果=入场∪所有者控制；卡面可改写该包；≠另开外壳 |
+| 2026-11-30 | v0.5：支援打出效果=放到所有者游戏区域；卡面可改写该包；≠另开外壳 |
