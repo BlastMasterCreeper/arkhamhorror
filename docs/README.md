@@ -39,6 +39,7 @@
 - [design/39-chuck-initiation-path.md](design/39-chuck-initiation-path.md) — **Chuck 09072** Constant 额外费用 → 第二条 `PLAY_CARD` 路径（非 Would）
 - [design/40-gdext-rules-bridge.md](design/40-gdext-rules-bridge.md) — **gdext M3** 宿主门面（`RulesSession` / `RulesBridge`）
 - [design/41-fold-cost.md](design/41-fold-cost.md) — **FoldCost** 资源费用多源 FoldStat（MOD-Q-COST）
+- [design/42-swap-places.md](design/42-swap-places.md) — **Swap places** 原子效果（leave/enter 仅时点）
 - 实现：[`arkham_rules/`](../arkham_rules/)（`cargo test -p arkham_rules`）· [`arkham_gdext/`](../arkham_gdext/)
 
 ## 卡池数据（离线）

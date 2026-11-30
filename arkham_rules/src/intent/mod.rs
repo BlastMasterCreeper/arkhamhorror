@@ -18,6 +18,12 @@ pub enum Intent {
         from_region: String,
         to_region: String,
     },
+    /// Atomic place swap (FAQ 2.26 / Ethereal Slip) — **not** two moves.
+    /// Both cards must sit in location `on` regions; one CREATED write.
+    SwapPlaces {
+        a_id: String,
+        b_id: String,
+    },
     /// Insert a Facts.Relation (CREATED).
     FactInsert {
         relation: Relation,
@@ -86,6 +92,10 @@ pub enum CommitError {
         card_id: String,
         region_id: String,
     },
+    /// Card is not on any location `on` region.
+    NotAtLocation(String),
+    /// Both cards already share the same location — nothing to swap.
+    SameLocation(String),
 }
 
 /// Apply intents in order. `created` iff settlement-sort Data changed (Audience ignored).
@@ -168,6 +178,7 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
             to.card_ids.push(card_id.clone());
             Ok(())
         }
+        Intent::SwapPlaces { a_id, b_id } => apply_swap_places(snap, a_id, b_id),
         Intent::FactInsert { relation } => {
             snap.data
                 .facts
@@ -245,6 +256,114 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
             Ok(())
         }
     }
+}
+
+/// Timing-only leave/enter perspectives of a place swap (FAQ: leave+enter occur;
+/// **not** effect leaves — do not nest/move/describe swap as mutual MoveCard).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlaceTimingView {
+    Leave {
+        card_id: String,
+        location_id: String,
+    },
+    Enter {
+        card_id: String,
+        location_id: String,
+    },
+}
+
+/// Build the four timing views for a completed A↔B place swap.
+pub fn leave_enter_views_of_swap(
+    a_id: impl Into<String>,
+    a_from_location: impl Into<String>,
+    a_to_location: impl Into<String>,
+    b_id: impl Into<String>,
+    b_from_location: impl Into<String>,
+    b_to_location: impl Into<String>,
+) -> [PlaceTimingView; 4] {
+    let a_id = a_id.into();
+    let a_from = a_from_location.into();
+    let a_to = a_to_location.into();
+    let b_id = b_id.into();
+    let b_from = b_from_location.into();
+    let b_to = b_to_location.into();
+    [
+        PlaceTimingView::Leave {
+            card_id: a_id.clone(),
+            location_id: a_from,
+        },
+        PlaceTimingView::Enter {
+            card_id: a_id,
+            location_id: a_to,
+        },
+        PlaceTimingView::Leave {
+            card_id: b_id.clone(),
+            location_id: b_from,
+        },
+        PlaceTimingView::Enter {
+            card_id: b_id,
+            location_id: b_to,
+        },
+    ]
+}
+
+fn apply_swap_places(snap: &mut Snapshot, a_id: &str, b_id: &str) -> Result<(), CommitError> {
+    let a_loc = snap
+        .location_of(a_id)
+        .ok_or_else(|| CommitError::NotAtLocation(a_id.to_string()))?
+        .clone();
+    let b_loc = snap
+        .location_of(b_id)
+        .ok_or_else(|| CommitError::NotAtLocation(b_id.to_string()))?
+        .clone();
+    if a_loc == b_loc {
+        return Err(CommitError::SameLocation(a_loc));
+    }
+    let a_region = snap
+        .region_id_for_place(&a_loc, "on")
+        .ok_or_else(|| CommitError::MissingRegion(format!("on@{a_loc}")))?
+        .clone();
+    let b_region = snap
+        .region_id_for_place(&b_loc, "on")
+        .ok_or_else(|| CommitError::MissingRegion(format!("on@{b_loc}")))?
+        .clone();
+
+    // Single transaction: pull both, then push crossed — never two MoveCard steps.
+    take_from_region(snap, &a_region, a_id)?;
+    take_from_region(snap, &b_region, b_id)?;
+    push_to_region(snap, &b_region, a_id)?;
+    push_to_region(snap, &a_region, b_id)?;
+    Ok(())
+}
+
+fn take_from_region(snap: &mut Snapshot, region_id: &str, card_id: &str) -> Result<(), CommitError> {
+    let region = snap
+        .data
+        .board
+        .regions
+        .get_mut(region_id)
+        .ok_or_else(|| CommitError::MissingRegion(region_id.to_string()))?;
+    let pos = region
+        .card_ids
+        .iter()
+        .position(|c| c == card_id)
+        .ok_or_else(|| CommitError::CardNotInRegion {
+            card_id: card_id.to_string(),
+            region_id: region_id.to_string(),
+        })?;
+    region.card_ids.remove(pos);
+    Ok(())
+}
+
+fn push_to_region(snap: &mut Snapshot, region_id: &str, card_id: &str) -> Result<(), CommitError> {
+    let region = snap
+        .data
+        .board
+        .regions
+        .get_mut(region_id)
+        .ok_or_else(|| CommitError::MissingRegion(region_id.to_string()))?;
+    region.card_ids.push(card_id.to_string());
+    Ok(())
 }
 
 fn debit_stack(
@@ -675,5 +794,149 @@ mod tests {
             s1.data.facts.chronicle.remembered.get("visited_museum"),
             Some(&"true".to_string())
         );
+    }
+
+    fn snap_two_locations() -> Snapshot {
+        let mut snap = mini_snap();
+        snap.data.board.cards.insert(
+            "L2".into(),
+            Card {
+                id: "L2".into(),
+                definition_id: "01112".into(),
+                card_type: CardType::Location,
+                face: Face::B,
+                ..Card::default()
+            },
+        );
+        snap.data.board.cards.insert(
+            "E".into(),
+            Card {
+                id: "E".into(),
+                definition_id: "enemy".into(),
+                card_type: CardType::Enemy,
+                exhausted: true,
+                ..Card::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "on_L2".into(),
+            Region {
+                id: "on_L2".into(),
+                place: "on".into(),
+                host_card_id: "L2".into(),
+                card_ids: vec!["E".into()],
+                ..Region::default()
+            },
+        );
+        // Damage token stays on enemy card through swap (RR: retain tokens).
+        snap.data.board.regions.insert(
+            "tokens_E".into(),
+            Region {
+                id: "tokens_E".into(),
+                place: "tokens".into(),
+                host_card_id: "E".into(),
+                token_stacks: BTreeMap::from([("damage".into(), 2)]),
+                ..Region::default()
+            },
+        );
+        snap
+    }
+
+    #[test]
+    fn swap_places_is_atomic_created_and_exchanges_locations() {
+        let s0 = snap_two_locations();
+        assert_eq!(s0.location_of("I"), Some(&"L".to_string()));
+        assert_eq!(s0.location_of("E"), Some(&"L2".to_string()));
+        let views = leave_enter_views_of_swap("I", "L", "L2", "E", "L2", "L");
+        assert_eq!(
+            views[0],
+            PlaceTimingView::Leave {
+                card_id: "I".into(),
+                location_id: "L".into(),
+            }
+        );
+        assert_eq!(
+            views[1],
+            PlaceTimingView::Enter {
+                card_id: "I".into(),
+                location_id: "L2".into(),
+            }
+        );
+
+        let (s1, report) = commit(
+            s0,
+            &[Intent::SwapPlaces {
+                a_id: "I".into(),
+                b_id: "E".into(),
+            }],
+        )
+        .unwrap();
+        assert!(report.created);
+        assert_eq!(s1.location_of("I"), Some(&"L2".to_string()));
+        assert_eq!(s1.location_of("E"), Some(&"L".to_string()));
+        // Form + tokens retained on the card (not peeled by swap).
+        assert!(s1.data.board.cards["E"].exhausted);
+        assert_eq!(s1.token_on_card("E", "damage"), 2);
+    }
+
+    #[test]
+    fn cannot_move_guard_does_not_block_swap_places() {
+        use crate::legal::{legal, GuardedAct, LegalVerdict};
+        let mut s0 = snap_two_locations();
+        let g = guard_policy(
+            "buried_secrets",
+            "weak",
+            GuardPolarity::Restrict,
+            GatePayload::Move {
+                subject_id: "I".into(),
+            },
+        );
+        s0.data
+            .constraints
+            .policies
+            .insert(g.shell.id.clone(), g);
+        assert_eq!(
+            legal(
+                &s0.data,
+                &GuardedAct::Move {
+                    actor_id: "I".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+        // SwapPlaces is not a Move initiation — FAQ: not considered moved.
+        let (s1, report) = commit(
+            s0,
+            &[Intent::SwapPlaces {
+                a_id: "I".into(),
+                b_id: "E".into(),
+            }],
+        )
+        .unwrap();
+        assert!(report.created);
+        assert_eq!(s1.location_of("I"), Some(&"L2".to_string()));
+    }
+
+    #[test]
+    fn swap_places_same_location_errors() {
+        let mut s0 = snap_two_locations();
+        // Move enemy onto L first via board edit.
+        s0.data.board.regions.get_mut("on_L2").unwrap().card_ids.clear();
+        s0.data
+            .board
+            .regions
+            .get_mut("on_L")
+            .unwrap()
+            .card_ids
+            .push("E".into());
+        let err = commit(
+            s0,
+            &[Intent::SwapPlaces {
+                a_id: "I".into(),
+                b_id: "E".into(),
+            }],
+        )
+        .unwrap_err();
+        assert_eq!(err, CommitError::SameLocation("L".into()));
     }
 }

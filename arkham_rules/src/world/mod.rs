@@ -316,6 +316,8 @@ pub enum GatePayload {
     DiscoverClue { subject_id: String },
     SpendClue { subject_id: String },
     Attack { subject_id: String },
+    /// Narrow location move (Buried Secrets etc.). Does **not** gate SwapPlaces.
+    Move { subject_id: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -340,6 +342,7 @@ impl GatePayload {
             Self::DiscoverClue { .. } => "discover_clue",
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
+            Self::Move { .. } => "move",
         }
     }
 }
