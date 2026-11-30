@@ -192,6 +192,7 @@ Resolve（PLAY_CARD）
 | **附加座** | Grant 等折叠进 `Seats`（常带特征限制，如「额外手座位·仅 Firearm」） |
 | **需求** `need(c)` | 卡面槽符展开的种类多重集（如 `[hand_2]` → Hand×2）；**印刷底** |
 | **有效占用** | 印刷 `need` 经 subject-bound FoldStat `slot_need.<kind>`（`add`/`set`→≥0）→ 通用座占用数；本步**不**改限制座 φ / 授座 payload |
+| **竖切锚** | **07261** Enchant Weapon：附着武器 `add +1` `slot_need.arcane`（兼 Gain Relic）；**08089** Quickdraw Holster：附着 Firearm `set 0` `slot_need.hand`（选目标须有效手占用=1） |
 | **占用指派** `assignment` | 每张卡的每个**有效**需求 → 互异座位；须 kind 匹配且 \(\phi(c)\)（Shifting Slots：入场时定；座位/内容变时可重指派） |
 
 **无溢出** \(\iff\) 存在合法指派。  
@@ -369,3 +370,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.14：`clear(S)` 反事实同时撤 \(\mathrm{grants}(S)\)；非冻座只减占用 |
 | 2026-11-30 | v0.15：座位 \(\phi\) = `CharPred`（有效特性查询）；`AssignCtx` 注入 defs/blank/Data |
 | 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
+| 2026-11-30 | v0.17：竖切 07261（+arcane）/ 08089（手占用 set 0）；有效需求须扫各类（含印刷 0 的 add） |

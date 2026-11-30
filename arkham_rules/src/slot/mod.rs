@@ -16,7 +16,7 @@ use crate::characteristic::{
 };
 use crate::query::query_stat_for_subject;
 use crate::world::Data;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Context for seat φ evaluation (characteristic query).
 #[derive(Clone, Copy)]
@@ -178,15 +178,23 @@ struct Demand {
     kind: SlotKind,
 }
 
+const ALL_KINDS: [SlotKind; 6] = [
+    SlotKind::Hand,
+    SlotKind::Arcane,
+    SlotKind::Ally,
+    SlotKind::Body,
+    SlotKind::Accessory,
+    SlotKind::Tarot,
+];
+
 fn demands_for(occupiers: &[SlotOccupier], ctx: &AssignCtx<'_>) -> Vec<Demand> {
     let mut out = Vec::new();
     for o in occupiers {
-        let mut printed: BTreeMap<SlotKind, i32> = BTreeMap::new();
-        for kind in &o.need {
-            *printed.entry(*kind).or_default() += 1;
-        }
-        for (kind, count) in printed {
-            let n = query_slot_need(ctx.data, &o.card_id, kind, count);
+        // Walk every kind: FoldStat may **add** occupancy beyond printed icons
+        // (07261 +1 arcane on a hand-only weapon).
+        for kind in ALL_KINDS {
+            let printed = o.need.iter().filter(|k| **k == kind).count() as i32;
+            let n = query_slot_need(ctx.data, &o.card_id, kind, printed);
             for _ in 0..n {
                 out.push(Demand {
                     card_id: o.card_id.clone(),
@@ -466,11 +474,14 @@ pub fn unrestricted_kind_pressure(
     for o in &board.occupiers {
         let printed = o.need.iter().filter(|n| **n == kind).count() as i32;
         let n = query_slot_need(ctx.data, &o.card_id, kind, printed);
+        if n <= 0 {
+            continue;
+        }
         let can_use_restricted = restricted
             .iter()
             .any(|s| s.filter.allows(ctx, &o.card_id));
         if !can_use_restricted {
-            hard_needs += n.max(0) as usize;
+            hard_needs += n as usize;
         }
     }
     (unrestricted, hard_needs)
@@ -937,65 +948,64 @@ mod tests {
         );
     }
 
+    /// 07261 Enchant Weapon — attached Weapon gains Relic and takes up an **arcane**
+    /// slot in addition to its other slots → subject FoldStat `add +1` on
+    /// `slot_need.arcane` (printed arcane 0). Attach relation itself is out of cut.
     #[test]
-    fn fold_stat_zeros_generic_hand_occupancy() {
-        // 2 Any hand seats; three 1-hand cards → overflow unless one occupies 0.
+    fn anchor_07261_enchant_weapon_adds_arcane_occupancy() {
+        use crate::characteristic::{has_effective_trait, KIND_TRAIT};
+        use crate::intent::{commit, gained, Intent};
         use crate::query::fold_stat_policy;
-        use crate::world::ModifierPayload;
-        use std::collections::BTreeMap;
+        use crate::world::{ModifierPayload, Subject};
 
-        let mut data = Data::default();
-        let policy = fold_stat_policy(
-            "a.no_hand",
-            "a",
+        let mut defs = DefinitionTable::default();
+        defs.insert("gun_def", profile(&["Weapon", "Firearm", "Item"]));
+        defs.insert("tome_def", profile(&["Tome"]));
+        let mut snap = Snapshot::default();
+        put_asset(&mut snap.data, "gun", "gun_def");
+        put_asset(&mut snap.data, "tome", "tome_def");
+
+        let mut arcane_fold = fold_stat_policy(
+            "07261.slot_need.arcane",
+            "07261",
             ModifierPayload {
-                stat: slot_need_stat(SlotKind::Hand),
-                op: "set".into(),
-                value: 0,
-                ..ModifierPayload::default()
-            },
-        );
-        data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
-        let defs = DefinitionTable::default();
-        let ctx = AssignCtx {
-            data: &data,
-            defs: &defs,
-            blanks: None,
-        };
-        let b = hand_board_three();
-        assert!(
-            is_assignable(&b, &ctx),
-            "FoldStat set slot_need.hand=0 on a → effective 2 needs / 2 seats"
-        );
-        assert_eq!(query_slot_need(&data, "a", SlotKind::Hand, 1), 0);
-        assert_eq!(query_slot_need(&data, "b", SlotKind::Hand, 1), 1);
-    }
-
-    #[test]
-    fn fold_stat_add_extra_hand_occupancy_causes_overflow() {
-        use crate::query::fold_stat_policy;
-        use crate::world::ModifierPayload;
-        use std::collections::BTreeMap;
-
-        let mut data = Data::default();
-        let policy = fold_stat_policy(
-            "a.plus_hand",
-            "a",
-            ModifierPayload {
-                stat: slot_need_stat(SlotKind::Hand),
+                stat: slot_need_stat(SlotKind::Arcane),
                 op: "add".into(),
                 value: 1,
                 ..ModifierPayload::default()
             },
         );
-        data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
-        let defs = DefinitionTable::default();
+        // Source = event; subject = attached weapon.
+        arcane_fold.shell.subject = Subject::Bound {
+            card_id: "gun".into(),
+        };
+
+        let (snap, report) = commit(
+            snap,
+            &[
+                Intent::GainInsert {
+                    gain: gained("07261.relic", "gun", KIND_TRAIT, "Relic"),
+                },
+                Intent::ConstraintInsert {
+                    policy: arcane_fold,
+                },
+            ],
+        )
+        .unwrap();
+        assert!(report.created);
+
+        assert!(has_effective_trait(
+            &snap.data, &defs, None, "gun", "Relic"
+        ));
+        assert_eq!(query_slot_need(&snap.data, "gun", SlotKind::Hand, 1), 1);
+        assert_eq!(query_slot_need(&snap.data, "gun", SlotKind::Arcane, 0), 1);
+
         let ctx = AssignCtx {
-            data: &data,
+            data: &snap.data,
             defs: &defs,
             blanks: None,
         };
-        // 2 seats; a needs 1+1=2, b needs 1 → overflow
+        // Base: 2 hand + 2 arcane. gun Hand×1 (+Arcane×1 folded), tome Arcane×1 → ok.
         let b = SlotBoard {
             seats: vec![
                 SlotSeat {
@@ -1008,14 +1018,161 @@ mod tests {
                     kind: SlotKind::Hand,
                     filter: SeatFilter::Any,
                 },
+                SlotSeat {
+                    id: "arcane:0".into(),
+                    kind: SlotKind::Arcane,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "arcane:1".into(),
+                    kind: SlotKind::Arcane,
+                    filter: SeatFilter::Any,
+                },
             ],
             occupiers: vec![
-                occ("a", &[SlotKind::Hand], true),
-                occ("b", &[SlotKind::Hand], true),
+                occ("gun", &[SlotKind::Hand], true),
+                occ("tome", &[SlotKind::Arcane], true),
             ],
             deferred: BTreeSet::new(),
         };
-        assert!(is_overflow(&b, &ctx));
-        assert_eq!(query_slot_need(&data, "a", SlotKind::Hand, 1), 2);
+        assert!(
+            is_assignable(&b, &ctx),
+            "07261: gun keeps hand + gains 1 arcane; tome uses other arcane"
+        );
+
+        // Fill both arcane with printed needs → gun's extra arcane overflows.
+        let crowded = SlotBoard {
+            seats: b.seats.clone(),
+            occupiers: vec![
+                occ("gun", &[SlotKind::Hand], true),
+                occ("tome", &[SlotKind::Arcane], true),
+                occ("scroll", &[SlotKind::Arcane], true),
+            ],
+            deferred: BTreeSet::new(),
+        };
+        assert!(
+            is_overflow(&crowded, &ctx),
+            "07261 extra arcane need overflows when both arcane seats printed-full"
+        );
+    }
+
+    /// 08089 Quickdraw Holster — attached Firearm **takes up no hand slots**
+    /// → subject FoldStat `set 0` on `slot_need.hand`.
+    #[test]
+    fn anchor_08089_holster_zeros_attached_hand_occupancy() {
+        use crate::intent::{commit, Intent};
+        use crate::query::fold_stat_policy;
+        use crate::world::{ModifierPayload, Subject};
+
+        let mut snap = Snapshot::default();
+        put_asset(&mut snap.data, "holster", "holster_def");
+        put_asset(&mut snap.data, "pistol", "pistol_def");
+        put_asset(&mut snap.data, "knife", "knife_def");
+        put_asset(&mut snap.data, "book", "book_def");
+
+        let mut policy = fold_stat_policy(
+            "08089.slot_need.hand",
+            "08089",
+            ModifierPayload {
+                stat: slot_need_stat(SlotKind::Hand),
+                op: "set".into(),
+                value: 0,
+                ..ModifierPayload::default()
+            },
+        );
+        policy.shell.subject = Subject::Bound {
+            card_id: "pistol".into(),
+        };
+        let (snap, _) = commit(
+            snap,
+            &[Intent::ConstraintInsert { policy }],
+        )
+        .unwrap();
+
+        assert_eq!(query_slot_need(&snap.data, "pistol", SlotKind::Hand, 1), 0);
+        assert_eq!(query_slot_need(&snap.data, "knife", SlotKind::Hand, 1), 1);
+
+        let defs = DefinitionTable::default();
+        let ctx = AssignCtx {
+            data: &snap.data,
+            defs: &defs,
+            blanks: None,
+        };
+        // Holster Body + pistol (hand printed, effective 0) + knife + book → 2 hand needs / 2 seats.
+        let b = SlotBoard {
+            seats: vec![
+                SlotSeat {
+                    id: "hand:0".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "hand:1".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "body:0".into(),
+                    kind: SlotKind::Body,
+                    filter: SeatFilter::Any,
+                },
+            ],
+            occupiers: vec![
+                occ("holster", &[SlotKind::Body], true),
+                occ("pistol", &[SlotKind::Hand], true),
+                occ("knife", &[SlotKind::Hand], true),
+                occ("book", &[SlotKind::Hand], true),
+            ],
+            deferred: BTreeSet::new(),
+        };
+        assert!(
+            is_assignable(&b, &ctx),
+            "08089: attached pistol occupies 0 hand → knife+book fit 2 hand seats"
+        );
+        assert!(!is_assignable(
+            &SlotBoard {
+                seats: b.seats.clone(),
+                occupiers: vec![
+                    occ("holster", &[SlotKind::Body], true),
+                    occ("pistol", &[SlotKind::Hand], true),
+                    occ("knife", &[SlotKind::Hand], true),
+                    occ("book", &[SlotKind::Hand], true),
+                ],
+                deferred: BTreeSet::new(),
+            },
+            &AssignCtx {
+                data: &Data::default(),
+                defs: &defs,
+                blanks: None,
+            }
+        ));
+    }
+
+    /// 08089 choose filter: Firearm **taking up only 1 hand slot** → effective need == 1.
+    #[test]
+    fn anchor_08089_attach_filter_one_hand_occupancy() {
+        assert_eq!(query_slot_need(&Data::default(), "pistol", SlotKind::Hand, 1), 1);
+        assert_eq!(query_slot_need(&Data::default(), "shotgun", SlotKind::Hand, 2), 2);
+        // After a lasting -1 fold, a printed Hand×2 could become eligible (not on 08089 text;
+        // shows query site is effective occupancy, not raw icons alone).
+        use crate::query::fold_stat_policy;
+        use crate::world::{ModifierPayload, Subject};
+        use std::collections::BTreeMap;
+        let mut data = Data::default();
+        let mut policy = fold_stat_policy(
+            "x.minus_hand",
+            "buff",
+            ModifierPayload {
+                stat: slot_need_stat(SlotKind::Hand),
+                op: "add".into(),
+                value: -1,
+                ..ModifierPayload::default()
+            },
+        );
+        policy.shell.subject = Subject::Bound {
+            card_id: "shotgun".into(),
+        };
+        data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
+        assert_eq!(query_slot_need(&data, "shotgun", SlotKind::Hand, 2), 1);
     }
 }
