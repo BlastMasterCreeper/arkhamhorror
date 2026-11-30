@@ -284,6 +284,9 @@ Presentation：`ResponsePrompt`（`core/timing/response_prompt.gd`）为单次�
 
 ## 7. Initiation Sequence（Grimoire V）
 
+> **FP 流程重整理（2026-11-30）**：两段式——**随拍有效性**（含费用可行性；叠费=查询折叠）→ 突变序 **Pay → AOO → Commence → Resolve**。  
+> 权威叙述见 **[43-initiation-flow.md](43-initiation-flow.md)**。下文 Grimoire/旧 Pipeline ID 保留对照；实现勿再把 Pre/叠费做成独立 Data 写入 brick。
+
 ```gdscript
 class AbilityInitiationPipeline:
     func initiate(intent: InitiationIntent, ctx: GameContext) -> InitiationResult:

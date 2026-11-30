@@ -1,0 +1,144 @@
+# 43 · 发起流程（FP · 重整理）
+
+> **状态**：设计裁决稿（AHLP-17）  
+> **口径**：不拘泥旧 `AbilityInitiationPipeline` / `INIT_PRE_*` 拆步代码  
+> **偏好**：有效性含费用可行性；叠费 = 查询折叠，**非**独立突变步；可行性常时随拍
+
+**对照**：Grimoire V 叙述 · [06](06-ability-initiation.md) Eligibility · [07-composition §4](07-composition.md) 有效性=CREATED · FoldCost [41](41-fold-cost.md)
+
+---
+
+## 0. 一句话
+
+**发起 = 随拍有效性（只读）过门 → 突变序（Pay → AOO → Commence → Resolve）。**  
+打出（`PLAY_CARD`）与发动能力**共用**这两段；入口种类不同，不要把打出收成能力。
+
+---
+
+## 1. 两段式总图
+
+```text
+┌─ 窗 / 路径 ─────────────────────────────────────────────┐
+│  InitiationPool / ResponsePool：选出一条路径或能力       │
+│  窗只过滤「此刻可发起的路径」；不替代随拍有效性           │
+└────────────────────────────┬────────────────────────────┘
+                             ▼
+┌─ A. 有效性（随 Snapshot；不写 Data；不占手续栈）─────────┐
+│  限制 · 情景 · 配额 · 费用可行性 · 效果体 dry-run        │
+│  任一失败 → 不能发起（不进入突变序）                       │
+└────────────────────────────┬────────────────────────────┘
+                             ▼ 过门
+┌─ B. 突变序（可记步；改 Data / nest）─────────────────────┐
+│  1. Pay costs                                            │
+│  2. AOO（条件触发；可 SKIP_AOO）                           │
+│  3. Commence（开始打出/发动）                             │
+│  4. Resolve（解释效果体）                                 │
+└──────────────────────────────────────────────────────────┘
+```
+
+COLLECT / 池选用是**窗侧**事务，**不是**突变序里的一步。
+
+---
+
+## 2. A · 有效性（随拍）
+
+对**当前** `Snapshot` 求值；偏好：**常时刷新**，不为「选用后」另开复核仪式。
+
+| 块 | 问什么 | 引擎落点（FP） |
+|---|---|---|
+| 限制 / 情景 / 配额 | 规则与卡面条件是否允许 | `legal` / GuardIntent · 条件 · Limit（旧 L3–L5） |
+| **费用可行性** | 叠费后能否付清 | FoldCost 查询站 + 路径 `resource_cost_delta` 等 → `can_pay`（旧 L6） |
+| **效果体 dry-run** | 自身效果体能否至少一项 **CREATED** | 同源走树；费用/框架弃置**不计** CREATED（旧 L7 · [07 §4](07-composition.md)） |
+
+### 2.1 费用可行性 ∈ 有效性
+
+- 付不起 → **不能发起**（与限制失败同类）。  
+- 费用本身**不是**效果体 CREATED（弃牌/付资源是成本，不是「正文改变局面」）。  
+- 空正文事件 → 编译 `EmptySettle`，L7 认 CREATED（FAQ 1.27 收口），仍须过费用可行性。
+
+### 2.2 叠费 ≠ 独立突变步
+
+```text
+effective_cost = fold(printed, lasting FoldStat…) ± path_delta → max(0, ·)
+```
+
+- 发生在**读费用**时（有效性 `can_pay` 与突变序 Pay **共用同一折叠**）。  
+- **禁止**：单独 brick「先把修正写进 Data / Intent，再付费」。  
+- Grimoire「1. Apply cost modifiers」= **先叠后付**的序关系；引擎落成查询折叠，不是 `INIT_1` 写局面。
+
+### 2.3 与窗的关系
+
+| | |
+|---|---|
+| 窗 | 过滤可展示 / 可点选的路径（如 Fast 绑玩家窗；cheap = 任意允许的 PLAY_CARD） |
+| 有效性 | 对候选路径**随时**可算；高亮、AI、强制自动发起都读同一套 |
+
+---
+
+## 3. B · 突变序（过门后）
+
+仅在有效性通过后执行。步序固定；步间可记 Chronicle / EventRecord（可选），**不要**为日志锚伪造突变。
+
+| # | 步 | 写什么 | 备注 |
+|---|---|---|---|
+| 1 | **Pay** | 资源 / 行动 / 横置 / 弃牌… Intent `commit` | **唯一**费用写入步；数额来自 §2.2 折叠 |
+| 2 | **AOO** | 条件满足则 nest 敌人攻击 | 付完**会引发借机**的 cost 后、主体前；`SKIP_AOO` → 原流程跳过 |
+| 3 | **Commence** | 开始打出/发动（如进 limbo、事件离手…） | 种类相关；打出 ≠ 能力 |
+| 4 | **Resolve** | 解释效果体（Composition / Eff） | 真空禁止；须在已压栈手续或本帧约定宿主内 |
+
+**In-play 源卡在发起中离场**：手续仍跑完（Grimoire）。
+
+### 3.1 明确不是突变序的东西
+
+| 旧名 / 说法 | 归宿 |
+|---|---|
+| `INIT_PRE_RESTRICTIONS`「复核」 | 并入 §2 随拍有效性 |
+| `INIT_PRE_COST_CHECK` | 并入 §2 费用可行性 |
+| `INIT_1_APPLY_MODIFIERS` | 并入 §2.2 查询折叠（可打日志，不写 Data） |
+| COLLECT L0–L5 | 窗侧候选；发起前有效性会再读现态 |
+| leave / enter | 时点视角（如 SwapPlaces）；不是发起步骤 |
+
+---
+
+## 4. 入口种类（同管线，不同载荷）
+
+| 入口 | 有效性要点 | Commence / Resolve |
+|---|---|---|
+| `PLAY_CARD` | 路径（默认 / AlternatePlayGrant）；Fast 窗约束 | 进场或事件结算外壳 + 效果体 |
+| 激活 / 免费 / 反应 | Hook + 能力费用 | 通常无「打出进场」；Resolve 能力体 |
+| Forced | 窗内自动；仍过有效性 | 同能力 Resolve |
+
+路径模型（Chuck 等）见 [39](39-chuck-initiation-path.md)：额外费用 → **可选路径**，非 Would。
+
+---
+
+## 5. 与旧七步 ID 对照（迁移）
+
+| 旧 Pipeline ID | 本整理 |
+|---|---|
+| `INIT_PRE_RESTRICTIONS` | §2 限制块 |
+| `INIT_PRE_COST_CHECK` | §2 费用可行性 |
+| `INIT_1_APPLY_MODIFIERS` | §2.2 折叠（非突变） |
+| `INIT_2_PAY_COSTS` | §3 Pay |
+| `INIT_2B_AOO` | §3 AOO |
+| `INIT_3_COMMENCE` | §3 Commence |
+| `INIT_4_RESOLVE` | §3 Resolve |
+
+实现时可保留字符串作**遥测/日志**，语义以本文为准；**禁止**再把 Pre/叠费做成与 Pay 同级的 Data 写入 brick。
+
+---
+
+## 6. FP 落地建议（后续竖切，本文不实现）
+
+1. `check_initiation_validity(snap, path|ability) -> Ok|Forbid(reason)` — 只读；含 FoldCost `can_pay` + 效果 dry-run。  
+2. `run_initiation(snap, …) -> Snapshot'` — 仅 Ok 后：Pay intents →（AOO stub/SKIP）→ Commence → Resolve。  
+3. 首刀：`PLAY_CARD` 默认路径 + 资源费；AOO stub；Resolve = `Do(Intent)` / 空 `EmptySettle`。  
+4. 不接：完整 COLLECT UI、完整 AOO nest、gdext 暴露。
+
+---
+
+## 7. 修订
+
+| 日期 | 说明 |
+|---|---|
+| 2026-11-30 | v0.1：AHLP-17 两段式重整理；有效性含费用；叠费非独立突变步 |
