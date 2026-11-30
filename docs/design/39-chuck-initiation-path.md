@@ -34,7 +34,17 @@ Constant（Chuck ready in play）打开路径目录
 选路径 → evaluate_path（窗 / 横置 / 折后资源）→ 通过后才打开发起
 ```
 
-完整引擎里目录应随 **InitiationPool 节拍** refresh；本竖切 API 仍是惰性 `offer`/`evaluate`，调用方传 `chuck_ready_id`。
+### 可发起目录 · 随哪类拍刷新（勿混）
+
+| 路径 | 进目录的场合 | 随拍 refresh |
+|---|---|---|
+| **Fast**（②） | Fast / 玩家时间段类打出窗（Taboo：仅你的回合） | **该窗**内 COLLECT / InitiationPool 节拍 |
+| **Cheap**（③） | **允许普通（可耗行动）打出**的场合——**不**限于玩家时间段 | 那些打出场合的相关拍 |
+| default（①） | 同普通打出 | 同上 |
+
+先前若把「Chuck 路径都随玩家时间段 InitiationPool 刷」一概而论，只对 Fast 成立；**减费路线可以不只在玩家时间段**。
+
+本竖切 API 仍是惰性 `offer`/`evaluate`（`chuck_ready_id` 由调用方传）；完整引擎接线时按上表分流，勿把 cheap 滤进「仅玩家窗」。
 
 ---
 
@@ -117,10 +127,11 @@ Chuck ready → `[default, chuck_fast, chuck_cheap]`。
 |---|---|
 | default | action 1；付满印刷资源 |
 | chuck_fast | action 0；资源不打折；exhaust + pay |
-| chuck_cheap | delta −2；有 2 资源可打印刷 3；默认路径同场面不够 |
+| chuck_cheap | delta −2；有 2 资源可打印刷 3；默认路径同场面不够；**非己回合仍可 evaluate** |
+| cheap vs fast 窗 | cheap `WindowConstraint::None`；fast 非己回合 → `WindowNotOpen` |
 | cheap commit | 横置 + 池减少折后量 |
 | offer | 三条路径 |
-| 已横置 / 非己回合 / 非 Would | 同前 |
+| 已横置 / 非 Would | 同前 |
 
 `cd arkham_rules && cargo test initiation`
 
@@ -130,7 +141,7 @@ Chuck ready → `[default, chuck_fast, chuck_cheap]`。
 
 - +2 技能选项（多半不改发起费用可行性）
 - 通用 lasting FoldCost / 多源叠费
-- 完整 Initiation 七步、AOO、效果体；InitiationPool 每拍接线
+- 完整 Initiation 七步、AOO、效果体；按场合分流的每拍 COLLECT 接线（Fast→玩家/Fast 窗；Cheap→普通打出场合）
 - Trait 自动过滤；PI 选路径 Gate；gdext
 
 ---

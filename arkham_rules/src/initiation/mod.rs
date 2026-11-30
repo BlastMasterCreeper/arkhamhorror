@@ -143,6 +143,8 @@ pub fn chuck_fast_path(chuck_id: impl Into<String>, event_id: impl Into<String>)
 /// Chuck 09072 Constant — −2 resource additional-cost initiation path.
 ///
 /// Still PlayAction (choose one — not Fast). Resource feasibility uses `resource_cost_delta = -2`.
+/// Window: **not** Player-Window-only — eligible wherever ordinary (action) play is allowed;
+/// full-engine COLLECT must refresh it on those beats, not only InitiationPool player windows.
 pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>) -> InitiationPath {
     let chuck = chuck_id.into();
     let subject_id = event_id.into();
@@ -154,6 +156,7 @@ pub fn chuck_cheap_path(chuck_id: impl Into<String>, event_id: impl Into<String>
         additional_costs: vec![AdditionalCost::Exhaust {
             card_id: chuck.clone(),
         }],
+        // Ordinary play occasions — do not bind to Fast / player-window-only.
         window: WindowConstraint::None,
         resource_cost_delta: -2,
         opened_by: Some(chuck),
@@ -368,17 +371,30 @@ mod tests {
         assert_eq!(path.window, WindowConstraint::None);
 
         // Printed 3 with −2 → need 1; have 2 → ok. Without fold would need 3 and fail.
-        let eval = evaluate_path(&snap.data, &path, &ctx(3, true)).unwrap();
+        // `during_turn: false` — cheap is not Player-Window / Fast-only.
+        let eval = evaluate_path(&snap.data, &path, &ctx(3, false)).unwrap();
         assert_eq!(eval.play_action_cost, 1);
         assert_eq!(eval.effective_resource_cost, 1);
         assert_eq!(effective_resource_cost(3, -2), 1);
         assert_eq!(effective_resource_cost(1, -2), 0);
 
         let default = default_play_path("event", false);
-        let err = evaluate_path(&snap.data, &default, &ctx(3, true)).unwrap_err();
+        let err = evaluate_path(&snap.data, &default, &ctx(3, false)).unwrap_err();
         assert_eq!(
             err,
             PathError::InsufficientResources { have: 2, need: 3 }
+        );
+    }
+
+    #[test]
+    fn cheap_path_ok_outside_controller_turn_unlike_fast() {
+        let snap = snap_with_chuck(false, 5);
+        let cheap = chuck_cheap_path("chuck", "event");
+        evaluate_path(&snap.data, &cheap, &ctx(2, false)).unwrap();
+        let fast = chuck_fast_path("chuck", "event");
+        assert_eq!(
+            evaluate_path(&snap.data, &fast, &ctx(2, false)).unwrap_err(),
+            PathError::WindowNotOpen
         );
     }
 
