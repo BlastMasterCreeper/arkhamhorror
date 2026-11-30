@@ -200,22 +200,23 @@ Resolve（PLAY_CARD）
 - **PI** = 有限期复选 + 确认；**不是** nest `seq.choose.*`，也**不是**「弃一张 → 再 ask」。  
 - **禁止真空**改 Store；弃置仍走 Intent / 退场结算。
 
-#### 3.3.2b 同时 vs nest（入场触发）
+#### 3.3.2b 同时 settle vs 入场时点上的响应 nest（勿混）
 
-规则：弃置与新卡**入槽同时**。按 [15 §4.0.5](15-timing-entry-catalog.md)：nest = 上一步已触发本步时点锚。若先完整入场（含其 When/After）再 nest `slot_reconcile`，会把**同时**做成**先后**——**不要这样 nest**。
+两件不同的事：
 
-| | |
+| 问题 | 答案 |
 |---|---|
-| **推荐** | 同一 Resolve settle 包：`入场(C) ∥ 弃置(S)`（Simultaneous / 一批 commit）；PI 在 **commit 前**选好 S，核校验后与入场一并写入 |
-| **不推荐** | 入场 settle 完成 → nest 子 `seq.effect.slot_reconcile` 再弃（时序错位） |
-| **PI** | 永不 nest |
-| **减槽 / 转槽**（无「新入场卡」同时约束） | 改槽效果 settle 后，调和可作**后续**步骤；若弃置需独立时点帧，再按 §4.0.5 判是否 nest——与「入场∥弃置」不是同一案 |
+| **槽位弃置** 要不要做成「入场完成后再 nest 子调和」？ | **不要**——弃置与入槽**同时**；PI 预选 S → 核校验 → 同一 settle 包 `入场(C) ∥ 弃置(S)` |
+| **入场时**（听广义移动→进场过滤）上，其它能力/响应能不能 **nest**？ | **能**——同时弃置**不关闭、不禁止**入场时点开窗；合法 Forced / `[reaction]` 等仍按 TimingBus / ResponsePool 进窗，选用后照常 nest |
 
 ```text
-入场导致超出：
-  PI 选 S → 核校验 → commit { Place(C), Discard(S…) } 同时
-  （不要：Place(C) 整帧结束 → nest → Discard）
+commit Simultaneous { Place(C), Discard(S…) }
+  → 入场时点（C）：可 offer → 其它响应可 nest     ← 本题：允许
+  → 退场时点（S 中各卡）：同样可 offer / nest
+  （不要把「弃置与入场同时」理解成「入场时点禁止嵌套响应」）
 ```
+
+同时批内多条结算的时点竞争 / 队长排序仍走既有同时点规则（07）；与「槽位调和本身不要事后 nest」无关。
 
 #### 3.3.3 入场导致超出：新来者非优先（规则缺口补）
 
@@ -329,4 +330,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.8：勾选一旦恰好满足 → 禁止再点选（仍可反选） |
 | 2026-11-30 | v0.9：§3.3.5 槽位：规则核 vs PI 分界 |
 | 2026-11-30 | v0.10：确认后的 S 必须经规则核 exact_cover 等校验；PI 门闩不可代核 |
-| 2026-11-30 | v0.11：入场∥弃置同时 → 禁止 nest 成先后；同一 settle 包 Simultaneous |
+| 2026-11-30 | v0.11：入场∥弃置同时 settle；入场时点上其它响应仍可 nest（与调和勿事后 nest 区分） |
