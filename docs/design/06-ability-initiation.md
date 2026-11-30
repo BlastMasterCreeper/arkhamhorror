@@ -284,8 +284,9 @@ Presentation：`ResponsePrompt`（`core/timing/response_prompt.gd`）为单次�
 
 ## 7. Initiation Sequence（Grimoire V）
 
-> **FP 流程重整理（2026-11-30）**：两段式——**随拍有效性**（含费用可行性；叠费=查询折叠）→ 突变序 **Pay → AOO → Commence → Resolve**。  
-> 权威叙述见 **[43-initiation-flow.md](43-initiation-flow.md)**。下文 Grimoire/旧 Pipeline ID 保留对照；实现勿再把 Pre/叠费做成独立 Data 写入 brick。
+> **FP 流程重整理（2026-11-30）**：两段式——**随拍有效性**（含费用可行性；叠费=查询折叠）→ 突变序 **Pay → AOO → Resolve**。  
+> **Commence** = Grimoire 包装时点 / 日志锚（可 Cancel），**非**与 Pay 同级的独立 Data 写入；事件→limbo、支援进场并入 Resolve 前段。  
+> 权威叙述见 **[43-initiation-flow.md](43-initiation-flow.md)**。下文 Grimoire/旧 Pipeline ID 保留对照；实现勿再把 Pre/叠费/Commence 做成独立突变 brick。
 
 ```gdscript
 class AbilityInitiationPipeline:

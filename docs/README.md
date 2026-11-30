@@ -40,7 +40,7 @@
 - [design/40-gdext-rules-bridge.md](design/40-gdext-rules-bridge.md) — **gdext M3** 宿主门面（`RulesSession` / `RulesBridge`）
 - [design/41-fold-cost.md](design/41-fold-cost.md) — **FoldCost** 资源费用多源 FoldStat（MOD-Q-COST）
 - [design/42-swap-places.md](design/42-swap-places.md) — **Swap places** 原子效果（leave/enter 仅时点）
-- [design/43-initiation-flow.md](design/43-initiation-flow.md) — **发起流程**重整理（有效性随拍 ∪ Pay→AOO→Commence→Resolve）
+- [design/43-initiation-flow.md](design/43-initiation-flow.md) — **发起流程**重整理（有效性随拍 ∪ Pay→AOO→Resolve；Commence=包装时点）
 - 实现：[`arkham_rules/`](../arkham_rules/)（`cargo test -p arkham_rules`）· [`arkham_gdext/`](../arkham_gdext/)
 
 ## 卡池数据（离线）

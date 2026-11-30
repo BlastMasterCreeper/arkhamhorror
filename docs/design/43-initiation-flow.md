@@ -2,7 +2,7 @@
 
 > **状态**：设计裁决稿（AHLP-17）  
 > **口径**：不拘泥旧 `AbilityInitiationPipeline` / `INIT_PRE_*` 拆步代码  
-> **偏好**：有效性含费用可行性；叠费 = 查询折叠，**非**独立突变步；可行性常时随拍
+> **偏好**：有效性含费用可行性；叠费 = 查询折叠，**非**独立突变步；可行性常时随拍；**Commence = 包装时点**（非独立突变）
 
 **对照**：Grimoire V 叙述 · [06](06-ability-initiation.md) Eligibility · [07-composition §4](07-composition.md) 有效性=CREATED · FoldCost [41](41-fold-cost.md)
 
@@ -10,7 +10,8 @@
 
 ## 0. 一句话
 
-**发起 = 随拍有效性（只读）过门 → 突变序（Pay → AOO → Commence → Resolve）。**  
+**发起 = 随拍有效性（只读）过门 → 突变序（Pay → AOO → Resolve）。**  
+Grimoire「Commence」= **包装时点**（可 Cancel / 日志），不是与 Pay 同级的 Data 写入；事件→limbo、支援进场等打出外壳并入 **Resolve 前段**。  
 打出（`PLAY_CARD`）与发动能力**共用**这两段；入口种类不同，不要把打出收成能力。
 
 ---
@@ -38,8 +39,8 @@
 ┌─ B. 突变序（可记步；改 Data / nest）─────────────────────┐
 │  1. Pay costs                                            │
 │  2. AOO（条件触发；可 SKIP_AOO）                           │
-│  3. Commence（开始打出/发动）                             │
-│  4. Resolve（解释效果体）                                 │
+│  3. Resolve（打出外壳 + 效果体；见 §3.2）                  │
+│     · Commence = 进入 Resolve 时的包装时点（非第 4 突变）  │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -102,7 +103,7 @@ offer → 按路径 validity+窗 过滤
   → Gate / 池：玩家确认 path_k（= 使用其来源能力；单候选也提示）
   → 世界侧仅收到 path_k（无「已确认能力」布尔参数）
   → check_initiation_validity(snap, path_k)
-  → Ok → Pay(path_k) → AOO → Commence → Resolve
+  → Ok → Pay(path_k) → AOO → Resolve（含打出外壳）
 ```
 
 **一条路径 = 一次完整发起候选**（费用、窗、来源能力已绑在路径上）。禁止：先按默认路径开启发起，再在中途「改选」成 Chuck Fast（那是 Would 失败读法）。禁止：把「是否用 Chuck」做成 `Data` 字段或发起参数再分支。
@@ -117,18 +118,38 @@ offer → 按路径 validity+窗 过滤
 |---|---|---|---|
 | 1 | **Pay** | 资源 / 行动 / 横置 / 弃牌… Intent `commit` | **唯一**费用写入步；数额来自 §2.2 折叠 |
 | 2 | **AOO** | 条件满足则 nest 敌人攻击 | 付完**会引发借机**的 cost 后、主体前；`SKIP_AOO` → 原流程跳过 |
-| 3 | **Commence** | 开始打出/发动（如进 limbo、事件离手…） | 种类相关；打出 ≠ 能力 |
-| 4 | **Resolve** | 解释效果体（Composition / Eff） | 真空禁止；须在已压栈手续或本帧约定宿主内 |
+| 3 | **Resolve** | 打出外壳（若有）+ 效果体 | 真空禁止；须在已压栈手续或本帧约定宿主内 |
 
 **In-play 源卡在发起中离场**：手续仍跑完（Grimoire）。
 
-### 3.1 明确不是突变序的东西
+### 3.1 Commence = 包装时点（非独立突变）
+
+Grimoire「The card commences being played / effects attempt to initiate」在 FP 里落成：
+
+| | |
+|---|---|
+| **是** | 进入 Resolve 时的**时点 / 日志锚**（可挂 Cancel「未结算前打断」；`INIT_3_COMMENCE` 可留作遥测名） |
+| **不是** | 与 Pay 同级、单独 `commit` 一批「Commence Intent」的义务 brick |
+| **区划写入** | 事件→**悬置（limbo）**、支援手牌→play 等 = **Resolve 前段外壳**（先于卡面正文），仍属 Resolve，不单开 Commence 突变步 |
+
+```text
+Resolve（PLAY_CARD 例）
+  ├─ [时点 Commence]        ← 包装；可 Cancel；可不写 Data
+  ├─ 外壳：event→limbo / asset→play   ← 真实写入，属 Resolve
+  ├─ 正文：Composition / Eff
+  └─ 收尾：event limbo→discard 等
+```
+
+能力发动：往往**无**外壳区划；Commence 更薄，几乎只剩时点/日志。
+
+### 3.2 明确不是突变序的东西
 
 | 旧名 / 说法 | 归宿 |
 |---|---|
 | `INIT_PRE_RESTRICTIONS`「复核」 | 并入 §2 随拍有效性 |
 | `INIT_PRE_COST_CHECK` | 并入 §2 费用可行性 |
 | `INIT_1_APPLY_MODIFIERS` | 并入 §2.2 查询折叠（可打日志，不写 Data） |
+| `INIT_3_COMMENCE` | §3.1 包装时点；区划并入 Resolve |
 | COLLECT L0–L5 | 窗侧候选；发起前有效性会再读现态 |
 | 多路径「Choose one」 | §2.4 PI 选路径（非 Resolve Choice） |
 | leave / enter | 时点视角（如 SwapPlaces）；不是发起步骤 |
@@ -137,11 +158,11 @@ offer → 按路径 validity+窗 过滤
 
 ## 4. 入口种类（同管线，不同载荷）
 
-| 入口 | 有效性要点 | Commence / Resolve |
+| 入口 | 有效性要点 | Resolve |
 |---|---|---|
-| `PLAY_CARD` | 路径（默认 / AlternatePlayGrant）；Fast 窗约束 | 进场或事件结算外壳 + 效果体 |
-| 激活 / 免费 / 反应 | Hook + 能力费用 | 通常无「打出进场」；Resolve 能力体 |
-| Forced | 窗内自动；仍过有效性 | 同能力 Resolve |
+| `PLAY_CARD` | 路径（默认 / AlternatePlayGrant）；Fast 窗约束 | 外壳（limbo/进场）+ 效果体 + 事件收尾 |
+| 激活 / 免费 / 反应 | Hook + 能力费用 | 通常无打出外壳；能力体 |
+| Forced | 窗内自动；仍过有效性 | 同能力体 |
 
 路径模型（Chuck 等）见 [39](39-chuck-initiation-path.md)：额外费用 → **可选路径**，非 Would。
 
@@ -156,18 +177,18 @@ offer → 按路径 validity+窗 过滤
 | `INIT_1_APPLY_MODIFIERS` | §2.2 折叠（非突变） |
 | `INIT_2_PAY_COSTS` | §3 Pay |
 | `INIT_2B_AOO` | §3 AOO |
-| `INIT_3_COMMENCE` | §3 Commence |
-| `INIT_4_RESOLVE` | §3 Resolve |
+| `INIT_3_COMMENCE` | §3.1 包装时点（非突变 brick） |
+| `INIT_4_RESOLVE` | §3 Resolve（含原 commence 区划） |
 
-实现时可保留字符串作**遥测/日志**，语义以本文为准；**禁止**再把 Pre/叠费做成与 Pay 同级的 Data 写入 brick。
+实现时可保留字符串作**遥测/日志**，语义以本文为准；**禁止**再把 Pre/叠费/Commence 做成与 Pay 同级的 Data 写入 brick。
 
 ---
 
 ## 6. FP 落地建议（后续竖切，本文不实现）
 
 1. `check_initiation_validity(snap, path|ability) -> Ok|Forbid(reason)` — 只读；含 FoldCost `can_pay` + 效果 dry-run。  
-2. `run_initiation(snap, …) -> Snapshot'` — 仅 Ok 后：Pay intents →（AOO stub/SKIP）→ Commence → Resolve。  
-3. 首刀：`PLAY_CARD` 默认路径 + 资源费；AOO stub；Resolve = `Do(Intent)` / 空 `EmptySettle`。  
+2. `run_initiation(snap, …) -> Snapshot'` — 仅 Ok 后：Pay intents →（AOO stub/SKIP）→ Resolve（外壳+正文）。  
+3. 首刀：`PLAY_CARD` 默认路径 + 资源费；AOO stub；Resolve = 可选 limbo/进场 Intent + `Do` / `EmptySettle`。  
 4. 不接：完整 COLLECT UI、完整 AOO nest、gdext 暴露。
 
 ---
@@ -179,3 +200,4 @@ offer → 按路径 validity+窗 过滤
 | 2026-11-30 | v0.1：AHLP-17 两段式重整理；有效性含费用；叠费非独立突变步 |
 | 2026-11-30 | v0.2：§2.4 路径玩家选择 = 发起前 PI；≠ Resolve 卡面 Choice |
 | 2026-11-30 | v0.3：选路径=用对应能力；单候选仍提示；确认仅交互层，非 Data 参数 |
+| 2026-11-30 | v0.4：突变序=Pay→AOO→Resolve；Commence=包装时点；limbo/进场并入 Resolve |
