@@ -1,7 +1,7 @@
 //! Query-station folds — minimal FoldStat (38).
 //!
 //! `query_stat(data, base, key) = fold(folds(data), base)`.
-//! AmountPlan / Assign / Chuck are **out of scope**.
+//! AmountPlan settle / full ST.5 wiring are out of this module.
 
 use crate::world::{Data, ModifierPayload, Policy, PolicyBody};
 

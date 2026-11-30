@@ -1,11 +1,14 @@
-//! Functional rules kernel — Data foundation + M2 Eff subset.
+//! Functional rules kernel — Data foundation + M2 Eff subset + initiation paths.
 //!
 //! Shape: `docs/design/37-world-structure.md` · World_FP: `docs/design/38-functional-data-world.md`.
 //! Eff: `docs/design/25-functional-eff.md`.
+//! Initiation paths: Constant additional-cost → alternate `PLAY_CARD`
+//! (generic grants; Chuck Fast / −2 resources / +2 untyped skill_value).
 
 pub mod amount;
 pub mod catalog;
 pub mod eff;
+pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod query;
@@ -19,6 +22,14 @@ pub use catalog::{Catalog, Flow};
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
     Pred, StepResult,
+};
+pub use initiation::{
+    chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants, default_play_path,
+    effective_resource_cost, evaluate_path, is_would_rewrite, offer_chuck_play_paths,
+    offer_play_paths, path_from_grant, query_skill_test_value, query_typed_skill, skill_mod_policies,
+    AdditionalCost, AlternatePlayGrant, InitiationKind, InitiationPath, PathError, PathEvalContext,
+    PathEvaluation, PathOffer, PlayForm, SkillModKind, SkillModScope, SkillModifier, TypedSkill,
+    WindowConstraint, STAT_SKILL_VALUE,
 };
 pub use intent::{
     commit, dry_run, engagement_relation, gained, guard_policy, CommitError, CommitReport, Intent,

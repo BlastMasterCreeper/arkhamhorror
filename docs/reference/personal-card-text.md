@@ -183,10 +183,72 @@
 
 ---
 
+## 09072 · Chuck Fergus（查克·弗格斯）
+
+### 官方印刷（ArkhamDB · The Scarlet Keys · Taboo 首条）
+
+> When you play a Tactic or Trick event, exhaust Chuck Fergus: Choose one -
+>
+> - That event gains: "Fast. Play only during your turn."
+> - That event costs 2 fewer resources to play.
+> - You get +2 skill value while performing a skill test during the resolution of that event.
+
+### 问题
+
+印刷用 *When you play… gains Fast* 易被读成：先按 **无 Fast** 的 `PLAY_CARD` 发起（已评估 Play 行动花费）→ 再在发起/结算中「获得快速」。则：
+
+1. **行动花费已在发起路径上定死**，后加的 Fast **盖不住整个发起**（广义打出），无法减免那 1 点 Play action。
+2. 用 Would / 「提前批时序」假装改写已开的发起，违背「时点只由可执行结算产生；有效性不过则无发起时点」。
+
+FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须卡面自带回合外许可；Taboo 已写 *Play only during your turn*。
+
+### 个人版改写（Constant · 额外费用 → 可选发起路径）
+
+印刷 *choose one* → 个人版 **选路径**（互斥）。+2 skill value = **无类型**检定结果轴修正（不改调查员印刷技能）。
+
+**EN**
+
+> **Constant** — While Chuck Fergus is ready and in play, you have **additional ways** to play a Tactic or Trick event from your hand. As an **additional cost** to initiate on one of these paths, exhaust Chuck Fergus and choose **one**:
+>
+> - **Fast path:** That initiation uses **Fast** (*Play only during your turn*) for the **entire** play initiation: it does **not** cost a Play action.
+> - **Cheap path:** That initiation costs **2 fewer resources** (floored at 0). Resource feasibility uses the reduced cost. Play-action cost is unchanged (not Fast).
+> - **Boost path:** You get **+2 skill value** (untyped test-result axis) while performing a skill test during the resolution of that event. This does **not** change your printed typed skills (willpower/intellect/combat/agility).
+>
+> These are **not** Would rewrites of a default Play-action initiation.
+
+**ZH**
+
+> **Constant** — 当 Chuck Fergus 在场且未横置时，你有 **额外的** 打出 Tactic / Trick 事件的发起路径。走其中一条时，以 **额外费用** 横置 Chuck Fergus 并 **选一**：
+>
+> - **快速路径：** 该次发起全程按 **快速**（*仅可在你的回合打出*）：**不**花费 Play 行动。
+> - **减费路径：** 该次发起的资源费用 **减少 2**（不低于 0）；可行性按折后费用判断。Play 行动花费不变（不是快速）。
+> - **加值路径：** 在该事件结算期间进行技能检定时，你得到 **+2 技能值**（**无类型**·只叠检定结果轴）。**不**改调查员印刷的带类型技能（意志/智力/战力/敏捷）。
+>
+> 这 **不是** 对默认行动打出发起的 Would / 时点改写。
+
+### 引擎映射（个人版）
+
+| 句 | 译法 | 备注 |
+|---|---|---|
+| Constant · ready in play | `AlternatePlayGrant` 目录（`chuck_grants`） | 通用路径模型；寿命随 Chuck ready |
+| additional cost: exhaust Chuck | `AdditionalCost::Exhaust` 挂路径 | 发起有效性阶段评估/支付 |
+| choose Fast | `chuck_fast` · `FastWindow` + `DuringControllerTurn` | `play_action_cost = 0`；可发起须 Fast/玩家窗+回合 |
+| choose −2 resources | `chuck_cheap` · `resource_cost_delta = -2` | 任意允许的 `PLAY_CARD`；可行性常时刷新 |
+| choose +2 skill value | `chuck_boost` · `SkillModKind::UntypedTestValue` +2 | FoldStat `stat=skill_value`；**勿**写成 typed combat 等 |
+| kinds still PLAY_CARD | 打出不是能力 | 06 §4.2 |
+| **禁止** Would | `is_would_rewrite ≡ false` | prefs |
+
+竖切 / 通用：`arkham_rules::initiation` · `AlternatePlayGrant` / `offer_play_paths` / `chuck_*`。  
+走查：[39-chuck-initiation-path](../design/39-chuck-initiation-path.md)。
+
+---
+
 ## 变更记录
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-11-30 | 09072 Chuck Fergus | 补 +2 无类型检定技能值路径；分清 untyped `skill_value` vs typed 调查员技能；`AlternatePlayGrant` 通用化 |
+| 2026-11-28 | 09072 Chuck Fergus | Constant 额外费用→可选路径：Fast（广义打出）与 −2 资源（可行性折算）；非 Would |
 | 2026-11-28 | 页眉裁决 | 引擎/卡面效果落地 **必须** 跟个人版；官方印刷仅对照 |
 | 2026-11-28 | 08001 Daniela Reyes | 「even if canceled」拆成 After-attack + After-cancel 两条钩，共享效果体；官方无 once/round |
 | 2026-11-23 | After this test ends | 改裁为延时 @ `skill_test_ends`（ST.8 弃置后；提前 uncommit 取消） |
