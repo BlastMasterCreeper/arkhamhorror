@@ -196,6 +196,14 @@ Resolve（PLAY_CARD）
 **无溢出** \(\iff\) 存在合法指派。  
 禁止只用 \(\sum\mathrm{occ}(k)\le\mathrm{cap}(k)\)：限制座不能被不合格卡占用。
 
+**弃集反事实（已裁决）**：对候选 \(S\)，
+
+\[
+\mathrm{clear}(S) \iff \mathrm{assignable}\bigl(O\setminus S,\ \mathrm{Seats}\setminus \mathrm{grants}(S)\bigr)
+\]
+
+即同一静态终态里扣掉占用**与** \(S\) 授予的座位；不是 PI 中途动态模拟，也不是冻住检测瞬间座位只减占用。settle 后若因**其它效果**再改座位 → **新一轮** reconcile。
+
 旧 `SlotOccupancy` 单槽单卡硬表不够用；以 **座位折叠 + 可指派性** 为准。
 
 #### 3.3.2 检测与**同时**弃置（精确复选）
@@ -357,3 +365,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.11：入场∥弃置同时 settle；入场时点上其它响应仍可 nest（与调和勿事后 nest 区分） |
 | 2026-11-30 | v0.12：§3.2.1 事件收尾弃置 = Resolve 外壳末步内联 `finalize_limbo_discard`；非整趟后再 nest |
 | 2026-11-30 | v0.13：§3.3.1 容量=带 \(\phi\) 的座位多重集；溢出=无可指派；限制特征座计入检测 |
+| 2026-11-30 | v0.14：`clear(S)` 反事实同时撤 \(\mathrm{grants}(S)\)；非冻座只减占用 |

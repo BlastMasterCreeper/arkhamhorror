@@ -46,9 +46,10 @@ pub use intent::{
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use query::{fold_stat_policy, fold_stats, query_stat};
 pub use slot::{
-    build_pool, can_confirm, can_select_more, clears_overflow, exact_cover, is_assignable,
-    is_overflow, unrestricted_kind_pressure, validate_discard_selection, SeatFilter, SlotBoard,
-    SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
+    board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
+    grants_revoked_by, is_assignable, is_overflow, unrestricted_kind_pressure,
+    validate_discard_selection, SeatFilter, SlotBoard, SlotKind, SlotOccupier, SlotSeat,
+    SlotSelectionError,
 };
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,

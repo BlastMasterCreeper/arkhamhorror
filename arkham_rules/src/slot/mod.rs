@@ -2,10 +2,12 @@
 //!
 //! Capacity is a multiset of **seats** (kind + optional trait filter), not a bare
 //! integer per kind. Overflow ⇔ no legal assignment of card slot-needs onto seats.
+//! `clear(S)` is a **static counterfactual** of the post-settle board: remove cards in
+//! `S` **and** seats those cards grant (`grants`). Not mid-PI dynamic simulation.
 //! PI toggle UX may mirror these predicates; confirmation **must** re-validate here.
 //! No COLLECT UI / Gate wiring in this cut.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Printed slot kinds (Grimoire base seat counts).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,7 +56,7 @@ pub struct SlotSeat {
     pub filter: SeatFilter,
 }
 
-/// One in-play / threat asset that needs seats.
+/// One in-play / threat asset that needs seats (and may grant seats).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotOccupier {
     pub card_id: String,
@@ -63,6 +65,9 @@ pub struct SlotOccupier {
     pub traits: BTreeSet<String>,
     /// Permanent / cannot-leave / Restriction → false.
     pub can_leave: bool,
+    /// Seat ids this card currently contributes into [`SlotBoard::seats`].
+    /// Leaving play removes these seats in the same counterfactual as the card.
+    pub grants: Vec<String>,
 }
 
 /// Snapshot of one controller's slot board for reconcile.
@@ -212,13 +217,47 @@ fn occupiers_without(board: &SlotBoard, ids: &BTreeSet<String>) -> Vec<SlotOccup
         .collect()
 }
 
-/// After removing `ids`, remaining cards still assignable.
+/// Seat ids that would leave with `ids` (union of those cards' [`SlotOccupier::grants`]).
+pub fn grants_revoked_by(board: &SlotBoard, ids: &BTreeSet<String>) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for o in &board.occupiers {
+        if ids.contains(&o.card_id) {
+            out.extend(o.grants.iter().cloned());
+        }
+    }
+    out
+}
+
+fn seats_without_grants(board: &SlotBoard, revoked: &BTreeSet<String>) -> Vec<SlotSeat> {
+    board
+        .seats
+        .iter()
+        .filter(|s| !revoked.contains(&s.id))
+        .cloned()
+        .collect()
+}
+
+/// Counterfactual post-settle board after discarding `ids` (cards + their granted seats).
+pub fn board_after_discard(board: &SlotBoard, ids: &BTreeSet<String>) -> SlotBoard {
+    let revoked = grants_revoked_by(board, ids);
+    SlotBoard {
+        seats: seats_without_grants(board, &revoked),
+        occupiers: occupiers_without(board, ids),
+        deferred: board
+            .deferred
+            .difference(ids)
+            .cloned()
+            .collect(),
+    }
+}
+
+/// After removing `ids` **and** seats they grant, remaining cards still assignable.
 pub fn clears_overflow(board: &SlotBoard, ids: &BTreeSet<String>) -> bool {
     if !is_overflow(board) {
         return ids.is_empty();
     }
-    let rest = occupiers_without(board, ids);
-    find_assignable(&board.seats, &demands_for(&rest))
+    let after = board_after_discard(board, ids);
+    find_assignable(&after.seats, &demands_for(&after.occupiers))
 }
 
 /// Exact cover: clears overflow, and no proper subset also clears (minimal by inclusion).
@@ -399,7 +438,20 @@ mod tests {
             need: need.to_vec(),
             traits: traits.iter().map(|t| (*t).into()).collect(),
             can_leave,
+            grants: Vec::new(),
         }
+    }
+
+    fn occ_granting(
+        id: &str,
+        need: &[SlotKind],
+        traits: &[&str],
+        can_leave: bool,
+        grants: &[&str],
+    ) -> SlotOccupier {
+        let mut o = occ(id, need, traits, can_leave);
+        o.grants = grants.iter().map(|g| (*g).into()).collect();
+        o
     }
 
     fn hand_board_three() -> SlotBoard {
@@ -603,6 +655,53 @@ mod tests {
         let b = hand_board_three();
         let selected = BTreeSet::from(["a".into()]);
         assert!(!can_select_more(&b, &selected, "b"));
+    }
+
+    #[test]
+    fn clear_revokes_granted_seats_in_same_counterfactual() {
+        // Base: 2 Any hand. Reliquary grants +1 Firearm hand (no need of its own).
+        // Occupiers: knife, torch, gun — assignable with the grant.
+        // Add book (deferred) → overflow (4 needs / 3 seats).
+        // Discarding reliquary alone would free nothing useful and revoke Firearm seat
+        // → still 3 needs on 2 seats → does NOT clear.
+        // Discarding book alone → 3 needs on 3 seats → clears / exact.
+        let grant_id = "grant:firearm_hand";
+        let b = SlotBoard {
+            seats: vec![
+                SlotSeat {
+                    id: "hand:0".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "hand:1".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: grant_id.into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Trait("Firearm".into()),
+                },
+            ],
+            occupiers: vec![
+                occ_granting("reliquary", &[], &[], true, &[grant_id]),
+                occ("knife", &[SlotKind::Hand], &["Melee"], true),
+                occ("torch", &[SlotKind::Hand], &[], true),
+                occ("gun", &[SlotKind::Hand], &["Firearm"], true),
+                occ("book", &[SlotKind::Hand], &["Tome"], true),
+            ],
+            deferred: BTreeSet::from(["book".into()]),
+        };
+        assert!(is_overflow(&b));
+        assert!(
+            !clears_overflow(&b, &BTreeSet::from(["reliquary".into()])),
+            "discarding grant card must revoke its seat in clear()"
+        );
+        assert!(exact_cover(&b, &BTreeSet::from(["book".into()])));
+        let after = board_after_discard(&b, &BTreeSet::from(["reliquary".into()]));
+        assert!(!after.seats.iter().any(|s| s.id == grant_id));
+        assert!(after.occupiers.iter().all(|o| o.card_id != "reliquary"));
     }
 
     #[test]
