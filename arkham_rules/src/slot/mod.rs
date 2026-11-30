@@ -2,7 +2,10 @@
 //!
 //! Capacity is a multiset of **seats** (kind + [`SeatFilter`] φ), not a bare integer
 //! per kind. φ is [`CharPred`] evaluated via effective characteristic query
-//! (printed∖blank ∪ gained). Overflow ⇔ no legal assignment of card slot-needs.
+//! (printed∖blank ∪ gained). Card **occupancy** (`need`) is printed icons folded by
+//! subject-scoped FoldStat (`slot_need.<kind>`) — this cut only folds **generic**
+//! (unrestricted / Any-seat) occupancy counts; restricted-φ grants stay out.
+//! Overflow ⇔ no legal assignment of effective slot-needs.
 //! `clear(S)` is a **static counterfactual**: remove cards in `S` **and** seats they
 //! grant. Not mid-PI dynamic simulation.
 //! PI toggle UX may mirror these predicates; confirmation **must** re-validate here.
@@ -11,8 +14,9 @@
 use crate::characteristic::{
     eval_pred, BlankTable, CharPred, DefinitionTable,
 };
+use crate::query::query_stat_for_subject;
 use crate::world::Data;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Context for seat φ evaluation (characteristic query).
 #[derive(Clone, Copy)]
@@ -34,12 +38,33 @@ pub enum SlotKind {
 }
 
 impl SlotKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hand => "hand",
+            Self::Arcane => "arcane",
+            Self::Ally => "ally",
+            Self::Body => "body",
+            Self::Accessory => "accessory",
+            Self::Tarot => "tarot",
+        }
+    }
+
     pub fn base_seat_count(self) -> usize {
         match self {
             Self::Hand | Self::Arcane => 2,
             Self::Tarot | Self::Ally | Self::Body | Self::Accessory => 1,
         }
     }
+}
+
+/// FoldStat `stat` key for generic (Any-seat) occupancy count of `kind`.
+pub fn slot_need_stat(kind: SlotKind) -> String {
+    format!("slot_need.{}", kind.as_str())
+}
+
+/// Printed occupancy count → lasting FoldStat (`slot_need.<kind>`, subject-bound) → ≥0.
+pub fn query_slot_need(data: &Data, card_id: &str, kind: SlotKind, printed: i32) -> i32 {
+    query_stat_for_subject(data, printed, &slot_need_stat(kind), card_id).max(0)
 }
 
 /// Who may sit in a seat — φ over Grimoire characteristics (not a bare string set).
@@ -78,7 +103,8 @@ pub struct SlotSeat {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotOccupier {
     pub card_id: String,
-    /// Slot icons on the card (one entry per seat needed), e.g. `[Hand, Hand]`.
+    /// Printed slot icons (one entry per seat needed), e.g. `[Hand, Hand]`.
+    /// Effective occupancy folds via [`query_slot_need`] / `slot_need.<kind>`.
     pub need: Vec<SlotKind>,
     /// Permanent / cannot-leave / Restriction → false.
     pub can_leave: bool,
@@ -152,14 +178,21 @@ struct Demand {
     kind: SlotKind,
 }
 
-fn demands_for(occupiers: &[SlotOccupier]) -> Vec<Demand> {
+fn demands_for(occupiers: &[SlotOccupier], ctx: &AssignCtx<'_>) -> Vec<Demand> {
     let mut out = Vec::new();
     for o in occupiers {
+        let mut printed: BTreeMap<SlotKind, i32> = BTreeMap::new();
         for kind in &o.need {
-            out.push(Demand {
-                card_id: o.card_id.clone(),
-                kind: *kind,
-            });
+            *printed.entry(*kind).or_default() += 1;
+        }
+        for (kind, count) in printed {
+            let n = query_slot_need(ctx.data, &o.card_id, kind, count);
+            for _ in 0..n {
+                out.push(Demand {
+                    card_id: o.card_id.clone(),
+                    kind,
+                });
+            }
         }
     }
     out
@@ -220,7 +253,7 @@ fn find_assignable(seats: &[SlotSeat], demands: &[Demand], ctx: &AssignCtx<'_>) 
 
 /// True iff every slot-need can be placed on a distinct matching seat (filters honored).
 pub fn is_assignable(board: &SlotBoard, ctx: &AssignCtx<'_>) -> bool {
-    find_assignable(&board.seats, &demands_for(&board.occupiers), ctx)
+    find_assignable(&board.seats, &demands_for(&board.occupiers, ctx), ctx)
 }
 
 pub fn is_overflow(board: &SlotBoard, ctx: &AssignCtx<'_>) -> bool {
@@ -276,7 +309,7 @@ pub fn clears_overflow(board: &SlotBoard, ctx: &AssignCtx<'_>, ids: &BTreeSet<St
         return ids.is_empty();
     }
     let after = board_after_discard(board, ids);
-    find_assignable(&after.seats, &demands_for(&after.occupiers), ctx)
+    find_assignable(&after.seats, &demands_for(&after.occupiers, ctx), ctx)
 }
 
 /// Exact cover: clears overflow, and no proper subset also clears (minimal by inclusion).
@@ -431,16 +464,13 @@ pub fn unrestricted_kind_pressure(
         .collect();
     let mut hard_needs = 0usize;
     for o in &board.occupiers {
-        for n in &o.need {
-            if *n != kind {
-                continue;
-            }
-            let can_use_restricted = restricted
-                .iter()
-                .any(|s| s.filter.allows(ctx, &o.card_id));
-            if !can_use_restricted {
-                hard_needs += 1;
-            }
+        let printed = o.need.iter().filter(|n| **n == kind).count() as i32;
+        let n = query_slot_need(ctx.data, &o.card_id, kind, printed);
+        let can_use_restricted = restricted
+            .iter()
+            .any(|s| s.filter.allows(ctx, &o.card_id));
+        if !can_use_restricted {
+            hard_needs += n.max(0) as usize;
         }
     }
     (unrestricted, hard_needs)
@@ -905,5 +935,87 @@ mod tests {
             b.seats.iter().filter(|s| s.kind == SlotKind::Ally).count(),
             1
         );
+    }
+
+    #[test]
+    fn fold_stat_zeros_generic_hand_occupancy() {
+        // 2 Any hand seats; three 1-hand cards → overflow unless one occupies 0.
+        use crate::query::fold_stat_policy;
+        use crate::world::ModifierPayload;
+        use std::collections::BTreeMap;
+
+        let mut data = Data::default();
+        let policy = fold_stat_policy(
+            "a.no_hand",
+            "a",
+            ModifierPayload {
+                stat: slot_need_stat(SlotKind::Hand),
+                op: "set".into(),
+                value: 0,
+                ..ModifierPayload::default()
+            },
+        );
+        data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
+        let defs = DefinitionTable::default();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        let b = hand_board_three();
+        assert!(
+            is_assignable(&b, &ctx),
+            "FoldStat set slot_need.hand=0 on a → effective 2 needs / 2 seats"
+        );
+        assert_eq!(query_slot_need(&data, "a", SlotKind::Hand, 1), 0);
+        assert_eq!(query_slot_need(&data, "b", SlotKind::Hand, 1), 1);
+    }
+
+    #[test]
+    fn fold_stat_add_extra_hand_occupancy_causes_overflow() {
+        use crate::query::fold_stat_policy;
+        use crate::world::ModifierPayload;
+        use std::collections::BTreeMap;
+
+        let mut data = Data::default();
+        let policy = fold_stat_policy(
+            "a.plus_hand",
+            "a",
+            ModifierPayload {
+                stat: slot_need_stat(SlotKind::Hand),
+                op: "add".into(),
+                value: 1,
+                ..ModifierPayload::default()
+            },
+        );
+        data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
+        let defs = DefinitionTable::default();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        // 2 seats; a needs 1+1=2, b needs 1 → overflow
+        let b = SlotBoard {
+            seats: vec![
+                SlotSeat {
+                    id: "hand:0".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "hand:1".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+            ],
+            occupiers: vec![
+                occ("a", &[SlotKind::Hand], true),
+                occ("b", &[SlotKind::Hand], true),
+            ],
+            deferred: BTreeSet::new(),
+        };
+        assert!(is_overflow(&b, &ctx));
+        assert_eq!(query_slot_need(&data, "a", SlotKind::Hand, 1), 2);
     }
 }

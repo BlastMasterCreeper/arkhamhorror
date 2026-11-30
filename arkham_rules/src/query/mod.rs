@@ -1,15 +1,31 @@
 //! Query-station folds — minimal FoldStat (38).
 //!
 //! `query_stat(data, base, key) = fold(folds(data), base)`.
+//! Subject-scoped variant filters `InfoShell.subject == Bound { card_id }`.
 //! AmountPlan settle / full ST.5 wiring are out of this module.
 
-use crate::world::{Data, ModifierPayload, Policy, PolicyBody};
+use crate::world::{Data, ModifierPayload, Policy, PolicyBody, Subject};
 
 /// Fold all matching `FoldStat` policies onto `base` for `stat_key`.
 /// Stable order = policy id (BTreeMap). Ops: `add` | `set` (unknown op = no-op).
 /// Empty `condition` always matches; non-empty condition matching is stubbed as always-true (M2).
 pub fn query_stat(data: &Data, base: i32, stat_key: &str) -> i32 {
     fold_stats(data.constraints.policies.values(), base, stat_key)
+}
+
+/// Like [`query_stat`], but only policies whose subject is `Bound { card_id }`.
+pub fn query_stat_for_subject(
+    data: &Data,
+    base: i32,
+    stat_key: &str,
+    subject_card_id: &str,
+) -> i32 {
+    fold_stats_for_subject(
+        data.constraints.policies.values(),
+        base,
+        stat_key,
+        subject_card_id,
+    )
 }
 
 pub fn fold_stats<'a, I>(policies: I, mut value: i32, stat_key: &str) -> i32
@@ -26,6 +42,37 @@ where
         value = apply_op(value, fold);
     }
     value
+}
+
+pub fn fold_stats_for_subject<'a, I>(
+    policies: I,
+    mut value: i32,
+    stat_key: &str,
+    subject_card_id: &str,
+) -> i32
+where
+    I: IntoIterator<Item = &'a Policy>,
+{
+    for policy in policies {
+        if !subject_is_bound_card(policy, subject_card_id) {
+            continue;
+        }
+        let PolicyBody::FoldStat { fold } = &policy.body else {
+            continue;
+        };
+        if !fold_matches(fold, stat_key) {
+            continue;
+        }
+        value = apply_op(value, fold);
+    }
+    value
+}
+
+fn subject_is_bound_card(policy: &Policy, card_id: &str) -> bool {
+    match &policy.shell.subject {
+        Subject::Bound { card_id: bound } => bound == card_id,
+        Subject::Matching { .. } => false,
+    }
 }
 
 fn fold_matches(fold: &ModifierPayload, stat_key: &str) -> bool {
@@ -182,5 +229,34 @@ mod tests {
             },
         )]);
         assert_eq!(query_stat(&data, 4, "combat"), 4);
+    }
+
+    #[test]
+    fn subject_scoped_fold_ignores_other_cards() {
+        let data = data_with(vec![
+            fold_stat_policy(
+                "a_set0",
+                "card_a",
+                ModifierPayload {
+                    stat: "slot_need.hand".into(),
+                    op: "set".into(),
+                    value: 0,
+                    ..ModifierPayload::default()
+                },
+            ),
+            fold_stat_policy(
+                "b_add1",
+                "card_b",
+                ModifierPayload {
+                    stat: "slot_need.hand".into(),
+                    op: "add".into(),
+                    value: 1,
+                    ..ModifierPayload::default()
+                },
+            ),
+        ]);
+        assert_eq!(query_stat_for_subject(&data, 1, "slot_need.hand", "card_a"), 0);
+        assert_eq!(query_stat_for_subject(&data, 1, "slot_need.hand", "card_b"), 2);
+        assert_eq!(query_stat_for_subject(&data, 1, "slot_need.hand", "card_c"), 1);
     }
 }

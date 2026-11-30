@@ -190,8 +190,9 @@ Resolve（PLAY_CARD）
 | **座位** `Seats` | 每座 \(s=(\mathrm{kind},\,\phi)\)；\(\phi=\top\) 或 [`CharPred`](06-registration-buff-model.md)（有效特性：printed∖blank ∪ gained；常见糖 \(\mathrm{Trait}(T)\)） |
 | **基础座** | RR：手 2 / 奥术 2 / 盟友·身体·饰品·塔罗各 1（皆 \(\phi=\top\)） |
 | **附加座** | Grant 等折叠进 `Seats`（常带特征限制，如「额外手座位·仅 Firearm」） |
-| **需求** `need(c)` | 卡面槽符展开的种类多重集（如 `[hand_2]` → Hand×2） |
-| **占用指派** `assignment` | 每张卡的每个需求 → 互异座位；须 kind 匹配且 \(\phi(c)\)（Shifting Slots：入场时定；座位/内容变时可重指派） |
+| **需求** `need(c)` | 卡面槽符展开的种类多重集（如 `[hand_2]` → Hand×2）；**印刷底** |
+| **有效占用** | 印刷 `need` 经 subject-bound FoldStat `slot_need.<kind>`（`add`/`set`→≥0）→ 通用座占用数；本步**不**改限制座 φ / 授座 payload |
+| **占用指派** `assignment` | 每张卡的每个**有效**需求 → 互异座位；须 kind 匹配且 \(\phi(c)\)（Shifting Slots：入场时定；座位/内容变时可重指派） |
 
 **无溢出** \(\iff\) 存在合法指派。  
 禁止只用 \(\sum\mathrm{occ}(k)\le\mathrm{cap}(k)\)：限制座不能被不合格卡占用。
@@ -367,3 +368,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.13：§3.3.1 容量=带 \(\phi\) 的座位多重集；溢出=无可指派；限制特征座计入检测 |
 | 2026-11-30 | v0.14：`clear(S)` 反事实同时撤 \(\mathrm{grants}(S)\)；非冻座只减占用 |
 | 2026-11-30 | v0.15：座位 \(\phi\) = `CharPred`（有效特性查询）；`AssignCtx` 注入 defs/blank/Data |
+| 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
