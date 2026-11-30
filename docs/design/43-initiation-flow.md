@@ -198,7 +198,24 @@ Resolve（PLAY_CARD）
 | **逾期** | `default_*` / headless 解一组合法精确集；不挂死 |
 
 - **PI** = 有限期复选 + 确认；**不是** nest `seq.choose.*`，也**不是**「弃一张 → 再 ask」。  
-- 落地可铸 `seq.effect.slot_reconcile`：确认后 nest/内联一批弃置（弃置有时点，宜独立帧）；**禁止**真空改 Store。
+- **禁止真空**改 Store；弃置仍走 Intent / 退场结算。
+
+#### 3.3.2b 同时 vs nest（入场触发）
+
+规则：弃置与新卡**入槽同时**。按 [15 §4.0.5](15-timing-entry-catalog.md)：nest = 上一步已触发本步时点锚。若先完整入场（含其 When/After）再 nest `slot_reconcile`，会把**同时**做成**先后**——**不要这样 nest**。
+
+| | |
+|---|---|
+| **推荐** | 同一 Resolve settle 包：`入场(C) ∥ 弃置(S)`（Simultaneous / 一批 commit）；PI 在 **commit 前**选好 S，核校验后与入场一并写入 |
+| **不推荐** | 入场 settle 完成 → nest 子 `seq.effect.slot_reconcile` 再弃（时序错位） |
+| **PI** | 永不 nest |
+| **减槽 / 转槽**（无「新入场卡」同时约束） | 改槽效果 settle 后，调和可作**后续**步骤；若弃置需独立时点帧，再按 §4.0.5 判是否 nest——与「入场∥弃置」不是同一案 |
+
+```text
+入场导致超出：
+  PI 选 S → 核校验 → commit { Place(C), Discard(S…) } 同时
+  （不要：Place(C) 整帧结束 → nest → Discard）
+```
 
 #### 3.3.3 入场导致超出：新来者非优先（规则缺口补）
 
@@ -312,3 +329,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.8：勾选一旦恰好满足 → 禁止再点选（仍可反选） |
 | 2026-11-30 | v0.9：§3.3.5 槽位：规则核 vs PI 分界 |
 | 2026-11-30 | v0.10：确认后的 S 必须经规则核 exact_cover 等校验；PI 门闩不可代核 |
+| 2026-11-30 | v0.11：入场∥弃置同时 → 禁止 nest 成先后；同一 settle 包 Simultaneous |
