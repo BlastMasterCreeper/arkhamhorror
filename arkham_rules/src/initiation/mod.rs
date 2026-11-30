@@ -13,6 +13,10 @@ use crate::world::{Data, ModifierPayload, Policy, TOKEN_SUPPLY};
 /// Untyped test-result axis key (ST.5 skill value). **Not** an investigator typed skill.
 pub const STAT_SKILL_VALUE: &str = "skill_value";
 
+/// Resource cost query-station key (06 §16.3 MOD-Q-COST · domain A).
+/// Lasting FoldStat policies with this `stat` stack at Initiation pay-time.
+pub const STAT_RESOURCE_COST: &str = "resource_cost";
+
 /// Printed / path play form — kinds remain `PLAY_CARD` (06 §4.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayForm {
@@ -168,6 +172,21 @@ impl PathEvaluation {
 
 pub fn effective_resource_cost(printed: i32, delta: i32) -> i32 {
     printed.saturating_add(delta).max(0)
+}
+
+/// Fold lasting resource-cost modifiers onto printed cost (multi-source FoldStat).
+/// Path-local `resource_cost_delta` is applied separately via [`effective_resource_cost`].
+pub fn query_resource_cost(data: &Data, printed: i32) -> i32 {
+    crate::query::query_stat(data, printed, STAT_RESOURCE_COST).max(0)
+}
+
+/// Printed → lasting FoldCost stack → path delta → floor 0.
+pub fn fold_effective_resource_cost(
+    data: &Data,
+    printed: i32,
+    path_resource_cost_delta: i32,
+) -> i32 {
+    effective_resource_cost(query_resource_cost(data, printed), path_resource_cost_delta)
 }
 
 /// Fold untyped test-result axis (`skill_value`). Does **not** touch typed investigator skills.
@@ -356,7 +375,9 @@ pub fn evaluate_path(
         }
     }
 
-    let effective = effective_resource_cost(ctx.printed_resource_cost, path.resource_cost_delta);
+    // MOD-Q-COST: lasting multi-source FoldStat, then path-local delta (Chuck cheap, etc.).
+    let effective =
+        fold_effective_resource_cost(data, ctx.printed_resource_cost, path.resource_cost_delta);
     if effective > 0 {
         let pool_id = player_region_id(data, &ctx.payer_player_id, "resource_pool").ok_or_else(
             || PathError::MissingResourcePool(ctx.payer_player_id.clone()),
@@ -505,6 +526,73 @@ mod tests {
         let err = evaluate_path(&snap.data, &default_play_path("event", false), &ctx(3, false))
             .unwrap_err();
         assert_eq!(err, PathError::InsufficientResources { have: 2, need: 3 });
+    }
+
+    #[test]
+    fn lasting_fold_cost_multi_source_stacks_at_evaluate_path() {
+        let mut snap = snap_with_chuck(false, 5);
+        for (id, src, delta) in [
+            ("fold.cost.a", "A", -1),
+            ("fold.cost.b", "B", -1),
+        ] {
+            let p = fold_stat_policy(
+                id,
+                src,
+                ModifierPayload {
+                    stat: STAT_RESOURCE_COST.into(),
+                    op: "add".into(),
+                    value: delta,
+                    ..ModifierPayload::default()
+                },
+            );
+            snap.data
+                .constraints
+                .policies
+                .insert(p.shell.id.clone(), p);
+        }
+        // printed 3 → lasting −1 −1 = 1
+        assert_eq!(query_resource_cost(&snap.data, 3), 1);
+        let eval = evaluate_path(
+            &snap.data,
+            &default_play_path("event", false),
+            &ctx(3, true),
+        )
+        .unwrap();
+        assert_eq!(eval.effective_resource_cost, 1);
+
+        // lasting 1 + Chuck path −2 → floor 0
+        let cheap = evaluate_path(
+            &snap.data,
+            &chuck_cheap_path("chuck", "event"),
+            &ctx(3, false),
+        )
+        .unwrap();
+        assert_eq!(cheap.effective_resource_cost, 0);
+        assert!(!cheap.cost_intents.iter().any(|i| matches!(
+            i,
+            Intent::TransferToken {
+                token_type,
+                ..
+            } if token_type == "resource"
+        )));
+    }
+
+    #[test]
+    fn fold_cost_floors_at_zero() {
+        let mut data = Data::default();
+        let p = fold_stat_policy(
+            "fold.cost.big",
+            "X",
+            ModifierPayload {
+                stat: STAT_RESOURCE_COST.into(),
+                op: "add".into(),
+                value: -9,
+                ..ModifierPayload::default()
+            },
+        );
+        data.constraints.policies.insert(p.shell.id.clone(), p);
+        assert_eq!(query_resource_cost(&data, 3), 0);
+        assert_eq!(fold_effective_resource_cost(&data, 3, -2), 0);
     }
 
     #[test]
