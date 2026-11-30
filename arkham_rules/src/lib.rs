@@ -13,6 +13,7 @@ pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod query;
+pub mod slot;
 pub mod world;
 
 pub use amount::{
@@ -44,6 +45,11 @@ pub use intent::{
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use query::{fold_stat_policy, fold_stats, query_stat};
+pub use slot::{
+    build_pool, can_confirm, can_select_more, clears_overflow, deficit, exact_cover, freed_by,
+    is_overflow, occupied, validate_discard_selection, SlotBoard, SlotKind, SlotOccupier,
+    SlotSelectionError,
+};
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,
     DirectivePayload, Face, Facts, Feasibility, Focus, Framework, GatePayload, GateScope,
