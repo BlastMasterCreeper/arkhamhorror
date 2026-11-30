@@ -84,23 +84,28 @@ effective_cost = fold(printed, lasting FoldStat…) ± path_delta → max(0, ·)
 
 同一张卡可同时有多条发起路径（默认 + `AlternatePlayGrant`，如 Chuck [39](39-chuck-initiation-path.md)）。印刷「Choose one — Fast / −2 / +2」落成 **选路径**，不是打出后效果体里的 Composition `Choice`。
 
+**选路径通常伴随能力**：Grant 来自某条 Constant / 能力时，选定该路径 **即表示使用该能力**（付其额外费用、吃其窗约束）。UI / Gate 须把「用哪条能力 → 哪条路径」一并提示，而不是只显示抽象 path_key。
+
 | | |
 |---|---|
 | **是什么** | `PlayerInteractionGate` 有限期确认（或 `InitiationPool` 里每条路径各一条目，点选即选定） |
 | **何时** | 突变序**之前**；对已过窗、随拍有效的路径菜单选一 |
-| **输入** | 合法路径列表（每条已带自己的费用 / Fast / 额外 cost） |
-| **输出** | 选定的 `InitiationPath`（或能力条目）→ 再进 §2 过门 / §3 突变 |
+| **输入** | 合法路径列表（每条已带自己的费用 / Fast / 额外 cost / **来源能力**） |
+| **输出** | 选定的 `InitiationPath`（隐含已确认使用其 Grant 能力）→ 再进 §2 过门 / §3 突变 |
+| **单路径仍提示** | 过滤后**只剩**「该能力才能实现」的路径时，**仍要做交互确认提示**（告知将使用该能力），不得因候选唯一而静默跳过 |
 | **逾期** | `default_*` / headless `DefaultChoiceResolver`；不挂死 |
 | **不是** | nest 子 `seq.*`；Pay/Resolve 砖；卡面正文 Choice（那是 §3 Resolve 内另一类 PI） |
+| **不是 Data 参数** | 此确认只在**交互层**；**不**写入函数世界 `Data` / Intent 载荷 / `RulesMemory` 业务键——世界只看见**已选定的路径**及其费用 Intent |
 
 ```text
 offer → 按路径 validity+窗 过滤
-  → Gate / 池：玩家选 path_k
+  → Gate / 池：玩家确认 path_k（= 使用其来源能力；单候选也提示）
+  → 世界侧仅收到 path_k（无「已确认能力」布尔参数）
   → check_initiation_validity(snap, path_k)
   → Ok → Pay(path_k) → AOO → Commence → Resolve
 ```
 
-**一条路径 = 一次完整发起候选**（费用与窗已绑在路径上）。禁止：先按默认路径开启发起，再在中途「改选」成 Chuck Fast（那是 Would 失败读法）。
+**一条路径 = 一次完整发起候选**（费用、窗、来源能力已绑在路径上）。禁止：先按默认路径开启发起，再在中途「改选」成 Chuck Fast（那是 Would 失败读法）。禁止：把「是否用 Chuck」做成 `Data` 字段或发起参数再分支。
 
 ---
 
@@ -173,3 +178,4 @@ offer → 按路径 validity+窗 过滤
 |---|---|
 | 2026-11-30 | v0.1：AHLP-17 两段式重整理；有效性含费用；叠费非独立突变步 |
 | 2026-11-30 | v0.2：§2.4 路径玩家选择 = 发起前 PI；≠ Resolve 卡面 Choice |
+| 2026-11-30 | v0.3：选路径=用对应能力；单候选仍提示；确认仅交互层，非 Data 参数 |
