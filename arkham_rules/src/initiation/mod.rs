@@ -5,6 +5,14 @@
 //! Prefs: feasibility always-on; windows only filter which path may initiate;
 //! cheap = any allowed PLAY_CARD; Fast binds Fast/player-window (+ Taboo turn).
 //! Personal SoT: `docs/reference/personal-card-text.md` · 09072.
+//!
+//! Mutate pipeline (43): [`run::check_initiation_validity`] / [`run::run_initiation`].
+
+mod run;
+pub use run::{
+    check_initiation_validity, play_resolve_intents, restriction_allows_play, resolve_would_create,
+    run_initiation, InitiationReport, PlayResolveSpec, ValidityError,
+};
 
 use crate::intent::Intent;
 use crate::query::fold_stat_policy;
