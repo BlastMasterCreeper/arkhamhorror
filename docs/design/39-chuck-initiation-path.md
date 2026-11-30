@@ -34,17 +34,21 @@ Constant（Chuck ready in play）打开路径目录
 选路径 → evaluate_path（窗 / 横置 / 折后资源）→ 通过后才打开发起
 ```
 
-### 可发起目录 · 随哪类拍刷新（勿混）
+### 可行性常时更新 ≠ 窗才开检测
 
-| 路径 | 进目录的场合 | 随拍 refresh |
+**可行性 / 路径预算随场面拍常时刷新**（Chuck 是否 ready、折后资源、横置可否付等）——**不是**「进了某窗才开始算」。
+
+窗约束只回答 **当前哪条路径可展示 / 可发起**（兴趣过滤），不决定「何时跑检测」：
+
+| 路径 | 窗 / 入口过滤（可展示·可发起） | 可行性本身 |
 |---|---|---|
-| **Fast**（②） | Fast / 玩家时间段类打出窗（Taboo：仅你的回合） | **该窗**内 COLLECT / InitiationPool 节拍 |
-| **Cheap**（③） | **任意**允许打出该牌的 `PLAY_CARD` 发起场合（含但不限于耗行动打出；**不**限玩家时间段） | 那些打出入口的相关拍 |
-| default（①） | 同：凡允许该牌 `PLAY_CARD` 的场合 | 同上 |
+| **Fast**（②） | 须满足 Fast / 玩家时间段类窗 + Taboo「仅你的回合」才可**选用** | 常时重算；窗关着也不等于停检 |
+| **Cheap**（③） | **任意**允许该牌的 `PLAY_CARD`（含但不限于行动打出） | 同上常时 |
+| default（①） | 凡允许该牌 `PLAY_CARD` | 同上常时 |
 
-先前若把「Chuck 路径都随玩家时间段 InitiationPool 刷」一概而论，只对 Fast 成立；若把 cheap 说成「仅普通/耗行动打出」，也过窄——**减费挂任意允许的打出**。
+Chuck Fast/cheap 是常时可行性里会多出来的**可选路径兴趣点**，不是另开「仅窗内更新」的子系统。
 
-本竖切 API 仍是惰性 `offer`/`evaluate`（`chuck_ready_id` 由调用方传）；完整引擎接线时按上表分流，勿把 cheap 滤进「仅玩家窗」或「仅行动打出」。
+本竖切 API 仍是惰性 `offer`/`evaluate`（调用方传 `chuck_ready_id`）；完整引擎应接常时 COLLECT，再用窗过滤展示/发起。
 
 ---
 
@@ -141,7 +145,7 @@ Chuck ready → `[default, chuck_fast, chuck_cheap]`。
 
 - +2 技能选项（多半不改发起费用可行性）
 - 通用 lasting FoldCost / 多源叠费
-- 完整 Initiation 七步、AOO、效果体；按场合分流的每拍 COLLECT 接线（Fast→玩家/Fast 窗；Cheap→任意允许的 `PLAY_CARD`）
+- 完整 Initiation 七步、AOO、效果体；常时可行性 COLLECT + 窗过滤可发起（本竖切惰性 API）
 - Trait 自动过滤；PI 选路径 Gate；gdext
 
 ---
