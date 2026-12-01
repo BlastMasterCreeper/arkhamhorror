@@ -1,7 +1,7 @@
 //! Damage / horror deal + defeat threshold (AHLP-26 P5).
 //!
-//! Builds on AmountPlan DETERMINED settle; defeat nests leave-play MoveCard
-//! (not inlined into the deal leaf).
+//! Builds on AmountPlan DETERMINED settle; defeat nests leave-play via
+//! [`crate::zone::zone_move`] (simultaneous LEAVE_PLAY cleanup).
 
 use crate::amount::{
     apply_folds, build_plan, settle_intents, AmountEffectShape, AmountPlanKind, SettleError,
@@ -130,15 +130,19 @@ pub fn defeat_if_threshold(
             },
         ));
     }
-    let (snap, _) = commit(
+    // Defeat nest leave-play via zone move (simultaneous LEAVE_PLAY cleanup).
+    let (snap, _) = crate::zone::zone_move(
         snap,
-        &[Intent::MoveCard {
-            card_id: subject_id.into(),
-            from_region: from_region.into(),
-            to_region: discard_region.into(),
-        }],
+        subject_id,
+        from_region,
+        discard_region,
+        Some(discard_region),
     )
-    .map_err(DamageError::Commit)?;
+    .map_err(|e| match e {
+        crate::zone::ZoneError::Commit(c) => DamageError::Commit(c),
+        crate::zone::ZoneError::MissingRegion(r) => DamageError::MissingRegion(r),
+        other => DamageError::MissingRegion(format!("zone:{other:?}")),
+    })?;
     Ok((
         snap,
         DealReport {
