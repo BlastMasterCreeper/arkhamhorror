@@ -47,7 +47,8 @@ printed_resource_cost
 
 - 行动费用、其它 `INITIATION_*_COST` 键  
 - 完整 Initiation 七步 / COLLECT / AOO  
-- ST.5 / 难度站；Godot 桥（#107 独立）
+- ST.5 / 难度站；Godot 桥（#107 独立）  
+- **谁付资源**（08016 共付）— 见 [43 §3.2.2](43-initiation-flow.md) `PayContribution`；本文件只叠金额
 
 ---
 

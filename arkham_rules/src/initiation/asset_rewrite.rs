@@ -161,6 +161,8 @@ mod tests {
             during_controller_turn: true,
             printed_resource_cost: 2,
             payer_player_id: "P1".into(),
+            resource_copayers: Vec::new(),
+            resource_contrib: None,
         }
     }
 
