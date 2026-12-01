@@ -1,12 +1,19 @@
 //! Framework priority queue (15 §4.0.5.2 · trigger dequeue order).
 //!
-//! Same timing emit → enqueue many settlement bodies → drain **higher
-//! priority first**. Tie-break: `stable_key` ascending, then insertion order.
-//! Encounter draw constants mirror `EncounterDrawPriority` (GD).
+//! **Timing itself has no priority.** Same timing emit → enqueue many
+//! *responders / settlement bodies* → drain **higher priority first**.
+//! Tie-break: `stable_key` ascending, then insertion order.
+//!
+//! Encounter constants mirror GD `EncounterDrawPriority`. Note:
+//! `PLAYER_WHEN_DRAW` is the band for reactions / Fast that answer the draw
+//! **WHEN** window (card left deck + visible to drawer) — not a priority of
+//! the “when you draw” timing itself. Whether encounter should stay as one
+//! emit+queue vs envelope WHEN + later nests is still under discussion.
 
 /// Encounter-draw FrameworkPriority bands (design/15 · GD EncounterDrawPriority).
 pub mod encounter {
     pub const PERIL_REGISTER: i32 = 100;
+    /// Responders in the draw WHEN window (reaction / Fast) — not “timing=95”.
     pub const PLAYER_WHEN_DRAW: i32 = 95;
     pub const REVELATION: i32 = 90;
     pub const G4_TYPE_RESOLVE: i32 = 80;
