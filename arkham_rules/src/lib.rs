@@ -14,6 +14,7 @@ pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod query;
+pub mod skill_test;
 pub mod slot;
 pub mod world;
 
@@ -66,6 +67,10 @@ pub use intent::{
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
+};
+pub use skill_test::{
+    begin as skill_test_begin, pop_ended as skill_test_pop_ended, run_linear as skill_test_run_linear,
+    step as skill_test_step, SkillTestError, SkillTestRequest, StStep, SKILL_VALUE_STAT,
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
