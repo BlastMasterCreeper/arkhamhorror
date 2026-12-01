@@ -243,10 +243,25 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ---
 
+## 08116 · Talisman of Protection（护身符）
+
+### 官方印刷（ArkhamDB）
+
+> Fast. Play only during your turn.  
+> Play Talisman of Protection under the control of any investigator at your location.  
+> [reaction] When you assign damage and/or horror that would defeat you, discard Talisman of Protection: Cancel up to 2 of that damage and/or horror.
+
+### 个人版
+
+**不改写**——官方正文已自明。对照用途：支援打出默认「入所有者游戏区」被本句改写为「入所选同地点调查员 play area + 控制者」；选人 = PI，非 nest。见 [43 §3.2](../design/43-initiation-flow.md)。
+
+---
+
 ## 变更记录
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-01 | 08116 Talisman | 无改写；登记为控制者改写锚（官方 SoT） |
 | 2026-11-30 | 09072 Chuck Fergus | 补 +2 无类型检定技能值路径；分清 untyped `skill_value` vs typed 调查员技能；`AlternatePlayGrant` 通用化 |
 | 2026-11-28 | 09072 Chuck Fergus | Constant 额外费用→可选路径：Fast（广义打出）与 −2 资源（可行性折算）；非 Would |
 | 2026-11-28 | 页眉裁决 | 引擎/卡面效果落地 **必须** 跟个人版；官方印刷仅对照 |

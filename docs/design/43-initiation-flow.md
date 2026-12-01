@@ -151,6 +151,21 @@ Grimoire「The card commences being played / effects attempt to initiate」在 F
 | **可被改** | 同卡（及适用的 Grant/Buff）叠进本次 `PLAY_CARD` Resolve 的效果包 |
 | **与「进场不是效果」** | 听进场仍听**广义移动**再过滤，不铸 `seq.effect.enter_play` 钩；**不矛盾**——此处说的是**打出 Resolve 的结算内容**含该放置包 |
 
+**竖切锚 · 08116** Talisman of Protection（官方正文，无 personal 改写）：
+
+```text
+Play Talisman of Protection under the control of any investigator at your location.
+```
+
+| 步 | 形态 |
+|---|---|
+| 同地点调查员候选 | 只读查询（`location_of`） |
+| 选控制者 | **PI 有限期确认**（交互层；单候选也提示） |
+| 改写包 | `MoveCard` → 所选调查员 play area + `SetController`（对齐 `Card.controller_id`） |
+| 装载 | `PlayResolveSpec.asset_effect_rewrite`；槽位 discard 的 `from` = **入场落点**（非死绑所有者区） |
+
+禁止：把「选控制者」编成 nest；禁止默认静默落到自己而不开 PI。
+
 ```text
 Resolve（PLAY_CARD）
   ├─ [时点 Commence]                 ← 包装；可 Cancel
@@ -372,3 +387,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
 | 2026-11-30 | v0.17：竖切 07261（+arcane）/ 08089（手占用 set 0）；有效需求须扫各类（含印刷 0 的 add） |
 | 2026-12-01 | v0.18：支援打出默认入所有者区（`asset_effect_rewrite`）；入场溢出 PI exact_cover → Simultaneous 入场∥弃置 |
+| 2026-12-01 | v0.19：§3.2 竖切 08116 控制者改写（PI 选同地调查员 → rewrite MoveCard+SetController） |

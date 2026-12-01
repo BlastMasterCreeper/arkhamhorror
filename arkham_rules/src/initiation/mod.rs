@@ -9,9 +9,16 @@
 //! Mutate pipeline (43): [`run::check_initiation_validity`] / [`run::run_initiation`].
 //! Path PI (43 §2.4): [`path_pi::offer_path_choice`] — interaction only, no Data write.
 
+mod asset_rewrite;
 mod path_pi;
 mod run;
 mod slot_play;
+pub use asset_rewrite::{
+    build_control_place_rewrite, candidates_at_actor_location, default_asset_control_place,
+    offer_asset_control_place, place_destination_region, resolve_asset_control_place,
+    supports_control_place_rewrite, AssetControlPlaceCandidate, AssetControlPlaceError,
+    AssetControlPlaceRequest,
+};
 pub use path_pi::{
     confirm_path_choice, default_path_choice, filter_valid_play_paths, offer_path_choice,
     resolve_path_choice, PathChoiceError, PathChoiceRequest, PathMenuItem,

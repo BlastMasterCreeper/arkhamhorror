@@ -212,14 +212,16 @@ pub fn run_initiation(
 
     let place = play_effect_intents(path, resolve)?;
     let effect = match (resolve.card_type, asset_slot) {
-        (CardType::Asset, Some((slot, ctx))) => asset_slot_resolve_intents(
-            place,
-            slot,
-            ctx,
-            &resolve.owner_play_area,
-            &resolve.discard_region,
-        )
-        .map_err(ValidityError::SlotSelection)?,
+        (CardType::Asset, Some((slot, ctx))) => {
+            // Discards leave the enter destination (rewrite may change owner play area — 08116).
+            let enter_area = crate::initiation::place_destination_region(
+                &place,
+                &resolve.owner_play_area,
+            )
+            .to_string();
+            asset_slot_resolve_intents(place, slot, ctx, &enter_area, &resolve.discard_region)
+                .map_err(ValidityError::SlotSelection)?
+        }
         _ => place,
     };
     // One commit = Simultaneous enter∥discard when discards present (43 §3.3.2b).
