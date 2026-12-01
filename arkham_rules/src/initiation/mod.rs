@@ -10,6 +10,7 @@
 //! Path PI (43 §2.4): [`path_pi::offer_path_choice`] — interaction only, no Data write.
 
 mod asset_rewrite;
+mod other_hand;
 mod path_pi;
 mod pay_contrib;
 mod run;
@@ -20,9 +21,15 @@ pub use asset_rewrite::{
     supports_control_place_rewrite, AssetControlPlaceCandidate, AssetControlPlaceError,
     AssetControlPlaceRequest,
 };
+pub use other_hand::{
+    dual_draw_intents, offer_other_hand_pay_contrib, other_hand_path_and_ctx,
+    other_hand_place_rewrite, other_hand_resolve_spec, run_other_hand_play, run_owe_me_inner_play,
+    top_of_deck, OtherHandControl, OtherHandError, OtherHandPlaySpec,
+};
 pub use pay_contrib::{
-    assign_resource_contrib, can_pay_among, default_resource_contrib, payer_roster,
-    resource_pay_intents, settle_resource_contrib, PayContribError,
+    assign_resource_contrib, can_pay_among, confirm_pay_contrib_choice, default_resource_contrib,
+    offer_pay_contrib_choice, payer_roster, resolve_pay_contrib_choice, resource_pay_intents,
+    settle_resource_contrib, PayContribChoiceRequest, PayContribError,
 };
 pub use path_pi::{
     confirm_path_choice, default_path_choice, filter_valid_play_paths, offer_path_choice,

@@ -219,7 +219,22 @@ printed → FoldCost → effective N
 | 控制 | 「under their control」= 所有者默认，**不必** SetController 改写 |
 | 与 AmountPlan | 同「Assign=PI、settle=Intent[]」形；资源方向相反（池→supply），独立 `pay_contrib`，不扭伤伤/发现 Plan |
 | #116 已落 | `assign_resource_contrib` / `resource_pay_intents`；`PathEvalContext.resource_copayers` + `resource_contrib` |
-| 未落（待确认/下刀） | 从他人手牌发起的完整 Initiation 外壳；共付 PI 窗 UX；05319 夺控制竖切 |
+| 本刀已落 | `other_hand` 外壳；`offer_pay_contrib_choice` PI；05319 `run_owe_me_inner_play`（夺控+双抽） |
+
+#### 3.2.3 他人手牌发起外壳（05319 / 08016）
+
+```text
+选牌（能力体 PI；本竖切假定已选定）
+  → OtherHandPlaySpec（手牌区=所有者手牌；控制模式 KeepOwner|TakeInitiator）
+  → [08016] offer_pay_contrib_choice → 确认腿 → resource_contrib
+  → run_initiation（hand_region=他人手；rewrite 仅 TakeInitiator）
+  → [05319] dual_draw（双方牌库顶→手牌）
+```
+
+| 模式 | 落点 | SetController |
+|---|---|---|
+| `KeepOwner`（08016） | `hand_owner_play_area` | 否（所有者默认） |
+| `TakeInitiator`（05319） | `initiator_play_area` | 是 |
 
 ### 3.3 槽位调和（Slot reconcile）
 
@@ -418,3 +433,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-12-01 | v0.18：支援打出默认入所有者区（`asset_effect_rewrite`）；入场溢出 PI exact_cover → Simultaneous 入场∥弃置 |
 | 2026-12-01 | v0.19：§3.2 竖切 08116 控制者改写（PI 选同地调查员 → rewrite MoveCard+SetController） |
 | 2026-12-01 | v0.20：入场默认所有者控制；§3.2.0 05319/08016；§3.2.2 共付=PayContribution≠FoldCost |
+| 2026-12-01 | v0.21：§3.2.3 他人手牌外壳；共付 PI offer；05319 夺控+双抽竖切 |

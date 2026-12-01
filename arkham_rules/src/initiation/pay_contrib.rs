@@ -173,6 +173,68 @@ pub fn resource_pay_intents(
     settle_resource_contrib(data, &legs)
 }
 
+/// Gate payload for shared-resource PI (interaction only — no Data write).
+#[derive(Clone, Debug)]
+pub struct PayContribChoiceRequest {
+    pub need: i32,
+    pub roster: Vec<String>,
+    /// Snapshot pool amounts at offer time (UI hint; Pay re-checks).
+    pub pool_have: Vec<(String, i32)>,
+    pub default_legs: Vec<(String, i32)>,
+    /// True when ≥2 roster members have resources (or need requires split awareness).
+    pub requires_prompt: bool,
+}
+
+/// Offer PayContribution PI. Always prompts when `roster.len() > 1` and `need > 0`.
+pub fn offer_pay_contrib_choice(
+    data: &Data,
+    primary: &str,
+    copayers: &[String],
+    need: i32,
+) -> Result<PayContribChoiceRequest, PayContribError> {
+    let roster = payer_roster(primary, copayers);
+    can_pay_among(data, &roster, need)?;
+    let pool_have: Vec<(String, i32)> = roster
+        .iter()
+        .map(|id| (id.clone(), resources_of(data, id)))
+        .collect();
+    let default_legs = default_resource_contrib(data, &roster, need)?;
+    let funded = pool_have.iter().filter(|(_, n)| *n > 0).count();
+    Ok(PayContribChoiceRequest {
+        need,
+        roster,
+        pool_have,
+        default_legs,
+        requires_prompt: need > 0 && funded > 1,
+    })
+}
+
+/// Confirm legs (player pick). Empty `parts` → default_legs. Pure validation.
+pub fn confirm_pay_contrib_choice(
+    data: &Data,
+    request: &PayContribChoiceRequest,
+    parts: &[(String, i32)],
+) -> Result<Vec<(String, i32)>, PayContribError> {
+    let use_parts = if parts.is_empty() {
+        request.default_legs.as_slice()
+    } else {
+        parts
+    };
+    assign_resource_contrib(data, &request.roster, request.need, use_parts)
+}
+
+/// `Some(parts)` = player confirm; `None` = overdue / headless default.
+pub fn resolve_pay_contrib_choice(
+    data: &Data,
+    request: &PayContribChoiceRequest,
+    chosen: Option<&[(String, i32)]>,
+) -> Result<Vec<(String, i32)>, PayContribError> {
+    match chosen {
+        Some(parts) => confirm_pay_contrib_choice(data, request, parts),
+        None => confirm_pay_contrib_choice(data, request, &[]),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,5 +327,15 @@ mod tests {
         )
         .unwrap();
         assert_eq!(legs, vec![("P1".into(), 3)]);
+    }
+
+    #[test]
+    fn offer_pay_contrib_prompts_when_two_funded() {
+        let snap = dual_pool_snap(2, 2);
+        let req = offer_pay_contrib_choice(&snap.data, "P1", &["P2".into()], 3).unwrap();
+        assert!(req.requires_prompt);
+        assert_eq!(req.need, 3);
+        let legs = resolve_pay_contrib_choice(&snap.data, &req, None).unwrap();
+        assert_eq!(legs, vec![("P1".into(), 2), ("P2".into(), 1)]);
     }
 }
