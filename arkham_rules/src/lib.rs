@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod characteristic;
 pub mod draw;
 pub mod eff;
+pub mod engage;
 pub mod host;
 pub mod initiation;
 pub mod intent;
@@ -32,6 +33,10 @@ pub use characteristic::{
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, DrawError, DrawInvestigatorSpec, DrawReport,
+};
+pub use engage::{
+    engage, engage_by_places, read_suppress_auto_engage, EngageError, EngageMode, EngagePlacement,
+    EngageReport, EngageSkip, EngageSpec,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
