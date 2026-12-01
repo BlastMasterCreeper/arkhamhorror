@@ -7,8 +7,14 @@
 //! Personal SoT: `docs/reference/personal-card-text.md` · 09072.
 //!
 //! Mutate pipeline (43): [`run::check_initiation_validity`] / [`run::run_initiation`].
+//! Path PI (43 §2.4): [`path_pi::offer_path_choice`] — interaction only, no Data write.
 
+mod path_pi;
 mod run;
+pub use path_pi::{
+    confirm_path_choice, default_path_choice, filter_valid_play_paths, offer_path_choice,
+    resolve_path_choice, PathChoiceError, PathChoiceRequest, PathMenuItem,
+};
 pub use run::{
     check_initiation_validity, play_effect_intents, play_event_body_eff,
     play_framework_finalize_intents, play_resolve_intents, restriction_allows_play,
