@@ -520,6 +520,10 @@ pub struct SkillTest {
     pub st_step: String,
     pub success: Option<bool>,
     pub fail_by: i32,
+    /// Skill before untyped `skill_value` fold (typed folds belong in this base).
+    pub base_skill: i32,
+    /// After ST.5 FoldStat `skill_value`.
+    pub modified_skill: i32,
 }
 
 impl Snapshot {
