@@ -1,0 +1,304 @@
+//! Investigator draw kernel (AHLP-26 P1 · `seq.draw.investigator` shape).
+//!
+//! Thin cut: deck → hand via [`Intent::MoveCard`]; empty deck → shuffle discard
+//! into deck + 1 horror; no revelation nest / timing stack / encounter draw.
+//! Audience reveal is optional permission sync (not CREATED).
+
+use crate::intent::{commit, Intent};
+use crate::world::{Audience, Snapshot, TOKEN_SUPPLY};
+
+#[derive(Clone, Debug)]
+pub struct DrawInvestigatorSpec {
+    pub investigator_id: String,
+    pub deck_region: String,
+    pub discard_region: String,
+    pub hand_region: String,
+    /// Investigator `tokens` place (horror lands here). Empty → skip horror write.
+    pub tokens_region: String,
+    pub amount: i32,
+    /// When true, [`Intent::SetAudience`] Controller after each enter-hand.
+    pub reveal_to_controller: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DrawReport {
+    pub drawn: Vec<String>,
+    pub shuffles: i32,
+    pub horror_taken: i32,
+    /// Requested amount not fully met (deck+discard exhausted).
+    pub shortfall: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DrawError {
+    NonPositiveAmount(i32),
+    MissingRegion(String),
+    Commit(crate::intent::CommitError),
+}
+
+fn region_cards<'a>(snap: &'a Snapshot, id: &str) -> Result<&'a Vec<String>, DrawError> {
+    snap.data
+        .board
+        .regions
+        .get(id)
+        .map(|r| &r.card_ids)
+        .ok_or_else(|| DrawError::MissingRegion(id.into()))
+}
+
+fn deck_empty(snap: &Snapshot, deck: &str) -> Result<bool, DrawError> {
+    Ok(region_cards(snap, deck)?.is_empty())
+}
+
+fn discard_empty(snap: &Snapshot, discard: &str) -> Result<bool, DrawError> {
+    Ok(region_cards(snap, discard)?.is_empty())
+}
+
+/// Deterministic refill: move discard → deck in reverse discard order (thin; not RNG).
+fn shuffle_discard_into_deck_intents(
+    snap: &Snapshot,
+    deck: &str,
+    discard: &str,
+) -> Result<Vec<Intent>, DrawError> {
+    let cards = region_cards(snap, discard)?.clone();
+    let mut intents = Vec::with_capacity(cards.len());
+    for card_id in cards.into_iter().rev() {
+        intents.push(Intent::MoveCard {
+            card_id,
+            from_region: discard.into(),
+            to_region: deck.into(),
+        });
+    }
+    Ok(intents)
+}
+
+fn horror_intent(tokens_region: &str) -> Option<Intent> {
+    if tokens_region.is_empty() {
+        return None;
+    }
+    Some(Intent::TransferToken {
+        token_type: "horror".into(),
+        amount: 1,
+        from_region: TOKEN_SUPPLY.into(),
+        to_region: tokens_region.into(),
+    })
+}
+
+/// Draw up to `amount` cards for one investigator (empty-deck shuffle+horror).
+///
+/// Does **not** nest `seq.enter_hand` revelation — physical hand only this cut.
+pub fn draw_investigator(
+    mut snap: Snapshot,
+    spec: &DrawInvestigatorSpec,
+) -> Result<(Snapshot, DrawReport), DrawError> {
+    if spec.amount <= 0 {
+        return Err(DrawError::NonPositiveAmount(spec.amount));
+    }
+    // Validate regions exist up front.
+    let _ = region_cards(&snap, &spec.deck_region)?;
+    let _ = region_cards(&snap, &spec.discard_region)?;
+    let _ = region_cards(&snap, &spec.hand_region)?;
+
+    let mut report = DrawReport::default();
+    while (report.drawn.len() as i32) < spec.amount {
+        if deck_empty(&snap, &spec.deck_region)? {
+            if discard_empty(&snap, &spec.discard_region)? {
+                report.shortfall = true;
+                break;
+            }
+            let mut pack = shuffle_discard_into_deck_intents(
+                &snap,
+                &spec.deck_region,
+                &spec.discard_region,
+            )?;
+            if let Some(h) = horror_intent(&spec.tokens_region) {
+                pack.push(h);
+                report.horror_taken += 1;
+            }
+            report.shuffles += 1;
+            let (next, _) = commit(snap, &pack).map_err(DrawError::Commit)?;
+            snap = next;
+            continue;
+        }
+        let top = region_cards(&snap, &spec.deck_region)?
+            .first()
+            .cloned()
+            .expect("deck non-empty");
+        let mut pack = vec![Intent::MoveCard {
+            card_id: top.clone(),
+            from_region: spec.deck_region.clone(),
+            to_region: spec.hand_region.clone(),
+        }];
+        if spec.reveal_to_controller {
+            pack.push(Intent::SetAudience {
+                card_id: top.clone(),
+                audience: Audience::Controller,
+            });
+        }
+        let (next, _) = commit(snap, &pack).map_err(DrawError::Commit)?;
+        snap = next;
+        report.drawn.push(top);
+    }
+    Ok((snap, report))
+}
+
+/// Resolve regions from investigator places (`deck` / `hand` / `discard` / `tokens`).
+pub fn draw_investigator_by_places(
+    snap: Snapshot,
+    investigator_id: impl Into<String>,
+    amount: i32,
+    reveal_to_controller: bool,
+) -> Result<(Snapshot, DrawReport), DrawError> {
+    let inv = investigator_id.into();
+    let deck = snap
+        .region_id_for_place(&inv, "deck")
+        .ok_or_else(|| DrawError::MissingRegion(format!("deck@{inv}")))?
+        .clone();
+    let hand = snap
+        .region_id_for_place(&inv, "hand")
+        .ok_or_else(|| DrawError::MissingRegion(format!("hand@{inv}")))?
+        .clone();
+    let discard = snap
+        .region_id_for_place(&inv, "discard")
+        .ok_or_else(|| DrawError::MissingRegion(format!("discard@{inv}")))?
+        .clone();
+    let tokens = snap
+        .region_id_for_place(&inv, "tokens")
+        .cloned()
+        .unwrap_or_default();
+    draw_investigator(
+        snap,
+        &DrawInvestigatorSpec {
+            investigator_id: inv,
+            deck_region: deck,
+            discard_region: discard,
+            hand_region: hand,
+            tokens_region: tokens,
+            amount,
+            reveal_to_controller,
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::{Board, Card, CardType, Face, Region};
+    use std::collections::BTreeMap;
+
+    fn snap_with_deck(deck: &[&str], discard: &[&str]) -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        for id in deck.iter().chain(discard.iter()) {
+            cards.insert(
+                (*id).into(),
+                Card {
+                    id: (*id).into(),
+                    definition_id: (*id).into(),
+                    card_type: CardType::Event,
+                    owner_id: "P1".into(),
+                    controller_id: "inv1".into(),
+                    face: Face::A,
+                    exhausted: false,
+                    connections: Vec::new(),
+                },
+            );
+        }
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "deck_inv1".into(),
+            Region {
+                id: "deck_inv1".into(),
+                place: "deck".into(),
+                host_card_id: "inv1".into(),
+                card_ids: deck.iter().map(|s| (*s).into()).collect(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "discard_inv1".into(),
+            Region {
+                id: "discard_inv1".into(),
+                place: "discard".into(),
+                host_card_id: "inv1".into(),
+                card_ids: discard.iter().map(|s| (*s).into()).collect(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "hand_inv1".into(),
+            Region {
+                id: "hand_inv1".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tokens_inv1".into(),
+            Region {
+                id: "tokens_inv1".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        Snapshot {
+            data: crate::world::Data {
+                board: Board { cards, regions },
+                ..crate::world::Data::default()
+            },
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn draw_two_from_deck() {
+        let snap = snap_with_deck(&["a", "b", "c"], &[]);
+        let (out, rep) = draw_investigator_by_places(snap, "inv1", 2, true).unwrap();
+        assert_eq!(rep.drawn, vec!["a", "b"]);
+        assert!(!rep.shortfall);
+        assert_eq!(rep.shuffles, 0);
+        assert!(out.data.board.regions["hand_inv1"]
+            .card_ids
+            .contains(&"a".into()));
+        assert_eq!(out.data.audience.get("a"), Some(&Audience::Controller));
+    }
+
+    #[test]
+    fn empty_deck_shuffles_discard_and_takes_horror() {
+        let snap = snap_with_deck(&[], &["x", "y"]);
+        let (out, rep) = draw_investigator_by_places(snap, "inv1", 1, false).unwrap();
+        assert_eq!(rep.shuffles, 1);
+        assert_eq!(rep.horror_taken, 1);
+        assert_eq!(rep.drawn.len(), 1);
+        assert_eq!(
+            out.data.board.regions["tokens_inv1"]
+                .token_stacks
+                .get("horror")
+                .copied()
+                .unwrap_or(0),
+            1
+        );
+        assert!(out.data.board.regions["discard_inv1"].card_ids.is_empty());
+    }
+
+    #[test]
+    fn shortfall_when_deck_and_discard_empty() {
+        let snap = snap_with_deck(&[], &[]);
+        let (_out, rep) = draw_investigator_by_places(snap, "inv1", 2, false).unwrap();
+        assert!(rep.shortfall);
+        assert!(rep.drawn.is_empty());
+    }
+}
