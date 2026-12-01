@@ -457,7 +457,30 @@ pub fn after_location_move(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireReport, MountError> {
-    fire(
+    after_location_move_with_clues(
+        snap,
+        rt,
+        table,
+        destination_location_id,
+        mover_id,
+        defs,
+        blanks,
+        0,
+    )
+}
+
+/// Like [`after_location_move`], then nest reveal_location if investigator enters unrevealed (23 #5).
+pub fn after_location_move_with_clues(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    table: &MountTable,
+    destination_location_id: &str,
+    mover_id: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    unrevealed_clue_count: i32,
+) -> Result<FireReport, MountError> {
+    let mut report = fire(
         snap,
         rt,
         table,
@@ -468,7 +491,19 @@ pub fn after_location_move(
         },
         defs,
         blanks,
+    )?;
+    let reveal = crate::location::maybe_reveal_on_enter(
+        snap,
+        rt,
+        destination_location_id,
+        mover_id,
+        unrevealed_clue_count,
     )
+    .map_err(|e| MountError::Seq(crate::seq::SeqError::Halt(format!("reveal:{e:?}"))))?;
+    if reveal.revealed {
+        report.fired.push("rules.reveal_location".into());
+    }
+    Ok(report)
 }
 
 /// Enemy phase 3.2: emit ENEMY_3_2 and fire Hunter (etc.) mounts; then colocation if moved.

@@ -1,11 +1,12 @@
 //! Investigator draw kernel (AHLP-26 P1 · `seq.draw.investigator` shape).
 //!
 //! Thin cut: deck → hand via [`Intent::MoveCard`]; empty deck → shuffle discard
-//! into deck + 1 horror; no revelation nest / timing stack / encounter draw.
-//! Audience reveal is optional permission sync (not CREATED).
+//! into deck + 1 horror (inline then · 23 #6); both piles empty → nest
+//! `seq.draw.empty_piles_defeated` (23 #8). No revelation / encounter draw.
 
 use crate::intent::{commit, Intent};
-use crate::world::{Audience, Snapshot, TOKEN_SUPPLY};
+use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
+use crate::world::{Audience, Seat, Snapshot, TOKEN_SUPPLY};
 
 #[derive(Clone, Debug)]
 pub struct DrawInvestigatorSpec {
@@ -27,13 +28,19 @@ pub struct DrawReport {
     pub horror_taken: i32,
     /// Requested amount not fully met (deck+discard exhausted).
     pub shortfall: bool,
+    /// 23 #8: both piles empty while still needing a card.
+    pub empty_piles: bool,
+    pub empty_piles_defeated: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DrawError {
     NonPositiveAmount(i32),
     MissingRegion(String),
+    MissingSeat(String),
     Commit(crate::intent::CommitError),
+    Seq(SeqError),
+    Zone(crate::zone::ZoneError),
 }
 
 fn region_cards<'a>(snap: &'a Snapshot, id: &str) -> Result<&'a Vec<String>, DrawError> {
@@ -103,6 +110,7 @@ pub fn draw_investigator(
         if deck_empty(&snap, &spec.deck_region)? {
             if discard_empty(&snap, &spec.discard_region)? {
                 report.shortfall = true;
+                report.empty_piles = true;
                 break;
             }
             let mut pack = shuffle_discard_into_deck_intents(
@@ -137,6 +145,70 @@ pub fn draw_investigator(
         let (next, _) = commit(snap, &pack).map_err(DrawError::Commit)?;
         snap = next;
         report.drawn.push(top);
+    }
+    Ok((snap, report))
+}
+
+/// 23 #8 — nest investigator defeat when draw fails with both piles empty.
+pub fn empty_piles_defeated(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    investigator_id: &str,
+    from_region: &str,
+    out_region: &str,
+) -> Result<bool, DrawError> {
+    let inv = investigator_id.to_string();
+    let from = from_region.to_string();
+    let out = out_region.to_string();
+    let nested = rt.nest(
+        snap,
+        Trigger::new("seq.draw.empty_piles_defeated"),
+        RunOpts::default(),
+        |snap, _rt| {
+            // Mark eliminated then leave-play via zone_move.
+            if let Some(seat) = snap.data.seats.get_mut(&inv) {
+                *seat = Seat {
+                    actions_remaining: 0,
+                    eliminated: true,
+                    resigned: seat.resigned,
+                };
+            } else {
+                return Err(SeqError::Halt("missing seat".into()));
+            }
+            match crate::zone::zone_move(snap.clone(), &inv, &from, &out, Some(&out)) {
+                Ok((next, _)) => {
+                    *snap = next;
+                    Ok(true)
+                }
+                Err(e) => Err(SeqError::Halt(format!("empty_defeat:{e:?}"))),
+            }
+        },
+    );
+    match nested {
+        Ok(v) => Ok(v),
+        Err(SeqError::Cancelled) => Ok(false),
+        Err(e) => Err(DrawError::Seq(e)),
+    }
+}
+
+/// Draw then nest empty-piles defeat when both piles were empty mid-draw.
+pub fn draw_investigator_resolving_empty(
+    snap: Snapshot,
+    rt: &mut SeqRuntime,
+    spec: &DrawInvestigatorSpec,
+    investigator_from_region: &str,
+    investigator_out_region: &str,
+) -> Result<(Snapshot, DrawReport), DrawError> {
+    let (mut snap, mut report) = draw_investigator(snap, spec)?;
+    if report.empty_piles {
+        let defeated = empty_piles_defeated(
+            &mut snap,
+            rt,
+            &spec.investigator_id,
+            investigator_from_region,
+            investigator_out_region,
+        )?;
+        report.empty_piles_defeated = defeated;
     }
     Ok((snap, report))
 }
@@ -299,6 +371,60 @@ mod tests {
         let snap = snap_with_deck(&[], &[]);
         let (_out, rep) = draw_investigator_by_places(snap, "inv1", 2, false).unwrap();
         assert!(rep.shortfall);
+        assert!(rep.empty_piles);
         assert!(rep.drawn.is_empty());
+    }
+
+    #[test]
+    fn empty_piles_nests_investigator_defeat() {
+        use crate::world::Seat;
+        let mut snap = snap_with_deck(&[], &[]);
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.board.regions.insert(
+            "on_loc".into(),
+            Region {
+                id: "on_loc".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "out".into(),
+            Region {
+                id: "out".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_investigator_resolving_empty(
+            snap,
+            &mut rt,
+            &DrawInvestigatorSpec {
+                investigator_id: "inv1".into(),
+                deck_region: "deck_inv1".into(),
+                discard_region: "discard_inv1".into(),
+                hand_region: "hand_inv1".into(),
+                tokens_region: "tokens_inv1".into(),
+                amount: 1,
+                reveal_to_controller: false,
+            },
+            "on_loc",
+            "out",
+        )
+        .unwrap();
+        assert!(rep.empty_piles_defeated);
+        assert!(out.data.seats["inv1"].eliminated);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("out")
+            .unwrap()
+            .card_ids
+            .contains(&"inv1".into()));
     }
 }

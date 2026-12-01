@@ -60,6 +60,7 @@ pub enum ActionError {
     SubjectNotAtFrom,
     Commit(crate::intent::CommitError),
     SkillTest(SkillTestError),
+    Attack(crate::attack::AttackError),
 }
 
 fn spend_action_intent(snap: &Snapshot, seat_id: &str) -> Result<Intent, ActionError> {
@@ -101,14 +102,41 @@ fn pay_shell(
         let (next, _) = commit(snap, &[pay]).map_err(ActionError::Commit)?;
         snap = next;
         report.spent_action = true;
-        // AOO stub after action cost (43): no attack nest this cut.
+        // INIT_2B-shaped: SkipAoo Divert, else caller may nest via resolve_aoo.
         if read_skip_aoo(&snap, subject_id) {
             report.aoo_skipped = true;
         } else {
-            report.aoo_stubbed = true;
+            report.aoo_stubbed = true; // flag: brick reached; nest when using action_*_with_aoo
         }
     }
     Ok((snap, report))
+}
+
+/// Spend action → nest AOO → continue with prebuilt effect snap transformer.
+pub fn pay_and_aoo(
+    snap: Snapshot,
+    rt: &mut crate::seq::SeqRuntime,
+    seat_id: &str,
+    subject_id: &str,
+    damage_of: &dyn Fn(&str) -> i32,
+) -> Result<(Snapshot, ActionReport, crate::attack::AooReport), ActionError> {
+    let (mut snap, mut report) = pay_shell(snap, seat_id, subject_id, true)?;
+    let aoo = if report.aoo_skipped {
+        crate::attack::AooReport {
+            checked: true,
+            skipped_divert: true,
+            ..crate::attack::AooReport::default()
+        }
+    } else if report.aoo_stubbed {
+        crate::attack::resolve_aoo(&mut snap, rt, subject_id, damage_of)
+            .map_err(ActionError::Attack)?
+    } else {
+        crate::attack::AooReport::default()
+    };
+    if !aoo.attacks.is_empty() {
+        report.aoo_stubbed = false;
+    }
+    Ok((snap, report, aoo))
 }
 
 fn locations_connected(snap: &Snapshot, from_loc: &str, to_loc: &str) -> Result<bool, ActionError> {

@@ -7,12 +7,14 @@
 
 pub mod action;
 pub mod amount;
+pub mod attack;
 pub mod catalog;
 pub mod characteristic;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
 pub mod draw;
+pub mod location;
 pub mod eff;
 pub mod engage;
 pub mod framework;
@@ -31,6 +33,12 @@ pub mod zone;
 pub use action::{
     action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
+};
+pub use attack::{
+    perform_attack, resolve_aoo, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
+};
+pub use location::{
+    is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
 };
 pub use amount::{
     apply_folds, assign, build_plan, settle_intents, AmountEffectShape, AmountLeg, AmountPlan,
@@ -54,7 +62,8 @@ pub use characteristic::{
     PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
 pub use draw::{
-    draw_investigator, draw_investigator_by_places, DrawError, DrawInvestigatorSpec, DrawReport,
+    draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
+    empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
 };
 pub use engage::{
     engage, engage_by_places, read_suppress_auto_engage, EngageError, EngageMode, EngagePlacement,
@@ -102,9 +111,10 @@ pub use intent::{
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use mount::{
-    after_location_move, effect_move_then_mounts, fire, fire_enemy_3_2, mount_keyword_hunter,
-    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
-    MountTable, MOUNT_AUTO_ENGAGE, TIMING_COLOCATION, TIMING_ENEMY_3_2,
+    after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
+    fire_enemy_3_2, mount_keyword_hunter, mount_rules_builtins, FireContext, FireReport, Mount,
+    MountBody, MountError, MountSource, MountTable, MOUNT_AUTO_ENGAGE, TIMING_COLOCATION,
+    TIMING_ENEMY_3_2,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,

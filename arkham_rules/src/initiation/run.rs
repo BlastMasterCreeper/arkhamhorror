@@ -5,12 +5,14 @@
 //! (43 §3.2.1). Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
 //! Framework discard is **not** counted for effect CREATED / L7.
 //! Slot PI is interaction-only ([`crate::slot::offer_slot_discard_choice`]); confirmation
-//! is re-validated before the Simultaneous commit. No AOO nest / COLLECT UI / gdext.
+//! is re-validated before the Simultaneous commit. AOO nests at INIT_2B (23 #2).
 
 use super::slot_play::{asset_slot_resolve_intents, AssetSlotResolve};
 use super::{evaluate_path, InitiationPath, PathError, PathEvalContext, PathEvaluation};
+use crate::attack::{resolve_aoo, AooReport, AttackError};
 use crate::eff::{plan, Eff};
 use crate::intent::{commit, dry_run, CommitError, Intent};
+use crate::seq::SeqRuntime;
 use crate::slot::SlotSelectionError;
 use crate::world::{CardType, Snapshot};
 
@@ -42,13 +44,17 @@ pub enum ValidityError {
     UnsupportedCardType(String),
     /// Overflow discard selection failed core re-validation (43 §3.3.5).
     SlotSelection(SlotSelectionError),
+    Attack(AttackError),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InitiationReport {
     pub paid_resources: i32,
     pub paid_actions: i32,
-    /// AOO not executed this cut — always true when action was paid.
+    /// True when action cost > 0 and AOO brick ran (may nest 0 attacks).
+    pub aoo_checked: bool,
+    pub aoo_attacks: i32,
+    /// Legacy alias: checked but no attack nested (no engaged ready enemy / SkipAoo).
     pub aoo_stubbed: bool,
     pub resolve_created: bool,
 }
@@ -205,10 +211,15 @@ pub fn run_initiation(
     let eval = check_initiation_validity(&snap, path, eval_ctx, resolve)?;
 
     let pay = pay_intents(&snap, &eval, resolve)?;
-    let (snap, _) = commit(snap, &pay).map_err(ValidityError::Commit)?;
+    let (mut snap, _) = commit(snap, &pay).map_err(ValidityError::Commit)?;
 
-    // AOO stub: no nest / no attacks this cut.
-    let aoo_stubbed = eval.play_action_cost > 0;
+    // INIT_2B: nest opportunity attacks (23 #2) — not a free-floating mount.
+    let mut aoo = AooReport::default();
+    if eval.play_action_cost > 0 {
+        let mut rt = SeqRuntime::new();
+        aoo = resolve_aoo(&mut snap, &mut rt, &resolve.investigator_id, &|_| 1)
+            .map_err(ValidityError::Attack)?;
+    }
 
     let place = play_effect_intents(path, resolve)?;
     let effect = match (resolve.card_type, asset_slot) {
@@ -238,7 +249,9 @@ pub fn run_initiation(
         InitiationReport {
             paid_resources: eval.effective_resource_cost,
             paid_actions: eval.play_action_cost,
-            aoo_stubbed,
+            aoo_checked: aoo.checked,
+            aoo_attacks: aoo.attacks.len() as i32,
+            aoo_stubbed: aoo.checked && aoo.attacks.is_empty(),
             resolve_created: effect_report.created || body_created,
         },
     ))
