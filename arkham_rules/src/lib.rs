@@ -5,10 +5,13 @@
 //! Initiation paths: Constant additional-cost → alternate `PLAY_CARD`
 //! (generic grants; Chuck Fast / −2 resources / +2 untyped skill_value).
 
+pub mod action;
 pub mod amount;
 pub mod catalog;
 pub mod characteristic;
 pub mod chaos;
+pub mod cost;
+pub mod damage;
 pub mod draw;
 pub mod eff;
 pub mod engage;
@@ -22,9 +25,19 @@ pub mod skill_test;
 pub mod slot;
 pub mod world;
 
+pub use action::{
+    action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
+    read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
+};
 pub use amount::{
     apply_folds, assign, build_plan, settle_intents, AmountEffectShape, AmountLeg, AmountPlan,
     AmountPlanKind, AssignError, SettleError,
+};
+pub use cost::{
+    exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
+};
+pub use damage::{
+    deal, deal_then_defeat, defeat_if_threshold, Affliction, DamageError, DealReport,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{

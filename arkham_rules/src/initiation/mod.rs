@@ -47,7 +47,7 @@ pub use slot_play::{
 
 use crate::intent::Intent;
 use crate::query::fold_stat_policy;
-use crate::world::{Data, ModifierPayload, Policy, TOKEN_SUPPLY};
+use crate::world::{Data, ModifierPayload, Policy, Snapshot, TOKEN_SUPPLY};
 
 /// Untyped test-result axis key (ST.5 skill value). **Not** an investigator typed skill.
 pub const STAT_SKILL_VALUE: &str = "skill_value";
@@ -128,6 +128,12 @@ pub struct SkillModifier {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AdditionalCost {
     Exhaust { card_id: String },
+    /// Spend Uses of `token_type` on the card (P5 · cost helpers).
+    Uses {
+        card_id: String,
+        token_type: String,
+        amount: i32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -194,6 +200,7 @@ pub enum PathError {
     WindowNotOpen,
     MissingResourcePool(String),
     InsufficientResources { have: i32, need: i32 },
+    InsufficientUses { have: i32, need: i32 },
     /// Shared-pay assign / pool check failed (08016).
     PayContrib(PayContribError),
 }
@@ -417,6 +424,30 @@ pub fn evaluate_path(
                     card_id: card_id.clone(),
                     exhausted: true,
                 });
+            }
+            AdditionalCost::Uses {
+                card_id,
+                token_type,
+                amount,
+            } => {
+                // Build a throwaway Snapshot view for cost helpers (Data is authoritative).
+                let snap = Snapshot {
+                    data: data.clone(),
+                    ..Snapshot::default()
+                };
+                match crate::cost::uses_pay_intent(&snap, card_id, token_type, *amount) {
+                    Ok(intent) => cost_intents.push(intent),
+                    Err(crate::cost::CostError::MissingCard(id)) => {
+                        return Err(PathError::MissingCard(id));
+                    }
+                    Err(crate::cost::CostError::MissingTokensRegion(id)) => {
+                        return Err(PathError::MissingCard(id));
+                    }
+                    Err(crate::cost::CostError::InsufficientUses { have, need }) => {
+                        return Err(PathError::InsufficientUses { have, need });
+                    }
+                    Err(crate::cost::CostError::AlreadyExhausted(_)) => unreachable!(),
+                }
             }
         }
     }
