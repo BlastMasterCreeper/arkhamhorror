@@ -183,13 +183,30 @@ Resolve（PLAY_CARD）
 
 #### 3.3.1 查询模型（FP）
 
+容量是**座位多重集**，不是「每 kind 一个整数」：
+
 | 量 | 含义 |
 |---|---|
-| **容量** `capacity(kind)` | 基础（手 2 / 奥术 2 / 其余常 1 / 塔罗 1…）± Grant/限制的折叠 |
-| **占用指派** `assignment` | 每张在 play/threat 且带槽的支援 → 占哪些具体座位（Shifting Slots：入场时定；容量或内容变时可重指派） |
-| **占用** `occupied(kind)` | 指派合计 |
+| **座位** `Seats` | 每座 \(s=(\mathrm{kind},\,\phi)\)；\(\phi=\top\) 或 [`CharPred`](06-registration-buff-model.md)（有效特性：printed∖blank ∪ gained；常见糖 \(\mathrm{Trait}(T)\)） |
+| **基础座** | RR：手 2 / 奥术 2 / 盟友·身体·饰品·塔罗各 1（皆 \(\phi=\top\)） |
+| **附加座** | Grant 等折叠进 `Seats`（常带特征限制，如「额外手座位·仅 Firearm」） |
+| **需求** `need(c)` | 卡面槽符展开的种类多重集（如 `[hand_2]` → Hand×2）；**印刷底** |
+| **有效占用** | 印刷 `need` 经 subject-bound FoldStat `slot_need.<kind>`（`add`/`set`→≥0）→ 通用座占用数；本步**不**改限制座 φ / 授座 payload |
+| **竖切锚** | **07261** Enchant Weapon：附着武器 `add +1` `slot_need.arcane`（兼 Gain Relic）；**08089** Quickdraw Holster：附着 Firearm `set 0` `slot_need.hand`（选目标须有效手占用=1） |
+| **占用指派** `assignment` | 每张卡的每个**有效**需求 → 互异座位；须 kind 匹配且 \(\phi(c)\)（Shifting Slots：入场时定；座位/内容变时可重指派） |
 
-旧 `SlotOccupancy` 单槽单卡硬表不够用；以 **容量折叠 + 指派图** 为准。
+**无溢出** \(\iff\) 存在合法指派。  
+禁止只用 \(\sum\mathrm{occ}(k)\le\mathrm{cap}(k)\)：限制座不能被不合格卡占用。
+
+**弃集反事实（已裁决）**：对候选 \(S\)，
+
+\[
+\mathrm{clear}(S) \iff \mathrm{assignable}\bigl(O\setminus S,\ \mathrm{Seats}\setminus \mathrm{grants}(S)\bigr)
+\]
+
+即同一静态终态里扣掉占用**与** \(S\) 授予的座位；不是 PI 中途动态模拟，也不是冻住检测瞬间座位只减占用。settle 后若因**其它效果**再改座位 → **新一轮** reconcile。
+
+旧 `SlotOccupancy` 单槽单卡硬表不够用；以 **座位折叠 + 可指派性** 为准。
 
 #### 3.3.2 检测与**同时**弃置（精确复选）
 
@@ -197,11 +214,11 @@ Resolve（PLAY_CARD）
 
 ```text
 槽位变化 settle 后（或与入槽同时）
-  → （可选）重指派：容量/内容变时允许切换谁占哪座
-  → 若 ∀kind: occupied ≤ capacity → 结束
+  → （可选）重指派：座位/内容变时允许切换谁占哪座
+  → 若仍可指派 → 结束
   → 否则溢出：开 PI 复选窗
         点选 / 反选占槽支援（构建待弃集合 S）
-        若 S 已恰好满足全部超限 kind → **禁止再点选**（仍可反选）
+        若 S 已 exact_cover（弃后可指派且极小）→ **禁止再点选**（仍可反选）
         仅当 S 恰好满足 → 允许「确认」
         确认后：对 S **同时**弃置（一批 Intent / Simultaneous）
 ```
@@ -209,9 +226,9 @@ Resolve（PLAY_CARD）
 | 操作 | |
 |---|---|
 | **点选 / 反选** | 在候选上开关；未满时可继续点选；**随时可反选**改口 |
-| **一旦满足 → 禁再选** | 当前勾选已**恰好满足**全部超限 kind 时：**禁止再点选**其它卡（重点）；只能反选后再调 |
-| **不可超额** | 未满时，再点一张会使腾出量超过缺口 → 该点拒绝（与上条一起保证不能多选） |
-| **确认门闩** | 仅当勾选**恰好满足**时才可确认 |
+| **一旦满足 → 禁再选** | 当前勾选已 **exact_cover** 时：**禁止再点选**（重点）；只能反选后再调 |
+| **不可超额** | 再点使 \(S\cup\{c\}\) 已能清超但**非**极小 → 该点拒绝 |
+| **确认门闩** | 仅当勾选 **exact_cover** 时才可确认 |
 | **逾期** | `default_*` / headless 解一组合法精确集；不挂死 |
 
 - **PI** = 有限期复选 + 确认；**不是** nest `seq.choose.*`，也**不是**「弃一张 → 再 ask」。  
@@ -269,7 +286,7 @@ PI 上的禁再选 / 拒超额 = **交互便利**，**不能**代替规则核校
 
 | 层 | 内容 |
 |---|---|
-| **规则核心** | 何时触发；`capacity` / `assignment` / `occupied`；超限；`can_leave`；`deferred` 与 pool；**`exact_cover(S)` 谓词**；确认后对 S **同时**弃置 |
+| **规则核心** | 何时触发；`Seats`（含 \(\phi\)）/ 可指派性；超限；`can_leave`；`deferred` 与 pool；**`exact_cover(S)` 谓词**；确认后对 S **同时**弃置 |
 | **玩家交互（PI）** | 展示 pool；点选 / 反选；满足后禁再选、未满拒超额（UX）；确认门闩；时限 / 逾期默认 |
 | **核校验（必做）** | 收到确认（或逾期默认）的 S 后：`S ⊆ pool`、每张可离场、无非法 deferred、**`exact_cover(S)`**；失败 → 拒收 / 重开窗 / 回落默认合法集——**禁止**盲信客户端勾选直接 `commit` |
 
@@ -349,3 +366,8 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.10：确认后的 S 必须经规则核 exact_cover 等校验；PI 门闩不可代核 |
 | 2026-11-30 | v0.11：入场∥弃置同时 settle；入场时点上其它响应仍可 nest（与调和勿事后 nest 区分） |
 | 2026-11-30 | v0.12：§3.2.1 事件收尾弃置 = Resolve 外壳末步内联 `finalize_limbo_discard`；非整趟后再 nest |
+| 2026-11-30 | v0.13：§3.3.1 容量=带 \(\phi\) 的座位多重集；溢出=无可指派；限制特征座计入检测 |
+| 2026-11-30 | v0.14：`clear(S)` 反事实同时撤 \(\mathrm{grants}(S)\)；非冻座只减占用 |
+| 2026-11-30 | v0.15：座位 \(\phi\) = `CharPred`（有效特性查询）；`AssignCtx` 注入 defs/blank/Data |
+| 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
+| 2026-11-30 | v0.17：竖切 07261（+arcane）/ 08089（手占用 set 0）；有效需求须扫各类（含印刷 0 的 add） |
