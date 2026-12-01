@@ -67,9 +67,21 @@ pub struct Run {
     pub stack: Vec<Frame>,
     pub open_choice: Option<ChoiceState>,
     pub skill_tests: Vec<SkillTest>,
+    /// Round FrameworkStep cursor + Player Window focus (AHLP-26 P3).
+    pub framework: FrameworkCursor,
     pub memory: BTreeMap<String, BTreeMap<String, String>>,
     pub focus: Focus,
     pub timing_phase: String,
+}
+
+/// Control-plane round cursor (not Data.framework clock scalars).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FrameworkCursor {
+    pub step: String,
+    pub round_number: i32,
+    pub skip_mythos: bool,
+    pub waiting_player_window: bool,
+    pub pending_player_window: String,
 }
 
 // —— Card / Region ——

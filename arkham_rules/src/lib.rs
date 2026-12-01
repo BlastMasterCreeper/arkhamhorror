@@ -11,6 +11,7 @@ pub mod characteristic;
 pub mod draw;
 pub mod eff;
 pub mod engage;
+pub mod framework;
 pub mod host;
 pub mod initiation;
 pub mod intent;
@@ -37,6 +38,11 @@ pub use draw::{
 pub use engage::{
     engage, engage_by_places, read_suppress_auto_engage, EngageError, EngageMode, EngagePlacement,
     EngageReport, EngageSkip, EngageSpec,
+};
+pub use framework::{
+    advance as framework_advance, begin_round as framework_begin_round,
+    close_and_advance as framework_close_and_advance,
+    close_player_window as framework_close_player_window, run_round_to_end, FrameworkError, FwStep,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
@@ -90,8 +96,8 @@ pub use slot::{
 };
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,
-    DirectivePayload, Face, Facts, Feasibility, Focus, Framework, GatePayload, GateScope,
-    GainedCharacteristic, GuardPolarity, InfoShell, LimboKind, LimitStore, ListenerPayload,
-    LogEntry, ModifierPayload, Policy, PolicyBody, PolicyKind, Region, RegionShape, Relation,
-    RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
+    DirectivePayload, Face, Facts, Feasibility, Focus, Framework, FrameworkCursor, GatePayload,
+    GateScope, GainedCharacteristic, GuardPolarity, InfoShell, LimboKind, LimitStore,
+    ListenerPayload, LogEntry, ModifierPayload, Policy, PolicyBody, PolicyKind, Region,
+    RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
 };
