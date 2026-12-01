@@ -45,7 +45,7 @@ pub struct DealReport {
 
 /// Deal DETERMINED amount to subject's tokens (folds `attack_damage` for Damage).
 pub fn deal(
-    mut snap: Snapshot,
+    snap: Snapshot,
     subject_id: &str,
     affliction: Affliction,
     amount: i32,
