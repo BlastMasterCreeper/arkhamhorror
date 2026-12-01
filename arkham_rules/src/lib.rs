@@ -8,6 +8,7 @@
 pub mod amount;
 pub mod catalog;
 pub mod characteristic;
+pub mod draw;
 pub mod eff;
 pub mod host;
 pub mod initiation;
@@ -28,6 +29,9 @@ pub use characteristic::{
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
     printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
     PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+};
+pub use draw::{
+    draw_investigator, draw_investigator_by_places, DrawError, DrawInvestigatorSpec, DrawReport,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
