@@ -23,6 +23,7 @@ pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod mount;
+pub mod priority;
 pub mod query;
 pub mod seq;
 pub mod skill_test;
@@ -118,6 +119,9 @@ pub use mount::{
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
+};
+pub use priority::{
+    enqueue_encounter_draw_framework, encounter as encounter_priority, mount_band, PriorityQueue,
 };
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,

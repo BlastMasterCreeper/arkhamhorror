@@ -1,0 +1,171 @@
+//! Framework priority queue (15 §4.0.5.2 · trigger dequeue order).
+//!
+//! Same timing emit → enqueue many settlement bodies → drain **higher
+//! priority first**. Tie-break: `stable_key` ascending, then insertion order.
+//! Encounter draw constants mirror `EncounterDrawPriority` (GD).
+
+/// Encounter-draw FrameworkPriority bands (design/15 · GD EncounterDrawPriority).
+pub mod encounter {
+    pub const PERIL_REGISTER: i32 = 100;
+    pub const PLAYER_WHEN_DRAW: i32 = 95;
+    pub const REVELATION: i32 = 90;
+    pub const G4_TYPE_RESOLVE: i32 = 80;
+    pub const AFTER_CARD: i32 = 75;
+}
+
+/// Default bands for rules-builtin / keyword mounts outside encounter draw.
+pub mod mount_band {
+    /// Rules-builtin nest (auto-engage, …).
+    pub const RULES_BUILTIN: i32 = 50;
+    /// Keyword LISTENER (Hunter, Patrol, …).
+    pub const KEYWORD: i32 = 40;
+}
+
+#[derive(Clone, Debug)]
+struct Queued<T> {
+    priority: i32,
+    stable_key: String,
+    insert_ord: u64,
+    item: T,
+}
+
+/// Priority queue for one timing emit (thin FrameworkPriority shell).
+#[derive(Clone, Debug)]
+pub struct PriorityQueue<T> {
+    next_ord: u64,
+    items: Vec<Queued<T>>,
+}
+
+impl<T> Default for PriorityQueue<T> {
+    fn default() -> Self {
+        Self {
+            next_ord: 0,
+            items: Vec::new(),
+        }
+    }
+}
+
+impl<T> PriorityQueue<T> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn enqueue(&mut self, priority: i32, stable_key: impl Into<String>, item: T) {
+        let ord = self.next_ord;
+        self.next_ord = self.next_ord.saturating_add(1);
+        self.items.push(Queued {
+            priority,
+            stable_key: stable_key.into(),
+            insert_ord: ord,
+            item,
+        });
+    }
+
+    /// Drain all entries: higher `priority` first; same priority → `stable_key`
+    /// ascending; still tied → earlier enqueue first.
+    pub fn drain_sorted(&mut self) -> Vec<T> {
+        self.items.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then_with(|| a.stable_key.cmp(&b.stable_key))
+                .then_with(|| a.insert_ord.cmp(&b.insert_ord))
+        });
+        self.items.drain(..).map(|q| q.item).collect()
+    }
+
+    /// Peek sorted keys without consuming (tests / diagnostics).
+    pub fn sorted_keys(&self) -> Vec<(i32, String)> {
+        let mut view: Vec<_> = self
+            .items
+            .iter()
+            .map(|q| (q.priority, q.stable_key.clone(), q.insert_ord))
+            .collect();
+        view.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.cmp(&b.2))
+        });
+        view.into_iter().map(|(p, k, _)| (p, k)).collect()
+    }
+}
+
+/// Seed the encounter-draw framework bands for one card (skeleton for P-ENC).
+pub fn enqueue_encounter_draw_framework(
+    q: &mut PriorityQueue<&'static str>,
+    card_id: &str,
+) {
+    q.enqueue(
+        encounter::PERIL_REGISTER,
+        format!("peril:{card_id}"),
+        "peril",
+    );
+    q.enqueue(
+        encounter::PLAYER_WHEN_DRAW,
+        format!("when_draw:{card_id}"),
+        "when_draw",
+    );
+    q.enqueue(
+        encounter::REVELATION,
+        format!("revelation:{card_id}"),
+        "revelation",
+    );
+    q.enqueue(
+        encounter::G4_TYPE_RESOLVE,
+        format!("g4:{card_id}"),
+        "g4",
+    );
+    q.enqueue(
+        encounter::AFTER_CARD,
+        format!("after:{card_id}"),
+        "after_card",
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn higher_priority_drains_first() {
+        let mut q = PriorityQueue::new();
+        q.enqueue(80, "g4", "g4");
+        q.enqueue(100, "peril", "peril");
+        q.enqueue(90, "rev", "rev");
+        q.enqueue(95, "when", "when");
+        q.enqueue(75, "after", "after");
+        assert_eq!(
+            q.drain_sorted(),
+            vec!["peril", "when", "rev", "g4", "after"]
+        );
+    }
+
+    #[test]
+    fn same_priority_stable_key_then_insert() {
+        let mut q = PriorityQueue::new();
+        q.enqueue(80, "b", 1);
+        q.enqueue(80, "a", 2);
+        q.enqueue(80, "a", 3); // same key — insertion order
+        assert_eq!(q.drain_sorted(), vec![2, 3, 1]);
+    }
+
+    #[test]
+    fn encounter_skeleton_order() {
+        let mut q = PriorityQueue::new();
+        enqueue_encounter_draw_framework(&mut q, "C1");
+        assert_eq!(
+            q.drain_sorted(),
+            vec!["peril", "when_draw", "revelation", "g4", "after_card"]
+        );
+        assert_eq!(encounter::REVELATION, 90);
+        assert!(encounter::PLAYER_WHEN_DRAW > encounter::REVELATION);
+        assert!(encounter::REVELATION > encounter::G4_TYPE_RESOLVE);
+    }
+}
