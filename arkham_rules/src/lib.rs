@@ -26,6 +26,7 @@ pub mod seq;
 pub mod skill_test;
 pub mod slot;
 pub mod world;
+pub mod zone;
 
 pub use action::{
     action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
@@ -129,4 +130,7 @@ pub use world::{
     GateScope, GainedCharacteristic, GuardPolarity, InfoShell, LimboKind, LimitStore,
     ListenerPayload, LogEntry, ModifierPayload, Policy, PolicyBody, PolicyKind, Region,
     RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
+};
+pub use zone::{
+    leave_play_cleanup_intents, place_is_in_play, zone_move, ZoneError, ZoneMoveReport,
 };

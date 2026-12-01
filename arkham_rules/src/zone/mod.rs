@@ -1,0 +1,473 @@
+//! Generalized zone move + leave-play simultaneous cleanup (design/23).
+//!
+//! Timing = 场上→场外区划移动 (`seq.zone.move`). Condition = LEAVE_PLAY
+//! (was in-play ∧ now out). Consequences (token→pool, discard attachments,
+//! lasting expiry) share a **simultaneous** Intent package with the move —
+//! not inline then, not a separate "leave is a timing" listener.
+
+use crate::intent::{commit, Intent};
+use crate::world::{Snapshot, TOKEN_SUPPLY};
+
+/// Places that count as in-play (Grimoire; ATTACHED included for cascade).
+pub fn place_is_in_play(place: &str) -> bool {
+    matches!(
+        place,
+        "play_area" | "threat_area" | "attached" | "on"
+    )
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ZoneMoveReport {
+    pub moved: bool,
+    pub enter_play: bool,
+    pub leave_play: bool,
+    pub tokens_returned: i32,
+    pub attachments_discarded: Vec<String>,
+    pub lasting_removed: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ZoneError {
+    MissingCard(String),
+    MissingRegion(String),
+    CardNotInFrom(String),
+    Commit(crate::intent::CommitError),
+}
+
+fn region_place<'a>(snap: &'a Snapshot, region_id: &str) -> Result<&'a str, ZoneError> {
+    snap.data
+        .board
+        .regions
+        .get(region_id)
+        .map(|r| r.place.as_str())
+        .ok_or_else(|| ZoneError::MissingRegion(region_id.into()))
+}
+
+/// Desktop markers returned to `$supply` on leave (GD ZoneMoveFlow).
+fn is_pool_token(token_type: &str) -> bool {
+    matches!(token_type, "damage" | "horror" | "clue" | "doom")
+}
+
+/// Uses-like stacks: clear via transfer to supply (thin; GD clears domain).
+fn clear_token_stack(token_type: &str) -> bool {
+    is_pool_token(token_type)
+        || matches!(
+            token_type,
+            "ammo" | "charges" | "secrets" | "supplies" | "evidence" | "resource"
+        )
+}
+
+fn attachment_ids(snap: &Snapshot, host_id: &str) -> Vec<(String, String)> {
+    // (card_id, attached_region_id)
+    let mut out = Vec::new();
+    for (rid, region) in &snap.data.board.regions {
+        if region.host_card_id == host_id && region.place == "attached" {
+            for cid in &region.card_ids {
+                out.push((cid.clone(), rid.clone()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn lasting_ids_for_card(snap: &Snapshot, card_id: &str) -> Vec<String> {
+    let mut ids = Vec::new();
+    for (id, rel) in &snap.data.facts.relations {
+        if rel.shell.lifetime == "while_in_play"
+            && (rel.shell.source_card_id == card_id
+                || matches!(&rel.shell.subject, crate::world::Subject::Bound { card_id: c } if c == card_id))
+        {
+            ids.push(id.clone());
+        }
+    }
+    for (id, pol) in &snap.data.constraints.policies {
+        if pol.shell.lifetime == "while_in_play"
+            && (pol.shell.source_card_id == card_id
+                || matches!(&pol.shell.subject, crate::world::Subject::Bound { card_id: c } if c == card_id))
+        {
+            ids.push(id.clone());
+        }
+    }
+    for (id, gain) in &snap.data.facts.gains {
+        if gain.lifetime == "while_in_play" && gain.card_id == card_id {
+            ids.push(id.clone());
+        }
+    }
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+fn token_return_intents(snap: &Snapshot, card_id: &str) -> (Vec<Intent>, i32) {
+    let mut intents = Vec::new();
+    let mut total = 0;
+    let Some(tok_region) = snap.region_id_for_place(card_id, "tokens").cloned() else {
+        return (intents, 0);
+    };
+    let Some(region) = snap.data.board.regions.get(&tok_region) else {
+        return (intents, 0);
+    };
+    let mut stacks: Vec<(String, i32)> = region
+        .token_stacks
+        .iter()
+        .filter(|(k, n)| **n > 0 && clear_token_stack(k))
+        .map(|(k, n)| (k.clone(), *n))
+        .collect();
+    stacks.sort_by(|a, b| a.0.cmp(&b.0));
+    for (token_type, amount) in stacks {
+        total += amount;
+        intents.push(Intent::TransferToken {
+            token_type,
+            amount,
+            from_region: tok_region.clone(),
+            to_region: TOKEN_SUPPLY.into(),
+        });
+    }
+    (intents, total)
+}
+
+/// Build leave-play simultaneous cleanup intents for one card (no MoveCard).
+/// `attachment_discard`: region for discarded attachments (owner discard etc.).
+pub fn leave_play_cleanup_intents(
+    snap: &Snapshot,
+    card_id: &str,
+    attachment_discard: Option<&str>,
+) -> (Vec<Intent>, ZoneMoveReport) {
+    let mut report = ZoneMoveReport {
+        leave_play: true,
+        ..ZoneMoveReport::default()
+    };
+    let mut intents = Vec::new();
+
+    // Attachments leave with host (cascade nested attached) — same simultaneous package.
+    if let Some(disc) = attachment_discard {
+        let mut queue = attachment_ids(snap, card_id);
+        let mut i = 0;
+        while i < queue.len() {
+            let (att_id, from_att) = queue[i].clone();
+            i += 1;
+            if report.attachments_discarded.iter().any(|id| id == &att_id) {
+                continue;
+            }
+            intents.push(Intent::MoveCard {
+                card_id: att_id.clone(),
+                from_region: from_att,
+                to_region: disc.into(),
+            });
+            report.attachments_discarded.push(att_id.clone());
+            let (tok, n) = token_return_intents(snap, &att_id);
+            intents.extend(tok);
+            report.tokens_returned += n;
+            for id in lasting_ids_for_card(snap, &att_id) {
+                if snap.data.facts.gains.contains_key(&id) {
+                    intents.push(Intent::GainRemove { id: id.clone() });
+                } else {
+                    intents.push(Intent::CompanionRemove { id: id.clone() });
+                }
+                report.lasting_removed.push(id);
+            }
+            for child in attachment_ids(snap, &att_id) {
+                queue.push(child);
+            }
+        }
+    }
+
+    let (tok, n) = token_return_intents(snap, card_id);
+    intents.extend(tok);
+    report.tokens_returned += n;
+
+    for id in lasting_ids_for_card(snap, card_id) {
+        if snap.data.facts.gains.contains_key(&id) {
+            intents.push(Intent::GainRemove { id: id.clone() });
+        } else {
+            intents.push(Intent::CompanionRemove { id: id.clone() });
+        }
+        report.lasting_removed.push(id);
+    }
+
+    (intents, report)
+}
+
+/// `seq.zone.move`: MoveCard ± enter/leave-play simultaneous cleanup.
+///
+/// Leave package = move ∥ token→pool ∥ discard attachments ∥ lasting expire.
+pub fn zone_move(
+    snap: Snapshot,
+    card_id: impl Into<String>,
+    from_region: impl Into<String>,
+    to_region: impl Into<String>,
+    attachment_discard: Option<&str>,
+) -> Result<(Snapshot, ZoneMoveReport), ZoneError> {
+    let card_id = card_id.into();
+    let from_region = from_region.into();
+    let to_region = to_region.into();
+
+    if !snap.data.board.cards.contains_key(&card_id) {
+        return Err(ZoneError::MissingCard(card_id));
+    }
+    let from_place = region_place(&snap, &from_region)?.to_string();
+    let to_place = region_place(&snap, &to_region)?.to_string();
+    let from_reg = snap
+        .data
+        .board
+        .regions
+        .get(&from_region)
+        .ok_or_else(|| ZoneError::MissingRegion(from_region.clone()))?;
+    if !from_reg.card_ids.iter().any(|id| id == &card_id) {
+        return Err(ZoneError::CardNotInFrom(card_id));
+    }
+
+    let was_in_play = place_is_in_play(&from_place);
+    let now_in_play = place_is_in_play(&to_place);
+    let leave = was_in_play && !now_in_play;
+    let enter = !was_in_play && now_in_play;
+
+    let mut intents = vec![Intent::MoveCard {
+        card_id: card_id.clone(),
+        from_region: from_region.clone(),
+        to_region: to_region.clone(),
+    }];
+    let mut report = ZoneMoveReport {
+        moved: true,
+        enter_play: enter,
+        leave_play: leave,
+        ..ZoneMoveReport::default()
+    };
+
+    if leave {
+        let (cleanup, clean_rep) =
+            leave_play_cleanup_intents(&snap, &card_id, attachment_discard);
+        intents.extend(cleanup);
+        report.tokens_returned = clean_rep.tokens_returned;
+        report.attachments_discarded = clean_rep.attachments_discarded;
+        report.lasting_removed = clean_rep.lasting_removed;
+    }
+
+    let (snap, _) = commit(snap, &intents).map_err(ZoneError::Commit)?;
+    Ok((snap, report))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::intent::{engagement_relation, Intent};
+    use crate::world::{
+        Board, Card, CardType, Face, GainedCharacteristic, InfoShell, Policy, PolicyBody,
+        Region, Subject,
+    };
+    use crate::world::{DirectivePayload, ModifierPayload};
+    use std::collections::BTreeMap;
+
+    fn asset(id: &str) -> Card {
+        Card {
+            id: id.into(),
+            definition_id: id.into(),
+            card_type: CardType::Asset,
+            owner_id: "P1".into(),
+            controller_id: "inv1".into(),
+            face: Face::A,
+            exhausted: false,
+            connections: Vec::new(),
+        }
+    }
+
+    fn leave_snap() -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert("gun".into(), asset("gun"));
+        cards.insert("scope".into(), asset("scope"));
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["gun".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "att".into(),
+            Region {
+                id: "att".into(),
+                place: "attached".into(),
+                host_card_id: "gun".into(),
+                card_ids: vec!["scope".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "disc".into(),
+            Region {
+                id: "disc".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_gun".into(),
+            Region {
+                id: "tok_gun".into(),
+                place: "tokens".into(),
+                host_card_id: "gun".into(),
+                token_stacks: BTreeMap::from([
+                    ("damage".into(), 2),
+                    ("ammo".into(), 3),
+                ]),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_scope".into(),
+            Region {
+                id: "tok_scope".into(),
+                place: "tokens".into(),
+                host_card_id: "scope".into(),
+                token_stacks: BTreeMap::from([("clue".into(), 1)]),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+
+        // while_in_play lasting on gun
+        let pol = Policy {
+            shell: InfoShell {
+                id: "buff_gun".into(),
+                source_card_id: "gun".into(),
+                subject: Subject::Bound {
+                    card_id: "gun".into(),
+                },
+                lifetime: "while_in_play".into(),
+                bound_id: String::new(),
+            },
+            body: PolicyBody::FoldStat {
+                fold: ModifierPayload {
+                    stat: "combat".into(),
+                    op: "add".into(),
+                    value: 1,
+                    ..ModifierPayload::default()
+                },
+            },
+        };
+        snap.data.constraints.policies.insert("buff_gun".into(), pol);
+        snap.data.facts.gains.insert(
+            "gain_gun".into(),
+            GainedCharacteristic {
+                id: "gain_gun".into(),
+                card_id: "gun".into(),
+                kind: "trait".into(),
+                characteristic_id: "Firearm".into(),
+                source_kind: "effect".into(),
+                lifetime: "while_in_play".into(),
+            },
+        );
+        snap
+    }
+
+    #[test]
+    fn leave_play_simultaneous_tokens_attachments_lasting() {
+        let snap = leave_snap();
+        let (out, rep) = zone_move(snap, "gun", "play", "disc", Some("disc")).unwrap();
+        assert!(rep.leave_play);
+        assert!(rep.moved);
+        assert_eq!(rep.tokens_returned, 2 + 3 + 1); // gun dmg+ammo + scope clue
+        assert!(rep.attachments_discarded.iter().any(|id| id == "scope"));
+        assert!(rep.lasting_removed.iter().any(|id| id == "buff_gun"));
+        assert!(rep.lasting_removed.iter().any(|id| id == "gain_gun"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("disc")
+            .unwrap()
+            .card_ids
+            .contains(&"gun".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("disc")
+            .unwrap()
+            .card_ids
+            .contains(&"scope".into()));
+        assert_eq!(out.token_on_card("gun", "damage"), 0);
+        assert_eq!(out.token_on_card("gun", "ammo"), 0);
+        assert!(!out.data.constraints.policies.contains_key("buff_gun"));
+        assert!(!out.data.facts.gains.contains_key("gain_gun"));
+    }
+
+    #[test]
+    fn hand_to_play_is_enter_not_leave() {
+        let mut snap = leave_snap();
+        // put gun in hand instead
+        snap.data.board.regions.get_mut("play").unwrap().card_ids.clear();
+        snap.data.board.regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["gun".into()],
+                ..Region::default()
+            },
+        );
+        let (out, rep) = zone_move(snap, "gun", "hand", "play", None).unwrap();
+        assert!(rep.enter_play);
+        assert!(!rep.leave_play);
+        assert!(out.data.constraints.policies.contains_key("buff_gun")); // not cleared
+    }
+
+    #[test]
+    fn enemy_leave_clears_engagement() {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "threat".into(),
+            Region {
+                id: "threat".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["E1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "edisc".into(),
+            Region {
+                id: "edisc".into(),
+                place: "discard".into(),
+                host_card_id: "encounter".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let rel = engagement_relation("eng1", "E1", "E1", "inv1");
+        let (snap, _) = commit(snap, &[Intent::FactInsert { relation: rel }]).unwrap();
+        assert!(snap.is_engaged_with("E1", "inv1"));
+        let (out, rep) = zone_move(snap, "E1", "threat", "edisc", None).unwrap();
+        assert!(rep.leave_play);
+        assert!(!out.is_engaged_with("E1", "inv1"));
+        let _ = DirectivePayload::SkipAoo {
+            drawer_id: String::new(),
+            drawn_card_id: String::new(),
+            subject_id: String::new(),
+        };
+    }
+}
