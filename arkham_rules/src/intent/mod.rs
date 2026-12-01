@@ -1,8 +1,8 @@
 //! Unique Data writers — commit(Intent[]) → (Snapshot', CommitReport).
 
 use crate::world::{
-    Audience, Data, GatePayload, GainedCharacteristic, GuardPolarity, InfoShell, LogEntry, Policy,
-    PolicyBody, Relation, Snapshot, Subject, TOKEN_SUPPLY,
+    Audience, Data, Face, GatePayload, GainedCharacteristic, GuardPolarity, InfoShell, LogEntry,
+    Policy, PolicyBody, Relation, Snapshot, Subject, TOKEN_SUPPLY,
 };
 
 #[derive(Clone, Debug)]
@@ -56,6 +56,11 @@ pub enum Intent {
     SetExhausted {
         card_id: String,
         exhausted: bool,
+    },
+    /// Form write — which face is up (location reveal etc.).
+    SetFace {
+        card_id: String,
+        face: Face,
     },
     /// Form write — who controls the card (CREATED when changed).
     /// Asset play rewrite (08116): place into controller's play area **and** set this.
@@ -243,6 +248,16 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
                 .get_mut(card_id)
                 .ok_or_else(|| CommitError::MissingCard(card_id.clone()))?;
             card.exhausted = *exhausted;
+            Ok(())
+        }
+        Intent::SetFace { card_id, face } => {
+            let card = snap
+                .data
+                .board
+                .cards
+                .get_mut(card_id)
+                .ok_or_else(|| CommitError::MissingCard(card_id.clone()))?;
+            card.face = *face;
             Ok(())
         }
         Intent::SetController {
