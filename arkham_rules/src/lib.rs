@@ -7,14 +7,12 @@
 
 pub mod amount;
 pub mod catalog;
-pub mod characteristic;
 pub mod eff;
 pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod query;
-pub mod slot;
 pub mod world;
 
 pub use amount::{
@@ -22,12 +20,6 @@ pub use amount::{
     AmountPlanKind, AssignError, SettleError,
 };
 pub use catalog::{Catalog, Flow};
-pub use characteristic::{
-    effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
-    has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
-    printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
-    PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
-};
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
     Pred, StepResult,
@@ -53,15 +45,7 @@ pub use intent::{
     CommitError, CommitReport, Intent, PlaceTimingView,
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
-pub use query::{
-    fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
-};
-pub use slot::{
-    board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
-    grants_revoked_by, is_assignable, is_overflow, query_slot_need, slot_need_stat,
-    unrestricted_kind_pressure, validate_discard_selection, AssignCtx, SeatFilter, SlotBoard,
-    SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
-};
+pub use query::{fold_stat_policy, fold_stats, query_stat};
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,
     DirectivePayload, Face, Facts, Feasibility, Focus, Framework, GatePayload, GateScope,
