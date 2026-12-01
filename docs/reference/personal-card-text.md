@@ -243,10 +243,58 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ---
 
+## 05319 · "You owe me one!"（你欠我一次！）
+
+### 官方印刷（ArkhamDB）
+
+> Look at another investigator's hand. You may play a non-weakness card in that investigator's hand, under your control. If you do, you and that investigator each draw 1 card.
+
+### 个人版
+
+**不改写**。对照：打出他人牌 → 控制权改为**发起者**（非默认所有者）；资源费用仍发起者独付（正文未开共付）。
+
+---
+
+## 08016 · Bob Jenkins（鲍勃·詹金斯）
+
+### 官方印刷（ArkhamDB）
+
+> At any time, an investigator at your location may reveal to you the [[Item]] assets in their hand.  
+> You may take an additional action during your turn, which can only be used to play an [[Item]] asset from the hand of an investigator at your location, under their control. (Both investigators may spend resources to pay its cost).  
+> [elder_sign] effect: +1 for each [[Item]] asset you control.
+
+### 个人版
+
+**不改写**。对照：
+
+| 句 | 引擎 |
+|---|---|
+| under **their** control | 所有者默认控制；落其玩家区；**不必** SetController 改写 |
+| Both … spend resources | **PayContribution** PI 分摊（≠ FoldCost）；见 [43 §3.2.2](../design/43-initiation-flow.md) |
+| additional action | 发起者行动费；共付只谈资源 |
+
+---
+
+## 08116 · Talisman of Protection（护身符）
+
+### 官方印刷（ArkhamDB）
+
+> Fast. Play only during your turn.  
+> Play Talisman of Protection under the control of any investigator at your location.  
+> [reaction] When you assign damage and/or horror that would defeat you, discard Talisman of Protection: Cancel up to 2 of that damage and/or horror.
+
+### 个人版
+
+**不改写**——官方正文已自明。对照用途：支援打出默认「入所有者游戏区」被本句改写为「入所选同地点调查员 play area + 控制者」；选人 = PI，非 nest。见 [43 §3.2](../design/43-initiation-flow.md)。
+
+---
+
 ## 变更记录
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-01 | 05319 / 08016 | 无改写；打出他人牌控制权 + 08016 共付对照 |
+| 2026-12-01 | 08116 Talisman | 无改写；登记为控制者改写锚（官方 SoT） |
 | 2026-11-30 | 09072 Chuck Fergus | 补 +2 无类型检定技能值路径；分清 untyped `skill_value` vs typed 调查员技能；`AlternatePlayGrant` 通用化 |
 | 2026-11-28 | 09072 Chuck Fergus | Constant 额外费用→可选路径：Fast（广义打出）与 −2 资源（可行性折算）；非 Would |
 | 2026-11-28 | 页眉裁决 | 引擎/卡面效果落地 **必须** 跟个人版；官方印刷仅对照 |

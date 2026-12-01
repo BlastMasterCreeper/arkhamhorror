@@ -57,6 +57,12 @@ pub enum Intent {
         card_id: String,
         exhausted: bool,
     },
+    /// Form write — who controls the card (CREATED when changed).
+    /// Asset play rewrite (08116): place into controller's play area **and** set this.
+    SetController {
+        card_id: String,
+        controller_id: String,
+    },
     SetSeatActions {
         investigator_id: String,
         actions_remaining: i32,
@@ -237,6 +243,19 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
                 .get_mut(card_id)
                 .ok_or_else(|| CommitError::MissingCard(card_id.clone()))?;
             card.exhausted = *exhausted;
+            Ok(())
+        }
+        Intent::SetController {
+            card_id,
+            controller_id,
+        } => {
+            let card = snap
+                .data
+                .board
+                .cards
+                .get_mut(card_id)
+                .ok_or_else(|| CommitError::MissingCard(card_id.clone()))?;
+            card.controller_id = controller_id.clone();
             Ok(())
         }
         Intent::SetSeatActions {

@@ -9,8 +9,21 @@
 //! Mutate pipeline (43): [`run::check_initiation_validity`] / [`run::run_initiation`].
 //! Path PI (43 §2.4): [`path_pi::offer_path_choice`] — interaction only, no Data write.
 
+mod asset_rewrite;
 mod path_pi;
+mod pay_contrib;
 mod run;
+mod slot_play;
+pub use asset_rewrite::{
+    build_control_place_rewrite, candidates_at_actor_location, default_asset_control_place,
+    offer_asset_control_place, place_destination_region, resolve_asset_control_place,
+    supports_control_place_rewrite, AssetControlPlaceCandidate, AssetControlPlaceError,
+    AssetControlPlaceRequest,
+};
+pub use pay_contrib::{
+    assign_resource_contrib, can_pay_among, default_resource_contrib, payer_roster,
+    resource_pay_intents, settle_resource_contrib, PayContribError,
+};
 pub use path_pi::{
     confirm_path_choice, default_path_choice, filter_valid_play_paths, offer_path_choice,
     resolve_path_choice, PathChoiceError, PathChoiceRequest, PathMenuItem,
@@ -19,6 +32,10 @@ pub use run::{
     check_initiation_validity, play_effect_intents, play_event_body_eff,
     play_framework_finalize_intents, play_resolve_intents, restriction_allows_play,
     resolve_would_create, run_initiation, InitiationReport, PlayResolveSpec, ValidityError,
+};
+pub use slot_play::{
+    asset_slot_resolve_intents, asset_slot_resolve_intents_defaulting, offer_asset_slot_discard,
+    pack_enter_with_discards, preview_enter_board, AssetSlotResolve,
 };
 
 use crate::intent::Intent;
@@ -155,7 +172,12 @@ pub struct PathOffer {
 pub struct PathEvalContext {
     pub during_controller_turn: bool,
     pub printed_resource_cost: i32,
+    /// Primary / initiator player (sole payer when `resource_copayers` empty).
     pub payer_player_id: String,
+    /// Extra players allowed to contribute resources (08016). Empty = sole payer.
+    pub resource_copayers: Vec<String>,
+    /// PI materialization `(player_id, amount)`; `None` → greedy default (primary first).
+    pub resource_contrib: Option<Vec<(String, i32)>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,6 +187,8 @@ pub enum PathError {
     WindowNotOpen,
     MissingResourcePool(String),
     InsufficientResources { have: i32, need: i32 },
+    /// Shared-pay assign / pool check failed (08016).
+    PayContrib(PayContribError),
 }
 
 #[derive(Clone, Debug)]
@@ -391,25 +415,38 @@ pub fn evaluate_path(
     }
 
     // MOD-Q-COST: lasting multi-source FoldStat, then path-local delta (Chuck cheap, etc.).
+    // Who pays that amount: sole payer, or 08016-shaped contribution (≠ FoldCost).
     let effective =
         fold_effective_resource_cost(data, ctx.printed_resource_cost, path.resource_cost_delta);
     if effective > 0 {
-        let pool_id = player_region_id(data, &ctx.payer_player_id, "resource_pool").ok_or_else(
-            || PathError::MissingResourcePool(ctx.payer_player_id.clone()),
-        )?;
-        let have = resources_of(data, &ctx.payer_player_id);
-        if have < effective {
-            return Err(PathError::InsufficientResources {
-                have,
-                need: effective,
+        if ctx.resource_copayers.is_empty() && ctx.resource_contrib.is_none() {
+            let pool_id = player_region_id(data, &ctx.payer_player_id, "resource_pool")
+                .ok_or_else(|| PathError::MissingResourcePool(ctx.payer_player_id.clone()))?;
+            let have = resources_of(data, &ctx.payer_player_id);
+            if have < effective {
+                return Err(PathError::InsufficientResources {
+                    have,
+                    need: effective,
+                });
+            }
+            cost_intents.push(Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: effective,
+                from_region: pool_id,
+                to_region: TOKEN_SUPPLY.into(),
             });
+        } else {
+            let parts = ctx.resource_contrib.clone().unwrap_or_default();
+            let pay = resource_pay_intents(
+                data,
+                &ctx.payer_player_id,
+                &ctx.resource_copayers,
+                effective,
+                &parts,
+            )
+            .map_err(PathError::PayContrib)?;
+            cost_intents.extend(pay);
         }
-        cost_intents.push(Intent::TransferToken {
-            token_type: "resource".into(),
-            amount: effective,
-            from_region: pool_id,
-            to_region: TOKEN_SUPPLY.into(),
-        });
     }
 
     let effect_intents: Vec<Intent> = skill_mod_policies(path)
@@ -465,6 +502,8 @@ mod tests {
             during_controller_turn: during_turn,
             printed_resource_cost: printed,
             payer_player_id: "P1".into(),
+            resource_copayers: Vec::new(),
+            resource_contrib: None,
         }
     }
 
@@ -541,6 +580,33 @@ mod tests {
         let err = evaluate_path(&snap.data, &default_play_path("event", false), &ctx(3, false))
             .unwrap_err();
         assert_eq!(err, PathError::InsufficientResources { have: 2, need: 3 });
+    }
+
+    #[test]
+    fn anchor_08016_copayers_enable_combined_resource_pay() {
+        let mut snap = snap_with_chuck(false, 2);
+        snap.data.board.regions.insert(
+            "pool_P2".into(),
+            Region {
+                id: "pool_P2".into(),
+                place: "resource_pool".into(),
+                host_player_id: "P2".into(),
+                token_stacks: BTreeMap::from([("resource".into(), 2)]),
+                ..Region::default()
+            },
+        );
+        let path = default_play_path("event", false);
+        // Sole payer cannot cover 3.
+        assert!(matches!(
+            evaluate_path(&snap.data, &path, &ctx(3, true)),
+            Err(PathError::InsufficientResources { .. })
+        ));
+        let mut dual = ctx(3, true);
+        dual.resource_copayers = vec!["P2".into()];
+        dual.resource_contrib = Some(vec![("P1".into(), 2), ("P2".into(), 1)]);
+        let eval = evaluate_path(&snap.data, &path, &dual).unwrap();
+        assert_eq!(eval.effective_resource_cost, 3);
+        assert_eq!(eval.cost_intents.len(), 2);
     }
 
     #[test]

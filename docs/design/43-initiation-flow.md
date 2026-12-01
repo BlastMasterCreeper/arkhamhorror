@@ -12,7 +12,7 @@
 
 **发起 = 随拍有效性（只读）过门 → 突变序（Pay → AOO → Resolve）。**  
 Grimoire「Commence」= **包装时点**（可 Cancel / 日志），不是与 Pay 同级的 Data 写入。  
-支援打出的 Resolve **效果**默认=放到**所有者的游戏区域**（可被改写）；事件走悬置→正文→**内联**收尾弃置（`finalize_limbo_discard`）。  
+支援打出的 Resolve **效果**默认=进入**调查员的玩家区域**；入场默认**所有者**控制 → 即进入**所有者的玩家区域**（可被卡面改写控制/落点）。事件走悬置→正文→**内联**收尾弃置（`finalize_limbo_discard`）。  
 打出（`PLAY_CARD`）与发动能力**共用**这两段；入口种类不同，不要把打出收成能力。
 
 ---
@@ -135,26 +135,41 @@ Grimoire「The card commences being played / effects attempt to initiate」在 F
 
 能力发动：往往无打出区划；Commence 更薄，几乎只剩时点/日志。
 
-### 3.2 打出 Resolve：支援的「打出效果」= 放到所有者的游戏区域
+### 3.2 打出 Resolve：支援的「打出效果」= 进入调查员玩家区域
 
-对 **支援（asset）**，打出**不是**「空壳进场再另跑正文」。Resolve 的**默认效果体**就是：
+对 **支援（asset）**，打出**不是**「空壳进场再另跑正文」。裁决链：
 
 ```text
-放到所有者的游戏区域（owner's play area）
+入场默认控制者 = 所有者
+打出默认效果   = 进入「调查员的玩家区域」
+⇒ 常态落点     = 所有者的玩家区域
 ```
 
-这是可 **CREATED** 的结算（物理区划写入），不是手续旁路。默认落在所有者 play area，通常也因此由所有者控制；但表述以**区域**为准，不以单独的 `controller=` 口号代替。支援卡自身的能力 / 关键词 / lasting **可以改写这一包**（例：进场带 Uses、改放置区域/方式等）——改的是**这次打出的效果**，不是另开一条与打出无关的流程。
+这是可 **CREATED** 的结算（物理区划写入），不是手续旁路。表述以**区域**为准；`SetController` 只在卡面改写控制权时对齐 `Card.controller_id`。支援卡自身的能力 / 关键词 / lasting **可以改写这一包**——改的是**这次打出的效果**，不是另开一条与打出无关的流程。
 
 | | |
 |---|---|
-| **默认** | 放到**所有者的游戏区域** |
+| **默认** | 进入**所有者的玩家区域**（因默认所有者控制） |
 | **可被改** | 同卡（及适用的 Grant/Buff）叠进本次 `PLAY_CARD` Resolve 的效果包 |
-| **与「进场不是效果」** | 听进场仍听**广义移动**再过滤，不铸 `seq.effect.enter_play` 钩；**不矛盾**——此处说的是**打出 Resolve 的结算内容**含该放置包 |
+| **与「进场不是效果」** | 听进场仍听**广义移动**再过滤，不铸 `seq.effect.enter_play` 钩 |
+
+#### 3.2.0 改写控制 / 打出他人牌
+
+| 锚 | 手牌来源 | 打出后控制 | 资源费用 |
+|---|---|---|---|
+| **默认** | 自己 | **所有者** | 发起者独付 |
+| **08116** | 自己 | PI：同地点**任一**调查员 | 发起者独付 |
+| **05319** | 另一调查员手牌 | **你的**（发起者）控制 | 发起者独付（正文未开共付） |
+| **08016** | 同地点调查员手牌的 Item | **他们的**（手牌所有者 = 所有者默认） | **双方都可付资源**（见 §3.2.2） |
+
+05319 / 08016 是「打出他人牌」能力：卡面**另行说明**控制权；不要从默认所有者控制推断「发起者必夺控制」。
+
+**竖切锚 · 08116**（官方正文，无 personal 改写）：同地 PI → `MoveCard` 入所选 play area + `SetController`；装载 `asset_effect_rewrite`；槽位 discard `from` = 入场落点。禁止把选控制者编成 nest。
 
 ```text
 Resolve（PLAY_CARD）
   ├─ [时点 Commence]                 ← 包装；可 Cancel
-  ├─ 支援：打出效果 = 入所有者游戏区（可被卡面改写）± 其余正文
+  ├─ 支援：打出效果 = 入调查员玩家区（默=所有者；可改写）± 其余正文
   │         └─ 槽位变化 → §3.3 槽位调和（与入槽同时）
   ├─ 事件：→悬置 → 正文 → 收尾弃置（§3.2.1 内联）
   └─ 空正文事件：EmptySettle（框架完备；L7 仍认 CREATED）
@@ -176,6 +191,35 @@ Resolve（PLAY_CARD）
 | **卡面「弃置某牌」** | 效果叶，另按 §4.0.5 判内联或 nest；与本框架收尾无关 |
 
 正文未打开「须 nest 弃置」的独立时点锚 → 收尾弃置不得拆成事后 nest。
+
+#### 3.2.2 共付资源费用（08016 · 方案+薄竖切）
+
+**锚 · 08016** Bob Jenkins（官方；personal 无改写）：
+
+> … play an [[Item]] asset from the hand of an investigator at your location, **under their control**. (**Both investigators may spend resources to pay its cost**).
+
+FAQ：仅当卡面/规则指示 **as a group** 共付时，所列调查员才可贡献；默认仍「仅控制者/发起相关方可付」。
+
+| 层 | 是什么 | 不是什么 |
+|---|---|---|
+| **FoldCost** [41] | 叠 **金额**（lasting ±N / 路径 delta） | **谁付** |
+| **PayContribution** | 金额既定后 **谁出多少**（PI Assign） | 再叠一次费用修正 |
+
+```text
+printed → FoldCost → effective N
+  → can_pay：Σ(允许支付者资源池) ≥ N
+  → PI 分摊腿（player_id, amount）；sum = N；0 合法；各腿 ≤ 该池
+  → 逾期默认：greedy 发起者优先再填满其余
+  → Pay：多条 TransferToken（各池 → $supply）同一 Pay 包
+```
+
+| 裁决点 | 取舍 |
+|---|---|
+| 行动费 | 仍只扣 **发起者**（Bob 额外行动）；共付仅资源 |
+| 控制 | 「under their control」= 所有者默认，**不必** SetController 改写 |
+| 与 AmountPlan | 同「Assign=PI、settle=Intent[]」形；资源方向相反（池→supply），独立 `pay_contrib`，不扭伤伤/发现 Plan |
+| #116 已落 | `assign_resource_contrib` / `resource_pay_intents`；`PathEvalContext.resource_copayers` + `resource_contrib` |
+| 未落（待确认/下刀） | 从他人手牌发起的完整 Initiation 外壳；共付 PI 窗 UX；05319 夺控制竖切 |
 
 ### 3.3 槽位调和（Slot reconcile）
 
@@ -316,7 +360,7 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 
 | 入口 | 有效性要点 | Resolve |
 |---|---|---|
-| `PLAY_CARD` 支援 | 路径；Fast 窗约束 | **打出效果**=放到所有者游戏区域（可被改写）± 其余正文 |
+| `PLAY_CARD` 支援 | 路径；Fast 窗约束 | **打出效果**=入调查员玩家区（默=所有者；可改写）± 其余正文 |
 | `PLAY_CARD` 事件 | 同上 | 悬置 → 正文 → **内联** `finalize_limbo_discard`（§3.2.1）；空正文=`EmptySettle` |
 | 激活 / 免费 / 反应 | Hook + 能力费用 | 能力体（通常无打出效果包） |
 | Forced | 窗内自动；仍过有效性 | 同能力体 |
@@ -371,3 +415,6 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.15：座位 \(\phi\) = `CharPred`（有效特性查询）；`AssignCtx` 注入 defs/blank/Data |
 | 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
 | 2026-11-30 | v0.17：竖切 07261（+arcane）/ 08089（手占用 set 0）；有效需求须扫各类（含印刷 0 的 add） |
+| 2026-12-01 | v0.18：支援打出默认入所有者区（`asset_effect_rewrite`）；入场溢出 PI exact_cover → Simultaneous 入场∥弃置 |
+| 2026-12-01 | v0.19：§3.2 竖切 08116 控制者改写（PI 选同地调查员 → rewrite MoveCard+SetController） |
+| 2026-12-01 | v0.20：入场默认所有者控制；§3.2.0 05319/08016；§3.2.2 共付=PayContribution≠FoldCost |
