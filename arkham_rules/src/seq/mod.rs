@@ -53,6 +53,8 @@ pub struct TimingEvent {
     pub sequence_id: String,
     pub slot: TimingSlot,
     pub depth: usize,
+    /// FrameworkPriority when this emit opens a priority window (optional).
+    pub priority: Option<i32>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -62,10 +64,21 @@ pub struct TimingBus {
 
 impl TimingBus {
     pub fn emit(&mut self, sequence_id: &str, slot: TimingSlot, depth: usize) {
+        self.emit_priority(sequence_id, slot, depth, None);
+    }
+
+    pub fn emit_priority(
+        &mut self,
+        sequence_id: &str,
+        slot: TimingSlot,
+        depth: usize,
+        priority: Option<i32>,
+    ) {
         self.events.push(TimingEvent {
             sequence_id: sequence_id.into(),
             slot,
             depth,
+            priority,
         });
     }
 

@@ -13,6 +13,7 @@ use crate::characteristic::{
 use crate::engage::{
     engage_by_places, EngageError, EngageMode, EngagePlacement, EngageReport,
 };
+use crate::priority::{mount_band, PriorityQueue};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{CardType, Snapshot};
 
@@ -39,12 +40,16 @@ pub enum MountBody {
     AutoEngage,
     /// Keyword Hunter — one step toward nearest investigator, then colocation fires.
     HunterStep,
+    /// No-op body — used to assert FrameworkPriority drain order.
+    Trace,
 }
 
 #[derive(Clone, Debug)]
 pub struct Mount {
     pub id: String,
     pub timing: String,
+    /// FrameworkPriority — same timing emit drains higher first.
+    pub priority: i32,
     pub source: MountSource,
     pub body: MountBody,
     /// Optional subject filter (keyword mounts usually bind a card).
@@ -86,6 +91,7 @@ pub fn mount_rules_builtins(table: &mut MountTable) {
     table.insert(Mount {
         id: MOUNT_AUTO_ENGAGE.into(),
         timing: TIMING_COLOCATION.into(),
+        priority: mount_band::RULES_BUILTIN,
         source: MountSource::RulesBuiltin,
         body: MountBody::AutoEngage,
         subject_id: None,
@@ -99,6 +105,7 @@ pub fn mount_keyword_hunter(table: &mut MountTable, enemy_id: impl Into<String>)
     table.insert(Mount {
         id,
         timing: TIMING_ENEMY_3_2.into(),
+        priority: mount_band::KEYWORD,
         source: MountSource::Keyword {
             card_id: enemy_id.clone(),
             keyword: "hunter".into(),
@@ -134,7 +141,7 @@ pub enum MountError {
     MissingLocation,
 }
 
-/// Emit timing on the bus and fire every matching mount (unified path).
+/// Emit timing on the bus and fire matching mounts by [`PriorityQueue`] order.
 pub fn fire(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -144,15 +151,26 @@ pub fn fire(
     blanks: Option<&BlankTable>,
 ) -> Result<FireReport, MountError> {
     let depth = rt.stack.depth();
-    rt.bus.emit(&ctx.timing, TimingSlot::After, depth.max(1));
+    // Record emit; priority on the event is the window's max when mounts exist.
+    let mounts = table.for_timing(&ctx.timing);
+    let max_pri = mounts.iter().map(|m| m.priority).max();
+    rt.bus.emit_priority(
+        &ctx.timing,
+        TimingSlot::After,
+        depth.max(1),
+        max_pri,
+    );
 
     let mut report = FireReport {
         timing: ctx.timing.clone(),
         ..FireReport::default()
     };
 
-    let mounts = table.for_timing(&ctx.timing);
+    let mut queue = PriorityQueue::new();
     for mount in mounts {
+        queue.enqueue(mount.priority, mount.id.clone(), mount);
+    }
+    for mount in queue.drain_sorted() {
         report.considered.push(mount.id.clone());
         match fire_one(snap, rt, mount, ctx, defs, blanks)? {
             FireOne::Fired { engage, hunter } => {
@@ -199,6 +217,10 @@ fn fire_one(
                 .unwrap_or_default();
             fire_hunter(snap, rt, subject, defs, blanks)
         }
+        MountBody::Trace => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+        }),
     }
 }
 
@@ -765,5 +787,52 @@ mod tests {
         assert!(!out.is_engaged_with("E1", "inv1"));
         assert!(fire_rep.skipped.iter().any(|id| id == MOUNT_AUTO_ENGAGE)
             || !fire_rep.engage_reports.iter().any(|r| r.engaged));
+    }
+
+    #[test]
+    fn fire_drains_mounts_by_framework_priority() {
+        let mut table = MountTable::new();
+        table.insert(Mount {
+            id: "low".into(),
+            timing: "t".into(),
+            priority: 40,
+            source: MountSource::RulesBuiltin,
+            body: MountBody::Trace,
+            subject_id: None,
+        });
+        table.insert(Mount {
+            id: "high".into(),
+            timing: "t".into(),
+            priority: 90,
+            source: MountSource::RulesBuiltin,
+            body: MountBody::Trace,
+            subject_id: None,
+        });
+        table.insert(Mount {
+            id: "mid".into(),
+            timing: "t".into(),
+            priority: 80,
+            source: MountSource::RulesBuiltin,
+            body: MountBody::Trace,
+            subject_id: None,
+        });
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let rep = fire(
+            &mut snap,
+            &mut rt,
+            &table,
+            &FireContext {
+                timing: "t".into(),
+                ..FireContext::default()
+            },
+            &defs,
+            None,
+        )
+        .unwrap();
+        assert_eq!(rep.fired, vec!["high", "mid", "low"]);
+        assert_eq!(rep.considered, vec!["high", "mid", "low"]);
+        assert_eq!(rt.bus.events[0].priority, Some(90));
     }
 }
