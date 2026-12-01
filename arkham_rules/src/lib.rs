@@ -20,6 +20,7 @@ pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
+pub mod mount;
 pub mod query;
 pub mod seq;
 pub mod skill_test;
@@ -99,6 +100,11 @@ pub use intent::{
     CommitError, CommitReport, Intent, PlaceTimingView,
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
+pub use mount::{
+    after_location_move, effect_move_then_mounts, fire, fire_enemy_3_2, mount_keyword_hunter,
+    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
+    MountTable, MOUNT_AUTO_ENGAGE, TIMING_COLOCATION, TIMING_ENEMY_3_2,
+};
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
 };

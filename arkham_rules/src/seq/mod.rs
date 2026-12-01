@@ -1,8 +1,8 @@
 //! Named-flow stack + Timing bus shell (AHLP-26 P6 · design/17).
 //!
 //! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
-//! boundaries; nest = LIFO push. No Eligibility COLLECT / ResponseWindow /
-//! LISTENER Buff yet — TimingBus only records emissions for later wiring.
+//! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
+//! rules-builtin + keyword path). Eligibility COLLECT / ResponseWindow later.
 
 use std::collections::BTreeMap;
 
