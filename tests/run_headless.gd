@@ -1170,13 +1170,11 @@ func _test_bc03_bless_chain_pool() -> bool:
 		bag.revealed_this_test.append(bless)
 	test.revealed_tokens.append(bless)
 	test.reveal_batch_start = 0
+	## ST.4 nest 符号能力：Reveal another 再入 ST.3 并 nest 新 token 能力（非 while）。
 	var again := h.ctx.skill_tests.step_apply_symbol_effects(test)
 	if not again:
 		h.ctx.skill_tests.step_end(test, h.ctx)
 		return false
-	## 模拟 reveal_another 链：再揭 numeric 并 apply。
-	h.ctx.skill_tests.step_reveal_token(test)
-	h.ctx.skill_tests.step_apply_symbol_effects(test)
 	h.ctx.skill_tests.step_calculate_modified_value(test)
 	h.ctx.skill_tests.step_determine_success(test)
 	h.ctx.skill_tests.step_apply_results(test)

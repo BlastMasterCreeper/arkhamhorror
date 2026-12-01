@@ -101,14 +101,13 @@ func commit_card(ctx: SkillTestContext, from_inv: StringName, card_id: StringNam
 
 
 func resolve_reveal_chain(ctx: SkillTestContext) -> void:
+	## 框架日程：ST.3 一次 → ST.4 一次。禁止 ST.3↔ST.4 同帧 while。
+	## ST.4 内 nest 隐式符号能力；「Reveal another」再入 ST.3（无 PW）。
 	if ctx.current_step != AhcEnums.SkillTestStep.ST_2_COMMIT:
 		return
-	while true:
-		step_reveal_token(ctx)
-		var reveal_again := step_apply_symbol_effects(ctx)
-		if not reveal_again:
-			break
-	## ST.4 链结束 → PW_AFTER_REVEAL（窗内能力揭示仍走 on_resolved_reveal）→ ST.5。
+	step_reveal_token(ctx)
+	step_apply_symbol_effects(ctx)
+	## ST.4 框架步结束 → PW_AFTER_REVEAL（窗内能力揭示仍走 on_resolved_reveal）→ ST.5。
 	## *If revealed* 已在各次 resolved 结算时 eager 触发，不再固定时点读账本。
 	_open_player_window(ctx, AhcEnums.PlayerWindow.PW_SKILL_TEST_AFTER_REVEAL)
 
@@ -220,18 +219,39 @@ func step_reveal_token(ctx: SkillTestContext) -> ChaosToken:
 
 
 func step_apply_symbol_effects(ctx: SkillTestContext) -> bool:
+	## 框架 ST.4：对本批 resolved 逐枚 nest 隐式符号能力（非与 ST.3 内联 while）。
 	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
-	var again := false
+	var asked_reveal_another := false
 	var start := clampi(ctx.reveal_batch_start, 0, ctx.revealed_tokens.size())
-	for i in range(start, ctx.revealed_tokens.size()):
+	## range 固定本批；nest 再揭追加的 token 只在符号能力内处理，不回扫。
+	var end := ctx.revealed_tokens.size()
+	for i in range(start, end):
 		var token: ChaosToken = ctx.revealed_tokens[i]
 		if token == null:
 			continue
-		_apply_token_effect(ctx, token)
+		_initiate_symbol_ability(ctx, token)
 		if token.reveal_another:
-			again = true
+			asked_reveal_another = true
+	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
 	_advance_step(AhcEnums.SkillTestStep.ST_4_SYMBOL, ctx)
-	return again
+	return asked_reveal_another
+
+
+## Nest：发起本枚 token 的隐式符号能力。Reveal another → 再入 ST.3，再 nest 新批符号能力。
+func _initiate_symbol_ability(ctx: SkillTestContext, token: ChaosToken) -> void:
+	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
+	_apply_token_effect(ctx, token)
+	if not token.reveal_another:
+		return
+	## 嵌套/再入 ST.3（无 Player Window）；不把 ST.3/ST.4 写成同级循环。
+	step_reveal_token(ctx)
+	var nested_start := clampi(ctx.reveal_batch_start, 0, ctx.revealed_tokens.size())
+	for j in range(nested_start, ctx.revealed_tokens.size()):
+		var nested_tok: ChaosToken = ctx.revealed_tokens[j]
+		if nested_tok == null:
+			continue
+		_initiate_symbol_ability(ctx, nested_tok)
+	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
 
 
 func step_calculate_modified_value(ctx: SkillTestContext) -> int:

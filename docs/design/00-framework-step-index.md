@@ -84,7 +84,7 @@
 | ST.1 Determine skill / test begins | `ST_1_BEGIN` | — |
 | ST.2 Commit cards | `ST_2_COMMIT` | `PW_SKILL_TEST_AFTER_COMMIT` |
 | ST.3 Reveal chaos token | `ST_3_REVEAL` | — |
-| ST.4 Apply symbol effect(s) | `ST_4_SYMBOL` | `PW_SKILL_TEST_AFTER_REVEAL`（ST.3–ST.4 整链结束后；递归 reveal another 中无 Window） |
+| ST.4 Apply symbol effect(s) | `ST_4_SYMBOL` | `PW_SKILL_TEST_AFTER_REVEAL`（ST.3–ST.4 整链结束后；ST.4 内 nest 符号能力，Reveal another 再入 ST.3 中无 Window） |
 | ST.5 Modified skill value | `ST_5_CALCULATE` | — |
 | ST.6 Success/failure | `ST_6_RESOLVE_RESULT` | — |
 | ST.7 Apply test results | `ST_7_APPLY` | — |
