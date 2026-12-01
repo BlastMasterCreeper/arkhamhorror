@@ -154,6 +154,7 @@ mod tests {
             owner_play_area: "play_P1".into(),
             limbo_region: "limbo_P1".into(),
             discard_region: "discard_P1".into(),
+            asset_effect_rewrite: None,
         }
     }
 
@@ -306,7 +307,7 @@ mod tests {
         assert_eq!(path.play_form, PlayForm::PlayAction);
         assert!(path.opened_by.is_none());
         let (out, report) =
-            run_initiation(snap, &path, &eval_ctx(2, true), &resolve_event()).unwrap();
+            run_initiation(snap, &path, &eval_ctx(2, true), &resolve_event(), None).unwrap();
         assert_eq!(report.paid_resources, 2);
         assert!(out.data.board.regions["discard_P1"]
             .card_ids
@@ -328,7 +329,7 @@ mod tests {
             .unwrap();
         let path = confirm_path_choice(&req, idx).unwrap();
         let (out, report) =
-            run_initiation(snap, &path, &eval_ctx(3, true), &resolve_event()).unwrap();
+            run_initiation(snap, &path, &eval_ctx(3, true), &resolve_event(), None).unwrap();
         assert_eq!(report.paid_resources, 1); // 3-2
         assert!(out.data.board.cards["chuck"].exhausted);
         assert_eq!(

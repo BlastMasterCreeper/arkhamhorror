@@ -1,17 +1,21 @@
 //! Initiation mutate pipeline (43): validity → Pay → AOO stub → Resolve.
 //!
-//! Default `PLAY_CARD`: asset → owner's play area; event → limbo → EmptySettle body →
-//! inline [`finalize_limbo_discard`](play_framework_finalize_intents) (43 §3.2.1).
+//! Default `PLAY_CARD`: asset → owner's play area (rewritable); event → limbo →
+//! EmptySettle body → inline [`finalize_limbo_discard`](play_framework_finalize_intents)
+//! (43 §3.2.1). Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
 //! Framework discard is **not** counted for effect CREATED / L7.
-//! No full slot PI, AOO nest, COLLECT UI, or gdext.
+//! Slot PI is interaction-only ([`crate::slot::offer_slot_discard_choice`]); confirmation
+//! is re-validated before the Simultaneous commit. No AOO nest / COLLECT UI / gdext.
 
+use super::slot_play::{asset_slot_resolve_intents, AssetSlotResolve};
 use super::{evaluate_path, InitiationPath, PathError, PathEvalContext, PathEvaluation};
 use crate::eff::{plan, Eff};
 use crate::intent::{commit, dry_run, CommitError, Intent};
+use crate::slot::SlotSelectionError;
 use crate::world::{CardType, Snapshot};
 
 /// Where the subject sits and where Resolve writes it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct PlayResolveSpec {
     pub card_type: CardType,
     pub investigator_id: String,
@@ -20,8 +24,10 @@ pub struct PlayResolveSpec {
     pub owner_play_area: String,
     /// Limbo / resolving (event mid-shell).
     pub limbo_region: String,
-    /// Player discard (event finalize dest).
+    /// Player discard (event finalize / slot overflow dest).
     pub discard_region: String,
+    /// Card-face rewrite of the default asset place package (`None` = owner play area).
+    pub asset_effect_rewrite: Option<Vec<Intent>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +40,8 @@ pub enum ValidityError {
     EffectNotCreated,
     Commit(CommitError),
     UnsupportedCardType(String),
+    /// Overflow discard selection failed core re-validation (43 §3.3.5).
+    SlotSelection(SlotSelectionError),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,17 +59,23 @@ pub fn restriction_allows_play(_snap: &Snapshot, _path: &InitiationPath) -> Resu
 }
 
 /// Effect-body intents only (counts for CREATED). Event: hand → limbo (+ EmptySettle separately).
+/// Asset default = place into owner's play area; [`PlayResolveSpec::asset_effect_rewrite`] replaces it.
 pub fn play_effect_intents(
     path: &InitiationPath,
     resolve: &PlayResolveSpec,
 ) -> Result<Vec<Intent>, ValidityError> {
     let card_id = path.subject_id.clone();
     match resolve.card_type {
-        CardType::Asset => Ok(vec![Intent::MoveCard {
-            card_id,
-            from_region: resolve.hand_region.clone(),
-            to_region: resolve.owner_play_area.clone(),
-        }]),
+        CardType::Asset => {
+            if let Some(rewrite) = &resolve.asset_effect_rewrite {
+                return Ok(rewrite.clone());
+            }
+            Ok(vec![Intent::MoveCard {
+                card_id,
+                from_region: resolve.hand_region.clone(),
+                to_region: resolve.owner_play_area.clone(),
+            }])
+        }
         CardType::Event => Ok(vec![Intent::MoveCard {
             card_id,
             from_region: resolve.hand_region.clone(),
@@ -176,11 +190,17 @@ fn pay_intents(
 }
 
 /// Mutate: validity → Pay → AOO stub → Resolve (Commence is timing wrap only).
+///
+/// When `asset_slot` is set for an asset, Resolve commits **one** Simultaneous package:
+/// place (default / rewrite) ∥ discard exact_cover S. Slot overflow never fails validity.
+///
+/// `assign_ctx` is required with `asset_slot` (characteristic / FoldStat query for φ and need).
 pub fn run_initiation(
     snap: Snapshot,
     path: &InitiationPath,
     eval_ctx: &PathEvalContext,
     resolve: &PlayResolveSpec,
+    asset_slot: Option<(&AssetSlotResolve, &crate::slot::AssignCtx<'_>)>,
 ) -> Result<(Snapshot, InitiationReport), ValidityError> {
     let eval = check_initiation_validity(&snap, path, eval_ctx, resolve)?;
 
@@ -190,8 +210,19 @@ pub fn run_initiation(
     // AOO stub: no nest / no attacks this cut.
     let aoo_stubbed = eval.play_action_cost > 0;
 
-    // Resolve shell: effect (limbo / play area) then inline framework finalize.
-    let effect = play_effect_intents(path, resolve)?;
+    let place = play_effect_intents(path, resolve)?;
+    let effect = match (resolve.card_type, asset_slot) {
+        (CardType::Asset, Some((slot, ctx))) => asset_slot_resolve_intents(
+            place,
+            slot,
+            ctx,
+            &resolve.owner_play_area,
+            &resolve.discard_region,
+        )
+        .map_err(ValidityError::SlotSelection)?,
+        _ => place,
+    };
+    // One commit = Simultaneous enter∥discard when discards present (43 §3.3.2b).
     let (snap, effect_report) = commit(snap, &effect).map_err(ValidityError::Commit)?;
     let body_created = match resolve.card_type {
         CardType::Event => plan(&snap, &play_event_body_eff(path, resolve)).created,
@@ -234,6 +265,7 @@ mod tests {
             owner_play_area: "play_P1".into(),
             limbo_region: "limbo_P1".into(),
             discard_region: "discard_P1".into(),
+            asset_effect_rewrite: None,
         }
     }
 
@@ -333,7 +365,8 @@ mod tests {
         let snap = base_snap(CardType::Asset, 5, 3);
         let path = default_play_path("card1", false);
         let (out, report) =
-            run_initiation(snap, &path, &eval_ctx(2), &resolve_spec(CardType::Asset)).unwrap();
+            run_initiation(snap, &path, &eval_ctx(2), &resolve_spec(CardType::Asset), None)
+                .unwrap();
         assert_eq!(report.paid_resources, 2);
         assert_eq!(report.paid_actions, 1);
         assert!(report.aoo_stubbed);
@@ -356,7 +389,8 @@ mod tests {
         let snap = base_snap(CardType::Event, 4, 2);
         let path = default_play_path("card1", false);
         let (out, report) =
-            run_initiation(snap, &path, &eval_ctx(1), &resolve_spec(CardType::Event)).unwrap();
+            run_initiation(snap, &path, &eval_ctx(1), &resolve_spec(CardType::Event), None)
+                .unwrap();
         assert_eq!(report.paid_resources, 1);
         assert!(report.resolve_created);
         assert!(out.data.board.regions["discard_P1"]
@@ -392,7 +426,8 @@ mod tests {
         let snap = base_snap(CardType::Asset, 3, 1);
         let path = default_play_path("card1", true);
         let (out, report) =
-            run_initiation(snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset)).unwrap();
+            run_initiation(snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset), None)
+                .unwrap();
         assert_eq!(report.paid_actions, 0);
         assert!(!report.aoo_stubbed);
         assert_eq!(out.data.seats["inv1"].actions_remaining, 1);
@@ -416,5 +451,154 @@ mod tests {
             snap.data.seats["inv1"].actions_remaining,
             before.data.seats["inv1"].actions_remaining
         );
+    }
+
+    #[test]
+    fn asset_effect_rewrite_redirects_place() {
+        let snap = base_snap(CardType::Asset, 5, 3);
+        // Extra region for rewrite target.
+        let mut snap = snap;
+        snap.data.board.regions.insert(
+            "side_P1".into(),
+            Region {
+                id: "side_P1".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        let mut resolve = resolve_spec(CardType::Asset);
+        resolve.asset_effect_rewrite = Some(vec![Intent::MoveCard {
+            card_id: "card1".into(),
+            from_region: "hand_inv1".into(),
+            to_region: "side_P1".into(),
+        }]);
+        let path = default_play_path("card1", false);
+        let (out, report) =
+            run_initiation(snap, &path, &eval_ctx(0), &resolve, None).unwrap();
+        assert!(report.resolve_created);
+        assert!(out.data.board.regions["side_P1"]
+            .card_ids
+            .contains(&"card1".into()));
+        assert!(!out.data.board.regions["play_P1"]
+            .card_ids
+            .contains(&"card1".into()));
+    }
+
+    #[test]
+    fn asset_slot_overflow_simultaneous_enter_and_discard() {
+        use crate::characteristic::DefinitionTable;
+        use crate::initiation::{offer_asset_slot_discard, AssetSlotResolve};
+        use crate::slot::{
+            resolve_slot_discard_choice, AssignCtx, SeatFilter, SlotBoard, SlotKind, SlotOccupier,
+            SlotSeat,
+        };
+        use std::collections::BTreeSet;
+
+        // Already in play: a, b occupy both hand seats. Entering card1 (deferred).
+        let mut snap = base_snap(CardType::Asset, 5, 3);
+        for id in ["a", "b"] {
+            snap.data.board.cards.insert(
+                id.into(),
+                Card {
+                    id: id.into(),
+                    definition_id: id.into(),
+                    card_type: CardType::Asset,
+                    owner_id: "P1".into(),
+                    controller_id: "inv1".into(),
+                    face: Face::A,
+                    exhausted: false,
+                    connections: Vec::new(),
+                },
+            );
+            snap.data
+                .board
+                .regions
+                .get_mut("play_P1")
+                .unwrap()
+                .card_ids
+                .push(id.into());
+        }
+
+        let board_before = SlotBoard {
+            seats: vec![
+                SlotSeat {
+                    id: "hand:0".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "hand:1".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+            ],
+            occupiers: vec![
+                SlotOccupier {
+                    card_id: "a".into(),
+                    need: vec![SlotKind::Hand],
+                    can_leave: true,
+                    grants: Vec::new(),
+                },
+                SlotOccupier {
+                    card_id: "b".into(),
+                    need: vec![SlotKind::Hand],
+                    can_leave: true,
+                    grants: Vec::new(),
+                },
+            ],
+            deferred: BTreeSet::new(),
+        };
+        let entering = SlotOccupier {
+            card_id: "card1".into(),
+            need: vec![SlotKind::Hand],
+            can_leave: true,
+            grants: Vec::new(),
+        };
+        let defs = DefinitionTable::default();
+        // Any seats + no FoldStat → empty Data is enough for AssignCtx (avoid borrow of snap).
+        let slot_data = crate::world::Data::default();
+        let ctx = AssignCtx {
+            data: &slot_data,
+            defs: &defs,
+            blanks: None,
+        };
+        // Validity still ok while slots full.
+        let path = default_play_path("card1", false);
+        check_initiation_validity(&snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset))
+            .unwrap();
+
+        let (board, req) =
+            offer_asset_slot_discard(&board_before, entering.clone(), &ctx).unwrap();
+        let req = req.expect("overflow must open discard PI");
+        assert!(req.requires_prompt);
+        assert!(!req.pool.contains("card1")); // deferred until only cover
+        let selection = resolve_slot_discard_choice(&board, &ctx, &req, None).unwrap();
+        assert_eq!(selection.len(), 1);
+
+        let slot = AssetSlotResolve {
+            board_before,
+            entering,
+            discard_selection: selection.clone(),
+        };
+        let (out, report) = run_initiation(
+            snap,
+            &path,
+            &eval_ctx(0),
+            &resolve_spec(CardType::Asset),
+            Some((&slot, &ctx)),
+        )
+        .unwrap();
+        assert!(report.resolve_created);
+        assert!(out.data.board.regions["play_P1"]
+            .card_ids
+            .contains(&"card1".into()));
+        let discarded = selection.iter().next().unwrap();
+        assert!(out.data.board.regions["discard_P1"]
+            .card_ids
+            .contains(discarded));
+        assert!(!out.data.board.regions["play_P1"]
+            .card_ids
+            .contains(discarded));
     }
 }

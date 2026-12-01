@@ -371,3 +371,4 @@ Shifting Slots 的座次选择同理：PI 提交指派，**规则核校验**合�
 | 2026-11-30 | v0.15：座位 \(\phi\) = `CharPred`（有效特性查询）；`AssignCtx` 注入 defs/blank/Data |
 | 2026-11-30 | v0.16：通用座占用数 = 印刷 need ⊕ subject FoldStat `slot_need.<kind>`；限制座 payload 另开 |
 | 2026-11-30 | v0.17：竖切 07261（+arcane）/ 08089（手占用 set 0）；有效需求须扫各类（含印刷 0 的 add） |
+| 2026-12-01 | v0.18：支援打出默认入所有者区（`asset_effect_rewrite`）；入场溢出 PI exact_cover → Simultaneous 入场∥弃置 |

@@ -36,17 +36,19 @@ pub use host::{
     AskDto, CommitReportDto, HostError, IntentDto, RulesSession, StepOutcomeDto,
 };
 pub use initiation::{
-    check_initiation_validity, chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants,
-    confirm_path_choice, default_path_choice, default_play_path, effective_resource_cost,
-    evaluate_path, filter_valid_play_paths, fold_effective_resource_cost, is_would_rewrite,
-    offer_chuck_play_paths, offer_path_choice, offer_play_paths, path_from_grant,
-    play_effect_intents, play_event_body_eff, play_framework_finalize_intents, play_resolve_intents,
-    query_resource_cost, query_skill_test_value, query_typed_skill, resolve_path_choice,
-    restriction_allows_play, resolve_would_create, run_initiation, skill_mod_policies,
-    AdditionalCost, AlternatePlayGrant, InitiationKind, InitiationPath, InitiationReport,
-    PathChoiceError, PathChoiceRequest, PathError, PathEvalContext, PathEvaluation, PathMenuItem,
-    PathOffer, PlayForm, PlayResolveSpec, SkillModKind, SkillModScope, SkillModifier, TypedSkill,
-    ValidityError, WindowConstraint, STAT_RESOURCE_COST, STAT_SKILL_VALUE,
+    asset_slot_resolve_intents, asset_slot_resolve_intents_defaulting, check_initiation_validity,
+    chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants, confirm_path_choice,
+    default_path_choice, default_play_path, effective_resource_cost, evaluate_path,
+    filter_valid_play_paths, fold_effective_resource_cost, is_would_rewrite, offer_asset_slot_discard,
+    offer_chuck_play_paths, offer_path_choice, offer_play_paths, pack_enter_with_discards,
+    path_from_grant, play_effect_intents, play_event_body_eff, play_framework_finalize_intents,
+    play_resolve_intents, preview_enter_board, query_resource_cost, query_skill_test_value,
+    query_typed_skill, resolve_path_choice, restriction_allows_play, resolve_would_create,
+    run_initiation, skill_mod_policies, AdditionalCost, AlternatePlayGrant, AssetSlotResolve,
+    InitiationKind, InitiationPath, InitiationReport, PathChoiceError, PathChoiceRequest, PathError,
+    PathEvalContext, PathEvaluation, PathMenuItem, PathOffer, PlayForm, PlayResolveSpec,
+    SkillModKind, SkillModScope, SkillModifier, TypedSkill, ValidityError, WindowConstraint,
+    STAT_RESOURCE_COST, STAT_SKILL_VALUE,
 };
 pub use intent::{
     commit, dry_run, engagement_relation, gained, guard_policy, leave_enter_views_of_swap,
@@ -58,9 +60,10 @@ pub use query::{
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
-    grants_revoked_by, is_assignable, is_overflow, query_slot_need, slot_need_stat,
-    unrestricted_kind_pressure, validate_discard_selection, AssignCtx, SeatFilter, SlotBoard,
-    SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
+    first_exact_cover, grants_revoked_by, is_assignable, is_overflow, offer_slot_discard_choice,
+    query_slot_need, resolve_slot_discard_choice, slot_need_stat, unrestricted_kind_pressure,
+    validate_discard_selection, with_entering, AssignCtx, SeatFilter, SlotBoard,
+    SlotDiscardChoiceRequest, SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
 };
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,

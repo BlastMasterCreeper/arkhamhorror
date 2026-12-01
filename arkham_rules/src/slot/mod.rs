@@ -360,13 +360,22 @@ pub fn build_pool(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<String> {
 }
 
 fn has_any_exact_cover(board: &SlotBoard, ctx: &AssignCtx<'_>, pool: &BTreeSet<String>) -> bool {
+    first_exact_cover(board, ctx, pool).is_some() || !is_overflow(board, ctx)
+}
+
+/// Smallest-mask exact cover in `pool` (headless / overdue default). `None` if none.
+pub fn first_exact_cover(
+    board: &SlotBoard,
+    ctx: &AssignCtx<'_>,
+    pool: &BTreeSet<String>,
+) -> Option<BTreeSet<String>> {
     if !is_overflow(board, ctx) {
-        return true;
+        return Some(BTreeSet::new());
     }
     let cards: Vec<String> = pool.iter().cloned().collect();
     let n = cards.len();
-    if n > 16 {
-        return false;
+    if n == 0 || n > 16 {
+        return None;
     }
     for mask in 1u32..(1u32 << n) {
         let mut s = BTreeSet::new();
@@ -376,10 +385,27 @@ fn has_any_exact_cover(board: &SlotBoard, ctx: &AssignCtx<'_>, pool: &BTreeSet<S
             }
         }
         if exact_cover(board, ctx, &s) {
-            return true;
+            return Some(s);
         }
     }
-    false
+    None
+}
+
+/// Schedule entering card as deferred occupier (43 §3.3.3) for counterfactual overflow.
+pub fn with_entering(board: &SlotBoard, entering: SlotOccupier) -> SlotBoard {
+    let mut out = board.clone();
+    out.deferred.insert(entering.card_id.clone());
+    out.occupiers.push(entering);
+    out
+}
+
+/// PI request for slot discard (interaction layer — no Data write).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlotDiscardChoiceRequest {
+    pub pool: BTreeSet<String>,
+    pub default_selection: BTreeSet<String>,
+    /// Always true while overflow — sole legal cover still prompts.
+    pub requires_prompt: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -388,6 +414,37 @@ pub enum SlotSelectionError {
     CannotLeave(String),
     NotExactCover,
     NoOverflow,
+    NoLegalCover,
+}
+
+/// If board overflows → Gate request; else `Ok(None)` (place only).
+pub fn offer_slot_discard_choice(
+    board: &SlotBoard,
+    ctx: &AssignCtx<'_>,
+) -> Result<Option<SlotDiscardChoiceRequest>, SlotSelectionError> {
+    if !is_overflow(board, ctx) {
+        return Ok(None);
+    }
+    let pool = build_pool(board, ctx);
+    let default_selection =
+        first_exact_cover(board, ctx, &pool).ok_or(SlotSelectionError::NoLegalCover)?;
+    Ok(Some(SlotDiscardChoiceRequest {
+        pool,
+        default_selection,
+        requires_prompt: true,
+    }))
+}
+
+/// Confirm pick (`Some`) or overdue/headless default (`None`). Re-validates on the core.
+pub fn resolve_slot_discard_choice(
+    board: &SlotBoard,
+    ctx: &AssignCtx<'_>,
+    request: &SlotDiscardChoiceRequest,
+    chosen: Option<BTreeSet<String>>,
+) -> Result<BTreeSet<String>, SlotSelectionError> {
+    let selection = chosen.unwrap_or_else(|| request.default_selection.clone());
+    validate_discard_selection(board, ctx, &selection)?;
+    Ok(selection)
 }
 
 /// Core re-validation after PI confirm (43 §3.3.5).

@@ -11,6 +11,7 @@
 
 mod path_pi;
 mod run;
+mod slot_play;
 pub use path_pi::{
     confirm_path_choice, default_path_choice, filter_valid_play_paths, offer_path_choice,
     resolve_path_choice, PathChoiceError, PathChoiceRequest, PathMenuItem,
@@ -19,6 +20,10 @@ pub use run::{
     check_initiation_validity, play_effect_intents, play_event_body_eff,
     play_framework_finalize_intents, play_resolve_intents, restriction_allows_play,
     resolve_would_create, run_initiation, InitiationReport, PlayResolveSpec, ValidityError,
+};
+pub use slot_play::{
+    asset_slot_resolve_intents, asset_slot_resolve_intents_defaulting, offer_asset_slot_discard,
+    pack_enter_with_discards, preview_enter_board, AssetSlotResolve,
 };
 
 use crate::intent::Intent;
