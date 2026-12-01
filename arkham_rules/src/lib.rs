@@ -8,6 +8,7 @@
 pub mod amount;
 pub mod catalog;
 pub mod characteristic;
+pub mod chaos;
 pub mod draw;
 pub mod eff;
 pub mod engage;
@@ -26,6 +27,10 @@ pub use amount::{
     AmountPlanKind, AssignError, SettleError,
 };
 pub use catalog::{Catalog, Flow};
+pub use chaos::{
+    apply_symbol_ability, ChaosBag, ChaosError, ChaosToken, SymbolApply, SymbolEffect,
+    SymbolTable,
+};
 pub use characteristic::{
     effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,

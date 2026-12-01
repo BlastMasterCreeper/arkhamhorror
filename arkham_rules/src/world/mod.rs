@@ -30,6 +30,10 @@ pub struct Data {
     pub constraints: Constraints,
     pub limits: LimitStore,
     pub framework: Framework,
+    /// Chaos bag + revealed working area (AHLP-26 P4).
+    pub chaos_bag: crate::chaos::ChaosBag,
+    /// Scenario / elder-sign symbol rows for ST.4 nest.
+    pub symbol_table: crate::chaos::SymbolTable,
     /// Key = investigator card id.
     pub seats: BTreeMap<CardId, Seat>,
     /// Permission bypass — authoritative but never CREATED.
@@ -534,8 +538,14 @@ pub struct SkillTest {
     pub fail_by: i32,
     /// Skill before untyped `skill_value` fold (typed folds belong in this base).
     pub base_skill: i32,
-    /// After ST.5 FoldStat `skill_value`.
+    /// After ST.5 FoldStat `skill_value` (+ chaos_modifier).
     pub modified_skill: i32,
+    /// Sum of ST.4 symbol modifiers this test.
+    pub chaos_modifier: i32,
+    /// Auto-fail from ST.4 (autofail token / table).
+    pub auto_fail: bool,
+    /// Index into `data.chaos_bag.revealed` for the latest ST.3 batch.
+    pub reveal_batch_start: usize,
 }
 
 impl Snapshot {
@@ -618,6 +628,8 @@ mod shape_tests {
             "constraints",
             "limits",
             "framework",
+            "chaos_bag",
+            "symbol_table",
             "seats",
             "audience",
             "next_id",
