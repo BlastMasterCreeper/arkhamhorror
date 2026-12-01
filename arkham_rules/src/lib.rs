@@ -21,6 +21,7 @@ pub mod initiation;
 pub mod intent;
 pub mod legal;
 pub mod query;
+pub mod seq;
 pub mod skill_test;
 pub mod slot;
 pub mod world;
@@ -100,6 +101,10 @@ pub use intent::{
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
+};
+pub use seq::{
+    insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
+    TimingSlot, Trigger,
 };
 pub use skill_test::{
     begin as skill_test_begin, pop_ended as skill_test_pop_ended, run_linear as skill_test_run_linear,

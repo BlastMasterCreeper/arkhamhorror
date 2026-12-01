@@ -1,0 +1,508 @@
+//! Named-flow stack + Timing bus shell (AHLP-26 P6 · design/17).
+//!
+//! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
+//! boundaries; nest = LIFO push. No Eligibility COLLECT / ResponseWindow /
+//! LISTENER Buff yet — TimingBus only records emissions for later wiring.
+
+use std::collections::BTreeMap;
+
+use crate::catalog::{Catalog, Flow};
+use crate::eff::{self, Eff, StepResult};
+use crate::world::{Frame, Snapshot};
+
+/// Sequence phase (17 · AhcEnums.SequencePhase).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimingSlot {
+    Would,
+    When,
+    Resolve,
+    After,
+}
+
+impl TimingSlot {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Would => "WOULD",
+            Self::When => "WHEN",
+            Self::Resolve => "RESOLVE",
+            Self::After => "AFTER",
+        }
+    }
+}
+
+/// TriggeringCondition thin stand-in (kind = sequence_id).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trigger {
+    pub sequence_id: String,
+    pub tags: Vec<String>,
+    pub payload: BTreeMap<String, String>,
+}
+
+impl Trigger {
+    pub fn new(sequence_id: impl Into<String>) -> Self {
+        Self {
+            sequence_id: sequence_id.into(),
+            tags: Vec::new(),
+            payload: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimingEvent {
+    pub sequence_id: String,
+    pub slot: TimingSlot,
+    pub depth: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TimingBus {
+    pub events: Vec<TimingEvent>,
+}
+
+impl TimingBus {
+    pub fn emit(&mut self, sequence_id: &str, slot: TimingSlot, depth: usize) {
+        self.events.push(TimingEvent {
+            sequence_id: sequence_id.into(),
+            slot,
+            depth,
+        });
+    }
+
+    pub fn clear(&mut self) {
+        self.events.clear();
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SeqFrame {
+    pub trigger: Trigger,
+    pub phase: TimingSlot,
+    pub cancelled: bool,
+    pub split_timing: bool,
+    pub no_envelope_slot: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SeqStack {
+    frames: Vec<SeqFrame>,
+}
+
+impl SeqStack {
+    pub fn depth(&self) -> usize {
+        self.frames.len()
+    }
+
+    pub fn current(&self) -> Option<&SeqFrame> {
+        self.frames.last()
+    }
+
+    pub fn current_mut(&mut self) -> Option<&mut SeqFrame> {
+        self.frames.last_mut()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SeqRuntime {
+    pub stack: SeqStack,
+    pub bus: TimingBus,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SeqError {
+    EmptyStack,
+    OfferSlotPhase(TimingSlot),
+    UnknownFlow(String),
+    Halt(String),
+    Cancelled,
+}
+
+/// Catalog entry flags (mirrors GD SequenceCatalog register_run).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RunOpts {
+    /// Envelope opens WOULD first (draw SPLIT); else WHEN.
+    pub split_timing: bool,
+    /// Envelope opens no pre-RESOLVE slot; handler uses [`SeqRuntime::offer_slot`].
+    pub no_envelope_slot: bool,
+}
+
+impl SeqRuntime {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn push_frame(&mut self, snap: &mut Snapshot, trigger: Trigger, opts: RunOpts) {
+        let flow_id = trigger.sequence_id.clone();
+        self.stack.frames.push(SeqFrame {
+            trigger,
+            phase: TimingSlot::Would,
+            cancelled: false,
+            split_timing: opts.split_timing,
+            no_envelope_slot: opts.no_envelope_slot,
+        });
+        // Mirror onto Run.stack so Eff / host see the named-flow frame.
+        snap.run.stack.push(Frame {
+            flow_id,
+            env: BTreeMap::new(),
+            step_index: 0,
+            cancelled: false,
+            created: false,
+            cont_after: String::new(),
+        });
+    }
+
+    fn pop_frame(&mut self, snap: &mut Snapshot) {
+        self.stack.frames.pop();
+        snap.run.stack.pop();
+    }
+
+    fn emit_current(&mut self, slot: TimingSlot) {
+        let depth = self.stack.depth();
+        if let Some(frame) = self.stack.current_mut() {
+            frame.phase = slot;
+            let id = frame.trigger.sequence_id.clone();
+            self.bus.emit(&id, slot, depth);
+        }
+    }
+
+    /// Response-window stand-in: record emission; cancel aborts later phases.
+    fn run_slot(&mut self, slot: TimingSlot) {
+        self.emit_current(slot);
+    }
+
+    /// RESOLVE brick boundary: open WOULD or WHEN on the **current** frame.
+    pub fn offer_slot(&mut self, slot: TimingSlot) -> Result<(), SeqError> {
+        if self.stack.is_empty() {
+            return Err(SeqError::EmptyStack);
+        }
+        if slot != TimingSlot::Would && slot != TimingSlot::When {
+            return Err(SeqError::OfferSlotPhase(slot));
+        }
+        if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
+            return Err(SeqError::Cancelled);
+        }
+        self.run_slot(slot);
+        Ok(())
+    }
+
+    /// Mark current frame cancelled (WOULD/WHEN interrupt). AFTER still skipped.
+    pub fn cancel_current(&mut self, snap: &mut Snapshot) -> Result<(), SeqError> {
+        let frame = self
+            .stack
+            .current_mut()
+            .ok_or(SeqError::EmptyStack)?;
+        frame.cancelled = true;
+        if let Some(rf) = snap.run.stack.last_mut() {
+            rf.cancelled = true;
+        }
+        Ok(())
+    }
+
+    /// Envelope: optional WOULD/WHEN → RESOLVE(resolve) → AFTER → pop.
+    /// `nest` is identical (LIFO on the same stack).
+    pub fn run<R>(
+        &mut self,
+        snap: &mut Snapshot,
+        trigger: Trigger,
+        opts: RunOpts,
+        mut resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
+    ) -> Result<R, SeqError> {
+        self.push_frame(snap, trigger, opts);
+        if !opts.no_envelope_slot {
+            if opts.split_timing {
+                self.run_slot(TimingSlot::Would);
+            } else {
+                self.run_slot(TimingSlot::When);
+            }
+        }
+        if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
+            self.pop_frame(snap);
+            return Err(SeqError::Cancelled);
+        }
+        self.emit_current(TimingSlot::Resolve);
+        let result = resolve(snap, self);
+        let cancelled = self.stack.current().map(|f| f.cancelled).unwrap_or(false);
+        if !cancelled {
+            self.run_slot(TimingSlot::After);
+        }
+        // Mirror cancel onto Run frame before pop.
+        if let Some(rf) = snap.run.stack.last_mut() {
+            rf.cancelled = cancelled;
+        }
+        self.pop_frame(snap);
+        if cancelled {
+            return Err(SeqError::Cancelled);
+        }
+        result
+    }
+
+    pub fn nest<R>(
+        &mut self,
+        snap: &mut Snapshot,
+        trigger: Trigger,
+        opts: RunOpts,
+        resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
+    ) -> Result<R, SeqError> {
+        self.run(snap, trigger, opts, resolve)
+    }
+
+    /// Run a Catalog Eff body inside the RESOLVE brick (sync until Done).
+    pub fn run_catalog_flow(
+        &mut self,
+        snap: &mut Snapshot,
+        catalog: &Catalog,
+        flow_id: &str,
+        env: BTreeMap<String, String>,
+        opts: RunOpts,
+    ) -> Result<Snapshot, SeqError> {
+        let body = catalog
+            .get(flow_id)
+            .map(|f| f.body.clone())
+            .ok_or_else(|| SeqError::UnknownFlow(flow_id.into()))?;
+        let trigger = Trigger {
+            sequence_id: flow_id.into(),
+            tags: Vec::new(),
+            payload: env.clone(),
+        };
+        self.run(snap, trigger, opts, |snap, _rt| {
+            // Env on mirrored frame.
+            if let Some(frame) = snap.run.stack.last_mut() {
+                frame.env = env.clone();
+            }
+            match eff::run_to_ask_or_done(snap.clone(), catalog, body.clone(), 256) {
+                StepResult::Done { snap: out } => {
+                    *snap = out;
+                    Ok(())
+                }
+                StepResult::NeedAsk { .. } => Err(SeqError::Halt("ask in P6 shell".into())),
+                StepResult::Halt { reason } => Err(SeqError::Halt(reason)),
+                StepResult::Next { .. } => Err(SeqError::Halt("step budget".into())),
+            }
+        })?;
+        Ok(snap.clone())
+    }
+}
+
+/// Convenience: insert a Catalog flow with id.
+pub fn insert_flow(catalog: &mut Catalog, id: impl Into<String>, body: Eff) {
+    let id = id.into();
+    catalog.insert(
+        id.clone(),
+        Flow {
+            id,
+            body,
+        },
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::intent::Intent;
+    use crate::world::{Board, Card, CardType, Face, Region};
+    use std::collections::BTreeMap;
+
+    fn snap_two_zones() -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "C1".into(),
+            Card {
+                id: "C1".into(),
+                definition_id: "C1".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "deck".into(),
+            Region {
+                id: "deck".into(),
+                place: "deck".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["C1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap
+    }
+
+    #[test]
+    fn envelope_when_resolve_after() {
+        let mut rt = SeqRuntime::new();
+        let mut snap = Snapshot::default();
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.effect.demo"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        let slots: Vec<_> = rt.bus.events.iter().map(|e| e.slot).collect();
+        assert_eq!(
+            slots,
+            vec![TimingSlot::When, TimingSlot::Resolve, TimingSlot::After]
+        );
+        assert!(rt.stack.is_empty());
+        assert!(snap.run.stack.is_empty());
+    }
+
+    #[test]
+    fn split_timing_opens_would() {
+        let mut rt = SeqRuntime::new();
+        let mut snap = Snapshot::default();
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.draw.investigator"),
+            RunOpts {
+                split_timing: true,
+                ..RunOpts::default()
+            },
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
+        assert_eq!(rt.bus.events[1].slot, TimingSlot::Resolve);
+        assert_eq!(rt.bus.events[2].slot, TimingSlot::After);
+    }
+
+    #[test]
+    fn no_envelope_offer_slot_in_resolve() {
+        let mut rt = SeqRuntime::new();
+        let mut snap = Snapshot::default();
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.effect.deal"),
+            RunOpts {
+                no_envelope_slot: true,
+                ..RunOpts::default()
+            },
+            |_s, rt| {
+                rt.offer_slot(TimingSlot::Would)?;
+                rt.offer_slot(TimingSlot::When)?;
+                Ok(())
+            },
+        )
+        .unwrap();
+        let slots: Vec<_> = rt.bus.events.iter().map(|e| e.slot).collect();
+        assert_eq!(
+            slots,
+            vec![
+                TimingSlot::Resolve,
+                TimingSlot::Would,
+                TimingSlot::When,
+                TimingSlot::After
+            ]
+        );
+    }
+
+    #[test]
+    fn nest_deepens_then_pops() {
+        let mut rt = SeqRuntime::new();
+        let mut snap = Snapshot::default();
+        let mut depths = Vec::new();
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.parent"),
+            RunOpts::default(),
+            |snap, rt| {
+                depths.push(rt.stack.depth());
+                rt.nest(
+                    snap,
+                    Trigger::new("seq.child"),
+                    RunOpts::default(),
+                    |_, rt| {
+                        depths.push(rt.stack.depth());
+                        Ok(())
+                    },
+                )?;
+                depths.push(rt.stack.depth());
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(depths, vec![1, 2, 1]);
+        assert!(rt.stack.is_empty());
+        // parent WHEN, RESOLVE, child WHEN, RESOLVE, AFTER, parent AFTER
+        assert_eq!(rt.bus.events.len(), 6);
+        assert_eq!(rt.bus.events[2].sequence_id, "seq.child");
+        assert_eq!(rt.bus.events[2].depth, 2);
+    }
+
+    #[test]
+    fn cancel_skips_after() {
+        let mut rt = SeqRuntime::new();
+        let mut snap = Snapshot::default();
+        let err = rt
+            .run(
+                &mut snap,
+                Trigger::new("seq.x"),
+                RunOpts::default(),
+                |s, rt| {
+                    rt.cancel_current(s)?;
+                    Ok(())
+                },
+            )
+            .unwrap_err();
+        assert_eq!(err, SeqError::Cancelled);
+        assert!(!rt.bus.events.iter().any(|e| e.slot == TimingSlot::After));
+        assert!(rt.stack.is_empty());
+    }
+
+    #[test]
+    fn catalog_flow_inside_resolve() {
+        let mut catalog = Catalog::new();
+        insert_flow(
+            &mut catalog,
+            "seq.draw.demo",
+            Eff::Do(Intent::MoveCard {
+                card_id: "C1".into(),
+                from_region: "deck".into(),
+                to_region: "hand".into(),
+            }),
+        );
+        let mut rt = SeqRuntime::new();
+        let mut snap = snap_two_zones();
+        let out = rt
+            .run_catalog_flow(
+                &mut snap,
+                &catalog,
+                "seq.draw.demo",
+                BTreeMap::new(),
+                RunOpts {
+                    split_timing: true,
+                    ..RunOpts::default()
+                },
+            )
+            .unwrap();
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand")
+            .unwrap()
+            .card_ids
+            .contains(&"C1".into()));
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
+        assert!(rt.stack.is_empty());
+    }
+}
