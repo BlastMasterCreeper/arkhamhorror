@@ -109,14 +109,15 @@ class ChaosBagSystem:
 
 ### 4.0 隐式符号能力（已裁决 · OQ-04-07）
 
-ST.3/ST.4 **融合**为一条链：揭示产出 token → **发起隐式符号能力**（modifier + 效果）。能力源 = 冒险参考卡 / 调查员 Elder Sign / 规则 Auto-fail / 剧本自定义。Cancel·Ignore·Instead·空白 的回溯对象即「这一次揭示」或「这一次符号能力」。详见 [04 §3.3–3.4](04-skill-test-engine.md)。
+ST.3 / ST.4 是**两个框架步**（非同帧 while）：ST.3 揭示产出 token；ST.4 **nest 发起隐式符号能力**（modifier + 效果）。能力源 = 冒险参考卡 / 调查员 Elder Sign / 规则 Auto-fail / 剧本自定义。Cancel·Ignore·Instead·空白 的回溯对象即「这一次揭示」或「这一次符号能力」。详见 [04 §3.3–3.4](04-skill-test-engine.md)。
 
 ```
 ST.1 begin → bag.begin_reveal_scope(test_id)
 ST.3: ChaosRevealIntentPlanner.plan_and_reveal（见 §4.2）
       → 同时离袋；resolved 入 ctx.revealed_tokens；其余 → ignore_reveal
       → **紧贴** notify_resolved → if_revealed_watchers（早于 ST.4）
-ST.4: 对每枚 resolved **发起隐式符号能力**；任一 reveal another → 再 nest ST.3→能力
+ST.4: 对每枚 resolved **nest** 隐式符号能力
+      → reveal another → **再入** ST.3（nest）→ 再 nest 新 token 能力（仍在本 ST.4 框架步内）
 整链结束 → PW_SKILL_TEST_AFTER_REVEAL（窗内 Rod 式揭示：finalize 时同样 notify）
          → ST.5 …
 ST.8 → return_all_revealed + end_reveal_scope
@@ -200,7 +201,7 @@ FAQ：Olive + Grotesque Statue 等同时替换「揭示 1 枚」时，**先声�
 |---|---|---|
 | **modifier** | ST.4 注册 → ST.5 重算 | Skull `-X` |
 | **Fail by 条件后果** | **ST.7** | Spreading Flames Skull |
-| Reveal another token | ST.4 内递归 ST.3 | — |
+| Reveal another token | ST.4 内再入 ST.3（nest） | — |
 | ***If … is revealed*** | **紧贴 resolved**；`any` 自肃 / `each` 不自肃（§4.1.2） | Recall / 皱缩术；混乱之眼 for-each |
 
 - ST.6 仅判定 success/fail 并计算 `fail_by`
@@ -390,3 +391,4 @@ class ChaosBagSnapshot:
 | 2026-10-19 | v0.16 | §8 Elder Sign：调查员符号能力 + Joe 12004 竖切（ES-01..05） |
 | 2026-10-19 | v0.17 | §8.1 Bless/Curse 符号能力 + chaos_token_pool；裁决 OQ-05-04；BC-01..05 |
 | 2026-10-19 | v0.18 | Bless/Curse 拆出 `BlessCurseRules`（规则自带；非参考卡） |
+| 2026-12-01 | v0.19 | §4.0：ST.4 框架步内 nest 符号能力；Reveal another = 再入 ST.3（禁 while） |

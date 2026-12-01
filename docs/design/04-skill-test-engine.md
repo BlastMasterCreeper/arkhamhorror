@@ -105,13 +105,14 @@ class SkillTestEngine:
 | **载荷** | modifier（→ ST.5）· 效果（再揭示、失败句→ST.7…） |
 
 ```text
-seq.chaos.reveal
-  └─ 每枚 resolved token
-        ST.3 揭示
-        └─ nest / 发起 隐式符号能力   ← ST.4
+框架日程（检定步进器）
+  ST.3 揭示（一次）
+  ST.4 符号框架步（一次）
+        └─ 对本批每枚 resolved：**nest** 隐式符号能力
               · modifier → ctx
-              · 「Reveal another」→ 再 nest ST.3→符号能力
+              · 「Reveal another」→ **再入** ST.3（nest），再 nest 新 token 的符号能力
               · fail / fail-by → 注册 ST.7（OQ-05-03）
+  （禁止把 ST.3↔ST.4 写成同帧 while）
 ```
 
 **回溯锚点**（故步骤回退说得通）：
@@ -123,20 +124,25 @@ seq.chaos.reveal
 | Cancel / Instead 符号能力 | 以该次能力发起为锚 |
 | 空白参考卡文本框 | 无对应印刷能力 → ST.4 无效果 |
 
-- 多能力「将要揭示」替换：整批仍 **一次** ST.3，再对 resolved 逐枚发符号能力（[05 §4.2](05-chaos-bag.md)）
-- 「Reveal another」→ **仅**再嵌 ST.3→符号能力；不回 ST.2；递归无 PW（OQ-04-01）
+- 多能力「将要揭示」替换：整批仍 **一次** ST.3，再对 resolved 逐枚 **nest** 符号能力（[05 §4.2](05-chaos-bag.md)）
+- 「Reveal another」→ 在 **ST.4 框架步内**再入 ST.3 并 nest 新符号能力；不回 ST.2；再入中无 PW（OQ-04-01）
+- prefs 预见手镜（60406）：**只提前首次 ST.3**；ST.4 仍在 Commit 后作为框架步，其内符号能力 nest
 - 整链结束 → `PW_SKILL_TEST_AFTER_REVEAL`（进 ST.5 前一次）
-- 实现：`ScenarioReferenceBinder` 把 JSON 符号条装成参考卡 `symbol_abilities`；`ScenarioReferenceApplier` 于 ST.4 发起（`text_box_blank` 跳过印刷条）
+- 实现：`ScenarioReferenceBinder` 把 JSON 符号条装成参考卡 `symbol_abilities`；`ScenarioReferenceApplier` 于 ST.4 nest 发起（`text_box_blank` 跳过印刷条）
 
 ```gdscript
 func resolve_reveal_chain(handle: SkillTestHandle) -> void:
-    while true:
-        step_reveal_token(handle)                      # ST.3
-        var again := step_initiate_symbol_ability(handle)  # ST.4
-        if not again:
-            break
+    step_reveal_token(handle)                 # 框架 ST.3（一次）
+    step_apply_symbol_effects(handle)         # 框架 ST.4：内 nest 符号能力
     open_player_window(PW_SKILL_TEST_AFTER_REVEAL)
-    step_calculate_modified_value(handle)              # ST.5
+    step_calculate_modified_value(handle)     # ST.5
+
+func _initiate_symbol_ability(handle, token) -> void:
+    apply_symbol_ability(handle, token)       # nest
+    if token.reveal_another:
+        step_reveal_token(handle)             # 再入 ST.3（无 PW）
+        for nested in newly_revealed:
+            _initiate_symbol_ability(handle, nested)
 ```
 
 ### 3.5 ST.5 Modified skill value
@@ -446,7 +452,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 
 | ID | 裁决 | 日期 |
 |---|---|---|
-| OQ-04-01 | Player Window 在 **ST.2 前后**（commit 后一次）及 **ST.3–ST.4 整链结束后**（`PW_SKILL_TEST_AFTER_REVEAL`，进入 ST.5 前一次）。「Reveal another token」**仅递归 ST.3→ST.4**，不回 ST.2，递归中 **无 Player Window**。 | 2026-05-25 |
+| OQ-04-01 | Player Window 在 **ST.2 前后**（commit 后一次）及 **ST.3–ST.4 整链结束后**（`PW_SKILL_TEST_AFTER_REVEAL`，进入 ST.5 前一次）。「Reveal another token」在 **ST.4 内再入 ST.3 并 nest 符号能力**，不回 ST.2，再入中 **无 Player Window**。禁止 ST.3↔ST.4 同帧 while。 | 2026-05-25 |
 | OQ-04-04 | **无「取消整次技能检定」。** 发动后尽量走完 ST.1–ST.8。Cancel token / 失败效果 / 投入图标 ≠ 取消检定；自动成功跳过 ST.3–4 仍是检定。见 §3.0。 | 2026-10-19 |
 | OQ-04-05 | 多能力同时替换揭示：**一次 ST.3** + 意图规划（ORDER → 预期槽 → 同时离袋 → CHAOS_PICK）。见 [05 §4.2](05-chaos-bag.md)。 | 2026-10-19 |
 | OQ-04-07 | **隐式符号能力**融合 ST.3/ST.4：揭示产出 token → 发起符号能力（modifier+效果）；回溯/空白/Ignore 均以该能力为锚。见 §3.3–3.4。 | 2026-10-19 |
@@ -474,3 +480,4 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 | 2026-10-19 | v0.8 | §3.3–3.4：隐式符号能力融合 ST.3/ST.4（OQ-04-07）；回溯锚点 |
 | 2026-10-19 | v0.9 | 符号能力挂参考卡；ST.4 经卡上 `symbol_abilities`；空白可卸 |
 | 2026-10-19 | v0.10 | §3.0 / OQ-04-04：发动后无取消整次检定；删 API `cancel_test` 设想 |
+| 2026-12-01 | v0.11 | §3.3–3.4：ST.4 为框架步；符号能力 nest；Reveal another = 再入 ST.3（禁 while） |

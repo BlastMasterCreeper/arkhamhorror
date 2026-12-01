@@ -5,7 +5,9 @@
 //!
 //! ST.5 folds untyped [`STAT_SKILL_VALUE`] onto `base_skill` (typed investigator
 //! skill must already be folded into `base_skill` by the caller — prefs).
-//! Default schedule is linear ST1…ST8; early-ST3 (60406) is a later Divert.
+//! Default schedule is linear ST1…ST8.
+//! Prefs 60406：只提前**首次** ST.3；ST.4 仍在 Commit 后作框架步，其内符号能力 nest
+//! （Reveal another = 再入 ST.3，禁止把 ST.3↔ST.4 写成同帧 while）。
 
 use crate::initiation::{query_skill_test_value, STAT_SKILL_VALUE};
 use crate::world::{SkillTest, Snapshot};
@@ -146,7 +148,8 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
                 st.difficulty.saturating_sub(st.modified_skill)
             };
         }
-        // ST.2 commit / ST.3 reveal / ST.4 symbol / ST.7 apply: empty stubs.
+        // ST.2 commit / ST.3 reveal / ST.7 apply: empty stubs.
+        // ST.4: framework step stub — symbol abilities nest when chaos bag lands (P4).
         StStep::St1Begin
         | StStep::St2Commit
         | StStep::St3Reveal
