@@ -14,6 +14,7 @@ pub mod chaos;
 pub mod cost;
 pub mod damage;
 pub mod draw;
+pub mod encounter;
 pub mod location;
 pub mod eff;
 pub mod engage;
@@ -111,11 +112,16 @@ pub use intent::{
     CommitError, CommitReport, Intent, PlaceTimingView,
 };
 pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
+pub use encounter::{
+    draw_encounter, resolve_drawn_encounter_card, spawn_from_encounter_draw, EncounterCardFlags,
+    EncounterCardReport, EncounterDrawReport, EncounterDrawSpec, EncounterError,
+    TIMING_AFTER_ENCOUNTER_CARD as ENC_AFTER_CARD, TIMING_ENCOUNTER_CARD_DRAWN,
+};
 pub use mount::{
     after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
-    fire_enemy_3_2, mount_keyword_hunter, mount_rules_builtins, FireContext, FireReport, Mount,
-    MountBody, MountError, MountSource, MountTable, MOUNT_AUTO_ENGAGE, TIMING_COLOCATION,
-    TIMING_ENEMY_3_2,
+    fire_enemy_3_2, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_surge,
+    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
+    MountTable, MOUNT_AUTO_ENGAGE, TIMING_AFTER_ENCOUNTER_CARD, TIMING_COLOCATION, TIMING_ENEMY_3_2,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,

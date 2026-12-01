@@ -20,6 +20,8 @@ use crate::world::{CardType, Snapshot};
 /// Timing keys shared by rules builtins and keyword mounts.
 pub const TIMING_COLOCATION: &str = "colocation_established";
 pub const TIMING_ENEMY_3_2: &str = "ENEMY_3_2";
+/// After one encounter card's priority settle (Surge delayed redraw).
+pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
 
 pub const MOUNT_AUTO_ENGAGE: &str = "rules.auto_engage";
 
@@ -40,6 +42,17 @@ pub enum MountBody {
     AutoEngage,
     /// Keyword Hunter — one step toward nearest investigator, then colocation fires.
     HunterStep,
+    /// Keyword Patrol — one step toward designated location (① target in mount).
+    PatrolStep {
+        target_location_id: String,
+    },
+    /// Keyword Surge — after card resolved, nest one more encounter draw.
+    SurgeRedraw {
+        deck_region: String,
+        discard_region: String,
+        limbo_region: String,
+        drawer_id: String,
+    },
     /// No-op body — used to assert FrameworkPriority drain order.
     Trace,
 }
@@ -131,6 +144,8 @@ pub struct FireReport {
     pub skipped: Vec<String>,
     pub engage_reports: Vec<EngageReport>,
     pub hunter_moved: Vec<String>,
+    pub patrol_moved: Vec<String>,
+    pub surge_drawn: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -173,13 +188,24 @@ pub fn fire(
     for mount in queue.drain_sorted() {
         report.considered.push(mount.id.clone());
         match fire_one(snap, rt, mount, ctx, defs, blanks)? {
-            FireOne::Fired { engage, hunter } => {
+            FireOne::Fired {
+                engage,
+                hunter,
+                patrol,
+                surge,
+            } => {
                 report.fired.push(mount.id.clone());
                 if let Some(e) = engage {
                     report.engage_reports.push(e);
                 }
                 if let Some(id) = hunter {
                     report.hunter_moved.push(id);
+                }
+                if let Some(id) = patrol {
+                    report.patrol_moved.push(id);
+                }
+                if let Some(ids) = surge {
+                    report.surge_drawn.extend(ids);
                 }
             }
             FireOne::Skipped => report.skipped.push(mount.id.clone()),
@@ -192,6 +218,8 @@ enum FireOne {
     Fired {
         engage: Option<EngageReport>,
         hunter: Option<String>,
+        patrol: Option<String>,
+        surge: Option<Vec<String>>,
     },
     Skipped,
 }
@@ -204,7 +232,7 @@ fn fire_one(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
-    match mount.body {
+    match &mount.body {
         MountBody::AutoEngage => fire_auto_engage(snap, rt, ctx, defs, blanks),
         MountBody::HunterStep => {
             let subject = mount
@@ -217,9 +245,43 @@ fn fire_one(
                 .unwrap_or_default();
             fire_hunter(snap, rt, subject, defs, blanks)
         }
+        MountBody::PatrolStep {
+            target_location_id,
+        } => {
+            let subject = mount
+                .subject_id
+                .clone()
+                .or_else(|| match &mount.source {
+                    MountSource::Keyword { card_id, .. } => Some(card_id.clone()),
+                    MountSource::RulesBuiltin => None,
+                })
+                .unwrap_or_default();
+            fire_patrol(snap, rt, subject, target_location_id.clone(), defs, blanks)
+        }
+        MountBody::SurgeRedraw {
+            deck_region,
+            discard_region,
+            limbo_region,
+            drawer_id,
+        } => {
+            let subject = mount.subject_id.clone().unwrap_or_default();
+            fire_surge(
+                snap,
+                rt,
+                &subject,
+                drawer_id,
+                deck_region,
+                discard_region,
+                limbo_region,
+                defs,
+                blanks,
+            )
+        }
         MountBody::Trace => Ok(FireOne::Fired {
             engage: None,
             hunter: None,
+            patrol: None,
+            surge: None,
         }),
     }
 }
@@ -327,6 +389,8 @@ fn fire_auto_engage(
         Ok(FireOne::Fired {
             engage: last_engage,
             hunter: None,
+            patrol: None,
+            surge: None,
         })
     } else {
         Ok(FireOne::Skipped)
@@ -414,11 +478,208 @@ fn fire_hunter(
         Ok(true) => Ok(FireOne::Fired {
             engage: None,
             hunter: Some(enemy_id),
+            patrol: None,
+            surge: None,
         }),
         Ok(false) => Ok(FireOne::Skipped),
         Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
     }
+}
+
+fn fire_patrol(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    enemy_id: String,
+    target_location_id: String,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireOne, MountError> {
+    if enemy_id.is_empty() || target_location_id.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    let Some(enemy) = snap.data.board.cards.get(&enemy_id).cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    if enemy.card_type != CardType::Enemy || enemy.exhausted {
+        return Ok(FireOne::Skipped);
+    }
+    if !has_effective_keyword(&snap.data, defs, blanks, &enemy_id, "patrol") {
+        return Ok(FireOne::Skipped);
+    }
+    let engaged = snap.data.facts.relations.values().any(|r| {
+        matches!(
+            &r.body,
+            crate::world::RelationBody::Engagement { enemy_id: e, .. } if e == &enemy_id
+        )
+    });
+    if engaged {
+        return Ok(FireOne::Skipped);
+    }
+    let Some(from_loc) = snap.location_of(&enemy_id).cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    if from_loc == target_location_id {
+        return Ok(FireOne::Skipped);
+    }
+    let step =
+        first_step_toward(snap, &from_loc, &target_location_id).unwrap_or(target_location_id.clone());
+    if step == from_loc {
+        return Ok(FireOne::Skipped);
+    }
+    let Some(from_region) = snap.region_id_for_place(&from_loc, "on").cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    let Some(to_region) = snap.region_id_for_place(&step, "on").cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    let moved = rt.nest(
+        snap,
+        Trigger::new("seq.keyword.patrol"),
+        RunOpts::default(),
+        |snap, _rt| {
+            match action::effect_move(
+                snap.clone(),
+                &MoveSpec {
+                    subject_id: enemy_id.clone(),
+                    from_region: from_region.clone(),
+                    to_region: to_region.clone(),
+                    destination_location_id: step.clone(),
+                    kind: MoveKind::Move,
+                },
+            ) {
+                Ok((next, rep)) => {
+                    *snap = next;
+                    Ok(rep.moved)
+                }
+                Err(e) => Err(SeqError::Halt(format!("patrol_move:{e:?}"))),
+            }
+        },
+    );
+    match moved {
+        Ok(true) => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+            patrol: Some(enemy_id),
+            surge: None,
+        }),
+        Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
+    }
+}
+
+fn fire_surge(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    card_id: &str,
+    drawer_id: &str,
+    deck_region: &str,
+    discard_region: &str,
+    limbo_region: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireOne, MountError> {
+    if card_id.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    if !has_effective_keyword(&snap.data, defs, blanks, card_id, "surge") {
+        return Ok(FireOne::Skipped);
+    }
+    let drawer = drawer_id.to_string();
+    let deck = deck_region.to_string();
+    let discard = discard_region.to_string();
+    let limbo = limbo_region.to_string();
+    let nested = rt.nest(
+        snap,
+        Trigger::new("seq.keyword.surge"),
+        RunOpts::default(),
+        |snap, rt| {
+            // Nested new draw instruction (amount=1); no recursive surge mounts this cut.
+            match crate::encounter::draw_encounter(
+                snap.clone(),
+                rt,
+                &crate::encounter::EncounterDrawSpec {
+                    drawer_id: drawer.clone(),
+                    deck_region: deck.clone(),
+                    discard_region: discard.clone(),
+                    limbo_region: limbo.clone(),
+                    amount: 1,
+                },
+                &|_| crate::encounter::EncounterCardFlags::default(),
+                defs,
+                blanks,
+                None,
+            ) {
+                Ok((next, rep)) => {
+                    *snap = next;
+                    Ok(rep.drawn)
+                }
+                Err(e) => Err(SeqError::Halt(format!("surge:{e:?}"))),
+            }
+        },
+    );
+    match nested {
+        Ok(drawn) if !drawn.is_empty() => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+            patrol: None,
+            surge: Some(drawn),
+        }),
+        Ok(_) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
+    }
+}
+
+/// Mount Patrol keyword (target location from Spawn-like ① instruction).
+pub fn mount_keyword_patrol(
+    table: &mut MountTable,
+    enemy_id: impl Into<String>,
+    target_location_id: impl Into<String>,
+) {
+    let enemy_id = enemy_id.into();
+    let id = format!("keyword.patrol.{enemy_id}");
+    table.insert(Mount {
+        id,
+        timing: TIMING_ENEMY_3_2.into(),
+        priority: mount_band::KEYWORD,
+        source: MountSource::Keyword {
+            card_id: enemy_id.clone(),
+            keyword: "patrol".into(),
+        },
+        body: MountBody::PatrolStep {
+            target_location_id: target_location_id.into(),
+        },
+        subject_id: Some(enemy_id),
+    });
+}
+
+/// Mount Surge on after-encounter-card timing (delayed redraw).
+pub fn mount_keyword_surge(
+    table: &mut MountTable,
+    card_id: impl Into<String>,
+    drawer_id: impl Into<String>,
+    deck_region: impl Into<String>,
+    discard_region: impl Into<String>,
+    limbo_region: impl Into<String>,
+) {
+    let card_id = card_id.into();
+    let id = format!("keyword.surge.{card_id}");
+    table.insert(Mount {
+        id,
+        timing: TIMING_AFTER_ENCOUNTER_CARD.into(),
+        priority: mount_band::KEYWORD,
+        source: MountSource::Keyword {
+            card_id: card_id.clone(),
+            keyword: "surge".into(),
+        },
+        body: MountBody::SurgeRedraw {
+            deck_region: deck_region.into(),
+            discard_region: discard_region.into(),
+            limbo_region: limbo_region.into(),
+            drawer_id: drawer_id.into(),
+        },
+        subject_id: Some(card_id),
+    });
 }
 
 fn nearest_investigator(snap: &Snapshot, from_loc: &str) -> Option<String> {
@@ -787,6 +1048,144 @@ mod tests {
         assert!(!out.is_engaged_with("E1", "inv1"));
         assert!(fire_rep.skipped.iter().any(|id| id == MOUNT_AUTO_ENGAGE)
             || !fire_rep.engage_reports.iter().any(|r| r.engaged));
+    }
+
+    #[test]
+    fn patrol_mount_steps_toward_target_on_enemy_3_2() {
+        let (mut snap, mut defs) = colocation_snap();
+        // E1 on L2; patrol toward L1.
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["patrol".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut table = MountTable::new();
+        mount_rules_builtins(&mut table);
+        mount_keyword_patrol(&mut table, "E1", "L1");
+        let mut rt = SeqRuntime::new();
+        let report = fire_enemy_3_2(&mut snap, &mut rt, &table, &defs, None).unwrap();
+        assert!(report.patrol_moved.iter().any(|id| id == "E1"));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn surge_mount_redraws_after_encounter_card() {
+        use crate::encounter::{draw_encounter, EncounterCardFlags, EncounterDrawSpec};
+        let mut cards = BTreeMap::new();
+        cards.insert("L1".into(), loc("L1", &[]));
+        cards.insert("inv1".into(), inv("inv1"));
+        for id in ["T1", "T2"] {
+            cards.insert(
+                id.into(),
+                Card {
+                    id: id.into(),
+                    definition_id: id.into(),
+                    card_type: CardType::Treachery,
+                    owner_id: "encounter".into(),
+                    controller_id: "encounter".into(),
+                    face: Face::A,
+                    exhausted: false,
+                    connections: Vec::new(),
+                },
+            );
+        }
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "enc_deck".into(),
+            Region {
+                id: "enc_deck".into(),
+                place: "encounter_deck".into(),
+                card_ids: vec!["T1".into(), "T2".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "enc_discard".into(),
+            Region {
+                id: "enc_discard".into(),
+                place: "encounter_discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "on1".into(),
+            Region {
+                id: "on1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "T1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["surge".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut table = MountTable::new();
+        mount_keyword_surge(
+            &mut table,
+            "T1",
+            "inv1",
+            "enc_deck",
+            "enc_discard",
+            "limbo",
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            Some(&table),
+        )
+        .unwrap();
+        assert!(rep.cards[0]
+            .after_mounts
+            .iter()
+            .any(|id| id == "keyword.surge.T1"));
+        // Surge nested a second draw → T2 also discarded.
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("enc_discard")
+            .unwrap()
+            .card_ids
+            .contains(&"T2".into()));
     }
 
     #[test]
