@@ -153,6 +153,7 @@ mod tests {
             hand_region: "hand_inv1".into(),
             owner_play_area: "play_P1".into(),
             limbo_region: "limbo_P1".into(),
+            discard_region: "discard_P1".into(),
         }
     }
 
@@ -211,6 +212,15 @@ mod tests {
                 place: "limbo".into(),
                 host_player_id: "P1".into(),
                 limbo_kind: crate::world::LimboKind::Resolving,
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "discard_P1".into(),
+            Region {
+                id: "discard_P1".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
                 ..Region::default()
             },
         );
@@ -298,7 +308,10 @@ mod tests {
         let (out, report) =
             run_initiation(snap, &path, &eval_ctx(2, true), &resolve_event()).unwrap();
         assert_eq!(report.paid_resources, 2);
-        assert!(out.data.board.regions["limbo_P1"]
+        assert!(out.data.board.regions["discard_P1"]
+            .card_ids
+            .contains(&"event".into()));
+        assert!(!out.data.board.regions["limbo_P1"]
             .card_ids
             .contains(&"event".into()));
     }
