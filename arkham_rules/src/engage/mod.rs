@@ -4,7 +4,7 @@
 //! [`Intent::MoveCard`]. Auto mode reads **禁自动交战** Divert
 //! ([`blocks_auto_engage`] — 冷漠与 Suppress 同门闩) and skips exhausted.
 //! Base-rules hole fill: [`auto_rules`]. Keyword expand: [`expand`].
-//! No Prey PI / full Massive virtual-engage yet (Divert skips hole only).
+//! Massive: Divert skips hole + derived virtual engage; never threat Relation.
 
 mod auto_rules;
 mod expand;
@@ -13,7 +13,10 @@ pub use auto_rules::{
     after_created, after_created_at, fill_holes_at, holes_at_location, is_hole, scopes_from_intents,
     AutoEngageError, AutoEngageReport,
 };
-pub use expand::{expand_enemy_keywords, is_massive, register_massive};
+pub use expand::{
+    expand_enemy_keywords, is_massive, is_massive_virtually_engaged,
+    massive_virtually_engaged_investigators, register_massive,
+};
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::intent::{commit, engagement_relation, Intent};
@@ -69,6 +72,8 @@ pub enum EngageSkip {
     Exhausted,
     /// 禁自动交战限制（冷漠 Register / SuppressAutoEngage Divert 同门闩）。
     BlocksAutoEngage,
+    /// 庞大：虚拟交战派生，不物化 Engagement / 不进威胁区。
+    Massive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,6 +207,18 @@ pub fn engage(
             EngageReport {
                 skipped: true,
                 skip_reason: Some(EngageSkip::AlreadyEngaged),
+                ..EngageReport::default()
+            },
+        ));
+    }
+
+    // Massive: engagement is derived virtual — never write Relation / threat.
+    if is_massive(&snap, &spec.enemy_id) {
+        return Ok((
+            snap,
+            EngageReport {
+                skipped: true,
+                skip_reason: Some(EngageSkip::Massive),
                 ..EngageReport::default()
             },
         ));

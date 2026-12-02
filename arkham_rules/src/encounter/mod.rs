@@ -6,7 +6,7 @@
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
-    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, EngageMode,
+    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, is_massive, EngageMode,
     EngagePlacement, EngageSpec,
 };
 use crate::intent::{commit, guard_policy, Intent};
@@ -249,7 +249,8 @@ pub fn spawn_from_encounter_draw(
             next = expand_enemy_keywords(next, defs, blanks, &cid)
                 .map_err(|e| SeqError::Halt(format!("expand_kw:{e:?}")))?;
 
-            let blocked = blocks_auto_engage(&next, &cid);
+            // Massive: stay on location (virtual engage); never spawn_engaged / threat.
+            let blocked = blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
             if !blocked && !instruction {
                 // Default: spawn_engaged(drawer) — L0, no auto-engage path.
                 let threat = next
@@ -666,6 +667,58 @@ mod tests {
         assert!(rep.cards[0].spawned);
         assert!(out.is_engaged_with("E1", "inv1"));
         assert!(out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn massive_spawns_on_location_no_threat_virtual() {
+        let snap = base_snap(&["E1"]);
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["massive".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(crate::engage::is_massive(&out, "E1"));
+        assert!(!out.is_engaged_with("E1", "inv1"));
+        assert!(crate::engage::is_massive_virtually_engaged(
+            &out, "E1", "inv1"
+        ));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!out
             .data
             .board
             .regions

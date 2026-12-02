@@ -70,7 +70,8 @@ pub use draw::{
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
     engage_by_places, expand_enemy_keywords, fill_holes_at, holes_at_location, is_hole, is_massive,
-    read_suppress_auto_engage, register_block_auto_engage, register_massive, scopes_from_intents,
+    is_massive_virtually_engaged, massive_virtually_engaged_investigators, read_suppress_auto_engage,
+    register_block_auto_engage, register_massive, scopes_from_intents,
     AutoEngageError, AutoEngageReport, EngageError, EngageMode, EngagePlacement, EngageReport,
     EngageSkip, EngageSpec,
 };

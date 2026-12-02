@@ -30,8 +30,8 @@ pub enum AutoEngageError {
 /// Whether enemy `id` is an auto-engage hole at its current location.
 pub fn is_hole(
     snap: &Snapshot,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
+    _defs: &DefinitionTable,
+    _blanks: Option<&BlankTable>,
     enemy_id: &str,
 ) -> bool {
     let Some(enemy) = snap.data.board.cards.get(enemy_id) else {
