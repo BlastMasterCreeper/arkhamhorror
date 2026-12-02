@@ -69,9 +69,10 @@ pub use draw::{
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
-    engage_by_places, fill_holes_at, holes_at_location, is_hole, read_suppress_auto_engage,
-    register_block_auto_engage, scopes_from_intents, AutoEngageError, AutoEngageReport, EngageError,
-    EngageMode, EngagePlacement, EngageReport, EngageSkip, EngageSpec,
+    engage_by_places, expand_enemy_keywords, fill_holes_at, holes_at_location, is_hole, is_massive,
+    read_suppress_auto_engage, register_block_auto_engage, register_massive, scopes_from_intents,
+    AutoEngageError, AutoEngageReport, EngageError, EngageMode, EngagePlacement, EngageReport,
+    EngageSkip, EngageSpec,
 };
 pub use framework::{
     advance as framework_advance, begin_round as framework_begin_round,

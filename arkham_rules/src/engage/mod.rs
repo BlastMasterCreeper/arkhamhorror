@@ -3,14 +3,17 @@
 //! Thin cut: Engagement proposition ([`Intent::FactInsert`]) ± threat-area
 //! [`Intent::MoveCard`]. Auto mode reads **禁自动交战** Divert
 //! ([`blocks_auto_engage`] — 冷漠与 Suppress 同门闩) and skips exhausted.
-//! Base-rules hole fill: [`auto_rules`]. No Prey PI / Massive virtual engage.
+//! Base-rules hole fill: [`auto_rules`]. Keyword expand: [`expand`].
+//! No Prey PI / full Massive virtual-engage yet (Divert skips hole only).
 
 mod auto_rules;
+mod expand;
 
 pub use auto_rules::{
     after_created, after_created_at, fill_holes_at, holes_at_location, is_hole, scopes_from_intents,
     AutoEngageError, AutoEngageReport,
 };
+pub use expand::{expand_enemy_keywords, is_massive, register_massive};
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::intent::{commit, engagement_relation, Intent};

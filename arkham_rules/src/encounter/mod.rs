@@ -4,9 +4,10 @@
 //! peril(100) → when_draw(95) → revelation(90) → g4(80) → after(75).
 //! Surge keyword mounts fire on [`TIMING_AFTER_ENCOUNTER_CARD`] (delayed redraw).
 
-use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
-    after_created_at, engage, register_block_auto_engage, EngageMode, EngagePlacement, EngageSpec,
+    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, EngageMode,
+    EngagePlacement, EngageSpec,
 };
 use crate::intent::{commit, guard_policy, Intent};
 use crate::mount::{self, FireContext, FireReport, MountError, MountTable};
@@ -223,12 +224,10 @@ pub fn spawn_from_encounter_draw(
     let Some(to_on) = snap.region_id_for_place(&loc, "on").cloned() else {
         return Ok((snap, false, true));
     };
-    let aloof = has_effective_keyword(&snap.data, defs, blanks, card_id, "aloof");
     let instruction = flags.spawn_location_id.is_some();
     let cid = card_id.to_string();
     let limbo = limbo_region.to_string();
     let drawer = drawer_id.to_string();
-    let loc2 = loc.clone();
     let to_on2 = to_on;
 
     match rt.nest(
@@ -246,11 +245,12 @@ pub fn spawn_from_encounter_draw(
             )
             .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
 
-            if aloof {
-                // 冷漠 = Register 禁自动交战限制（与 Suppress 同门闩）.
-                next = register_block_auto_engage(next, &cid, format!("aloof:{cid}"), &cid)
-                    .map_err(|e| SeqError::Halt(format!("aloof_block:{e:?}")))?;
-            } else if !instruction {
+            // Deriver: unpack keywords → Register elements (aloof/massive…).
+            next = expand_enemy_keywords(next, defs, blanks, &cid)
+                .map_err(|e| SeqError::Halt(format!("expand_kw:{e:?}")))?;
+
+            let blocked = blocks_auto_engage(&next, &cid);
+            if !blocked && !instruction {
                 // Default: spawn_engaged(drawer) — L0, no auto-engage path.
                 let threat = next
                     .region_id_for_place(&drawer, "threat_area")
@@ -273,15 +273,14 @@ pub fn spawn_from_encounter_draw(
                 .map_err(|e| SeqError::Halt(format!("spawn_eng:{e:?}")))?;
                 next = eng;
             }
-            // Instruction spawn (or aloof at loc): leave on location; rules hole-fill below.
-            let _ = &loc2;
+            // Instruction spawn / blocked (aloof): leave on location; hole-fill below.
             *snap = next;
             Ok(true)
         },
     ) {
         Ok(true) => {
-            // Rules layer: instruction spawn / any remaining holes at loc.
-            if instruction || aloof {
+            // Rules layer when still on location (instruction or aloof-block).
+            if instruction || blocks_auto_engage(&snap, card_id) {
                 let _ = after_created_at(&mut snap, rt, defs, blanks, &[loc]);
             }
             Ok((snap, true, false))
@@ -706,6 +705,7 @@ mod tests {
         .unwrap();
         assert!(rep.cards[0].spawned);
         assert!(!out.is_engaged_with("E1", "inv1"));
+        assert!(crate::engage::blocks_auto_engage(&out, "E1"));
         assert!(out
             .data
             .board

@@ -378,6 +378,11 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
+    /// Expanded from keyword Massive — virtual engage / never threat; not a keyword gate.
+    Massive {
+        #[serde(default)]
+        subject_id: String,
+    },
     AssignConstraint {
         assign: AssignConstraintBody,
     },

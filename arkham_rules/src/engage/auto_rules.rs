@@ -4,13 +4,14 @@
 //! from the rules writeback boundary; it finds holes and opens `seq.engage`
 //! mode=Auto. No fake `colocation` timing.
 
-use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::intent::Intent;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Snapshot};
 
 use super::{
-    blocks_auto_engage, engage_by_places, EngageError, EngageMode, EngagePlacement, EngageReport,
+    blocks_auto_engage, engage_by_places, is_massive, EngageError, EngageMode, EngagePlacement,
+    EngageReport,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,7 +40,7 @@ pub fn is_hole(
     if enemy.card_type != CardType::Enemy || enemy.exhausted {
         return false;
     }
-    if has_effective_keyword(&snap.data, defs, blanks, enemy_id, "massive") {
+    if is_massive(snap, enemy_id) {
         return false;
     }
     if blocks_auto_engage(snap, enemy_id) {

@@ -7,9 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::action::{self, ActionError, MoveKind, MoveSpec};
-use crate::characteristic::{
-    has_effective_keyword, BlankTable, DefinitionTable,
-};
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
     after_created_at, AutoEngageError, EngageError, EngageReport,
 };
@@ -279,8 +277,8 @@ fn fire_hunter(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     enemy_id: String,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
+    _defs: &DefinitionTable,
+    _blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
     if enemy_id.is_empty() {
         return Ok(FireOne::Skipped);
@@ -291,9 +289,7 @@ fn fire_hunter(
     if enemy.card_type != CardType::Enemy || enemy.exhausted {
         return Ok(FireOne::Skipped);
     }
-    if !has_effective_keyword(&snap.data, defs, blanks, &enemy_id, "hunter") {
-        return Ok(FireOne::Skipped);
-    }
+    // Mount presence = hunter element already expanded; do not re-read keyword.
     // Engaged → hunter skips (GD HunterKeywordFlow).
     let engaged = snap.data.facts.relations.values().any(|r| {
         matches!(
@@ -370,8 +366,8 @@ fn fire_patrol(
     rt: &mut SeqRuntime,
     enemy_id: String,
     target_location_id: String,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
+    _defs: &DefinitionTable,
+    _blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
     if enemy_id.is_empty() || target_location_id.is_empty() {
         return Ok(FireOne::Skipped);
@@ -382,9 +378,7 @@ fn fire_patrol(
     if enemy.card_type != CardType::Enemy || enemy.exhausted {
         return Ok(FireOne::Skipped);
     }
-    if !has_effective_keyword(&snap.data, defs, blanks, &enemy_id, "patrol") {
-        return Ok(FireOne::Skipped);
-    }
+    // Mount presence = patrol element; do not re-read keyword.
     let engaged = snap.data.facts.relations.values().any(|r| {
         matches!(
             &r.body,
@@ -460,9 +454,7 @@ fn fire_surge(
     if card_id.is_empty() {
         return Ok(FireOne::Skipped);
     }
-    if !has_effective_keyword(&snap.data, defs, blanks, card_id, "surge") {
-        return Ok(FireOne::Skipped);
-    }
+    // Mount presence = surge element; do not re-read keyword.
     let drawer = drawer_id.to_string();
     let deck = deck_region.to_string();
     let discard = discard_region.to_string();
