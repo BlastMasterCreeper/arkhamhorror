@@ -1,15 +1,21 @@
 //! Engage kernel (AHLP-26 P2 · `seq.engage` shape).
 //!
 //! Thin cut: Engagement proposition ([`Intent::FactInsert`]) ± threat-area
-//! [`Intent::MoveCard`]. Auto mode reads Divert `SuppressAutoEngage` and skips
-//! aloof / exhausted. No Prey/Lead PI, Massive virtual engage, or sequence nest.
+//! [`Intent::MoveCard`]. Auto mode reads **禁自动交战** Divert
+//! ([`blocks_auto_engage`] — 冷漠与 Suppress 同门闩) and skips exhausted.
+//! Base-rules hole fill: [`auto_rules`]. No Prey PI / Massive virtual engage.
 
-use crate::characteristic::{
-    has_effective_keyword, BlankTable, DefinitionTable,
+mod auto_rules;
+
+pub use auto_rules::{
+    after_created, after_created_at, fill_holes_at, holes_at_location, is_hole, scopes_from_intents,
+    AutoEngageError, AutoEngageReport,
 };
+
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::intent::{commit, engagement_relation, Intent};
 use crate::world::{
-    DirectivePayload, PolicyBody, RelationBody, Snapshot,
+    DirectivePayload, InfoShell, Policy, PolicyBody, RelationBody, Snapshot, Subject,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,9 +63,9 @@ pub enum EngageSkip {
     MissingEnemy,
     MissingInvestigator,
     AlreadyEngaged,
-    Aloof,
     Exhausted,
-    SuppressAutoEngage,
+    /// 禁自动交战限制（冷漠 Register / SuppressAutoEngage Divert 同门闩）。
+    BlocksAutoEngage,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,14 +74,78 @@ pub enum EngageError {
     Commit(crate::intent::CommitError),
 }
 
-/// Whether DivertFlow `SuppressAutoEngage` applies to this enemy (auto entry).
-pub fn read_suppress_auto_engage(snap: &Snapshot, enemy_id: &str) -> bool {
+/// Whether 禁自动交战 Divert applies (冷漠与卡面 Suppress 同读口).
+pub fn blocks_auto_engage(snap: &Snapshot, enemy_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
             divert: DirectivePayload::SuppressAutoEngage { subject_id },
         } => subject_id == enemy_id,
         _ => false,
     })
+}
+
+/// Alias — same door as [`blocks_auto_engage`].
+pub fn read_suppress_auto_engage(snap: &Snapshot, enemy_id: &str) -> bool {
+    blocks_auto_engage(snap, enemy_id)
+}
+
+/// Register 禁自动交战限制（冷漠进场 / 卡面 Suppress 共用 Divert 载荷）.
+pub fn register_block_auto_engage(
+    snap: Snapshot,
+    enemy_id: impl Into<String>,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+) -> Result<Snapshot, EngageError> {
+    let enemy_id = enemy_id.into();
+    if blocks_auto_engage(&snap, &enemy_id) {
+        return Ok(snap);
+    }
+    let policy = Policy {
+        shell: InfoShell {
+            id: policy_id.into(),
+            source_card_id: source_card_id.into(),
+            subject: Subject::Bound {
+                card_id: enemy_id.clone(),
+            },
+            lifetime: "while_in_play".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::DivertFlow {
+            divert: DirectivePayload::SuppressAutoEngage {
+                subject_id: enemy_id,
+            },
+        },
+    };
+    let (next, _) = commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(EngageError::Commit)?;
+    Ok(next)
+}
+
+/// Clear 禁自动交战限制 on `enemy_id` (all matching Divert policies).
+pub fn clear_block_auto_engage(
+    snap: Snapshot,
+    enemy_id: &str,
+) -> Result<(Snapshot, Vec<String>), EngageError> {
+    let ids: Vec<String> = snap
+        .data
+        .constraints
+        .policies
+        .iter()
+        .filter_map(|(id, p)| match &p.body {
+            PolicyBody::DivertFlow {
+                divert: DirectivePayload::SuppressAutoEngage { subject_id },
+            } if subject_id == enemy_id => Some(id.clone()),
+            _ => None,
+        })
+        .collect();
+    if ids.is_empty() {
+        return Ok((snap, ids));
+    }
+    let intents: Vec<Intent> = ids
+        .iter()
+        .map(|id| Intent::CompanionRemove { id: id.clone() })
+        .collect();
+    let (next, _) = commit(snap, &intents).map_err(EngageError::Commit)?;
+    Ok((next, ids))
 }
 
 fn prior_engagement_ids(snap: &Snapshot, enemy_id: &str) -> Vec<String> {
@@ -91,15 +161,6 @@ fn prior_engagement_ids(snap: &Snapshot, enemy_id: &str) -> Vec<String> {
             _ => None,
         })
         .collect()
-}
-
-fn is_aloof(
-    snap: &Snapshot,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
-    enemy_id: &str,
-) -> bool {
-    has_effective_keyword(&snap.data, defs, blanks, enemy_id, "aloof")
 }
 
 /// Engage one enemy with one investigator (`seq.engage` kernel, no nest).
@@ -154,22 +215,12 @@ pub fn engage(
                 },
             ));
         }
-        if is_aloof(&snap, defs, blanks, &spec.enemy_id) {
+        if blocks_auto_engage(&snap, &spec.enemy_id) {
             return Ok((
                 snap,
                 EngageReport {
                     skipped: true,
-                    skip_reason: Some(EngageSkip::Aloof),
-                    ..EngageReport::default()
-                },
-            ));
-        }
-        if read_suppress_auto_engage(&snap, &spec.enemy_id) {
-            return Ok((
-                snap,
-                EngageReport {
-                    skipped: true,
-                    skip_reason: Some(EngageSkip::SuppressAutoEngage),
+                    skip_reason: Some(EngageSkip::BlocksAutoEngage),
                     ..EngageReport::default()
                 },
             ));
@@ -186,6 +237,7 @@ pub fn engage(
             ));
         }
     }
+    let _ = (defs, blanks);
 
     let move_into_threat = spec.placement == EngagePlacement::EnterThreat;
     if move_into_threat {
@@ -271,13 +323,12 @@ pub fn engage_by_places(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::characteristic::PrintedProfile;
     use crate::intent::{commit, Intent};
     use crate::world::{
         Board, Card, CardType, DirectivePayload, Face, InfoShell, Policy, PolicyBody, Region,
         Seat, Subject,
     };
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::collections::BTreeMap;
 
     fn enemy_card(id: &str, exhausted: bool) -> Card {
         Card {
@@ -333,19 +384,6 @@ mod tests {
         snap.data.board = Board { cards, regions };
         snap.data.seats.insert("inv1".into(), Seat::fresh(3));
         snap
-    }
-
-    fn defs_aloof() -> DefinitionTable {
-        let mut defs = DefinitionTable::default();
-        defs.insert(
-            "E1",
-            PrintedProfile {
-                keywords: BTreeSet::from(["aloof".into()]),
-                card_type: Some(CardType::Enemy),
-                ..PrintedProfile::default()
-            },
-        );
-        defs
     }
 
     fn suppress_policy(enemy_id: &str) -> Policy {
@@ -430,14 +468,15 @@ mod tests {
     }
 
     #[test]
-    fn auto_skips_aloof() {
+    fn auto_skips_aloof_as_block_register() {
         let snap = base_snap(false);
-        let defs = defs_aloof();
+        let snap = register_block_auto_engage(snap, "E1", "aloof_E1", "E1").unwrap();
+        let defs = DefinitionTable::default();
         let mut spec = effect_enter("r_aloof");
         spec.mode = EngageMode::Auto;
         let (out, report) = engage(snap, &spec, &defs, None).unwrap();
         assert!(report.skipped);
-        assert_eq!(report.skip_reason, Some(EngageSkip::Aloof));
+        assert_eq!(report.skip_reason, Some(EngageSkip::BlocksAutoEngage));
         assert!(!out.is_engaged_with("E1", "inv1"));
     }
 
@@ -467,11 +506,74 @@ mod tests {
         let mut auto = effect_enter("r_auto");
         auto.mode = EngageMode::Auto;
         let (snap, report) = engage(snap, &auto, &defs, None).unwrap();
-        assert_eq!(report.skip_reason, Some(EngageSkip::SuppressAutoEngage));
+        assert_eq!(report.skip_reason, Some(EngageSkip::BlocksAutoEngage));
 
         let (out, report) = engage(snap, &effect_enter("r_fx"), &defs, None).unwrap();
         assert!(report.engaged);
         assert!(out.is_engaged_with("E1", "inv1"));
+    }
+
+    #[test]
+    fn after_created_fills_hole_on_colocation() {
+        use crate::seq::SeqRuntime;
+        // Enemy and inv share L1 `on`.
+        let mut snap = base_snap(false);
+        snap.data.board.regions.get_mut("loc_on").unwrap().card_ids = vec!["E1".into(), "inv1".into()];
+        snap.data.board.cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let intents = [Intent::MoveCard {
+            card_id: "inv1".into(),
+            from_region: "elsewhere".into(),
+            to_region: "loc_on".into(),
+        }];
+        let rep = after_created(&mut snap, &mut rt, &intents, &defs, None).unwrap();
+        assert_eq!(rep.engaged.len(), 1);
+        assert!(snap.is_engaged_with("E1", "inv1"));
+    }
+
+    #[test]
+    fn clear_block_then_after_created_engages() {
+        use crate::seq::SeqRuntime;
+        let mut snap = base_snap(false);
+        snap.data.board.regions.get_mut("loc_on").unwrap().card_ids =
+            vec!["E1".into(), "inv1".into()];
+        snap.data.board.cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap = register_block_auto_engage(snap, "E1", "sup_E1", "card").unwrap();
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        // Blocked: no engage.
+        let rep = after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()]).unwrap();
+        assert!(rep.engaged.is_empty());
+        let (mut snap, cleared) = clear_block_auto_engage(snap, "E1").unwrap();
+        assert_eq!(cleared.len(), 1);
+        let rep = after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()]).unwrap();
+        assert_eq!(rep.engaged.len(), 1);
+        assert!(snap.is_engaged_with("E1", "inv1"));
     }
 
     #[test]

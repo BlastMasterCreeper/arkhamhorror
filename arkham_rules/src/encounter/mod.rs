@@ -5,7 +5,9 @@
 //! Surge keyword mounts fire on [`TIMING_AFTER_ENCOUNTER_CARD`] (delayed redraw).
 
 use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
-use crate::engage::{engage, EngageMode, EngagePlacement, EngageSpec};
+use crate::engage::{
+    after_created_at, engage, register_block_auto_engage, EngageMode, EngagePlacement, EngageSpec,
+};
 use crate::intent::{commit, guard_policy, Intent};
 use crate::mount::{self, FireContext, FireReport, MountError, MountTable};
 use crate::priority::{encounter as pri, PriorityQueue};
@@ -244,8 +246,12 @@ pub fn spawn_from_encounter_draw(
             )
             .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
 
-            if !aloof && !instruction {
-                // Default: spawn_engaged(drawer) — drawer fixed, no auto-engage path.
+            if aloof {
+                // 冷漠 = Register 禁自动交战限制（与 Suppress 同门闩）.
+                next = register_block_auto_engage(next, &cid, format!("aloof:{cid}"), &cid)
+                    .map_err(|e| SeqError::Halt(format!("aloof_block:{e:?}")))?;
+            } else if !instruction {
+                // Default: spawn_engaged(drawer) — L0, no auto-engage path.
                 let threat = next
                     .region_id_for_place(&drawer, "threat_area")
                     .cloned()
@@ -266,36 +272,20 @@ pub fn spawn_from_encounter_draw(
                 )
                 .map_err(|e| SeqError::Halt(format!("spawn_eng:{e:?}")))?;
                 next = eng;
-            } else if !aloof && instruction {
-                // Instruction spawn at loc → auto-engage if drawer colocated.
-                if next.location_of(&drawer).map(String::as_str) == Some(loc2.as_str()) {
-                    let threat = next
-                        .region_id_for_place(&drawer, "threat_area")
-                        .cloned()
-                        .ok_or_else(|| SeqError::Halt("missing threat".into()))?;
-                    let (eng, _) = engage(
-                        next,
-                        &EngageSpec {
-                            enemy_id: cid.clone(),
-                            investigator_id: drawer.clone(),
-                            mode: EngageMode::Auto,
-                            placement: EngagePlacement::EnterThreat,
-                            relation_id: format!("eng:{cid}"),
-                            from_region: to_on2.clone(),
-                            threat_region: threat,
-                        },
-                        defs,
-                        blanks,
-                    )
-                    .map_err(|e| SeqError::Halt(format!("auto_eng:{e:?}")))?;
-                    next = eng;
-                }
             }
+            // Instruction spawn (or aloof at loc): leave on location; rules hole-fill below.
+            let _ = &loc2;
             *snap = next;
             Ok(true)
         },
     ) {
-        Ok(true) => Ok((snap, true, false)),
+        Ok(true) => {
+            // Rules layer: instruction spawn / any remaining holes at loc.
+            if instruction || aloof {
+                let _ = after_created_at(&mut snap, rt, defs, blanks, &[loc]);
+            }
+            Ok((snap, true, false))
+        }
         Ok(false) | Err(SeqError::Cancelled) => Ok((snap, false, false)),
         Err(e) => Err(EncounterError::Seq(e)),
     }

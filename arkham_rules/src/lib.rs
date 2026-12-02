@@ -68,8 +68,10 @@ pub use draw::{
     empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
 };
 pub use engage::{
-    engage, engage_by_places, read_suppress_auto_engage, EngageError, EngageMode, EngagePlacement,
-    EngageReport, EngageSkip, EngageSpec,
+    after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
+    engage_by_places, fill_holes_at, holes_at_location, is_hole, read_suppress_auto_engage,
+    register_block_auto_engage, scopes_from_intents, AutoEngageError, AutoEngageReport, EngageError,
+    EngageMode, EngagePlacement, EngageReport, EngageSkip, EngageSpec,
 };
 pub use framework::{
     advance as framework_advance, begin_round as framework_begin_round,
@@ -121,7 +123,7 @@ pub use mount::{
     after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
     fire_enemy_3_2, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_surge,
     mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
-    MountTable, MOUNT_AUTO_ENGAGE, TIMING_AFTER_ENCOUNTER_CARD, TIMING_COLOCATION, TIMING_ENEMY_3_2,
+    MountTable, TIMING_AFTER_ENCOUNTER_CARD, TIMING_COLOCATION, TIMING_ENEMY_3_2,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,

@@ -1,8 +1,8 @@
 //! Unified trigger mounts (prefs 2026-12-01 · design/23 + keyword LISTENER).
 //!
-//! Rules-builtin triggers and keyword mounts share one path:
-//! **mount → timing emit → condition → nest**. No hardcoded base-rule bypass.
-//! Divert / aloof remain entry reads inside the nested kernel.
+//! Keyword mounts: **mount → timing emit → condition → nest**.
+//! Auto-engage is **base rules** ([`crate::engage::after_created`]), not a
+//! colocation mount — effects do not embed it.
 
 use std::collections::BTreeMap;
 
@@ -11,19 +11,17 @@ use crate::characteristic::{
     has_effective_keyword, BlankTable, DefinitionTable,
 };
 use crate::engage::{
-    engage_by_places, EngageError, EngageMode, EngagePlacement, EngageReport,
+    after_created_at, AutoEngageError, EngageError, EngageReport,
 };
 use crate::priority::{mount_band, PriorityQueue};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{CardType, Snapshot};
 
-/// Timing keys shared by rules builtins and keyword mounts.
+/// Timing keys shared by keyword mounts (auto-engage is not mount-timed).
 pub const TIMING_COLOCATION: &str = "colocation_established";
 pub const TIMING_ENEMY_3_2: &str = "ENEMY_3_2";
 /// After one encounter card's priority settle (Surge delayed redraw).
 pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
-
-pub const MOUNT_AUTO_ENGAGE: &str = "rules.auto_engage";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountSource {
@@ -38,9 +36,7 @@ pub enum MountSource {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountBody {
-    /// 23 #1 — nest `seq.engage` mode=auto at location.
-    AutoEngage,
-    /// Keyword Hunter — one step toward nearest investigator, then colocation fires.
+    /// Keyword Hunter — one step toward nearest investigator, then rules auto-engage.
     HunterStep,
     /// Keyword Patrol — one step toward designated location (① target in mount).
     PatrolStep {
@@ -99,16 +95,9 @@ impl MountTable {
     }
 }
 
-/// Mount rules-builtin auto-engage (game start).
-pub fn mount_rules_builtins(table: &mut MountTable) {
-    table.insert(Mount {
-        id: MOUNT_AUTO_ENGAGE.into(),
-        timing: TIMING_COLOCATION.into(),
-        priority: mount_band::RULES_BUILTIN,
-        source: MountSource::RulesBuiltin,
-        body: MountBody::AutoEngage,
-        subject_id: None,
-    });
+/// Reserved: keyword mounts register separately. Auto-engage is rules-layer.
+pub fn mount_rules_builtins(_table: &mut MountTable) {
+    // Auto-engage no longer mounts on fake colocation timing.
 }
 
 /// Mount Hunter keyword for one enemy (enter-play / setup).
@@ -152,6 +141,7 @@ pub struct FireReport {
 pub enum MountError {
     Seq(SeqError),
     Engage(EngageError),
+    AutoEngage(AutoEngageError),
     Action(ActionError),
     MissingLocation,
 }
@@ -228,12 +218,11 @@ fn fire_one(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     mount: &Mount,
-    ctx: &FireContext,
+    _ctx: &FireContext,
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
     match &mount.body {
-        MountBody::AutoEngage => fire_auto_engage(snap, rt, ctx, defs, blanks),
         MountBody::HunterStep => {
             let subject = mount
                 .subject_id
@@ -283,117 +272,6 @@ fn fire_one(
             patrol: None,
             surge: None,
         }),
-    }
-}
-
-fn fire_auto_engage(
-    snap: &mut Snapshot,
-    rt: &mut SeqRuntime,
-    ctx: &FireContext,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
-) -> Result<FireOne, MountError> {
-    let location_id = ctx
-        .location_id
-        .as_deref()
-        .ok_or(MountError::MissingLocation)?;
-    let Some(on_region) = snap.region_id_for_place(location_id, "on").cloned() else {
-        return Ok(FireOne::Skipped);
-    };
-    let occupants: Vec<String> = snap
-        .data
-        .board
-        .regions
-        .get(&on_region)
-        .map(|r| r.card_ids.clone())
-        .unwrap_or_default();
-
-    let investigators: Vec<String> = occupants
-        .iter()
-        .filter(|id| {
-            snap.data
-                .board
-                .cards
-                .get(*id)
-                .map(|c| c.card_type == CardType::Investigator)
-                .unwrap_or(false)
-        })
-        .cloned()
-        .collect();
-    let enemies: Vec<String> = occupants
-        .iter()
-        .filter(|id| {
-            snap.data
-                .board
-                .cards
-                .get(*id)
-                .map(|c| c.card_type == CardType::Enemy)
-                .unwrap_or(false)
-        })
-        .cloned()
-        .collect();
-
-    if investigators.is_empty() || enemies.is_empty() {
-        return Ok(FireOne::Skipped);
-    }
-
-    // Thin Lead: lowest investigator id.
-    let mut invs = investigators;
-    invs.sort();
-    let lead = invs[0].clone();
-
-    let mut any = false;
-    let mut last_engage = None;
-    for (i, enemy_id) in enemies.into_iter().enumerate() {
-        let from_region = on_region.clone();
-        let inv = lead.clone();
-        let eid = enemy_id.clone();
-        let relation_id = format!("eng_auto_{eid}_{i}");
-        let defs = defs;
-        let result = rt.nest(
-            snap,
-            Trigger::new("seq.engage"),
-            RunOpts::default(),
-            |snap, _rt| {
-                match engage_by_places(
-                    snap.clone(),
-                    eid.clone(),
-                    inv.clone(),
-                    EngageMode::Auto,
-                    EngagePlacement::EnterThreat,
-                    relation_id.clone(),
-                    from_region.clone(),
-                    defs,
-                    blanks,
-                ) {
-                    Ok((next, rep)) => {
-                        *snap = next;
-                        Ok(rep)
-                    }
-                    Err(e) => Err(SeqError::Halt(format!("engage:{e:?}"))),
-                }
-            },
-        );
-        match result {
-            Ok(rep) => {
-                if rep.engaged {
-                    any = true;
-                    last_engage = Some(rep);
-                }
-            }
-            Err(SeqError::Cancelled) => {}
-            Err(e) => return Err(MountError::Seq(e)),
-        }
-    }
-    if any {
-        Ok(FireOne::Fired {
-            engage: last_engage,
-            hunter: None,
-            patrol: None,
-            surge: None,
-        })
-    } else {
-        Ok(FireOne::Skipped)
     }
 }
 
@@ -730,7 +608,8 @@ fn first_step_toward(snap: &Snapshot, from: &str, to: &str) -> Option<String> {
     cons.into_iter().next()
 }
 
-/// After a successful location move: emit colocation and fire mounts (incl. auto-engage).
+/// After a successful location move: rules auto-engage hole fill + optional mounts
+/// still registered on [`TIMING_COLOCATION`] (none by default) + unrevealed reveal.
 pub fn after_location_move(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -763,6 +642,16 @@ pub fn after_location_move_with_clues(
     blanks: Option<&BlankTable>,
     unrevealed_clue_count: i32,
 ) -> Result<FireReport, MountError> {
+    // Base rules: fill auto-engage holes at destination (not a colocation nest anchor).
+    let auto = after_created_at(
+        snap,
+        rt,
+        defs,
+        blanks,
+        &[destination_location_id.to_string()],
+    )
+    .map_err(MountError::AutoEngage)?;
+
     let mut report = fire(
         snap,
         rt,
@@ -775,6 +664,10 @@ pub fn after_location_move_with_clues(
         defs,
         blanks,
     )?;
+    if !auto.engaged.is_empty() {
+        report.fired.push("rules.auto_engage".into());
+        report.engage_reports.extend(auto.engaged);
+    }
     let reveal = crate::location::maybe_reveal_on_enter(
         snap,
         rt,
@@ -947,20 +840,16 @@ mod tests {
     }
 
     #[test]
-    fn rules_builtin_and_keyword_share_table() {
+    fn keyword_hunter_mounts_on_enemy_3_2_only() {
         let mut table = MountTable::new();
         mount_rules_builtins(&mut table);
         mount_keyword_hunter(&mut table, "E1");
-        assert_eq!(table.for_timing(TIMING_COLOCATION).len(), 1);
+        assert_eq!(table.for_timing(TIMING_COLOCATION).len(), 0);
         assert_eq!(table.for_timing(TIMING_ENEMY_3_2).len(), 1);
-        assert!(matches!(
-            table.get(MOUNT_AUTO_ENGAGE).unwrap().source,
-            MountSource::RulesBuiltin
-        ));
     }
 
     #[test]
-    fn move_into_enemy_fires_auto_engage_via_mount() {
+    fn move_into_enemy_rules_auto_engage_fills_hole() {
         let (snap, defs) = colocation_snap();
         let mut table = MountTable::new();
         mount_rules_builtins(&mut table);
@@ -981,31 +870,22 @@ mod tests {
         )
         .unwrap();
         assert!(move_rep.moved);
-        assert!(fire_rep.fired.iter().any(|id| id == MOUNT_AUTO_ENGAGE));
+        assert!(fire_rep.fired.iter().any(|id| id == "rules.auto_engage"));
         assert!(out.is_engaged_with("E1", "inv1"));
-        // Nested seq.engage left stack clean.
         assert!(rt.stack.is_empty());
-        assert!(rt
-            .bus
-            .events
-            .iter()
-            .any(|e| e.sequence_id == TIMING_COLOCATION));
     }
 
     #[test]
     fn hunter_mount_fires_on_enemy_3_2_then_auto_engage() {
         let (mut snap, defs) = colocation_snap();
-        // Put enemy and leave inv on L1; hunter should step L2→L1 then auto-engage.
-        // Actually E1 is on L2, inv on L1 — hunter steps toward inv to L1.
         let mut table = MountTable::new();
         mount_rules_builtins(&mut table);
         mount_keyword_hunter(&mut table, "E1");
         let mut rt = SeqRuntime::new();
         let report = fire_enemy_3_2(&mut snap, &mut rt, &table, &defs, None).unwrap();
         assert!(report.hunter_moved.iter().any(|id| id == "E1"));
-        // Auto-engage after hunter step may move enemy into threat_area.
         assert!(snap.is_engaged_with("E1", "inv1"));
-        assert!(report.fired.iter().any(|id| id == MOUNT_AUTO_ENGAGE));
+        assert!(report.fired.iter().any(|id| id == "rules.auto_engage"));
         assert!(snap
             .data
             .board
@@ -1017,15 +897,10 @@ mod tests {
     }
 
     #[test]
-    fn aloof_skips_auto_engage_inside_mounted_fire() {
-        let (snap, mut defs) = colocation_snap();
-        defs.insert(
-            "E1",
-            PrintedProfile {
-                keywords: BTreeSet::from(["aloof".into()]),
-                ..PrintedProfile::default()
-            },
-        );
+    fn aloof_block_skips_auto_engage_hole_fill() {
+        use crate::engage::register_block_auto_engage;
+        let (snap, defs) = colocation_snap();
+        let snap = register_block_auto_engage(snap, "E1", "aloof_E1", "E1").unwrap();
         let mut table = MountTable::new();
         mount_rules_builtins(&mut table);
         let mut rt = SeqRuntime::new();
@@ -1044,10 +919,8 @@ mod tests {
             None,
         )
         .unwrap();
-        // Mount considered but engage kernel skipped → mount reports Skipped if no engage.
         assert!(!out.is_engaged_with("E1", "inv1"));
-        assert!(fire_rep.skipped.iter().any(|id| id == MOUNT_AUTO_ENGAGE)
-            || !fire_rep.engage_reports.iter().any(|r| r.engaged));
+        assert!(!fire_rep.engage_reports.iter().any(|r| r.engaged));
     }
 
     #[test]
