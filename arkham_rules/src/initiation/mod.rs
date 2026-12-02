@@ -436,7 +436,8 @@ pub fn evaluate_path(
                     ..Snapshot::default()
                 };
                 match crate::cost::uses_pay_intent(&snap, card_id, token_type, *amount) {
-                    Ok(intent) => cost_intents.push(intent),
+                    Ok(Some(intent)) => cost_intents.push(intent),
+                    Ok(None) => {} // amount <= 0: skip Pay, no TransferToken(0)
                     Err(crate::cost::CostError::MissingCard(id)) => {
                         return Err(PathError::MissingCard(id));
                     }
