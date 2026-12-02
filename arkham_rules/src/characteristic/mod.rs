@@ -55,6 +55,25 @@ pub struct PrintedProfile {
     /// Printed ability unit ids (thin: opaque strings).
     pub ability_ids: BTreeSet<String>,
     pub card_type: Option<CardType>,
+    /// Printed Victory X points (not a keyword).
+    pub victory: i32,
+    /// Printed Vengeance X points (not a keyword).
+    pub vengeance: i32,
+}
+
+/// Printed Victory X (0 if missing).
+pub fn victory_points(defs: &DefinitionTable, definition_id: &str) -> i32 {
+    defs.get(definition_id).map(|p| p.victory).unwrap_or(0)
+}
+
+/// Printed Vengeance X (0 if missing).
+pub fn vengeance_points(defs: &DefinitionTable, definition_id: &str) -> i32 {
+    defs.get(definition_id).map(|p| p.vengeance).unwrap_or(0)
+}
+
+/// Defeat/overcome leave → victory display when either printed score is > 0.
+pub fn routes_to_victory_display(defs: &DefinitionTable, definition_id: &str) -> bool {
+    victory_points(defs, definition_id) > 0 || vengeance_points(defs, definition_id) > 0
 }
 
 #[derive(Clone, Debug, Default)]
@@ -351,6 +370,7 @@ mod tests {
                 icons: BTreeSet::from(["combat".into()]),
                 ability_ids: BTreeSet::from(["gun.action".into()]),
                 card_type: Some(CardType::Asset),
+                ..PrintedProfile::default()
             },
         );
         defs.insert(
@@ -361,6 +381,7 @@ mod tests {
                 icons: BTreeSet::new(),
                 ability_ids: BTreeSet::new(),
                 card_type: Some(CardType::Asset),
+                ..PrintedProfile::default()
             },
         );
         defs

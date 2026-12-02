@@ -62,8 +62,9 @@ pub use chaos::{
 pub use characteristic::{
     effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
-    printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
-    PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+    printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
+    BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
+    KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
