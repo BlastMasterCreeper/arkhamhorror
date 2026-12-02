@@ -282,7 +282,15 @@ pub fn spawn_from_encounter_draw(
         Ok(true) => {
             // Rules layer when still on location (instruction or aloof-block).
             if instruction || blocks_auto_engage(&snap, card_id) {
-                let _ = after_created_at(&mut snap, rt, defs, blanks, &[loc]);
+                let _ = after_created_at(
+                    &mut snap,
+                    rt,
+                    defs,
+                    blanks,
+                    &[loc],
+                    &crate::prey::WhoPick::default(),
+                    None,
+                );
             }
             Ok((snap, true, false))
         }

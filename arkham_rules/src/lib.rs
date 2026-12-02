@@ -23,7 +23,9 @@ pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
+pub mod choice;
 pub mod mount;
+pub mod prey;
 pub mod priority;
 pub mod query;
 pub mod seq;
@@ -62,6 +64,10 @@ pub use characteristic::{
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
     printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
     PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+};
+pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
+pub use prey::{
+    filter_candidates as prey_filter_candidates, pick_who, prey_of, PreyInstruction, WhoPick,
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,

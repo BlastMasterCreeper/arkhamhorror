@@ -919,6 +919,8 @@ pub fn after_location_move_with_clues(
         defs,
         blanks,
         &[destination_location_id.to_string()],
+        &crate::prey::WhoPick::default(),
+        None,
     )
     .map_err(MountError::AutoEngage)?;
 

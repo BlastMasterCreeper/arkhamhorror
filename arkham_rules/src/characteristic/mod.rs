@@ -55,6 +55,12 @@ pub struct PrintedProfile {
     /// Printed ability unit ids (thin: opaque strings).
     pub ability_ids: BTreeSet<String>,
     pub card_type: Option<CardType>,
+    /// Enemy Prey – instruction (① parameter; not a keyword).
+    pub prey: Option<crate::prey::PreyInstruction>,
+    /// Investigator printed skill values (`agility`, `combat`, …).
+    pub skills: BTreeMap<String, i32>,
+    /// Display / Prey title match (investigator).
+    pub title: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -351,6 +357,7 @@ mod tests {
                 icons: BTreeSet::from(["combat".into()]),
                 ability_ids: BTreeSet::from(["gun.action".into()]),
                 card_type: Some(CardType::Asset),
+                ..PrintedProfile::default()
             },
         );
         defs.insert(
@@ -361,6 +368,7 @@ mod tests {
                 icons: BTreeSet::new(),
                 ability_ids: BTreeSet::new(),
                 card_type: Some(CardType::Asset),
+                ..PrintedProfile::default()
             },
         );
         defs

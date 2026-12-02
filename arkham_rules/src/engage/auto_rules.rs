@@ -6,6 +6,7 @@
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::intent::Intent;
+use crate::prey::{pick_who, prey_of, WhoPick};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Snapshot};
 
@@ -111,13 +112,6 @@ fn enemies_at(snap: &Snapshot, location_id: &str) -> Vec<String> {
         .collect()
 }
 
-/// Thin Lead: lowest investigator id at location.
-fn pick_lead(snap: &Snapshot, location_id: &str) -> Option<String> {
-    let mut invs: Vec<String> = investigators_at(snap, location_id).collect();
-    invs.sort();
-    invs.into_iter().next()
-}
-
 /// Holes among enemies currently at `location_id`.
 pub fn holes_at_location(
     snap: &Snapshot,
@@ -207,13 +201,18 @@ fn push_loc_of_region(snap: &Snapshot, region_id: &str, locs: &mut Vec<String>) 
     }
 }
 
-/// Fill holes at one location: nest `seq.engage` mode=Auto per hole (Lead WHO).
+/// Fill holes at one location: nest `seq.engage` mode=Auto per hole.
+///
+/// WHO = Prey filter (①) then interaction pick ([`WhoPick`] / Ask callback).
+/// Not World — choice mode stays interaction-layer.
 pub fn fill_holes_at(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
     location_id: &str,
+    who: &WhoPick,
+    ask: Option<&dyn Fn(&[String]) -> String>,
 ) -> Result<AutoEngageReport, AutoEngageError> {
     let mut report = AutoEngageReport {
         locations_scoped: vec![location_id.into()],
@@ -221,9 +220,10 @@ pub fn fill_holes_at(
     };
     let holes = holes_at_location(snap, defs, blanks, location_id);
     report.holes_considered = holes.clone();
-    let Some(lead) = pick_lead(snap, location_id) else {
+    let candidates: Vec<String> = investigators_at(snap, location_id).collect();
+    if candidates.is_empty() {
         return Ok(report);
-    };
+    }
     for (i, enemy_id) in holes.into_iter().enumerate() {
         // Re-check — prior fill may have changed board.
         if !is_hole(snap, defs, blanks, &enemy_id) {
@@ -243,7 +243,10 @@ pub fn fill_holes_at(
         if !on_here {
             continue;
         }
-        let inv = lead.clone();
+        let prey = prey_of(defs, snap, &enemy_id);
+        let Some(inv) = pick_who(snap, defs, prey.as_ref(), &candidates, who, ask) else {
+            continue;
+        };
         let eid = enemy_id.clone();
         let relation_id = format!("eng_auto_{eid}_{i}");
         let from_region = from.clone();
@@ -291,9 +294,11 @@ pub fn after_created(
     intents: &[Intent],
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
+    who: &WhoPick,
+    ask: Option<&dyn Fn(&[String]) -> String>,
 ) -> Result<AutoEngageReport, AutoEngageError> {
     let locs = scopes_from_intents(snap, intents);
-    after_created_at(snap, rt, defs, blanks, &locs)
+    after_created_at(snap, rt, defs, blanks, &locs, who, ask)
 }
 
 /// Fill holes at explicit locations (e.g. after CompanionRemove of a block).
@@ -303,6 +308,8 @@ pub fn after_created_at(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
     locations: &[String],
+    who: &WhoPick,
+    ask: Option<&dyn Fn(&[String]) -> String>,
 ) -> Result<AutoEngageReport, AutoEngageError> {
     let mut merged = AutoEngageReport::default();
     let mut seen = std::collections::BTreeSet::new();
@@ -310,7 +317,7 @@ pub fn after_created_at(
         if !seen.insert(loc.clone()) {
             continue;
         }
-        let sub = fill_holes_at(snap, rt, defs, blanks, loc)?;
+        let sub = fill_holes_at(snap, rt, defs, blanks, loc, who, ask)?;
         merged.locations_scoped.extend(sub.locations_scoped);
         merged.holes_considered.extend(sub.holes_considered);
         merged.engaged.extend(sub.engaged);

@@ -559,9 +559,97 @@ mod tests {
             from_region: "elsewhere".into(),
             to_region: "loc_on".into(),
         }];
-        let rep = after_created(&mut snap, &mut rt, &intents, &defs, None).unwrap();
+        let rep = after_created(
+            &mut snap,
+            &mut rt,
+            &intents,
+            &defs,
+            None,
+            &crate::prey::WhoPick::default(),
+            None,
+        )
+        .unwrap();
         assert_eq!(rep.engaged.len(), 1);
         assert!(snap.is_engaged_with("E1", "inv1"));
+    }
+
+    #[test]
+    fn after_created_prey_lowest_agility_picks_who() {
+        use crate::characteristic::PrintedProfile;
+        use crate::prey::{PreyInstruction, WhoPick};
+        use crate::seq::SeqRuntime;
+        use std::collections::BTreeMap as Map;
+
+        let mut snap = base_snap(false);
+        snap.data.board.cards.insert("inv2".into(), inv_card("inv2"));
+        snap.data.seats.insert("inv2".into(), Seat::fresh(3));
+        snap.data.board.regions.get_mut("loc_on").unwrap().card_ids =
+            vec!["E1".into(), "inv1".into(), "inv2".into()];
+        snap.data.board.regions.insert(
+            "threat_inv2".into(),
+            Region {
+                id: "threat_inv2".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv2".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "inv1",
+            PrintedProfile {
+                skills: Map::from([("agility".into(), 5)]),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "inv2",
+            PrintedProfile {
+                skills: Map::from([("agility".into(), 2)]),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                prey: Some(PreyInstruction::LowestSkill {
+                    skill: "agility".into(),
+                }),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let intents = [Intent::MoveCard {
+            card_id: "inv2".into(),
+            from_region: "elsewhere".into(),
+            to_region: "loc_on".into(),
+        }];
+        let rep = after_created(
+            &mut snap,
+            &mut rt,
+            &intents,
+            &defs,
+            None,
+            &WhoPick::default(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(rep.engaged.len(), 1);
+        assert!(snap.is_engaged_with("E1", "inv2"));
+        assert!(!snap.is_engaged_with("E1", "inv1"));
     }
 
     #[test]
@@ -587,11 +675,16 @@ mod tests {
         let defs = DefinitionTable::default();
         let mut rt = SeqRuntime::new();
         // Blocked: no engage.
-        let rep = after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()]).unwrap();
+        let who = crate::prey::WhoPick::default();
+        let rep =
+            after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()], &who, None)
+                .unwrap();
         assert!(rep.engaged.is_empty());
         let (mut snap, cleared) = clear_block_auto_engage(snap, "E1").unwrap();
         assert_eq!(cleared.len(), 1);
-        let rep = after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()]).unwrap();
+        let rep =
+            after_created_at(&mut snap, &mut rt, &defs, None, &["L1".into()], &who, None)
+                .unwrap();
         assert_eq!(rep.engaged.len(), 1);
         assert!(snap.is_engaged_with("E1", "inv1"));
     }
