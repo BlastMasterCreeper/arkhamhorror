@@ -1,8 +1,9 @@
-//! Expand enemy keywords into lasting elements (deriver only).
+//! Expand enemy keywords into lasting elements (**mount / deriver only**).
 //!
-//! Runtime gates read the elements ([`blocks_auto_engage`], [`is_massive`]), not
-//! keyword strings. This module is the allowed place to read printed/effective
-//! keywords when unpacking the compressed set.
+//! Keywords are always mounts: base rules must not read keyword strings.
+//! Runtime gates read the elements ([`blocks_auto_engage`], [`is_massive`]).
+//! This module (with `mount_keyword_*`) is the allowed place to unpack the
+//! compressed keyword set.
 
 use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
 use crate::intent::{commit, Intent};
