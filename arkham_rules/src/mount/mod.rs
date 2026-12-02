@@ -15,7 +15,7 @@ use crate::engage::{
 use crate::intent::{commit, Intent};
 use crate::priority::{mount_band, PriorityQueue};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
-use crate::world::{CardType, RelationBody, Snapshot};
+use crate::world::{CardType, RelationBody, Snapshot, TOKEN_SUPPLY};
 
 /// Timing keys shared by keyword mounts (auto-engage is not mount-timed).
 pub const TIMING_COLOCATION: &str = "colocation_established";
@@ -28,6 +28,8 @@ pub const TIMING_AFTER_ENEMY_ATTACK: &str = "after_enemy_attack";
 pub const TIMING_AFTER_WAS_ATTACKED: &str = "after_was_attacked";
 /// Post ST.7 / pre ST.8 skill-test brick — Retaliate / Alert keyword mounts.
 pub const TIMING_POST_ST7_FAIL: &str = "post_st7_fail";
+/// Enemy defeat kernel slot — Doomed keyword mounts (`seq.enemy.defeat` ON_DEFEAT).
+pub const TIMING_ON_DEFEAT: &str = "on_defeat";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountSource {
@@ -61,6 +63,9 @@ pub enum MountBody {
     RetaliateAttack,
     /// Keyword Alert — post agility-fail attack (ready + colocated; no engage req).
     AlertAttack,
+    /// Keyword Doomed — on defeat, nest `seq.mythos.place_doom` (+1 on current agenda).
+    /// Discard is not defeat and must not emit [`TIMING_ON_DEFEAT`].
+    DoomedPlaceAgendaDoom,
     /// No-op body — used to assert FrameworkPriority drain order.
     Trace,
 }
@@ -159,6 +164,8 @@ pub struct FireReport {
     pub surge_drawn: Vec<String>,
     pub elusive_fled: Vec<String>,
     pub retaliate_alert: Vec<(AttackKind, AttackReport)>,
+    /// Enemy ids whose Doomed mount placed agenda doom.
+    pub doomed_placed: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -210,6 +217,7 @@ pub fn fire(
                 surge,
                 elusive,
                 retaliate_alert,
+                doomed,
             } => {
                 report.fired.push(mount.id.clone());
                 if let Some(e) = engage {
@@ -230,6 +238,9 @@ pub fn fire(
                 if let Some(ra) = retaliate_alert {
                     report.retaliate_alert.push(ra);
                 }
+                if let Some(id) = doomed {
+                    report.doomed_placed.push(id);
+                }
             }
             FireOne::Skipped => report.skipped.push(mount.id.clone()),
         }
@@ -245,6 +256,7 @@ enum FireOne {
         surge: Option<Vec<String>>,
         elusive: Option<String>,
         retaliate_alert: Option<(AttackKind, AttackReport)>,
+        doomed: Option<String>,
     },
     Skipped,
 }
@@ -257,6 +269,7 @@ fn fire_one_fired() -> FireOne {
         surge: None,
         elusive: None,
         retaliate_alert: None,
+        doomed: None,
     }
 }
 
@@ -350,6 +363,7 @@ fn fire_one(
                 "seq.attack.alert",
             )
         }
+        MountBody::DoomedPlaceAgendaDoom => fire_doomed(snap, rt, mount, ctx),
         MountBody::Trace => Ok(fire_one_fired()),
     }
 }
@@ -438,8 +452,65 @@ fn fire_retaliate_alert(
             surge: None,
             elusive: None,
             retaliate_alert: Some((kind, rep)),
+            doomed: None,
         }),
         Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
+    }
+}
+
+fn fire_doomed(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    mount: &Mount,
+    ctx: &FireContext,
+) -> Result<FireOne, MountError> {
+    let subject = keyword_subject(mount);
+    if subject.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    if let Some(trigger) = &ctx.trigger_subject_id {
+        if &subject != trigger {
+            return Ok(FireOne::Skipped);
+        }
+    }
+    let agenda_id = snap.data.framework.current_agenda_id.clone();
+    if agenda_id.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    let Some(tokens_region) = snap.region_id_for_place(&agenda_id, "tokens").cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    let nested = rt.nest(
+        snap,
+        Trigger::new("seq.mythos.place_doom"),
+        RunOpts::default(),
+        |snap, _rt| {
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::TransferToken {
+                    token_type: "doom".into(),
+                    amount: 1,
+                    from_region: TOKEN_SUPPLY.into(),
+                    to_region: tokens_region.clone(),
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("doomed_doom:{e:?}")))?;
+            *snap = next;
+            Ok(true)
+        },
+    );
+    match nested {
+        Ok(true) => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+            patrol: None,
+            surge: None,
+            elusive: None,
+            retaliate_alert: None,
+            doomed: Some(subject),
+        }),
+        Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
     }
 }
@@ -527,6 +598,7 @@ fn fire_hunter(
             surge: None,
             elusive: None,
             retaliate_alert: None,
+            doomed: None,
         }),
         Ok(false) => Ok(FireOne::Skipped),
         Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
@@ -609,6 +681,7 @@ fn fire_patrol(
             surge: None,
             elusive: None,
             retaliate_alert: None,
+            doomed: None,
         }),
         Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -671,6 +744,7 @@ fn fire_surge(
             surge: Some(drawn),
             elusive: None,
             retaliate_alert: None,
+            doomed: None,
         }),
         Ok(_) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -781,6 +855,7 @@ fn fire_elusive(
             surge: None,
             elusive: Some(enemy_id),
             retaliate_alert: None,
+            doomed: None,
         }),
         Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -914,6 +989,54 @@ pub fn fire_post_st7_fail(
             test_failed: true,
             against_investigator_id: Some(investigator_id.into()),
             enemy_damage: damage,
+            ..FireContext::default()
+        },
+        defs,
+        blanks,
+    )
+}
+
+/// Mount Doomed keyword (enemy defeat → +1 doom on current agenda).
+pub fn mount_keyword_doomed(table: &mut MountTable, enemy_id: impl Into<String>) {
+    let enemy_id = enemy_id.into();
+    let id = format!("keyword.doomed.{enemy_id}");
+    table.insert(Mount {
+        id,
+        timing: TIMING_ON_DEFEAT.into(),
+        priority: mount_band::KEYWORD,
+        source: MountSource::Keyword {
+            card_id: enemy_id.clone(),
+            keyword: "doomed".into(),
+        },
+        body: MountBody::DoomedPlaceAgendaDoom,
+        subject_id: Some(enemy_id),
+    });
+}
+
+/// `seq.enemy.defeat` ON_DEFEAT — fire Doomed mounts for the defeated enemy.
+/// Call only from the defeat kernel (not plain discard / leave-play).
+/// Mount presence is the gate; do not re-read keyword strings.
+pub fn fire_on_defeat(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    table: &MountTable,
+    enemy_id: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireReport, MountError> {
+    if enemy_id.is_empty() {
+        return Ok(FireReport {
+            timing: TIMING_ON_DEFEAT.into(),
+            ..FireReport::default()
+        });
+    }
+    fire(
+        snap,
+        rt,
+        table,
+        &FireContext {
+            timing: TIMING_ON_DEFEAT.into(),
+            trigger_subject_id: Some(enemy_id.into()),
             ..FireContext::default()
         },
         defs,
@@ -1794,5 +1917,84 @@ mod tests {
         )
         .unwrap();
         assert!(rep.retaliate_alert.is_empty());
+    }
+
+    fn snap_with_agenda() -> Snapshot {
+        let mut snap = snap_colocation_for_post_st7(false);
+        snap.data.board.cards.insert(
+            "agenda1".into(),
+            Card {
+                id: "agenda1".into(),
+                definition_id: "agenda1".into(),
+                card_type: CardType::Agenda,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "agenda_tok".into(),
+            Region {
+                id: "agenda_tok".into(),
+                place: "tokens".into(),
+                host_card_id: "agenda1".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.framework.current_agenda_id = "agenda1".into();
+        snap
+    }
+
+    #[test]
+    fn doomed_places_agenda_doom_from_mount() {
+        let mut snap = snap_with_agenda();
+        let defs = DefinitionTable::default(); // no printed doomed
+        let mut table = MountTable::new();
+        mount_keyword_doomed(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_on_defeat(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
+        assert_eq!(rep.doomed_placed, vec!["E1".to_string()]);
+        assert_eq!(snap.token_on_card("agenda1", "doom"), 1);
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == TIMING_ON_DEFEAT));
+    }
+
+    #[test]
+    fn no_doomed_mount_skips_even_with_printed_keyword() {
+        use crate::characteristic::PrintedProfile;
+        let mut snap = snap_with_agenda();
+        let mut defs = DefinitionTable::default();
+        let mut keywords = std::collections::BTreeSet::new();
+        keywords.insert("doomed".into());
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords,
+                ..PrintedProfile::default()
+            },
+        );
+        let table = MountTable::new();
+        let mut rt = SeqRuntime::new();
+        let rep = fire_on_defeat(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
+        assert!(rep.doomed_placed.is_empty());
+        assert_eq!(snap.token_on_card("agenda1", "doom"), 0);
+    }
+
+    #[test]
+    fn other_enemy_trigger_skips_doomed_mount() {
+        let mut snap = snap_with_agenda();
+        let defs = DefinitionTable::default();
+        let mut table = MountTable::new();
+        mount_keyword_doomed(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_on_defeat(&mut snap, &mut rt, &table, "E2", &defs, None).unwrap();
+        assert!(rep.doomed_placed.is_empty());
+        assert!(rep.skipped.iter().any(|id| id.contains("doomed")));
+        assert_eq!(snap.token_on_card("agenda1", "doom"), 0);
     }
 }
