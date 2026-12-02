@@ -546,6 +546,8 @@ pub struct SkillTest {
     pub auto_fail: bool,
     /// Index into `data.chaos_bag.revealed` for the latest ST.3 batch.
     pub reveal_batch_start: usize,
+    /// Fight/Evade target enemy (empty = no Retaliate/Alert hook).
+    pub target_enemy_id: String,
 }
 
 impl Snapshot {

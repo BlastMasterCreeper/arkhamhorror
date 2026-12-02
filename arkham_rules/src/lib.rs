@@ -37,7 +37,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, resolve_aoo, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
+    perform_attack, resolve_aoo, resolve_post_st7, AooReport, AttackError, AttackKind, AttackReport,
+    AttackSpec, PostSt7Report,
 };
 pub use location::{
     is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
@@ -135,7 +136,9 @@ pub use seq::{
 };
 pub use skill_test::{
     begin as skill_test_begin, pop_ended as skill_test_pop_ended, run_linear as skill_test_run_linear,
-    step as skill_test_step, SkillTestError, SkillTestRequest, StStep, SKILL_VALUE_STAT,
+    run_linear_with_post_st7 as skill_test_run_linear_with_post_st7,
+    step as skill_test_step, step_with_post_st7 as skill_test_step_with_post_st7, PostSt7Hook,
+    SkillTestError, SkillTestRequest, StStep, SKILL_VALUE_STAT,
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,

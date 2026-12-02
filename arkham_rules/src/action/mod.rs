@@ -224,6 +224,7 @@ fn nest_skill_action(
             skill: spec.skill.clone(),
             difficulty: spec.difficulty,
             base_skill: spec.base_skill,
+            target_enemy_id: String::new(),
         },
     )
     .map_err(ActionError::SkillTest)?

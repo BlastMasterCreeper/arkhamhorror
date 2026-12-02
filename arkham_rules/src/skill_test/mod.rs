@@ -6,8 +6,11 @@
 //!
 //! Prefs 60406：只提前**首次** ST.3；ST.4 仍在 Commit 后作框架步（Divert 日程后置）。
 
+use crate::attack::{self, AttackError, PostSt7Report};
 use crate::chaos::{apply_symbol_ability, ChaosError};
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::initiation::{query_skill_test_value, STAT_SKILL_VALUE};
+use crate::seq::SeqRuntime;
 use crate::world::{SkillTest, Snapshot};
 
 pub use crate::initiation::STAT_SKILL_VALUE as SKILL_VALUE_STAT;
@@ -75,6 +78,8 @@ pub struct SkillTestRequest {
     pub difficulty: i32,
     /// Base before untyped `skill_value` FoldStat (include typed skill folds here).
     pub base_skill: i32,
+    /// Fight/Evade target; empty skips Retaliate/Alert.
+    pub target_enemy_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +88,7 @@ pub enum SkillTestError {
     AlreadyEnded,
     UnknownStep(String),
     Chaos(ChaosError),
+    Attack(AttackError),
 }
 
 fn current_mut(snap: &mut Snapshot) -> Result<&mut SkillTest, SkillTestError> {
@@ -165,11 +171,35 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
         chaos_modifier: 0,
         auto_fail: false,
         reveal_batch_start: 0,
+        target_enemy_id: req.target_enemy_id,
     });
 }
 
+/// Optional post-ST.7 keyword nest (Retaliate / Alert).
+pub struct PostSt7Hook<'a> {
+    pub rt: &'a mut SeqRuntime,
+    pub defs: &'a DefinitionTable,
+    pub blanks: Option<&'a BlankTable>,
+    pub damage_of: &'a dyn Fn(&str) -> i32,
+}
+
 /// One linear step. ST.3/ST.4 use chaos bag; ST.5/ST.6 compute.
+/// After ST.7 Apply and **before** ST.8 token return, optionally nest Retaliate/Alert.
 pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
+    step_inner(snap, None).map(|(s, _)| s)
+}
+
+pub fn step_with_post_st7(
+    snap: &mut Snapshot,
+    hook: &mut PostSt7Hook<'_>,
+) -> Result<(StStep, Option<PostSt7Report>), SkillTestError> {
+    step_inner(snap, Some(hook))
+}
+
+fn step_inner(
+    snap: &mut Snapshot,
+    mut hook: Option<&mut PostSt7Hook<'_>>,
+) -> Result<(StStep, Option<PostSt7Report>), SkillTestError> {
     let step = {
         let st = current(snap)?;
         StStep::parse(&st.st_step).ok_or_else(|| SkillTestError::UnknownStep(st.st_step.clone()))?
@@ -207,9 +237,40 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         }
         StStep::St8End => {}
         StStep::St7Apply => {
-            // ST.7 plan Composition later; return tokens at end of ST.8 enter.
+            // ST.7 plan Composition later; Retaliate/Alert nest below (post apply).
         }
         StStep::St1Begin | StStep::St2Commit => {}
+    }
+
+    let mut post_rep = None;
+    if step == StStep::St7Apply {
+        if let Some(h) = hook.as_mut() {
+            let (enemy_id, inv_id, skill, success) = {
+                let st = current(snap)?;
+                (
+                    st.target_enemy_id.clone(),
+                    st.investigator_id.clone(),
+                    st.skill.clone(),
+                    st.success.unwrap_or(true),
+                )
+            };
+            if !enemy_id.is_empty() {
+                post_rep = Some(
+                    attack::resolve_post_st7(
+                        snap,
+                        h.rt,
+                        &enemy_id,
+                        &inv_id,
+                        &skill,
+                        success,
+                        h.defs,
+                        h.blanks,
+                        h.damage_of,
+                    )
+                    .map_err(SkillTestError::Attack)?,
+                );
+            }
+        }
     }
 
     let next = step.next().expect("St8 guarded above");
@@ -218,7 +279,7 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         snap.data.chaos_bag.return_all_revealed();
     }
     current_mut(snap)?.st_step = next.as_str().into();
-    Ok(next)
+    Ok((next, post_rep))
 }
 
 /// Run linear ST1…ST8; leaves ended test on stack (caller may pop).
@@ -231,6 +292,26 @@ pub fn run_linear(snap: &mut Snapshot, req: SkillTestRequest) -> Result<&SkillTe
         }
     }
     current(snap)
+}
+
+/// Linear ST1…ST8 with post-ST.7 Retaliate/Alert nest when `target_enemy_id` set.
+pub fn run_linear_with_post_st7(
+    snap: &mut Snapshot,
+    req: SkillTestRequest,
+    hook: &mut PostSt7Hook<'_>,
+) -> Result<(SkillTest, Option<PostSt7Report>), SkillTestError> {
+    begin(snap, req);
+    let mut last_post = None;
+    loop {
+        let (arrived, post) = step_with_post_st7(snap, hook)?;
+        if post.is_some() {
+            last_post = post;
+        }
+        if arrived == StStep::St8End {
+            break;
+        }
+    }
+    Ok((current(snap)?.clone(), last_post))
 }
 
 /// Pop ended current test (no-op if empty).
@@ -263,6 +344,7 @@ mod tests {
             skill: "combat".into(),
             difficulty: diff,
             base_skill: base,
+            target_enemy_id: String::new(),
         }
     }
 
@@ -274,6 +356,106 @@ mod tests {
         assert_eq!(st.success, Some(false));
         assert_eq!(st.fail_by, 1);
         assert_eq!(st.modified_skill, 2);
+    }
+
+    #[test]
+    fn post_st7_hook_fires_retaliate_on_fail() {
+        use crate::attack::AttackKind;
+        use crate::characteristic::{DefinitionTable, PrintedProfile};
+        use crate::world::{Board, Card, CardType, Face, Region, Seat};
+        use std::collections::BTreeMap;
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "on_L1".into(),
+            Region {
+                id: "on_L1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into(), "E1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok".into(),
+            Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+
+        let mut defs = DefinitionTable::default();
+        let mut keywords = std::collections::BTreeSet::new();
+        keywords.insert("retaliate".into());
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords,
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let mut hook = PostSt7Hook {
+            rt: &mut rt,
+            defs: &defs,
+            blanks: None,
+            damage_of: &|_| 2,
+        };
+        let mut req = req(0, 5); // auto-failish: base 0 vs 5
+        req.target_enemy_id = "E1".into();
+        let (st, post) = run_linear_with_post_st7(&mut snap, req, &mut hook).unwrap();
+        assert_eq!(st.success, Some(false));
+        let post = post.expect("post_st7 report");
+        assert!(post.triggered);
+        assert_eq!(post.kind, Some(AttackKind::Retaliate));
+        assert_eq!(snap.token_on_card("inv1", "damage"), 2);
     }
 
     #[test]

@@ -3,8 +3,13 @@
 //! AOO is an **initiation brick**, not a free-floating mount: after paying costs
 //! that provoke AOO, nest `perform_attack` per ready engaged enemy unless
 //! `SkipAoo` Divert applies.
+//!
+//! Retaliate / Alert are a **skill-test brick** (post ST.7, before ST.8): nest
+//! `perform_attack` — not ST.7 `on_fail`, not a free-floating global mount
+//! (same brick-vs-mount split as AOO · 08 §6).
 
 use crate::action::read_skip_aoo;
+use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
 use crate::damage::{deal, Affliction, DamageError};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, RelationBody, Snapshot};
@@ -164,9 +169,113 @@ pub fn resolve_aoo(
     Ok(report)
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PostSt7Report {
+    pub considered: bool,
+    pub triggered: bool,
+    pub kind: Option<AttackKind>,
+    pub attack: Option<AttackReport>,
+}
+
+fn same_location(snap: &Snapshot, a: &str, b: &str) -> bool {
+    match (snap.location_of(a), snap.location_of(b)) {
+        (Some(la), Some(lb)) => la == lb,
+        _ => false,
+    }
+}
+
+fn can_trigger_keyword(
+    snap: &Snapshot,
+    enemy_id: &str,
+    investigator_id: &str,
+    keyword: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> bool {
+    let Some(enemy) = snap.data.board.cards.get(enemy_id) else {
+        return false;
+    };
+    if enemy.card_type != CardType::Enemy || enemy.exhausted {
+        return false;
+    }
+    if !same_location(snap, enemy_id, investigator_id) {
+        return false;
+    }
+    let owned = blanks.cloned().unwrap_or_default();
+    let blanks_ref = blanks.or(Some(&owned));
+    has_effective_keyword(&snap.data, defs, blanks_ref, enemy_id, keyword)
+}
+
+/// Post ST.7 / pre ST.8: Retaliate (combat fail) or Alert (agility fail).
+/// Does **not** require engagement (Alert works on aloof unengaged). Requires
+/// ready enemy + same location + effective keyword.
+pub fn resolve_post_st7(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    enemy_id: &str,
+    investigator_id: &str,
+    skill: &str,
+    success: bool,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    damage_of: &dyn Fn(&str) -> i32,
+) -> Result<PostSt7Report, AttackError> {
+    let mut report = PostSt7Report {
+        considered: true,
+        ..PostSt7Report::default()
+    };
+    if enemy_id.is_empty() || success {
+        return Ok(report);
+    }
+    let (keyword, kind, flow) = match skill {
+        "combat" => ("retaliate", AttackKind::Retaliate, "seq.attack.retaliate"),
+        "agility" => ("alert", AttackKind::Alert, "seq.attack.alert"),
+        _ => return Ok(report),
+    };
+    if !can_trigger_keyword(snap, enemy_id, investigator_id, keyword, defs, blanks) {
+        return Ok(report);
+    }
+    let dmg = damage_of(enemy_id);
+    let eid = enemy_id.to_string();
+    let inv = investigator_id.to_string();
+    let nested = rt.nest(
+        snap,
+        Trigger::new(flow),
+        RunOpts::default(),
+        |snap, _rt| {
+            match perform_attack(
+                snap.clone(),
+                &AttackSpec {
+                    enemy_id: eid.clone(),
+                    investigator_id: inv.clone(),
+                    kind,
+                    damage: dmg,
+                },
+            ) {
+                Ok((next, rep)) => {
+                    *snap = next;
+                    Ok(rep)
+                }
+                Err(e) => Err(SeqError::Halt(format!("post_st7:{e:?}"))),
+            }
+        },
+    );
+    match nested {
+        Ok(rep) => {
+            report.triggered = true;
+            report.kind = Some(kind);
+            report.attack = Some(rep);
+        }
+        Err(SeqError::Cancelled) => {}
+        Err(e) => return Err(AttackError::Seq(e)),
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::characteristic::{DefinitionTable, PrintedProfile};
     use crate::intent::{commit, engagement_relation, Intent};
     use crate::world::{Board, Card, CardType, Face, Region, Seat};
     use std::collections::BTreeMap;
@@ -240,5 +349,173 @@ mod tests {
         assert_eq!(rep.attacks[0].damage_dealt, 2);
         assert_eq!(snap.token_on_card("inv1", "damage"), 2);
         assert!(rt.stack.is_empty());
+    }
+
+    fn snap_colocation(exhausted: bool) -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "on_L1".into(),
+            Region {
+                id: "on_L1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into(), "E1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok".into(),
+            Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+        snap
+    }
+
+    fn defs_with_keyword(kw: &str) -> DefinitionTable {
+        let mut defs = DefinitionTable::default();
+        let mut keywords = std::collections::BTreeSet::new();
+        keywords.insert(kw.into());
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords,
+                ..PrintedProfile::default()
+            },
+        );
+        defs
+    }
+
+    #[test]
+    fn retaliate_on_combat_fail() {
+        let mut snap = snap_colocation(false);
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_keyword("retaliate");
+        let rep = resolve_post_st7(
+            &mut snap,
+            &mut rt,
+            "E1",
+            "inv1",
+            "combat",
+            false,
+            &defs,
+            None,
+            &|_| 2,
+        )
+        .unwrap();
+        assert!(rep.triggered);
+        assert_eq!(rep.kind, Some(AttackKind::Retaliate));
+        assert_eq!(snap.token_on_card("inv1", "damage"), 2);
+    }
+
+    #[test]
+    fn alert_on_agility_fail_without_engagement() {
+        let mut snap = snap_colocation(false);
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_keyword("alert");
+        let rep = resolve_post_st7(
+            &mut snap,
+            &mut rt,
+            "E1",
+            "inv1",
+            "agility",
+            false,
+            &defs,
+            None,
+            &|_| 1,
+        )
+        .unwrap();
+        assert!(rep.triggered);
+        assert_eq!(rep.kind, Some(AttackKind::Alert));
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+    }
+
+    #[test]
+    fn exhausted_skips_retaliate() {
+        let mut snap = snap_colocation(true);
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_keyword("retaliate");
+        let rep = resolve_post_st7(
+            &mut snap,
+            &mut rt,
+            "E1",
+            "inv1",
+            "combat",
+            false,
+            &defs,
+            None,
+            &|_| 2,
+        )
+        .unwrap();
+        assert!(!rep.triggered);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 0);
+    }
+
+    #[test]
+    fn success_skips_retaliate() {
+        let mut snap = snap_colocation(false);
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_keyword("retaliate");
+        let rep = resolve_post_st7(
+            &mut snap,
+            &mut rt,
+            "E1",
+            "inv1",
+            "combat",
+            true,
+            &defs,
+            None,
+            &|_| 2,
+        )
+        .unwrap();
+        assert!(!rep.triggered);
     }
 }
