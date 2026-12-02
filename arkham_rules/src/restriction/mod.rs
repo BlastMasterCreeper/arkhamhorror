@@ -11,7 +11,11 @@
 //! 1. Player play with same title in play → initiation blocked (query only).
 //! 2. Unique encounter displacing unique player → simultaneous discard (later).
 //! 3. Setup: multiple unique permanents same title (e.g. 03308) → choose one
-//!    into play; others **owner set-aside** (not limbo; no dedicated unique zone).
+//!    into play; others → owner **set-aside subtype** (not limbo; not Bonded pile).
+//!
+//! Set-aside is not one flat bin (01 OQ-01-04): Bonded keeps `WHILE_SET_ASIDE` +
+//! host bond on its own place; unique-permanent overflow uses
+//! [`PLACE_UNIQUE_OVERFLOW`] — no bonded relation.
 
 use std::collections::BTreeMap;
 
@@ -24,8 +28,12 @@ use crate::world::{
     DirectivePayload, InfoShell, Policy, PolicyBody, Snapshot, Subject,
 };
 
-/// Owner set-aside place for unique-permanent setup overflow (out of play).
+/// Generic set-aside place label (Bonded / scenario piles — **not** unique overflow).
 pub const PLACE_SET_ASIDE: &str = "set_aside";
+
+/// Owner set-aside **subtype**: unique permanent that lost setup enter-play race
+/// (FAQ 03308). Out of play; still deck membership; **no** Bonded host link.
+pub const PLACE_UNIQUE_OVERFLOW: &str = "set_aside_unique_overflow";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RestrictionError {
@@ -241,23 +249,24 @@ pub struct UniquePermanentOffer {
     pub from_region: String,
     /// Owner play area region id.
     pub play_region: String,
-    /// Owner [`PLACE_SET_ASIDE`] region id.
-    pub set_aside_region: String,
+    /// Owner region whose `place` is [`PLACE_UNIQUE_OVERFLOW`] (not Bonded set-aside).
+    pub overflow_region: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UniquePermanentSetupReport {
     pub entered_play: Vec<String>,
-    pub set_aside: Vec<String>,
+    /// Card ids moved to [`PLACE_UNIQUE_OVERFLOW`].
+    pub overflow_set_aside: Vec<String>,
     pub titles_resolved: Vec<String>,
 }
 
 /// Setup: resolve unique permanents that would enter play together (FAQ 03308).
 ///
 /// Per title: if a copy is already in play → all offers for that title go to
-/// set-aside. Else pick one ([`AutoChoiceMode`]; lead/ask breaks ties) into
-/// play + Permanent Register; remaining copies → owner set-aside (not deck,
-/// not limbo).
+/// [`PLACE_UNIQUE_OVERFLOW`]. Else pick one ([`AutoChoiceMode`]; lead/ask
+/// breaks ties) into play + Permanent Register; remaining → owner unique-overflow
+/// set-aside (not deck, not limbo, **not** Bonded `set_aside`).
 pub fn resolve_unique_permanent_setup(
     mut snap: Snapshot,
     defs: &DefinitionTable,
@@ -289,8 +298,8 @@ pub fn resolve_unique_permanent_setup(
         let already = unique_copy_in_play(&snap, defs, blanks, &title, None);
         if already.is_some() {
             for offer in &group {
-                snap = move_to_region(snap, &offer.card_id, &offer.from_region, &offer.set_aside_region)?;
-                report.set_aside.push(offer.card_id.clone());
+                snap = move_to_unique_overflow(snap, offer)?;
+                report.overflow_set_aside.push(offer.card_id.clone());
             }
             continue;
         }
@@ -311,12 +320,36 @@ pub fn resolve_unique_permanent_setup(
                 )?;
                 report.entered_play.push(offer.card_id.clone());
             } else {
-                snap = move_to_region(snap, &offer.card_id, &offer.from_region, &offer.set_aside_region)?;
-                report.set_aside.push(offer.card_id.clone());
+                snap = move_to_unique_overflow(snap, offer)?;
+                report.overflow_set_aside.push(offer.card_id.clone());
             }
         }
     }
     Ok((snap, report))
+}
+
+fn move_to_unique_overflow(
+    snap: Snapshot,
+    offer: &UniquePermanentOffer,
+) -> Result<Snapshot, RestrictionError> {
+    let region = snap
+        .data
+        .board
+        .regions
+        .get(&offer.overflow_region)
+        .ok_or_else(|| RestrictionError::MissingRegion(offer.overflow_region.clone()))?;
+    if region.place != PLACE_UNIQUE_OVERFLOW {
+        return Err(RestrictionError::MissingRegion(format!(
+            "{}: expected place={PLACE_UNIQUE_OVERFLOW}, got {}",
+            offer.overflow_region, region.place
+        )));
+    }
+    move_to_region(
+        snap,
+        &offer.card_id,
+        &offer.from_region,
+        &offer.overflow_region,
+    )
 }
 
 fn move_to_region(
@@ -620,7 +653,7 @@ mod tests {
             "aside1".into(),
             Region {
                 id: "aside1".into(),
-                place: PLACE_SET_ASIDE.into(),
+                place: PLACE_UNIQUE_OVERFLOW.into(),
                 host_card_id: "inv1".into(),
                 ..Region::default()
             },
@@ -629,8 +662,18 @@ mod tests {
             "aside2".into(),
             Region {
                 id: "aside2".into(),
-                place: PLACE_SET_ASIDE.into(),
+                place: PLACE_UNIQUE_OVERFLOW.into(),
                 host_card_id: "inv2".into(),
+                ..Region::default()
+            },
+        );
+        // Bonded set-aside is a different place — must not be used for overflow.
+        regions.insert(
+            "bonded1".into(),
+            Region {
+                id: "bonded1".into(),
+                place: PLACE_SET_ASIDE.into(),
+                host_card_id: "inv1".into(),
                 ..Region::default()
             },
         );
@@ -658,19 +701,19 @@ mod tests {
                 card_id: "obol1".into(),
                 from_region: "stage1".into(),
                 play_region: "play1".into(),
-                set_aside_region: "aside1".into(),
+                overflow_region: "aside1".into(),
             },
             UniquePermanentOffer {
                 card_id: "obol2".into(),
                 from_region: "stage2".into(),
                 play_region: "play2".into(),
-                set_aside_region: "aside2".into(),
+                overflow_region: "aside2".into(),
             },
         ]
     }
 
     #[test]
-    fn unique_permanent_setup_one_play_rest_set_aside() {
+    fn unique_permanent_setup_one_play_rest_overflow() {
         let (snap, defs) = snap_two_unique_permanents();
         let (out, rep) = resolve_unique_permanent_setup(
             snap,
@@ -684,7 +727,7 @@ mod tests {
         .unwrap();
         // sorted ids: obol1, obol2 → RegistrationOrder picks obol1
         assert_eq!(rep.entered_play, vec!["obol1".to_string()]);
-        assert_eq!(rep.set_aside, vec!["obol2".to_string()]);
+        assert_eq!(rep.overflow_set_aside, vec!["obol2".to_string()]);
         assert!(is_permanent(&out, "obol1"));
         assert!(!is_permanent(&out, "obol2"));
         assert!(out
@@ -704,14 +747,58 @@ mod tests {
             .card_ids
             .contains(&"obol2".into()));
         assert_eq!(
-            out.data
-                .board
-                .regions
-                .get("aside2")
-                .unwrap()
-                .place,
-            PLACE_SET_ASIDE
+            out.data.board.regions.get("aside2").unwrap().place,
+            PLACE_UNIQUE_OVERFLOW
         );
+        // Bonded pile untouched.
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("bonded1")
+            .unwrap()
+            .card_ids
+            .is_empty());
+    }
+
+    #[test]
+    fn unique_permanent_setup_rejects_bonded_set_aside_region() {
+        let (snap, defs) = snap_two_unique_permanents();
+        let bad = vec![UniquePermanentOffer {
+            card_id: "obol1".into(),
+            from_region: "stage1".into(),
+            play_region: "play1".into(),
+            overflow_region: "bonded1".into(), // place=set_aside, not unique_overflow
+        }];
+        // Need a second unique permanent already forcing overflow path: put obol0 in play.
+        // Simpler: two offers, ask picks obol2 so obol1 goes overflow into wrong region.
+        let offers = vec![
+            UniquePermanentOffer {
+                card_id: "obol1".into(),
+                from_region: "stage1".into(),
+                play_region: "play1".into(),
+                overflow_region: "bonded1".into(),
+            },
+            UniquePermanentOffer {
+                card_id: "obol2".into(),
+                from_region: "stage2".into(),
+                play_region: "play2".into(),
+                overflow_region: "aside2".into(),
+            },
+        ];
+        let ask = |_c: &[String]| "obol2".to_string();
+        let err = resolve_unique_permanent_setup(
+            snap,
+            &defs,
+            None,
+            &offers,
+            AutoChoiceMode::Ask,
+            0,
+            Some(&ask),
+        )
+        .unwrap_err();
+        assert!(matches!(err, RestrictionError::MissingRegion(_)));
+        let _ = bad;
     }
 
     #[test]
@@ -729,7 +816,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(rep.entered_play, vec!["obol2".to_string()]);
-        assert_eq!(rep.set_aside, vec!["obol1".to_string()]);
+        assert_eq!(rep.overflow_set_aside, vec!["obol1".to_string()]);
         assert!(out
             .data
             .board
@@ -741,7 +828,7 @@ mod tests {
     }
 
     #[test]
-    fn unique_permanent_setup_already_in_play_sets_all_aside() {
+    fn unique_permanent_setup_already_in_play_overflows_all() {
         let (mut snap, defs) = snap_two_unique_permanents();
         // Put a third copy already in play under inv1.
         snap.data.board.cards.insert(
@@ -772,7 +859,7 @@ mod tests {
         )
         .unwrap();
         assert!(rep.entered_play.is_empty());
-        assert_eq!(rep.set_aside.len(), 2);
+        assert_eq!(rep.overflow_set_aside.len(), 2);
         assert!(out
             .data
             .board
