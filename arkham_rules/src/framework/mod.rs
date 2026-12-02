@@ -1,11 +1,22 @@
 //! Round framework phase cursor (AHLP-26 P3 · design/00 · 02).
 //!
-//! Thin zipper: Mythos → Investigation → Enemy → Upkeep with empty step shells
-//! (no doom / encounter draw / ready / hand-size side effects). Player Window is
-//! a focus flag only — no InitiationPool / UI. Round 1 skips Mythos.
+//! Thin zipper: Mythos → Investigation → Enemy → Upkeep. Cursor APIs
+//! (`begin_round` / `advance`) stay side-effect free; step bodies live in
+//! [`steps`] — call [`resolve_current_step`] / [`advance_resolving`] for
+//! Mythos 1.2/1.3, Enemy 3.3, Upkeep 4.3–4.5. Mythos 1.4 encounter draw is
+//! caller-driven via [`crate::encounter`]. Player Window is a focus flag only.
+//! Round 1 skips Mythos.
 //!
 //! Investigation turn loop (`INV_2_2_*`) is out of this cut: after `INV_2_1`
 //! the cursor advances to `INV_2_3`.
+
+mod steps;
+
+pub use steps::{
+    advance_resolving, check_doom_threshold, check_hand_size, doom_in_play, place_mythos_doom,
+    ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks, upkeep_draw_and_resource,
+    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx,
+};
 
 use crate::world::{FrameworkCursor, Snapshot};
 
@@ -121,7 +132,7 @@ pub enum FrameworkError {
     UnknownStep(String),
 }
 
-fn cursor(snap: &Snapshot) -> &FrameworkCursor {
+pub(crate) fn cursor(snap: &Snapshot) -> &FrameworkCursor {
     &snap.run.framework
 }
 
@@ -344,5 +355,204 @@ mod tests {
             snap.run.framework.pending_player_window,
             "PW_UPKEEP_AFTER_READY"
         );
+    }
+}
+
+#[cfg(test)]
+mod step_body_tests {
+    use super::*;
+    use crate::intent::{commit, engagement_relation, Intent};
+    use crate::seq::SeqRuntime;
+    use crate::world::{Board, Card, CardType, Face, Region, Seat};
+    use std::collections::BTreeMap;
+
+    fn card(id: &str, ty: CardType, owner: &str) -> Card {
+        Card {
+            id: id.into(),
+            definition_id: id.into(),
+            card_type: ty,
+            owner_id: owner.into(),
+            controller_id: id.into(),
+            face: Face::A,
+            exhausted: false,
+            connections: Vec::new(),
+        }
+    }
+
+    fn region(id: &str, place: &str, host_card: &str, host_player: &str, cards: Vec<&str>) -> Region {
+        Region {
+            id: id.into(),
+            place: place.into(),
+            host_card_id: host_card.into(),
+            host_player_id: host_player.into(),
+            card_ids: cards.into_iter().map(String::from).collect(),
+            ..Region::default()
+        }
+    }
+
+    fn board_for_bodies() -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert("inv1".into(), card("inv1", CardType::Investigator, "P1"));
+        cards.insert("agenda".into(), card("agenda", CardType::Agenda, "encounter"));
+        cards.insert("E1".into(), {
+            let mut e = card("E1", CardType::Enemy, "encounter");
+            e.exhausted = true;
+            e
+        });
+        cards.insert("asset1".into(), {
+            let mut a = card("asset1", CardType::Asset, "P1");
+            a.exhausted = true;
+            a
+        });
+        cards.insert("c1".into(), card("c1", CardType::Event, "P1"));
+        cards.insert("c2".into(), card("c2", CardType::Event, "P1"));
+        cards.insert("c3".into(), card("c3", CardType::Event, "P1"));
+        cards.insert("c4".into(), card("c4", CardType::Event, "P1"));
+        cards.insert("c5".into(), card("c5", CardType::Event, "P1"));
+        cards.insert("c6".into(), card("c6", CardType::Event, "P1"));
+        cards.insert("c7".into(), card("c7", CardType::Event, "P1"));
+        cards.insert("c8".into(), card("c8", CardType::Event, "P1"));
+        cards.insert("c9".into(), card("c9", CardType::Event, "P1"));
+        cards.insert("c10".into(), card("c10", CardType::Event, "P1"));
+
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "agenda_tok".into(),
+            region("agenda_tok", "tokens", "agenda", "", vec![]),
+        );
+        regions.insert(
+            "threat".into(),
+            region("threat", "threat_area", "inv1", "", vec!["E1"]),
+        );
+        regions.insert(
+            "play".into(),
+            region("play", "play_area", "", "P1", vec!["asset1"]),
+        );
+        regions.insert(
+            "inv_tok".into(),
+            region("inv_tok", "tokens", "inv1", "", vec![]),
+        );
+        regions.insert(
+            "deck".into(),
+            Region {
+                id: "deck".into(),
+                place: "deck".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["c10".into()],
+                shape: crate::world::RegionShape::Deck,
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "discard".into(),
+            region("discard", "discard", "inv1", "", vec![]),
+        );
+        regions.insert(
+            "hand".into(),
+            region(
+                "hand",
+                "hand",
+                "inv1",
+                "",
+                vec!["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"],
+            ),
+        );
+        regions.insert(
+            "pool".into(),
+            Region {
+                id: "pool".into(),
+                place: "resource_pool".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+        snap.data.framework.current_agenda_id = "agenda".into();
+        let rel = engagement_relation("eng1", "E1", "E1", "inv1");
+        // Ready E1 for 3.3 (start exhausted for ready test — re-exhaust after ready).
+        commit(snap, &[Intent::FactInsert { relation: rel }])
+            .unwrap()
+            .0
+    }
+
+    fn inv_places() -> InvestigatorStepPlaces {
+        InvestigatorStepPlaces::with_defaults(
+            "inv1", "P1", "deck", "discard", "hand", "inv_tok", "pool",
+        )
+    }
+
+    #[test]
+    fn mythos_place_doom_and_threshold_advance() {
+        let mut snap = board_for_bodies();
+        let mut rt = SeqRuntime::new();
+        assert!(place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap());
+        assert_eq!(doom_in_play(&snap), 1);
+        // Below threshold.
+        let (adv, _) = check_doom_threshold(&mut snap, &mut rt, 2).unwrap();
+        assert!(!adv);
+        place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap();
+        assert_eq!(doom_in_play(&snap), 2);
+        let (adv, cleared) = check_doom_threshold(&mut snap, &mut rt, 2).unwrap();
+        assert!(adv);
+        assert_eq!(cleared, 2);
+        assert_eq!(doom_in_play(&snap), 0);
+        assert_eq!(
+            snap.run.memory.get("agenda").and_then(|m| m.get("advanced")),
+            Some(&"1".into())
+        );
+    }
+
+    #[test]
+    fn ready_draw_resource_hand_size_and_enemy_3_3() {
+        let mut snap = board_for_bodies();
+        // Ready exhausted in-play.
+        let readied = ready_all_in_play(&mut snap).unwrap();
+        assert!(readied.contains(&"E1".into()));
+        assert!(readied.contains(&"asset1".into()));
+        assert!(!snap.data.board.cards["E1"].exhausted);
+        assert!(!snap.data.board.cards["asset1"].exhausted);
+
+        let places = vec![inv_places()];
+        let (draws, resources) = upkeep_draw_and_resource(&mut snap, &places).unwrap();
+        assert_eq!(draws, vec![("inv1".into(), 1)]);
+        assert_eq!(resources, vec![("inv1".into(), 1)]);
+        assert_eq!(snap.resources_of("P1"), 1);
+        assert_eq!(snap.data.board.regions["hand"].card_ids.len(), 10);
+
+        let discards = check_hand_size(&mut snap, &places).unwrap();
+        assert_eq!(discards[0].1.len(), 2); // 10 → 8
+        assert_eq!(snap.data.board.regions["hand"].card_ids.len(), 8);
+        assert_eq!(snap.data.board.regions["discard"].card_ids.len(), 2);
+
+        let mut rt = SeqRuntime::new();
+        let attacks =
+            resolve_enemy_phase_attacks(&mut snap, &mut rt, &["inv1".into()], &|_| 2).unwrap();
+        assert_eq!(attacks.len(), 1);
+        assert_eq!(attacks[0].damage_dealt, 2);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 2);
+    }
+
+    #[test]
+    fn advance_resolving_runs_1_2_body() {
+        let mut snap = board_for_bodies();
+        snap.data.framework.round = 1;
+        begin_round(&mut snap); // round 2 → mythos 1.1
+        let mut rt = SeqRuntime::new();
+        let ctx = StepCtx {
+            agenda_tokens_region: "agenda_tok".into(),
+            agenda_threshold: 99,
+            investigators: vec![inv_places()],
+            enemy_damage: BTreeMap::new(),
+        };
+        // 1.1 → 1.2
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Mythos12PlaceDoom);
+        assert!(rep.doom_placed);
+        assert_eq!(doom_in_play(&snap), 1);
     }
 }

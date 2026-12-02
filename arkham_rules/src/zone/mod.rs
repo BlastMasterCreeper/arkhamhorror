@@ -4,9 +4,15 @@
 //! (was in-play ∧ now out). Consequences (token→pool, discard attachments,
 //! lasting expiry) share a **simultaneous** Intent package with the move —
 //! not inline then, not a separate "leave is a timing" listener.
+//!
+//! Defeat leave **destination** (23 #13): Victory/Vengeance → victory display;
+//! otherwise owner discard / encounter discard / REMOVED for unowned story assets.
 
+use crate::characteristic::{
+    has_effective_keyword, BlankTable, DefinitionTable,
+};
 use crate::intent::{commit, Intent};
-use crate::world::{Snapshot, TOKEN_SUPPLY};
+use crate::world::{CardType, Snapshot, TOKEN_SUPPLY};
 
 /// Places that count as in-play (Grimoire; ATTACHED included for cascade).
 pub fn place_is_in_play(place: &str) -> bool {
@@ -14,6 +20,90 @@ pub fn place_is_in_play(place: &str) -> bool {
         place,
         "play_area" | "threat_area" | "attached" | "on"
     )
+}
+
+/// Caller-owned leave destinations (23 #13 · design/22).
+#[derive(Clone, Debug)]
+pub struct LeaveRoutes {
+    pub owner_discard: String,
+    pub encounter_discard: String,
+    pub victory_display: String,
+    pub removed: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeaveDestKind {
+    OwnerDiscard,
+    EncounterDiscard,
+    VictoryDisplay,
+    Removed,
+}
+
+/// Resolve leave-play destination for a card (Victory/Vengeance hint wins).
+///
+/// - Keyword `victory` / `vengeance` → victory display
+/// - Unowned story asset (`owner_id` empty, type Asset) → REMOVED
+/// - Enemy with player owner (weakness) → owner discard
+/// - Enemy → encounter discard
+/// - Asset / else → owner discard
+pub fn leave_destination(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    card_id: &str,
+    routes: &LeaveRoutes,
+) -> (String, LeaveDestKind) {
+    let victory = has_effective_keyword(&snap.data, defs, blanks, card_id, "victory")
+        || has_effective_keyword(&snap.data, defs, blanks, card_id, "vengeance");
+    if victory {
+        return (routes.victory_display.clone(), LeaveDestKind::VictoryDisplay);
+    }
+    let Some(card) = snap.data.board.cards.get(card_id) else {
+        return (
+            routes.encounter_discard.clone(),
+            LeaveDestKind::EncounterDiscard,
+        );
+    };
+    match card.card_type {
+        CardType::Enemy => {
+            if !card.owner_id.is_empty() && card.owner_id != "encounter" {
+                (
+                    routes.owner_discard.clone(),
+                    LeaveDestKind::OwnerDiscard,
+                )
+            } else {
+                (
+                    routes.encounter_discard.clone(),
+                    LeaveDestKind::EncounterDiscard,
+                )
+            }
+        }
+        CardType::Asset if card.owner_id.is_empty() => {
+            (routes.removed.clone(), LeaveDestKind::Removed)
+        }
+        _ => (routes.owner_discard.clone(), LeaveDestKind::OwnerDiscard),
+    }
+}
+
+/// Leave-play via [`zone_move`] using [`leave_destination`] for `to_region`.
+pub fn leave_play_routed(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    card_id: impl Into<String>,
+    from_region: impl Into<String>,
+    routes: &LeaveRoutes,
+    attachment_discard: Option<&str>,
+) -> Result<(Snapshot, ZoneMoveReport, LeaveDestKind), ZoneError> {
+    let card_id = card_id.into();
+    let from_region = from_region.into();
+    let (to, kind) = leave_destination(&snap, defs, blanks, &card_id, routes);
+    if !snap.data.board.regions.contains_key(&to) {
+        return Err(ZoneError::MissingRegion(to));
+    }
+    let att_owned = attachment_discard.map(|s| s.to_string()).unwrap_or_else(|| to.clone());
+    let (snap, rep) = zone_move(snap, card_id, from_region, to, Some(att_owned.as_str()))?;
+    Ok((snap, rep, kind))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -469,5 +559,179 @@ mod tests {
             drawn_card_id: String::new(),
             subject_id: String::new(),
         };
+    }
+
+    #[test]
+    fn leave_destination_victory_beats_default_discard() {
+        use crate::characteristic::{DefinitionTable, PrintedProfile};
+        use std::collections::BTreeSet;
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "threat".into(),
+            Region {
+                id: "threat".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["E1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "edisc".into(),
+            Region {
+                id: "edisc".into(),
+                place: "discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: "victory_display".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "removed".into(),
+            Region {
+                id: "removed".into(),
+                place: "removed".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "odisc".into(),
+            Region {
+                id: "odisc".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+
+        let mut defs = DefinitionTable::default();
+        let mut kws = BTreeSet::new();
+        kws.insert("victory".into());
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: kws,
+                ..PrintedProfile::default()
+            },
+        );
+        let routes = LeaveRoutes {
+            owner_discard: "odisc".into(),
+            encounter_discard: "edisc".into(),
+            victory_display: "victory".into(),
+            removed: "removed".into(),
+        };
+        let (to, kind) = leave_destination(&snap, &defs, None, "E1", &routes);
+        assert_eq!(kind, LeaveDestKind::VictoryDisplay);
+        assert_eq!(to, "victory");
+
+        let (out, rep, kind) =
+            leave_play_routed(snap, &defs, None, "E1", "threat", &routes, None).unwrap();
+        assert!(rep.leave_play);
+        assert_eq!(kind, LeaveDestKind::VictoryDisplay);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn leave_destination_unowned_story_asset_removed() {
+        use crate::characteristic::DefinitionTable;
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "lita".into(),
+            Card {
+                id: "lita".into(),
+                definition_id: "lita".into(),
+                card_type: CardType::Asset,
+                owner_id: String::new(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["lita".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "removed".into(),
+            Region {
+                id: "removed".into(),
+                place: "removed".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "odisc".into(),
+            Region {
+                id: "odisc".into(),
+                place: "discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "edisc".into(),
+            Region {
+                id: "edisc".into(),
+                place: "discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: "victory_display".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let defs = DefinitionTable::default();
+        let routes = LeaveRoutes {
+            owner_discard: "odisc".into(),
+            encounter_discard: "edisc".into(),
+            victory_display: "victory".into(),
+            removed: "removed".into(),
+        };
+        let (_, kind) = leave_destination(&snap, &defs, None, "lita", &routes);
+        assert_eq!(kind, LeaveDestKind::Removed);
     }
 }

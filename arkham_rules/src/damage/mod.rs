@@ -103,6 +103,14 @@ pub fn deal(
     ))
 }
 
+fn map_zone(e: crate::zone::ZoneError) -> DamageError {
+    match e {
+        crate::zone::ZoneError::Commit(c) => DamageError::Commit(c),
+        crate::zone::ZoneError::MissingRegion(r) => DamageError::MissingRegion(r),
+        other => DamageError::MissingRegion(format!("zone:{other:?}")),
+    }
+}
+
 /// If damage+horror ≥ thresholds, nest leave-play (MoveCard to discard).
 pub fn defeat_if_threshold(
     snap: Snapshot,
@@ -138,17 +146,60 @@ pub fn defeat_if_threshold(
         discard_region,
         Some(discard_region),
     )
-    .map_err(|e| match e {
-        crate::zone::ZoneError::Commit(c) => DamageError::Commit(c),
-        crate::zone::ZoneError::MissingRegion(r) => DamageError::MissingRegion(r),
-        other => DamageError::MissingRegion(format!("zone:{other:?}")),
-    })?;
+    .map_err(map_zone)?;
     Ok((
         snap,
         DealReport {
             dealt: 0,
             defeated: true,
         },
+    ))
+}
+
+/// Threshold defeat with Victory / REMOVED leave routing (23 #13).
+pub fn defeat_if_threshold_routed(
+    snap: Snapshot,
+    defs: &crate::characteristic::DefinitionTable,
+    blanks: Option<&crate::characteristic::BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &crate::zone::LeaveRoutes,
+    health: i32,
+    sanity: i32,
+) -> Result<(Snapshot, DealReport, Option<crate::zone::LeaveDestKind>), DamageError> {
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(DamageError::MissingRegion(from_region.into()));
+    }
+    let dmg = snap.token_on_card(subject_id, "damage");
+    let hor = snap.token_on_card(subject_id, "horror");
+    let over = (health > 0 && dmg >= health) || (sanity > 0 && hor >= sanity);
+    if !over {
+        return Ok((
+            snap,
+            DealReport {
+                dealt: 0,
+                defeated: false,
+            },
+            None,
+        ));
+    }
+    let (snap, _, kind) = crate::zone::leave_play_routed(
+        snap,
+        defs,
+        blanks,
+        subject_id,
+        from_region,
+        routes,
+        None,
+    )
+    .map_err(map_zone)?;
+    Ok((
+        snap,
+        DealReport {
+            dealt: 0,
+            defeated: true,
+        },
+        Some(kind),
     ))
 }
 
