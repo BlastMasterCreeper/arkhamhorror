@@ -425,7 +425,7 @@ pub fn resolve_drawn_encounter_card(
                             timing: TIMING_AFTER_ENCOUNTER_CARD.into(),
                             location_id: loc,
                             mover_id: Some(card_id.into()),
-                            trigger_subject_id: None,
+                            ..FireContext::default()
                         },
                         defs,
                         blanks,

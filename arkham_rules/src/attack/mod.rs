@@ -3,6 +3,10 @@
 //! AOO is an **initiation brick**, not a free-floating mount: after paying costs
 //! that provoke AOO, nest `perform_attack` per ready engaged enemy unless
 //! `SkipAoo` Divert applies.
+//!
+//! Retaliate / Alert are **keyword mounts** fired from the skill-test brick
+//! (post ST.7 / pre ST.8) via [`crate::mount::fire_post_st7_fail`] — presence of
+//! the mount is the gate; do not re-read keyword strings at fire time.
 
 use crate::action::read_skip_aoo;
 use crate::damage::{deal, Affliction, DamageError};

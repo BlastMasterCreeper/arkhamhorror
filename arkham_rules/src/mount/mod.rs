@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::action::{self, ActionError, MoveKind, MoveSpec};
+use crate::attack::{self, AttackError, AttackKind, AttackReport, AttackSpec};
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
     after_created_at, AutoEngageError, EngageError, EngageReport,
@@ -25,6 +26,8 @@ pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
 pub const TIMING_AFTER_ENEMY_ATTACK: &str = "after_enemy_attack";
 /// After investigator Fight against enemy (post-ST.7 was-attacked).
 pub const TIMING_AFTER_WAS_ATTACKED: &str = "after_was_attacked";
+/// Post ST.7 / pre ST.8 skill-test brick — Retaliate / Alert keyword mounts.
+pub const TIMING_POST_ST7_FAIL: &str = "post_st7_fail";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountSource {
@@ -54,6 +57,10 @@ pub enum MountBody {
     },
     /// Keyword Elusive — disengage, move adjacent (prefer empty), exhaust.
     ElusiveFlee,
+    /// Keyword Retaliate — post combat-fail attack (ready + colocated; no engage req).
+    RetaliateAttack,
+    /// Keyword Alert — post agility-fail attack (ready + colocated; no engage req).
+    AlertAttack,
     /// No-op body — used to assert FrameworkPriority drain order.
     Trace,
 }
@@ -128,8 +135,16 @@ pub struct FireContext {
     pub location_id: Option<String>,
     /// Card that just moved / entered (optional).
     pub mover_id: Option<String>,
-    /// Subject that triggered this emit (Elusive: the enemy who attacked / was attacked).
+    /// Subject that triggered this emit (Elusive / Retaliate / Alert: the enemy).
     pub trigger_subject_id: Option<String>,
+    /// Skill under test (Retaliate=`combat`, Alert=`agility`).
+    pub skill: Option<String>,
+    /// ST.6 failed — Retaliate/Alert only fire on fail.
+    pub test_failed: bool,
+    /// Investigator who failed the test (attack target).
+    pub against_investigator_id: Option<String>,
+    /// Thin printed enemy damage for the trigger subject.
+    pub enemy_damage: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -143,6 +158,7 @@ pub struct FireReport {
     pub patrol_moved: Vec<String>,
     pub surge_drawn: Vec<String>,
     pub elusive_fled: Vec<String>,
+    pub retaliate_alert: Vec<(AttackKind, AttackReport)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,6 +167,7 @@ pub enum MountError {
     Engage(EngageError),
     AutoEngage(AutoEngageError),
     Action(ActionError),
+    Attack(AttackError),
     MissingLocation,
 }
 
@@ -192,6 +209,7 @@ pub fn fire(
                 patrol,
                 surge,
                 elusive,
+                retaliate_alert,
             } => {
                 report.fired.push(mount.id.clone());
                 if let Some(e) = engage {
@@ -209,6 +227,9 @@ pub fn fire(
                 if let Some(id) = elusive {
                     report.elusive_fled.push(id);
                 }
+                if let Some(ra) = retaliate_alert {
+                    report.retaliate_alert.push(ra);
+                }
             }
             FireOne::Skipped => report.skipped.push(mount.id.clone()),
         }
@@ -223,6 +244,7 @@ enum FireOne {
         patrol: Option<String>,
         surge: Option<Vec<String>>,
         elusive: Option<String>,
+        retaliate_alert: Option<(AttackKind, AttackReport)>,
     },
     Skipped,
 }
@@ -234,6 +256,7 @@ fn fire_one_fired() -> FireOne {
         patrol: None,
         surge: None,
         elusive: None,
+        retaliate_alert: None,
     }
 }
 
@@ -305,7 +328,119 @@ fn fire_one(
             }
             fire_elusive(snap, rt, subject)
         }
+        MountBody::RetaliateAttack => {
+            fire_retaliate_alert(
+                snap,
+                rt,
+                mount,
+                ctx,
+                AttackKind::Retaliate,
+                "combat",
+                "seq.attack.retaliate",
+            )
+        }
+        MountBody::AlertAttack => {
+            fire_retaliate_alert(
+                snap,
+                rt,
+                mount,
+                ctx,
+                AttackKind::Alert,
+                "agility",
+                "seq.attack.alert",
+            )
+        }
         MountBody::Trace => Ok(fire_one_fired()),
+    }
+}
+
+fn keyword_subject(mount: &Mount) -> String {
+    mount
+        .subject_id
+        .clone()
+        .or_else(|| match &mount.source {
+            MountSource::Keyword { card_id, .. } => Some(card_id.clone()),
+            MountSource::RulesBuiltin => None,
+        })
+        .unwrap_or_default()
+}
+
+fn same_location(snap: &Snapshot, a: &str, b: &str) -> bool {
+    match (snap.location_of(a), snap.location_of(b)) {
+        (Some(la), Some(lb)) => la == lb,
+        _ => false,
+    }
+}
+
+fn fire_retaliate_alert(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    mount: &Mount,
+    ctx: &FireContext,
+    kind: AttackKind,
+    required_skill: &str,
+    flow: &str,
+) -> Result<FireOne, MountError> {
+    if !ctx.test_failed || ctx.skill.as_deref() != Some(required_skill) {
+        return Ok(FireOne::Skipped);
+    }
+    let subject = keyword_subject(mount);
+    if subject.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    if let Some(trigger) = &ctx.trigger_subject_id {
+        if &subject != trigger {
+            return Ok(FireOne::Skipped);
+        }
+    }
+    let Some(inv) = ctx.against_investigator_id.as_deref() else {
+        return Ok(FireOne::Skipped);
+    };
+    let Some(enemy) = snap.data.board.cards.get(&subject) else {
+        return Ok(FireOne::Skipped);
+    };
+    if enemy.card_type != CardType::Enemy || enemy.exhausted {
+        return Ok(FireOne::Skipped);
+    }
+    if !same_location(snap, &subject, inv) {
+        return Ok(FireOne::Skipped);
+    }
+    let dmg = ctx.enemy_damage;
+    let eid = subject.clone();
+    let inv_owned = inv.to_string();
+    let nested = rt.nest(
+        snap,
+        Trigger::new(flow),
+        RunOpts::default(),
+        |snap, _rt| {
+            match attack::perform_attack(
+                snap.clone(),
+                &AttackSpec {
+                    enemy_id: eid.clone(),
+                    investigator_id: inv_owned.clone(),
+                    kind,
+                    damage: dmg,
+                },
+            ) {
+                Ok((next, rep)) => {
+                    *snap = next;
+                    Ok(rep)
+                }
+                Err(e) => Err(SeqError::Halt(format!("post_st7:{e:?}"))),
+            }
+        },
+    );
+    match nested {
+        Ok(rep) => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+            patrol: None,
+            surge: None,
+            elusive: None,
+            retaliate_alert: Some((kind, rep)),
+        }),
+        Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
     }
 }
 
@@ -391,6 +526,7 @@ fn fire_hunter(
             patrol: None,
             surge: None,
             elusive: None,
+            retaliate_alert: None,
         }),
         Ok(false) => Ok(FireOne::Skipped),
         Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
@@ -472,6 +608,7 @@ fn fire_patrol(
             patrol: Some(enemy_id),
             surge: None,
             elusive: None,
+            retaliate_alert: None,
         }),
         Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -533,6 +670,7 @@ fn fire_surge(
             patrol: None,
             surge: Some(drawn),
             elusive: None,
+            retaliate_alert: None,
         }),
         Ok(_) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -642,6 +780,7 @@ fn fire_elusive(
             patrol: None,
             surge: None,
             elusive: Some(enemy_id),
+            retaliate_alert: None,
         }),
         Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -708,6 +847,78 @@ fn location_has_investigator(snap: &Snapshot, loc: &str) -> bool {
                 .map(|s| !s.eliminated)
                 .unwrap_or(true)
     })
+}
+
+/// Mount Retaliate keyword (post ST.7 combat fail).
+pub fn mount_keyword_retaliate(table: &mut MountTable, enemy_id: impl Into<String>) {
+    let enemy_id = enemy_id.into();
+    let id = format!("keyword.retaliate.{enemy_id}");
+    table.insert(Mount {
+        id,
+        timing: TIMING_POST_ST7_FAIL.into(),
+        priority: mount_band::KEYWORD,
+        source: MountSource::Keyword {
+            card_id: enemy_id.clone(),
+            keyword: "retaliate".into(),
+        },
+        body: MountBody::RetaliateAttack,
+        subject_id: Some(enemy_id),
+    });
+}
+
+/// Mount Alert keyword (post ST.7 agility fail).
+pub fn mount_keyword_alert(table: &mut MountTable, enemy_id: impl Into<String>) {
+    let enemy_id = enemy_id.into();
+    let id = format!("keyword.alert.{enemy_id}");
+    table.insert(Mount {
+        id,
+        timing: TIMING_POST_ST7_FAIL.into(),
+        priority: mount_band::KEYWORD,
+        source: MountSource::Keyword {
+            card_id: enemy_id.clone(),
+            keyword: "alert".into(),
+        },
+        body: MountBody::AlertAttack,
+        subject_id: Some(enemy_id),
+    });
+}
+
+/// Post ST.7 / pre ST.8 — fire Retaliate / Alert mounts for the enemy under test.
+/// Does **not** re-read keyword strings; presence of the mount is the gate.
+pub fn fire_post_st7_fail(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    table: &MountTable,
+    enemy_id: &str,
+    investigator_id: &str,
+    skill: &str,
+    success: bool,
+    damage: i32,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireReport, MountError> {
+    if enemy_id.is_empty() || success {
+        return Ok(FireReport {
+            timing: TIMING_POST_ST7_FAIL.into(),
+            ..FireReport::default()
+        });
+    }
+    fire(
+        snap,
+        rt,
+        table,
+        &FireContext {
+            timing: TIMING_POST_ST7_FAIL.into(),
+            trigger_subject_id: Some(enemy_id.into()),
+            skill: Some(skill.into()),
+            test_failed: true,
+            against_investigator_id: Some(investigator_id.into()),
+            enemy_damage: damage,
+            ..FireContext::default()
+        },
+        defs,
+        blanks,
+    )
 }
 
 /// Mount Elusive on both attack / was-attacked timings (enter-play / setup).
@@ -932,7 +1143,7 @@ pub fn after_location_move_with_clues(
             timing: TIMING_COLOCATION.into(),
             location_id: Some(destination_location_id.into()),
             mover_id: Some(mover_id.into()),
-            trigger_subject_id: None,
+            ..FireContext::default()
         },
         defs,
         blanks,
@@ -969,9 +1180,7 @@ pub fn fire_enemy_3_2(
         table,
         &FireContext {
             timing: TIMING_ENEMY_3_2.into(),
-            location_id: None,
-            mover_id: None,
-            trigger_subject_id: None,
+            ..FireContext::default()
         },
         defs,
         blanks,
@@ -1464,5 +1673,126 @@ mod tests {
             fire_after_enemy_attack(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
         assert!(rep.elusive_fled.is_empty());
         assert!(rep.skipped.iter().any(|id| id.contains("elusive")));
+    }
+
+    fn snap_colocation_for_post_st7(exhausted: bool) -> Snapshot {
+        let (mut snap, _) = colocation_snap();
+        snap.data.board.regions.get_mut("on1").unwrap().card_ids =
+            vec!["inv1".into(), "E1".into()];
+        snap.data.board.regions.get_mut("on2").unwrap().card_ids.clear();
+        snap.data.board.cards.get_mut("E1").unwrap().exhausted = exhausted;
+        // Tokens host for damage.
+        snap.data.board.regions.insert(
+            "tok".into(),
+            crate::world::Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..crate::world::Region::default()
+            },
+        );
+        snap
+    }
+
+    #[test]
+    fn retaliate_fires_from_mount_not_keyword_reread() {
+        let mut snap = snap_colocation_for_post_st7(false);
+        let defs = DefinitionTable::default(); // no printed retaliate keyword
+        let mut table = MountTable::new();
+        mount_keyword_retaliate(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "combat", false, 2, &defs, None,
+        )
+        .unwrap();
+        assert_eq!(rep.retaliate_alert.len(), 1);
+        assert_eq!(rep.retaliate_alert[0].0, AttackKind::Retaliate);
+        assert_eq!(rep.retaliate_alert[0].1.damage_dealt, 2);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 2);
+    }
+
+    #[test]
+    fn alert_fires_without_engagement() {
+        let mut snap = snap_colocation_for_post_st7(false);
+        let defs = DefinitionTable::default();
+        let mut table = MountTable::new();
+        mount_keyword_alert(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "agility", false, 1, &defs, None,
+        )
+        .unwrap();
+        assert_eq!(rep.retaliate_alert.len(), 1);
+        assert_eq!(rep.retaliate_alert[0].0, AttackKind::Alert);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+    }
+
+    #[test]
+    fn no_mount_means_no_retaliate_even_if_defs_had_keyword() {
+        use crate::characteristic::PrintedProfile;
+        let mut snap = snap_colocation_for_post_st7(false);
+        let mut defs = DefinitionTable::default();
+        let mut keywords = std::collections::BTreeSet::new();
+        keywords.insert("retaliate".into());
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords,
+                ..PrintedProfile::default()
+            },
+        );
+        let table = MountTable::new(); // not mounted
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "combat", false, 2, &defs, None,
+        )
+        .unwrap();
+        assert!(rep.retaliate_alert.is_empty());
+        assert_eq!(snap.token_on_card("inv1", "damage"), 0);
+    }
+
+    #[test]
+    fn exhausted_skips_retaliate_mount() {
+        let mut snap = snap_colocation_for_post_st7(true);
+        let defs = DefinitionTable::default();
+        let mut table = MountTable::new();
+        mount_keyword_retaliate(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "combat", false, 2, &defs, None,
+        )
+        .unwrap();
+        assert!(rep.retaliate_alert.is_empty());
+        assert!(rep.skipped.iter().any(|id| id.contains("retaliate")));
+    }
+
+    #[test]
+    fn success_skips_post_st7_without_firing() {
+        let mut snap = snap_colocation_for_post_st7(false);
+        let defs = DefinitionTable::default();
+        let mut table = MountTable::new();
+        mount_keyword_retaliate(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "combat", true, 2, &defs, None,
+        )
+        .unwrap();
+        assert!(rep.retaliate_alert.is_empty());
+        assert!(rep.fired.is_empty());
+        assert_eq!(snap.token_on_card("inv1", "damage"), 0);
+    }
+
+    #[test]
+    fn wrong_skill_skips_retaliate() {
+        let mut snap = snap_colocation_for_post_st7(false);
+        let defs = DefinitionTable::default();
+        let mut table = MountTable::new();
+        mount_keyword_retaliate(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep = fire_post_st7_fail(
+            &mut snap, &mut rt, &table, "E1", "inv1", "agility", false, 2, &defs, None,
+        )
+        .unwrap();
+        assert!(rep.retaliate_alert.is_empty());
     }
 }
