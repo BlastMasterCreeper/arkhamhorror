@@ -378,8 +378,18 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
+    /// Expanded from keyword Aloof — skip auto-engage; unengaged FORBID Fight.
+    Aloof {
+        #[serde(default)]
+        subject_id: String,
+    },
     /// Expanded from keyword Massive — virtual engage / never threat; not a keyword gate.
     Massive {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Permanent — cannot leave play (except elimination; thin).
+    Permanent {
         #[serde(default)]
         subject_id: String,
     },

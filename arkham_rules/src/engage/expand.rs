@@ -10,11 +10,12 @@
 
 use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
 use crate::intent::{commit, Intent};
+use crate::restriction::{is_aloof, register_aloof};
 use crate::world::{
     CardType, DirectivePayload, InfoShell, Policy, PolicyBody, Snapshot, Subject,
 };
 
-use super::{blocks_auto_engage, register_block_auto_engage, EngageError};
+use super::EngageError;
 
 /// Whether Massive element is registered (expanded Divert).
 pub fn is_massive(snap: &Snapshot, enemy_id: &str) -> bool {
@@ -132,7 +133,7 @@ pub fn register_massive(
 
 /// Unpack enemy keywords → Register elements. Call at spawn / enter-play.
 ///
-/// - aloof → [`register_block_auto_engage`]
+/// - aloof → [`register_aloof`] (skip auto-engage + unengaged Fight forbid)
 /// - massive → [`register_massive`]
 pub fn expand_enemy_keywords(
     mut snap: Snapshot,
@@ -140,14 +141,12 @@ pub fn expand_enemy_keywords(
     blanks: Option<&BlankTable>,
     enemy_id: &str,
 ) -> Result<Snapshot, EngageError> {
-    if has_effective_keyword(&snap.data, defs, blanks, enemy_id, "aloof")
-        && !blocks_auto_engage(&snap, enemy_id)
+    if has_effective_keyword(&snap.data, defs, blanks, enemy_id, "aloof") && !is_aloof(&snap, enemy_id)
     {
-        snap = register_block_auto_engage(
-            snap,
-            enemy_id,
-            format!("aloof:{enemy_id}"),
-            enemy_id,
+        snap = register_aloof(snap, enemy_id, format!("aloof:{enemy_id}"), enemy_id).map_err(
+            |e| match e {
+                crate::restriction::RestrictionError::Commit(c) => EngageError::Commit(c),
+            },
         )?;
     }
     if has_effective_keyword(&snap.data, defs, blanks, enemy_id, "massive")

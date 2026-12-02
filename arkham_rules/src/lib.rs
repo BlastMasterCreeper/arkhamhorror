@@ -28,6 +28,7 @@ pub mod mount;
 pub mod prey;
 pub mod priority;
 pub mod query;
+pub mod restriction;
 pub mod seq;
 pub mod skill_test;
 pub mod slot;
@@ -163,6 +164,11 @@ pub use world::{
     GateScope, GainedCharacteristic, GuardPolarity, InfoShell, LimboKind, LimitStore,
     ListenerPayload, LogEntry, ModifierPayload, Policy, PolicyBody, PolicyKind, Region,
     RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
+};
+pub use restriction::{
+    blocks_unique_enter_play, expand_restriction_keywords, forbids_leave_play,
+    forbids_unengaged_fight, is_aloof, is_permanent, register_aloof, register_permanent,
+    unique_copy_in_play, RestrictionError,
 };
 pub use zone::{
     leave_play_cleanup_intents, place_is_in_play, zone_move, ZoneError, ZoneMoveReport,

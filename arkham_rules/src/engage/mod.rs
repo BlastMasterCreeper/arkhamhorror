@@ -82,11 +82,13 @@ pub enum EngageError {
     Commit(crate::intent::CommitError),
 }
 
-/// Whether 禁自动交战 Divert applies (冷漠与卡面 Suppress 同读口).
+/// Whether 禁自动交战 Divert applies (冷漠 Aloof 与卡面 Suppress 同读口).
 pub fn blocks_auto_engage(snap: &Snapshot, enemy_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
-            divert: DirectivePayload::SuppressAutoEngage { subject_id },
+            divert:
+                DirectivePayload::SuppressAutoEngage { subject_id }
+                | DirectivePayload::Aloof { subject_id },
         } => subject_id == enemy_id,
         _ => false,
     })
