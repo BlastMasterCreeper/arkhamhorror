@@ -4,19 +4,34 @@
 //! keyword strings. Peril already registers in encounter G2; Massive/Aloof
 //! auto-engage live under [`crate::engage`]. This module covers:
 //! - Aloof unengaged Fight forbid
-//! - Unique enter-play query (by title)
+//! - Unique enter-play query (by title) + setup overflow → owner set-aside
 //! - Permanent leave-play forbid
+//!
+//! Unique follow-ups (FAQ / Grimoire):
+//! 1. Player play with same title in play → initiation blocked (query only).
+//! 2. Unique encounter displacing unique player → simultaneous discard (later).
+//! 3. Setup: multiple unique permanents same title (e.g. 03308) → choose one
+//!    into play; others **owner set-aside** (not limbo; no dedicated unique zone).
+
+use std::collections::BTreeMap;
 
 use crate::characteristic::{
     has_effective_keyword, BlankTable, DefinitionTable,
 };
+use crate::choice::{pick_one, AutoChoiceMode};
 use crate::intent::{commit, Intent};
 use crate::world::{
     DirectivePayload, InfoShell, Policy, PolicyBody, Snapshot, Subject,
 };
+
+/// Owner set-aside place for unique-permanent setup overflow (out of play).
+pub const PLACE_SET_ASIDE: &str = "set_aside";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RestrictionError {
     Commit(crate::intent::CommitError),
+    MissingRegion(String),
+    MissingCard(String),
 }
 
 fn place_counts_in_play(place: &str) -> bool {
@@ -219,6 +234,115 @@ pub fn expand_restriction_keywords(
     Ok(snap)
 }
 
+/// One unique-permanent candidate at setup (not yet in play).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UniquePermanentOffer {
+    pub card_id: String,
+    pub from_region: String,
+    /// Owner play area region id.
+    pub play_region: String,
+    /// Owner [`PLACE_SET_ASIDE`] region id.
+    pub set_aside_region: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UniquePermanentSetupReport {
+    pub entered_play: Vec<String>,
+    pub set_aside: Vec<String>,
+    pub titles_resolved: Vec<String>,
+}
+
+/// Setup: resolve unique permanents that would enter play together (FAQ 03308).
+///
+/// Per title: if a copy is already in play → all offers for that title go to
+/// set-aside. Else pick one ([`AutoChoiceMode`]; lead/ask breaks ties) into
+/// play + Permanent Register; remaining copies → owner set-aside (not deck,
+/// not limbo).
+pub fn resolve_unique_permanent_setup(
+    mut snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    offers: &[UniquePermanentOffer],
+    mode: AutoChoiceMode,
+    seed: u64,
+    ask: Option<&dyn Fn(&[String]) -> String>,
+) -> Result<(Snapshot, UniquePermanentSetupReport), RestrictionError> {
+    let mut report = UniquePermanentSetupReport::default();
+    // title → offers that are unique∧permanent
+    let mut by_title: BTreeMap<String, Vec<&UniquePermanentOffer>> = BTreeMap::new();
+    for offer in offers {
+        if !snap.data.board.cards.contains_key(&offer.card_id) {
+            return Err(RestrictionError::MissingCard(offer.card_id.clone()));
+        }
+        if !has_effective_keyword(&snap.data, defs, blanks, &offer.card_id, "unique") {
+            continue;
+        }
+        if !has_effective_keyword(&snap.data, defs, blanks, &offer.card_id, "permanent") {
+            continue;
+        }
+        let title = card_title(&snap, defs, &offer.card_id);
+        by_title.entry(title).or_default().push(offer);
+    }
+
+    for (title, group) in by_title {
+        report.titles_resolved.push(title.clone());
+        let already = unique_copy_in_play(&snap, defs, blanks, &title, None);
+        if already.is_some() {
+            for offer in &group {
+                snap = move_to_region(snap, &offer.card_id, &offer.from_region, &offer.set_aside_region)?;
+                report.set_aside.push(offer.card_id.clone());
+            }
+            continue;
+        }
+        let ids: Vec<String> = group.iter().map(|o| o.card_id.clone()).collect();
+        let chosen = if ids.len() == 1 {
+            ids[0].clone()
+        } else {
+            pick_one(&ids, mode, seed, ask)
+        };
+        for offer in &group {
+            if offer.card_id == chosen {
+                snap = move_to_region(snap, &offer.card_id, &offer.from_region, &offer.play_region)?;
+                snap = register_permanent(
+                    snap,
+                    &offer.card_id,
+                    format!("permanent:{}", offer.card_id),
+                    &offer.card_id,
+                )?;
+                report.entered_play.push(offer.card_id.clone());
+            } else {
+                snap = move_to_region(snap, &offer.card_id, &offer.from_region, &offer.set_aside_region)?;
+                report.set_aside.push(offer.card_id.clone());
+            }
+        }
+    }
+    Ok((snap, report))
+}
+
+fn move_to_region(
+    snap: Snapshot,
+    card_id: &str,
+    from_region: &str,
+    to_region: &str,
+) -> Result<Snapshot, RestrictionError> {
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(RestrictionError::MissingRegion(from_region.into()));
+    }
+    if snap.data.board.regions.get(to_region).is_none() {
+        return Err(RestrictionError::MissingRegion(to_region.into()));
+    }
+    let (next, _) = commit(
+        snap,
+        &[Intent::MoveCard {
+            card_id: card_id.into(),
+            from_region: from_region.into(),
+            to_region: to_region.into(),
+        }],
+    )
+    .map_err(RestrictionError::Commit)?;
+    Ok(next)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,5 +531,263 @@ mod tests {
         assert!(forbids_leave_play(&snap, "gun"));
         let err = zone_move(snap, "gun", "play", "discard", None).unwrap_err();
         assert!(matches!(err, ZoneError::ForbiddenLeavePlay(_)));
+    }
+
+    fn snap_two_unique_permanents() -> (Snapshot, DefinitionTable) {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "inv2".into(),
+            Card {
+                id: "inv2".into(),
+                definition_id: "inv2".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "obol1".into(),
+            Card {
+                id: "obol1".into(),
+                definition_id: "03308".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "obol2".into(),
+            Card {
+                id: "obol2".into(),
+                definition_id: "03308".into(),
+                card_type: CardType::Asset,
+                owner_id: "P2".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "stage1".into(),
+            Region {
+                id: "stage1".into(),
+                place: "setup_stage".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["obol1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "stage2".into(),
+            Region {
+                id: "stage2".into(),
+                place: "setup_stage".into(),
+                host_card_id: "inv2".into(),
+                card_ids: vec!["obol2".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "play1".into(),
+            Region {
+                id: "play1".into(),
+                place: "play_area".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "play2".into(),
+            Region {
+                id: "play2".into(),
+                place: "play_area".into(),
+                host_card_id: "inv2".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "aside1".into(),
+            Region {
+                id: "aside1".into(),
+                place: PLACE_SET_ASIDE.into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "aside2".into(),
+            Region {
+                id: "aside2".into(),
+                place: PLACE_SET_ASIDE.into(),
+                host_card_id: "inv2".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        seats.insert("inv2".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "03308",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into(), "permanent".into()]),
+                title: "Charon's Obol".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    fn obol_offers() -> Vec<UniquePermanentOffer> {
+        vec![
+            UniquePermanentOffer {
+                card_id: "obol1".into(),
+                from_region: "stage1".into(),
+                play_region: "play1".into(),
+                set_aside_region: "aside1".into(),
+            },
+            UniquePermanentOffer {
+                card_id: "obol2".into(),
+                from_region: "stage2".into(),
+                play_region: "play2".into(),
+                set_aside_region: "aside2".into(),
+            },
+        ]
+    }
+
+    #[test]
+    fn unique_permanent_setup_one_play_rest_set_aside() {
+        let (snap, defs) = snap_two_unique_permanents();
+        let (out, rep) = resolve_unique_permanent_setup(
+            snap,
+            &defs,
+            None,
+            &obol_offers(),
+            AutoChoiceMode::RegistrationOrder,
+            0,
+            None,
+        )
+        .unwrap();
+        // sorted ids: obol1, obol2 → RegistrationOrder picks obol1
+        assert_eq!(rep.entered_play, vec!["obol1".to_string()]);
+        assert_eq!(rep.set_aside, vec!["obol2".to_string()]);
+        assert!(is_permanent(&out, "obol1"));
+        assert!(!is_permanent(&out, "obol2"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play1")
+            .unwrap()
+            .card_ids
+            .contains(&"obol1".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("aside2")
+            .unwrap()
+            .card_ids
+            .contains(&"obol2".into()));
+        assert_eq!(
+            out.data
+                .board
+                .regions
+                .get("aside2")
+                .unwrap()
+                .place,
+            PLACE_SET_ASIDE
+        );
+    }
+
+    #[test]
+    fn unique_permanent_setup_ask_picks_second() {
+        let (snap, defs) = snap_two_unique_permanents();
+        let ask = |_c: &[String]| "obol2".to_string();
+        let (out, rep) = resolve_unique_permanent_setup(
+            snap,
+            &defs,
+            None,
+            &obol_offers(),
+            AutoChoiceMode::Ask,
+            0,
+            Some(&ask),
+        )
+        .unwrap();
+        assert_eq!(rep.entered_play, vec!["obol2".to_string()]);
+        assert_eq!(rep.set_aside, vec!["obol1".to_string()]);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("aside1")
+            .unwrap()
+            .card_ids
+            .contains(&"obol1".into()));
+    }
+
+    #[test]
+    fn unique_permanent_setup_already_in_play_sets_all_aside() {
+        let (mut snap, defs) = snap_two_unique_permanents();
+        // Put a third copy already in play under inv1.
+        snap.data.board.cards.insert(
+            "obol0".into(),
+            Card {
+                id: "obol0".into(),
+                definition_id: "03308".into(),
+                card_type: CardType::Asset,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play1")
+            .unwrap()
+            .card_ids
+            .push("obol0".into());
+        let (out, rep) = resolve_unique_permanent_setup(
+            snap,
+            &defs,
+            None,
+            &obol_offers(),
+            AutoChoiceMode::RegistrationOrder,
+            0,
+            None,
+        )
+        .unwrap();
+        assert!(rep.entered_play.is_empty());
+        assert_eq!(rep.set_aside.len(), 2);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("aside1")
+            .unwrap()
+            .card_ids
+            .contains(&"obol1".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("aside2")
+            .unwrap()
+            .card_ids
+            .contains(&"obol2".into()));
     }
 }

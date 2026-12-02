@@ -146,6 +146,10 @@ pub fn expand_enemy_keywords(
         snap = register_aloof(snap, enemy_id, format!("aloof:{enemy_id}"), enemy_id).map_err(
             |e| match e {
                 crate::restriction::RestrictionError::Commit(c) => EngageError::Commit(c),
+                crate::restriction::RestrictionError::MissingRegion(r)
+                | crate::restriction::RestrictionError::MissingCard(r) => {
+                    EngageError::MissingRegion(r)
+                }
             },
         )?;
     }
