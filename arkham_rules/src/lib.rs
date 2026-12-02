@@ -123,9 +123,11 @@ pub use encounter::{
 };
 pub use mount::{
     after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
-    fire_enemy_3_2, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_surge,
-    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
-    MountTable, TIMING_AFTER_ENCOUNTER_CARD, TIMING_COLOCATION, TIMING_ENEMY_3_2,
+    fire_after_enemy_attack, fire_after_was_attacked, fire_enemy_3_2, mount_keyword_elusive,
+    mount_keyword_hunter, mount_keyword_patrol, mount_keyword_surge, mount_rules_builtins,
+    FireContext, FireReport, Mount, MountBody, MountError, MountSource, MountTable,
+    TIMING_AFTER_ENCOUNTER_CARD, TIMING_AFTER_ENEMY_ATTACK, TIMING_AFTER_WAS_ATTACKED,
+    TIMING_COLOCATION, TIMING_ENEMY_3_2,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,

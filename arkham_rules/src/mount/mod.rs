@@ -11,15 +11,20 @@ use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
     after_created_at, AutoEngageError, EngageError, EngageReport,
 };
+use crate::intent::{commit, Intent};
 use crate::priority::{mount_band, PriorityQueue};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
-use crate::world::{CardType, Snapshot};
+use crate::world::{CardType, RelationBody, Snapshot};
 
 /// Timing keys shared by keyword mounts (auto-engage is not mount-timed).
 pub const TIMING_COLOCATION: &str = "colocation_established";
 pub const TIMING_ENEMY_3_2: &str = "ENEMY_3_2";
 /// After one encounter card's priority settle (Surge delayed redraw).
 pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
+/// After enemy `perform_attack` resolves (phase / AOO / retaliate / alert).
+pub const TIMING_AFTER_ENEMY_ATTACK: &str = "after_enemy_attack";
+/// After investigator Fight against enemy (post-ST.7 was-attacked).
+pub const TIMING_AFTER_WAS_ATTACKED: &str = "after_was_attacked";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountSource {
@@ -47,6 +52,8 @@ pub enum MountBody {
         limbo_region: String,
         drawer_id: String,
     },
+    /// Keyword Elusive — disengage, move adjacent (prefer empty), exhaust.
+    ElusiveFlee,
     /// No-op body — used to assert FrameworkPriority drain order.
     Trace,
 }
@@ -121,6 +128,8 @@ pub struct FireContext {
     pub location_id: Option<String>,
     /// Card that just moved / entered (optional).
     pub mover_id: Option<String>,
+    /// Subject that triggered this emit (Elusive: the enemy who attacked / was attacked).
+    pub trigger_subject_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -133,6 +142,7 @@ pub struct FireReport {
     pub hunter_moved: Vec<String>,
     pub patrol_moved: Vec<String>,
     pub surge_drawn: Vec<String>,
+    pub elusive_fled: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,6 +191,7 @@ pub fn fire(
                 hunter,
                 patrol,
                 surge,
+                elusive,
             } => {
                 report.fired.push(mount.id.clone());
                 if let Some(e) = engage {
@@ -195,6 +206,9 @@ pub fn fire(
                 if let Some(ids) = surge {
                     report.surge_drawn.extend(ids);
                 }
+                if let Some(id) = elusive {
+                    report.elusive_fled.push(id);
+                }
             }
             FireOne::Skipped => report.skipped.push(mount.id.clone()),
         }
@@ -208,15 +222,26 @@ enum FireOne {
         hunter: Option<String>,
         patrol: Option<String>,
         surge: Option<Vec<String>>,
+        elusive: Option<String>,
     },
     Skipped,
+}
+
+fn fire_one_fired() -> FireOne {
+    FireOne::Fired {
+        engage: None,
+        hunter: None,
+        patrol: None,
+        surge: None,
+        elusive: None,
+    }
 }
 
 fn fire_one(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     mount: &Mount,
-    _ctx: &FireContext,
+    ctx: &FireContext,
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
@@ -264,12 +289,23 @@ fn fire_one(
                 blanks,
             )
         }
-        MountBody::Trace => Ok(FireOne::Fired {
-            engage: None,
-            hunter: None,
-            patrol: None,
-            surge: None,
-        }),
+        MountBody::ElusiveFlee => {
+            let subject = mount
+                .subject_id
+                .clone()
+                .or_else(|| match &mount.source {
+                    MountSource::Keyword { card_id, .. } => Some(card_id.clone()),
+                    MountSource::RulesBuiltin => None,
+                })
+                .unwrap_or_default();
+            if let Some(trigger) = &ctx.trigger_subject_id {
+                if &subject != trigger {
+                    return Ok(FireOne::Skipped);
+                }
+            }
+            fire_elusive(snap, rt, subject)
+        }
+        MountBody::Trace => Ok(fire_one_fired()),
     }
 }
 
@@ -354,6 +390,7 @@ fn fire_hunter(
             hunter: Some(enemy_id),
             patrol: None,
             surge: None,
+            elusive: None,
         }),
         Ok(false) => Ok(FireOne::Skipped),
         Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
@@ -434,6 +471,7 @@ fn fire_patrol(
             hunter: None,
             patrol: Some(enemy_id),
             surge: None,
+            elusive: None,
         }),
         Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
@@ -494,10 +532,250 @@ fn fire_surge(
             hunter: None,
             patrol: None,
             surge: Some(drawn),
+            elusive: None,
         }),
         Ok(_) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
         Err(e) => Err(MountError::Seq(e)),
     }
+}
+
+fn fire_elusive(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    enemy_id: String,
+) -> Result<FireOne, MountError> {
+    if enemy_id.is_empty() {
+        return Ok(FireOne::Skipped);
+    }
+    let Some(enemy) = snap.data.board.cards.get(&enemy_id).cloned() else {
+        return Ok(FireOne::Skipped);
+    };
+    if enemy.card_type != CardType::Enemy || enemy.exhausted {
+        return Ok(FireOne::Skipped);
+    }
+    // Mount presence = elusive element; do not re-read keyword.
+
+    let Some((from_loc, from_region)) = enemy_play_region(snap, &enemy_id) else {
+        return Ok(FireOne::Skipped);
+    };
+
+    let fled = rt.nest(
+        snap,
+        Trigger::new("seq.keyword.elusive"),
+        RunOpts::default(),
+        |snap, _rt| {
+            // 1) Clear engagement relations.
+            let mut intents: Vec<Intent> = snap
+                .data
+                .facts
+                .relations
+                .iter()
+                .filter_map(|(id, r)| match &r.body {
+                    RelationBody::Engagement {
+                        enemy_id: e,
+                        ..
+                    } if e == &enemy_id => Some(Intent::CompanionRemove { id: id.clone() }),
+                    _ => None,
+                })
+                .collect();
+
+            // 2) If in threat_area, return to location `on` first.
+            let on_region = snap
+                .region_id_for_place(&from_loc, "on")
+                .cloned()
+                .ok_or_else(|| SeqError::Halt("elusive:missing on".into()))?;
+            if from_region != on_region {
+                intents.push(Intent::MoveCard {
+                    card_id: enemy_id.clone(),
+                    from_region: from_region.clone(),
+                    to_region: on_region.clone(),
+                });
+            }
+            if !intents.is_empty() {
+                let (next, _) = commit(snap.clone(), &intents)
+                    .map_err(|e| SeqError::Halt(format!("elusive_disengage:{e:?}")))?;
+                *snap = next;
+            }
+
+            // 3) Pick adjacent (prefer no investigator) and move if any.
+            if let Some(dest) = pick_flee_destination(snap, &from_loc) {
+                if dest != from_loc {
+                    let to_region = snap
+                        .region_id_for_place(&dest, "on")
+                        .cloned()
+                        .ok_or_else(|| SeqError::Halt("elusive:missing dest".into()))?;
+                    match action::effect_move(
+                        snap.clone(),
+                        &MoveSpec {
+                            subject_id: enemy_id.clone(),
+                            from_region: on_region.clone(),
+                            to_region,
+                            destination_location_id: dest,
+                            kind: MoveKind::Move,
+                        },
+                    ) {
+                        Ok((next, _)) => *snap = next,
+                        Err(e) => {
+                            return Err(SeqError::Halt(format!("elusive_move:{e:?}")));
+                        }
+                    }
+                }
+            }
+
+            // 4) Exhaust (ability resolves even if nowhere to flee).
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::SetExhausted {
+                    card_id: enemy_id.clone(),
+                    exhausted: true,
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("elusive_exhaust:{e:?}")))?;
+            *snap = next;
+            Ok(true)
+        },
+    );
+    match fled {
+        Ok(true) => Ok(FireOne::Fired {
+            engage: None,
+            hunter: None,
+            patrol: None,
+            surge: None,
+            elusive: Some(enemy_id),
+        }),
+        Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
+    }
+}
+
+/// Enemy's play location + current region (location `on` or investigator threat).
+fn enemy_play_region(snap: &Snapshot, enemy_id: &str) -> Option<(String, String)> {
+    if let Some(loc) = snap.location_of(enemy_id) {
+        let rid = snap.region_id_for_place(loc, "on")?.clone();
+        return Some((loc.clone(), rid));
+    }
+    for region in snap.data.board.regions.values() {
+        if region.place != "threat_area" {
+            continue;
+        }
+        if !region.card_ids.iter().any(|id| id == enemy_id) {
+            continue;
+        }
+        let inv = &region.host_card_id;
+        let loc = snap.location_of(inv)?.clone();
+        return Some((loc, region.id.clone()));
+    }
+    None
+}
+
+fn pick_flee_destination(snap: &Snapshot, from_loc: &str) -> Option<String> {
+    let card = snap.data.board.cards.get(from_loc)?;
+    let mut empty = Vec::new();
+    let mut occupied = Vec::new();
+    let mut cons = card.connections.clone();
+    cons.sort();
+    for dest in cons {
+        if snap.data.board.cards.get(&dest).map(|c| c.card_type) != Some(CardType::Location) {
+            continue;
+        }
+        if location_has_investigator(snap, &dest) {
+            occupied.push(dest);
+        } else {
+            empty.push(dest);
+        }
+    }
+    empty.into_iter().next().or_else(|| occupied.into_iter().next())
+}
+
+fn location_has_investigator(snap: &Snapshot, loc: &str) -> bool {
+    let Some(rid) = snap.region_id_for_place(loc, "on") else {
+        return false;
+    };
+    let Some(region) = snap.data.board.regions.get(rid) else {
+        return false;
+    };
+    region.card_ids.iter().any(|id| {
+        snap.data
+            .board
+            .cards
+            .get(id)
+            .map(|c| c.card_type == CardType::Investigator)
+            .unwrap_or(false)
+            && snap
+                .data
+                .seats
+                .get(id)
+                .map(|s| !s.eliminated)
+                .unwrap_or(true)
+    })
+}
+
+/// Mount Elusive on both attack / was-attacked timings (enter-play / setup).
+pub fn mount_keyword_elusive(table: &mut MountTable, enemy_id: impl Into<String>) {
+    let enemy_id = enemy_id.into();
+    for (suffix, timing) in [
+        ("attack", TIMING_AFTER_ENEMY_ATTACK),
+        ("was_attacked", TIMING_AFTER_WAS_ATTACKED),
+    ] {
+        let id = format!("keyword.elusive.{suffix}.{enemy_id}");
+        table.insert(Mount {
+            id,
+            timing: timing.into(),
+            priority: mount_band::KEYWORD,
+            source: MountSource::Keyword {
+                card_id: enemy_id.clone(),
+                keyword: "elusive".into(),
+            },
+            body: MountBody::ElusiveFlee,
+            subject_id: Some(enemy_id.clone()),
+        });
+    }
+}
+
+/// After enemy attack resolves — fire Elusive mounts for that enemy.
+pub fn fire_after_enemy_attack(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    table: &MountTable,
+    enemy_id: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireReport, MountError> {
+    fire(
+        snap,
+        rt,
+        table,
+        &FireContext {
+            timing: TIMING_AFTER_ENEMY_ATTACK.into(),
+            trigger_subject_id: Some(enemy_id.into()),
+            ..FireContext::default()
+        },
+        defs,
+        blanks,
+    )
+}
+
+/// After Fight vs enemy (post-ST.7) — fire Elusive was-attacked mounts.
+pub fn fire_after_was_attacked(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    table: &MountTable,
+    enemy_id: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireReport, MountError> {
+    fire(
+        snap,
+        rt,
+        table,
+        &FireContext {
+            timing: TIMING_AFTER_WAS_ATTACKED.into(),
+            trigger_subject_id: Some(enemy_id.into()),
+            ..FireContext::default()
+        },
+        defs,
+        blanks,
+    )
 }
 
 /// Mount Patrol keyword (target location from Spawn-like ① instruction).
@@ -652,6 +930,7 @@ pub fn after_location_move_with_clues(
             timing: TIMING_COLOCATION.into(),
             location_id: Some(destination_location_id.into()),
             mover_id: Some(mover_id.into()),
+            trigger_subject_id: None,
         },
         defs,
         blanks,
@@ -690,6 +969,7 @@ pub fn fire_enemy_3_2(
             timing: TIMING_ENEMY_3_2.into(),
             location_id: None,
             mover_id: None,
+            trigger_subject_id: None,
         },
         defs,
         blanks,
@@ -1098,5 +1378,89 @@ mod tests {
         assert_eq!(rep.fired, vec!["high", "mid", "low"]);
         assert_eq!(rep.considered, vec!["high", "mid", "low"]);
         assert_eq!(rt.bus.events[0].priority, Some(90));
+    }
+
+    #[test]
+    fn elusive_flees_after_enemy_attack_from_threat() {
+        use crate::intent::{engagement_relation, Intent};
+        let (mut snap, defs) = colocation_snap();
+        // Put E1 in inv1 threat at L1; L2 empty adjacent.
+        let (snap2, _) = commit(
+            snap,
+            &[
+                Intent::MoveCard {
+                    card_id: "E1".into(),
+                    from_region: "on2".into(),
+                    to_region: "threat".into(),
+                },
+                Intent::FactInsert {
+                    relation: engagement_relation("eng1", "E1", "E1", "inv1"),
+                },
+            ],
+        )
+        .unwrap();
+        snap = snap2;
+        let mut table = MountTable::new();
+        mount_keyword_elusive(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep =
+            fire_after_enemy_attack(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
+        assert!(rep.elusive_fled.iter().any(|id| id == "E1"));
+        assert!(!snap.is_engaged_with("E1", "inv1"));
+        assert!(snap.data.board.cards.get("E1").unwrap().exhausted);
+        // Prefer empty adjacent L2.
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("on2")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!snap
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn elusive_was_attacked_path_exhausts_even_without_exit() {
+        let (mut snap, defs) = colocation_snap();
+        // Only L1 with inv+E1 on same location; give L1 no connections → nowhere to flee.
+        snap.data.board.cards.get_mut("L1").unwrap().connections.clear();
+        snap.data.board.regions.get_mut("on1").unwrap().card_ids = vec!["inv1".into(), "E1".into()];
+        snap.data.board.regions.get_mut("on2").unwrap().card_ids.clear();
+        let mut table = MountTable::new();
+        mount_keyword_elusive(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep =
+            fire_after_was_attacked(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
+        assert!(rep.elusive_fled.iter().any(|id| id == "E1"));
+        assert!(snap.data.board.cards.get("E1").unwrap().exhausted);
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn elusive_exhausted_skips() {
+        let (mut snap, defs) = colocation_snap();
+        snap.data.board.cards.get_mut("E1").unwrap().exhausted = true;
+        let mut table = MountTable::new();
+        mount_keyword_elusive(&mut table, "E1");
+        let mut rt = SeqRuntime::new();
+        let rep =
+            fire_after_enemy_attack(&mut snap, &mut rt, &table, "E1", &defs, None).unwrap();
+        assert!(rep.elusive_fled.is_empty());
+        assert!(rep.skipped.iter().any(|id| id.contains("elusive")));
     }
 }
