@@ -1,7 +1,7 @@
 class_name ElusiveResolver
 extends RefCounted
 
-## 逃逸（Elusive）· Grimoire / 08 §6.5
+## 飘忽（Elusive）· Grimoire / 08 §6.5
 ##
 ## 两条路径（互斥分类，非同时）：
 ## - 敌人 **攻击**（阶段 / 借机 / 反击 / 警戒）→ perform_attack 后 try_flee_after_enemy_attack
@@ -42,7 +42,7 @@ static func _try_flee(
 				"subject": MoveFlow.SUBJECT_ENEMY,
 				"enemy_id": enemy_id,
 				"destination_id": dest,
-				## 逃逸目标已从连接中选取 → 移动（遵守连接），邻接直达。
+				## 飘忽目标已从连接中选取 → 移动（遵守连接），邻接直达。
 				"move_kind": MoveFlow.KIND_MOVE,
 				"mode": MoveFlow.MODE_DIRECT,
 				"auto_engage": false,
@@ -73,7 +73,7 @@ static func _try_flee(
 				"via": &"seq.effect.move",
 			}
 		)
-	## fled=true：逃逸能力已结算（即使无处可去、地点未变）。
+	## fled=true：飘忽能力已结算（即使无处可去、地点未变）。
 	return {"ok": true, "fled": true, "to_location": enemy.location_tag, "moved": fled}
 
 

@@ -58,7 +58,7 @@ python tools/analyze_arkhamdb_cards.py
 | `enemy_*` | 战斗/猎杀数值 | `enemy_stats()` |
 | `shroud` / `clues` | 地点 | investigate |
 | `doom` | 场景 | act/agenda |
-| `hidden` | 布尔 | **隐私（Hidden）关键词**（引擎）；≠ ArkhamDB API 的 `hidden`（常=linked/b 面不进遭遇库列表，如 01121b / 12179b） |
+| `hidden` | 布尔 | **隐秘（Hidden）关键词**（引擎）；≠ ArkhamDB API 的 `hidden`（常=linked/b 面不进遭遇库列表，如 01121b / 12179b） |
 | `back_card_type` | enemy / treachery / location（可选） | Act/Agenda **`linked_card`** 遭遇类型背面；翻面按抽取流程（`as_drawn=false`） |
 | `encounter_code` | 遭遇套 | **有值 ⇒ 冒险卡牌**（Scenario card）；与正面 type 正交 |
 | `card_back` | `player` \| `encounter` | **卡背类型**（无文本背面 / 牌库外观）；≠ `card_type`；≠ `CardFace` |
@@ -130,7 +130,7 @@ python tools/analyze_arkhamdb_cards.py
 | `massive_text` | 2 | engage 拒绝 |
 | `cannot` | 12 | RESTRICTION 增长表（人工细分 Intent） |
 | `immune` | 0 | Core 2026 两包无 immune 文本 |
-| `hidden` 字段 | ≥1 | 隐私 E4（见 encounter 包具体卡） |
+| `hidden` 字段 | ≥1 | 隐秘 E4（见 encounter 包具体卡） |
 
 ---
 

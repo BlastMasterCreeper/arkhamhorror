@@ -285,7 +285,7 @@ Grimoire *Retaliate* / *Alert* 均写 **after applying all results for that skil
 
 **ST.7 `on_fail` 内**（apply 进行中）：Fight **失败转嫁**（§6.6）、卡面 *If you fail* Composition 等 — **不含** retaliate/alert 的 `perform_attack`。
 
-### 6.5 Elusive（逃逸）
+### 6.5 Elusive（飘忽）
 
 Grimoire：未横置 + elusive 在 **攻击** 或 **被攻击** resolve 之后 → disengage all → 移相邻（优先无调查员）→ exhaust。
 
@@ -296,7 +296,7 @@ Grimoire：未横置 + elusive 在 **攻击** 或 **被攻击** resolve 之后 �
 
 **借机攻击** 是敌人发起的 **攻击**（`AttackKind.OPPORTUNITY`），走上行 hook，**不是**「被攻击」。Fight 才是「被攻击」。
 
-**OQ-03-05**（已裁决）：借机攻击 **会** 触发逃逸 — 归入敌人 **攻击** 路径。
+**OQ-03-05**（已裁决）：借机攻击 **会** 触发飘忽 — 归入敌人 **攻击** 路径。
 
 ### 6.6 Fight 失败转嫁伤害 · 威胁区 · 庞大（Grimoire Fight Action）
 

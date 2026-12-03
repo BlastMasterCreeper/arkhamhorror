@@ -366,7 +366,7 @@ class KeywordMountService:
 |---|---:|---|---|---|---|---|
 | **surge** | 3 首行 | **LISTENER**（延时） | `LAZY` / 抽出后 | LISTENER 开火后卸标记 | After 本条抽取 · nest 再抽 | 竖切 `KeywordConsumer`；不进抽牌优先队列 |
 | **peril** | 2 | **RESTRICTION** | **`AT_DRAW_G2`** | G4 初 Unregister | L4 REST-E-PLAY/TRIGGER/COMMIT | 挂载即生效 |
-| **hidden** | **0** 印刷 | **RESTRICTION** + Domain 揭示 | **`AT_REVELATION`** | expose / 合法离手 | REST-E-MOVE | Core 无印刷隐私；ArkhamDB `hidden` 旗标 ≠ 本词 |
+| **hidden** | **0** 印刷 | **RESTRICTION** + Domain 揭示 | **`AT_REVELATION`** | expose / 合法离手 | REST-E-MOVE | Core 无印刷隐秘；ArkhamDB `hidden` 旗标 ≠ 本词 |
 | **aloof** | 6 | **RESTRICTION** | `AT_ENTER_PLAY` | leave play | 禁自动交战；未交战 cannot Fight | spawn 内核读「拥有」以跳过 auto engage |
 | **hunter** | 12 敌人 | **LISTENER** | **`AT_ENTER_PLAY`** | leave play | `@ seq.enemy.3_2` 移动 | 12074 导入误伤 |
 | **retaliate** | 9 | **LISTENER** | **`AT_ENTER_PLAY`** | leave play | Fight 失败 post-ST7 → attack | 与 Alert 同攻击层 |
@@ -428,7 +428,7 @@ RR *enemy instructions (spawn and prey)* · [07 §0.1.2](07-effect-primitives.md
 | 关键词 | mount | Lifetime | payload / Intent | 消费 | 现状 |
 |---|---|---|---|---|---|
 | **Peril** 险境 | `AT_DRAW_G2` | `WHILE_DRAWN_CARD_RESOLVING` | `FORBID_PLAY` / `TRIGGER` / `COMMIT`（非 drawer） | L4 | ✅ |
-| **Hidden** 隐私 | `AT_REVELATION` | 在手直至 expose | `FORBID_LEAVE_HAND`；另写 Domain `is_hidden` / FaceAudience | REST-E-MOVE；E4 秘密入手 | 运行时有；导入把 ArkhamDB `hidden` 旗标误当本词 |
+| **Hidden** 隐秘 | `AT_REVELATION` | 在手直至 expose | `FORBID_LEAVE_HAND`；另写 Domain `is_hidden` / FaceAudience | REST-E-MOVE；E4 秘密入手 | 运行时有；导入把 ArkhamDB `hidden` 旗标误当本词 |
 | **Aloof** 冷漠 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 禁自动交战；未交战 `FORBID` Fight | Fight / Engage Intent；spawn 内核读拥有以跳过 auto engage | ✅ |
 | **Massive** 庞大 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 永不进威胁区；虚拟交战同地点全体 | Engage / AOO 读交战；**3.3 攻击路径见 §3.2.7 REPLACE** | ✅ |
 | **Permanent** 永久（对局） | `AT_SETUP` 开场进场 | 直至卡面允许离场 | `FORBID_MOVE` 离场 | REST-E-MOVE | △ Domain 旗标 |
@@ -442,7 +442,7 @@ RR *enemy instructions (spawn and prey)* · [07 §0.1.2](07-effect-primitives.md
 | **Patrol** 巡逻 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 同锚 · pri **20** | nest `seq.keyword.patrol`（向括号目标移 1 步） | ✅ §3.2.7 |
 | **Retaliate** 反击 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | Fight 失败 · post-ST7 | `perform_attack(RETALIATE)` | ✅ |
 | **Alert** 警戒 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | Evade 失败 · post-ST7 | `perform_attack(ALERT)` | ✅ 未进 `keywords[]` |
-| **Elusive** 逃逸 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 敌人攻击后 / 被 Fight 后 | disengage → 相邻 → exhaust | ✅ 未进 `keywords[]` |
+| **Elusive** 飘忽 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 敌人攻击后 / 被 Fight 后 | disengage → 相邻 → exhaust | ✅ 未进 `keywords[]` |
 | **Doomed** 厄运降临 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 击败（非 discard） | 当前密谋 +1 毁灭 | ✅ 未进 `keywords[]` |
 | **Surge** 涌动 | 印刷 lazy；gained `AT_GRANT` | 绑本条抽取；开火后卸标记 | 本条抽取 **AFTER**（已结算） | nest `seq.draw.encounter` amount=1 | ✅ `KeywordConsumer` 竖切 |
 | **Starting** 起始 | `AT_SETUP` / 换牌后 | `UNTIL_FIRED` | 起手+mulligan 之后 | 检索 1 张 Starting 入手 | 无 |
@@ -502,8 +502,8 @@ Servant of Flame：Hunter. Prey (lowest [agility]). Retaliate. Victory 2.
 
 1. 导入：首行 `Name.` → `keywords[]`；`Spawn –` / `Prey –` / 括号 → 对应 Spec，**不**进 keywords。
 2. `KeywordProfile.buff_types` → AbilityCompiler 模板 Register；**禁止**新 BuffType。
-3. RESTRICTION 模板：险境为样板；隐私、冷漠、庞大、永久、独特共用 mount。
-4. LISTENER 模板：3.2 猎手/巡逻收 emit；反击/警戒/逃逸已有内核；涌动竖切收成 After-draw LISTENER。
+3. RESTRICTION 模板：险境为样板；隐秘、冷漠、庞大、永久、独特共用 mount。
+4. LISTENER 模板：3.2 猎手/巡逻收 emit；反击/警戒/飘忽已有内核；涌动竖切收成 After-draw LISTENER。
 5. 快速：打出形式（`play_form`），种类仍是 `PLAY_CARD`，不 Register LISTENER。
 6. 参数 Spec：Uses / Seal 补齐；Patrol 括号已有测试路径。
 7. 构筑类不进 `KeywordConsumer`。
@@ -530,7 +530,7 @@ AFTER 本条抽取
 
 #### 3.2.6 LISTENER / Buff 的注册与注销场合（已裁决）
 
-> **问题**：支援资产的 Forced / `[reaction]` 可以 **进场 Register、离场 Unregister**（`WHILE_IN_PLAY`）。关键词和不少能力 **不在场上** 也要生效（涌动在暂存区、隐私在手、起始在牌库）。`on_card_leave_play` **只卸** `WHILE_IN_PLAY`，不能当唯一注销钩。
+> **问题**：支援资产的 Forced / `[reaction]` 可以 **进场 Register、离场 Unregister**（`WHILE_IN_PLAY`）。关键词和不少能力 **不在场上** 也要生效（涌动在暂存区、隐秘在手、起始在牌库）。`on_card_leave_play` **只卸** `WHILE_IN_PLAY`，不能当唯一注销钩。
 >
 > **绑已有流程，不另开场合节点**：禁止 `PERIL_CHECK`、`DRAWN_CARD_FINALIZE`、`CARD_DRAWN` 一类 **只为挂载发明的独立钩**。注册/注销要么是 **已有 `seq.*` handler 里的砖**（G2 / G4 / WHEN / AFTER），要么是这些流程 **已经在做的广义区划迁移**（L0 zone 写入）。
 >
@@ -543,7 +543,7 @@ AFTER 本条抽取
 | 类 | 绑什么 | 例子 |
 |---|---|---|
 | **A. 已有 seq 砖** | `register_flow_id` + `register_slot` | 险境 Register = `seq.draw.encounter` **G2**（已有 `_step_peril_register`）；卸 = 同流程 **G4**（已有 `_step_g4_resolve`） |
-| **B. 广义移动（区划）** | `register_flow_id` 可空；`register_slot` = 过滤别名 `ENTER_PLAY` / `LEAVE_PLAY` / `ENTER_HAND` / … | 猎手：spawn / 打出里的 L0 广义移动且目标为场上；隐私：秘密入手 = 迁入手牌 |
+| **B. 广义移动（区划）** | `register_flow_id` 可空；`register_slot` = 过滤别名 `ENTER_PLAY` / `LEAVE_PLAY` / `ENTER_HAND` / … | 猎手：spawn / 打出里的 L0 广义移动且目标为场上；隐秘：秘密入手 = 迁入手牌 |
 
 `GRANT` = 效果 Register 砖（已有 Composition）；`FIRED` = `UNTIL_FIRED` 跑完自卸（已有 Lifetime）。二者都不是新检查节点。`seq.setup` = 现有开局管线（`ScenarioSetupFlow` / 换牌 / 游戏开始），不是为关键词另开的场合节点。
 
@@ -563,10 +563,10 @@ on_card_leave_play(card)
 |---|---|---|---|---|---|
 | **Surge** 涌动 | LISTENER 延时 | `seq.draw.encounter` **WHEN**（抽取步骤后；gained：效果 `GRANT` 砖） | 同流程 **AFTER** 开火 = `FIRED` | `UNTIL_FIRED` | **LIMBO** |
 | **Peril** 险境 | RESTRICTION | `seq.draw.encounter` **G2** | 同流程 **G4**（`unregister_by_drawn_card`；**不是** `LEAVE_PLAY`） | `WHILE_DRAWN_CARD_RESOLVING` | **LIMBO** |
-| **Hidden** 隐私 | RESTRICTION | `seq.encounter.revelation` / `seq.enter_hand` 的 **ENTER_HAND** | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
+| **Hidden** 隐秘 | RESTRICTION | `seq.encounter.revelation` / `seq.enter_hand` 的 **ENTER_HAND** | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
 | **Aloof / Massive** | RESTRICTION | **ENTER_PLAY**（`seq.encounter.spawn` / 打出已有 L0） | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Hunter / Patrol** | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
-| **Retaliate / Alert / Elusive** 逃逸 | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
+| **Retaliate / Alert / Elusive** 飘忽 | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Doomed** 厄运降临 | LISTENER | **ENTER_PLAY** | 击败内核开火后随 **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Swarming** 蜂拥 | LISTENER 延时 | **ENTER_PLAY** | 进场父流程 **AFTER** = `FIRED` | `UNTIL_FIRED` | PLAY |
 | **Starting** 起始 | LISTENER 延时 | `seq.setup` 开局（牌在库） | 同流程换牌后砖 **AFTER** = `FIRED` | `WHILE_IN_DECK` + `UNTIL_FIRED` | **DECK** |
@@ -590,7 +590,7 @@ on_card_leave_play(card)
 | 密谋（Agenda）/ 场景（Act）Forced、Constant | 成为当前卡（`seq.setup` 或推进后进场） | **翻面离场**（a 面卸 `WHILE_IN_PLAY`；效果造的 `DURATION`/`UNTIL_FIRED` **保留**） | `WHILE_IN_PLAY` | PLAY |
 | 调查员卡能力 | `seq.setup`（调查员开局即在场） | 淘汰 **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **显现** Revelation | **不**长期 Register；抽到时 nest `seq.encounter.revelation` / `seq.enter_hand` | 子流程 pop | 无 | LIMBO / 入手瞬间 |
-| 隐私牌上的 Constant / Forced / `[reaction]` | **ENTER_HAND**（与 Hidden 同时） | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
+| 隐秘牌上的 Constant / Forced / `[reaction]` | **ENTER_HAND**（与 Hidden 同时） | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
 | Fast 事件「Play when/after …」 | **不**挂场上 LISTENER；`PLAY_FAST_TIMING`，种类仍是 `PLAY_CARD` | 打出后进 limbo 结算 | 无 | **HAND** |
 | 效果创造的延时 | 效果 `GRANT` / Register 砖 | `FIRED` | `UNTIL_FIRED` | 不绑源卡 zone |
 | 效果创造的持续 | 效果 Register 砖 | Duration tick；**默认不**随源卡离场（`WHILE_SOURCE_IN_PLAY` 才绑） | `DURATION` / `WHILE_SOURCE_IN_PLAY` | 任意 |
@@ -962,7 +962,7 @@ class ListenerPayload:
 |---|---|---|---|
 | 资产 / 敌人印刷 Forced、`[reaction]`、`[free]` | `ENTER_PLAY` | `WHILE_IN_PLAY` | `LEAVE_PLAY` |
 | 密谋（Agenda）/ 场景（Act）印刷 Forced | 成为当前卡 | `WHILE_IN_PLAY` | 翻面离场（效果造的延时 **保留**） |
-| 隐私牌 Constant / Forced | `ENTER_HAND` | `WHILE_HIDDEN_IN_HAND` | `LEAVE_HAND` |
+| 隐秘牌 Constant / Forced | `ENTER_HAND` | `WHILE_HIDDEN_IN_HAND` | `LEAVE_HAND` |
 | 显现 | **不**长期 Register；抽到 nest | — | 子流程 pop |
 | 关键词涌动 | `seq.draw.encounter` WHEN / 效果 GRANT 砖 | `UNTIL_FIRED` | 同流程 AFTER 开火后 |
 | 关键词猎手等 | `ENTER_PLAY` | `WHILE_IN_PLAY` | `LEAVE_PLAY` |
@@ -984,7 +984,7 @@ enum LifetimeKind {
     WHILE_IN_PLAY,                 # ENTER_PLAY 挂、LEAVE_PLAY 卸
     WHILE_SOURCE_IN_PLAY,          # 效果 Buff 绑源卡在场
     WHILE_DRAWN_CARD_RESOLVING,    # 险境 / 动态涌动标记；G4 只卸 RESTRICTION
-    WHILE_HIDDEN_IN_HAND,          # 隐私入手挂、离手卸
+    WHILE_HIDDEN_IN_HAND,          # 隐秘入手挂、离手卸
     WHILE_IN_HAND,
     WHILE_IN_DECK,                 # Starting
     WHILE_SET_ASIDE,               # 绑定
@@ -1010,7 +1010,7 @@ class DurationAnchor {
 | at **start of next mythos**（一次） | `UNTIL_FIRED` |
 | 在场 Constant | `WHILE_IN_PLAY` |
 | 抽到后结算期间（险境） | `WHILE_DRAWN_CARD_RESOLVING` |
-| 隐私在手 | `WHILE_HIDDEN_IN_HAND` |
+| 隐秘在手 | `WHILE_HIDDEN_IN_HAND` |
 | 起始在库 | `WHILE_IN_DECK` |
 | 绑定 set-aside | `WHILE_SET_ASIDE` |
 
@@ -1329,7 +1329,7 @@ L4 与专用入口 **双查**（COLLECT 筛 eligible + 动作前再拦）对 **�
 | `PLAY` | 打出 asset/event | `FORBID_PLAY` | peril E3；immune play | REST-E-PLAY | Kind **已实现**；**ActionSystem 待接** |
 | `TRIGGER` | initiate 能力 | `FORBID_TRIGGER` | peril E3；[reaction]/Forced | REST-E-TRIGGER | **已实现** · COLLECT L4 + Initiation |
 | `COMMIT_TO_TEST` | commit skill | `FORBID_COMMIT_TO_TEST` | peril E3 | REST-E-COMMIT | **已实现** |
-| `LEAVE_HAND` | 卡牌离开 HAND（move / discard / spawn 等） | `FORBID_LEAVE_HAND` | 隐私（Hidden）E4 | REST-E-MOVE（`StateMutator.move_card`） | **已实现** |
+| `LEAVE_HAND` | 卡牌离开 HAND（move / discard / spawn 等） | `FORBID_LEAVE_HAND` | 隐秘（Hidden）E4 | REST-E-MOVE（`StateMutator.move_card`） | **已实现** |
 | —（原流程分支） | 借机不跑 | `SKIP_AOO` | 「This action does not provoke…」 | REST-E-AOO：`read_skip_aoo` | **已实现** · 翻译叶见 [20 §4](20-card-translation-schema.md) |
 | —（原流程分支） | 自动交战不跑 | `SUPPRESS_AUTO_ENGAGE` | 「移入后 engages you」（明示交战，非 Prey/Lead；冷漠/横置仍靠 mode=effect） | REST-E-AUTO-ENGAGE：`read_suppress_auto_engage` | **已实现** · 理由见 [20 §4.2.1](20-card-translation-schema.md) |
 | —（原流程读取） | 伤/恐分摊候选与约束 | `ASSIGN_CONSTRAINT` | 03109 prior-fill · 09007 min · 60232 max-trait · 04015/Bodyguard include · GRANT_CAPACITY | REST-E-ASSIGN：`DamageAssigner` @ `DamagePipeline` Assign | **已实现** · [07 §4](07-effect-resolution.md) |
@@ -1377,7 +1377,7 @@ Immune（「immune to player card effects」）→ `RESTRICTION` + `Condition`�
 | Composition `spend_clues_group`（无独立 seq；与推进花线索同 Intent） | REST-E-EFFECT | `FORBID_SPEND_CLUE` | 拦 Intent | **已实现** |
 | Composition draw atom / `seq.draw.investigator` 等价点 | REST-E-DRAW | `FORBID_DRAW` | 拦 Intent | **已实现** |
 | `SkillTestEngine.commit_card`（检定 ST 投入；非独立 `seq.commit`） | REST-E-COMMIT | `FORBID_COMMIT_TO_TEST` | 拦 Intent | **已实现** |
-| `StateMutator.move_card`（离手；隐私等） | REST-E-MOVE | `FORBID_LEAVE_HAND` | 拦 Intent | **已实现** |
+| `StateMutator.move_card`（离手；隐秘等） | REST-E-MOVE | `FORBID_LEAVE_HAND` | 拦 Intent | **已实现** |
 | `seq.action.fight` / `BasicActionResolver.fight`（及 implicit 目标诊断） | REST-E-ACTION | `FORBID_ATTACK`（冷漠未交战） | 拦 Intent；已交战 Evaluator 放行 | **已实现** |
 | Initiation INIT_2B · `AttackOfOpportunityResolver` | REST-E-AOO | `SKIP_AOO` | 原流程读取分支 | **已实现** |
 | `EnemySystem.auto_engage_at_location`（常由 `seq.engage` mode=auto / 区域变更后触发） | REST-E-AUTO-ENGAGE | `SUPPRESS_AUTO_ENGAGE` | 原流程读取分支 | **已实现** |

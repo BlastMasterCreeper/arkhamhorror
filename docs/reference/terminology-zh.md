@@ -18,7 +18,7 @@
 | **effect** | **效果** | dry-run 可 CREATED |
 | **Reveal (card)** | **揭示（卡牌）** | L0 `AtomRevealCard` |
 | **Player Interaction** | **玩家交互** | `PlayerInteractionGate` |
-| **Hidden** | **隐私** | 秘密入手；见 [grimoire-glossary-extract §隐私](grimoire-glossary-extract.md) |
+| **Hidden** | **隐秘** | 秘密入手；见 [grimoire-glossary-extract §隐秘](grimoire-glossary-extract.md)（第三方简中可仍见「隐私」，非本项目规范） |
 | **Forced Ability** | **强制能力** | `Forced –`；引擎直执 |
 | **Free triggered ability** | **免费触发能力** | 魔典 `[free]`；ArkhamDB 玩家牌常标 `[fast]`；Player Window |
 | **Reaction triggered ability** | **反应触发能力** | `[reaction]` |
@@ -73,7 +73,7 @@
 | **Hunter** | **猎手** | Enemy Phase 3.2 向最近调查员移动 |
 | **Patrol** | **巡逻** | Enemy Phase 3.2 向 designated target 移动 |
 | **Massive** | **庞大** | **未横置**时虚拟交战同地点全体；**永不**进威胁区 |
-| **Elusive** | **逃逸** | 敌人 **攻击**（含借机）或被 **攻击**（Fight）resolve 后 flee |
+| **Elusive** | **飘忽** | 敌人 **攻击**（含借机）或被 **攻击**（Fight）resolve 后 flee |
 | **Doomed** | **厄运降临** | 敌人 **被击败**（defeat）时当前密谋 +1 **毁灭**；discard 不算 defeat |
 | **Aloof** | **冷漠** | 不自动 engage |
 | **Prey** | **猎物** | `*Prey –`* 指令；engage / Hunter 等距；**不 nest** |
@@ -96,6 +96,9 @@
 | 易混 | 规范 |
 |------|------|
 | Victory X / Vengeance X | **分值**；≠ keyword / 能力挂载；退场去向读印刷分值 |
+| Elusive | **飘忽**；≠ 难缠；勿用「逃逸」作本项目规范译名（ArkhamDB 简中可仍见「逃逸」，引用时标明） |
+| Aloof | **冷漠**（不变） |
+| Hidden | **隐秘**；≠「隐私」（第三方/旧稿可仍见「隐私」，引用时标明非本项目规范） |
 | Revelation | **显现**；≠ 弱点子类型；≠ 非规范的「揭示」「暴露」 |
 | Skill | **投入**检定；不能 **打出** |
 | Evade 四层 | **躲避**行动 ≠ **躲避尝试** ≠ **躲避效果** ≠ **自动躲避**；效果入口含成功尝试与自动躲避；自动躲避 ≠ 自动成功的尝试 |
