@@ -1,6 +1,8 @@
 //! AmountPlan — build → FoldStat stack amount → Assign (PI) → settle → Intent[].
 //!
 //! Preferences: **Assign is PI confirmation, not settlement.**
+//! **Zero ban:** fold 后 `amount == 0` **禁止结算** — `settle_intents` 跳过（`Ok([])`），
+//! 不写 TransferToken(0)、无 CREATED、不开时点。0 底只可进 Fold 管道。
 //! Thin cut: ATTACK_DAMAGE / DISCOVER · DETERMINED / ASSIGN shapes.
 //! Chuck / full deal.assignable seq / gdext — out of scope.
 
@@ -148,16 +150,27 @@ pub enum SettleError {
 
 /// Step 4: settlement — produce TransferToken intents (does not commit).
 /// `tokens_region_of(subject_id) -> region_id` for that card's `tokens` place.
+///
+/// **Zero ban:** legs with `amount <= 0` are skipped. If nothing positive remains,
+/// returns `Ok([])` (no settle / no timing) — not an error. ASSIGN with pooled
+/// `amount > 0` but empty legs is still `NotAssigned` (PI pending).
 pub fn settle_intents(
     plan: &AmountPlan,
     tokens_region_of: impl Fn(&str) -> Option<String>,
 ) -> Result<Vec<Intent>, SettleError> {
     if plan.legs.is_empty() {
-        return Err(SettleError::NotAssigned);
+        if plan.amount > 0 && plan.effect_shape == AmountEffectShape::Assign {
+            return Err(SettleError::NotAssigned);
+        }
+        // DETERMINED/ASSIGN with amount 0 (or filtered-empty legs): skip settle.
+        return Ok(Vec::new());
     }
     let token = plan.kind.token_type();
     let mut out = Vec::new();
     for leg in &plan.legs {
+        if leg.amount <= 0 {
+            continue;
+        }
         let region = tokens_region_of(&leg.subject_id)
             .ok_or_else(|| SettleError::MissingTokensRegion(leg.subject_id.clone()))?;
         out.push(Intent::TransferToken {
@@ -295,5 +308,55 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn zero_after_fold_skips_settle() {
+        let mut plan = build_plan(
+            AmountPlanKind::AttackDamage,
+            AmountEffectShape::Determined,
+            0,
+            "E1",
+            vec!["E1".into()],
+        );
+        apply_folds(&Data::default(), &mut plan);
+        assert_eq!(plan.amount, 0);
+        let intents = settle_intents(&plan, |_| Some("tok_E1".into())).unwrap();
+        assert!(intents.is_empty(), "zero amount must not settle");
+    }
+
+    #[test]
+    fn zero_base_fold_positive_settles() {
+        let data = data_with_combat_bonus(1);
+        let mut plan = build_plan(
+            AmountPlanKind::AttackDamage,
+            AmountEffectShape::Determined,
+            0,
+            "E1",
+            vec!["E1".into()],
+        );
+        apply_folds(&data, &mut plan);
+        assert_eq!(plan.amount, 1);
+        let intents = settle_intents(&plan, |_| Some("tok_E1".into())).unwrap();
+        assert_eq!(intents.len(), 1);
+        match &intents[0] {
+            Intent::TransferToken { amount, .. } => assert_eq!(*amount, 1),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn assign_zero_pool_skips_settle_without_pi() {
+        let mut plan = build_plan(
+            AmountPlanKind::Discover,
+            AmountEffectShape::Assign,
+            0,
+            "L1",
+            vec!["L1".into()],
+        );
+        apply_folds(&Data::default(), &mut plan);
+        // amount 0 → no PI required; settle is empty skip (not NotAssigned).
+        let intents = settle_intents(&plan, |_| Some("tok_L1".into())).unwrap();
+        assert!(intents.is_empty());
     }
 }

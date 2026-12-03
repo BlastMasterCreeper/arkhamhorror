@@ -32,19 +32,16 @@ pub fn exhaust_pay_intent(snap: &Snapshot, card_id: &str) -> Result<Intent, Cost
 }
 
 /// Pay Uses X of `token_type` from the card's `tokens` place → `$supply`.
+///
+/// **Zero ban:** `amount <= 0` → `Ok(None)`（跳过 Pay，不是 TransferToken(0)）。
 pub fn uses_pay_intent(
     snap: &Snapshot,
     card_id: &str,
     token_type: &str,
     amount: i32,
-) -> Result<Intent, CostError> {
+) -> Result<Option<Intent>, CostError> {
     if amount <= 0 {
-        return Ok(Intent::TransferToken {
-            token_type: token_type.into(),
-            amount: 0,
-            from_region: TOKEN_SUPPLY.into(),
-            to_region: TOKEN_SUPPLY.into(),
-        });
+        return Ok(None);
     }
     let region_id = snap
         .region_id_for_place(card_id, "tokens")
@@ -57,12 +54,12 @@ pub fn uses_pay_intent(
             need: amount,
         });
     }
-    Ok(Intent::TransferToken {
+    Ok(Some(Intent::TransferToken {
         token_type: token_type.into(),
         amount,
         from_region: region_id,
         to_region: TOKEN_SUPPLY.into(),
-    })
+    }))
 }
 
 /// Pack exhaust ⊕ uses into one Pay list (order: exhaust then uses).
@@ -73,8 +70,8 @@ pub fn pack_exhaust_and_uses(
     uses: i32,
 ) -> Result<Vec<Intent>, CostError> {
     let mut out = vec![exhaust_pay_intent(snap, card_id)?];
-    if uses > 0 {
-        out.push(uses_pay_intent(snap, card_id, token_type, uses)?);
+    if let Some(pay) = uses_pay_intent(snap, card_id, token_type, uses)? {
+        out.push(pay);
     }
     Ok(out)
 }
@@ -134,5 +131,13 @@ mod tests {
             uses_pay_intent(&snap, "gun", "ammo", 1),
             Err(CostError::InsufficientUses { .. })
         ));
+    }
+
+    #[test]
+    fn uses_zero_skips_pay() {
+        let snap = snap_asset(2);
+        assert!(uses_pay_intent(&snap, "gun", "ammo", 0).unwrap().is_none());
+        let pack = pack_exhaust_and_uses(&snap, "gun", "ammo", 0).unwrap();
+        assert_eq!(pack.len(), 1); // exhaust only
     }
 }

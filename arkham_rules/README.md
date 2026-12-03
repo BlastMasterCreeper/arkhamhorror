@@ -13,7 +13,7 @@ Functional rules kernel (Rust). Shape follows
 - `commit` / `dry_run` · `legal` / `fold_guards` · Gain / Chronicle
 - **M2 Eff**：`Do`/`Empty`/`Pass`/`Seq`/`If`/`Nest`/`Ask` + `plan`/`step`/`answer`；外置 `Catalog`
 - **FoldStat**：`query_stat` / `fold_stats`（`add`/`set`）
-- **AmountPlan**：建 Plan → FoldStat 叠量 → Assign（PI）→ `settle_intents`
+- **AmountPlan**：建 Plan → FoldStat 叠量 → Assign（PI）→ `settle_intents`（fold 后 amount≤0 **禁止结算**，返回空 Intent）
 - **Initiation path**：通用 `AlternatePlayGrant`；Chuck 09072 = Fast / −2 资源 / +2 无类型检定技能值；**非** Would
 - **FoldCost**：`resource_cost` 查询站多源 FoldStat → `evaluate_path`（路径 delta 另算）；见 [41](../docs/design/41-fold-cost.md)
 - **SwapPlaces**：地点交换原子 Intent（≠ 互相 MoveCard；leave/enter 仅时点）；见 [42](../docs/design/42-swap-places.md)
