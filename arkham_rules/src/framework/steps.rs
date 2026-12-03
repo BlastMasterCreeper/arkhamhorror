@@ -1,7 +1,8 @@
 //! Framework step bodies (Grimoire I–IV shells → real side effects).
 //!
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
-//! (or [`advance_resolving`]) to run Mythos 1.2–1.4, Enemy 3.3, Upkeep 4.3–4.5.
+//! (or [`advance_resolving`]) to run Mythos 1.2–1.4, Investigation 2.2 refill,
+//! Enemy 3.3, Upkeep 4.3–4.5.
 //!
 //! Mythos 1.3: plain doom ≥ printed threshold (skipped if agenda has Objective)
 //! → clear all doom → nest shared [`crate::act_agenda::advance`].
@@ -10,6 +11,9 @@
 //!
 //! Mythos 1.4: player-order each investigator → nest/run `draw_encounter` amount=1
 //! (design/02 §5.2 · 15 §17.7). Per-investigator Player Window deferred (thin).
+//!
+//! Investigation 2.2: refill Seat actions (standard 3); turn rotation is
+//! confirm / auto-detect on the 2.2.1 Initiation window — not a thick loop body.
 
 use crate::act_agenda::{
     advance as act_agenda_advance, clear_all_doom, mythos_doom_threshold_met, ActAgendaError,
@@ -29,7 +33,10 @@ use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
 use crate::zone::place_is_in_play;
 
-use super::{cursor, FrameworkError, FwStep};
+use super::{cursor, sync_player_order, FrameworkError, FwStep};
+
+/// Standard investigator action budget at turn begin (design/37 · INV 2.2).
+pub const BASE_ACTIONS: i32 = 3;
 
 /// Per-investigator places for upkeep draw / resource / hand-size.
 #[derive(Clone, Debug)]
@@ -118,6 +125,10 @@ pub struct StepBodyReport {
     pub attacks: Vec<AttackReport>,
     /// Mythos 1.4: (drawer_id, drawn card ids).
     pub encounter_draws: Vec<(String, Vec<String>)>,
+    /// Investigation 2.2: investigator whose turn just began (actions refilled).
+    pub turn_started: Option<String>,
+    /// Investigation 2.2.2: (investigator, forfeited actions).
+    pub actions_forfeited: Option<(String, i32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -428,6 +439,67 @@ pub fn check_hand_size(
     Ok(all)
 }
 
+/// Investigation 2.2 — set Seat `actions_remaining` to the standard budget.
+///
+/// Thin: deferred Constraints OnTiming (± next-turn) and this-turn Grant
+/// overlays are not folded here yet — Seat gets [`BASE_ACTIONS`] only.
+pub fn refill_turn_actions(
+    snap: &mut Snapshot,
+    investigator_id: &str,
+) -> Result<i32, StepBodyError> {
+    if !snap.data.seats.contains_key(investigator_id) {
+        return Err(StepBodyError::Commit(crate::intent::CommitError::MissingSeat(
+            investigator_id.into(),
+        )));
+    }
+    let intents = [Intent::SetSeatActions {
+        investigator_id: investigator_id.into(),
+        actions_remaining: BASE_ACTIONS,
+    }];
+    let (next, _) = commit(snap.clone(), &intents).map_err(StepBodyError::Commit)?;
+    *snap = next;
+    Ok(BASE_ACTIONS)
+}
+
+/// Investigation 2.2 body — next investigator from remaining, set active, refill.
+pub fn start_investigator_turn(snap: &mut Snapshot) -> Result<String, StepBodyError> {
+    let next_id = {
+        let rem = &mut snap.run.framework.investigators_remaining;
+        if rem.is_empty() {
+            return Err(StepBodyError::Framework(
+                FrameworkError::NoInvestigatorsRemaining,
+            ));
+        }
+        rem.remove(0)
+    };
+    snap.data.framework.active_investigator_id = next_id.clone();
+    refill_turn_actions(snap, &next_id)?;
+    Ok(next_id)
+}
+
+/// Investigation 2.2.2 — forfeit unused actions on the active seat.
+pub fn forfeit_remaining_actions(snap: &mut Snapshot) -> Result<(String, i32), StepBodyError> {
+    let id = snap.data.framework.active_investigator_id.clone();
+    if id.is_empty() {
+        return Ok((id, 0));
+    }
+    let have = snap
+        .data
+        .seats
+        .get(&id)
+        .map(|s| s.actions_remaining)
+        .unwrap_or(0);
+    if have != 0 {
+        let intents = [Intent::SetSeatActions {
+            investigator_id: id.clone(),
+            actions_remaining: 0,
+        }];
+        let (next, _) = commit(snap.clone(), &intents).map_err(StepBodyError::Commit)?;
+        *snap = next;
+    }
+    Ok((id, have))
+}
+
 /// Enemy 3.3 — each investigator takes attacks from ready engaged enemies.
 pub fn resolve_enemy_phase_attacks(
     snap: &mut Snapshot,
@@ -480,6 +552,13 @@ pub fn resolve_current_step(
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<StepBodyReport, StepBodyError> {
+    let order: Vec<String> = ctx
+        .investigators
+        .iter()
+        .map(|i| i.investigator_id.clone())
+        .collect();
+    sync_player_order(snap, &order);
+
     let step = FwStep::parse(&cursor(snap).step)
         .ok_or_else(|| FrameworkError::UnknownStep(cursor(snap).step.clone()))?;
     let mut report = StepBodyReport {
@@ -505,23 +584,20 @@ pub fn resolve_current_step(
             report.agenda_back_settled = adv_rep.back_settled;
         }
         FwStep::Mythos14DrawEncounterEach => {
-            let order: Vec<String> = ctx
-                .investigators
-                .iter()
-                .map(|i| i.investigator_id.clone())
-                .collect();
             let draws = draw_encounter_each(snap, rt, &order, &ctx.encounter)?;
             report.encounter_draws = draws
                 .into_iter()
                 .map(|(id, rep)| (id, rep.drawn))
                 .collect();
         }
+        FwStep::Inv22TurnBegins => {
+            let id = start_investigator_turn(snap)?;
+            report.turn_started = Some(id);
+        }
+        FwStep::Inv222TurnEnds => {
+            report.actions_forfeited = Some(forfeit_remaining_actions(snap)?);
+        }
         FwStep::Enemy33EngagedAttacks => {
-            let order: Vec<String> = ctx
-                .investigators
-                .iter()
-                .map(|i| i.investigator_id.clone())
-                .collect();
             let dmg_map = ctx.enemy_damage.clone();
             report.attacks = resolve_enemy_phase_attacks(snap, rt, &order, &|eid| {
                 dmg_map.get(eid).copied().unwrap_or(1)
@@ -544,11 +620,27 @@ pub fn resolve_current_step(
 }
 
 /// Close window (if any), advance cursor, then resolve the entered step body.
+///
+/// Syncs player order from `ctx` before advancing so Investigation 2.1 seeding
+/// sees the round order. Action phase must use confirm / auto-detect instead.
 pub fn advance_resolving(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<(FwStep, StepBodyReport), StepBodyError> {
+    let order: Vec<String> = ctx
+        .investigators
+        .iter()
+        .map(|i| i.investigator_id.clone())
+        .collect();
+    sync_player_order(snap, &order);
+    // If still on 2.1 with empty remaining but order now known, seed before leave.
+    if FwStep::parse(&cursor(snap).step) == Some(FwStep::Inv21PhaseBegins)
+        && cursor(snap).investigators_remaining.is_empty()
+        && !order.is_empty()
+    {
+        snap.run.framework.investigators_remaining = order;
+    }
     if cursor(snap).waiting_player_window {
         super::close_player_window(snap);
     }

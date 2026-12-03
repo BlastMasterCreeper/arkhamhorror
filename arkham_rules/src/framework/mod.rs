@@ -1,21 +1,22 @@
 //! Round framework phase cursor (AHLP-26 P3 · design/00 · 02).
 //!
 //! Thin zipper: Mythos → Investigation → Enemy → Upkeep. Cursor
-//! [`advance`] / [`begin_round`] stay side-effect free; step bodies live in
-//! [`steps`] — call [`resolve_current_step`] / [`advance_resolving`] for
-//! Mythos 1.2–1.4, Enemy 3.3, Upkeep 4.3–4.5. Player Window is a focus flag
-//! only — no InitiationPool / UI. Round 1 skips Mythos.
+//! [`advance`] / [`begin_round`] stay side-effect free for shell steps; step
+//! bodies live in [`steps`] — call [`resolve_current_step`] /
+//! [`advance_resolving`] for Mythos 1.2–1.4, Investigation 2.2 refill,
+//! Enemy 3.3, Upkeep 4.3–4.5.
 //!
-//! Investigation turn loop (`INV_2_2_*`) is out of this cut: after `INV_2_1`
-//! the cursor advances to `INV_2_3`.
+//! Investigation thicken (prefs): **actions + player windows (Initiation)**;
+//! turn rotation = player [`confirm_end_turn`] + [`auto_detect_turn_end`]
+//! (0 actions) — no thick action-loop step body. Actions refill at 2.2.
 
 mod steps;
 
 pub use steps::{
     advance_resolving, check_doom_threshold, check_hand_size, draw_encounter_each,
-    place_mythos_doom, ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks,
-    upkeep_draw_and_resource, EncounterStepPlaces, InvestigatorStepPlaces, StepBodyError,
-    StepBodyReport, StepCtx,
+    place_mythos_doom, ready_all_in_play, refill_turn_actions, resolve_current_step,
+    resolve_enemy_phase_attacks, start_investigator_turn, upkeep_draw_and_resource, BASE_ACTIONS,
+    EncounterStepPlaces, InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx,
 };
 pub use crate::act_agenda::{
     doom_in_play, mythos_doom_threshold_met, ActAgendaKind, ActAgendaPlaces, ADVANCE_FLOW,
@@ -33,6 +34,9 @@ pub enum FwStep {
     Mythos14DrawEncounterEach,
     Mythos15PhaseEnds,
     Inv21PhaseBegins,
+    Inv22TurnBegins,
+    Inv221TakeAction,
+    Inv222TurnEnds,
     Inv23PhaseEnds,
     Enemy31PhaseBegins,
     Enemy32HunterPatrolMove,
@@ -55,6 +59,9 @@ impl FwStep {
             Self::Mythos14DrawEncounterEach => "MYTHOS_1_4_DRAW_ENCOUNTER_EACH",
             Self::Mythos15PhaseEnds => "MYTHOS_1_5_PHASE_ENDS",
             Self::Inv21PhaseBegins => "INV_2_1_PHASE_BEGINS",
+            Self::Inv22TurnBegins => "INV_2_2_TURN_BEGINS",
+            Self::Inv221TakeAction => "INV_2_2_1_TAKE_ACTION",
+            Self::Inv222TurnEnds => "INV_2_2_2_TURN_ENDS",
             Self::Inv23PhaseEnds => "INV_2_3_PHASE_ENDS",
             Self::Enemy31PhaseBegins => "ENEMY_3_1_PHASE_BEGINS",
             Self::Enemy32HunterPatrolMove => "ENEMY_3_2_HUNTER_PATROL_MOVE",
@@ -77,6 +84,9 @@ impl FwStep {
             "MYTHOS_1_4_DRAW_ENCOUNTER_EACH" => Self::Mythos14DrawEncounterEach,
             "MYTHOS_1_5_PHASE_ENDS" => Self::Mythos15PhaseEnds,
             "INV_2_1_PHASE_BEGINS" => Self::Inv21PhaseBegins,
+            "INV_2_2_TURN_BEGINS" => Self::Inv22TurnBegins,
+            "INV_2_2_1_TAKE_ACTION" => Self::Inv221TakeAction,
+            "INV_2_2_2_TURN_ENDS" => Self::Inv222TurnEnds,
             "INV_2_3_PHASE_ENDS" => Self::Inv23PhaseEnds,
             "ENEMY_3_1_PHASE_BEGINS" => Self::Enemy31PhaseBegins,
             "ENEMY_3_2_HUNTER_PATROL_MOVE" => Self::Enemy32HunterPatrolMove,
@@ -92,35 +102,13 @@ impl FwStep {
         })
     }
 
-    fn next(self) -> Self {
-        match self {
-            Self::Mythos11PhaseBegins => Self::Mythos12PlaceDoom,
-            Self::Mythos12PlaceDoom => Self::Mythos13CheckDoomThreshold,
-            Self::Mythos13CheckDoomThreshold => Self::Mythos14DrawEncounterEach,
-            Self::Mythos14DrawEncounterEach => Self::Mythos15PhaseEnds,
-            Self::Mythos15PhaseEnds => Self::Inv21PhaseBegins,
-            // Thin: skip INV_2_2 turn loop.
-            Self::Inv21PhaseBegins => Self::Inv23PhaseEnds,
-            Self::Inv23PhaseEnds => Self::Enemy31PhaseBegins,
-            Self::Enemy31PhaseBegins => Self::Enemy32HunterPatrolMove,
-            Self::Enemy32HunterPatrolMove => Self::Enemy33EngagedAttacks,
-            Self::Enemy33EngagedAttacks => Self::Enemy34PhaseEnds,
-            Self::Enemy34PhaseEnds => Self::Upkeep41PhaseBegins,
-            Self::Upkeep41PhaseBegins => Self::Upkeep42FlipMiniCards,
-            Self::Upkeep42FlipMiniCards => Self::Upkeep43ReadyExhausted,
-            Self::Upkeep43ReadyExhausted => Self::Upkeep44DrawAndResource,
-            Self::Upkeep44DrawAndResource => Self::Upkeep45CheckHandSize,
-            Self::Upkeep45CheckHandSize => Self::Upkeep46PhaseEnds,
-            // Upkeep end → caller `begin_round` for next round (not auto).
-            Self::Upkeep46PhaseEnds => Self::Upkeep46PhaseEnds,
-        }
-    }
-
     fn window_after_enter(self) -> Option<&'static str> {
         match self {
             Self::Mythos11PhaseBegins => Some("PW_MYTHOS_AFTER_BEGIN"),
             Self::Mythos15PhaseEnds => Some("PW_MYTHOS_BEFORE_END"),
             Self::Inv21PhaseBegins => Some("PW_INV_AFTER_PHASE_BEGIN"),
+            Self::Inv221TakeAction => Some("PW_INV_BEFORE_ACTION"),
+            Self::Inv222TurnEnds => Some("PW_INV_BEFORE_TURN_END"),
             Self::Enemy32HunterPatrolMove => Some("PW_ENEMY_AFTER_MOVE"),
             Self::Upkeep43ReadyExhausted => Some("PW_UPKEEP_AFTER_READY"),
             _ => None,
@@ -134,6 +122,10 @@ pub enum FrameworkError {
     RoundNotStarted,
     RoundAlreadyEnded,
     UnknownStep(String),
+    /// Plain `advance` cannot leave the action window — use confirm / auto-detect.
+    ActionPhaseNeedsDecision,
+    NotInActionPhase,
+    NoInvestigatorsRemaining,
 }
 
 fn cursor(snap: &Snapshot) -> &FrameworkCursor {
@@ -144,12 +136,22 @@ fn cursor_mut(snap: &mut Snapshot) -> &mut FrameworkCursor {
     &mut snap.run.framework
 }
 
+fn open_window(snap: &mut Snapshot, window: &str) {
+    let c = cursor_mut(snap);
+    c.waiting_player_window = true;
+    c.pending_player_window = window.into();
+}
+
 fn enter_step(snap: &mut Snapshot, step: FwStep) {
     let step_s = step.as_str();
     let window = step.window_after_enter();
     snap.run.timing_phase = step_s.into();
     let c = cursor_mut(snap);
     c.step = step_s.into();
+    c.pending_action_loop = false;
+    if step == FwStep::Inv21PhaseBegins {
+        c.investigators_remaining = c.player_order.clone();
+    }
     if let Some(w) = window {
         c.waiting_player_window = true;
         c.pending_player_window = w.into();
@@ -157,6 +159,51 @@ fn enter_step(snap: &mut Snapshot, step: FwStep) {
         c.waiting_player_window = false;
         c.pending_player_window.clear();
     }
+}
+
+fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
+    Ok(match step {
+        FwStep::Mythos11PhaseBegins => FwStep::Mythos12PlaceDoom,
+        FwStep::Mythos12PlaceDoom => FwStep::Mythos13CheckDoomThreshold,
+        FwStep::Mythos13CheckDoomThreshold => FwStep::Mythos14DrawEncounterEach,
+        FwStep::Mythos14DrawEncounterEach => FwStep::Mythos15PhaseEnds,
+        FwStep::Mythos15PhaseEnds => FwStep::Inv21PhaseBegins,
+        FwStep::Inv21PhaseBegins => {
+            if cursor(snap).investigators_remaining.is_empty() {
+                FwStep::Inv23PhaseEnds
+            } else {
+                FwStep::Inv22TurnBegins
+            }
+        }
+        FwStep::Inv22TurnBegins => FwStep::Inv221TakeAction,
+        FwStep::Inv221TakeAction => {
+            return Err(FrameworkError::ActionPhaseNeedsDecision);
+        }
+        FwStep::Inv222TurnEnds => {
+            if cursor(snap).investigators_remaining.is_empty() {
+                FwStep::Inv23PhaseEnds
+            } else {
+                FwStep::Inv22TurnBegins
+            }
+        }
+        FwStep::Inv23PhaseEnds => FwStep::Enemy31PhaseBegins,
+        FwStep::Enemy31PhaseBegins => FwStep::Enemy32HunterPatrolMove,
+        FwStep::Enemy32HunterPatrolMove => FwStep::Enemy33EngagedAttacks,
+        FwStep::Enemy33EngagedAttacks => FwStep::Enemy34PhaseEnds,
+        FwStep::Enemy34PhaseEnds => FwStep::Upkeep41PhaseBegins,
+        FwStep::Upkeep41PhaseBegins => FwStep::Upkeep42FlipMiniCards,
+        FwStep::Upkeep42FlipMiniCards => FwStep::Upkeep43ReadyExhausted,
+        FwStep::Upkeep43ReadyExhausted => FwStep::Upkeep44DrawAndResource,
+        FwStep::Upkeep44DrawAndResource => FwStep::Upkeep45CheckHandSize,
+        FwStep::Upkeep45CheckHandSize => FwStep::Upkeep46PhaseEnds,
+        FwStep::Upkeep46PhaseEnds => FwStep::Upkeep46PhaseEnds,
+    })
+}
+
+/// Sync round player order from step bindings (Investigation seed + 1.4/3.3/4.x).
+pub fn sync_player_order(snap: &mut Snapshot, order: &[String]) {
+    let c = cursor_mut(snap);
+    c.player_order = order.to_vec();
 }
 
 /// Start a round: bump `data.framework.round`; round 1 skips Mythos.
@@ -170,6 +217,8 @@ pub fn begin_round(snap: &mut Snapshot) {
         c.skip_mythos = skip;
         c.waiting_player_window = false;
         c.pending_player_window.clear();
+        c.pending_action_loop = false;
+        c.investigators_remaining.clear();
     }
     let start = if skip {
         FwStep::Inv21PhaseBegins
@@ -192,25 +241,110 @@ pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     if step == FwStep::Upkeep46PhaseEnds {
         return Err(FrameworkError::RoundAlreadyEnded);
     }
-    let next = step.next();
+    let next = next_step(snap, step)?;
     enter_step(snap, next);
     Ok(next)
 }
 
 /// Close the open Player Window focus and clear the waiting flag.
+///
+/// Investigation after-action: if more actions remain, reopen before-action
+/// (Initiation window); if not, enter 2.2.2.
 pub fn close_player_window(snap: &mut Snapshot) {
-    let c = cursor_mut(snap);
-    c.waiting_player_window = false;
-    c.pending_player_window.clear();
+    let pending = cursor(snap).pending_player_window.clone();
+    let pending_loop = cursor(snap).pending_action_loop;
+    let step = FwStep::parse(&cursor(snap).step);
+    {
+        let c = cursor_mut(snap);
+        c.waiting_player_window = false;
+        c.pending_player_window.clear();
+    }
+    if pending == "PW_INV_AFTER_ACTION" && step == Some(FwStep::Inv221TakeAction) {
+        if pending_loop {
+            open_window(snap, "PW_INV_BEFORE_ACTION");
+            cursor_mut(snap).pending_action_loop = false;
+        } else {
+            enter_step(snap, FwStep::Inv222TurnEnds);
+        }
+    }
 }
 
 /// Close window (if any) then advance. Convenient for headless drive.
 pub fn close_and_advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     close_player_window(snap);
+    // After-action may have already entered 2.2.2.
+    if cursor(snap).waiting_player_window {
+        return Err(FrameworkError::WaitingPlayerWindow);
+    }
+    let step = FwStep::parse(&cursor(snap).step)
+        .ok_or_else(|| FrameworkError::UnknownStep(cursor(snap).step.clone()))?;
+    if step == FwStep::Inv221TakeAction {
+        return Err(FrameworkError::ActionPhaseNeedsDecision);
+    }
     advance(snap)
 }
 
-/// Drive until `UPKEEP_4_6` (auto-closes windows). Leaves cursor on round end.
+/// True while the active investigator may initiate actions / free triggers.
+pub fn is_action_phase(snap: &Snapshot) -> bool {
+    FwStep::parse(&cursor(snap).step) == Some(FwStep::Inv221TakeAction)
+}
+
+/// After a paid action resolves during 2.2.1: open after-action window;
+/// auto-loop flag from remaining Seat actions.
+pub fn on_action_completed(snap: &mut Snapshot) -> Result<(), FrameworkError> {
+    if !is_action_phase(snap) {
+        return Err(FrameworkError::NotInActionPhase);
+    }
+    let active = snap.data.framework.active_investigator_id.clone();
+    let remaining = snap
+        .data
+        .seats
+        .get(&active)
+        .map(|s| s.actions_remaining)
+        .unwrap_or(0);
+    let c = cursor_mut(snap);
+    c.pending_action_loop = remaining > 0;
+    c.waiting_player_window = true;
+    c.pending_player_window = "PW_INV_AFTER_ACTION".into();
+    Ok(())
+}
+
+/// Player confirms ending the turn early (or with actions left) → 2.2.2.
+pub fn confirm_end_turn(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
+    if !is_action_phase(snap) {
+        return Err(FrameworkError::NotInActionPhase);
+    }
+    {
+        let c = cursor_mut(snap);
+        c.waiting_player_window = false;
+        c.pending_player_window.clear();
+        c.pending_action_loop = false;
+    }
+    enter_step(snap, FwStep::Inv222TurnEnds);
+    Ok(FwStep::Inv222TurnEnds)
+}
+
+/// System auto-detect: 0 actions remaining on the active seat → 2.2.2.
+///
+/// No-op (Ok(None)) when actions remain or not in action phase.
+pub fn auto_detect_turn_end(snap: &mut Snapshot) -> Result<Option<FwStep>, FrameworkError> {
+    if !is_action_phase(snap) {
+        return Ok(None);
+    }
+    let active = snap.data.framework.active_investigator_id.clone();
+    let remaining = snap
+        .data
+        .seats
+        .get(&active)
+        .map(|s| s.actions_remaining)
+        .unwrap_or(0);
+    if remaining > 0 {
+        return Ok(None);
+    }
+    Ok(Some(confirm_end_turn(snap)?))
+}
+
+/// Drive until `UPKEEP_4_6` (auto-closes windows; ends turns via confirm).
 pub fn run_round_to_end(snap: &mut Snapshot) -> Result<(), FrameworkError> {
     if cursor(snap).step.is_empty() {
         begin_round(snap);
@@ -223,9 +357,14 @@ pub fn run_round_to_end(snap: &mut Snapshot) -> Result<(), FrameworkError> {
         }
         if cursor(snap).waiting_player_window {
             close_player_window(snap);
+            continue;
         }
         if step == FwStep::Upkeep46PhaseEnds {
             return Ok(());
+        }
+        if step == FwStep::Inv221TakeAction {
+            confirm_end_turn(snap)?;
+            continue;
         }
         advance(snap)?;
     }
@@ -276,6 +415,7 @@ mod tests {
             Err(FrameworkError::WaitingPlayerWindow)
         );
         close_player_window(&mut snap);
+        // No investigators seeded → skip turn loop to phase end.
         let next = advance(&mut snap).unwrap();
         assert_eq!(next, FwStep::Inv23PhaseEnds);
     }
@@ -294,6 +434,11 @@ mod tests {
             }
             if snap.run.framework.step == "UPKEEP_4_6_PHASE_ENDS" {
                 break;
+            }
+            if is_action_phase(&snap) {
+                confirm_end_turn(&mut snap).unwrap();
+                seen.push(snap.run.framework.step.clone());
+                continue;
             }
             let s = advance(&mut snap).unwrap();
             seen.push(s.as_str().into());
@@ -344,8 +489,12 @@ mod tests {
             snap.run.framework.pending_player_window,
             "PW_INV_AFTER_PHASE_BEGIN"
         );
-        // To enemy 3.2
+        // To enemy 3.2 (empty investigation turns)
         while snap.run.framework.step != "ENEMY_3_2_HUNTER_PATROL_MOVE" {
+            if is_action_phase(&snap) {
+                confirm_end_turn(&mut snap).unwrap();
+                continue;
+            }
             close_and_advance(&mut snap).unwrap();
         }
         assert_eq!(
@@ -529,8 +678,8 @@ mod step_body_tests {
         );
 
         let mut seats = BTreeMap::new();
-        seats.insert("inv1".into(), Seat::fresh(3));
-        seats.insert("inv2".into(), Seat::fresh(3));
+        seats.insert("inv1".into(), Seat::fresh(0));
+        seats.insert("inv2".into(), Seat::fresh(0));
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
         snap.data.seats = seats;
@@ -570,6 +719,23 @@ mod step_body_tests {
             deck_region: "agenda_deck".into(),
             removed_region: "agenda_rfg".into(),
             back_resolution: None,
+        }
+    }
+
+    fn step_ctx() -> StepCtx {
+        StepCtx {
+            agenda_tokens_region: "agenda_tok".into(),
+            agenda_threshold: 99,
+            agenda_has_objective: false,
+            act_agenda: agenda_places(),
+            investigators: vec![
+                inv_places(),
+                InvestigatorStepPlaces::with_defaults(
+                    "inv2", "P2", "deck", "discard", "hand2", "inv_tok", "pool",
+                ),
+            ],
+            enemy_damage: BTreeMap::new(),
+            encounter: enc_places(),
         }
     }
 
@@ -668,20 +834,7 @@ mod step_body_tests {
         snap.data.framework.round = 1;
         begin_round(&mut snap); // round 2 → mythos 1.1
         let mut rt = SeqRuntime::new();
-        let ctx = StepCtx {
-            agenda_tokens_region: "agenda_tok".into(),
-            agenda_threshold: 99,
-            agenda_has_objective: false,
-            act_agenda: agenda_places(),
-            investigators: vec![
-                inv_places(),
-                InvestigatorStepPlaces::with_defaults(
-                    "inv2", "P2", "deck", "discard", "hand2", "inv_tok", "pool",
-                ),
-            ],
-            enemy_damage: BTreeMap::new(),
-            encounter: enc_places(),
-        };
+        let ctx = step_ctx();
         let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
         assert_eq!(step, FwStep::Mythos12PlaceDoom);
         assert!(rep.doom_placed);
@@ -702,5 +855,120 @@ mod step_body_tests {
                 ("inv2".into(), vec!["T2".into()]),
             ]
         );
+    }
+
+    #[test]
+    fn investigation_2_2_refills_actions_and_opens_before_action_window() {
+        let mut snap = board_for_bodies();
+        let mut rt = SeqRuntime::new();
+        let ctx = step_ctx();
+        sync_player_order(
+            &mut snap,
+            &["inv1".into(), "inv2".into()],
+        );
+        begin_round(&mut snap); // round 1 → INV_2_1
+        assert_eq!(
+            snap.run.framework.investigators_remaining,
+            vec!["inv1".to_string(), "inv2".to_string()]
+        );
+        close_player_window(&mut snap);
+
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Inv22TurnBegins);
+        assert_eq!(rep.turn_started, Some("inv1".into()));
+        assert_eq!(snap.data.framework.active_investigator_id, "inv1");
+        assert_eq!(snap.data.seats["inv1"].actions_remaining, BASE_ACTIONS);
+        assert_eq!(snap.run.framework.investigators_remaining, vec!["inv2".to_string()]);
+
+        let (step, _) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Inv221TakeAction);
+        assert!(snap.run.framework.waiting_player_window);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_BEFORE_ACTION"
+        );
+    }
+
+    #[test]
+    fn turn_rotation_player_confirm_then_auto_detect() {
+        let mut snap = board_for_bodies();
+        let mut rt = SeqRuntime::new();
+        let ctx = step_ctx();
+        sync_player_order(&mut snap, &["inv1".into(), "inv2".into()]);
+        begin_round(&mut snap);
+        close_player_window(&mut snap);
+        // 2.1 → 2.2 (inv1 refill)
+        advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        // 2.2 → 2.2.1
+        advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert!(is_action_phase(&snap));
+
+        // Player confirms end with actions still left.
+        assert_eq!(snap.data.seats["inv1"].actions_remaining, 3);
+        confirm_end_turn(&mut snap).unwrap();
+        assert_eq!(snap.run.framework.step, "INV_2_2_2_TURN_ENDS");
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_BEFORE_TURN_END"
+        );
+        // Resolve forfeit
+        let rep = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(rep.actions_forfeited, Some(("inv1".into(), 3)));
+        assert_eq!(snap.data.seats["inv1"].actions_remaining, 0);
+
+        close_player_window(&mut snap);
+        // → inv2 turn begins
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Inv22TurnBegins);
+        assert_eq!(rep.turn_started, Some("inv2".into()));
+        assert_eq!(snap.data.seats["inv2"].actions_remaining, 3);
+
+        advance_resolving(&mut snap, &mut rt, &ctx).unwrap(); // → 2.2.1
+        // Spend all actions then auto-detect.
+        snap.data.seats.get_mut("inv2").unwrap().actions_remaining = 0;
+        let ended = auto_detect_turn_end(&mut snap).unwrap();
+        assert_eq!(ended, Some(FwStep::Inv222TurnEnds));
+
+        close_player_window(&mut snap);
+        resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
+        close_player_window(&mut snap);
+        let (step, _) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Inv23PhaseEnds);
+    }
+
+    #[test]
+    fn after_action_window_loops_or_ends() {
+        let mut snap = board_for_bodies();
+        let mut rt = SeqRuntime::new();
+        let ctx = step_ctx();
+        sync_player_order(&mut snap, &["inv1".into()]);
+        begin_round(&mut snap);
+        close_player_window(&mut snap);
+        advance_resolving(&mut snap, &mut rt, &ctx).unwrap(); // 2.2
+        advance_resolving(&mut snap, &mut rt, &ctx).unwrap(); // 2.2.1
+        close_player_window(&mut snap);
+
+        // Spend 1 → after-action with loop.
+        snap.data.seats.get_mut("inv1").unwrap().actions_remaining = 2;
+        on_action_completed(&mut snap).unwrap();
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_AFTER_ACTION"
+        );
+        assert!(snap.run.framework.pending_action_loop);
+        close_player_window(&mut snap);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_BEFORE_ACTION"
+        );
+        assert_eq!(snap.run.framework.step, "INV_2_2_1_TAKE_ACTION");
+
+        // Last action → after-action without loop → 2.2.2
+        close_player_window(&mut snap);
+        snap.data.seats.get_mut("inv1").unwrap().actions_remaining = 0;
+        on_action_completed(&mut snap).unwrap();
+        assert!(!snap.run.framework.pending_action_loop);
+        close_player_window(&mut snap);
+        assert_eq!(snap.run.framework.step, "INV_2_2_2_TURN_ENDS");
     }
 }

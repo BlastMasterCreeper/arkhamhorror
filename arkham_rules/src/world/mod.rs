@@ -86,6 +86,12 @@ pub struct FrameworkCursor {
     pub skip_mythos: bool,
     pub waiting_player_window: bool,
     pub pending_player_window: String,
+    /// Player order for this round (Investigation / Mythos 1.4 / Enemy 3.3…).
+    pub player_order: Vec<String>,
+    /// Investigators still owed a turn this Investigation phase.
+    pub investigators_remaining: Vec<String>,
+    /// After an action: reopen before-action window when true; else auto 2.2.2.
+    pub pending_action_loop: bool,
 }
 
 // —— Card / Region ——

@@ -95,12 +95,14 @@ pub use evade::{
     EvadeError, EvadeMode, EvadeReport, EvadeSpec, FLOW as EVADE_EFFECT_FLOW,
 };
 pub use framework::{
-    advance as framework_advance, advance_resolving, begin_round as framework_begin_round,
-    check_doom_threshold, check_hand_size, close_and_advance as framework_close_and_advance,
-    close_player_window as framework_close_player_window, draw_encounter_each, place_mythos_doom,
-    ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end,
-    upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep, InvestigatorStepPlaces,
-    StepBodyError, StepBodyReport, StepCtx,
+    advance as framework_advance, advance_resolving, auto_detect_turn_end,
+    begin_round as framework_begin_round, check_doom_threshold, check_hand_size,
+    close_and_advance as framework_close_and_advance,
+    close_player_window as framework_close_player_window, confirm_end_turn, draw_encounter_each,
+    is_action_phase, on_action_completed, place_mythos_doom, ready_all_in_play, refill_turn_actions,
+    resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end, start_investigator_turn,
+    sync_player_order, upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep,
+    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx, BASE_ACTIONS,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
