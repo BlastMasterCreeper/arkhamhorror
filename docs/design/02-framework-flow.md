@@ -18,7 +18,7 @@
 | Setup 1–14、Round 四阶段、Skill Test ST.1–ST.8 的**框架壳** | 检定内部数值计算（SkillTestEngine） |
 | Player Window 开启/关闭 | 玩家能力具体效果 |
 | `skip_mythos_round_1` | 卡牌脚本注册 |
-| Scenario Resolution 触发 `(→R#)` | Campaign Log 持久化 UI |
+| 结局（Scenario Resolution）触发 `(→R#)` | Campaign Log 持久化 UI |
 
 ---
 
@@ -312,12 +312,12 @@ class ActAgendaFlipContext:
 
 ---
 
-## 8. Scenario Resolution
+## 8. 结局（Scenario Resolution）
 
 触发条件：
 
 - Act/Agenda/Encounter 文本 `(→R#)`
-- 全员 eliminated/resigned → `resolution = NO_RESOLUTION`（campaign guide 条目）
+- 全员 eliminated/resigned → `resolution = NO_RESOLUTION`（campaign guide「无结局」条目；标识符仍为 `NO_RESOLUTION`）
 
 ```gdscript
 func trigger_resolution(r: int) -> void:

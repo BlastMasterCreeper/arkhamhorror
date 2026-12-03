@@ -7,7 +7,7 @@
 
 ## 1. 目标
 
-管理 **Encounter Deck 抽取管线**、**场景/密谋（Act/Agenda）** 推进、**冒险参考卡（Scenario Reference）**、Victory Display、Resolution `(→R#)`。
+管理 **Encounter Deck 抽取管线**、**场景/密谋（Act/Agenda）** 推进、**冒险参考卡（Scenario Reference）**、Victory Display、**结局（Resolution）** `(→R#)`。
 
 ---
 
@@ -113,7 +113,7 @@ doom_in_play >= agenda_threshold → advance
 → next agenda or specified
 ```
 
-Agenda flip 时 investigator 未 defeated 且无 remaining agenda → 1 mental or physical trauma（Grimoire Scenario Resolution）。
+Agenda flip 时 investigator 未 defeated 且无 remaining agenda → 1 mental or physical trauma（Grimoire 结局 / Scenario Resolution）。
 
 ---
 

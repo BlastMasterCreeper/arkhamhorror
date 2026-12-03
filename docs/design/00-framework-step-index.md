@@ -112,8 +112,8 @@
 
 | 条件 | FrameworkStep ID |
 |---|---|
-| `(→R#)` 达成 | `SCENARIO_RESOLUTION` |
-| 无调查员存活 | `SCENARIO_RESOLUTION` (NO_RESOLUTION) |
+| `(→R#)` 达成 → 结局（Scenario Resolution） | `SCENARIO_RESOLUTION` |
+| 无调查员存活 → 结局（`NO_RESOLUTION` / 无结局） | `SCENARIO_RESOLUTION` (`NO_RESOLUTION`) |
 | 游戏终止 | `GAME_OVER` |
 
 ---
