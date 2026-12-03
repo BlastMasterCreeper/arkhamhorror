@@ -73,7 +73,7 @@
 | **Hunter** | **猎手** | Enemy Phase 3.2 向最近调查员移动 |
 | **Patrol** | **巡逻** | Enemy Phase 3.2 向 designated target 移动 |
 | **Massive** | **庞大** | **未横置**时虚拟交战同地点全体；**永不**进威胁区 |
-| **Elusive** | **逃逸** | 敌人 **攻击**（含借机）或被 **攻击**（Fight）resolve 后 flee |
+| **Elusive** | **飘忽** | 敌人 **攻击**（含借机）或被 **攻击**（Fight）resolve 后 flee |
 | **Doomed** | **厄运降临** | 敌人 **被击败**（defeat）时当前密谋 +1 **毁灭**；discard 不算 defeat |
 | **Aloof** | **冷漠** | 不自动 engage |
 | **Prey** | **猎物** | `*Prey –`* 指令；engage / Hunter 等距；**不 nest** |
@@ -96,6 +96,8 @@
 | 易混 | 规范 |
 |------|------|
 | Victory X / Vengeance X | **分值**；≠ keyword / 能力挂载；退场去向读印刷分值 |
+| Elusive | **飘忽**；≠ 难缠；勿用「逃逸」作本项目规范译名（ArkhamDB 简中可仍见「逃逸」，引用时标明） |
+| Aloof | **冷漠**（不变） |
 | Revelation | **显现**；≠ 弱点子类型；≠ 非规范的「揭示」「暴露」 |
 | Skill | **投入**检定；不能 **打出** |
 | Evade 四层 | **躲避**行动 ≠ **躲避尝试** ≠ **躲避效果** ≠ **自动躲避**；效果入口含成功尝试与自动躲避；自动躲避 ≠ 自动成功的尝试 |

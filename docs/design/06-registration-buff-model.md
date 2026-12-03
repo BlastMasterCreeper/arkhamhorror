@@ -442,7 +442,7 @@ RR *enemy instructions (spawn and prey)* · [07 §0.1.2](07-effect-primitives.md
 | **Patrol** 巡逻 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 同锚 · pri **20** | nest `seq.keyword.patrol`（向括号目标移 1 步） | ✅ §3.2.7 |
 | **Retaliate** 反击 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | Fight 失败 · post-ST7 | `perform_attack(RETALIATE)` | ✅ |
 | **Alert** 警戒 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | Evade 失败 · post-ST7 | `perform_attack(ALERT)` | ✅ 未进 `keywords[]` |
-| **Elusive** 逃逸 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 敌人攻击后 / 被 Fight 后 | disengage → 相邻 → exhaust | ✅ 未进 `keywords[]` |
+| **Elusive** 飘忽 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 敌人攻击后 / 被 Fight 后 | disengage → 相邻 → exhaust | ✅ 未进 `keywords[]` |
 | **Doomed** 厄运降临 | `AT_ENTER_PLAY` | `WHILE_IN_PLAY` | 击败（非 discard） | 当前密谋 +1 毁灭 | ✅ 未进 `keywords[]` |
 | **Surge** 涌动 | 印刷 lazy；gained `AT_GRANT` | 绑本条抽取；开火后卸标记 | 本条抽取 **AFTER**（已结算） | nest `seq.draw.encounter` amount=1 | ✅ `KeywordConsumer` 竖切 |
 | **Starting** 起始 | `AT_SETUP` / 换牌后 | `UNTIL_FIRED` | 起手+mulligan 之后 | 检索 1 张 Starting 入手 | 无 |
@@ -503,7 +503,7 @@ Servant of Flame：Hunter. Prey (lowest [agility]). Retaliate. Victory 2.
 1. 导入：首行 `Name.` → `keywords[]`；`Spawn –` / `Prey –` / 括号 → 对应 Spec，**不**进 keywords。
 2. `KeywordProfile.buff_types` → AbilityCompiler 模板 Register；**禁止**新 BuffType。
 3. RESTRICTION 模板：险境为样板；隐私、冷漠、庞大、永久、独特共用 mount。
-4. LISTENER 模板：3.2 猎手/巡逻收 emit；反击/警戒/逃逸已有内核；涌动竖切收成 After-draw LISTENER。
+4. LISTENER 模板：3.2 猎手/巡逻收 emit；反击/警戒/飘忽已有内核；涌动竖切收成 After-draw LISTENER。
 5. 快速：打出形式（`play_form`），种类仍是 `PLAY_CARD`，不 Register LISTENER。
 6. 参数 Spec：Uses / Seal 补齐；Patrol 括号已有测试路径。
 7. 构筑类不进 `KeywordConsumer`。
@@ -566,7 +566,7 @@ on_card_leave_play(card)
 | **Hidden** 隐私 | RESTRICTION | `seq.encounter.revelation` / `seq.enter_hand` 的 **ENTER_HAND** | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
 | **Aloof / Massive** | RESTRICTION | **ENTER_PLAY**（`seq.encounter.spawn` / 打出已有 L0） | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Hunter / Patrol** | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
-| **Retaliate / Alert / Elusive** 逃逸 | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
+| **Retaliate / Alert / Elusive** 飘忽 | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Doomed** 厄运降临 | LISTENER | **ENTER_PLAY** | 击败内核开火后随 **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Swarming** 蜂拥 | LISTENER 延时 | **ENTER_PLAY** | 进场父流程 **AFTER** = `FIRED` | `UNTIL_FIRED` | PLAY |
 | **Starting** 起始 | LISTENER 延时 | `seq.setup` 开局（牌在库） | 同流程换牌后砖 **AFTER** = `FIRED` | `WHILE_IN_DECK` + `UNTIL_FIRED` | **DECK** |
