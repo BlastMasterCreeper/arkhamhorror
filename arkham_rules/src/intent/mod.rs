@@ -2,7 +2,7 @@
 
 use crate::world::{
     Audience, Data, Face, GatePayload, GainedCharacteristic, GuardPolarity, InfoShell, LogEntry,
-    Policy, PolicyBody, Relation, Snapshot, Subject, TOKEN_SUPPLY,
+    Policy, PolicyBody, Region, Relation, Snapshot, Subject, TOKEN_SUPPLY,
 };
 
 #[derive(Clone, Debug)]
@@ -23,6 +23,17 @@ pub enum Intent {
     SwapPlaces {
         a_id: String,
         b_id: String,
+    },
+    /// Mid-game open a Board region (e.g. Black Market cohort set-aside).
+    /// Region must be **empty** (`card_ids` / `token_stacks`); cards enter via [`Intent::MoveCard`].
+    /// CREATED. Key = `region.id`; rejects duplicate id.
+    CreateRegion {
+        region: Region,
+    },
+    /// GC an empty Board region (Black Market empty-cohort teardown).
+    /// Requires empty `card_ids` **and** empty `token_stacks`. CREATED.
+    DestroyRegion {
+        region_id: String,
     },
     /// Insert a Facts.Relation (CREATED).
     FactInsert {
@@ -107,6 +118,12 @@ pub enum CommitError {
     NotAtLocation(String),
     /// Both cards already share the same location — nothing to swap.
     SameLocation(String),
+    /// [`Intent::CreateRegion`] id already on the Board.
+    RegionAlreadyExists(String),
+    /// Create payload or Destroy target still holds cards and/or tokens.
+    RegionNotEmpty(String),
+    /// [`Intent::CreateRegion`] with empty `region.id`.
+    EmptyRegionId,
 }
 
 /// Apply intents in order. `created` iff settlement-sort Data changed (Audience ignored).
@@ -190,6 +207,8 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
             Ok(())
         }
         Intent::SwapPlaces { a_id, b_id } => apply_swap_places(snap, a_id, b_id),
+        Intent::CreateRegion { region } => apply_create_region(snap, region),
+        Intent::DestroyRegion { region_id } => apply_destroy_region(snap, region_id),
         Intent::FactInsert { relation } => {
             snap.data
                 .facts
@@ -339,6 +358,41 @@ pub fn leave_enter_views_of_swap(
             location_id: b_to,
         },
     ]
+}
+
+fn region_is_empty(region: &Region) -> bool {
+    region.card_ids.is_empty() && region.token_stacks.is_empty()
+}
+
+fn apply_create_region(snap: &mut Snapshot, region: &Region) -> Result<(), CommitError> {
+    if region.id.is_empty() {
+        return Err(CommitError::EmptyRegionId);
+    }
+    if !region_is_empty(region) {
+        return Err(CommitError::RegionNotEmpty(region.id.clone()));
+    }
+    if snap.data.board.regions.contains_key(&region.id) {
+        return Err(CommitError::RegionAlreadyExists(region.id.clone()));
+    }
+    snap.data
+        .board
+        .regions
+        .insert(region.id.clone(), region.clone());
+    Ok(())
+}
+
+fn apply_destroy_region(snap: &mut Snapshot, region_id: &str) -> Result<(), CommitError> {
+    let region = snap
+        .data
+        .board
+        .regions
+        .get(region_id)
+        .ok_or_else(|| CommitError::MissingRegion(region_id.to_string()))?;
+    if !region_is_empty(region) {
+        return Err(CommitError::RegionNotEmpty(region_id.to_string()));
+    }
+    snap.data.board.regions.remove(region_id);
+    Ok(())
 }
 
 fn apply_swap_places(snap: &mut Snapshot, a_id: &str, b_id: &str) -> Result<(), CommitError> {
@@ -507,7 +561,7 @@ mod tests {
     use super::*;
     use crate::world::{
         Board, Card, CardType, Data, Face, GatePayload, GateScope, GuardPolarity, PolicyBody,
-        Region, Seat, Snapshot,
+        Region, RegionShape, Seat, Snapshot,
     };
     use std::collections::BTreeMap;
 
@@ -972,5 +1026,128 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err, CommitError::SameLocation("L".into()));
+    }
+
+    fn bm_empty_region(id: &str) -> Region {
+        Region {
+            id: id.into(),
+            place: "set_aside_black_market".into(),
+            host_card_id: "08055_inst".into(),
+            shape: RegionShape::Flat,
+            ..Region::default()
+        }
+    }
+
+    #[test]
+    fn create_region_empty_is_created_then_move_and_destroy_gc() {
+        let s0 = mini_snap();
+        let (s1, cre) = commit(
+            s0,
+            &[Intent::CreateRegion {
+                region: bm_empty_region("bm_1"),
+            }],
+        )
+        .unwrap();
+        assert!(cre.created);
+        assert!(s1.data.board.regions.contains_key("bm_1"));
+        assert_eq!(
+            s1.data.board.regions["bm_1"].place,
+            "set_aside_black_market"
+        );
+
+        let (s2, moved) = commit(
+            s1,
+            &[Intent::MoveCard {
+                card_id: "C1".into(),
+                from_region: "deck_I".into(),
+                to_region: "bm_1".into(),
+            }],
+        )
+        .unwrap();
+        assert!(moved.created);
+        assert_eq!(s2.data.board.regions["bm_1"].card_ids, vec!["C1".to_string()]);
+
+        let destroy_busy = commit(
+            s2.clone(),
+            &[Intent::DestroyRegion {
+                region_id: "bm_1".into(),
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(destroy_busy, CommitError::RegionNotEmpty(_)));
+
+        let (s3, _) = commit(
+            s2,
+            &[Intent::MoveCard {
+                card_id: "C1".into(),
+                from_region: "bm_1".into(),
+                to_region: "deck_I".into(),
+            }],
+        )
+        .unwrap();
+        let (s4, gone) = commit(
+            s3,
+            &[Intent::DestroyRegion {
+                region_id: "bm_1".into(),
+            }],
+        )
+        .unwrap();
+        assert!(gone.created);
+        assert!(!s4.data.board.regions.contains_key("bm_1"));
+    }
+
+    #[test]
+    fn create_region_rejects_duplicate_nonempty_and_empty_id() {
+        let s0 = mini_snap();
+        let (s1, _) = commit(
+            s0,
+            &[Intent::CreateRegion {
+                region: bm_empty_region("bm_dup"),
+            }],
+        )
+        .unwrap();
+        let dup = commit(
+            s1.clone(),
+            &[Intent::CreateRegion {
+                region: bm_empty_region("bm_dup"),
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(dup, CommitError::RegionAlreadyExists(_)));
+
+        let mut nonempty = bm_empty_region("bm_bad");
+        nonempty.card_ids.push("C1".into());
+        let bad = commit(
+            s1.clone(),
+            &[Intent::CreateRegion { region: nonempty }],
+        )
+        .unwrap_err();
+        assert!(matches!(bad, CommitError::RegionNotEmpty(_)));
+
+        let empty_id = commit(
+            s1,
+            &[Intent::CreateRegion {
+                region: Region {
+                    id: String::new(),
+                    place: "set_aside_black_market".into(),
+                    ..Region::default()
+                },
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(empty_id, CommitError::EmptyRegionId));
+    }
+
+    #[test]
+    fn destroy_region_missing_is_error() {
+        let s0 = mini_snap();
+        let err = commit(
+            s0,
+            &[Intent::DestroyRegion {
+                region_id: "no_such".into(),
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(err, CommitError::MissingRegion(_)));
     }
 }

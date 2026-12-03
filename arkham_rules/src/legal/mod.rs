@@ -112,7 +112,29 @@ fn scope_matches(scope: &GateScope, actor_id: &str) -> bool {
         // other actors we don't model yet — for foundation, peril Restrict
         // matches when actor_id != drawer_id (cannot play for non-drawer).
         GateScope::Peril { drawer_id, .. } => actor_id != drawer_id.as_str(),
+        // Play-from-region grant: any investigator may initiate (08055).
+        GateScope::RegionSource { .. } => true,
     }
+}
+
+/// Region ids named by lasting Permit `Play` + [`GateScope::RegionSource`].
+pub fn play_source_region_ids(data: &Data) -> Vec<String> {
+    let mut out = Vec::new();
+    for policy in data.constraints.policies.values() {
+        let PolicyBody::GuardIntent {
+            polarity: GuardPolarity::Permit,
+            gate: GatePayload::Play {
+                scope: GateScope::RegionSource { region_id },
+            },
+        } = &policy.body
+        else {
+            continue;
+        };
+        if !out.iter().any(|r| r == region_id) {
+            out.push(region_id.clone());
+        }
+    }
+    out
 }
 
 #[cfg(test)]
