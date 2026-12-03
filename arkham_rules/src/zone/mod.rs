@@ -6,7 +6,7 @@
 //! not inline then, not a separate "leave is a timing" listener.
 
 use crate::intent::{commit, Intent};
-use crate::restriction::forbids_leave_play;
+use crate::restriction::{forbids_leave_hand, forbids_leave_play};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
 
 /// Places that count as in-play (Grimoire; ATTACHED included for cascade).
@@ -34,6 +34,8 @@ pub enum ZoneError {
     CardNotInFrom(String),
     /// Permanent (etc.) RESTRICTION — cannot leave play.
     ForbiddenLeavePlay(String),
+    /// Hidden（隐秘）RESTRICTION — cannot leave hand (except card-text unregister).
+    ForbiddenLeaveHand(String),
     Commit(crate::intent::CommitError),
 }
 
@@ -228,6 +230,10 @@ pub fn zone_move(
 
     if leave && forbids_leave_play(&snap, &card_id) {
         return Err(ZoneError::ForbiddenLeavePlay(card_id));
+    }
+    let leave_hand = from_place == "hand" && to_place != "hand";
+    if leave_hand && forbids_leave_hand(&snap, &card_id) {
+        return Err(ZoneError::ForbiddenLeaveHand(card_id));
     }
 
     let mut intents = vec![Intent::MoveCard {

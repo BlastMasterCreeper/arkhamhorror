@@ -6,6 +6,8 @@
 //! - Aloof unengaged Fight forbid
 //! - Unique enter-play query (by title) + setup overflow → owner set-aside
 //! - Permanent leave-play forbid
+//! - Hidden（隐秘）draw/hand elements (E2 audience divert, secret hand, leave-hand,
+//!   as-if threat Proposition for treachery ability legality)
 //!
 //! Unique follow-ups (FAQ / Grimoire):
 //! 1. Player play with same title in play → initiation blocked (query only).
@@ -25,7 +27,7 @@ use crate::characteristic::{
 use crate::choice::{pick_one, AutoChoiceMode};
 use crate::intent::{commit, Intent};
 use crate::world::{
-    DirectivePayload, InfoShell, Policy, PolicyBody, Snapshot, Subject,
+    DirectivePayload, InfoShell, Policy, PolicyBody, Relation, RelationBody, Snapshot, Subject,
 };
 
 /// Generic set-aside place label (Bonded / scenario piles — **not** unique overflow).
@@ -151,6 +153,188 @@ pub fn forbids_leave_play(snap: &Snapshot, card_id: &str) -> bool {
     is_permanent(snap, card_id)
 }
 
+/// Keyword Hidden（隐秘）element present.
+pub fn is_hidden(snap: &Snapshot, card_id: &str) -> bool {
+    snap.data.constraints.policies.values().any(|p| match &p.body {
+        PolicyBody::DivertFlow {
+            divert: DirectivePayload::Hidden { subject_id },
+        } => subject_id == card_id,
+        _ => false,
+    })
+}
+
+/// Register Hidden RESTRICTION Divert (audience divert / leave-hand / as-if mount).
+///
+/// Lifetime `while_hidden_in_hand` — element is the gate source; base rules read
+/// this Divert, never the keyword string.
+pub fn register_hidden(
+    snap: Snapshot,
+    card_id: impl Into<String>,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+) -> Result<Snapshot, RestrictionError> {
+    let card_id = card_id.into();
+    if is_hidden(&snap, &card_id) {
+        return Ok(snap);
+    }
+    let policy = Policy {
+        shell: InfoShell {
+            id: policy_id.into(),
+            source_card_id: source_card_id.into(),
+            subject: Subject::Bound {
+                card_id: card_id.clone(),
+            },
+            lifetime: "while_hidden_in_hand".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::DivertFlow {
+            divert: DirectivePayload::Hidden {
+                subject_id: card_id,
+            },
+        },
+    };
+    let (next, _) =
+        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
+    Ok(next)
+}
+
+/// Mount-layer: keyword `hidden` → [`register_hidden`]. Safe no-op if already mounted.
+pub fn mount_hidden_keyword(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    card_id: &str,
+) -> Result<Snapshot, RestrictionError> {
+    if !has_effective_keyword(&snap.data, defs, blanks, card_id, "hidden") {
+        return Ok(snap);
+    }
+    if is_hidden(&snap, card_id) {
+        return Ok(snap);
+    }
+    register_hidden(snap, card_id, format!("hidden:{card_id}"), card_id)
+}
+
+/// Hidden card cannot leave hand except via card-text paths that unregister first.
+pub fn forbids_leave_hand(snap: &Snapshot, card_id: &str) -> bool {
+    is_hidden(snap, card_id)
+}
+
+/// Clear Hidden Divert + bearer as-if Proposition (card-text expose / legal leave).
+pub fn unregister_hidden(
+    snap: Snapshot,
+    card_id: &str,
+) -> Result<Snapshot, RestrictionError> {
+    let mut ids: Vec<String> = Vec::new();
+    for (id, pol) in &snap.data.constraints.policies {
+        if matches!(
+            &pol.body,
+            PolicyBody::DivertFlow {
+                divert: DirectivePayload::Hidden { subject_id }
+            } if subject_id == card_id
+        ) {
+            ids.push(id.clone());
+        }
+    }
+    for (id, rel) in &snap.data.facts.relations {
+        if matches!(
+            &rel.body,
+            RelationBody::HiddenAsIfBearer { card_id: c, .. } if c == card_id
+        ) {
+            ids.push(id.clone());
+        }
+    }
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(snap);
+    }
+    let intents: Vec<Intent> = ids
+        .into_iter()
+        .map(|id| Intent::CompanionRemove { id })
+        .collect();
+    commit(snap, &intents)
+        .map(|(s, _)| s)
+        .map_err(RestrictionError::Commit)
+}
+
+/// Bearer-scoped ability eligibility on a Hidden card (constant + trigger).
+///
+/// **Read source** for whether abilities **on** `card_id` may affect / be legal
+/// for `bearer_id`. Proposition overlay — not threat_area Placement.
+pub fn hidden_ability_legal_for_bearer(
+    snap: &Snapshot,
+    card_id: &str,
+    bearer_id: &str,
+) -> bool {
+    snap.hidden_ability_legal_for_bearer(card_id, bearer_id)
+}
+
+/// E4 secret enter-hand: limbo → hand, controller=drawer, Audience=Controller,
+/// leave-hand Divert, [`RelationBody::HiddenAsIfBearer`] Proposition for ability
+/// eligibility (constant active + trigger feasibility).
+///
+/// Audience write is Permission (not CREATED). Placement stays HAND — as-if does
+/// **not** overwrite threat_area Placement.
+pub fn commit_hidden_enter_hand(
+    mut snap: Snapshot,
+    card_id: &str,
+    drawer_id: &str,
+    limbo_region: &str,
+    hand_region: &str,
+) -> Result<Snapshot, RestrictionError> {
+    if !snap.data.board.cards.contains_key(card_id) {
+        return Err(RestrictionError::MissingCard(card_id.into()));
+    }
+    if snap.data.board.regions.get(limbo_region).is_none() {
+        return Err(RestrictionError::MissingRegion(limbo_region.into()));
+    }
+    if snap.data.board.regions.get(hand_region).is_none() {
+        return Err(RestrictionError::MissingRegion(hand_region.into()));
+    }
+    snap = register_hidden(snap, card_id, format!("hidden:{card_id}"), card_id)?;
+
+    let mut intents = vec![
+        Intent::MoveCard {
+            card_id: card_id.into(),
+            from_region: limbo_region.into(),
+            to_region: hand_region.into(),
+        },
+        Intent::SetController {
+            card_id: card_id.into(),
+            controller_id: drawer_id.into(),
+        },
+        Intent::SetAudience {
+            card_id: card_id.into(),
+            audience: crate::world::Audience::Controller,
+        },
+    ];
+
+    let already = snap.hidden_ability_legal_for_bearer(card_id, drawer_id);
+    if !already {
+        intents.push(Intent::FactInsert {
+            relation: Relation {
+                shell: InfoShell {
+                    id: format!("hidden_as_if_bearer:{card_id}"),
+                    source_card_id: card_id.into(),
+                    subject: Subject::Bound {
+                        card_id: card_id.into(),
+                    },
+                    lifetime: "while_hidden_in_hand".into(),
+                    bound_id: String::new(),
+                },
+                body: RelationBody::HiddenAsIfBearer {
+                    card_id: card_id.into(),
+                    bearer_id: drawer_id.into(),
+                },
+            },
+        });
+    }
+
+    commit(snap, &intents)
+        .map(|(s, _)| s)
+        .map_err(RestrictionError::Commit)
+}
+
 fn card_title(snap: &Snapshot, defs: &DefinitionTable, card_id: &str) -> String {
     let Some(card) = snap.data.board.cards.get(card_id) else {
         return String::new();
@@ -223,6 +407,8 @@ pub fn blocks_unique_enter_play(
 ///
 /// - enemy `aloof` → [`register_aloof`]
 /// - any `permanent` → [`register_permanent`]
+/// - `hidden` → [`register_hidden`] (also mounted at encounter E2 via
+///   [`mount_hidden_keyword`])
 /// - `unique` is query-only ([`blocks_unique_enter_play`]); no lasting Divert
 pub fn expand_restriction_keywords(
     mut snap: Snapshot,
@@ -239,6 +425,7 @@ pub fn expand_restriction_keywords(
     {
         snap = register_permanent(snap, card_id, format!("permanent:{card_id}"), card_id)?;
     }
+    snap = mount_hidden_keyword(snap, defs, blanks, card_id)?;
     Ok(snap)
 }
 
@@ -493,6 +680,87 @@ mod tests {
         snap.data.board = Board { cards, regions };
         snap.data.seats = seats;
         snap
+    }
+
+    #[test]
+    fn hidden_mount_and_bearer_ability_as_if() {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "T1".into(),
+            Card {
+                id: "T1".into(),
+                definition_id: "T1".into(),
+                card_type: CardType::Treachery,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                card_ids: vec!["T1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "threat".into(),
+            Region {
+                id: "threat".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "T1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["hidden".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        snap = mount_hidden_keyword(snap, &defs, None, "T1").unwrap();
+        assert!(is_hidden(&snap, "T1"));
+        snap = commit_hidden_enter_hand(snap, "T1", "inv1", "limbo", "hand").unwrap();
+        assert!(hidden_ability_legal_for_bearer(&snap, "T1", "inv1"));
+        assert!(!hidden_ability_legal_for_bearer(&snap, "T1", "inv2"));
+        // Not Placement into threat.
+        assert!(!snap
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
+        assert!(forbids_leave_hand(&snap, "T1"));
+        snap = unregister_hidden(snap, "T1").unwrap();
+        assert!(!is_hidden(&snap, "T1"));
+        assert!(!hidden_ability_legal_for_bearer(&snap, "T1", "inv1"));
     }
 
     #[test]

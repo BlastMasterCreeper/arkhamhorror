@@ -166,10 +166,12 @@ pub use world::{
     RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
 };
 pub use restriction::{
-    blocks_unique_enter_play, expand_restriction_keywords, forbids_leave_play,
-    forbids_unengaged_fight, is_aloof, is_permanent, register_aloof, register_permanent,
-    resolve_unique_permanent_setup, unique_copy_in_play, RestrictionError, UniquePermanentOffer,
-    UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
+    blocks_unique_enter_play, commit_hidden_enter_hand, expand_restriction_keywords,
+    forbids_leave_hand, forbids_leave_play, forbids_unengaged_fight, hidden_ability_legal_for_bearer,
+    is_aloof, is_hidden, is_permanent, mount_hidden_keyword, register_aloof, register_hidden,
+    register_permanent, resolve_unique_permanent_setup, unique_copy_in_play, unregister_hidden,
+    RestrictionError, UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE,
+    PLACE_UNIQUE_OVERFLOW,
 };
 pub use zone::{
     leave_play_cleanup_intents, place_is_in_play, zone_move, ZoneError, ZoneMoveReport,

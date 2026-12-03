@@ -101,7 +101,7 @@ fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<String> 
                 }
                 ids.push(enemy_id.clone());
             }
-            RelationBody::Engagement { .. } => {}
+            RelationBody::Engagement { .. } | RelationBody::HiddenAsIfBearer { .. } => {}
         }
     }
     ids.sort();
