@@ -186,7 +186,8 @@ pub fn scopes_from_intents(snap_after: &Snapshot, intents: &[Intent]) -> Vec<Str
             | Intent::ChronicleLog { .. } | Intent::ChronicleRemember { .. }
             | Intent::TransferToken { .. } | Intent::SetFace { .. }
             | Intent::SetController { .. } | Intent::SetSeatActions { .. }
-            | Intent::SetAudience { .. } | Intent::SetExhausted { exhausted: true, .. } => {}
+            | Intent::SetAudience { .. } | Intent::SetExhausted { exhausted: true, .. }
+            | Intent::CreateRegion { .. } | Intent::DestroyRegion { .. } => {}
         }
     }
     locs.sort();

@@ -9,6 +9,7 @@ pub mod act_agenda;
 pub mod action;
 pub mod amount;
 pub mod attack;
+pub mod black_market;
 pub mod catalog;
 pub mod characteristic;
 pub mod chaos;
@@ -139,11 +140,16 @@ pub use initiation::{
     PlayResolveSpec, SkillModKind, SkillModScope, SkillModifier, TypedSkill, ValidityError,
     WindowConstraint, STAT_RESOURCE_COST, STAT_SKILL_VALUE,
 };
+pub use black_market::{
+    finalize_empty_cohort, may_play_via_black_market, open_black_market, play_source_grant,
+    playable_card_ids, shuffle_still_set_aside, BlackMarketError, GcReport, OpenReport, OpenSpec,
+    OwnerDeckMap, ShuffleReport, PLACE_BLACK_MARKET,
+};
 pub use intent::{
     commit, dry_run, engagement_relation, gained, guard_policy, leave_enter_views_of_swap,
     CommitError, CommitReport, Intent, PlaceTimingView,
 };
-pub use legal::{fold_guards, legal, GuardedAct, LegalVerdict};
+pub use legal::{fold_guards, legal, play_source_region_ids, GuardedAct, LegalVerdict};
 pub use encounter::{
     draw_encounter, resolve_drawn_encounter_card, spawn_from_encounter_draw, EncounterCardFlags,
     EncounterCardReport, EncounterDrawReport, EncounterDrawSpec, EncounterError,

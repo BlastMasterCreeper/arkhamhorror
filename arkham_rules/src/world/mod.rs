@@ -358,6 +358,9 @@ pub enum GateScope {
         drawn_card_id: String,
         encounter_frame_id: String,
     },
+    /// Play-source grant (08055): cards in this Board region may be played
+    /// as if in hand. Bind `region_id` — not a separate as-if-hand PolicyBody.
+    RegionSource { region_id: String },
 }
 
 impl GatePayload {
