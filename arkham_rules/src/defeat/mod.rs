@@ -151,8 +151,11 @@ pub fn aftermath_after_defeat(
                 .or_else(|| Some(from_region.into())),
             investigator_out_region: inv_spec.out_region,
         };
-        let (snap, elim): (Snapshot, EliminateReport) =
+        let (mut snap, elim): (Snapshot, EliminateReport) =
             eliminate_body(snap, &spec, defs, blanks).map_err(DefeatError::Eliminate)?;
+        // 23 #15 — last investigator defeated → default NO_RESOLUTION (body; no rt here).
+        let _ = crate::scenario::maybe_enter_default_resolution(&mut snap, None)
+            .map_err(|e| DefeatError::Eliminate(EliminateError::Scenario(e)))?;
         return Ok((
             snap,
             DefeatAftermath::Eliminated {
@@ -635,6 +638,28 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"A1".into()));
+    }
+
+    #[test]
+    fn typed_last_investigator_defeat_enters_default_resolution() {
+        let (snap, defs) = investigator_board(5, 5);
+        // Sole seat — defeating them empties the table → default NO_RESOLUTION.
+        let inv = InvestigatorDefeatSpec {
+            from_region: Some("play".into()),
+            out_region: Some("out".into()),
+        };
+        let (out, rep) =
+            defeat_by_effect(snap, &defs, None, "inv1", "play", &routes(), Some(&inv)).unwrap();
+        assert!(rep.eliminated());
+        assert!(crate::scenario::has_entered_resolution(&out));
+        assert_eq!(
+            crate::scenario::current_resolution(&out),
+            Some(crate::scenario::ResolutionId::NoResolution)
+        );
+        assert_eq!(
+            out.run.framework.step,
+            crate::scenario::SCENARIO_RESOLUTION_STEP
+        );
     }
 
     #[test]

@@ -34,6 +34,7 @@ pub mod prey;
 pub mod priority;
 pub mod query;
 pub mod restriction;
+pub mod scenario;
 pub mod seq;
 pub mod skill_test;
 pub mod slot;
@@ -94,6 +95,12 @@ pub use draw::{
 };
 pub use eliminate::{
     eliminate, eliminate_body, EliminateError, EliminateReport, EliminateSpec,
+};
+pub use scenario::{
+    all_investigators_eliminated, current_resolution, enter_numbered_resolution,
+    enter_resolution, enter_resolution_body, has_entered_resolution, maybe_enter_default_resolution,
+    remaining_investigators, EnterResolutionReport, ResolutionId, ScenarioError,
+    ENTER_RESOLUTION_FLOW, NO_RESOLUTION_VALUE, RESOLUTION_KEY, SCENARIO_RESOLUTION_STEP,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
