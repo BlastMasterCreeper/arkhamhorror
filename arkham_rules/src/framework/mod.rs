@@ -210,6 +210,9 @@ fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
 }
 
 /// Sync round player order from step bindings (Investigation seed + 1.4/3.3/4.x).
+///
+/// Prefer callers that already rotate from Lead via
+/// [`crate::lead::player_order_from_lead`] / `sync_player_order_from_lead`.
 pub fn sync_player_order(snap: &mut Snapshot, order: &[String]) {
     let c = cursor_mut(snap);
     c.player_order = order.to_vec();

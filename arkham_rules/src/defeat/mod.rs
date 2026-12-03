@@ -153,9 +153,9 @@ pub fn aftermath_after_defeat(
         };
         let (mut snap, elim): (Snapshot, EliminateReport) =
             eliminate_body(snap, &spec, defs, blanks).map_err(DefeatError::Eliminate)?;
-        // 23 #15 — last investigator defeated → default NO_RESOLUTION (body; no rt here).
-        let _ = crate::scenario::maybe_enter_default_resolution(&mut snap, None)
-            .map_err(|e| DefeatError::Eliminate(EliminateError::Scenario(e)))?;
+        // 23 #14 Lead reselect (if survivors) then #15 default NO_RESOLUTION when empty.
+        let _ = crate::eliminate::after_eliminate_hooks(&mut snap, None, subject_id)
+            .map_err(DefeatError::Eliminate)?;
         return Ok((
             snap,
             DefeatAftermath::Eliminated {

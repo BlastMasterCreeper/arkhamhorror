@@ -18,6 +18,7 @@ pub mod damage;
 pub mod defeat;
 pub mod draw;
 pub mod eliminate;
+pub mod lead;
 pub mod encounter;
 pub mod evade;
 pub mod location;
@@ -94,7 +95,14 @@ pub use draw::{
     empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
 };
 pub use eliminate::{
-    eliminate, eliminate_body, EliminateError, EliminateReport, EliminateSpec,
+    after_eliminate_hooks, eliminate, eliminate_body, EliminateError, EliminateReport,
+    EliminateSpec,
+};
+pub use lead::{
+    current_lead, is_living_lead_candidate, maybe_reselect_lead_after_elimination,
+    player_order_from_lead, seed_for_elimination, select_lead_random, set_lead,
+    setup_choose_lead_random, sync_player_order_from_lead, LeadError, LeadReport,
+    SETUP_CHOOSE_LEAD_STEP,
 };
 pub use scenario::{
     all_investigators_eliminated, current_resolution, enter_numbered_resolution,
