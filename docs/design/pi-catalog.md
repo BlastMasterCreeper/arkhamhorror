@@ -1,8 +1,9 @@
 # Player Interaction（PI）种类表
 
-> **角色**：FP / 竖切工作索引 — 按**用途**分类列出现有 id、状态、是否已竖切。  
+> **角色**：FP / 竖切工作索引 — 按**选择对象**列出现有 id、状态、是否已竖切。  
 > **规格全集**：[`ChoiceKind` 与域目录见 16](16-player-interaction.md)；目标 DSL 见 [21](21-selection-spec.md)。  
-> **本表不另造枚举**：id 是工作名；落地时仍走 `PlayerInteractionGate` + 16 的 Kind。
+> **本表不另造枚举**：id 是工作名；落地时仍走 `PlayerInteractionGate` + 16 的 Kind。  
+> **勿按功能场景硬分桶**：发起前 / 检定 / Setup 等只作「竖切锚」备注，不作一级分类。
 
 竖切期间填充。界面后做；先固定**语义门闩**（候选 / 确认条件 / 默认 / 写入何处）。
 
@@ -10,8 +11,9 @@
 
 - 一律 `PlayerInteractionGate`：有限期确认；逾期用默认；**不是** nest、也不是 Composition Then。
 - **PI 不落世界**：确认 / 点选 / 分配会话仅交互层（含逾期默认）；世界只收确认后折成的 Intent / 结算。
-- **普通付费不是 PI**：不专开「如何支付费用」；费用类仅共付分摊（`pay_contrib`）与可选 X 取值（`pay_x`）。
+- **普通付费不是 PI**：不专开「如何支付费用」；共付分摊走 `pay_contrib`，X 取值走 `pay_x`。
 - 门闩不能代替规则核：确认送达后仍过核谓词（如 exact_cover、分摊和）。
+- **一级分类 = 选择对象**；功能锚只写在「竖切锚」列。
 - 新增竖切触及 PI 时：**先增行或改状态**，再写代码。
 
 ### 状态图例
@@ -25,142 +27,95 @@
 
 ---
 
-## 按用途分类
+## 按选择对象分类
 
-### 1. 发起前
+### 1. 实体 · 卡 · 座位
 
-多路径 / 打出形式择一；确认**仅交互层**，世界只收已选 path。
+选谁 / 哪几张卡 / 哪个座位（或卡→座映射）。并列 WHO、槽位弃集等同形。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `path_choice` | 路径选一 | 随拍有效路径 | 选一条 | 单候选也提示；逾期=首条 | 交互层 only → 世界收已选 path | Chuck 09072 / #112 | ✅ |
-
-### 2. 费用分摊（及可选 X 取值）
-
-费用金额由 FoldCost 查询。**普通付费不是 PI**（不专开「如何支付费用」行）；本类只收 **共付谁付多少**，以及可选的 **X 取值参数**（不是「怎么付」）。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
-| `pay_contrib` | 资源共付分摊 | 可付玩家 + 金额 | 分摊和=应付 | greedy / 发起者全付 | PayContribution → settle | 08016 / #117 | 核✅ 窗⏳ |
-| `pay_x` | X 费用取值 | 合法 X 域 | 取一值（参数） | 常取 0 或最小 | 费用参数 | Letter X | ⏳ |
-
-### 3. 槽位
-
-超占调和与座位指派；确认后核校验再 settle。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
-| `slot_exact_cover` | 槽位精确弃集 | pool（可离场占槽） | exact_cover + ⊆pool | headless 极小可清集 | 确认后 settle 弃集 | #113/#116 | 核✅ 窗⏳ |
-| `slot_assign` | 座位指派 | 卡×合法座 | 全局可指派 | 任意最大匹配 | 指派表（交互→结算） | — | ⏳ |
-
-### 4. 控制者 / 落点
-
-打出默认效果改写（place + SetController）；仍是发起 Resolve 前段，经 PI 选人/落点。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
-| `control_place` | 控制者/落点 | 同地调查员等 | 单选 | 所有者 / 规则指定 | SetController + place | 08116 / #116 | ✅ |
-
-### 5. 目标与分支
-
-卡面选目标 / must·may 分支 / 是否发动；经 SelectionSpec + Gate。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
-| `target_entity` | 实体目标 | Eligibility + SelectionSpec | 单/多选 bound | `default_index` | RulesMemory / 指称 | 21 | ⏳ 按卡填 |
-| `choose_branch` | 效果分支 | dry-run 可选项 | 选一支 | must→首支可执行；may→跳过 | 后续 Composition | ST.7 Choice 等 | ⏳ |
-| `optional_effect` | 是否结算「可以」 | 发动 / 跳过 | 选一端 | 常=跳过 | 是否解释子树 | May / Optional | ⏳ |
-| `use_ability` | 是否发动能力 | 发动 / 不用 | 选一端 | 常=不用（窗超时） | 入 Initiation / 响应池放行 | [reaction] / 窗 | ⏳ |
-
-### 6. 检定相关
-
-ST.2 投入、ST3↔ST4 符号/额外揭示确认；框架步内 Gate，不另开 nest。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
-| `commit_cards` | 投入卡 | 手牌合法 skill/… | 结束投入 | 不投入 | 检定状态 | ST 引擎 | ⏳ FP |
-| `chaos_resolve` | 符号/额外揭示相关确认 | 依卡 | 依卡 | 依卡 | 检定 | 07110 / 60406 等 | ⏳ |
+| `target_entity` | 实体目标 | Eligibility + SelectionSpec | 单/多选 bound | `default_index` | RulesMemory / 指称 | 卡面目标；[21](21-selection-spec.md) | ⏳ 按卡填 |
+| `control_place` | 控制者/落点 | 同地调查员等 | 单选 | 所有者 / 规则指定 | SetController + place | 打出改写；08116 / #116 | ✅ |
+| `prey_who` | Prey / 交战 WHO | Prey 过滤后并列 | 选一调查员 | `AutoChoiceMode` | 交战 Intent | 自动交战 / Prey | 核✅ 窗⏳ |
+| `tie_break` | 并列实体裁决 | 等距 inv / spawn 地点等 | 队长选一 | 首项 / 注册序 | 指称 → 后续 | Hunter / spawn | ⏳ |
+| `commit_cards` | 投入卡集 | 手牌合法 skill/… | 结束投入（可空） | 不投入 | 检定状态 | ST.2 | ⏳ FP |
+| `search_take` | Search 取留卡 | 顶 N / 可见集 | 取哪些；其余回置 | 不取 / 首张 | 区移动 Intent | `seq.effect.search` | ⏳ |
+| `discard_select` | 选弃卡集 | hand / play 合法集 | exactly N 等 | headless 前 N | discard settle | 卡面 discard N | ⏳ |
+| `slot_exact_cover` | 槽位精确弃集 | pool（可离场占槽） | exact_cover + ⊆pool | 极小可清集 | settle 弃集 | 超占调和；#113/#116 | 核✅ 窗⏳ |
+| `slot_assign` | 座位指派 | 卡×合法座 | 全局可指派 | 任意最大匹配 | 指派表 → 结算 | 手动/移位配座 | ⏳ |
 | `chaos_pick` | 选 chaos token | 已揭示 / 可封印集 | 选 1（或规则 N） | 首枚 / 规则 | seal / resolve 载荷 | Olive 等 | ⏳ |
 
-### 7. 伤害 / 恐怖分配（AmountPlan Assign）
+### 2. 数值 · 金额
 
-**Assign = PI，不是结算、不是时点砖**。序：建 Plan → FoldStat 叠量 → Assign（本类）→ settle。见 [07 §4](07-effect-resolution.md)。伤害与恐怖**同一门闩**，用参数区分。
+选一个标量（不是「怎么付」）。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `amount_assign` | 分配伤/恐 | 合法承受者 + cap；`kind=damage\|horror` | 分摊和=pending | headless 全打默认目标 | Assign 确认 → Apply settle | 07 §4；GD Gate 有骨架 | ⏳ FP 加厚 |
-| `choose_trauma` | 选创伤类型 | physical / mental | 选一类 | 规则/队长惯例 | trauma 记录 | 同时归零 | ⏳ |
+| `pay_x` | X 取值 | 合法 X 域 | 取一值 | 常取 0 或最小 | 费用参数 | Letter X | ⏳ |
 
-### 8. 并列裁决 / Prey WHO
+### 3. 路径 · 分支 · 标签选项
 
-并列目标、猎物 WHO；**交互层**（含 `AutoChoiceMode`），**不进世界**；世界只收确认后的交战等 Intent。
+互斥选项中选一支（发起路径、效果支、枚举标签、局外选项等同形）。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `prey_who` | Prey / 自动交战 WHO | Prey 过滤后并列 | 选一调查员 | `AutoChoiceMode`：ASK / 注册序 / 随机 | 交战 Intent | FP prey / AutoChoiceMode | 核✅ 窗⏳ |
-| `tie_break` | 队长并列裁决 | 等距 / spawn 点等 | 队长选一 | 首项 / 注册序 | 指称 → 后续效果 | Hunter / spawn | ⏳ |
+| `path_choice` | 路径选一 | 随拍有效路径 | 选一条 | 单候选也提示；逾期=首条 | 交互层 only → 世界收 path | 发起前；Chuck 09072 / #112 | ✅ |
+| `choose_branch` | 效果分支 | dry-run 可选项 | 选一支 | must→首支可执行；may→跳过 | 后续 Composition | ST.7 Choice 等 | ⏳ |
+| `choose_trauma` | 创伤类型标签 | physical / mental | 选一类 | 规则/队长惯例 | trauma 记录 | 同时归零 | ⏳ |
+| `chaos_resolve` | 符号相关选项 | 依卡选项集 | 依卡 | 依卡 | 检定载荷 | ST3↔ST4；07110 / 60406 | ⏳ |
+| `setup_choice` | Setup 选项 | 难度 / 队长 / mulligan… | 依项 | 随机 / 规则 | setup 状态 | 16 §5.9 | ⏳ |
+| `campaign_decision` | 剧本选项 | 升级 / 换人 / guide… | 依项 | 依指南 | CampaignLog | 16 §5.9 | ⏳ |
 
-### 9. 排序
+### 4. 排序
 
-同时点多条能力 / 卡序 / 攻击序；队长或触发者决策。
+对已定集合给序。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `order_simultaneous` | 同时能力排序 | 同窗多条 | 全排列确认 | 注册 / COLLECT 序 | 执行序 | Forced / reaction 批 | ⏳ |
+| `order_simultaneous` | 同时项排序 | 同窗多条能力/效果 | 全排列确认 | 注册 / COLLECT 序 | 执行序 | Forced / reaction 批 | ⏳ |
 | `order_cards` | 卡牌顺序 | 同时入手/弃/显现 | 排序 | 揭示序 | 区序 | EnterHand 等 | ⏳ |
 | `order_player` | 调查员顺序 | 在场调查员 | 队长定首 + 向 | 队长为先 | 回合/框架序 | in player order | ⏳ |
-| `order_attacks` | 攻击结算顺序 | 多敌 AOO / Massive 多 inv | 排序 | 注册序 | 攻击 nest 序 | AOO / Massive | ⏳ |
+| `order_attacks` | 攻击顺序 | 多敌 AOO / Massive 多 inv | 排序 | 注册序 | 攻击 nest 序 | AOO / Massive | ⏳ |
 
-### 10. 搜寻 / 弃选
+### 5. 是否发动 · 二元确认
 
-Search 取留、选弃哪些牌（费用弃牌亦可能叠 `pay_cost`）。
+是/否、发动/跳过、继续/Pass。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `search_take` | Search 取留 | 顶 N / 可见集 | 取哪些；其余回置 | 不取 / 首张 | 区移动 Intent | `seq.effect.search` | ⏳ |
-| `discard_select` | 选弃哪些牌 | hand / play 合法集 | exactly N 等 | headless 前 N | discard settle | 卡面 discard N | ⏳ |
-
-### 11. 窗口确认 / 客户端意图（薄）
-
-关窗、Pass；**选基础行动本身**属客户端 `ActionRequest`，不进本表核心行（见 16 §4 末）。
-
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
-|---|---|---|---|---|---|---|---|
+| `optional_effect` | 是否结算「可以」 | 发动 / 跳过 | 选一端 | 常=跳过 | 是否解释子树 | May / Optional | ⏳ |
+| `use_ability` | 是否发动能力 | 发动 / 不用 | 选一端 | 常=不用（窗超时） | Initiation / 响应池放行 | [reaction] / 窗 | ⏳ |
 | `confirm_step` | 确认继续 / 关窗 | 继续 / Pass | 选一端 | 超时关窗 | 关 PlayerWindow | 调查阶段窗 | ⏳ |
 
-### 12. Setup / 剧本
+### 6. 分摊 Assign
 
-局外与 setup；后置。
+把已定总量摊到多个接收者（**Assign ≠ settle**；序：建 Plan → Fold → Assign → settle）。见 [07 §4](07-effect-resolution.md)。
 
-| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
+| id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `setup_choice` | Setup 选项 | 难度 / 队长 / mulligan… | 依项 | 随机 / 规则 | setup 状态 | 16 §5.9 | ⏳ |
-| `campaign_decision` | 剧本分支 | 升级 / 换人 / guide… | 依项 | 依指南 | CampaignLog | 16 §5.9 | ⏳ |
+| `amount_assign` | 伤/恐分摊 | 合法承受者 + cap；`kind=damage\|horror` | 分摊和=pending | 全打默认目标 | Assign → Apply settle | AmountPlan；07 §4 | ⏳ FP 加厚 |
+| `pay_contrib` | 资源共付分摊 | 可付玩家 + 金额 | 分摊和=应付 | greedy / 发起者全付 | PayContribution → settle | 08016 / #117 | 核✅ 窗⏳ |
 
 ---
 
-## 已竖切速览
+## 已竖切速览（按选择对象）
 
-| 用途类 | 已竖切 / 核就绪 | 占位 |
+| 选择对象 | 已竖切 / 核就绪 | 占位 |
 |---|---|---|
-| 发起前 | `path_choice` ✅ | — |
-| 费用分摊 | `pay_contrib` 核✅ | `pay_x`（取值参数；普通付费非 PI） |
-| 槽位 | `slot_exact_cover` 核✅ | `slot_assign` |
-| 控制/落点 | `control_place` ✅ | — |
-| 目标与分支 | — | `target_entity` · `choose_branch` · `optional_effect` · `use_ability` |
-| 检定 | — | `commit_cards` · `chaos_resolve` · `chaos_pick` |
-| 伤恐 Assign | —（GD Gate 骨架有） | `amount_assign`（`kind=damage\|horror`）· `choose_trauma` |
-| Prey / 并列 | `prey_who` 核✅ | `tie_break` |
+| 实体·卡·座位 | `control_place` ✅；`prey_who` · `slot_exact_cover` 核✅ | `target_entity` · `tie_break` · `commit_cards` · `search_take` · `discard_select` · `slot_assign` · `chaos_pick` |
+| 数值·金额 | — | `pay_x` |
+| 路径·分支·标签 | `path_choice` ✅ | `choose_branch` · `choose_trauma` · `chaos_resolve` · `setup_choice` · `campaign_decision` |
 | 排序 | — | `order_*` ×4 |
-| 搜寻/弃选 | — | `search_take` · `discard_select` |
-| 窗确认 | — | `confirm_step` |
-| Setup/剧本 | — | `setup_choice` · `campaign_decision` |
+| 是否发动·二元 | — | `optional_effect` · `use_ability` · `confirm_step` |
+| 分摊 Assign | `pay_contrib` 核✅ | `amount_assign` |
 
 ---
 
 ## 变更
 
 - 2026-12-01：初表（发起/槽位/共付/控制 + 占位行；Project store）。
-- 2026-12-03：按用途分类整理；补 Assign / Prey WHO / 排序 / 搜寻 / Setup 等缺类占位；强调 PI 不落世界；入库 `docs/design/pi-catalog.md`。
-- 2026-12-03：裁决——普通付费非 PI；删 `pay_cost` 占位；本类仅 `pay_contrib` + 可选 `pay_x`（取值参数）。
-- 2026-12-03：裁决——伤/恐分配合并为 `amount_assign`（参数 `kind=damage|horror`）；保留 `choose_trauma`。
+- 2026-12-03：一度按用途分桶；入库 `docs/design/pi-catalog.md`。
+- 2026-12-03：裁决——普通付费非 PI；删 `pay_cost`；保留 `pay_contrib` + 可选 `pay_x`。
+- 2026-12-03：裁决——伤/恐合并为 `amount_assign`（`kind=damage|horror`）；保留 `choose_trauma`。
+- 2026-12-03：纠正——**勿按功能场景硬分桶**；改按**选择对象**重排；功能锚仅作竖切备注。
