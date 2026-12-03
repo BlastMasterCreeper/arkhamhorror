@@ -61,6 +61,25 @@ pub struct PrintedProfile {
     pub skills: BTreeMap<String, i32>,
     /// Display / Prey title match (investigator).
     pub title: String,
+    /// Printed Victory X points (not a keyword).
+    pub victory: i32,
+    /// Printed Vengeance X points (not a keyword).
+    pub vengeance: i32,
+}
+
+/// Printed Victory X (0 if missing).
+pub fn victory_points(defs: &DefinitionTable, definition_id: &str) -> i32 {
+    defs.get(definition_id).map(|p| p.victory).unwrap_or(0)
+}
+
+/// Printed Vengeance X (0 if missing).
+pub fn vengeance_points(defs: &DefinitionTable, definition_id: &str) -> i32 {
+    defs.get(definition_id).map(|p| p.vengeance).unwrap_or(0)
+}
+
+/// Defeat/overcome leave → victory display when either printed score is > 0.
+pub fn routes_to_victory_display(defs: &DefinitionTable, definition_id: &str) -> bool {
+    victory_points(defs, definition_id) > 0 || vengeance_points(defs, definition_id) > 0
 }
 
 #[derive(Clone, Debug, Default)]

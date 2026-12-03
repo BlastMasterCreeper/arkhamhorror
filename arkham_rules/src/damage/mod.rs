@@ -103,6 +103,14 @@ pub fn deal(
     ))
 }
 
+fn map_zone(e: crate::zone::ZoneError) -> DamageError {
+    match e {
+        crate::zone::ZoneError::Commit(c) => DamageError::Commit(c),
+        crate::zone::ZoneError::MissingRegion(r) => DamageError::MissingRegion(r),
+        other => DamageError::MissingRegion(format!("zone:{other:?}")),
+    }
+}
+
 /// If damage+horror ≥ thresholds, nest leave-play (MoveCard to discard).
 pub fn defeat_if_threshold(
     snap: Snapshot,
@@ -138,17 +146,60 @@ pub fn defeat_if_threshold(
         discard_region,
         Some(discard_region),
     )
-    .map_err(|e| match e {
-        crate::zone::ZoneError::Commit(c) => DamageError::Commit(c),
-        crate::zone::ZoneError::MissingRegion(r) => DamageError::MissingRegion(r),
-        other => DamageError::MissingRegion(format!("zone:{other:?}")),
-    })?;
+    .map_err(map_zone)?;
     Ok((
         snap,
         DealReport {
             dealt: 0,
             defeated: true,
         },
+    ))
+}
+
+/// Threshold defeat with Victory / REMOVED leave routing (23 #13).
+pub fn defeat_if_threshold_routed(
+    snap: Snapshot,
+    defs: &crate::characteristic::DefinitionTable,
+    blanks: Option<&crate::characteristic::BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &crate::zone::LeaveRoutes,
+    health: i32,
+    sanity: i32,
+) -> Result<(Snapshot, DealReport, Option<crate::zone::LeaveDestKind>), DamageError> {
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(DamageError::MissingRegion(from_region.into()));
+    }
+    let dmg = snap.token_on_card(subject_id, "damage");
+    let hor = snap.token_on_card(subject_id, "horror");
+    let over = (health > 0 && dmg >= health) || (sanity > 0 && hor >= sanity);
+    if !over {
+        return Ok((
+            snap,
+            DealReport {
+                dealt: 0,
+                defeated: false,
+            },
+            None,
+        ));
+    }
+    let (snap, _, kind) = crate::zone::leave_play_routed(
+        snap,
+        defs,
+        blanks,
+        subject_id,
+        from_region,
+        routes,
+        None,
+    )
+    .map_err(map_zone)?;
+    Ok((
+        snap,
+        DealReport {
+            dealt: 0,
+            defeated: true,
+        },
+        Some(kind),
     ))
 }
 
@@ -244,6 +295,152 @@ mod tests {
             .board
             .regions
             .get("edisc")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn defeat_routed_victory_points_to_display() {
+        use crate::characteristic::{DefinitionTable, PrintedProfile};
+        use crate::zone::{LeaveDestKind, LeaveRoutes};
+
+        let mut snap = enemy_snap();
+        snap.data.board.regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: "victory_display".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "removed".into(),
+            Region {
+                id: "removed".into(),
+                place: "removed".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "odisc".into(),
+            Region {
+                id: "odisc".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        // Pre-load damage to threshold.
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        let routes = LeaveRoutes {
+            owner_discard: "odisc".into(),
+            encounter_discard: "edisc".into(),
+            victory_display: "victory".into(),
+            removed: "removed".into(),
+        };
+        let (out, rep, kind) =
+            defeat_if_threshold_routed(snap, &defs, None, "E1", "loc", &routes, 2, 0).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(kind, Some(LeaveDestKind::VictoryDisplay));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn defeat_routed_fake_keyword_stays_discard() {
+        use crate::characteristic::{DefinitionTable, PrintedProfile};
+        use crate::zone::{LeaveDestKind, LeaveRoutes};
+        use std::collections::BTreeSet;
+
+        let mut snap = enemy_snap();
+        snap.data.board.regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: "victory_display".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "removed".into(),
+            Region {
+                id: "removed".into(),
+                place: "removed".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "odisc".into(),
+            Region {
+                id: "odisc".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["victory".into()]),
+                victory: 0,
+                vengeance: 0,
+                ..PrintedProfile::default()
+            },
+        );
+        let routes = LeaveRoutes {
+            owner_discard: "odisc".into(),
+            encounter_discard: "edisc".into(),
+            victory_display: "victory".into(),
+            removed: "removed".into(),
+        };
+        let (out, rep, kind) =
+            defeat_if_threshold_routed(snap, &defs, None, "E1", "loc", &routes, 2, 0).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(kind, Some(LeaveDestKind::EncounterDiscard));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("edisc")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("victory")
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
