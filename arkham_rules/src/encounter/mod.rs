@@ -1,21 +1,31 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
 //! G1 → limbo → [`PriorityQueue`] drain:
-//! peril(100) → when_draw(95) → revelation(90) → g4(80) → after(75).
-//! Surge keyword mounts fire on [`TIMING_AFTER_ENCOUNTER_CARD`] (delayed redraw).
+//! peril(100) → when_draw(95) → revelation(90) → g4 spawn(80) → after settle emit.
+//! After settle ([`TIMING_AFTER_CARD_SETTLE`]): limbo cleanup nest @80, then
+//! After/Surge-class @75. Framework discard is not effect CREATED.
 
-use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
-use crate::engage::{engage, EngageMode, EngagePlacement, EngageSpec};
+use crate::characteristic::{BlankTable, DefinitionTable};
+use crate::engage::{
+    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, is_massive, EngageMode,
+    EngagePlacement, EngageSpec,
+};
 use crate::intent::{commit, guard_policy, Intent};
-use crate::mount::{self, FireContext, FireReport, MountError, MountTable};
+use crate::mount::{
+    fire_after_card_settle, FireReport, MountError, MountTable, TIMING_AFTER_CARD_SETTLE,
+};
 use crate::priority::{encounter as pri, PriorityQueue};
+use crate::restriction::{
+    commit_hidden_enter_hand, is_hidden, mount_hidden_keyword, RestrictionError,
+};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{
     Audience, CardType, GatePayload, GateScope, GuardPolarity, Snapshot,
 };
 
 pub const TIMING_ENCOUNTER_CARD_DRAWN: &str = "ENCOUNTER_CARD_DRAWN";
-pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
+/// Alias of shared after-card-settle emit (limbo cleanup + After/Surge).
+pub const TIMING_AFTER_ENCOUNTER_CARD: &str = TIMING_AFTER_CARD_SETTLE;
 
 #[derive(Clone, Debug)]
 pub struct EncounterDrawSpec {
@@ -40,6 +50,10 @@ pub struct EncounterCardReport {
     pub peril_registered: bool,
     pub when_draw_opened: bool,
     pub revelation_nested: bool,
+    /// Hidden（隐秘）E4 secret enter-hand committed.
+    pub secret_hand: bool,
+    /// E2 wrote Audience::All (false when Hidden skipped public reveal).
+    pub revealed_to_all: bool,
     pub spawned: bool,
     pub discarded: bool,
     pub spawn_failed: bool,
@@ -62,7 +76,9 @@ pub enum EncounterError {
     MissingRegion(String),
     MissingCard(String),
     MissingDrawerLocation,
+    MissingHandRegion(String),
     Commit(crate::intent::CommitError),
+    Restriction(RestrictionError),
     Seq(SeqError),
     Engage(crate::engage::EngageError),
     Mount(MountError),
@@ -94,6 +110,7 @@ fn shuffle_discard_into_deck(
         .collect())
 }
 
+/// E1: deck → limbo. Visibility is E2 ([`reveal_encounter_drawn`]).
 fn draw_one_to_limbo(
     snap: Snapshot,
     deck: &str,
@@ -105,20 +122,53 @@ fn draw_one_to_limbo(
         .ok_or_else(|| EncounterError::MissingRegion(format!("empty:{deck}")))?;
     let (snap, _) = commit(
         snap,
-        &[
-            Intent::MoveCard {
-                card_id: top.clone(),
-                from_region: deck.into(),
-                to_region: limbo.into(),
-            },
-            Intent::SetAudience {
-                card_id: top.clone(),
-                audience: Audience::All,
-            },
-        ],
+        &[Intent::MoveCard {
+            card_id: top.clone(),
+            from_region: deck.into(),
+            to_region: limbo.into(),
+        }],
     )
     .map_err(EncounterError::Commit)?;
     Ok((snap, top))
+}
+
+/// E2: mount Hidden if keyword, then public reveal **or** skip (stay HiddenAll).
+///
+/// Base rules read [`is_hidden`] Divert — not the keyword string.
+fn reveal_encounter_drawn(
+    mut snap: Snapshot,
+    card_id: &str,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<(Snapshot, bool), EncounterError> {
+    snap = mount_hidden_keyword(snap, defs, blanks, card_id).map_err(EncounterError::Restriction)?;
+    if is_hidden(&snap, card_id) {
+        let (snap, _) = commit(
+            snap,
+            &[Intent::SetAudience {
+                card_id: card_id.into(),
+                audience: Audience::HiddenAll,
+            }],
+        )
+        .map_err(EncounterError::Commit)?;
+        Ok((snap, false))
+    } else {
+        let (snap, _) = commit(
+            snap,
+            &[Intent::SetAudience {
+                card_id: card_id.into(),
+                audience: Audience::All,
+            }],
+        )
+        .map_err(EncounterError::Commit)?;
+        Ok((snap, true))
+    }
+}
+
+fn card_in_hand(snap: &Snapshot, card_id: &str) -> bool {
+    snap.data.board.regions.values().any(|r| {
+        r.place == "hand" && r.card_ids.iter().any(|id| id == card_id)
+    })
 }
 
 fn register_peril(
@@ -151,24 +201,6 @@ fn unregister_peril(snap: Snapshot, card_id: &str) -> Result<Snapshot, Encounter
     commit(snap, &[Intent::CompanionRemove { id }])
         .map(|(s, _)| s)
         .map_err(EncounterError::Commit)
-}
-
-fn discard_from_limbo(
-    snap: Snapshot,
-    card_id: &str,
-    limbo: &str,
-    discard: &str,
-) -> Result<Snapshot, EncounterError> {
-    commit(
-        snap,
-        &[Intent::MoveCard {
-            card_id: card_id.into(),
-            from_region: limbo.into(),
-            to_region: discard.into(),
-        }],
-    )
-    .map(|(s, _)| s)
-    .map_err(EncounterError::Commit)
 }
 
 fn nest_revelation(
@@ -221,12 +253,10 @@ pub fn spawn_from_encounter_draw(
     let Some(to_on) = snap.region_id_for_place(&loc, "on").cloned() else {
         return Ok((snap, false, true));
     };
-    let aloof = has_effective_keyword(&snap.data, defs, blanks, card_id, "aloof");
     let instruction = flags.spawn_location_id.is_some();
     let cid = card_id.to_string();
     let limbo = limbo_region.to_string();
     let drawer = drawer_id.to_string();
-    let loc2 = loc.clone();
     let to_on2 = to_on;
 
     match rt.nest(
@@ -234,18 +264,25 @@ pub fn spawn_from_encounter_draw(
         Trigger::new("seq.encounter.spawn"),
         RunOpts::default(),
         |snap, _rt| {
-            let (mut next, _) = commit(
+            // Unique encounter enter may Simultaneous-discard player unique (Grimoire).
+            let (mut next, _) = crate::restriction::enter_play_with_unique_displace(
                 snap.clone(),
-                &[Intent::MoveCard {
-                    card_id: cid.clone(),
-                    from_region: limbo.clone(),
-                    to_region: to_on2.clone(),
-                }],
+                defs,
+                blanks,
+                &cid,
+                &limbo,
+                &to_on2,
             )
             .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
 
-            if !aloof && !instruction {
-                // Default: spawn_engaged(drawer) — drawer fixed, no auto-engage path.
+            // Deriver: unpack keywords → Register elements (aloof/massive…).
+            next = expand_enemy_keywords(next, defs, blanks, &cid)
+                .map_err(|e| SeqError::Halt(format!("expand_kw:{e:?}")))?;
+
+            // Massive: stay on location (virtual engage); never spawn_engaged / threat.
+            let blocked = blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
+            if !blocked && !instruction {
+                // Default: spawn_engaged(drawer) — L0, no auto-engage path.
                 let threat = next
                     .region_id_for_place(&drawer, "threat_area")
                     .cloned()
@@ -266,36 +303,27 @@ pub fn spawn_from_encounter_draw(
                 )
                 .map_err(|e| SeqError::Halt(format!("spawn_eng:{e:?}")))?;
                 next = eng;
-            } else if !aloof && instruction {
-                // Instruction spawn at loc → auto-engage if drawer colocated.
-                if next.location_of(&drawer).map(String::as_str) == Some(loc2.as_str()) {
-                    let threat = next
-                        .region_id_for_place(&drawer, "threat_area")
-                        .cloned()
-                        .ok_or_else(|| SeqError::Halt("missing threat".into()))?;
-                    let (eng, _) = engage(
-                        next,
-                        &EngageSpec {
-                            enemy_id: cid.clone(),
-                            investigator_id: drawer.clone(),
-                            mode: EngageMode::Auto,
-                            placement: EngagePlacement::EnterThreat,
-                            relation_id: format!("eng:{cid}"),
-                            from_region: to_on2.clone(),
-                            threat_region: threat,
-                        },
-                        defs,
-                        blanks,
-                    )
-                    .map_err(|e| SeqError::Halt(format!("auto_eng:{e:?}")))?;
-                    next = eng;
-                }
             }
+            // Instruction spawn / blocked (aloof): leave on location; hole-fill below.
             *snap = next;
             Ok(true)
         },
     ) {
-        Ok(true) => Ok((snap, true, false)),
+        Ok(true) => {
+            // Rules layer when still on location (instruction or aloof-block).
+            if instruction || blocks_auto_engage(&snap, card_id) {
+                let _ = after_created_at(
+                    &mut snap,
+                    rt,
+                    defs,
+                    blanks,
+                    &[loc],
+                    &crate::prey::WhoPick::default(),
+                    None,
+                );
+            }
+            Ok((snap, true, false))
+        }
         Ok(false) | Err(SeqError::Cancelled) => Ok((snap, false, false)),
         Err(e) => Err(EncounterError::Seq(e)),
     }
@@ -311,6 +339,8 @@ enum Step {
 }
 
 /// Settle one limbo encounter card through FrameworkPriority drain.
+///
+/// Caller must already have run E1 (limbo) + E2 ([`reveal_encounter_drawn`]).
 pub fn resolve_drawn_encounter_card(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
@@ -326,8 +356,10 @@ pub fn resolve_drawn_encounter_card(
     let depth = rt.stack.depth().max(1);
     rt.bus.emit(TIMING_ENCOUNTER_CARD_DRAWN, TimingSlot::When, depth);
 
+    let hidden = is_hidden(&snap, card_id);
     let mut report = EncounterCardReport {
         card_id: card_id.into(),
+        revealed_to_all: !hidden,
         ..EncounterCardReport::default()
     };
 
@@ -340,7 +372,8 @@ pub fn resolve_drawn_encounter_card(
         format!("when:{card_id}"),
         Step::WhenDraw,
     );
-    if flags.has_revelation {
+    // Hidden always nests revelation (secret enter-hand); others need has_revelation.
+    if flags.has_revelation || hidden {
         q.enqueue(pri::REVELATION, format!("rev:{card_id}"), Step::Revelation);
     }
     q.enqueue(pri::G4_TYPE_RESOLVE, format!("g4:{card_id}"), Step::G4);
@@ -358,13 +391,53 @@ pub fn resolve_drawn_encounter_card(
                 report.steps.push("when_draw");
             }
             Step::Revelation => {
-                if nest_revelation(&mut snap, rt, card_id)? {
+                if is_hidden(&snap, card_id) {
+                    let hand = snap
+                        .region_id_for_place(drawer_id, "hand")
+                        .cloned()
+                        .ok_or_else(|| {
+                            EncounterError::MissingHandRegion(drawer_id.into())
+                        })?;
+                    let limbo = limbo_region.to_string();
+                    let drawer = drawer_id.to_string();
+                    let cid = card_id.to_string();
+                    match rt.nest(
+                        &mut snap,
+                        Trigger::new("seq.encounter.revelation"),
+                        RunOpts::default(),
+                        |snap, _rt| {
+                            let next = commit_hidden_enter_hand(
+                                snap.clone(),
+                                &cid,
+                                &drawer,
+                                &limbo,
+                                &hand,
+                            )
+                            .map_err(|e| SeqError::Halt(format!("hidden_hand:{e:?}")))?;
+                            *snap = next;
+                            Ok(true)
+                        },
+                    ) {
+                        Ok(true) => {
+                            report.revelation_nested = true;
+                            report.secret_hand = true;
+                            report.steps.push("revelation_hidden");
+                        }
+                        Ok(false) | Err(SeqError::Cancelled) => {}
+                        Err(e) => return Err(EncounterError::Seq(e)),
+                    }
+                } else if nest_revelation(&mut snap, rt, card_id)? {
                     report.revelation_nested = true;
                     report.steps.push("revelation");
                 }
             }
             Step::G4 => {
                 snap = unregister_peril(snap, card_id)?;
+                // Hidden already in hand: left limbo — skip spawn; discard via settle skips too.
+                if is_hidden(&snap, card_id) && card_in_hand(&snap, card_id) {
+                    report.steps.push("g4_skip_hidden");
+                    continue;
+                }
                 let ctype = snap
                     .data
                     .board
@@ -387,52 +460,32 @@ pub fn resolve_drawn_encounter_card(
                         snap = next;
                         report.spawned = spawned;
                         report.spawn_failed = failed;
-                        if failed {
-                            snap = discard_from_limbo(
-                                snap,
-                                card_id,
-                                limbo_region,
-                                discard_region,
-                            )?;
-                            report.discarded = true;
-                        }
+                        // Spawn failed → still limbo; after-settle limbo cleanup discards.
                         report.steps.push("g4_enemy");
                     }
                     _ => {
-                        snap = discard_from_limbo(
-                            snap,
-                            card_id,
-                            limbo_region,
-                            discard_region,
-                        )?;
-                        report.discarded = true;
-                        report.steps.push("g4_discard");
+                        // Treachery (etc.): limbo discard is shared after-settle mount, not inline.
+                        report.steps.push("g4_type");
                     }
                 }
             }
             Step::After => {
                 report.steps.push("after_card");
-                rt.bus.emit(
-                    TIMING_AFTER_ENCOUNTER_CARD,
-                    TimingSlot::After,
-                    rt.stack.depth().max(1),
-                );
-                if let Some(table) = mounts {
-                    let loc = snap.location_of(drawer_id).cloned();
-                    let fire = mount::fire(
-                        &mut snap,
-                        rt,
-                        table,
-                        &FireContext {
-                            timing: TIMING_AFTER_ENCOUNTER_CARD.into(),
-                            location_id: loc,
-                            mover_id: Some(card_id.into()),
-                        },
-                        defs,
-                        blanks,
-                    )
-                    .map_err(EncounterError::Mount)?;
-                    report.after_mounts = fire.fired.clone();
+                let loc = snap.location_of(drawer_id).cloned();
+                let fire = fire_after_card_settle(
+                    &mut snap,
+                    rt,
+                    mounts,
+                    card_id,
+                    Some(discard_region),
+                    loc,
+                    defs,
+                    blanks,
+                )
+                .map_err(EncounterError::Mount)?;
+                report.after_mounts = fire.fired.clone();
+                if !fire.limbo_discarded.is_empty() {
+                    report.discarded = true;
                 }
             }
         }
@@ -475,6 +528,10 @@ pub fn draw_encounter(
             draw_one_to_limbo(snap, &spec.deck_region, &spec.limbo_region)?;
         snap = next;
         report.drawn.push(card_id.clone());
+        // E2: mount Hidden Divert if keyword; skip public All reveal when Hidden.
+        let (next, _revealed_all) =
+            reveal_encounter_drawn(snap, &card_id, defs, blanks)?;
+        snap = next;
         let flags = flags_of(&card_id);
         let (next, card_rep) = resolve_drawn_encounter_card(
             snap,
@@ -536,6 +593,19 @@ mod tests {
                 connections: Vec::new(),
             },
         );
+        cards.insert(
+            "inv2".into(),
+            Card {
+                id: "inv2".into(),
+                definition_id: "inv2".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P2".into(),
+                controller_id: "inv2".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
         for id in deck {
             let ctype = if id.starts_with('E') {
                 CardType::Enemy
@@ -588,7 +658,7 @@ mod tests {
                 id: "on1".into(),
                 place: "on".into(),
                 host_card_id: "L1".into(),
-                card_ids: vec!["inv1".into()],
+                card_ids: vec!["inv1".into(), "inv2".into()],
                 ..Region::default()
             },
         );
@@ -601,8 +671,18 @@ mod tests {
                 ..Region::default()
             },
         );
+        regions.insert(
+            "hand1".into(),
+            Region {
+                id: "hand1".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
         let mut seats = BTreeMap::new();
         seats.insert("inv1".into(), Seat::fresh(3));
+        seats.insert("inv2".into(), Seat::fresh(3));
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
         snap.data.seats = seats;
@@ -638,10 +718,14 @@ mod tests {
         let card = &rep.cards[0];
         assert_eq!(
             card.steps,
-            vec!["peril", "when_draw", "revelation", "g4_discard", "after_card"]
+            vec!["peril", "when_draw", "revelation", "g4_type", "after_card"]
         );
         assert!(card.revelation_nested);
         assert!(card.discarded);
+        assert!(card
+            .after_mounts
+            .iter()
+            .any(|id| id == crate::mount::MOUNT_LIMBO_CLEANUP));
         assert!(out
             .data
             .board
@@ -687,6 +771,58 @@ mod tests {
     }
 
     #[test]
+    fn massive_spawns_on_location_no_threat_virtual() {
+        let snap = base_snap(&["E1"]);
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["massive".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(crate::engage::is_massive(&out, "E1"));
+        assert!(!out.is_engaged_with("E1", "inv1"));
+        assert!(crate::engage::is_massive_virtually_engaged(
+            &out, "E1", "inv1"
+        ));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
     fn aloof_spawns_unengaged_at_location() {
         let snap = base_snap(&["E1"]);
         let mut defs = DefinitionTable::default();
@@ -716,6 +852,7 @@ mod tests {
         .unwrap();
         assert!(rep.cards[0].spawned);
         assert!(!out.is_engaged_with("E1", "inv1"));
+        assert!(crate::engage::blocks_auto_engage(&out, "E1"));
         assert!(out
             .data
             .board
@@ -763,5 +900,264 @@ mod tests {
         .unwrap();
         assert_eq!(rep.shuffles, 1);
         assert_eq!(rep.drawn, vec!["T9"]);
+    }
+
+    #[test]
+    fn hidden_treachery_e2_not_all_secret_hand_g4_no_discard() {
+        use crate::restriction::{forbids_leave_hand, hidden_ability_legal_for_bearer, is_hidden};
+        use crate::world::Audience;
+        use crate::zone::{zone_move, ZoneError};
+
+        let snap = base_snap(&["T_hid"]);
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "T_hid",
+            PrintedProfile {
+                keywords: BTreeSet::from(["hidden".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        let card = &rep.cards[0];
+        assert!(!card.revealed_to_all);
+        assert!(card.secret_hand);
+        assert!(!card.discarded);
+        assert!(!card.spawned);
+        assert!(card.steps.contains(&"g4_skip_hidden"));
+        assert!(is_hidden(&out, "T_hid"));
+        // Owner (controller) sees; other investigator does not.
+        assert!(out.face_known_to("T_hid", "inv1"));
+        assert!(!out.face_known_to("T_hid", "inv2"));
+        assert_eq!(out.data.audience.get("T_hid"), Some(&Audience::Controller));
+        assert_eq!(
+            out.data.board.cards.get("T_hid").unwrap().controller_id,
+            "inv1"
+        );
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"T_hid".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("enc_discard")
+            .unwrap()
+            .card_ids
+            .contains(&"T_hid".into()));
+        // Placement is HAND — not threat_area.
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"T_hid".into()));
+        // As-if Proposition: abilities on Hidden card legal for bearer only.
+        assert!(hidden_ability_legal_for_bearer(&out, "T_hid", "inv1"));
+        assert!(!hidden_ability_legal_for_bearer(&out, "T_hid", "inv2"));
+        assert!(forbids_leave_hand(&out, "T_hid"));
+        let err = zone_move(out, "T_hid", "hand1", "enc_discard", None).unwrap_err();
+        assert!(matches!(err, ZoneError::ForbiddenLeaveHand(_)));
+    }
+
+    #[test]
+    fn non_hidden_treachery_still_reveals_all_and_discards() {
+        use crate::world::Audience;
+
+        let snap = base_snap(&["T1"]);
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                has_revelation: true,
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].revealed_to_all);
+        assert!(rep.cards[0].discarded);
+        assert_eq!(out.data.audience.get("T1"), Some(&Audience::All));
+        assert!(out.face_known_to("T1", "inv2"));
+    }
+
+    #[test]
+    fn hidden_enemy_stays_in_hand_no_g4_spawn() {
+        use crate::restriction::{hidden_ability_legal_for_bearer, is_hidden};
+
+        let snap = base_snap(&["E_hid"]);
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E_hid",
+            PrintedProfile {
+                keywords: BTreeSet::from(["hidden".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!rep.cards[0].revealed_to_all);
+        assert!(rep.cards[0].secret_hand);
+        assert!(!rep.cards[0].spawned);
+        assert!(!rep.cards[0].discarded);
+        assert!(is_hidden(&out, "E_hid"));
+        assert!(out.face_known_to("E_hid", "inv1"));
+        assert!(!out.face_known_to("E_hid", "inv2"));
+        assert!(!out.is_engaged_with("E_hid", "inv1"));
+        assert!(hidden_ability_legal_for_bearer(&out, "E_hid", "inv1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"E_hid".into()));
+    }
+
+    #[test]
+    fn unique_enemy_spawn_discards_player_unique_same_title() {
+        let mut snap = base_snap(&["E_naomi"]);
+        snap.data.board.cards.insert(
+            "naomi_p".into(),
+            Card {
+                id: "naomi_p".into(),
+                definition_id: "naomi_player".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "play_P1".into(),
+            Region {
+                id: "play_P1".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["naomi_p".into()],
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "discard_P1".into(),
+            Region {
+                id: "discard_P1".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        // Rename encounter def title match via PrintedProfile on both defs.
+        snap.data.board.cards.get_mut("E_naomi").unwrap().definition_id = "naomi_enc".into();
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "naomi_player",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "naomi_enc",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("discard_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("play_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        // Encounter enemy entered (threat or on).
+        let enc_in_play = out
+            .data
+            .board
+            .regions
+            .values()
+            .any(|r| matches!(r.place.as_str(), "threat_area" | "on") && r.card_ids.iter().any(|id| id == "E_naomi"));
+        assert!(enc_in_play);
     }
 }

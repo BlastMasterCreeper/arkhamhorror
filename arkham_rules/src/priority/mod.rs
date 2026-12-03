@@ -20,6 +20,17 @@ pub mod encounter {
     pub const AFTER_CARD: i32 = 75;
 }
 
+/// Bands for the shared **after-card-settle** emit (play finalize / encounter after body).
+///
+/// Only compare within that emit — do **not** rank these against [`encounter`] bands
+/// on `ENCOUNTER_CARD_DRAWN` (different timing).
+pub mod after_settle {
+    /// Framework limbo cleanup nest: still in limbo → discard (not effect CREATED).
+    pub const LIMBO_CLEANUP: i32 = 80;
+    /// After-card / Surge-class responders on the same settle emit.
+    pub const AFTER_CARD: i32 = 75;
+}
+
 /// Default bands for rules-builtin / keyword mounts outside encounter draw.
 pub mod mount_band {
     /// Rules-builtin nest (auto-engage, …).
@@ -174,5 +185,16 @@ mod tests {
         assert_eq!(encounter::REVELATION, 90);
         assert!(encounter::PLAYER_WHEN_DRAW > encounter::REVELATION);
         assert!(encounter::REVELATION > encounter::G4_TYPE_RESOLVE);
+    }
+
+    #[test]
+    fn after_settle_limbo_cleanup_above_after_responders() {
+        assert!(after_settle::LIMBO_CLEANUP > after_settle::AFTER_CARD);
+        assert_eq!(after_settle::LIMBO_CLEANUP, 80);
+        assert_eq!(after_settle::AFTER_CARD, 75);
+        let mut q = PriorityQueue::new();
+        q.enqueue(after_settle::AFTER_CARD, "surge", "after");
+        q.enqueue(after_settle::LIMBO_CLEANUP, "limbo", "cleanup");
+        assert_eq!(q.drain_sorted(), vec!["cleanup", "after"]);
     }
 }

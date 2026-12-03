@@ -257,7 +257,8 @@ pub fn action_investigate(
     nest_skill_action(snap, &spec)
 }
 
-/// `seq.action.evade` → nest agility skill test (attempt; auto-evade effect later).
+/// `seq.action.evade` → nest agility skill test（躲避尝试）.
+/// 成功后果另 nest `seq.effect.evade` mode=attempt；卡面执行体用 [`crate::evade::automatically_evade`]。
 pub fn action_evade(
     snap: Snapshot,
     spec: &ActionSkillSpec,

@@ -111,6 +111,7 @@ pub fn other_hand_path_and_ctx(
         payer_player_id: spec.initiator_player_id.clone(),
         resource_copayers: Vec::new(),
         resource_contrib,
+        defs: crate::characteristic::DefinitionTable::default(),
     };
     if spec.share_resource_cost {
         ctx.resource_copayers = vec![spec.hand_owner_player_id.clone()];

@@ -1,8 +1,9 @@
 //! Initiation mutate pipeline (43): validity → Pay → AOO stub → Resolve.
 //!
 //! Default `PLAY_CARD`: asset → owner's play area (rewritable); event → limbo →
-//! EmptySettle body → inline [`finalize_limbo_discard`](play_framework_finalize_intents)
-//! (43 §3.2.1). Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
+//! EmptySettle body → shared after-settle limbo cleanup nest
+//! ([`crate::mount::fire_after_card_settle`] / `rules.limbo_cleanup` @ priority 80).
+//! Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
 //! Framework discard is **not** counted for effect CREATED / L7.
 //! Slot PI is interaction-only ([`crate::slot::offer_slot_discard_choice`]); confirmation
 //! is re-validated before the Simultaneous commit. AOO nests at INIT_2B (23 #2).
@@ -12,6 +13,7 @@ use super::{evaluate_path, InitiationPath, PathError, PathEvalContext, PathEvalu
 use crate::attack::{resolve_aoo, AooReport, AttackError};
 use crate::eff::{plan, Eff};
 use crate::intent::{commit, dry_run, CommitError, Intent};
+use crate::mount::{fire_after_card_settle, MountError};
 use crate::seq::SeqRuntime;
 use crate::slot::SlotSelectionError;
 use crate::world::{CardType, Snapshot};
@@ -45,6 +47,7 @@ pub enum ValidityError {
     /// Overflow discard selection failed core re-validation (43 §3.3.5).
     SlotSelection(SlotSelectionError),
     Attack(AttackError),
+    Mount(MountError),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -59,8 +62,15 @@ pub struct InitiationReport {
     pub resolve_created: bool,
 }
 
-/// Restriction stub: always allow (thin cut).
-pub fn restriction_allows_play(_snap: &Snapshot, _path: &InitiationPath) -> Result<(), ValidityError> {
+/// Restriction gates for PLAY_CARD Initiation (Unique in-play conflict, …).
+pub fn restriction_allows_play(
+    snap: &Snapshot,
+    path: &InitiationPath,
+    defs: &crate::characteristic::DefinitionTable,
+) -> Result<(), ValidityError> {
+    if crate::restriction::blocks_unique_enter_play(snap, defs, None, &path.subject_id) {
+        return Err(ValidityError::Restriction("unique_in_play".into()));
+    }
     Ok(())
 }
 
@@ -91,7 +101,10 @@ pub fn play_effect_intents(
     }
 }
 
-/// Framework finalize: event still in limbo → discard (43 §3.2.1). **Not** CREATED for L7.
+/// Framework finalize intents (event still in limbo → discard). **Not** CREATED for L7.
+///
+/// Prefer running via [`fire_after_card_settle`] / `rules.limbo_cleanup` nest; this
+/// helper remains for dry-run / diagnostics of the MoveCard package.
 pub fn play_framework_finalize_intents(
     path: &InitiationPath,
     resolve: &PlayResolveSpec,
@@ -107,14 +120,12 @@ pub fn play_framework_finalize_intents(
     }
 }
 
-/// Full Resolve shell intents: effect body + inline framework finalize.
+/// Effect-body intents only (framework limbo cleanup is a separate after-settle nest).
 pub fn play_resolve_intents(
     path: &InitiationPath,
     resolve: &PlayResolveSpec,
 ) -> Result<Vec<Intent>, ValidityError> {
-    let mut intents = play_effect_intents(path, resolve)?;
-    intents.extend(play_framework_finalize_intents(path, resolve)?);
-    Ok(intents)
+    play_effect_intents(path, resolve)
 }
 
 /// Event effect body for this cut: [`Eff::Empty`] (EmptySettle).
@@ -142,14 +153,14 @@ pub fn resolve_would_create(snap: &Snapshot, path: &InitiationPath, resolve: &Pl
     Ok(report.created)
 }
 
-/// Snapshot validity (read-only): restriction stub + FoldCost can_pay (via evaluate_path) + effect dry-run.
+/// Snapshot validity (read-only): Unique/restriction + FoldCost can_pay (via evaluate_path) + effect dry-run.
 pub fn check_initiation_validity(
     snap: &Snapshot,
     path: &InitiationPath,
     eval_ctx: &PathEvalContext,
     resolve: &PlayResolveSpec,
 ) -> Result<PathEvaluation, ValidityError> {
-    restriction_allows_play(snap, path)?;
+    restriction_allows_play(snap, path, &eval_ctx.defs)?;
     let eval = evaluate_path(&snap.data, path, eval_ctx).map_err(ValidityError::Path)?;
 
     if eval.play_action_cost > 0 {
@@ -214,9 +225,9 @@ pub fn run_initiation(
     let (mut snap, _) = commit(snap, &pay).map_err(ValidityError::Commit)?;
 
     // INIT_2B: nest opportunity attacks (23 #2) — not a free-floating mount.
+    let mut rt = SeqRuntime::new();
     let mut aoo = AooReport::default();
     if eval.play_action_cost > 0 {
-        let mut rt = SeqRuntime::new();
         aoo = resolve_aoo(&mut snap, &mut rt, &resolve.investigator_id, &|_| 1)
             .map_err(ValidityError::Attack)?;
     }
@@ -236,13 +247,24 @@ pub fn run_initiation(
         _ => place,
     };
     // One commit = Simultaneous enter∥discard when discards present (43 §3.3.2b).
-    let (snap, effect_report) = commit(snap, &effect).map_err(ValidityError::Commit)?;
+    let (mut snap, effect_report) = commit(snap, &effect).map_err(ValidityError::Commit)?;
     let body_created = match resolve.card_type {
         CardType::Event => plan(&snap, &play_event_body_eff(path, resolve)).created,
         _ => false,
     };
-    let finalize = play_framework_finalize_intents(path, resolve)?;
-    let (snap, _finalize_report) = commit(snap, &finalize).map_err(ValidityError::Commit)?;
+    // After settle: once-registered limbo cleanup nest (priority 80); not inline shell.
+    let loc = snap.location_of(&resolve.investigator_id).cloned();
+    let _settle = fire_after_card_settle(
+        &mut snap,
+        &mut rt,
+        None,
+        &path.subject_id,
+        Some(&resolve.discard_region),
+        loc,
+        &eval_ctx.defs,
+        None,
+    )
+    .map_err(ValidityError::Mount)?;
 
     Ok((
         snap,
@@ -271,6 +293,7 @@ mod tests {
             payer_player_id: "P1".into(),
             resource_copayers: Vec::new(),
             resource_contrib: None,
+            defs: crate::characteristic::DefinitionTable::default(),
         }
     }
 
@@ -354,6 +377,51 @@ mod tests {
     }
 
     #[test]
+    fn validity_rejects_unique_already_in_play() {
+        use crate::characteristic::PrintedProfile;
+        use std::collections::BTreeSet;
+
+        let mut snap = base_snap(CardType::Asset, 5, 3);
+        // Put a unique copy already in play with same title.
+        snap.data.board.cards.insert(
+            "card_in_play".into(),
+            Card {
+                id: "card_in_play".into(),
+                definition_id: "01000".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_P1")
+            .unwrap()
+            .card_ids
+            .push("card_in_play".into());
+        let mut ctx = eval_ctx(0);
+        ctx.defs.insert(
+            "01000",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let path = default_play_path("card1", false);
+        let err = check_initiation_validity(&snap, &path, &ctx, &resolve_spec(CardType::Asset))
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            ValidityError::Restriction(msg) if msg == "unique_in_play"
+        ));
+    }
+
+    #[test]
     fn validity_rejects_insufficient_resources() {
         let snap = base_snap(CardType::Asset, 1, 3);
         let path = default_play_path("card1", false);
@@ -422,14 +490,16 @@ mod tests {
     }
 
     #[test]
-    fn framework_finalize_excluded_from_effect_intents() {
+    fn framework_finalize_excluded_from_effect_and_resolve_intents() {
         let path = default_play_path("card1", false);
         let effect = play_effect_intents(&path, &resolve_spec(CardType::Event)).unwrap();
-        let full = play_resolve_intents(&path, &resolve_spec(CardType::Event)).unwrap();
+        let resolve = play_resolve_intents(&path, &resolve_spec(CardType::Event)).unwrap();
         assert_eq!(effect.len(), 1);
-        assert_eq!(full.len(), 2);
+        assert_eq!(resolve.len(), 1);
+        let finalize = play_framework_finalize_intents(&path, &resolve_spec(CardType::Event)).unwrap();
+        assert_eq!(finalize.len(), 1);
         assert!(matches!(
-            &full[1],
+            &finalize[0],
             Intent::MoveCard {
                 from_region,
                 to_region,

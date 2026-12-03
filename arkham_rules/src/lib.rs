@@ -5,6 +5,7 @@
 //! Initiation paths: Constant additional-cost → alternate `PLAY_CARD`
 //! (generic grants; Chuck Fast / −2 resources / +2 untyped skill_value).
 
+pub mod act_agenda;
 pub mod action;
 pub mod amount;
 pub mod attack;
@@ -15,6 +16,7 @@ pub mod cost;
 pub mod damage;
 pub mod draw;
 pub mod encounter;
+pub mod evade;
 pub mod location;
 pub mod eff;
 pub mod engage;
@@ -23,21 +25,30 @@ pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod legal;
+pub mod choice;
 pub mod mount;
+pub mod prey;
 pub mod priority;
 pub mod query;
+pub mod restriction;
 pub mod seq;
 pub mod skill_test;
 pub mod slot;
 pub mod world;
 pub mod zone;
 
+pub use act_agenda::{
+    advance as act_agenda_advance, clear_all_doom, doom_in_play, mythos_doom_threshold_met,
+    ActAgendaError, ActAgendaKind, ActAgendaPlaces, AdvanceReport, ADVANCE_FLOW,
+    RESOLVE_BACK_FLOW,
+};
 pub use action::{
     action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, resolve_aoo, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
+    perform_attack, ready_engaged_enemies, resolve_aoo, AooReport, AttackError, AttackKind,
+    AttackReport, AttackSpec,
 };
 pub use location::{
     is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
@@ -63,18 +74,35 @@ pub use characteristic::{
     printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
     PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
+pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
+pub use prey::{
+    filter_candidates as prey_filter_candidates, pick_who, prey_of, PreyInstruction, WhoPick,
+};
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
     empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
 };
 pub use engage::{
-    engage, engage_by_places, read_suppress_auto_engage, EngageError, EngageMode, EngagePlacement,
-    EngageReport, EngageSkip, EngageSpec,
+    after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
+    engage_by_places, expand_enemy_keywords, fill_holes_at, holes_at_location, is_hole, is_massive,
+    is_massive_virtually_engaged, massive_virtually_engaged_investigators, read_suppress_auto_engage,
+    register_block_auto_engage, register_massive, scopes_from_intents,
+    AutoEngageError, AutoEngageReport, EngageError, EngageMode, EngagePlacement, EngageReport,
+    EngageSkip, EngageSpec,
+};
+pub use evade::{
+    after_attempt_success as evade_after_attempt_success, automatically_evade, evade_effect,
+    EvadeError, EvadeMode, EvadeReport, EvadeSpec, FLOW as EVADE_EFFECT_FLOW,
 };
 pub use framework::{
-    advance as framework_advance, begin_round as framework_begin_round,
+    advance as framework_advance, advance_resolving, auto_detect_turn_end,
+    begin_round as framework_begin_round, check_doom_threshold, check_hand_size,
     close_and_advance as framework_close_and_advance,
-    close_player_window as framework_close_player_window, run_round_to_end, FrameworkError, FwStep,
+    close_player_window as framework_close_player_window, confirm_end_turn, draw_encounter_each,
+    is_action_phase, on_action_completed, place_mythos_doom, ready_all_in_play, refill_turn_actions,
+    resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end, start_investigator_turn,
+    sync_player_order, upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep,
+    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx, BASE_ACTIONS,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
@@ -118,16 +146,22 @@ pub use encounter::{
     TIMING_AFTER_ENCOUNTER_CARD as ENC_AFTER_CARD, TIMING_ENCOUNTER_CARD_DRAWN,
 };
 pub use mount::{
-    after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
-    fire_enemy_3_2, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_surge,
-    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
-    MountTable, MOUNT_AUTO_ENGAGE, TIMING_AFTER_ENCOUNTER_CARD, TIMING_COLOCATION, TIMING_ENEMY_3_2,
+    after_location_move, after_location_move_with_clues, card_limbo_region,
+    effect_move_then_mounts, finalize_limbo_discard_intents, fire, fire_after_card_settle,
+    fire_after_enemy_attack, fire_after_was_attacked, fire_enemy_3_2, fire_on_defeat,
+    fire_post_st7_fail, infer_limbo_discard_region, mount_keyword_alert, mount_keyword_doomed,
+    mount_keyword_elusive, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_retaliate,
+    mount_keyword_surge, mount_rules_builtins, FireContext, FireReport, Mount, MountBody,
+    MountError, MountSource, MountTable, MOUNT_LIMBO_CLEANUP, TIMING_AFTER_CARD_SETTLE,
+    TIMING_AFTER_ENCOUNTER_CARD, TIMING_AFTER_ENEMY_ATTACK, TIMING_AFTER_WAS_ATTACKED,
+    TIMING_COLOCATION, TIMING_ENEMY_3_2, TIMING_ON_DEFEAT, TIMING_POST_ST7_FAIL,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
 };
 pub use priority::{
-    enqueue_encounter_draw_framework, encounter as encounter_priority, mount_band, PriorityQueue,
+    after_settle as after_settle_priority, enqueue_encounter_draw_framework,
+    encounter as encounter_priority, mount_band, PriorityQueue,
 };
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
@@ -150,6 +184,15 @@ pub use world::{
     GateScope, GainedCharacteristic, GuardPolarity, InfoShell, LimboKind, LimitStore,
     ListenerPayload, LogEntry, ModifierPayload, Policy, PolicyBody, PolicyKind, Region,
     RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
+};
+pub use restriction::{
+    blocks_unique_enter_play, commit_hidden_enter_hand, enter_play_with_unique_displace,
+    expand_restriction_keywords, forbids_leave_hand, forbids_leave_play, forbids_unengaged_fight,
+    hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique_encounter_side,
+    is_unique_player_side, mount_hidden_keyword, player_discard_region_id, register_aloof,
+    register_hidden, register_permanent, resolve_unique_permanent_setup, unique_copy_in_play,
+    unique_player_copy_in_play, unregister_hidden, RestrictionError, UniqueDisplaceReport,
+    UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
 };
 pub use zone::{
     leave_play_cleanup_intents, place_is_in_play, zone_move, ZoneError, ZoneMoveReport,

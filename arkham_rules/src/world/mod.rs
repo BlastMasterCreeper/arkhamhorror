@@ -86,6 +86,12 @@ pub struct FrameworkCursor {
     pub skip_mythos: bool,
     pub waiting_player_window: bool,
     pub pending_player_window: String,
+    /// Player order for this round (Investigation / Mythos 1.4 / Enemy 3.3…).
+    pub player_order: Vec<String>,
+    /// Investigators still owed a turn this Investigation phase.
+    pub investigators_remaining: Vec<String>,
+    /// After an action: reopen before-action window when true; else auto 2.2.2.
+    pub pending_action_loop: bool,
 }
 
 // —— Card / Region ——
@@ -234,6 +240,13 @@ pub enum RelationBody {
         enemy_id: String,
         investigator_id: String,
     },
+    /// Hidden（隐秘）as-if：持有者侧能力合法性命题（常时生效 + 触发可行性读源）。
+    /// Placement 仍在 HAND — **禁止**写威胁区 Placement；查询 overlay，非区划覆盖。
+    HiddenAsIfBearer {
+        card_id: String,
+        /// Bearer investigator (drawer / controller while secret in hand).
+        bearer_id: String,
+    },
 }
 
 impl Relation {
@@ -375,6 +388,27 @@ pub enum DirectivePayload {
         subject_id: String,
     },
     SuppressAutoEngage {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Aloof — skip auto-engage; unengaged FORBID Fight.
+    Aloof {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Massive — virtual engage / never threat; not a keyword gate.
+    Massive {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Permanent — cannot leave play (except elimination; thin).
+    Permanent {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Hidden（隐秘）— E2 skip public reveal; secret hand;
+    /// leave-hand forbid; ability as-if overlay (treachery).
+    Hidden {
         #[serde(default)]
         subject_id: String,
     },
@@ -609,6 +643,39 @@ impl Snapshot {
                 enemy_id: e,
                 investigator_id: i,
             } => e == enemy_id && i == investigator_id,
+            RelationBody::HiddenAsIfBearer { .. } => false,
+        })
+    }
+
+    /// FaceAudience permission query (not a settlement leaf).
+    ///
+    /// - [`Audience::All`] → any observer
+    /// - [`Audience::Controller`] → observer == card.controller_id
+    /// - [`Audience::HiddenAll`] / missing → nobody
+    pub fn face_known_to(&self, card_id: &str, observer_id: &str) -> bool {
+        match self.data.audience.get(card_id) {
+            Some(Audience::All) => true,
+            Some(Audience::Controller) => self
+                .data
+                .board
+                .cards
+                .get(card_id)
+                .is_some_and(|c| c.controller_id == observer_id),
+            Some(Audience::HiddenAll) | None => false,
+        }
+    }
+
+    /// Bearer-scoped eligibility: abilities **on** a Hidden card may affect /
+    /// be legal for `bearer_id` (constant active + trigger feasibility).
+    ///
+    /// Reads [`RelationBody::HiddenAsIfBearer`] — **not** threat_area Placement.
+    pub fn hidden_ability_legal_for_bearer(&self, card_id: &str, bearer_id: &str) -> bool {
+        self.data.facts.relations.values().any(|r| match &r.body {
+            RelationBody::HiddenAsIfBearer {
+                card_id: c,
+                bearer_id: b,
+            } => c == card_id && b == bearer_id,
+            _ => false,
         })
     }
 }
