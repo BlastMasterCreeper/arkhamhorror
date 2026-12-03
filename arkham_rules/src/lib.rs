@@ -15,6 +15,7 @@ pub mod characteristic;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
+pub mod defeat;
 pub mod draw;
 pub mod eliminate;
 pub mod encounter;
@@ -63,8 +64,13 @@ pub use cost::{
     exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
 };
 pub use damage::{
-    deal, deal_then_defeat, defeat_if_threshold, defeat_if_threshold_routed, Affliction,
-    DamageError, DealReport,
+    deal, deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
+    Affliction, DamageError, DealReport,
+};
+pub use defeat::{
+    aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,
+    effective_health, effective_sanity, recheck_after_stat_change, threshold_cause, DefeatAftermath,
+    DefeatCause, DefeatError, DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{

@@ -65,6 +65,10 @@ pub struct PrintedProfile {
     pub victory: i32,
     /// Printed Vengeance X points (not a keyword).
     pub vengeance: i32,
+    /// Printed health (0 = no damage-cap auto-defeat).
+    pub health: i32,
+    /// Printed sanity (0 = no horror-cap auto-defeat).
+    pub sanity: i32,
 }
 
 /// Printed Victory X (0 if missing).

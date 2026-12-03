@@ -41,7 +41,10 @@ pub enum LeaveDestKind {
     Removed,
 }
 
-/// Resolve leave-play destination for a card (Victory/Vengeance scores win).
+/// Resolve leave-play destination for a **non-investigator** card.
+///
+/// Investigators are **not** routed here — defeat aftermath nests
+/// [`crate::eliminate::eliminate_body`] instead (`DefeatAftermath::Eliminated`).
 ///
 /// - Printed Victory X / Vengeance X **points** > 0 → victory display
 /// - Unowned story asset (`owner_id` empty, type Asset) → REMOVED
