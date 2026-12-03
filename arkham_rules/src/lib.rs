@@ -15,6 +15,7 @@ pub mod cost;
 pub mod damage;
 pub mod draw;
 pub mod encounter;
+pub mod evade;
 pub mod location;
 pub mod eff;
 pub mod engage;
@@ -81,6 +82,10 @@ pub use engage::{
     register_block_auto_engage, register_massive, scopes_from_intents,
     AutoEngageError, AutoEngageReport, EngageError, EngageMode, EngagePlacement, EngageReport,
     EngageSkip, EngageSpec,
+};
+pub use evade::{
+    after_attempt_success as evade_after_attempt_success, automatically_evade, evade_effect,
+    EvadeError, EvadeMode, EvadeReport, EvadeSpec, FLOW as EVADE_EFFECT_FLOW,
 };
 pub use framework::{
     advance as framework_advance, begin_round as framework_begin_round,
