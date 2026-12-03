@@ -475,6 +475,9 @@ func _initialize() -> void:
 	_run_test("PI-AUTO-01 registration order pick", _test_pi_auto_registration_order)
 	_run_test("PI-AUTO-02 random pick deterministic seed", _test_pi_auto_random_seed)
 	_run_test("PI-AUTO-03 random order shuffles", _test_pi_auto_random_order)
+	_run_test("PI-AUTO-04 random keeps assign default", _test_pi_auto_random_keeps_assign_default)
+	_run_test("PI-AUTO-05 random keeps pay_x default", _test_pi_auto_random_keeps_pay_x_default)
+	_run_test("PI-AUTO-06 random binary use_ability", _test_pi_auto_random_use_ability)
 	_run_test("FWK-01 upkeep 4.4 draw and gain via catalog", _test_fwk_upkeep_44_catalog)
 	_run_test("FWK-02 mythos 1.4 encounter draw", _test_fwk_mythos_14_encounter_draw)
 	_run_test("FWK-03 mythos 1.4 two investigators", _test_fwk_mythos_14_two_investigators)
@@ -11220,6 +11223,72 @@ func _test_pi_auto_random_order() -> bool:
 		if not alt is Array or (alt as Array) == items:
 			return false
 	return h.ctx.interaction.last_used_default
+
+
+## 数值/分摊：RANDOM 本波不改摊，与注册序默认相同。
+func _test_pi_auto_random_keeps_assign_default() -> bool:
+	var legs: Array = [
+		{"id": &"inv_1", "amount": 2},
+		{"id": &"asset_a", "amount": 1},
+	]
+	var req := ChoiceRequest.new()
+	req.kind = AhcEnums.ChoiceKind.ASSIGN_DAMAGE
+	req.options = legs.duplicate(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var rnd: Variant = DefaultChoiceResolver.compute_for_mode(
+		req, AhcEnums.AutoChoiceMode.RANDOM, rng
+	)
+	var reg: Variant = DefaultChoiceResolver.compute_default(req)
+	if not rnd is Array or not reg is Array:
+		return false
+	if str(rnd) != str(reg):
+		return false
+	if not DefaultChoiceResolver.is_numeric_or_assign_kind(AhcEnums.ChoiceKind.ASSIGN_DAMAGE):
+		return false
+	if not DefaultChoiceResolver.is_numeric_or_assign_kind(AhcEnums.ChoiceKind.ASSIGN_HORROR):
+		return false
+	return true
+
+
+func _test_pi_auto_random_keeps_pay_x_default() -> bool:
+	var req := ChoiceRequest.new()
+	req.kind = AhcEnums.ChoiceKind.PAY_X
+	req.options = [0, 1, 2, 3]
+	req.default_index = 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var rnd: Variant = DefaultChoiceResolver.compute_for_mode(
+		req, AhcEnums.AutoChoiceMode.RANDOM, rng
+	)
+	var reg: Variant = DefaultChoiceResolver.compute_default(req)
+	if rnd != reg or rnd != 0:
+		return false
+	return DefaultChoiceResolver.is_numeric_or_assign_kind(AhcEnums.ChoiceKind.PAY_X)
+
+
+## 非数值二元：RANDOM 在两端抽；同 seed 可复现。
+func _test_pi_auto_random_use_ability() -> bool:
+	var req := ChoiceRequest.new()
+	req.kind = AhcEnums.ChoiceKind.USE_ABILITY
+	req.options = [&"handler"]
+	req.default_index = 0
+	req.default_policy = &"skip"
+	var rng1 := RandomNumberGenerator.new()
+	rng1.seed = 123
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 123
+	var a: Variant = DefaultChoiceResolver.compute_for_mode(
+		req, AhcEnums.AutoChoiceMode.RANDOM, rng1
+	)
+	var b: Variant = DefaultChoiceResolver.compute_for_mode(
+		req, AhcEnums.AutoChoiceMode.RANDOM, rng2
+	)
+	if typeof(a) != TYPE_BOOL or a != b:
+		return false
+	## 注册序默认仍是 skip=false。
+	var reg: Variant = DefaultChoiceResolver.compute_default(req)
+	return reg == false
 
 
 func _test_fwk_upkeep_44_catalog() -> bool:
