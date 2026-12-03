@@ -44,6 +44,7 @@ alwaysApply: true
 | **Doom** | **毁灭** | 场景/密谋/敌人等上的 doom 标记；密谋推进相关 |
 | **Scenario** | **冒险** | 一场冒险；≠ **场景（Act）**；≠ 文档「测试场景」 |
 | **Scenario Reference Card** | **冒险参考卡** | 本场符号效果表（Skull/Cultist…）；`ScenarioReferenceDefinition` |
+| **Scenario Resolution** | **结局** | 冒险收束；`(→R#)` / `NO_RESOLUTION`；个人版钉死；**勿**译「决议」；≠ Priority of Simultaneous Resolution；≠ effect resolution / `PendingResolution` / `ResolutionSequenceStack` |
 | **Act** | **场景** | Act 牌库 / 当前场景卡；推进对调查员有利；≠ **冒险（Scenario）** |
 | **Agenda** | **密谋** | Agenda 牌库 / 当前密谋卡；doom 阈值推进；≠ 场景 |
 | **Campaign** | **剧本** | 多场冒险组成的长线；`CampaignState` / `CampaignLog`；≠ 单场 **冒险（Scenario）**；勿译「战役」 |
@@ -94,7 +95,7 @@ alwaysApply: true
 
 ## 用法
 
-- 对用户解释：**显现**、**险境**、**涌动** 等规范译名。
+- 对用户解释：**显现**、**险境**、**涌动**、**结局** 等规范译名。
 - 写设计文档：中文正文用规范译名；首次出现可括注英文（如「显现（Revelation）」）。
 - 写代码 / Catalog：仍用 `seq.encounter.revelation`、`has_revelation`、`resolve_revelations` 等英文 API。
 - 用户在新对话中补充译名时，**追加本表**并保持一行一词。
@@ -112,6 +113,7 @@ alwaysApply: true
 - **攻击（Fight action）** ≠ 敌人 **perform attack**（含借机攻击 / 反击 / 警戒 / 阶段攻击）。
 - **毁灭（Doom）** = doom 标记；≠「厄运」等非规范译法（对话/文档）。
 - **剧本（Campaign）** / **冒险（Scenario）** / **场景（Act）** / **密谋（Agenda）**：多场冒险的 **剧本** ≠ 一场 **冒险** ≠ 当前 **场景**卡 ≠ 当前 **密谋**卡。**冒险参考卡** = Scenario Reference Card（符号效果表）。≠ **冒险卡牌**（Scenario card，有遭遇组）。≠ 文档「测试场景」（test case）。Campaign **勿**译「战役」。
+- **结局（Scenario Resolution）**：冒险收束（`(→R#)` / `NO_RESOLUTION`）；**勿**译「决议」。代码标识符保持 `NO_RESOLUTION` / `scenario_resolution` / `SCENARIO_RESOLUTION` 等。≠ *Priority of Simultaneous Resolution*（同时结算优先级）；≠ 效果解析 / `PendingResolution` / `ResolutionSequenceStack`。
 - **信息原语 = 不可见结算**：Register / 日志 / 记住…；**可见性不是原语**（权限层）。见 07 §0/§5.4.1。
 - **改 FaceAudience 不算结算**；手续可附带同步权限。物理 ③ = 翻面/`exhausted`。
 - **命名流程 ≠ 原语**：`seq.*` 组合物理 + 不可见结算叶；能力订 `(seq, slot)`。
