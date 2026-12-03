@@ -28,6 +28,12 @@ pub enum GuardedAct {
     Attack { actor_id: String },
     /// Narrow location **move** initiation — not place swap (FAQ 2.26).
     Move { actor_id: String },
+    /// Act/Agenda advance condition door (foldable; not the flip core).
+    Advance {
+        /// `"agenda"` | `"act"`.
+        track: String,
+        card_id: String,
+    },
 }
 
 impl GuardedAct {
@@ -42,6 +48,7 @@ impl GuardedAct {
             | Self::SpendClue { actor_id }
             | Self::Attack { actor_id }
             | Self::Move { actor_id } => actor_id,
+            Self::Advance { card_id, .. } => card_id,
         }
     }
 
@@ -56,6 +63,7 @@ impl GuardedAct {
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
             Self::Move { .. } => "move",
+            Self::Advance { .. } => "advance",
         }
     }
 }
@@ -100,6 +108,13 @@ fn gate_matches(gate: &GatePayload, act: &GuardedAct) -> bool {
         GatePayload::Play { scope }
         | GatePayload::Trigger { scope }
         | GatePayload::CommitToTest { scope } => scope_matches(scope, act.actor_id()),
+        GatePayload::Advance { track, card_id } => match act {
+            GuardedAct::Advance {
+                track: at,
+                card_id: ac,
+            } => track == at && card_id == ac,
+            _ => false,
+        },
     }
 }
 

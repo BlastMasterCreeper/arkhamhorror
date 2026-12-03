@@ -5,6 +5,7 @@
 //! Initiation paths: Constant additional-cost → alternate `PLAY_CARD`
 //! (generic grants; Chuck Fast / −2 resources / +2 untyped skill_value).
 
+pub mod act_agenda;
 pub mod action;
 pub mod amount;
 pub mod attack;
@@ -36,6 +37,12 @@ pub mod slot;
 pub mod world;
 pub mod zone;
 
+pub use act_agenda::{
+    act_may_advance, advance as act_agenda_advance, agenda_may_advance, clear_all_doom,
+    doom_in_play, effective_agenda_doom_threshold, proposition_advance_met, ActAgendaError,
+    ActAgendaKind, ActAgendaPlaces, AdvanceReport, ADVANCE_FLOW, RESOLVE_BACK_FLOW,
+    STAT_AGENDA_DOOM_THRESHOLD,
+};
 pub use action::{
     action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
@@ -91,10 +98,10 @@ pub use evade::{
 pub use framework::{
     advance as framework_advance, advance_resolving, begin_round as framework_begin_round,
     check_doom_threshold, check_hand_size, close_and_advance as framework_close_and_advance,
-    close_player_window as framework_close_player_window, doom_in_play, draw_encounter_each,
-    place_mythos_doom, ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks,
-    run_round_to_end, upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep,
-    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx,
+    close_player_window as framework_close_player_window, draw_encounter_each, place_mythos_doom,
+    ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end,
+    upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep, InvestigatorStepPlaces,
+    StepBodyError, StepBodyReport, StepCtx,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,

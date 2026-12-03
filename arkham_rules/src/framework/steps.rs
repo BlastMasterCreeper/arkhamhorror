@@ -3,9 +3,17 @@
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
 //! (or [`advance_resolving`]) to run Mythos 1.2–1.4, Enemy 3.3, Upkeep 4.3–4.5.
 //!
+//! Mythos 1.3: **condition query** [`agenda_may_advance`] (foldable) → clear all
+//! doom (agenda prelude) → nest shared [`crate::act_agenda::advance`]
+//! (`seq.act_agenda.advance`). Flip core has **no** hardcoded threshold.
+//!
 //! Mythos 1.4: player-order each investigator → nest/run `draw_encounter` amount=1
 //! (design/02 §5.2 · 15 §17.7). Per-investigator Player Window deferred (thin).
 
+use crate::act_agenda::{
+    advance as act_agenda_advance, agenda_may_advance, clear_all_doom, ActAgendaError,
+    ActAgendaKind, ActAgendaPlaces, AdvanceReport,
+};
 use crate::attack::{
     perform_attack, ready_engaged_enemies, AttackError, AttackKind, AttackReport, AttackSpec,
 };
@@ -79,8 +87,11 @@ pub struct EncounterStepPlaces {
 pub struct StepCtx {
     /// Agenda card `tokens` region (Mythos 1.2 doom lands here).
     pub agenda_tokens_region: String,
-    /// Doom threshold; ≤0 → never auto-advance (1.3).
+    /// Printed doom threshold (catalog); FoldStat may rewrite — see [`agenda_may_advance`].
+    /// ≤0 → default predicate never met (unless Proposition/Permit).
     pub agenda_threshold: i32,
+    /// Shared Act/Agenda flip places (1.3 nest `seq.act_agenda.advance`).
+    pub act_agenda: ActAgendaPlaces,
     /// Player order for 1.4 / 3.3 / 4.4 / 4.5.
     pub investigators: Vec<InvestigatorStepPlaces>,
     /// Thin enemy damage lookup key → printed damage (3.3).
@@ -95,6 +106,9 @@ pub struct StepBodyReport {
     pub doom_placed: bool,
     pub agenda_advanced: bool,
     pub doom_cleared: i32,
+    pub agenda_flipped: bool,
+    pub agenda_promoted: String,
+    pub agenda_back_settled: bool,
     pub cards_readied: Vec<String>,
     pub draws: Vec<(String, i32)>,
     pub resources_gained: Vec<(String, i32)>,
@@ -115,22 +129,13 @@ pub enum StepBodyError {
     Draw(DrawError),
     Attack(AttackError),
     Encounter(EncounterError),
+    ActAgenda(ActAgendaError),
 }
 
 impl From<FrameworkError> for StepBodyError {
     fn from(e: FrameworkError) -> Self {
         Self::Framework(e)
     }
-}
-
-/// Sum of all `doom` token stacks on the board (doom in play).
-pub fn doom_in_play(snap: &Snapshot) -> i32 {
-    snap.data
-        .board
-        .regions
-        .values()
-        .map(|r| r.token_stacks.get("doom").copied().unwrap_or(0))
-        .sum()
 }
 
 /// Mythos 1.2 — nest `seq.mythos.place_doom`: +1 doom on current agenda.
@@ -174,77 +179,27 @@ pub fn place_mythos_doom(
     }
 }
 
-fn clear_all_doom_intents(snap: &Snapshot) -> (Vec<Intent>, i32) {
-    let mut intents = Vec::new();
-    let mut cleared = 0;
-    let mut regions: Vec<(String, i32)> = snap
-        .data
-        .board
-        .regions
-        .iter()
-        .filter_map(|(id, r)| {
-            let n = r.token_stacks.get("doom").copied().unwrap_or(0);
-            if n > 0 {
-                Some((id.clone(), n))
-            } else {
-                None
-            }
-        })
-        .collect();
-    regions.sort_by(|a, b| a.0.cmp(&b.0));
-    for (rid, amount) in regions {
-        cleared += amount;
-        intents.push(Intent::TransferToken {
-            token_type: "doom".into(),
-            amount,
-            from_region: rid,
-            to_region: TOKEN_SUPPLY.into(),
-        });
-    }
-    (intents, cleared)
-}
-
-/// Mythos 1.3 — if doom in play ≥ threshold, nest `seq.agenda.advance` (thin: clear doom).
+/// Mythos 1.3 — condition query then agenda prelude + shared Act/Agenda advance.
+///
+/// 1. [`agenda_may_advance`] (FoldStat threshold · Proposition · Guard) — **not**
+///    inside the flip core  
+/// 2. Clear **all** doom in play (agenda-entry prelude)  
+/// 3. Nest [`act_agenda_advance`] / `seq.act_agenda.advance` (flip · resolve_back ·
+///    RFG · promote)
 pub fn check_doom_threshold(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
-    threshold: i32,
-) -> Result<(bool, i32), StepBodyError> {
-    if threshold <= 0 {
-        return Ok((false, 0));
+    printed_threshold: i32,
+    places: &ActAgendaPlaces,
+) -> Result<(bool, i32, AdvanceReport), StepBodyError> {
+    if !agenda_may_advance(snap, printed_threshold) {
+        return Ok((false, 0, AdvanceReport::default()));
     }
-    if doom_in_play(snap) < threshold {
-        return Ok((false, 0));
-    }
-    let nested = rt.nest(
-        snap,
-        Trigger::new("seq.agenda.advance"),
-        RunOpts::default(),
-        |snap, _rt| {
-            let (intents, cleared) = clear_all_doom_intents(snap);
-            if intents.is_empty() {
-                return Ok(cleared);
-            }
-            match commit(snap.clone(), &intents) {
-                Ok((next, _)) => {
-                    *snap = next;
-                    // Thin advance marker (full flip / back effects later).
-                    snap.run
-                        .memory
-                        .entry("agenda".into())
-                        .or_default()
-                        .insert("advanced".into(), "1".into());
-                    Ok(cleared)
-                }
-                Err(e) => Err(SeqError::Halt(format!("agenda_advance:{e:?}"))),
-            }
-        },
-    );
-    match nested {
-        Ok(cleared) => Ok((true, cleared)),
-        Err(SeqError::Cancelled) => Ok((false, 0)),
-        Err(e) => Err(StepBodyError::Seq(e)),
-    }
+    let (next, cleared) = clear_all_doom(snap.clone()).map_err(StepBodyError::Commit)?;
+    *snap = next;
+    let rep = act_agenda_advance(snap, rt, ActAgendaKind::Agenda, places)
+        .map_err(StepBodyError::ActAgenda)?;
+    Ok((rep.advanced, cleared, rep))
 }
 
 /// Mythos 1.4 — each investigator draws 1 encounter card (player order).
@@ -535,9 +490,13 @@ pub fn resolve_current_step(
             report.doom_placed = place_mythos_doom(snap, rt, &ctx.agenda_tokens_region)?;
         }
         FwStep::Mythos13CheckDoomThreshold => {
-            let (adv, cleared) = check_doom_threshold(snap, rt, ctx.agenda_threshold)?;
+            let (adv, cleared, adv_rep) =
+                check_doom_threshold(snap, rt, ctx.agenda_threshold, &ctx.act_agenda)?;
             report.agenda_advanced = adv;
             report.doom_cleared = cleared;
+            report.agenda_flipped = adv_rep.flipped;
+            report.agenda_promoted = adv_rep.promoted_card_id;
+            report.agenda_back_settled = adv_rep.back_settled;
         }
         FwStep::Mythos14DrawEncounterEach => {
             let order: Vec<String> = ctx

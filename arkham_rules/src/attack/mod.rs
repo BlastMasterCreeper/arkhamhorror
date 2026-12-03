@@ -102,7 +102,9 @@ pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<Stri
                 }
                 ids.push(enemy_id.clone());
             }
-            RelationBody::Engagement { .. } | RelationBody::HiddenAsIfBearer { .. } => {}
+            RelationBody::Engagement { .. }
+            | RelationBody::HiddenAsIfBearer { .. }
+            | RelationBody::AdvanceCondition { .. } => {}
         }
     }
     ids.sort();

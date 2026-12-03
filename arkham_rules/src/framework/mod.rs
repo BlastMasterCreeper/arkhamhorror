@@ -12,10 +12,14 @@
 mod steps;
 
 pub use steps::{
-    advance_resolving, check_doom_threshold, check_hand_size, doom_in_play, draw_encounter_each,
+    advance_resolving, check_doom_threshold, check_hand_size, draw_encounter_each,
     place_mythos_doom, ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks,
     upkeep_draw_and_resource, EncounterStepPlaces, InvestigatorStepPlaces, StepBodyError,
     StepBodyReport, StepCtx,
+};
+pub use crate::act_agenda::{
+    agenda_may_advance, doom_in_play, ActAgendaKind, ActAgendaPlaces, ADVANCE_FLOW,
+    RESOLVE_BACK_FLOW, STAT_AGENDA_DOOM_THRESHOLD,
 };
 
 use crate::world::{FrameworkCursor, Snapshot};
@@ -397,6 +401,7 @@ mod step_body_tests {
         cards.insert("inv1".into(), card("inv1", CardType::Investigator, "P1"));
         cards.insert("inv2".into(), card("inv2", CardType::Investigator, "P2"));
         cards.insert("agenda".into(), card("agenda", CardType::Agenda, "encounter"));
+        cards.insert("agenda2".into(), card("agenda2", CardType::Agenda, "encounter"));
         cards.insert("L1".into(), card("L1", CardType::Location, "scenario"));
         cards.insert("E1".into(), {
             let mut e = card("E1", CardType::Enemy, "encounter");
@@ -425,6 +430,24 @@ mod step_body_tests {
         regions.insert(
             "agenda_tok".into(),
             region("agenda_tok", "tokens", "agenda", "", vec![]),
+        );
+        regions.insert(
+            "agenda_cur".into(),
+            region("agenda_cur", "current_agenda", "", "", vec!["agenda"]),
+        );
+        regions.insert(
+            "agenda_deck".into(),
+            Region {
+                id: "agenda_deck".into(),
+                place: "agenda_deck".into(),
+                card_ids: vec!["agenda2".into()],
+                shape: crate::world::RegionShape::Deck,
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "agenda_rfg".into(),
+            region("agenda_rfg", "removed", "", "", vec![]),
         );
         regions.insert(
             "threat".into(),
@@ -541,22 +564,48 @@ mod step_body_tests {
         }
     }
 
+    fn agenda_places() -> ActAgendaPlaces {
+        ActAgendaPlaces {
+            current_region: "agenda_cur".into(),
+            deck_region: "agenda_deck".into(),
+            removed_region: "agenda_rfg".into(),
+            back_resolution: None,
+        }
+    }
+
     #[test]
     fn mythos_place_doom_and_threshold_advance() {
         let mut snap = board_for_bodies();
         let mut rt = SeqRuntime::new();
+        let places = agenda_places();
         assert!(place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap());
         assert_eq!(doom_in_play(&snap), 1);
-        let (adv, _) = check_doom_threshold(&mut snap, &mut rt, 2).unwrap();
+        let (adv, _, _) = check_doom_threshold(&mut snap, &mut rt, 2, &places).unwrap();
         assert!(!adv);
         place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap();
         assert_eq!(doom_in_play(&snap), 2);
-        let (adv, cleared) = check_doom_threshold(&mut snap, &mut rt, 2).unwrap();
+        let (adv, cleared, rep) = check_doom_threshold(&mut snap, &mut rt, 2, &places).unwrap();
         assert!(adv);
         assert_eq!(cleared, 2);
         assert_eq!(doom_in_play(&snap), 0);
+        assert!(rep.flipped);
+        assert_eq!(rep.flipped_card_id, "agenda");
+        assert_eq!(rep.promoted_card_id, "agenda2");
+        assert!(rep.back_settled);
+        assert_eq!(snap.data.board.cards["agenda"].face, Face::B);
+        assert_eq!(snap.data.framework.current_agenda_id, "agenda2");
+        assert!(snap.data.board.regions["agenda_rfg"]
+            .card_ids
+            .contains(&"agenda".to_string()));
         assert_eq!(
             snap.run.memory.get("agenda").and_then(|m| m.get("advanced")),
+            Some(&"1".into())
+        );
+        assert_eq!(
+            snap.run
+                .memory
+                .get("act_agenda")
+                .and_then(|m| m.get("back_settled")),
             Some(&"1".into())
         );
     }
@@ -621,6 +670,7 @@ mod step_body_tests {
         let ctx = StepCtx {
             agenda_tokens_region: "agenda_tok".into(),
             agenda_threshold: 99,
+            act_agenda: agenda_places(),
             investigators: vec![
                 inv_places(),
                 InvestigatorStepPlaces::with_defaults(

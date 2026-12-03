@@ -13,7 +13,7 @@ use crate::world::{Snapshot, TOKEN_SUPPLY};
 pub fn place_is_in_play(place: &str) -> bool {
     matches!(
         place,
-        "play_area" | "threat_area" | "attached" | "on"
+        "play_area" | "threat_area" | "attached" | "on" | "current_agenda" | "current_act"
     )
 }
 
