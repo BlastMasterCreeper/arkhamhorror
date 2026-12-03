@@ -15,6 +15,7 @@ pub mod characteristic;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
+pub mod defeat;
 pub mod draw;
 pub mod eliminate;
 pub mod encounter;
@@ -63,7 +64,13 @@ pub use cost::{
     exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
 };
 pub use damage::{
-    deal, deal_then_defeat, defeat_if_threshold, Affliction, DamageError, DealReport,
+    deal, deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
+    Affliction, DamageError, DealReport,
+};
+pub use defeat::{
+    aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,
+    effective_health, effective_sanity, recheck_after_stat_change, threshold_cause, DefeatAftermath,
+    DefeatCause, DefeatError, DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{
@@ -73,8 +80,9 @@ pub use chaos::{
 pub use characteristic::{
     effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
-    printed_after_blank, BlankMask, BlankTable, CharPred, CharacteristicKind, DefinitionTable,
-    PrintedProfile, KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+    printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
+    BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
+    KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
 pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
 pub use prey::{
@@ -205,5 +213,6 @@ pub use restriction::{
     UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
 };
 pub use zone::{
-    leave_play_cleanup_intents, place_is_in_play, zone_move, ZoneError, ZoneMoveReport,
+    leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play, zone_move,
+    LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
 };

@@ -1,0 +1,692 @@
+//! Defeat kernel — multi-entry, typed aftermath (23 #3 / #13).
+//!
+//! Like auto-engage: **many entry sources**, **one shared aftermath dispatcher**.
+//! Do **not** hang Victory/Vengeance routing on a single damage-only call path.
+//!
+//! ## Entries (all call [`aftermath_after_defeat`])
+//! 1. [`check_threshold`] — damage/horror ≥ effective health/sanity
+//! 2. [`recheck_after_stat_change`] — after health/sanity FoldStat, re-run (1)
+//! 3. [`defeat_by_effect`] — card-text defeat (no threshold)
+//!
+//! ## Typed aftermath (by `CardType`)
+//! | Subject | Path |
+//! |---|---|
+//! | Enemy / Asset (etc.) | [`crate::zone::leave_play_routed`] — Victory/Vengeance → display; else owner/encounter discard / REMOVED |
+//! | Investigator | [`crate::eliminate::eliminate_body`] — nest淘汰清理 |
+
+use crate::characteristic::{BlankTable, DefinitionTable};
+use crate::eliminate::{eliminate_body, EliminateError, EliminateReport, EliminateSpec};
+use crate::query::query_stat_for_subject;
+use crate::world::{CardType, Snapshot};
+use crate::zone::{leave_play_routed, LeaveDestKind, LeaveRoutes, ZoneError};
+
+/// FoldStat keys for remaining health / sanity (printed ± modifiers).
+pub const STAT_HEALTH: &str = "health";
+pub const STAT_SANITY: &str = "sanity";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefeatCause {
+    /// Standing check: damage ≥ health.
+    DamageCap,
+    /// Standing check: horror ≥ sanity.
+    HorrorCap,
+    /// Card-text / ability defeat (ignores tokens).
+    Effect,
+}
+
+/// What happened after defeat succeeded (typed by subject).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DefeatAftermath {
+    /// Enemy / asset / other card leave-play via [`leave_play_routed`].
+    LeftPlay(LeaveDestKind),
+    /// Investigator → elimination cleanup.
+    Eliminated { discarded: Vec<String> },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DefeatReport {
+    pub defeated: bool,
+    pub cause: Option<DefeatCause>,
+    pub aftermath: Option<DefeatAftermath>,
+}
+
+impl DefeatReport {
+    pub fn leave_kind(&self) -> Option<LeaveDestKind> {
+        match &self.aftermath {
+            Some(DefeatAftermath::LeftPlay(k)) => Some(*k),
+            _ => None,
+        }
+    }
+
+    pub fn eliminated(&self) -> bool {
+        matches!(self.aftermath, Some(DefeatAftermath::Eliminated { .. }))
+    }
+}
+
+/// Extra params when subject may be an investigator (淘汰).
+#[derive(Clone, Debug, Default)]
+pub struct InvestigatorDefeatSpec {
+    /// Move investigator card out of play (optional; Seat.eliminated always set).
+    pub from_region: Option<String>,
+    pub out_region: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DefeatError {
+    MissingRegion(String),
+    MissingCard(String),
+    MissingDefinition(String),
+    Zone(ZoneError),
+    Eliminate(EliminateError),
+    Commit(crate::intent::CommitError),
+}
+
+fn map_zone(e: ZoneError) -> DefeatError {
+    match e {
+        ZoneError::Commit(c) => DefeatError::Commit(c),
+        other => DefeatError::Zone(other),
+    }
+}
+
+/// Effective health = printed ± subject-scoped FoldStat `health`.
+pub fn effective_health(snap: &Snapshot, card_id: &str, printed: i32) -> i32 {
+    query_stat_for_subject(&snap.data, printed, STAT_HEALTH, card_id)
+}
+
+/// Effective sanity = printed ± subject-scoped FoldStat `sanity`.
+pub fn effective_sanity(snap: &Snapshot, card_id: &str, printed: i32) -> i32 {
+    query_stat_for_subject(&snap.data, printed, STAT_SANITY, card_id)
+}
+
+/// Which cap (if any) is currently met for `subject_id`.
+pub fn threshold_cause(
+    snap: &Snapshot,
+    subject_id: &str,
+    health: i32,
+    sanity: i32,
+) -> Option<DefeatCause> {
+    let dmg = snap.token_on_card(subject_id, "damage");
+    let hor = snap.token_on_card(subject_id, "horror");
+    if health > 0 && dmg >= health {
+        Some(DefeatCause::DamageCap)
+    } else if sanity > 0 && hor >= sanity {
+        Some(DefeatCause::HorrorCap)
+    } else {
+        None
+    }
+}
+
+fn is_investigator(snap: &Snapshot, subject_id: &str) -> bool {
+    snap.data
+        .board
+        .cards
+        .get(subject_id)
+        .map(|c| c.card_type == CardType::Investigator)
+        .unwrap_or(false)
+}
+
+/// Shared aftermath after defeat succeeds — typed by subject.
+///
+/// - Investigator → [`eliminate_body`]（淘汰）
+/// - Else → [`leave_play_routed`]（Victory/Vengeance / discard / REMOVED）
+pub fn aftermath_after_defeat(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &LeaveRoutes,
+    inv: Option<&InvestigatorDefeatSpec>,
+) -> Result<(Snapshot, DefeatAftermath), DefeatError> {
+    if !snap.data.board.cards.contains_key(subject_id) {
+        return Err(DefeatError::MissingCard(subject_id.into()));
+    }
+    if is_investigator(&snap, subject_id) {
+        let inv_spec = inv.cloned().unwrap_or_default();
+        let spec = EliminateSpec {
+            investigator_id: subject_id.into(),
+            encounter_discard_region: routes.encounter_discard.clone(),
+            investigator_from_region: inv_spec
+                .from_region
+                .or_else(|| Some(from_region.into())),
+            investigator_out_region: inv_spec.out_region,
+        };
+        let (snap, elim): (Snapshot, EliminateReport) =
+            eliminate_body(snap, &spec, defs, blanks).map_err(DefeatError::Eliminate)?;
+        return Ok((
+            snap,
+            DefeatAftermath::Eliminated {
+                discarded: elim.discarded,
+            },
+        ));
+    }
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(DefeatError::MissingRegion(from_region.into()));
+    }
+    let (snap, _, kind) =
+        leave_play_routed(snap, defs, blanks, subject_id, from_region, routes, None)
+            .map_err(map_zone)?;
+    Ok((snap, DefeatAftermath::LeftPlay(kind)))
+}
+
+/// Entry 1 — standing threshold check (caller supplies **effective** health/sanity).
+pub fn check_threshold(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &LeaveRoutes,
+    health: i32,
+    sanity: i32,
+    inv: Option<&InvestigatorDefeatSpec>,
+) -> Result<(Snapshot, DefeatReport), DefeatError> {
+    let Some(cause) = threshold_cause(&snap, subject_id, health, sanity) else {
+        return Ok((
+            snap,
+            DefeatReport {
+                defeated: false,
+                cause: None,
+                aftermath: None,
+            },
+        ));
+    };
+    let (snap, aftermath) =
+        aftermath_after_defeat(snap, defs, blanks, subject_id, from_region, routes, inv)?;
+    Ok((
+        snap,
+        DefeatReport {
+            defeated: true,
+            cause: Some(cause),
+            aftermath: Some(aftermath),
+        },
+    ))
+}
+
+/// Entry 2 — after health/sanity modifiers change: fold printed caps, then same aftermath.
+pub fn recheck_after_stat_change(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &LeaveRoutes,
+    inv: Option<&InvestigatorDefeatSpec>,
+) -> Result<(Snapshot, DefeatReport), DefeatError> {
+    let def_id = snap
+        .data
+        .board
+        .cards
+        .get(subject_id)
+        .map(|c| c.definition_id.clone())
+        .ok_or_else(|| DefeatError::MissingCard(subject_id.into()))?;
+    let profile = defs
+        .get(&def_id)
+        .ok_or_else(|| DefeatError::MissingDefinition(def_id.clone()))?;
+    let health = effective_health(&snap, subject_id, profile.health);
+    let sanity = effective_sanity(&snap, subject_id, profile.sanity);
+    check_threshold(
+        snap,
+        defs,
+        blanks,
+        subject_id,
+        from_region,
+        routes,
+        health,
+        sanity,
+        inv,
+    )
+}
+
+/// Entry 3 — card-text defeat: no token threshold; always shared typed aftermath.
+pub fn defeat_by_effect(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    subject_id: &str,
+    from_region: &str,
+    routes: &LeaveRoutes,
+    inv: Option<&InvestigatorDefeatSpec>,
+) -> Result<(Snapshot, DefeatReport), DefeatError> {
+    let (snap, aftermath) =
+        aftermath_after_defeat(snap, defs, blanks, subject_id, from_region, routes, inv)?;
+    Ok((
+        snap,
+        DefeatReport {
+            defeated: true,
+            cause: Some(DefeatCause::Effect),
+            aftermath: Some(aftermath),
+        },
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::characteristic::PrintedProfile;
+    use crate::query::fold_stat_policy;
+    use crate::world::{Board, Card, Face, ModifierPayload, Region, Seat, Subject};
+    use std::collections::BTreeMap;
+
+    fn routes() -> LeaveRoutes {
+        LeaveRoutes {
+            owner_discard: "odisc".into(),
+            encounter_discard: "edisc".into(),
+            victory_display: "victory".into(),
+            removed: "removed".into(),
+        }
+    }
+
+    fn base_regions() -> BTreeMap<String, Region> {
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "edisc".into(),
+            Region {
+                id: "edisc".into(),
+                place: "discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: "victory_display".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "removed".into(),
+            Region {
+                id: "removed".into(),
+                place: "removed".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "odisc".into(),
+            Region {
+                id: "odisc".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        regions
+    }
+
+    fn enemy_board(victory: i32, health: i32) -> (Snapshot, DefinitionTable) {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = base_regions();
+        regions.insert(
+            "loc".into(),
+            Region {
+                id: "loc".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["E1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok".into(),
+            Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "E1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                victory,
+                health,
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    fn asset_board(owned: bool, victory: i32, health: i32) -> (Snapshot, DefinitionTable) {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "A1".into(),
+            Card {
+                id: "A1".into(),
+                definition_id: "A1".into(),
+                card_type: CardType::Asset,
+                owner_id: if owned { "P1".into() } else { String::new() },
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = base_regions();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["A1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok".into(),
+            Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "A1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "A1",
+            PrintedProfile {
+                victory,
+                health,
+                card_type: Some(CardType::Asset),
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    fn investigator_board(health: i32, sanity: i32) -> (Snapshot, DefinitionTable) {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = base_regions();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "threat".into(),
+            Region {
+                id: "threat".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok".into(),
+            Region {
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "out".into(),
+            Region {
+                id: "out".into(),
+                place: "out_of_play".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "inv1",
+            PrintedProfile {
+                health,
+                sanity,
+                card_type: Some(CardType::Investigator),
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    #[test]
+    fn entry1_enemy_threshold_to_victory() {
+        let (mut snap, defs) = enemy_board(2, 3);
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 3);
+        let (out, rep) =
+            check_threshold(snap, &defs, None, "E1", "loc", &routes(), 3, 0, None).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(rep.cause, Some(DefeatCause::DamageCap));
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::VictoryDisplay));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn entry2_recheck_after_health_fold_routes_victory() {
+        let (mut snap, defs) = enemy_board(1, 3);
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+        assert!(threshold_cause(&snap, "E1", 3, 0).is_none());
+        let mut pol = fold_stat_policy(
+            "hp_minus1",
+            "debuff",
+            ModifierPayload {
+                stat: STAT_HEALTH.into(),
+                op: "add".into(),
+                value: -1,
+                ..ModifierPayload::default()
+            },
+        );
+        pol.shell.subject = Subject::Bound {
+            card_id: "E1".into(),
+        };
+        snap.data
+            .constraints
+            .policies
+            .insert(pol.shell.id.clone(), pol);
+
+        let (out, rep) =
+            recheck_after_stat_change(snap, &defs, None, "E1", "loc", &routes(), None).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(rep.cause, Some(DefeatCause::DamageCap));
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::VictoryDisplay));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn entry3_effect_enemy_ignores_tokens_to_victory() {
+        let (snap, defs) = enemy_board(2, 5);
+        let (out, rep) =
+            defeat_by_effect(snap, &defs, None, "E1", "loc", &routes(), None).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(rep.cause, Some(DefeatCause::Effect));
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::VictoryDisplay));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn typed_owned_asset_effect_to_owner_discard() {
+        let (snap, defs) = asset_board(true, 0, 2);
+        let (out, rep) =
+            defeat_by_effect(snap, &defs, None, "A1", "play", &routes(), None).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::OwnerDiscard));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("odisc")
+            .unwrap()
+            .card_ids
+            .contains(&"A1".into()));
+    }
+
+    #[test]
+    fn typed_unowned_story_asset_effect_to_removed() {
+        let (snap, defs) = asset_board(false, 0, 2);
+        let (out, rep) =
+            defeat_by_effect(snap, &defs, None, "A1", "play", &routes(), None).unwrap();
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::Removed));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("removed")
+            .unwrap()
+            .card_ids
+            .contains(&"A1".into()));
+    }
+
+    #[test]
+    fn typed_asset_threshold_with_victory_to_display() {
+        let (mut snap, defs) = asset_board(true, 1, 2);
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+        let (out, rep) =
+            check_threshold(snap, &defs, None, "A1", "play", &routes(), 2, 0, None).unwrap();
+        assert!(rep.defeated);
+        assert_eq!(rep.leave_kind(), Some(LeaveDestKind::VictoryDisplay));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("victory")
+            .unwrap()
+            .card_ids
+            .contains(&"A1".into()));
+    }
+
+    #[test]
+    fn typed_investigator_threshold_eliminates() {
+        let (mut snap, defs) = investigator_board(2, 0);
+        snap.data
+            .board
+            .regions
+            .get_mut("tok")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+        let inv = InvestigatorDefeatSpec {
+            from_region: Some("play".into()),
+            out_region: Some("out".into()),
+        };
+        let (out, rep) = check_threshold(
+            snap,
+            &defs,
+            None,
+            "inv1",
+            "play",
+            &routes(),
+            2,
+            0,
+            Some(&inv),
+        )
+        .unwrap();
+        assert!(rep.defeated);
+        assert!(rep.eliminated());
+        assert!(out.data.seats.get("inv1").unwrap().eliminated);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("out")
+            .unwrap()
+            .card_ids
+            .contains(&"inv1".into()));
+    }
+
+    #[test]
+    fn typed_investigator_effect_eliminates_without_tokens() {
+        let (snap, defs) = investigator_board(5, 5);
+        let inv = InvestigatorDefeatSpec {
+            from_region: Some("play".into()),
+            out_region: Some("out".into()),
+        };
+        let (out, rep) =
+            defeat_by_effect(snap, &defs, None, "inv1", "play", &routes(), Some(&inv)).unwrap();
+        assert_eq!(rep.cause, Some(DefeatCause::Effect));
+        assert!(rep.eliminated());
+        assert!(out.data.seats.get("inv1").unwrap().eliminated);
+    }
+}
