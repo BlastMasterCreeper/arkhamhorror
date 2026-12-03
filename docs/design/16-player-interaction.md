@@ -3,7 +3,8 @@
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md)（Eligibility / ResponseWindow）、[07-composition.md](07-composition.md)（Choice / Optional）、[14-nested-sequences.md](14-nested-sequences.md)（同窗口多响应）、[00-architecture-overview.md](../00-architecture-overview.md)  
 > **规则来源**：Grimoire Initiation、Effects · Target、Simultaneously；ArkhamDB RR · Lead Investigator / Choices  
 > **状态**：v0.5.3 · 2026-10-22 — §7.1 响应池 / §7.3 发起池；§7.3.4 窗温度（交互层，实现后补）；目标选择 V 层 dry-run（[21 §3.1.4](21-selection-spec.md)）  
-> **选择规格**：[21-selection-spec.md](21-selection-spec.md)
+> **选择规格**：[21-selection-spec.md](21-selection-spec.md)  
+> **竖切索引（按选择对象）**：[pi-catalog.md](pi-catalog.md)（FP 工作表；不另造 Kind；功能锚仅备注）
 
 ---
 
@@ -623,6 +624,7 @@ seq.encounter.revelation
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-03 | — | 链 [pi-catalog](pi-catalog.md)：按**选择对象**分类的竖切工作索引（勿按功能场景硬分桶） |
 | 2026-10-26 | v0.5.5 | Assign Gate 落地：`ask_assign_damage/horror/among`；载荷 pending_total+candidates+constraints |
 | 2026-10-23 | v0.5.4 | Assign：静态 PI 会话（候选+约束→增减耗尽→确认；期间重算）；链 07 §4 |
 | 2026-10-22 | v0.5.3 | **§7.0** 发动池/`ActivationPool` → **发起池/`InitiationPool`**（避 Activate 撞名；禁 ActivationPool） |
