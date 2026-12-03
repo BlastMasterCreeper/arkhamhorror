@@ -241,14 +241,6 @@ pub enum RelationBody {
         /// Bearer investigator (drawer / controller while secret in hand).
         bearer_id: String,
     },
-    /// Act/Agenda advance-condition Proposition: card rewrote whether advance is met.
-    /// Replaces the default doom/clue base predicate; Guards still fold after.
-    AdvanceCondition {
-        /// `"agenda"` | `"act"` (not named `kind` — conflicts with serde tag).
-        track: String,
-        card_id: String,
-        met: bool,
-    },
 }
 
 impl Relation {
@@ -349,13 +341,6 @@ pub enum GatePayload {
     Attack { subject_id: String },
     /// Narrow location move (Buried Secrets etc.). Does **not** gate SwapPlaces.
     Move { subject_id: String },
-    /// Act/Agenda advance door (Restrict cannot-advance / Permit force-allow).
-    /// Condition query only — **not** inside the shared flip core.
-    Advance {
-        /// `"agenda"` | `"act"` (not named `kind` — conflicts with serde tag).
-        track: String,
-        card_id: String,
-    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -381,7 +366,6 @@ impl GatePayload {
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
             Self::Move { .. } => "move",
-            Self::Advance { .. } => "advance",
         }
     }
 }
@@ -653,8 +637,7 @@ impl Snapshot {
                 enemy_id: e,
                 investigator_id: i,
             } => e == enemy_id && i == investigator_id,
-            RelationBody::HiddenAsIfBearer { .. }
-            | RelationBody::AdvanceCondition { .. } => false,
+            RelationBody::HiddenAsIfBearer { .. } => false,
         })
     }
 

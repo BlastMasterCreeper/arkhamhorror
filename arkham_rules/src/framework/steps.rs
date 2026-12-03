@@ -3,15 +3,16 @@
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
 //! (or [`advance_resolving`]) to run Mythos 1.2–1.4, Enemy 3.3, Upkeep 4.3–4.5.
 //!
-//! Mythos 1.3: **condition query** [`agenda_may_advance`] (foldable) → clear all
-//! doom (agenda prelude) → nest shared [`crate::act_agenda::advance`]
-//! (`seq.act_agenda.advance`). Flip core has **no** hardcoded threshold.
+//! Mythos 1.3: plain doom ≥ printed threshold (skipped if agenda has Objective)
+//! → clear all doom → nest shared [`crate::act_agenda::advance`].
+//! Other advance paths (Objective ability, spend-clues, explicit card text) are
+//! separate triggers that nest the same flip core — not folded condition queries.
 //!
 //! Mythos 1.4: player-order each investigator → nest/run `draw_encounter` amount=1
 //! (design/02 §5.2 · 15 §17.7). Per-investigator Player Window deferred (thin).
 
 use crate::act_agenda::{
-    advance as act_agenda_advance, agenda_may_advance, clear_all_doom, ActAgendaError,
+    advance as act_agenda_advance, clear_all_doom, mythos_doom_threshold_met, ActAgendaError,
     ActAgendaKind, ActAgendaPlaces, AdvanceReport,
 };
 use crate::attack::{
@@ -87,9 +88,10 @@ pub struct EncounterStepPlaces {
 pub struct StepCtx {
     /// Agenda card `tokens` region (Mythos 1.2 doom lands here).
     pub agenda_tokens_region: String,
-    /// Printed doom threshold (catalog); FoldStat may rewrite — see [`agenda_may_advance`].
-    /// ≤0 → default predicate never met (unless Proposition/Permit).
+    /// Printed doom threshold (catalog). ≤0 → Mythos 1.3 never auto-advances.
     pub agenda_threshold: i32,
+    /// Current agenda has `Objective –` requirements → 1.3 skips; Objective ability fires instead.
+    pub agenda_has_objective: bool,
     /// Shared Act/Agenda flip places (1.3 nest `seq.act_agenda.advance`).
     pub act_agenda: ActAgendaPlaces,
     /// Player order for 1.4 / 3.3 / 4.4 / 4.5.
@@ -179,20 +181,19 @@ pub fn place_mythos_doom(
     }
 }
 
-/// Mythos 1.3 — condition query then agenda prelude + shared Act/Agenda advance.
+/// Mythos 1.3 — built-in doom-threshold entry → agenda prelude + shared advance.
 ///
-/// 1. [`agenda_may_advance`] (FoldStat threshold · Proposition · Guard) — **not**
-///    inside the flip core  
+/// 1. [`mythos_doom_threshold_met`] (plain compare; Objective → skip)  
 /// 2. Clear **all** doom in play (agenda-entry prelude)  
-/// 3. Nest [`act_agenda_advance`] / `seq.act_agenda.advance` (flip · resolve_back ·
-///    RFG · promote)
+/// 3. Nest [`act_agenda_advance`] / `seq.act_agenda.advance`
 pub fn check_doom_threshold(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     printed_threshold: i32,
+    agenda_has_objective: bool,
     places: &ActAgendaPlaces,
 ) -> Result<(bool, i32, AdvanceReport), StepBodyError> {
-    if !agenda_may_advance(snap, printed_threshold) {
+    if !mythos_doom_threshold_met(snap, printed_threshold, agenda_has_objective) {
         return Ok((false, 0, AdvanceReport::default()));
     }
     let (next, cleared) = clear_all_doom(snap.clone()).map_err(StepBodyError::Commit)?;
@@ -490,8 +491,13 @@ pub fn resolve_current_step(
             report.doom_placed = place_mythos_doom(snap, rt, &ctx.agenda_tokens_region)?;
         }
         FwStep::Mythos13CheckDoomThreshold => {
-            let (adv, cleared, adv_rep) =
-                check_doom_threshold(snap, rt, ctx.agenda_threshold, &ctx.act_agenda)?;
+            let (adv, cleared, adv_rep) = check_doom_threshold(
+                snap,
+                rt,
+                ctx.agenda_threshold,
+                ctx.agenda_has_objective,
+                &ctx.act_agenda,
+            )?;
             report.agenda_advanced = adv;
             report.doom_cleared = cleared;
             report.agenda_flipped = adv_rep.flipped;

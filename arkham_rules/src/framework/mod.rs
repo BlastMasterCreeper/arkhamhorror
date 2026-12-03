@@ -18,8 +18,8 @@ pub use steps::{
     StepBodyReport, StepCtx,
 };
 pub use crate::act_agenda::{
-    agenda_may_advance, doom_in_play, ActAgendaKind, ActAgendaPlaces, ADVANCE_FLOW,
-    RESOLVE_BACK_FLOW, STAT_AGENDA_DOOM_THRESHOLD,
+    doom_in_play, mythos_doom_threshold_met, ActAgendaKind, ActAgendaPlaces, ADVANCE_FLOW,
+    RESOLVE_BACK_FLOW,
 };
 
 use crate::world::{FrameworkCursor, Snapshot};
@@ -580,11 +580,12 @@ mod step_body_tests {
         let places = agenda_places();
         assert!(place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap());
         assert_eq!(doom_in_play(&snap), 1);
-        let (adv, _, _) = check_doom_threshold(&mut snap, &mut rt, 2, &places).unwrap();
+        let (adv, _, _) = check_doom_threshold(&mut snap, &mut rt, 2, false, &places).unwrap();
         assert!(!adv);
         place_mythos_doom(&mut snap, &mut rt, "agenda_tok").unwrap();
         assert_eq!(doom_in_play(&snap), 2);
-        let (adv, cleared, rep) = check_doom_threshold(&mut snap, &mut rt, 2, &places).unwrap();
+        let (adv, cleared, rep) =
+            check_doom_threshold(&mut snap, &mut rt, 2, false, &places).unwrap();
         assert!(adv);
         assert_eq!(cleared, 2);
         assert_eq!(doom_in_play(&snap), 0);
@@ -670,6 +671,7 @@ mod step_body_tests {
         let ctx = StepCtx {
             agenda_tokens_region: "agenda_tok".into(),
             agenda_threshold: 99,
+            agenda_has_objective: false,
             act_agenda: agenda_places(),
             investigators: vec![
                 inv_places(),

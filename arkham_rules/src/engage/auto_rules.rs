@@ -62,8 +62,7 @@ fn prior_engagement_empty(snap: &Snapshot, enemy_id: &str) -> bool {
             enemy_id: e,
             ..
         } => e == enemy_id,
-        crate::world::RelationBody::HiddenAsIfBearer { .. }
-        | crate::world::RelationBody::AdvanceCondition { .. } => false,
+        crate::world::RelationBody::HiddenAsIfBearer { .. } => false,
     })
 }
 

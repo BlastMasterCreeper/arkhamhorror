@@ -38,10 +38,9 @@ pub mod world;
 pub mod zone;
 
 pub use act_agenda::{
-    act_may_advance, advance as act_agenda_advance, agenda_may_advance, clear_all_doom,
-    doom_in_play, effective_agenda_doom_threshold, proposition_advance_met, ActAgendaError,
-    ActAgendaKind, ActAgendaPlaces, AdvanceReport, ADVANCE_FLOW, RESOLVE_BACK_FLOW,
-    STAT_AGENDA_DOOM_THRESHOLD,
+    advance as act_agenda_advance, clear_all_doom, doom_in_play, mythos_doom_threshold_met,
+    ActAgendaError, ActAgendaKind, ActAgendaPlaces, AdvanceReport, ADVANCE_FLOW,
+    RESOLVE_BACK_FLOW,
 };
 pub use action::{
     action_evade, action_fight, action_investigate, action_move, effect_move, is_location,
