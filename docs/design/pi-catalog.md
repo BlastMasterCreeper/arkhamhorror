@@ -67,16 +67,16 @@
 | `setup_choice` | Setup 选项 | 难度 / 队长 / mulligan… | 依项 | 随机 / 规则 | setup 状态 | 16 §5.9 | ⏳ |
 | `campaign_decision` | 剧本选项 | 升级 / 换人 / guide… | 依项 | 依指南 | CampaignLog | 16 §5.9 | ⏳ |
 
-### 4. 排序
+### 4. 排序（选下一项优先 · 非一次排全序）
 
-对已定集合给序。
+**钉**：`order_*` **不是**一次给出全排列。每次从**剩余候选**里选 **1 个优先结算**；对其余可再 ask，或逾期/策略用默认序消化剩余。命名保留 `order_*`（历史 / 16 Kind），语义 = **pick-next / priority among remaining**。
 
 | id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
-| `order_simultaneous` | 同时项排序 | 同窗多条能力/效果 | 全排列确认 | 注册 / COLLECT 序 | 执行序 | Forced / reaction 批 | ⏳ |
-| `order_cards` | 卡牌顺序 | 同时入手/弃/显现 | 排序 | 揭示序 | 区序 | EnterHand 等 | ⏳ |
-| `order_player` | 调查员顺序 | 在场调查员 | 队长定首 + 向 | 队长为先 | 回合/框架序 | in player order | ⏳ |
-| `order_attacks` | 攻击顺序 | 多敌 AOO / Massive 多 inv | 排序 | 注册序 | 攻击 nest 序 | AOO / Massive | ⏳ |
+| `order_simultaneous` | 同时项·选下一项 | 同窗剩余能力/效果 | 选 1 个优先；再对剩余重复或默认 | 注册 / COLLECT 序消化剩余 | 下一项执行指称 | Forced / reaction 批 | ⏳ |
+| `order_cards` | 卡牌·选下一项 | 同时入手/弃/显现剩余卡 | 选 1 张优先；再对剩余重复或默认 | 揭示序消化剩余 | 下一项区序指称 | EnterHand 等 | ⏳ |
+| `order_player` | 调查员·选下一项 | 在场剩余调查员 | 常先选首动；其余默认可顺时针 | 队长为先 + 向 | 首动/下一项指称 | in player order | ⏳ |
+| `order_attacks` | 攻击·选下一项 | 多敌 AOO / Massive 剩余目标 | 选 1 个优先；再对剩余重复或默认 | 注册序消化剩余 | 下一项攻击 nest | AOO / Massive | ⏳ |
 
 ### 5. 是否发动 · 二元确认
 
@@ -106,7 +106,7 @@
 | 实体·卡·座位 | `control_place` ✅；`prey_who` · `slot_exact_cover` 核✅ | `target_entity` · `tie_break` · `commit_cards` · `search_take` · `discard_select` · `slot_assign` · `chaos_pick` |
 | 数值·金额 | — | `pay_x` |
 | 路径·分支·标签 | `path_choice` ✅ | `choose_branch` · `choose_trauma` · `chaos_resolve` · `setup_choice` · `campaign_decision` |
-| 排序 | — | `order_*` ×4 |
+| 排序（选下一项优先） | — | `order_*` ×4（非一次排全序） |
 | 是否发动·二元 | — | `optional_effect` · `use_ability` · `confirm_step` |
 | 分摊 Assign | `pay_contrib` 核✅ | `amount_assign` |
 
@@ -119,3 +119,4 @@
 - 2026-12-03：裁决——普通付费非 PI；删 `pay_cost`；保留 `pay_contrib` + 可选 `pay_x`。
 - 2026-12-03：裁决——伤/恐合并为 `amount_assign`（`kind=damage|horror`）；保留 `choose_trauma`。
 - 2026-12-03：纠正——**勿按功能场景硬分桶**；改按**选择对象**重排；功能锚仅作竖切备注。
+- 2026-12-03：钉——`order_*` = 从剩余候选选 1 个优先结算（再重复或默认），**不是**一次排全序；命名备注 pick-next。
