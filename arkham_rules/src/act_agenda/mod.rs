@@ -196,7 +196,7 @@ fn settle_back(
         snap,
         Trigger::new(RESOLVE_BACK_FLOW),
         RunOpts::default(),
-        |snap, _rt| {
+        |snap, rt| {
             snap.run
                 .memory
                 .entry("act_agenda".into())
@@ -217,22 +217,20 @@ fn settle_back(
                 .entry("act_agenda".into())
                 .or_default()
                 .insert("kind".into(), kind_s.clone());
-            let mut intents = Vec::new();
+            // `(→R#)` → shared enter-resolution (not bare Chronicle).
             if let Some(r) = resolution {
-                intents.push(Intent::ChronicleRemember {
-                    key: "scenario_resolution".into(),
-                    value: r.to_string(),
-                });
-            }
-            if intents.is_empty() {
-                return Ok((true, resolution));
-            }
-            match commit(snap.clone(), &intents) {
-                Ok((next, _)) => {
-                    *snap = next;
-                    Ok((true, resolution))
+                match crate::scenario::enter_numbered_resolution(
+                    snap,
+                    rt,
+                    r,
+                    &format!("act_agenda:{kind_s}:{def}"),
+                ) {
+                    Ok(_) => Ok((true, resolution)),
+                    Err(crate::scenario::ScenarioError::Seq(e)) => Err(e),
+                    Err(e) => Err(SeqError::Halt(format!("resolve_back.resolution:{e:?}"))),
                 }
-                Err(e) => Err(SeqError::Halt(format!("resolve_back:{e:?}"))),
+            } else {
+                Ok((true, resolution))
             }
         },
     );
@@ -526,6 +524,10 @@ mod tests {
                 .remembered
                 .get("scenario_resolution"),
             Some(&"2".into())
+        );
+        assert_eq!(
+            snap.run.framework.step,
+            crate::scenario::SCENARIO_RESOLUTION_STEP
         );
         assert_eq!(snap.token_on_card("ag1", "doom"), 0);
         assert_eq!(snap.token_on_card("ag1", "clue"), 0);

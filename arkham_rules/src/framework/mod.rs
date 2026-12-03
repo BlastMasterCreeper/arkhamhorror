@@ -48,6 +48,8 @@ pub enum FwStep {
     Upkeep44DrawAndResource,
     Upkeep45CheckHandSize,
     Upkeep46PhaseEnds,
+    /// Terminal — `(→R#)` or default NO_RESOLUTION (design/02 §8).
+    ScenarioResolution,
 }
 
 impl FwStep {
@@ -73,6 +75,7 @@ impl FwStep {
             Self::Upkeep44DrawAndResource => "UPKEEP_4_4_DRAW_AND_RESOURCE",
             Self::Upkeep45CheckHandSize => "UPKEEP_4_5_CHECK_HAND_SIZE",
             Self::Upkeep46PhaseEnds => "UPKEEP_4_6_PHASE_ENDS",
+            Self::ScenarioResolution => "SCENARIO_RESOLUTION",
         }
     }
 
@@ -98,6 +101,7 @@ impl FwStep {
             "UPKEEP_4_4_DRAW_AND_RESOURCE" => Self::Upkeep44DrawAndResource,
             "UPKEEP_4_5_CHECK_HAND_SIZE" => Self::Upkeep45CheckHandSize,
             "UPKEEP_4_6_PHASE_ENDS" => Self::Upkeep46PhaseEnds,
+            "SCENARIO_RESOLUTION" => Self::ScenarioResolution,
             _ => return None,
         })
     }
@@ -126,6 +130,8 @@ pub enum FrameworkError {
     ActionPhaseNeedsDecision,
     NotInActionPhase,
     NoInvestigatorsRemaining,
+    /// Cursor already at [`FwStep::ScenarioResolution`] — round zipper stops.
+    ScenarioEnded,
 }
 
 fn cursor(snap: &Snapshot) -> &FrameworkCursor {
@@ -197,6 +203,9 @@ fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
         FwStep::Upkeep44DrawAndResource => FwStep::Upkeep45CheckHandSize,
         FwStep::Upkeep45CheckHandSize => FwStep::Upkeep46PhaseEnds,
         FwStep::Upkeep46PhaseEnds => FwStep::Upkeep46PhaseEnds,
+        FwStep::ScenarioResolution => {
+            return Err(FrameworkError::ScenarioEnded);
+        }
     })
 }
 
@@ -238,6 +247,9 @@ pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
         return Err(FrameworkError::WaitingPlayerWindow);
     }
     let step = FwStep::parse(&c.step).ok_or_else(|| FrameworkError::UnknownStep(c.step.clone()))?;
+    if step == FwStep::ScenarioResolution {
+        return Err(FrameworkError::ScenarioEnded);
+    }
     if step == FwStep::Upkeep46PhaseEnds {
         return Err(FrameworkError::RoundAlreadyEnded);
     }

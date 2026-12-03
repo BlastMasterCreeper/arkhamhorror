@@ -2,10 +2,12 @@
 //!
 //! Nest `seq.investigator.eliminate`: discard encounter cards from threat area
 //! and Hidden encounter cards from hand → encounter discard; set Seat.eliminated.
-//! Lead reselection / scenario-end (#14–#15) deferred.
+//! After cleanup: if no investigators remain → default scenario end (#15).
+//! Lead reselection (#14) deferred (interaction-layer wave).
 //! Resign clue-drop is a separate precede step (Composition Then).
 
 use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
+use crate::scenario::{self, EnterResolutionReport};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Seat, Snapshot};
 use crate::zone::{self, ZoneError, ZoneMoveReport};
@@ -25,6 +27,8 @@ pub struct EliminateReport {
     pub discarded: Vec<String>,
     pub investigator_left: bool,
     pub leave: Option<ZoneMoveReport>,
+    /// Set when this elimination emptied the table → default NO_RESOLUTION.
+    pub default_resolution: Option<EnterResolutionReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +38,7 @@ pub enum EliminateError {
     MissingThreatRegion(String),
     MissingHandRegion(String),
     Zone(ZoneError),
+    Scenario(scenario::ScenarioError),
     Seq(SeqError),
 }
 
@@ -160,6 +165,9 @@ pub fn eliminate_body(
 }
 
 /// Nest `seq.investigator.eliminate` then run cleanup body.
+///
+/// When the last investigator is eliminated, nests default
+/// [`scenario::ENTER_RESOLUTION_FLOW`] (NO_RESOLUTION).
 pub fn eliminate(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -189,11 +197,17 @@ pub fn eliminate(
             }
         },
     );
-    match nested {
-        Ok(rep) => Ok(rep),
-        Err(SeqError::Cancelled) => Ok(EliminateReport::default()),
-        Err(e) => Err(EliminateError::Seq(e)),
+    let mut rep = match nested {
+        Ok(rep) => rep,
+        Err(SeqError::Cancelled) => return Ok(EliminateReport::default()),
+        Err(e) => return Err(EliminateError::Seq(e)),
+    };
+    if rep.eliminated {
+        let end = scenario::maybe_enter_default_resolution(snap, Some(rt))
+            .map_err(EliminateError::Scenario)?;
+        rep.default_resolution = end;
     }
+    Ok(rep)
 }
 
 #[cfg(test)]
@@ -350,6 +364,12 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"inv1".into()));
+        // Sole investigator → default NO_RESOLUTION (#15).
+        assert!(rep.default_resolution.as_ref().is_some_and(|r| r.entered));
+        assert_eq!(
+            crate::scenario::current_resolution(&snap),
+            Some(crate::scenario::ResolutionId::NoResolution)
+        );
         assert!(rt.stack.is_empty());
     }
 
