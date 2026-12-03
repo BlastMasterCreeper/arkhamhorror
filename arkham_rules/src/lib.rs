@@ -41,7 +41,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, resolve_aoo, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
+    perform_attack, ready_engaged_enemies, resolve_aoo, AooReport, AttackError, AttackKind,
+    AttackReport, AttackSpec,
 };
 pub use location::{
     is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
@@ -88,9 +89,12 @@ pub use evade::{
     EvadeError, EvadeMode, EvadeReport, EvadeSpec, FLOW as EVADE_EFFECT_FLOW,
 };
 pub use framework::{
-    advance as framework_advance, begin_round as framework_begin_round,
-    close_and_advance as framework_close_and_advance,
-    close_player_window as framework_close_player_window, run_round_to_end, FrameworkError, FwStep,
+    advance as framework_advance, advance_resolving, begin_round as framework_begin_round,
+    check_doom_threshold, check_hand_size, close_and_advance as framework_close_and_advance,
+    close_player_window as framework_close_player_window, doom_in_play, draw_encounter_each,
+    place_mythos_doom, ready_all_in_play, resolve_current_step, resolve_enemy_phase_attacks,
+    run_round_to_end, upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep,
+    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,

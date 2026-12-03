@@ -85,7 +85,8 @@ pub fn perform_attack(
     ))
 }
 
-fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
+/// Ready (unexhausted) enemies engaged with `investigator_id`.
+pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     for r in snap.data.facts.relations.values() {
         match &r.body {
