@@ -84,12 +84,11 @@ ST.2 投入、ST3↔ST4 符号/额外揭示确认；框架步内 Gate，不另�
 
 ### 7. 伤害 / 恐怖分配（AmountPlan Assign）
 
-**Assign = PI，不是结算、不是时点砖**。序：建 Plan → FoldStat 叠量 → Assign（本类）→ settle。见 [07 §4](07-effect-resolution.md)。
+**Assign = PI，不是结算、不是时点砖**。序：建 Plan → FoldStat 叠量 → Assign（本类）→ settle。见 [07 §4](07-effect-resolution.md)。伤害与恐怖**同一门闩**，用参数区分。
 
 | id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
 |---|---|---|---|---|---|---|---|
-| `assign_damage` | 分配伤害 | 合法承受者 + cap | 分摊和=pending | headless 全打默认目标 | Assign 确认 → Apply settle | 07 §4；GD Gate 有骨架 | ⏳ FP 加厚 |
-| `assign_horror` | 分配恐怖 | 同上（sanity） | 分摊和=pending | 同上 | 同上 | 07 §4 | ⏳ FP 加厚 |
+| `amount_assign` | 分配伤/恐 | 合法承受者 + cap；`kind=damage\|horror` | 分摊和=pending | headless 全打默认目标 | Assign 确认 → Apply settle | 07 §4；GD Gate 有骨架 | ⏳ FP 加厚 |
 | `choose_trauma` | 选创伤类型 | physical / mental | 选一类 | 规则/队长惯例 | trauma 记录 | 同时归零 | ⏳ |
 
 ### 8. 并列裁决 / Prey WHO
@@ -150,7 +149,7 @@ Search 取留、选弃哪些牌（费用弃牌亦可能叠 `pay_cost`）。
 | 控制/落点 | `control_place` ✅ | — |
 | 目标与分支 | — | `target_entity` · `choose_branch` · `optional_effect` · `use_ability` |
 | 检定 | — | `commit_cards` · `chaos_resolve` · `chaos_pick` |
-| 伤恐 Assign | —（GD Gate 骨架有） | `assign_damage` · `assign_horror` · `choose_trauma` |
+| 伤恐 Assign | —（GD Gate 骨架有） | `amount_assign`（`kind=damage\|horror`）· `choose_trauma` |
 | Prey / 并列 | `prey_who` 核✅ | `tie_break` |
 | 排序 | — | `order_*` ×4 |
 | 搜寻/弃选 | — | `search_take` · `discard_select` |
@@ -164,3 +163,4 @@ Search 取留、选弃哪些牌（费用弃牌亦可能叠 `pay_cost`）。
 - 2026-12-01：初表（发起/槽位/共付/控制 + 占位行；Project store）。
 - 2026-12-03：按用途分类整理；补 Assign / Prey WHO / 排序 / 搜寻 / Setup 等缺类占位；强调 PI 不落世界；入库 `docs/design/pi-catalog.md`。
 - 2026-12-03：裁决——普通付费非 PI；删 `pay_cost` 占位；本类仅 `pay_contrib` + 可选 `pay_x`（取值参数）。
+- 2026-12-03：裁决——伤/恐分配合并为 `amount_assign`（参数 `kind=damage|horror`）；保留 `choose_trauma`。
