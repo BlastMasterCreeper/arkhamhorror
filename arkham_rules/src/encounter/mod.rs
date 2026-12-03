@@ -1,8 +1,9 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
 //! G1 → limbo → [`PriorityQueue`] drain:
-//! peril(100) → when_draw(95) → revelation(90) → g4(80) → after(75).
-//! Surge keyword mounts fire on [`TIMING_AFTER_ENCOUNTER_CARD`] (delayed redraw).
+//! peril(100) → when_draw(95) → revelation(90) → g4 spawn(80) → after settle emit.
+//! After settle ([`TIMING_AFTER_CARD_SETTLE`]): limbo cleanup nest @80, then
+//! After/Surge-class @75. Framework discard is not effect CREATED.
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
@@ -10,7 +11,9 @@ use crate::engage::{
     EngagePlacement, EngageSpec,
 };
 use crate::intent::{commit, guard_policy, Intent};
-use crate::mount::{self, FireContext, FireReport, MountError, MountTable};
+use crate::mount::{
+    fire_after_card_settle, FireReport, MountError, MountTable, TIMING_AFTER_CARD_SETTLE,
+};
 use crate::priority::{encounter as pri, PriorityQueue};
 use crate::restriction::{
     commit_hidden_enter_hand, is_hidden, mount_hidden_keyword, RestrictionError,
@@ -21,7 +24,8 @@ use crate::world::{
 };
 
 pub const TIMING_ENCOUNTER_CARD_DRAWN: &str = "ENCOUNTER_CARD_DRAWN";
-pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
+/// Alias of shared after-card-settle emit (limbo cleanup + After/Surge).
+pub const TIMING_AFTER_ENCOUNTER_CARD: &str = TIMING_AFTER_CARD_SETTLE;
 
 #[derive(Clone, Debug)]
 pub struct EncounterDrawSpec {
@@ -197,24 +201,6 @@ fn unregister_peril(snap: Snapshot, card_id: &str) -> Result<Snapshot, Encounter
     commit(snap, &[Intent::CompanionRemove { id }])
         .map(|(s, _)| s)
         .map_err(EncounterError::Commit)
-}
-
-fn discard_from_limbo(
-    snap: Snapshot,
-    card_id: &str,
-    limbo: &str,
-    discard: &str,
-) -> Result<Snapshot, EncounterError> {
-    commit(
-        snap,
-        &[Intent::MoveCard {
-            card_id: card_id.into(),
-            from_region: limbo.into(),
-            to_region: discard.into(),
-        }],
-    )
-    .map(|(s, _)| s)
-    .map_err(EncounterError::Commit)
 }
 
 fn nest_revelation(
@@ -447,7 +433,7 @@ pub fn resolve_drawn_encounter_card(
             }
             Step::G4 => {
                 snap = unregister_peril(snap, card_id)?;
-                // Hidden already in hand: Framework must not discard/spawn.
+                // Hidden already in hand: left limbo — skip spawn; discard via settle skips too.
                 if is_hidden(&snap, card_id) && card_in_hand(&snap, card_id) {
                     report.steps.push("g4_skip_hidden");
                     continue;
@@ -474,53 +460,32 @@ pub fn resolve_drawn_encounter_card(
                         snap = next;
                         report.spawned = spawned;
                         report.spawn_failed = failed;
-                        if failed {
-                            snap = discard_from_limbo(
-                                snap,
-                                card_id,
-                                limbo_region,
-                                discard_region,
-                            )?;
-                            report.discarded = true;
-                        }
+                        // Spawn failed → still limbo; after-settle limbo cleanup discards.
                         report.steps.push("g4_enemy");
                     }
                     _ => {
-                        snap = discard_from_limbo(
-                            snap,
-                            card_id,
-                            limbo_region,
-                            discard_region,
-                        )?;
-                        report.discarded = true;
-                        report.steps.push("g4_discard");
+                        // Treachery (etc.): limbo discard is shared after-settle mount, not inline.
+                        report.steps.push("g4_type");
                     }
                 }
             }
             Step::After => {
                 report.steps.push("after_card");
-                rt.bus.emit(
-                    TIMING_AFTER_ENCOUNTER_CARD,
-                    TimingSlot::After,
-                    rt.stack.depth().max(1),
-                );
-                if let Some(table) = mounts {
-                    let loc = snap.location_of(drawer_id).cloned();
-                    let fire = mount::fire(
-                        &mut snap,
-                        rt,
-                        table,
-                        &FireContext {
-                            timing: TIMING_AFTER_ENCOUNTER_CARD.into(),
-                            location_id: loc,
-                            mover_id: Some(card_id.into()),
-                            ..FireContext::default()
-                        },
-                        defs,
-                        blanks,
-                    )
-                    .map_err(EncounterError::Mount)?;
-                    report.after_mounts = fire.fired.clone();
+                let loc = snap.location_of(drawer_id).cloned();
+                let fire = fire_after_card_settle(
+                    &mut snap,
+                    rt,
+                    mounts,
+                    card_id,
+                    Some(discard_region),
+                    loc,
+                    defs,
+                    blanks,
+                )
+                .map_err(EncounterError::Mount)?;
+                report.after_mounts = fire.fired.clone();
+                if !fire.limbo_discarded.is_empty() {
+                    report.discarded = true;
                 }
             }
         }
@@ -753,10 +718,14 @@ mod tests {
         let card = &rep.cards[0];
         assert_eq!(
             card.steps,
-            vec!["peril", "when_draw", "revelation", "g4_discard", "after_card"]
+            vec!["peril", "when_draw", "revelation", "g4_type", "after_card"]
         );
         assert!(card.revelation_nested);
         assert!(card.discarded);
+        assert!(card
+            .after_mounts
+            .iter()
+            .any(|id| id == crate::mount::MOUNT_LIMBO_CLEANUP));
         assert!(out
             .data
             .board

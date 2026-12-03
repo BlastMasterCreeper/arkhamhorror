@@ -13,15 +13,18 @@ use crate::engage::{
     after_created_at, AutoEngageError, EngageError, EngageReport,
 };
 use crate::intent::{commit, Intent};
-use crate::priority::{mount_band, PriorityQueue};
+use crate::priority::{after_settle as settle_pri, mount_band, PriorityQueue};
+use crate::restriction::player_discard_region_id;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{CardType, RelationBody, Snapshot, TOKEN_SUPPLY};
 
 /// Timing keys shared by keyword mounts (auto-engage is not mount-timed).
 pub const TIMING_COLOCATION: &str = "colocation_established";
 pub const TIMING_ENEMY_3_2: &str = "ENEMY_3_2";
-/// After one encounter card's priority settle (Surge delayed redraw).
-pub const TIMING_AFTER_ENCOUNTER_CARD: &str = "after_encounter_card_resolved";
+/// Shared after-card-settle emit: limbo cleanup (80) then After/Surge-class responders.
+pub const TIMING_AFTER_CARD_SETTLE: &str = "after_card_settle";
+/// Encounter after-card alias — **same** emit as [`TIMING_AFTER_CARD_SETTLE`].
+pub const TIMING_AFTER_ENCOUNTER_CARD: &str = TIMING_AFTER_CARD_SETTLE;
 /// After enemy `perform_attack` resolves (phase / AOO / retaliate / alert).
 pub const TIMING_AFTER_ENEMY_ATTACK: &str = "after_enemy_attack";
 /// After investigator Fight against enemy (post-ST.7 was-attacked).
@@ -30,6 +33,9 @@ pub const TIMING_AFTER_WAS_ATTACKED: &str = "after_was_attacked";
 pub const TIMING_POST_ST7_FAIL: &str = "post_st7_fail";
 /// Enemy defeat kernel slot — Doomed keyword mounts (`seq.enemy.defeat` ON_DEFEAT).
 pub const TIMING_ON_DEFEAT: &str = "on_defeat";
+
+/// Once-registered framework limbo cleanup nest (`seq.framework.limbo_cleanup`).
+pub const MOUNT_LIMBO_CLEANUP: &str = "rules.limbo_cleanup";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MountSource {
@@ -66,6 +72,8 @@ pub enum MountBody {
     /// Keyword Doomed — on defeat, nest `seq.mythos.place_doom` (+1 on current agenda).
     /// Discard is not defeat and must not emit [`TIMING_ON_DEFEAT`].
     DoomedPlaceAgendaDoom,
+    /// Rules-builtin: after settle, still in limbo → framework discard (not effect CREATED).
+    LimboCleanup,
     /// No-op body — used to assert FrameworkPriority drain order.
     Trace,
 }
@@ -110,11 +118,27 @@ impl MountTable {
             .filter(|m| m.timing == timing)
             .collect()
     }
+
+    /// Insert all mounts from `other` (same id overwrites).
+    pub fn extend_from(&mut self, other: &MountTable) {
+        for mount in other.mounts.values() {
+            self.mounts.insert(mount.id.clone(), mount.clone());
+        }
+    }
 }
 
-/// Reserved: keyword mounts register separately. Auto-engage is rules-layer.
-pub fn mount_rules_builtins(_table: &mut MountTable) {
-    // Auto-engage no longer mounts on fake colocation timing.
+/// Register once-per-game rules builtins (limbo cleanup on after-settle).
+///
+/// Auto-engage remains rules-layer ([`crate::engage::after_created`]), not a mount.
+pub fn mount_rules_builtins(table: &mut MountTable) {
+    table.insert(Mount {
+        id: MOUNT_LIMBO_CLEANUP.into(),
+        timing: TIMING_AFTER_CARD_SETTLE.into(),
+        priority: settle_pri::LIMBO_CLEANUP,
+        source: MountSource::RulesBuiltin,
+        body: MountBody::LimboCleanup,
+        subject_id: None,
+    });
 }
 
 /// Mount Hunter keyword for one enemy (enter-play / setup).
@@ -150,6 +174,8 @@ pub struct FireContext {
     pub against_investigator_id: Option<String>,
     /// Thin printed enemy damage for the trigger subject.
     pub enemy_damage: i32,
+    /// Override discard destination for limbo cleanup (else infer from card).
+    pub discard_region: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -166,6 +192,8 @@ pub struct FireReport {
     pub retaliate_alert: Vec<(AttackKind, AttackReport)>,
     /// Enemy ids whose Doomed mount placed agenda doom.
     pub doomed_placed: Vec<String>,
+    /// Cards framework-discarded by [`MOUNT_LIMBO_CLEANUP`] (still-limbo path).
+    pub limbo_discarded: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -240,6 +268,11 @@ pub fn fire(
                 }
                 if let Some(id) = doomed {
                     report.doomed_placed.push(id);
+                }
+                if mount.id == MOUNT_LIMBO_CLEANUP {
+                    if let Some(id) = &ctx.mover_id {
+                        report.limbo_discarded.push(id.clone());
+                    }
                 }
             }
             FireOne::Skipped => report.skipped.push(mount.id.clone()),
@@ -364,8 +397,127 @@ fn fire_one(
             )
         }
         MountBody::DoomedPlaceAgendaDoom => fire_doomed(snap, rt, mount, ctx),
+        MountBody::LimboCleanup => fire_limbo_cleanup(snap, rt, ctx),
         MountBody::Trace => Ok(fire_one_fired()),
     }
+}
+
+/// Region id where `card_id` sits if that region is limbo; else `None` (already left).
+pub fn card_limbo_region(snap: &Snapshot, card_id: &str) -> Option<String> {
+    snap.data.board.regions.iter().find_map(|(id, region)| {
+        if region.place == "limbo" && region.card_ids.iter().any(|c| c == card_id) {
+            Some(id.clone())
+        } else {
+            None
+        }
+    })
+}
+
+/// Prefer `override_discard`; else encounter_discard / owner discard from card identity.
+pub fn infer_limbo_discard_region(
+    snap: &Snapshot,
+    card_id: &str,
+    override_discard: Option<&str>,
+) -> Option<String> {
+    if let Some(d) = override_discard {
+        if !d.is_empty() {
+            return Some(d.into());
+        }
+    }
+    let card = snap.data.board.cards.get(card_id)?;
+    let encounter_side = matches!(
+        card.card_type,
+        CardType::Enemy | CardType::Treachery | CardType::Location
+    ) || matches!(card.owner_id.as_str(), "encounter" | "scenario");
+    if encounter_side {
+        snap.data
+            .board
+            .regions
+            .values()
+            .find(|r| r.place == "encounter_discard")
+            .map(|r| r.id.clone())
+    } else {
+        player_discard_region_id(snap, card)
+    }
+}
+
+/// Framework intents: still-limbo card → discard. Empty when already left limbo.
+pub fn finalize_limbo_discard_intents(
+    snap: &Snapshot,
+    card_id: &str,
+    discard_region: Option<&str>,
+) -> Option<Vec<Intent>> {
+    let limbo = card_limbo_region(snap, card_id)?;
+    let discard = infer_limbo_discard_region(snap, card_id, discard_region)?;
+    Some(vec![Intent::MoveCard {
+        card_id: card_id.into(),
+        from_region: limbo,
+        to_region: discard,
+    }])
+}
+
+fn fire_limbo_cleanup(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    ctx: &FireContext,
+) -> Result<FireOne, MountError> {
+    let Some(card_id) = ctx.mover_id.clone() else {
+        return Ok(FireOne::Skipped);
+    };
+    let discard_override = ctx.discard_region.clone();
+    let Some(intents) =
+        finalize_limbo_discard_intents(snap, &card_id, discard_override.as_deref())
+    else {
+        // Already left limbo (hand / play / attached / …) — Hidden-in-hand skips here.
+        return Ok(FireOne::Skipped);
+    };
+    match rt.nest(
+        snap,
+        Trigger::new("seq.framework.limbo_cleanup"),
+        RunOpts::default(),
+        |snap, _rt| {
+            let (next, _) = commit(snap.clone(), &intents)
+                .map_err(|e| SeqError::Halt(format!("limbo_cleanup:{e:?}")))?;
+            *snap = next;
+            Ok(true)
+        },
+    ) {
+        Ok(true) => Ok(fire_one_fired()),
+        Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
+        Err(e) => Err(MountError::Seq(e)),
+    }
+}
+
+/// Emit [`TIMING_AFTER_CARD_SETTLE`] with builtins (limbo cleanup @ 80) plus optional extras.
+pub fn fire_after_card_settle(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    extra_mounts: Option<&MountTable>,
+    card_id: &str,
+    discard_region: Option<&str>,
+    location_id: Option<String>,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<FireReport, MountError> {
+    let mut table = MountTable::new();
+    mount_rules_builtins(&mut table);
+    if let Some(extra) = extra_mounts {
+        table.extend_from(extra);
+    }
+    fire(
+        snap,
+        rt,
+        &table,
+        &FireContext {
+            timing: TIMING_AFTER_CARD_SETTLE.into(),
+            location_id,
+            mover_id: Some(card_id.into()),
+            discard_region: discard_region.map(str::to_string),
+            ..FireContext::default()
+        },
+        defs,
+        blanks,
+    )
 }
 
 fn keyword_subject(mount: &Mount) -> String {
@@ -1135,7 +1287,7 @@ pub fn mount_keyword_patrol(
     });
 }
 
-/// Mount Surge on after-encounter-card timing (delayed redraw).
+/// Mount Surge on after-card-settle timing (delayed redraw; After-class band 75).
 pub fn mount_keyword_surge(
     table: &mut MountTable,
     card_id: impl Into<String>,
@@ -1148,8 +1300,8 @@ pub fn mount_keyword_surge(
     let id = format!("keyword.surge.{card_id}");
     table.insert(Mount {
         id,
-        timing: TIMING_AFTER_ENCOUNTER_CARD.into(),
-        priority: mount_band::KEYWORD,
+        timing: TIMING_AFTER_CARD_SETTLE.into(),
+        priority: settle_pri::AFTER_CARD,
         source: MountSource::Keyword {
             card_id: card_id.clone(),
             keyword: "surge".into(),
@@ -1652,16 +1804,140 @@ mod tests {
             Some(&table),
         )
         .unwrap();
-        assert!(rep.cards[0]
-            .after_mounts
-            .iter()
-            .any(|id| id == "keyword.surge.T1"));
+        let after = &rep.cards[0].after_mounts;
+        assert!(after.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
+        assert!(after.iter().any(|id| id == "keyword.surge.T1"));
+        // Same emit: limbo cleanup (80) before Surge After-class (75).
+        let limbo_i = after.iter().position(|id| id == MOUNT_LIMBO_CLEANUP).unwrap();
+        let surge_i = after.iter().position(|id| id == "keyword.surge.T1").unwrap();
+        assert!(limbo_i < surge_i);
         // Surge nested a second draw → T2 also discarded.
         assert!(out
             .data
             .board
             .regions
             .get("enc_discard")
+            .unwrap()
+            .card_ids
+            .contains(&"T2".into()));
+    }
+
+    #[test]
+    fn limbo_cleanup_mount_discards_still_limbo_skips_when_left() {
+        let mut snap = Snapshot::default();
+        snap.data.board.cards.insert(
+            "T1".into(),
+            Card {
+                id: "T1".into(),
+                definition_id: "T1".into(),
+                card_type: CardType::Treachery,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                card_ids: vec!["T1".into()],
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "enc_discard".into(),
+            Region {
+                id: "enc_discard".into(),
+                place: "encounter_discard".into(),
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "hand1".into(),
+            Region {
+                id: "hand1".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let rep = fire_after_card_settle(
+            &mut snap,
+            &mut rt,
+            None,
+            "T1",
+            Some("enc_discard"),
+            None,
+            &defs,
+            None,
+        )
+        .unwrap();
+        assert_eq!(rep.limbo_discarded, vec!["T1".to_string()]);
+        assert!(rep.fired.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("enc_discard")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == TIMING_AFTER_CARD_SETTLE));
+        assert_eq!(
+            rt.bus.events.iter().find(|e| e.sequence_id == TIMING_AFTER_CARD_SETTLE)
+                .and_then(|e| e.priority),
+            Some(settle_pri::LIMBO_CLEANUP)
+        );
+
+        // Already left limbo (e.g. Hidden in hand) → skip.
+        snap.data.board.cards.insert(
+            "T2".into(),
+            Card {
+                id: "T2".into(),
+                definition_id: "T2".into(),
+                card_type: CardType::Treachery,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("hand1")
+            .unwrap()
+            .card_ids
+            .push("T2".into());
+        let mut rt2 = SeqRuntime::new();
+        let skip = fire_after_card_settle(
+            &mut snap,
+            &mut rt2,
+            None,
+            "T2",
+            Some("enc_discard"),
+            None,
+            &defs,
+            None,
+        )
+        .unwrap();
+        assert!(skip.limbo_discarded.is_empty());
+        assert!(skip.skipped.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("hand1")
             .unwrap()
             .card_ids
             .contains(&"T2".into()));

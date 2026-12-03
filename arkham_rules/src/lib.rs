@@ -129,19 +129,22 @@ pub use encounter::{
     TIMING_AFTER_ENCOUNTER_CARD as ENC_AFTER_CARD, TIMING_ENCOUNTER_CARD_DRAWN,
 };
 pub use mount::{
-    after_location_move, after_location_move_with_clues, effect_move_then_mounts, fire,
+    after_location_move, after_location_move_with_clues, card_limbo_region,
+    effect_move_then_mounts, finalize_limbo_discard_intents, fire, fire_after_card_settle,
     fire_after_enemy_attack, fire_after_was_attacked, fire_enemy_3_2, fire_on_defeat,
-    fire_post_st7_fail, mount_keyword_alert, mount_keyword_doomed, mount_keyword_elusive,
-    mount_keyword_hunter, mount_keyword_patrol, mount_keyword_retaliate, mount_keyword_surge,
-    mount_rules_builtins, FireContext, FireReport, Mount, MountBody, MountError, MountSource,
-    MountTable, TIMING_AFTER_ENCOUNTER_CARD, TIMING_AFTER_ENEMY_ATTACK, TIMING_AFTER_WAS_ATTACKED,
+    fire_post_st7_fail, infer_limbo_discard_region, mount_keyword_alert, mount_keyword_doomed,
+    mount_keyword_elusive, mount_keyword_hunter, mount_keyword_patrol, mount_keyword_retaliate,
+    mount_keyword_surge, mount_rules_builtins, FireContext, FireReport, Mount, MountBody,
+    MountError, MountSource, MountTable, MOUNT_LIMBO_CLEANUP, TIMING_AFTER_CARD_SETTLE,
+    TIMING_AFTER_ENCOUNTER_CARD, TIMING_AFTER_ENEMY_ATTACK, TIMING_AFTER_WAS_ATTACKED,
     TIMING_COLOCATION, TIMING_ENEMY_3_2, TIMING_ON_DEFEAT, TIMING_POST_ST7_FAIL,
 };
 pub use query::{
     fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
 };
 pub use priority::{
-    enqueue_encounter_draw_framework, encounter as encounter_priority, mount_band, PriorityQueue,
+    after_settle as after_settle_priority, enqueue_encounter_draw_framework,
+    encounter as encounter_priority, mount_band, PriorityQueue,
 };
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
