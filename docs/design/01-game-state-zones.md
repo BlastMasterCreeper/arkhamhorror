@@ -227,16 +227,16 @@ class CardFaceVisibility:
 
 **控制者 vs 所有者**：触发与 peek 以 **`controller_id`** 为准（遭遇 draw 后控制者常为 drawer）；owner 用于 deck/weakness bearer 等，见 §6。
 
-#### 3.6.2 与 zone / 隐私（Hidden）关键词
+#### 3.6.2 与 zone / 隐秘（Hidden）关键词
 
 | 概念 | 层 | 说明 |
 |---|---|---|
 | **zone** | Domain | 牌在哪个 pile（deck/hand/…） |
 | **FaceAudience** | Domain | 谁看得到 **牌面** |
-| **隐私（Hidden）** | 规则 → Domain | 遭遇/弱点关键词；E4 秘密入手后通常 **CONTROLLER** 对控制者，**HIDDEN_ALL** 对他人 |
+| **隐秘（Hidden）** | 规则 → Domain | 遭遇/弱点关键词；E4 秘密入手后通常 **CONTROLLER** 对控制者，**HIDDEN_ALL** 对他人 |
 | **`is_hidden`** | Domain 标记 | 对应卡牌关键词 `hidden`；**不替代** FaceAudience，由 E4 / expose 同步 |
 
-**隐私 · 离手不变量**（Grimoire p.14）：隐私牌在手牌期间 **除该卡牌面能力所述方式外，不能以任何方式离开手牌**。引擎：**E4 Register `FORBID_LEAVE_HAND`**（`WHILE_HIDDEN_IN_HAND`）；`move_card` 入口查询；G4 Framework skip 为不发起非法 Intent 的优化。见 [15 §17.4.3](15-timing-entry-catalog.md)。
+**隐秘 · 离手不变量**（Grimoire p.14）：隐秘牌在手牌期间 **除该卡牌面能力所述方式外，不能以任何方式离开手牌**。引擎：**E4 Register `FORBID_LEAVE_HAND`**（`WHILE_HIDDEN_IN_HAND`）；`move_card` 入口查询；G4 Framework skip 为不发起非法 Intent 的优化。见 [15 §17.4.3](15-timing-entry-catalog.md)。
 
 **禁止**用 zone 推导牌面可见性（例如「还在 deck 则无人可见」仅作 **默认策略**，D2 reveal 后可为 CONTROLLER 而 zone 仍为 deck/Limbo）。
 
@@ -245,7 +245,7 @@ class CardFaceVisibility:
 | 操作 | 改什么 | 是否结算/效果 | 是否改 zone |
 |---|---|---|---|
 | **抽牌 D2** | `audience → CONTROLLER` | **否**（权限同步；可另伴物理翻面） | 否（D3 才 HAND） |
-| **遭遇抽 E2** | 默认 `ALL`；隐私常对控制者 | **否**（权限同步） | G1 已 LIMBO；G4 才落场/弃 |
+| **遭遇抽 E2** | 默认 `ALL`；隐秘常对控制者 | **否**（权限同步） | G1 已 LIMBO；G4 才落场/弃 |
 | **窥探牌库/弃牌堆顶** | CONTROLLER 或 ALL | **否**（权限；结束常 hide） | 否 |
 | **Search 展示** | 按文本设 audience | **否**（权限） | 视后续 MoveCard（取牌才结算） |
 | **ENTER_HAND** | zone 变更 | **是**（MoveCard · 物理 ①） | 是 |
@@ -260,7 +260,7 @@ class VisibilityFilter:
         var inst := state.get_card(card)
         if inst.face.face_known_to(inst, observer):
             return inst.definition.title
-        return "[Hidden]"  # Presentation · 非控制者未见牌面（含隐私牌）
+        return "[Hidden]"  # Presentation · 非控制者未见牌面（含隐秘牌）
 ```
 
 Presentation **只读** Domain 的 `CardFaceVisibility`；不在 UI 层单独维护「谁看到了什么」。

@@ -510,7 +510,7 @@ dry-run **CREATED**；**不是** Timing 订阅面。
 | 纸面「Reveal the top card」？ | 常是 **手续步**（或伴物理翻面）；有意义的 CREATED 来自其后的取/弃/检定等，或根本无 CREATED |
 | Cancel revelation？ | Cancel 的是 **显现能力体**（Composition 效果），不是「取消 Audience 写入」；G4 仍 discard（FAQ） |
 
-与物理翻面 **正交**：面朝下仍可对控制者可知（隐私）；翻面是形态结算，Audience 是权限。
+与物理翻面 **正交**：面朝下仍可对控制者可知（隐秘）；翻面是形态结算，Audience 是权限。
 
 实现可保留 `InformationExecutor.reveal_to_*` / `hide_from_all` 作为 **政策写入**；Composition 若仍有 reveal 节点，标注为 **权限同步**，L7 **不计** CREATED。
 
@@ -626,7 +626,7 @@ Composition / 卡面
 | 优先级 | 丰富点 | 用途 |
 |---|---|---|
 | P0 | RestrictionKind 报表完备 | cannot / 入口改道（SKIP_AOO 等） |
-| P0 | Lifetime 与离场/帧 tick 对齐 | 险境、隐私、UNTIL_FIRED |
+| P0 | Lifetime 与离场/帧 tick 对齐 | 险境、隐秘、UNTIL_FIRED |
 | P1 | 有效控制；**BLANK** 独立载荷（≠ MODIFIER） | 文本框空白进 effective 公式 |
 | P1 | LISTENER payload 与 AbilitySpec 边界测试 | 防 Forced 误编进 Buff |
 | P2 | Template 工厂覆盖纸面句式 | 编译器少手写壳字段 |
@@ -652,7 +652,7 @@ Composition / 卡面
 |---|---|---|
 | 位置 / 威胁区 / 附着 | 物理区 | A 直读，或 B 咽喉索引 |
 | `LocationState.revealed` | 形态 + 线索标记 | 同上 |
-| 常规 `controller` | 手牌/场地区属主 | 同上；隐私例外可与 audience 绑定 |
+| 常规 `controller` | 手牌/场地区属主 | 同上；隐秘例外可与 audience 绑定 |
 
 #### 卡牌信息解析（厚读 · **非**新写原语）
 

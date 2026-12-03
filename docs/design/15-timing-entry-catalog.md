@@ -1214,33 +1214,33 @@ func dispatch_treachery(card_id: StringName, drawer_id: StringName) -> void:
 
 **Cancel treachery 效果**：Grimoire — 仍视为 **已 draw**；仍进 encounter discard（能力取消 **不** 取消「已抽」事实）。E5 在 cancel 解析完成后执行 discard，除非 cancel 文本明确改落点。
 
-### 17.4.3 隐私（Hidden）关键词
+### 17.4.3 隐秘（Hidden）关键词
 
 **规则出处**：Grimoire p.14 · *Hidden*；Dream-Eaters 修订见 [`arkhamdb-rules-reference.md`](../reference/arkhamdb-rules-reference.md) · *Hidden*。
 
-**中文裁定名**：**隐私**（英文卡牌关键词 **`Hidden`**）。`CardDefinition.keywords` / 代码仍用 `&"hidden"`；Domain 真值 `CardInstance.is_hidden`。
+**中文裁定名**：**隐秘**（英文卡牌关键词 **`Hidden`**）。`CardDefinition.keywords` / 代码仍用 `&"hidden"`；Domain 真值 `CardInstance.is_hidden`。
 
 #### 规则译文（Grimoire + Dream-Eaters FAQ）
 
-带 **隐私** 关键词的遭遇牌或弱点，具有 **显现（Revelation）能力**，将该牌 **秘密** 加入调查员手牌——**不得**向其他调查员公开该牌或其文本。
+带 **隐秘** 关键词的遭遇牌或弱点，具有 **显现（Revelation）能力**，将该牌 **秘密** 加入调查员手牌——**不得**向其他调查员公开该牌或其文本。
 
-隐私牌在调查员 **手牌** 期间：
+隐秘牌在调查员 **手牌** 期间：
 
 | 条目 | 规则 |
 |---|---|
 | **手牌上限** | 计入调查员最大手牌数 |
 | **离手限制** | **除该卡牌面能力所述方式外，不能以任何方式离开手牌**（Grimoire：*cannot leave … except those described on the card*） |
 | **弃置落点** | 进入 **遭遇弃牌堆** |
-| **淘汰** | 调查员被淘汰时，手牌中的隐私遭遇牌 → 遭遇弃牌堆（FAQ 1.22，同威胁区遭遇牌） |
+| **淘汰** | 调查员被淘汰时，手牌中的隐秘遭遇牌 → 遭遇弃牌堆（FAQ 1.22，同威胁区遭遇牌） |
 
 **手牌期间 · 按 cardtype 分支**（Dream-Eaters 修订；Grimoire 早期将 treachery 与 enemy 合并表述「视为威胁区」，引擎按下列拆分）：
 
 | 卡类 | hand 期间语义 |
 |---|---|
-| **隐私 treachery** | **视为**威胁区（constant / triggered 可用）；**仅**控制者 |
-| **隐私 enemy** | **不** engaged、**不**在 threat area、**不**攻击（除非卡面另说）；constant / triggered **仅**控制者 |
+| **隐秘 treachery** | **视为**威胁区（constant / triggered 可用）；**仅**控制者 |
+| **隐秘 enemy** | **不** engaged、**不**在 threat area、**不**攻击（除非卡面另说）；constant / triggered **仅**控制者 |
 
-**显现与隐私**：隐私 **绑定于显现能力**——E4 通过 `commit_hidden_enter_hand` 秘密入手并设 `is_hidden=true`；**不是** spawn / discard 步骤的属性。后续若卡面 **暴露** 再 **生成**，须 composition 内 **显现先于生成**（`expose_hidden` → `spawn_encounter_enemy`）。
+**显现与隐秘**：隐秘 **绑定于显现能力**——E4 通过 `commit_hidden_enter_hand` 秘密入手并设 `is_hidden=true`；**不是** spawn / discard 步骤的属性。后续若卡面 **暴露** 再 **生成**，须 composition 内 **显现先于生成**（`expose_hidden` → `spawn_encounter_enemy`）。
 
 #### 遭遇抽牌管线差异（G1–G5）
 
@@ -1253,28 +1253,28 @@ func dispatch_treachery(card_id: StringName, drawer_id: StringName) -> void:
 
 #### 为何 G4 跳过自动生成 / 默认弃置
 
-G4 对非隐私牌的 **默认路径** 会把牌 **离开 hand**：
+G4 对非隐秘牌的 **默认路径** 会把牌 **离开 hand**：
 
 - treachery → 默认 **discard**（进遭遇弃牌堆）
 - enemy → 默认 **spawn**（进 play / 威胁区）
 
-隐私牌的 **离手限制** 禁止 Framework 代劳上述操作，故：
+隐秘牌的 **离手限制** 禁止 Framework 代劳上述操作，故：
 
 ```gdscript
-# G4 · 隐私 treachery：已在 hand，禁止 Framework discard
+# G4 · 隐秘 treachery：已在 hand，禁止 Framework discard
 if card.is_hidden and card.zone == Zone.HAND:
     return
 
-# G4 · 隐私 enemy：禁止 Framework spawn（须卡面能力 expose + spawn）
+# G4 · 隐秘 enemy：禁止 Framework spawn（须卡面能力 expose + spawn）
 if _hidden_enemy_skips_spawn(card, def_id):
     return
 ```
 
-**仅**该卡牌面 composition 所描述的能力（如 `expose_hidden` + `spawn_encounter_enemy`、或卡面自定义 discard 文本）可将隐私牌合法离手。
+**仅**该卡牌面 composition 所描述的能力（如 `expose_hidden` + `spawn_encounter_enemy`、或卡面自定义 discard 文本）可将隐秘牌合法离手。
 
 ```gdscript
 func reveal_encounter_step(card_id: StringName, drawer_id: StringName) -> void:
-    if CardRegistry.is_hidden(def_id):  # 隐私
+    if CardRegistry.is_hidden(def_id):  # 隐秘
         return
     executor.execute(DrawEncounterComposition.reveal_to_all(card_id))
 ```
@@ -1290,7 +1290,7 @@ func reveal_encounter_step(card_id: StringName, drawer_id: StringName) -> void:
 | 卡面暴露 + 生成 | `expose_hidden` → `spawn_encounter_enemy` → unregister → nest `seq.encounter.spawn` |
 | 卡面弃置离手 | `discard_encounter_from_hand` → unregister → 遭遇弃牌堆 |
 | 视为威胁区（treachery） | `ThreatAreaQuery.effective_threat_area_ids` |
-| 淘汰清理 | `InvestigatorElimination.eliminate`（威胁区 + 手牌隐私遭遇） |
+| 淘汰清理 | `InvestigatorElimination.eliminate`（威胁区 + 手牌隐秘遭遇） |
 | hand → LIMBO（spawn 前） | `prepare_hand_card_for_encounter_spawn`（**仅**域转换，不含显现） |
 
 **测试**：ENC-12 / ENC-22（秘密入手 + RESTRICTION）；ENC-24（`move_card` 拦截）；ENC-23（卡面 expose → spawn → unregister）。
@@ -1714,12 +1714,12 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | ENC-04 | peril per card_id；G4 后 Unregister；涌动新指令无上一张 peril |
 | ENC-05 | 遭遇 revelation 走 `seq.encounter.revelation`，**非** `seq.enter_hand` |
 | ENC-21 | 遭遇 enemy 走 `seq.encounter.spawn` nest（`phase_trace` 含 `encounter_spawn`） |
-| ENC-22 | 隐私 enemy 秘密入手；**不** nest spawn（Framework 离手禁止） |
-| ENC-23 | 隐私 enemy：卡面 `expose_hidden` → `spawn_encounter_enemy` → unregister |
-| ENC-24 | 隐私牌 Register `FORBID_LEAVE_HAND`；`move_card` 离手被拦 |
-| ENC-25 | 隐私 treachery 在手 → `ThreatAreaQuery` 视为威胁区；隐私 enemy 否 |
+| ENC-22 | 隐秘 enemy 秘密入手；**不** nest spawn（Framework 离手禁止） |
+| ENC-23 | 隐秘 enemy：卡面 `expose_hidden` → `spawn_encounter_enemy` → unregister |
+| ENC-24 | 隐秘牌 Register `FORBID_LEAVE_HAND`；`move_card` 离手被拦 |
+| ENC-25 | 隐秘 treachery 在手 → `ThreatAreaQuery` 视为威胁区；隐秘 enemy 否 |
 | ENC-26 | `discard_encounter_from_hand` 合法离手 → 遭遇弃牌堆 |
-| ENC-27 | 淘汰 → 手牌隐私遭遇 → 遭遇弃牌堆 |
+| ENC-27 | 淘汰 → 手牌隐秘遭遇 → 遭遇弃牌堆 |
 | ENC-06 | E2 默认 ALL；Hidden 不公开 |
 | ENC-07 | enemy/treachery 从 inv deck → encounter 能力包 resolve_card |
 | ENC-08 | 无 Spawn enemy draw | `spawn_engaged`；不调用 auto engage / Engage action |

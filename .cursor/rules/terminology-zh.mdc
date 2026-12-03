@@ -66,7 +66,7 @@ alwaysApply: true
 | **Swarming** | **蜂拥** | 关键词 Swarming X；进场后垫 X 张 facedown swarm |
 | **Myriad** | **多重** | 构筑关键词；同名额外副本不计经验 |
 | **Prey** | **猎物** | 敌人指令（`*Prey –`*）；engage / Hunter 等距 tie-break；**不 nest** |
-| **Hidden** | **隐私** | 关键词；秘密入手；见 [grimoire-glossary-extract §隐私](docs/reference/grimoire-glossary-extract.md) |
+| **Hidden** | **隐秘** | 关键词；秘密入手；见 [grimoire-glossary-extract §隐秘](docs/reference/grimoire-glossary-extract.md)（第三方简中可仍见「隐私」，非本项目规范） |
 | **Forced Ability** | **强制能力** | `Forced –`；引擎直执，无 Initiation 选用 |
 | **Free triggered ability** | **免费触发能力** | 魔典 `[free]`；ArkhamDB 玩家牌文本常标 `[fast]`；Player Window 内发起 |
 | **Reaction triggered ability** | **反应触发能力** | `[reaction]`；when/after 时点选用 |
@@ -120,6 +120,7 @@ alwaysApply: true
 - **Victory X / Vengeance X** = 印刷分值；**不是** keyword / 能力挂载。退场进胜利区读分值字段，禁止当 keyword 展开。
 - **永久（Permanent）** ≠ 常驻；**绑定（Bonded）** ≠ 羁绊；**独特（Unique）** ≠ 独一；**蜂拥（Swarming）**；**多重（Myriad）**。
 - **飘忽（Elusive）** ≠ 难缠；**勿**用「逃逸」作本项目规范译名（ArkhamDB 简中可仍见「逃逸」，引用时标明）。**冷漠（Aloof）** 不变。
+- **隐秘（Hidden）** ≠「隐私」；个人版锁定 **隐秘**。第三方/旧稿可仍见「隐私」，引用时标明非本项目规范。
 - **快速（Fast 关键词）** ≠ ArkhamDB 文本 `[fast]`（玩家牌闪电 = **免费触发** `[free]`）。打出始终不是能力。无快速的事件打出 **窗口/花费对称** 激活触发；无时点快速打出对称免费触发；有时点快速打出对称反应触发。
 - **命名流程** = 规则书手续（`seq.*`），**不是**卡牌正文。卡牌正文译 **效果组合**；禁止为每张卡登记 `seq.card…`。打出是 `PLAY_CARD`，两套都不是。
 - **卡牌身份三轴正交**（勿被 FAQ 混称带偏）：
