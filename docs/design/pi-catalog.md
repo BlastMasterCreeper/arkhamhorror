@@ -10,6 +10,7 @@
 
 - 一律 `PlayerInteractionGate`：有限期确认；逾期用默认；**不是** nest、也不是 Composition Then。
 - **PI 不落世界**：确认 / 点选 / 分配会话仅交互层（含逾期默认）；世界只收确认后折成的 Intent / 结算。
+- **普通付费不是 PI**：不专开「如何支付费用」；费用类仅共付分摊（`pay_contrib`）与可选 X 取值（`pay_x`）。
 - 门闩不能代替规则核：确认送达后仍过核谓词（如 exact_cover、分摊和）。
 - 新增竖切触及 PI 时：**先增行或改状态**，再写代码。
 
@@ -34,15 +35,14 @@
 |---|---|---|---|---|---|---|---|
 | `path_choice` | 路径选一 | 随拍有效路径 | 选一条 | 单候选也提示；逾期=首条 | 交互层 only → 世界收已选 path | Chuck 09072 / #112 | ✅ |
 
-### 2. 费用分摊 / 支付
+### 2. 费用分摊（及可选 X 取值）
 
-费用金额由 FoldCost 查询；**如何付 / 谁付多少**走 PI。
+费用金额由 FoldCost 查询。**普通付费不是 PI**（不专开「如何支付费用」行）；本类只收 **共付谁付多少**，以及可选的 **X 取值参数**（不是「怎么付」）。
 
 | id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚 | 状态 |
 |---|---|---|---|---|---|---|---|
 | `pay_contrib` | 资源共付分摊 | 可付玩家 + 金额 | 分摊和=应付 | greedy / 发起者全付 | PayContribution → settle | 08016 / #117 | 核✅ 窗⏳ |
-| `pay_cost` | 如何支付费用 | 弃牌 / exhaust / 耗 clue 等合法集 | 凑齐应付 | headless 任选合法 | Pay Intent | 16 §5.2 | ⏳ |
-| `pay_x` | X 费用取值 | 合法 X 域 | 取一值 | 常取 0 或最小 | 费用参数 | Letter X | ⏳ |
+| `pay_x` | X 费用取值 | 合法 X 域 | 取一值（参数） | 常取 0 或最小 | 费用参数 | Letter X | ⏳ |
 
 ### 3. 槽位
 
@@ -145,7 +145,7 @@ Search 取留、选弃哪些牌（费用弃牌亦可能叠 `pay_cost`）。
 | 用途类 | 已竖切 / 核就绪 | 占位 |
 |---|---|---|
 | 发起前 | `path_choice` ✅ | — |
-| 费用 | `pay_contrib` 核✅ | `pay_cost` · `pay_x` |
+| 费用分摊 | `pay_contrib` 核✅ | `pay_x`（取值参数；普通付费非 PI） |
 | 槽位 | `slot_exact_cover` 核✅ | `slot_assign` |
 | 控制/落点 | `control_place` ✅ | — |
 | 目标与分支 | — | `target_entity` · `choose_branch` · `optional_effect` · `use_ability` |
@@ -163,3 +163,4 @@ Search 取留、选弃哪些牌（费用弃牌亦可能叠 `pay_cost`）。
 
 - 2026-12-01：初表（发起/槽位/共付/控制 + 占位行；Project store）。
 - 2026-12-03：按用途分类整理；补 Assign / Prey WHO / 排序 / 搜寻 / Setup 等缺类占位；强调 PI 不落世界；入库 `docs/design/pi-catalog.md`。
+- 2026-12-03：裁决——普通付费非 PI；删 `pay_cost` 占位；本类仅 `pay_contrib` + 可选 `pay_x`（取值参数）。
