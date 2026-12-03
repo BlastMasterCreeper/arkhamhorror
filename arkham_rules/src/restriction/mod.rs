@@ -10,8 +10,11 @@
 //!   as-if threat Proposition for treachery ability legality)
 //!
 //! Unique follow-ups (FAQ / Grimoire):
-//! 1. Player play with same title in play → initiation blocked (query only).
-//! 2. Unique encounter displacing unique player → simultaneous discard (later).
+//! 1. Player play with same title in play → initiation blocked
+//!    ([`blocks_unique_enter_play`] via PLAY_CARD validity).
+//! 2. Unique encounter displacing unique player → simultaneous player discard
+//!    ([`enter_play_with_unique_displace`]; player discard path, not limbo /
+//!    not unique-overflow set-aside).
 //! 3. Setup: multiple unique permanents same title (e.g. 03308) → choose one
 //!    into play; others → owner **set-aside subtype** (not limbo; not Bonded pile).
 //!
@@ -27,8 +30,10 @@ use crate::characteristic::{
 use crate::choice::{pick_one, AutoChoiceMode};
 use crate::intent::{commit, Intent};
 use crate::world::{
-    DirectivePayload, InfoShell, Policy, PolicyBody, Relation, RelationBody, Snapshot, Subject,
+    Card, CardType, DirectivePayload, InfoShell, Policy, PolicyBody, Relation, RelationBody,
+    Snapshot, Subject,
 };
+use crate::zone::leave_play_cleanup_intents;
 
 /// Generic set-aside place label (Bonded / scenario piles — **not** unique overflow).
 pub const PLACE_SET_ASIDE: &str = "set_aside";
@@ -401,6 +406,180 @@ pub fn blocks_unique_enter_play(
     }
     let title = card_title(snap, defs, entering_card_id);
     unique_copy_in_play(snap, defs, blanks, &title, Some(entering_card_id)).is_some()
+}
+
+/// Player-side card for Unique conflict (Asset/Event/Skill; not encounter-owned).
+pub fn is_unique_player_side(card: &Card) -> bool {
+    matches!(
+        card.card_type,
+        CardType::Asset | CardType::Event | CardType::Skill
+    ) && !matches!(card.owner_id.as_str(), "encounter" | "scenario")
+}
+
+/// Encounter-side card for Unique displace (Enemy/Treachery/Location, or
+/// scenario-owned story Asset/Event/Skill).
+pub fn is_unique_encounter_side(card: &Card) -> bool {
+    match card.card_type {
+        CardType::Enemy | CardType::Treachery | CardType::Location => true,
+        CardType::Asset | CardType::Event | CardType::Skill => {
+            matches!(card.owner_id.as_str(), "encounter" | "scenario")
+        }
+        _ => false,
+    }
+}
+
+fn card_region_id<'a>(snap: &'a Snapshot, card_id: &str) -> Option<&'a str> {
+    for (rid, region) in &snap.data.board.regions {
+        if region.card_ids.iter().any(|id| id == card_id) {
+            return Some(rid.as_str());
+        }
+    }
+    None
+}
+
+/// In-play unique **player** copy with the same title (for encounter displace).
+pub fn unique_player_copy_in_play(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    title: &str,
+    except_card_id: Option<&str>,
+) -> Option<String> {
+    if title.is_empty() {
+        return None;
+    }
+    let mut ids: Vec<String> = snap.data.board.cards.keys().cloned().collect();
+    ids.sort();
+    for id in ids {
+        if except_card_id == Some(id.as_str()) {
+            continue;
+        }
+        let Some(card) = snap.data.board.cards.get(&id) else {
+            continue;
+        };
+        if !is_unique_player_side(card) {
+            continue;
+        }
+        let Some(place) = card_region_place(snap, &id) else {
+            continue;
+        };
+        if !place_counts_in_play(place) {
+            continue;
+        }
+        if !has_effective_keyword(&snap.data, defs, blanks, &id, "unique") {
+            continue;
+        }
+        if card_title(snap, defs, &id) == title {
+            return Some(id);
+        }
+    }
+    None
+}
+
+/// Owner's player discard region (place=`discard`) — not limbo, not unique overflow.
+pub fn player_discard_region_id(snap: &Snapshot, card: &Card) -> Option<String> {
+    if !card.owner_id.is_empty() {
+        if let Some(r) = snap.region_for_player_place(&card.owner_id, "discard") {
+            return Some(r.id.clone());
+        }
+    }
+    if !card.controller_id.is_empty() {
+        if let Some(id) = snap.region_id_for_place(&card.controller_id, "discard") {
+            return Some(id.clone());
+        }
+    }
+    snap.data
+        .board
+        .regions
+        .values()
+        .find(|r| {
+            r.place == "discard"
+                && ((!card.owner_id.is_empty() && r.host_player_id == card.owner_id)
+                    || (!card.controller_id.is_empty() && r.host_card_id == card.controller_id))
+        })
+        .map(|r| r.id.clone())
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UniqueDisplaceReport {
+    pub entered: bool,
+    /// Player unique discarded simultaneously (if any).
+    pub discarded_player_id: Option<String>,
+    pub discard_region: Option<String>,
+}
+
+/// Zone move into play with Unique encounter→player displace (Grimoire).
+///
+/// When `entering` is unique **encounter-side** and a unique **player-side** copy
+/// of the same title is in play: one Simultaneous commit =
+/// encounter enter ∥ player → **owner discard** (+ leave-play cleanup).
+/// Never limbo; never [`PLACE_UNIQUE_OVERFLOW`].
+///
+/// Unique displace is a rules path that may move a Permanent player unique off
+/// play (bypasses [`forbids_leave_play`] gate used by ordinary `zone_move`).
+pub fn enter_play_with_unique_displace(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    entering_card_id: &str,
+    from_region: &str,
+    to_region: &str,
+) -> Result<(Snapshot, UniqueDisplaceReport), RestrictionError> {
+    if !snap.data.board.cards.contains_key(entering_card_id) {
+        return Err(RestrictionError::MissingCard(entering_card_id.into()));
+    }
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(RestrictionError::MissingRegion(from_region.into()));
+    }
+    if snap.data.board.regions.get(to_region).is_none() {
+        return Err(RestrictionError::MissingRegion(to_region.into()));
+    }
+
+    let mut intents = vec![Intent::MoveCard {
+        card_id: entering_card_id.into(),
+        from_region: from_region.into(),
+        to_region: to_region.into(),
+    }];
+    let mut report = UniqueDisplaceReport {
+        entered: true,
+        ..UniqueDisplaceReport::default()
+    };
+
+    let entering = snap.data.board.cards.get(entering_card_id).unwrap().clone();
+    let can_displace = is_unique_encounter_side(&entering)
+        && has_effective_keyword(&snap.data, defs, blanks, entering_card_id, "unique");
+    if can_displace {
+        let title = card_title(&snap, defs, entering_card_id);
+        if let Some(player_id) =
+            unique_player_copy_in_play(&snap, defs, blanks, &title, Some(entering_card_id))
+        {
+            let player = snap
+                .data
+                .board
+                .cards
+                .get(&player_id)
+                .cloned()
+                .ok_or_else(|| RestrictionError::MissingCard(player_id.clone()))?;
+            let from_play = card_region_id(&snap, &player_id)
+                .ok_or_else(|| RestrictionError::MissingRegion(format!("region_of:{player_id}")))?
+                .to_string();
+            let discard = player_discard_region_id(&snap, &player).ok_or_else(|| {
+                RestrictionError::MissingRegion(format!("player_discard:{player_id}"))
+            })?;
+            intents.push(Intent::MoveCard {
+                card_id: player_id.clone(),
+                from_region: from_play,
+                to_region: discard.clone(),
+            });
+            let (cleanup, _) = leave_play_cleanup_intents(&snap, &player_id, Some(&discard));
+            intents.extend(cleanup);
+            report.discarded_player_id = Some(player_id);
+            report.discard_region = Some(discard);
+        }
+    }
+
+    let (next, _) = commit(snap, &intents).map_err(RestrictionError::Commit)?;
+    Ok((next, report))
 }
 
 /// Expand RESTRICTION keywords on enter-play / setup (not Peril — that is G2).
@@ -1144,5 +1323,194 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"obol2".into()));
+    }
+
+    fn naomi_displace_snap() -> (Snapshot, DefinitionTable) {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "naomi_p".into(),
+            Card {
+                id: "naomi_p".into(),
+                definition_id: "naomi_player".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "naomi_e".into(),
+            Card {
+                id: "naomi_e".into(),
+                definition_id: "naomi_enc".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["naomi_p".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "discard_P1".into(),
+            Region {
+                id: "discard_P1".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                card_ids: vec!["naomi_e".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "on1".into(),
+            Region {
+                id: "on1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "aside_overflow".into(),
+            Region {
+                id: "aside_overflow".into(),
+                place: PLACE_UNIQUE_OVERFLOW.into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "naomi_player",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "naomi_enc",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    #[test]
+    fn unique_encounter_displaces_player_to_discard_not_overflow() {
+        let (snap, defs) = naomi_displace_snap();
+        let (out, rep) =
+            enter_play_with_unique_displace(snap, &defs, None, "naomi_e", "limbo", "on1").unwrap();
+        assert!(rep.entered);
+        assert_eq!(rep.discarded_player_id.as_deref(), Some("naomi_p"));
+        assert_eq!(rep.discard_region.as_deref(), Some("discard_P1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_e".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("discard_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("aside_overflow")
+            .unwrap()
+            .card_ids
+            .is_empty());
+        assert!(!out
+            .data
+            .board
+            .regions
+            .values()
+            .any(|r| r.place == "limbo" && r.card_ids.contains(&"naomi_p".into())));
+    }
+
+    #[test]
+    fn unique_encounter_no_player_copy_just_enters() {
+        let (mut snap, defs) = naomi_displace_snap();
+        // Move player Naomi out of play first.
+        snap.data.board.regions.get_mut("play").unwrap().card_ids.clear();
+        snap.data
+            .board
+            .regions
+            .get_mut("discard_P1")
+            .unwrap()
+            .card_ids
+            .push("naomi_p".into());
+        let (out, rep) =
+            enter_play_with_unique_displace(snap, &defs, None, "naomi_e", "limbo", "on1").unwrap();
+        assert!(rep.entered);
+        assert!(rep.discarded_player_id.is_none());
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_e".into()));
     }
 }

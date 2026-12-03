@@ -278,13 +278,14 @@ pub fn spawn_from_encounter_draw(
         Trigger::new("seq.encounter.spawn"),
         RunOpts::default(),
         |snap, _rt| {
-            let (mut next, _) = commit(
+            // Unique encounter enter may Simultaneous-discard player unique (Grimoire).
+            let (mut next, _) = crate::restriction::enter_play_with_unique_displace(
                 snap.clone(),
-                &[Intent::MoveCard {
-                    card_id: cid.clone(),
-                    from_region: limbo.clone(),
-                    to_region: to_on2.clone(),
-                }],
+                defs,
+                blanks,
+                &cid,
+                &limbo,
+                &to_on2,
             )
             .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
 
@@ -1091,5 +1092,103 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E_hid".into()));
+    }
+
+    #[test]
+    fn unique_enemy_spawn_discards_player_unique_same_title() {
+        let mut snap = base_snap(&["E_naomi"]);
+        snap.data.board.cards.insert(
+            "naomi_p".into(),
+            Card {
+                id: "naomi_p".into(),
+                definition_id: "naomi_player".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "play_P1".into(),
+            Region {
+                id: "play_P1".into(),
+                place: "play_area".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["naomi_p".into()],
+                ..Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "discard_P1".into(),
+            Region {
+                id: "discard_P1".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
+        // Rename encounter def title match via PrintedProfile on both defs.
+        snap.data.board.cards.get_mut("E_naomi").unwrap().definition_id = "naomi_enc".into();
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "naomi_player",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "naomi_enc",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Naomi O'Bannion".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("discard_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("play_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"naomi_p".into()));
+        // Encounter enemy entered (threat or on).
+        let enc_in_play = out
+            .data
+            .board
+            .regions
+            .values()
+            .any(|r| matches!(r.place.as_str(), "threat_area" | "on") && r.card_ids.iter().any(|id| id == "E_naomi"));
+        assert!(enc_in_play);
     }
 }

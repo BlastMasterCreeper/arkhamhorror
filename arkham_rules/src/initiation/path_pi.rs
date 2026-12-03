@@ -145,6 +145,7 @@ mod tests {
             payer_player_id: "P1".into(),
             resource_copayers: Vec::new(),
             resource_contrib: None,
+            defs: crate::characteristic::DefinitionTable::default(),
         }
     }
 

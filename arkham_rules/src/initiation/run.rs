@@ -59,8 +59,15 @@ pub struct InitiationReport {
     pub resolve_created: bool,
 }
 
-/// Restriction stub: always allow (thin cut).
-pub fn restriction_allows_play(_snap: &Snapshot, _path: &InitiationPath) -> Result<(), ValidityError> {
+/// Restriction gates for PLAY_CARD Initiation (Unique in-play conflict, …).
+pub fn restriction_allows_play(
+    snap: &Snapshot,
+    path: &InitiationPath,
+    defs: &crate::characteristic::DefinitionTable,
+) -> Result<(), ValidityError> {
+    if crate::restriction::blocks_unique_enter_play(snap, defs, None, &path.subject_id) {
+        return Err(ValidityError::Restriction("unique_in_play".into()));
+    }
     Ok(())
 }
 
@@ -142,14 +149,14 @@ pub fn resolve_would_create(snap: &Snapshot, path: &InitiationPath, resolve: &Pl
     Ok(report.created)
 }
 
-/// Snapshot validity (read-only): restriction stub + FoldCost can_pay (via evaluate_path) + effect dry-run.
+/// Snapshot validity (read-only): Unique/restriction + FoldCost can_pay (via evaluate_path) + effect dry-run.
 pub fn check_initiation_validity(
     snap: &Snapshot,
     path: &InitiationPath,
     eval_ctx: &PathEvalContext,
     resolve: &PlayResolveSpec,
 ) -> Result<PathEvaluation, ValidityError> {
-    restriction_allows_play(snap, path)?;
+    restriction_allows_play(snap, path, &eval_ctx.defs)?;
     let eval = evaluate_path(&snap.data, path, eval_ctx).map_err(ValidityError::Path)?;
 
     if eval.play_action_cost > 0 {
@@ -271,6 +278,7 @@ mod tests {
             payer_player_id: "P1".into(),
             resource_copayers: Vec::new(),
             resource_contrib: None,
+            defs: crate::characteristic::DefinitionTable::default(),
         }
     }
 
@@ -351,6 +359,51 @@ mod tests {
             },
         );
         snap
+    }
+
+    #[test]
+    fn validity_rejects_unique_already_in_play() {
+        use crate::characteristic::PrintedProfile;
+        use std::collections::BTreeSet;
+
+        let mut snap = base_snap(CardType::Asset, 5, 3);
+        // Put a unique copy already in play with same title.
+        snap.data.board.cards.insert(
+            "card_in_play".into(),
+            Card {
+                id: "card_in_play".into(),
+                definition_id: "01000".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_P1")
+            .unwrap()
+            .card_ids
+            .push("card_in_play".into());
+        let mut ctx = eval_ctx(0);
+        ctx.defs.insert(
+            "01000",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let path = default_play_path("card1", false);
+        let err = check_initiation_validity(&snap, &path, &ctx, &resolve_spec(CardType::Asset))
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            ValidityError::Restriction(msg) if msg == "unique_in_play"
+        ));
     }
 
     #[test]

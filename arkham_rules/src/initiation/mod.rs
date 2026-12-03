@@ -191,6 +191,8 @@ pub struct PathEvalContext {
     pub resource_copayers: Vec<String>,
     /// PI materialization `(player_id, amount)`; `None` → greedy default (primary first).
     pub resource_contrib: Option<Vec<(String, i32)>>,
+    /// Printed profiles for Unique (etc.) PLAY_CARD gates.
+    pub defs: crate::characteristic::DefinitionTable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -542,6 +544,7 @@ mod tests {
             payer_player_id: "P1".into(),
             resource_copayers: Vec::new(),
             resource_contrib: None,
+            defs: crate::characteristic::DefinitionTable::default(),
         }
     }
 
