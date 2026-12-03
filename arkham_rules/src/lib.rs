@@ -15,6 +15,7 @@ pub mod chaos;
 pub mod cost;
 pub mod damage;
 pub mod draw;
+pub mod eliminate;
 pub mod encounter;
 pub mod evade;
 pub mod location;
@@ -81,6 +82,9 @@ pub use prey::{
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
     empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
+};
+pub use eliminate::{
+    eliminate, eliminate_body, EliminateError, EliminateReport, EliminateSpec,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
