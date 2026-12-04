@@ -1,8 +1,8 @@
-//! Framework step bodies (Grimoire I–IV shells → real side effects).
+//! Framework step bodies (Setup + Grimoire I–IV shells → real side effects).
 //!
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
-//! (or [`advance_resolving`]) to run Mythos 1.2–1.4, Investigation 2.2 refill,
-//! Enemy 3.3, Upkeep 4.3–4.5.
+//! (or [`advance_resolving`]) to run Setup 03 (Lead), Mythos 1.2–1.4,
+//! Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
 //!
 //! Mythos 1.3: plain doom ≥ printed threshold (skipped if agenda has Objective)
 //! → clear all doom → nest shared [`crate::act_agenda::advance`].
@@ -28,6 +28,7 @@ use crate::encounter::{
     draw_encounter, EncounterCardFlags, EncounterDrawReport, EncounterDrawSpec, EncounterError,
 };
 use crate::intent::{commit, Intent};
+use crate::lead::{setup_choose_lead_random, LeadError, LeadReport};
 use crate::mount::MountTable;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
@@ -107,6 +108,8 @@ pub struct StepCtx {
     pub enemy_damage: std::collections::BTreeMap<String, i32>,
     /// Mythos 1.4 encounter deck bindings (empty regions → 1.4 no-op / error).
     pub encounter: EncounterStepPlaces,
+    /// SETUP_03 Lead random seed (thin; no PI ask this wave).
+    pub lead_seed: u64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -129,6 +132,8 @@ pub struct StepBodyReport {
     pub turn_started: Option<String>,
     /// Investigation 2.2.2: (investigator, forfeited actions).
     pub actions_forfeited: Option<(String, i32)>,
+    /// SETUP_03: Lead assignment report.
+    pub lead: Option<LeadReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,6 +148,7 @@ pub enum StepBodyError {
     Attack(AttackError),
     Encounter(EncounterError),
     ActAgenda(ActAgendaError),
+    Lead(LeadError),
 }
 
 impl From<FrameworkError> for StepBodyError {
@@ -552,22 +558,34 @@ pub fn resolve_current_step(
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<StepBodyReport, StepBodyError> {
-    let roster: Vec<String> = ctx
-        .investigators
-        .iter()
-        .map(|i| i.investigator_id.clone())
-        .collect();
-    // Player order starts at Lead (Grimoire); empty Lead → roster as given.
-    let order = crate::lead::player_order_from_lead(snap, &roster, true);
-    sync_player_order(snap, &order);
-
     let step = FwStep::parse(&cursor(snap).step)
         .ok_or_else(|| FrameworkError::UnknownStep(cursor(snap).step.clone()))?;
+
+    // Round bodies: player order from Lead. Setup 03 writes Lead itself — do not
+    // wipe cursor order with an empty StepCtx roster beforehand.
+    let order = if step.is_setup() {
+        snap.run.framework.player_order.clone()
+    } else {
+        let roster: Vec<String> = ctx
+            .investigators
+            .iter()
+            .map(|i| i.investigator_id.clone())
+            .collect();
+        let order = crate::lead::player_order_from_lead(snap, &roster, true);
+        sync_player_order(snap, &order);
+        order
+    };
+
     let mut report = StepBodyReport {
         step: step.as_str().into(),
         ..StepBodyReport::default()
     };
     match step {
+        FwStep::Setup03ChooseLeadInvestigator => {
+            report.lead = Some(
+                setup_choose_lead_random(snap, ctx.lead_seed).map_err(StepBodyError::Lead)?,
+            );
+        }
         FwStep::Mythos12PlaceDoom => {
             report.doom_placed = place_mythos_doom(snap, rt, &ctx.agenda_tokens_region)?;
         }
@@ -624,25 +642,29 @@ pub fn resolve_current_step(
 /// Close window (if any), advance cursor, then resolve the entered step body.
 ///
 /// Syncs player order from `ctx` before advancing so Investigation 2.1 seeding
-/// sees the round order. Action phase must use confirm / auto-detect instead.
+/// sees the round order (skipped while still in Setup). Action phase must use
+/// confirm / auto-detect instead.
 pub fn advance_resolving(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<(FwStep, StepBodyReport), StepBodyError> {
-    let roster: Vec<String> = ctx
-        .investigators
-        .iter()
-        .map(|i| i.investigator_id.clone())
-        .collect();
-    let order = crate::lead::player_order_from_lead(snap, &roster, true);
-    sync_player_order(snap, &order);
-    // If still on 2.1 with empty remaining but order now known, seed before leave.
-    if FwStep::parse(&cursor(snap).step) == Some(FwStep::Inv21PhaseBegins)
-        && cursor(snap).investigators_remaining.is_empty()
-        && !order.is_empty()
-    {
-        snap.run.framework.investigators_remaining = order;
+    let cur = FwStep::parse(&cursor(snap).step);
+    if !cur.map(|s| s.is_setup()).unwrap_or(false) {
+        let roster: Vec<String> = ctx
+            .investigators
+            .iter()
+            .map(|i| i.investigator_id.clone())
+            .collect();
+        let order = crate::lead::player_order_from_lead(snap, &roster, true);
+        sync_player_order(snap, &order);
+        // If still on 2.1 with empty remaining but order now known, seed before leave.
+        if cur == Some(FwStep::Inv21PhaseBegins)
+            && cursor(snap).investigators_remaining.is_empty()
+            && !order.is_empty()
+        {
+            snap.run.framework.investigators_remaining = order;
+        }
     }
     if cursor(snap).waiting_player_window {
         super::close_player_window(snap);

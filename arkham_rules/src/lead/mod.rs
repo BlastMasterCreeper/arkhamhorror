@@ -4,13 +4,16 @@
 //! This wave: **random** among non-eliminated seats (setup + post-eliminate
 //! reselect). Full PI / SETUP_CHOICE catalog deferred.
 //!
+//! Setup framework drives step 3 via [`crate::framework::resolve_current_step`]
+//! → [`setup_choose_lead_random`] (`SETUP_03_CHOOSE_LEAD_INVESTIGATOR`).
+//!
 //! Player-order queries rotate from Lead (Grimoire "in player order").
 
 use crate::choice::{pick_one, AutoChoiceMode};
 use crate::scenario::remaining_investigators;
 use crate::world::Snapshot;
 
-/// Named setup step id (design/00) — thin marker; no full setup driver yet.
+/// Named setup step id (design/00) — framework cursor / resolve hook.
 pub const SETUP_CHOOSE_LEAD_STEP: &str = "SETUP_03_CHOOSE_LEAD_INVESTIGATOR";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
