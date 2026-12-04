@@ -97,8 +97,8 @@
 | id | 名称 | 候选 | 确认条件 | 默认 | 写入 | 竖切锚（功能备注） | 状态 |
 |---|---|---|---|---|---|---|---|
 | `optional_effect` | 是否结算「可以」 | 发动 / 跳过 | 选一端 | 薄=随机；否则常=跳过 | 是否解释子树 | May / Optional | ⏳ |
-| `use_ability` | 是否发动能力 | 发动 / 不用 | 选一端 | 薄=随机；否则常=不用（窗超时） | Initiation / 响应池放行 | [reaction] / 窗 | ⏳ |
-| `confirm_step` | 确认继续 / 关窗 | 继续 / Pass | 选一端 | 薄=随机；否则超时关窗 | 关 PlayerWindow | 调查阶段窗 | ⏳ |
+| `use_ability` | 是否发动能力 | 发动 / 不用 | 选一端 | 薄=随机；否则常=不用（窗超时） | Initiation / 响应池·发起池放行 | [reaction] ResponseWindow #165；PlayerWindow InitiationPool nest #AHLP-76 | 核✅ 窗⏳ |
+| `confirm_step` | 确认继续 / 关窗 | 继续 / Pass | 选一端 | 薄=随机；否则超时关窗 | 关 PlayerWindow | 调查阶段窗；FP `drive_player_window` 空池关窗 #AHLP-76 | 核✅ 窗⏳ |
 
 ### 6. 分摊 Assign
 
@@ -119,7 +119,7 @@
 | 数值·金额 | — | `pay_x` |
 | 路径·分支·标签 | `path_choice` ✅ | `choose_branch` · `choose_trauma` · `chaos_resolve` · `setup_choice` · `campaign_decision` |
 | 排序（选下一项优先） | — | `order_*` ×4（非一次排全序） |
-| 是否发动·二元 | — | `optional_effect` · `use_ability` · `confirm_step` |
+| 是否发动·二元 | `use_ability` · `confirm_step` 核✅ 窗⏳ | `optional_effect` |
 | 分摊 Assign | `pay_contrib` 核✅ | `amount_assign` |
 
 ---
@@ -133,3 +133,4 @@
 - 2026-12-03：纠正——**勿按功能场景硬分桶**；改按**选择对象**重排；功能锚仅作竖切备注。
 - 2026-12-03：钉——`order_*` = 从剩余候选选 1 个优先结算（再重复或默认），**不是**一次排全序；命名备注 pick-next。
 - 2026-12-03：薄默认——非数值无 UI → `AutoChoiceMode.RANDOM`；数值/`amount_assign`/`pay_contrib` 本波仍既有默认。
+- 2026-12-04：`use_ability` / `confirm_step` → 核✅ 窗⏳（PlayerWindow InitiationPool nest 开火 #AHLP-76）。

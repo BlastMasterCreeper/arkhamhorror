@@ -4,11 +4,13 @@
 //! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
 //! rules-builtin + keyword path). Timing-window COLLECT → ResponsePool → nest:
 //! [`crate::response`] (Forced auto + optional pick; no UI countdown).
+//! PlayerWindow COLLECT → InitiationPool → nest: [`crate::initiation_pool`].
 
 use std::collections::BTreeMap;
 
 use crate::catalog::{Catalog, Flow};
 use crate::eff::{self, Eff, StepResult};
+use crate::initiation_pool::{InitiationRegistry, PlayerWindowOpts, PlayerWindowReport};
 use crate::response::{self, ResponseRegistry, ResponseWindowOpts, WindowReport};
 use crate::world::{Frame, Snapshot};
 
@@ -129,12 +131,18 @@ pub struct SeqRuntime {
     pub response_registry: ResponseRegistry,
     /// Headless join / Lead pick prefs (interaction layer).
     pub response_window_opts: ResponseWindowOpts,
+    /// PlayerWindow initiation offers (Mount-like; ≠ ResponseRegistry).
+    pub initiation_registry: InitiationRegistry,
+    /// Headless PW join / Lead pick prefs (interaction layer).
+    pub player_window_opts: PlayerWindowOpts,
     /// Sources currently resolving — L2 self-response block.
     causation_stack: Vec<String>,
-    /// Ability ids nested via ResponseWindow this runtime (tests / host).
+    /// Ability / initiation ids nested via ResponseWindow / PlayerWindow (tests / host).
     pub fire_log: Vec<String>,
     /// Last timing-window report (cleared only by overwrite).
     pub last_window: Option<WindowReport>,
+    /// Last PlayerWindow drive report.
+    pub last_player_window: Option<PlayerWindowReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
