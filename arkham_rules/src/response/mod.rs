@@ -7,7 +7,8 @@
 //! belongs to the responder.
 //!
 //! SeqRuntime WHEN/WOULD/AFTER → COLLECT → Forced auto nest → optional pool
-//! pick → nest `seq.ability.resolve`. No UI countdown / InitiationPool.
+//! pick → nest `seq.ability.resolve`. No UI countdown.
+//! PlayerWindow active pool → [`crate::initiation_pool`] (≠ this module).
 
 use std::collections::{BTreeMap, BTreeSet};
 

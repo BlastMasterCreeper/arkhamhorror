@@ -35,6 +35,7 @@ pub mod prey;
 pub mod priority;
 pub mod query;
 pub mod response;
+pub mod initiation_pool;
 pub mod restriction;
 pub mod scenario;
 pub mod seq;
@@ -97,6 +98,16 @@ pub use response::{
     AbilityResponseMode, CollectCtx, CollectReport, GateFail, ResponseAbilityKind, ResponseEntry,
     ResponseFireBody, ResponsePool, ResponseRegistry, ResponseSpec, ResponseWindowOpts,
     WindowReport, ABILITY_RESOLVE_FLOW,
+};
+pub use initiation_pool::{
+    candidates_from_paths, collect_eligible as collect_initiation_eligible,
+    decide_join as decide_initiation_join, first_fail_collect as first_fail_initiation_collect,
+    lead_decider_id as initiation_lead_decider_id, load_pool_from_focus as load_initiation_pool_from_focus,
+    offer_joins as offer_initiation_joins, passes_collect as passes_initiation_collect, pulse,
+    prune_pool as prune_initiation_pool, sync_pool_to_focus as sync_initiation_pool_to_focus,
+    CollectReport as InitiationCollectReport, GateFail as InitiationGateFail, InitiationCandidate,
+    InitiationOfferKind, InitiationPool, InitiationPoolEntry, JoinError, PlayerWindowCtx,
+    PulseOutcome,
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
