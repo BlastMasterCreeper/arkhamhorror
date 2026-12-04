@@ -2,13 +2,14 @@
 //!
 //! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
 //! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
-//! rules-builtin + keyword path). Timing-window COLLECT / sticky ResponsePool:
-//! [`crate::response`] (L1–L5 + pool API; full Gate countdown deferred).
+//! rules-builtin + keyword path). Timing-window COLLECT → ResponsePool → nest:
+//! [`crate::response`] (Forced auto + optional pick; no UI countdown).
 
 use std::collections::BTreeMap;
 
 use crate::catalog::{Catalog, Flow};
 use crate::eff::{self, Eff, StepResult};
+use crate::response::{self, ResponseRegistry, ResponseWindowOpts, WindowReport};
 use crate::world::{Frame, Snapshot};
 
 /// Sequence phase (17 · AhcEnums.SequencePhase).
@@ -124,6 +125,16 @@ impl SeqStack {
 pub struct SeqRuntime {
     pub stack: SeqStack,
     pub bus: TimingBus,
+    /// Timing-window responder subscriptions (Mount-like table; not Data).
+    pub response_registry: ResponseRegistry,
+    /// Headless join / Lead pick prefs (interaction layer).
+    pub response_window_opts: ResponseWindowOpts,
+    /// Sources currently resolving — L2 self-response block.
+    causation_stack: Vec<String>,
+    /// Ability ids nested via ResponseWindow this runtime (tests / host).
+    pub fire_log: Vec<String>,
+    /// Last timing-window report (cleared only by overwrite).
+    pub last_window: Option<WindowReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,6 +158,20 @@ pub struct RunOpts {
 impl SeqRuntime {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn causation_stack(&self) -> &[String] {
+        &self.causation_stack
+    }
+
+    pub fn push_causation(&mut self, source_id: &str) {
+        if !source_id.is_empty() {
+            self.causation_stack.push(source_id.into());
+        }
+    }
+
+    pub fn pop_causation(&mut self) {
+        self.causation_stack.pop();
     }
 
     fn push_frame(&mut self, snap: &mut Snapshot, trigger: Trigger, opts: RunOpts) {
@@ -183,13 +208,22 @@ impl SeqRuntime {
         }
     }
 
-    /// Response-window stand-in: record emission; cancel aborts later phases.
-    fn run_slot(&mut self, slot: TimingSlot) {
+    /// Emit slot, then open ResponseWindow (COLLECT → pool → nest) for WOULD/WHEN/AFTER.
+    fn run_slot(&mut self, snap: &mut Snapshot, slot: TimingSlot) -> Result<(), SeqError> {
         self.emit_current(slot);
+        if slot == TimingSlot::Resolve {
+            return Ok(());
+        }
+        response::run_response_window(snap, self, slot)?;
+        Ok(())
     }
 
     /// RESOLVE brick boundary: open WOULD or WHEN on the **current** frame.
-    pub fn offer_slot(&mut self, slot: TimingSlot) -> Result<(), SeqError> {
+    pub fn offer_slot(
+        &mut self,
+        snap: &mut Snapshot,
+        slot: TimingSlot,
+    ) -> Result<(), SeqError> {
         if self.stack.is_empty() {
             return Err(SeqError::EmptyStack);
         }
@@ -199,8 +233,7 @@ impl SeqRuntime {
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             return Err(SeqError::Cancelled);
         }
-        self.run_slot(slot);
-        Ok(())
+        self.run_slot(snap, slot)
     }
 
     /// Mark current frame cancelled (WOULD/WHEN interrupt). AFTER still skipped.
@@ -228,9 +261,9 @@ impl SeqRuntime {
         self.push_frame(snap, trigger, opts);
         if !opts.no_envelope_slot {
             if opts.split_timing {
-                self.run_slot(TimingSlot::Would);
+                self.run_slot(snap, TimingSlot::Would)?;
             } else {
-                self.run_slot(TimingSlot::When);
+                self.run_slot(snap, TimingSlot::When)?;
             }
         }
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
@@ -241,7 +274,7 @@ impl SeqRuntime {
         let result = resolve(snap, self);
         let cancelled = self.stack.current().map(|f| f.cancelled).unwrap_or(false);
         if !cancelled {
-            self.run_slot(TimingSlot::After);
+            self.run_slot(snap, TimingSlot::After)?;
         }
         // Mirror cancel onto Run frame before pop.
         if let Some(rf) = snap.run.stack.last_mut() {
@@ -410,9 +443,9 @@ mod tests {
                 no_envelope_slot: true,
                 ..RunOpts::default()
             },
-            |_s, rt| {
-                rt.offer_slot(TimingSlot::Would)?;
-                rt.offer_slot(TimingSlot::When)?;
+            |s, rt| {
+                rt.offer_slot(s, TimingSlot::Would)?;
+                rt.offer_slot(s, TimingSlot::When)?;
                 Ok(())
             },
         )
