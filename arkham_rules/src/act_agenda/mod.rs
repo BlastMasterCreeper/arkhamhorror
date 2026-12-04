@@ -1,4 +1,4 @@
-//! Shared Act/Agenda advance core (design/02 §7 · 10 §3–5 · Grimoire Objective).
+//! Shared Act/Agenda advance + flip-face settle (design/02 §7 · 10 §3–5).
 //!
 //! Flip / b-side settle / RFG / promote = **one** named flow:
 //! [`ADVANCE_FLOW`] = `seq.act_agenda.advance` → nest [`RESOLVE_BACK_FLOW`].
@@ -10,7 +10,9 @@
 //!   then nest this same core (Grimoire: Objective overrides *when/how*, as
 //!   ability text — not FoldStat/Guard over a universal predicate)
 //!
-//! This module is the flip body only. Callers choose the entry.
+//! **Flip-face settle** ([`RESOLVE_BACK_FLOW`]) is shared with story cards that
+//! settle an effect body on flip ([`flip_and_settle`]) — same body runner, no
+//! separate story mechanism. PI/Gate UI deferred; silent defaults only.
 
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
@@ -18,8 +20,11 @@ use crate::world::{Face, Snapshot, TOKEN_SUPPLY};
 
 /// Shared flip + promote named flow (Act and Agenda).
 pub const ADVANCE_FLOW: &str = "seq.act_agenda.advance";
-/// B-side settle nested from advance (instruction / encounter-back later).
+/// Flip-face settle nested from advance (and story flip). Instruction / nest /
+/// `(→R#)` / encounter-type reverse.
 pub const RESOLVE_BACK_FLOW: &str = "seq.act_agenda.resolve_back";
+/// Thin encounter-type reverse nested from flip settle (`as_drawn=false`).
+pub const ENCOUNTER_BACK_FLOW: &str = "seq.encounter.resolve_card";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActAgendaKind {
@@ -36,8 +41,54 @@ impl ActAgendaKind {
     }
 }
 
-/// Caller-owned regions for the shared flip core.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// Thin Composition / named-flow stand-in for flip-face effect bodies.
+///
+/// Act/Agenda instruction backs and story-card flip text share this enum.
+/// Full Composition interpreter / catalog compile remain later; leaves here
+/// are Intents, nest of existing `seq.*`, or `(→R#)`.
+#[derive(Clone, Debug, Default)]
+pub enum FlipBody {
+    /// Empty settle (framework-complete; no world write).
+    #[default]
+    Empty,
+    /// Physical / information leaf intents (instruction-face atom).
+    Intents(Vec<Intent>),
+    /// `(→R#)` → nest [`crate::scenario::ENTER_RESOLUTION_FLOW`].
+    Resolution(i32),
+    /// Encounter-type reverse: nest [`ENCOUNTER_BACK_FLOW`] (`as_drawn=false`).
+    /// Advance must **not** RFG the card (spawn/discard/location place owns it).
+    EncounterBack {
+        /// Silent default drawer ("you") — usually lead.
+        drawer_id: String,
+    },
+    /// Nest an existing named flow (timing anchor); empty RESOLVE body.
+    NestFlow {
+        flow_id: String,
+    },
+    /// Then / Seq of flip-face steps.
+    Then(Vec<FlipBody>),
+}
+
+impl FlipBody {
+    pub fn resolution(n: i32) -> Self {
+        Self::Resolution(n)
+    }
+
+    pub fn intents(intents: Vec<Intent>) -> Self {
+        Self::Intents(intents)
+    }
+
+    pub fn is_encounter_back(&self) -> bool {
+        match self {
+            Self::EncounterBack { .. } => true,
+            Self::Then(steps) => steps.iter().any(|s| s.is_encounter_back()),
+            _ => false,
+        }
+    }
+}
+
+/// Caller-owned regions + b-side body for the shared flip core.
+#[derive(Clone, Debug, Default)]
 pub struct ActAgendaPlaces {
     /// Region holding the current act/agenda card (`place` = `current_act` / `current_agenda`).
     pub current_region: String,
@@ -45,8 +96,11 @@ pub struct ActAgendaPlaces {
     pub deck_region: String,
     /// Removed-from-game region for the advancing card (instruction backs).
     pub removed_region: String,
-    /// Thin `(→R#)` when the b-side is known at the call site (catalog later).
+    /// Convenience `(→R#)` when body is otherwise empty (catalog / call-site).
     pub back_resolution: Option<i32>,
+    /// Full flip-face body (Composition stand-in). Wins over [`Self::back_resolution`]
+    /// unless [`FlipBody::Empty`].
+    pub back_body: FlipBody,
 }
 
 impl ActAgendaPlaces {
@@ -54,6 +108,17 @@ impl ActAgendaPlaces {
         !self.current_region.is_empty()
             && !self.deck_region.is_empty()
             && !self.removed_region.is_empty()
+    }
+
+    /// Effective b-side body: non-empty [`Self::back_body`], else `back_resolution`.
+    pub fn effective_back_body(&self) -> FlipBody {
+        match &self.back_body {
+            FlipBody::Empty => match self.back_resolution {
+                Some(n) if n >= 1 => FlipBody::Resolution(n),
+                _ => FlipBody::Empty,
+            },
+            other => other.clone(),
+        }
     }
 }
 
@@ -66,6 +131,19 @@ pub struct AdvanceReport {
     pub promoted_card_id: String,
     pub back_settled: bool,
     pub resolution: Option<i32>,
+    /// Encounter-type reverse: card not moved to removed.
+    pub encounter_back: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FlipSettleReport {
+    pub settled: bool,
+    pub resolution: Option<i32>,
+    pub encounter_back: bool,
+    pub flipped_card_id: String,
+    pub definition_id: String,
+    pub source: String,
+    pub steps: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,72 +259,239 @@ pub fn clear_all_doom(snap: Snapshot) -> Result<(Snapshot, i32), crate::intent::
     Ok((next, cleared))
 }
 
+fn write_flip_memory(
+    snap: &mut Snapshot,
+    source: &str,
+    card_id: &str,
+    definition_id: &str,
+    kind: &str,
+) {
+    let slot = snap.run.memory.entry("act_agenda".into()).or_default();
+    slot.insert("back_settled".into(), "1".into());
+    slot.insert("back_card".into(), card_id.into());
+    slot.insert("back_definition".into(), definition_id.into());
+    slot.insert("kind".into(), kind.into());
+    slot.insert("source".into(), source.into());
+}
+
+fn apply_flip_body_inner(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    body: &FlipBody,
+    card_id: &str,
+    definition_id: &str,
+    source: &str,
+    report: &mut FlipSettleReport,
+) -> Result<(), ActAgendaError> {
+    match body {
+        FlipBody::Empty => {
+            report.steps.push("empty".into());
+            Ok(())
+        }
+        FlipBody::Intents(intents) => {
+            if !intents.is_empty() {
+                let (next, _) =
+                    commit(snap.clone(), intents).map_err(ActAgendaError::Commit)?;
+                *snap = next;
+            }
+            report.steps.push("intents".into());
+            Ok(())
+        }
+        FlipBody::Resolution(n) => {
+            match crate::scenario::enter_numbered_resolution(
+                snap,
+                rt,
+                *n,
+                &format!("{source}:{definition_id}"),
+            ) {
+                Ok(_) => {
+                    report.resolution = Some(*n);
+                    report.steps.push("resolution".into());
+                    Ok(())
+                }
+                Err(crate::scenario::ScenarioError::Seq(e)) => Err(ActAgendaError::Seq(e)),
+                Err(e) => Err(ActAgendaError::Seq(SeqError::Halt(format!(
+                    "resolve_back.resolution:{e:?}"
+                )))),
+            }
+        }
+        FlipBody::EncounterBack { drawer_id } => {
+            let drawer = drawer_id.clone();
+            let cid = card_id.to_string();
+            let def = definition_id.to_string();
+            let nested = rt.nest(
+                snap,
+                Trigger::new(ENCOUNTER_BACK_FLOW),
+                RunOpts::default(),
+                |snap, _rt| {
+                    let slot = snap.run.memory.entry("encounter_back".into()).or_default();
+                    slot.insert("card_id".into(), cid.clone());
+                    slot.insert("definition_id".into(), def.clone());
+                    slot.insert("drawer_id".into(), drawer.clone());
+                    slot.insert("as_drawn".into(), "0".into());
+                    Ok(())
+                },
+            );
+            match nested {
+                Ok(()) => {
+                    report.encounter_back = true;
+                    report.steps.push("encounter_back".into());
+                    Ok(())
+                }
+                Err(SeqError::Cancelled) => {
+                    report.encounter_back = true;
+                    report.steps.push("encounter_back_cancelled".into());
+                    Ok(())
+                }
+                Err(e) => Err(ActAgendaError::Seq(e)),
+            }
+        }
+        FlipBody::NestFlow { flow_id } => {
+            let fid = flow_id.clone();
+            let nested = rt.nest(
+                snap,
+                Trigger::new(&fid),
+                RunOpts::default(),
+                |snap, _rt| {
+                    snap.run
+                        .memory
+                        .entry("act_agenda".into())
+                        .or_default()
+                        .insert("nested_flow".into(), fid.clone());
+                    Ok(())
+                },
+            );
+            match nested {
+                Ok(()) => {
+                    report.steps.push(format!("nest:{flow_id}"));
+                    Ok(())
+                }
+                Err(SeqError::Cancelled) => {
+                    report.steps.push(format!("nest_cancelled:{flow_id}"));
+                    Ok(())
+                }
+                Err(e) => Err(ActAgendaError::Seq(e)),
+            }
+        }
+        FlipBody::Then(steps) => {
+            report.steps.push("then".into());
+            for step in steps {
+                apply_flip_body_inner(snap, rt, step, card_id, definition_id, source, report)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Shared flip-face settle under [`RESOLVE_BACK_FLOW`] (Act/Agenda b · story).
+///
+/// Does **not** SetFace — caller flips first (advance or [`flip_and_settle`]).
+pub fn settle_flip_body(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    card_id: &str,
+    definition_id: &str,
+    body: &FlipBody,
+    source: &str,
+) -> Result<FlipSettleReport, ActAgendaError> {
+    let mut report = FlipSettleReport {
+        flipped_card_id: card_id.into(),
+        definition_id: definition_id.into(),
+        source: source.into(),
+        ..FlipSettleReport::default()
+    };
+    let kind = source.to_string();
+    let cid = card_id.to_string();
+    let def = definition_id.to_string();
+    let body = body.clone();
+    let src = source.to_string();
+    let nested = rt.nest(
+        snap,
+        Trigger::new(RESOLVE_BACK_FLOW),
+        RunOpts::default(),
+        |snap, rt| {
+            write_flip_memory(snap, &src, &cid, &def, &kind);
+            match apply_flip_body_inner(snap, rt, &body, &cid, &def, &src, &mut report) {
+                Ok(()) => {
+                    report.settled = true;
+                    Ok(report.clone())
+                }
+                Err(ActAgendaError::Seq(e)) => Err(e),
+                Err(e) => Err(SeqError::Halt(format!("resolve_back:{e:?}"))),
+            }
+        },
+    );
+    match nested {
+        Ok(rep) => Ok(rep),
+        Err(SeqError::Cancelled) => Ok(FlipSettleReport {
+            settled: false,
+            flipped_card_id: card_id.into(),
+            definition_id: definition_id.into(),
+            source: source.into(),
+            ..FlipSettleReport::default()
+        }),
+        Err(e) => Err(ActAgendaError::Seq(e)),
+    }
+}
+
+/// Story / non-advance flip: [`Intent::SetFace`] then nest the same settle as
+/// Act/Agenda b ([`settle_flip_body`] / [`RESOLVE_BACK_FLOW`]).
+///
+/// No RFG / promote — those stay on [`advance`] only.
+pub fn flip_and_settle(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    card_id: &str,
+    to_face: Face,
+    body: &FlipBody,
+    source: &str,
+) -> Result<FlipSettleReport, ActAgendaError> {
+    if !snap.data.board.cards.contains_key(card_id) {
+        return Err(ActAgendaError::MissingCard(card_id.into()));
+    }
+    let definition_id = snap
+        .data
+        .board
+        .cards
+        .get(card_id)
+        .map(|c| c.definition_id.clone())
+        .unwrap_or_default();
+    let (next, _) = commit(
+        snap.clone(),
+        &[Intent::SetFace {
+            card_id: card_id.into(),
+            face: to_face,
+        }],
+    )
+    .map_err(ActAgendaError::Commit)?;
+    *snap = next;
+    settle_flip_body(snap, rt, card_id, &definition_id, body, source)
+}
+
 fn settle_back(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     kind: ActAgendaKind,
     card_id: &str,
     definition_id: &str,
-    resolution: Option<i32>,
-) -> Result<(bool, Option<i32>), ActAgendaError> {
-    let kind_s = kind.as_str().to_string();
-    let cid = card_id.to_string();
-    let def = definition_id.to_string();
-    let nested = rt.nest(
+    body: &FlipBody,
+) -> Result<FlipSettleReport, ActAgendaError> {
+    settle_flip_body(
         snap,
-        Trigger::new(RESOLVE_BACK_FLOW),
-        RunOpts::default(),
-        |snap, rt| {
-            snap.run
-                .memory
-                .entry("act_agenda".into())
-                .or_default()
-                .insert("back_settled".into(), "1".into());
-            snap.run
-                .memory
-                .entry("act_agenda".into())
-                .or_default()
-                .insert("back_card".into(), cid.clone());
-            snap.run
-                .memory
-                .entry("act_agenda".into())
-                .or_default()
-                .insert("back_definition".into(), def.clone());
-            snap.run
-                .memory
-                .entry("act_agenda".into())
-                .or_default()
-                .insert("kind".into(), kind_s.clone());
-            // `(→R#)` → shared enter-resolution (not bare Chronicle).
-            if let Some(r) = resolution {
-                match crate::scenario::enter_numbered_resolution(
-                    snap,
-                    rt,
-                    r,
-                    &format!("act_agenda:{kind_s}:{def}"),
-                ) {
-                    Ok(_) => Ok((true, resolution)),
-                    Err(crate::scenario::ScenarioError::Seq(e)) => Err(e),
-                    Err(e) => Err(SeqError::Halt(format!("resolve_back.resolution:{e:?}"))),
-                }
-            } else {
-                Ok((true, resolution))
-            }
-        },
-    );
-    match nested {
-        Ok(v) => Ok(v),
-        Err(SeqError::Cancelled) => Ok((false, None)),
-        Err(e) => Err(ActAgendaError::Seq(e)),
-    }
+        rt,
+        card_id,
+        definition_id,
+        body,
+        kind.as_str(),
+    )
 }
 
 /// Shared Act/Agenda flip core — **no entry conditions**.
 ///
 /// 1. Clear tokens on the advancing card  
 /// 2. Flip a→b  
-/// 3. Nest [`RESOLVE_BACK_FLOW`]  
-/// 4. Move advancing card → removed  
+/// 3. Nest [`RESOLVE_BACK_FLOW`] (instruction / nest / `(→R#)` / encounter)  
+/// 4. Move advancing card → removed (**skip** on encounter-type reverse)  
 /// 5. Promote sequential next (if any)  
 ///
 /// Call after the entry trigger decided to advance (1.3 / Objective ability /
@@ -364,29 +609,27 @@ fn advance_body_inner(
     let (next, _) = commit(snap.clone(), &intents).map_err(ActAgendaError::Commit)?;
     *snap = next;
 
-    let (settled, resolution) = settle_back(
-        snap,
-        rt,
-        kind,
-        &card_id,
-        &definition_id,
-        places.back_resolution,
-    )?;
-    report.back_settled = settled;
-    report.resolution = resolution;
+    let body = places.effective_back_body();
+    let settle = settle_back(snap, rt, kind, &card_id, &definition_id, &body)?;
+    report.back_settled = settle.settled;
+    report.resolution = settle.resolution;
+    report.encounter_back = settle.encounter_back;
     report.flipped = true;
     report.flipped_card_id = card_id.clone();
 
-    let (next, _) = commit(
-        snap.clone(),
-        &[Intent::MoveCard {
-            card_id: card_id.clone(),
-            from_region: places.current_region.clone(),
-            to_region: places.removed_region.clone(),
-        }],
-    )
-    .map_err(ActAgendaError::Commit)?;
-    *snap = next;
+    // Instruction backs → RFG. Encounter-type reverse stays for spawn/discard/place.
+    if !settle.encounter_back {
+        let (next, _) = commit(
+            snap.clone(),
+            &[Intent::MoveCard {
+                card_id: card_id.clone(),
+                from_region: places.current_region.clone(),
+                to_region: places.removed_region.clone(),
+            }],
+        )
+        .map_err(ActAgendaError::Commit)?;
+        *snap = next;
+    }
     set_current_card_id(snap, kind, String::new());
 
     let next_id = snap
@@ -470,6 +713,7 @@ mod tests {
             },
         );
         regions.insert("rfg".into(), region("rfg", "removed", vec![]));
+        regions.insert("supply".into(), region("supply", "supply", vec![]));
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
         snap.data.framework.current_agenda_id = "ag1".into();
@@ -482,6 +726,7 @@ mod tests {
             deck_region: "deck".into(),
             removed_region: "rfg".into(),
             back_resolution: Some(2),
+            ..ActAgendaPlaces::default()
         }
     }
 
@@ -509,6 +754,7 @@ mod tests {
         assert_eq!(rep.promoted_card_id, "ag2");
         assert!(rep.back_settled);
         assert_eq!(rep.resolution, Some(2));
+        assert!(!rep.encounter_back);
         assert_eq!(snap.data.board.cards["ag1"].face, Face::B);
         assert!(snap.data.board.regions["rfg"]
             .card_ids
@@ -549,5 +795,183 @@ mod tests {
         assert!(rep.flipped);
         assert_eq!(rep.kind, "act");
         assert_eq!(snap.data.framework.current_act_id, "ag2");
+    }
+
+    #[test]
+    fn advance_runs_instruction_body_intents() {
+        let mut snap = base_snap();
+        // Put a marker token on supply → move to agenda tokens via body.
+        snap.data.board.regions.get_mut("supply").unwrap().token_stacks =
+            BTreeMap::from([("clue".into(), 3)]);
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: FlipBody::Then(vec![
+                FlipBody::Intents(vec![Intent::TransferToken {
+                    token_type: "clue".into(),
+                    amount: 2,
+                    from_region: "supply".into(),
+                    to_region: "ag1_tok".into(),
+                }]),
+                FlipBody::Resolution(1),
+            ]),
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = advance(&mut snap, &mut rt, ActAgendaKind::Agenda, &places).unwrap();
+        assert!(rep.back_settled);
+        assert_eq!(rep.resolution, Some(1));
+        // Tokens cleared from advancing card before settle; body wrote clues onto
+        // ag1_tok then card RFG'd — clue stack remains on the tokens region.
+        assert_eq!(
+            snap.data.board.regions["ag1_tok"]
+                .token_stacks
+                .get("clue")
+                .copied()
+                .unwrap_or(0),
+            2
+        );
+        assert_eq!(
+            snap.data
+                .facts
+                .chronicle
+                .remembered
+                .get("scenario_resolution"),
+            Some(&"1".into())
+        );
+    }
+
+    #[test]
+    fn encounter_back_skips_rfg_and_still_promotes() {
+        let mut snap = base_snap();
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: FlipBody::EncounterBack {
+                drawer_id: "lead".into(),
+            },
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = advance(&mut snap, &mut rt, ActAgendaKind::Agenda, &places).unwrap();
+        assert!(rep.encounter_back);
+        assert!(rep.back_settled);
+        assert!(rep.flipped);
+        // Not RFG'd — still in current until spawn/discard owns placement.
+        assert!(snap.data.board.regions["cur"]
+            .card_ids
+            .contains(&"ag1".to_string()));
+        assert!(!snap.data.board.regions["rfg"]
+            .card_ids
+            .contains(&"ag1".to_string()));
+        // Promoted next still enters current alongside (thin: both present).
+        assert!(snap.data.board.regions["cur"]
+            .card_ids
+            .contains(&"ag2".to_string()));
+        assert_eq!(snap.data.framework.current_agenda_id, "ag2");
+        assert_eq!(
+            snap.run.memory.get("encounter_back").and_then(|m| m.get("as_drawn")),
+            Some(&"0".into())
+        );
+    }
+
+    #[test]
+    fn story_flip_settles_same_resolve_back_flow() {
+        let mut snap = base_snap();
+        snap.data.board.cards.insert(
+            "story1".into(),
+            Card {
+                id: "story1".into(),
+                definition_id: "story_asset_1".into(),
+                card_type: CardType::Asset,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "play".into(),
+            region("play", "play_area", vec!["story1"]),
+        );
+        snap.data.board.regions.get_mut("supply").unwrap().token_stacks =
+            BTreeMap::from([("resource".into(), 1)]);
+        let body = FlipBody::Then(vec![
+            FlipBody::Intents(vec![Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: 1,
+                from_region: "supply".into(),
+                to_region: "ag1_tok".into(),
+            }]),
+            FlipBody::NestFlow {
+                flow_id: "seq.effect.story_flip_hook".into(),
+            },
+        ]);
+        let mut rt = SeqRuntime::new();
+        let rep = flip_and_settle(
+            &mut snap,
+            &mut rt,
+            "story1",
+            Face::B,
+            &body,
+            "story",
+        )
+        .unwrap();
+        assert!(rep.settled);
+        assert_eq!(snap.data.board.cards["story1"].face, Face::B);
+        assert_eq!(
+            snap.data.board.regions["ag1_tok"]
+                .token_stacks
+                .get("resource")
+                .copied()
+                .unwrap_or(0),
+            1
+        );
+        assert_eq!(
+            snap.run
+                .memory
+                .get("act_agenda")
+                .and_then(|m| m.get("nested_flow")),
+            Some(&"seq.effect.story_flip_hook".into())
+        );
+        assert_eq!(
+            snap.run
+                .memory
+                .get("act_agenda")
+                .and_then(|m| m.get("source")),
+            Some(&"story".into())
+        );
+        // Story flip does not RFG / promote agenda.
+        assert_eq!(snap.data.framework.current_agenda_id, "ag1");
+        assert!(snap.data.board.regions["play"]
+            .card_ids
+            .contains(&"story1".to_string()));
+    }
+
+    #[test]
+    fn nest_flow_body_inside_advance() {
+        let mut snap = base_snap();
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: FlipBody::NestFlow {
+                flow_id: "seq.effect.discard_all_enemies".into(),
+            },
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = advance(&mut snap, &mut rt, ActAgendaKind::Agenda, &places).unwrap();
+        assert!(rep.back_settled);
+        assert_eq!(
+            snap.run
+                .memory
+                .get("act_agenda")
+                .and_then(|m| m.get("nested_flow")),
+            Some(&"seq.effect.discard_all_enemies".into())
+        );
+        assert!(snap.data.board.regions["rfg"]
+            .card_ids
+            .contains(&"ag1".to_string()));
     }
 }
