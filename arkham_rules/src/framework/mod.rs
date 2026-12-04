@@ -922,7 +922,7 @@ mod step_body_tests {
             current_region: "agenda_cur".into(),
             deck_region: "agenda_deck".into(),
             removed_region: "agenda_rfg".into(),
-            back_resolution: None,
+            ..ActAgendaPlaces::default()
         }
     }
 
