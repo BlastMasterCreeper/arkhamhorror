@@ -13,17 +13,24 @@
 //! **Flip-face settle** ([`RESOLVE_BACK_FLOW`]) is shared with story cards that
 //! settle an effect body on flip ([`flip_and_settle`]) — same body runner, no
 //! separate story mechanism. PI/Gate UI deferred; silent defaults only.
+//!
+//! Encounter-type reverse nests existing [`ENCOUNTER_BACK_FLOW`] =
+//! `seq.encounter.resolve_card` (`as_drawn=false`) → same spawn/revelation kernel.
 
+use crate::characteristic::DefinitionTable;
+use crate::encounter::{
+    resolve_card, EncounterCardFlags, EncounterCardReport, EncounterError, ResolveCardSpec,
+};
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
-use crate::world::{Face, Snapshot, TOKEN_SUPPLY};
+use crate::world::{CardType, Face, Snapshot, TOKEN_SUPPLY};
 
 /// Shared flip + promote named flow (Act and Agenda).
 pub const ADVANCE_FLOW: &str = "seq.act_agenda.advance";
 /// Flip-face settle nested from advance (and story flip). Instruction / nest /
 /// `(→R#)` / encounter-type reverse.
 pub const RESOLVE_BACK_FLOW: &str = "seq.act_agenda.resolve_back";
-/// Thin encounter-type reverse nested from flip settle (`as_drawn=false`).
+/// Encounter-type reverse: nest `seq.encounter.resolve_card` (`as_drawn=false`).
 pub const ENCOUNTER_BACK_FLOW: &str = "seq.encounter.resolve_card";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,10 +63,19 @@ pub enum FlipBody {
     /// `(→R#)` → nest [`crate::scenario::ENTER_RESOLUTION_FLOW`].
     Resolution(i32),
     /// Encounter-type reverse: nest [`ENCOUNTER_BACK_FLOW`] (`as_drawn=false`).
-    /// Advance must **not** RFG the card (spawn/discard/location place owns it).
+    /// Runs full spawn/revelation via the shared encounter kernel — **not** a
+    /// parallel path. Advance must **not** RFG the card (spawn/discard/place owns it).
     EncounterBack {
         /// Silent default drawer ("you") — usually lead.
         drawer_id: String,
+        /// Limbo region for the shared resolve_card entry.
+        limbo_region: String,
+        /// Encounter discard (treachery G4 / spawn-failed cleanup).
+        discard_region: String,
+        /// Printed reverse cardtype (enemy / treachery / location) for G4 routing.
+        back_card_type: CardType,
+        /// Revelation / peril / spawn-instruction flags (no back_effects catalog).
+        flags: EncounterCardFlags,
     },
     /// Nest an existing named flow (timing anchor); empty RESOLVE body.
     NestFlow {
@@ -144,6 +160,8 @@ pub struct FlipSettleReport {
     pub definition_id: String,
     pub source: String,
     pub steps: Vec<String>,
+    /// Filled when [`FlipBody::EncounterBack`] ran the shared resolve_card kernel.
+    pub encounter_report: Option<EncounterCardReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -153,6 +171,7 @@ pub enum ActAgendaError {
     CardNotInCurrent(String),
     Commit(crate::intent::CommitError),
     Seq(SeqError),
+    Encounter(EncounterError),
 }
 
 fn current_card_id(snap: &Snapshot, kind: ActAgendaKind) -> String {
@@ -315,27 +334,71 @@ fn apply_flip_body_inner(
                 )))),
             }
         }
-        FlipBody::EncounterBack { drawer_id } => {
+        FlipBody::EncounterBack {
+            drawer_id,
+            limbo_region,
+            discard_region,
+            back_card_type,
+            flags,
+        } => {
+            // Route G4 by printed reverse cardtype (Face already B from caller).
+            if let Some(card) = snap.data.board.cards.get_mut(card_id) {
+                card.card_type = *back_card_type;
+            }
             let drawer = drawer_id.clone();
             let cid = card_id.to_string();
             let def = definition_id.to_string();
+            let limbo = limbo_region.clone();
+            let discard = discard_region.clone();
+            let flags = flags.clone();
             let nested = rt.nest(
                 snap,
                 Trigger::new(ENCOUNTER_BACK_FLOW),
                 RunOpts::default(),
-                |snap, _rt| {
+                |snap, rt| {
                     let slot = snap.run.memory.entry("encounter_back".into()).or_default();
                     slot.insert("card_id".into(), cid.clone());
                     slot.insert("definition_id".into(), def.clone());
                     slot.insert("drawer_id".into(), drawer.clone());
                     slot.insert("as_drawn".into(), "0".into());
-                    Ok(())
+                    let defs = DefinitionTable::default();
+                    let (next, card_rep) = resolve_card(
+                        snap.clone(),
+                        rt,
+                        &ResolveCardSpec {
+                            drawer_id: drawer.clone(),
+                            card_id: cid.clone(),
+                            limbo_region: limbo.clone(),
+                            discard_region: discard.clone(),
+                            as_drawn: false,
+                        },
+                        &flags,
+                        &defs,
+                        None,
+                        None,
+                    )
+                    .map_err(|e| SeqError::Halt(format!("encounter_back.resolve_card:{e:?}")))?;
+                    *snap = next;
+                    Ok(card_rep)
                 },
             );
             match nested {
-                Ok(()) => {
+                Ok(card_rep) => {
                     report.encounter_back = true;
                     report.steps.push("encounter_back".into());
+                    if card_rep.revelation_nested {
+                        report.steps.push("encounter_revelation".into());
+                    }
+                    if card_rep.spawned {
+                        report.steps.push("encounter_spawn".into());
+                    }
+                    if card_rep.discarded {
+                        report.steps.push("encounter_discard".into());
+                    }
+                    if !card_rep.when_draw_opened {
+                        report.steps.push("no_when_drawn".into());
+                    }
+                    report.encounter_report = Some(card_rep);
                     Ok(())
                 }
                 Err(SeqError::Cancelled) => {
@@ -691,6 +754,32 @@ mod tests {
         let mut cards = BTreeMap::new();
         cards.insert("ag1".into(), card("ag1", "agenda_1"));
         cards.insert("ag2".into(), card("ag2", "agenda_2"));
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "lead".into(),
+            Card {
+                id: "lead".into(),
+                definition_id: "lead".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "lead".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
         let mut regions = BTreeMap::new();
         regions.insert(
             "ag1_tok".into(),
@@ -714,10 +803,68 @@ mod tests {
         );
         regions.insert("rfg".into(), region("rfg", "removed", vec![]));
         regions.insert("supply".into(), region("supply", "supply", vec![]));
+        regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "enc_discard".into(),
+            Region {
+                id: "enc_discard".into(),
+                place: "encounter_discard".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "on1".into(),
+            Region {
+                id: "on1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["lead".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "threat".into(),
+            Region {
+                id: "threat".into(),
+                place: "threat_area".into(),
+                host_card_id: "lead".into(),
+                ..Region::default()
+            },
+        );
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
         snap.data.framework.current_agenda_id = "ag1".into();
         snap
+    }
+
+    fn encounter_back_enemy() -> FlipBody {
+        FlipBody::EncounterBack {
+            drawer_id: "lead".into(),
+            limbo_region: "limbo".into(),
+            discard_region: "enc_discard".into(),
+            back_card_type: CardType::Enemy,
+            flags: EncounterCardFlags::default(),
+        }
+    }
+
+    fn encounter_back_treachery(has_revelation: bool) -> FlipBody {
+        FlipBody::EncounterBack {
+            drawer_id: "lead".into(),
+            limbo_region: "limbo".into(),
+            discard_region: "enc_discard".into(),
+            back_card_type: CardType::Treachery,
+            flags: EncounterCardFlags {
+                has_revelation,
+                ..EncounterCardFlags::default()
+            },
+        }
     }
 
     fn places() -> ActAgendaPlaces {
@@ -843,15 +990,13 @@ mod tests {
     }
 
     #[test]
-    fn encounter_back_skips_rfg_and_still_promotes() {
+    fn encounter_back_enemy_spawns_skips_rfg_and_promotes() {
         let mut snap = base_snap();
         let places = ActAgendaPlaces {
             current_region: "cur".into(),
             deck_region: "deck".into(),
             removed_region: "rfg".into(),
-            back_body: FlipBody::EncounterBack {
-                drawer_id: "lead".into(),
-            },
+            back_body: encounter_back_enemy(),
             ..ActAgendaPlaces::default()
         };
         let mut rt = SeqRuntime::new();
@@ -859,14 +1004,22 @@ mod tests {
         assert!(rep.encounter_back);
         assert!(rep.back_settled);
         assert!(rep.flipped);
-        // Not RFG'd — still in current until spawn/discard owns placement.
-        assert!(snap.data.board.regions["cur"]
-            .card_ids
-            .contains(&"ag1".to_string()));
+        // Not RFG'd — spawn owns placement (threat of lead).
         assert!(!snap.data.board.regions["rfg"]
             .card_ids
             .contains(&"ag1".to_string()));
-        // Promoted next still enters current alongside (thin: both present).
+        assert!(snap.is_engaged_with("ag1", "lead"));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"ag1".into()));
+        assert_eq!(snap.data.board.cards["ag1"].card_type, CardType::Enemy);
+        assert_eq!(snap.data.board.cards["ag1"].face, Face::B);
+        // Promoted next still enters current.
         assert!(snap.data.board.regions["cur"]
             .card_ids
             .contains(&"ag2".to_string()));
@@ -875,6 +1028,116 @@ mod tests {
             snap.run.memory.get("encounter_back").and_then(|m| m.get("as_drawn")),
             Some(&"0".into())
         );
+    }
+
+    #[test]
+    fn encounter_back_treachery_revelation_discard_no_when_drawn() {
+        let mut snap = base_snap();
+        // Advance: promote + no RFG + discard via shared resolve_card.
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: encounter_back_treachery(true),
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let adv = advance(&mut snap, &mut rt, ActAgendaKind::Agenda, &places).unwrap();
+        assert!(adv.encounter_back);
+        assert!(adv.back_settled);
+        assert!(!snap.data.board.regions["rfg"]
+            .card_ids
+            .contains(&"ag1".to_string()));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("enc_discard")
+            .unwrap()
+            .card_ids
+            .contains(&"ag1".into()));
+        assert_eq!(snap.data.board.cards["ag1"].card_type, CardType::Treachery);
+        assert_eq!(snap.data.framework.current_agenda_id, "ag2");
+
+        // Fresh settle path asserts revelation nest + no when-drawn window.
+        let mut snap2 = base_snap();
+        let (next, _) = commit(
+            snap2.clone(),
+            &[Intent::SetFace {
+                card_id: "ag1".into(),
+                face: Face::B,
+            }],
+        )
+        .unwrap();
+        snap2 = next;
+        let mut rt2 = SeqRuntime::new();
+        let settle = settle_flip_body(
+            &mut snap2,
+            &mut rt2,
+            "ag1",
+            "agenda_1",
+            &encounter_back_treachery(true),
+            "agenda",
+        )
+        .unwrap();
+        assert!(settle.steps.contains(&"encounter_revelation".into()));
+        assert!(settle.steps.contains(&"encounter_discard".into()));
+        assert!(settle.steps.contains(&"no_when_drawn".into()));
+        let card_rep = settle.encounter_report.as_ref().unwrap();
+        assert!(card_rep.revelation_nested);
+        assert!(card_rep.discarded);
+        assert!(!card_rep.when_draw_opened);
+        assert!(!card_rep.steps.iter().any(|s| *s == "when_draw"));
+        assert_eq!(
+            snap2
+                .run
+                .memory
+                .get("encounter_back")
+                .and_then(|m| m.get("as_drawn")),
+            Some(&"0".into())
+        );
+    }
+
+    #[test]
+    fn story_flip_encounter_back_nests_same_resolve_card() {
+        let mut snap = base_snap();
+        snap.data.board.cards.insert(
+            "story1".into(),
+            Card {
+                id: "story1".into(),
+                definition_id: "story_enemy_back".into(),
+                card_type: CardType::Asset,
+                face: Face::A,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "play".into(),
+            region("play", "play_area", vec!["story1"]),
+        );
+        let body = FlipBody::EncounterBack {
+            drawer_id: "lead".into(),
+            limbo_region: "limbo".into(),
+            discard_region: "enc_discard".into(),
+            back_card_type: CardType::Enemy,
+            flags: EncounterCardFlags::default(),
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = flip_and_settle(&mut snap, &mut rt, "story1", Face::B, &body, "story")
+            .unwrap();
+        assert!(rep.encounter_back);
+        assert!(rep.steps.contains(&"encounter_spawn".into()));
+        assert!(rep.steps.contains(&"no_when_drawn".into()));
+        assert!(!rep.steps.contains(&"when_draw".into()));
+        let card_rep = rep.encounter_report.as_ref().unwrap();
+        assert!(card_rep.spawned);
+        assert!(!card_rep.when_draw_opened);
+        assert!(snap.is_engaged_with("story1", "lead"));
+        assert_eq!(snap.data.board.cards["story1"].face, Face::B);
+        assert_eq!(snap.data.board.cards["story1"].card_type, CardType::Enemy);
     }
 
     #[test]
