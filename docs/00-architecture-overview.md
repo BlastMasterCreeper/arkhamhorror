@@ -299,7 +299,7 @@ var grim_rule_mode: GrimRuleMode = GrimRuleMode.DISABLED
 |---|---|
 | **`ASK`**（默认） | UI 询问；headless 仍走 `default_index` 不挂死 |
 | `REGISTRATION_ORDER` | 按 COLLECT / 注册序自动选 |
-| `RANDOM` | 合法选项中随机（seed 可复现） |
+| `RANDOM` | 薄默认：非数值在合法选项中随机；`PAY_X` / Assign 仍既有默认（seed 可复现） |
 
 ```gdscript
 var auto_choice_mode: AutoChoiceMode = AutoChoiceMode.ASK

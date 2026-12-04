@@ -117,15 +117,24 @@ Headless：`DefaultChoiceResolver` / `ScriptingChoiceResolver` 在无脚本应�
 |---|---|
 | **`ASK`**（默认） | UI 弹出 `ChoiceModal`；headless `DefaultChoiceResolver` 仍走 §3.1 `default_index` / 原序，不挂死 |
 | **`REGISTRATION_ORDER`** | 不询问：候选按 COLLECT / 注册序取 `default_index`（多为 0）；`ORDER_*` 保持原序 |
-| **`RANDOM`** | 不询问：在合法选项中随机（`DefaultChoiceResolver.rng`；`GameBootstrap` 用 `p_seed` 可复现） |
+| **`RANDOM`** | **薄默认（无 UI）**：非数值类在合法选项中随机；数值/分摊类仍走既有默认（见下） |
 
 ```gdscript
 # rules/config/rules_config.gd
 var auto_choice_mode: AhcEnums.AutoChoiceMode = AhcEnums.AutoChoiceMode.ASK
 ```
 
+#### 3.2.1 薄默认：非数值随机 · 数值保持
+
+对照 [pi-catalog](pi-catalog.md) 按选择对象分类。**无 UI / headless** 时设 `RANDOM` 即可，**不**假装完整交互窗：
+
+| 类别 | `RANDOM` 行为 |
+|---|---|
+| **非数值**（实体目标 / 路径·分支 / 排序 pick-next / 是否·二元 / 并列 WHO / 多选卡集等） | 在**合法候选**中随机（`DefaultChoiceResolver.rng`；`GameBootstrap` 用 `p_seed` 可复现）。`ORDER_*` 薄实现=打乱剩余表（≈反复随机 pick-next） |
+| **数值·金额**（`PAY_X`）与 **分摊**（`ASSIGN_DAMAGE` / `ASSIGN_HORROR`；`pay_contrib` 走既有 greedy） | **本波仍用既有默认**（0/最小、全打默认腿等）；`is_numeric_or_assign_kind` 短路回注册序 |
+
 - **接线**：`GameBootstrap` → `DefaultChoiceResolver.mode` / `.rng`；沙盒 `UiChoiceResolver.configure_from_context` 读同一配置，非 `ASK` 时跳过模态。
-- **测试覆盖**：`ScriptingChoiceResolver` 仍优先；未命中回落 `compute_default`（注册序）。测 `RANDOM` 时注入 `DefaultChoiceResolver` 并固定 `rng.seed`。
+- **测试覆盖**：`ScriptingChoiceResolver` 仍优先；未命中回落 `compute_default`（注册序）。测 `RANDOM` 时注入 `DefaultChoiceResolver` 并固定 `rng.seed`；数值类测例断言与注册序默认相同。
 - **非**：不替代 Grim Rule；不绕过 Eligibility；不新增 `seq.choose.*`。
 - **预留**：`FAVOR` / `DISFAVOR`（局面价值评估）待设计，不进本枚举直至有可测定义。
 
@@ -624,6 +633,7 @@ seq.encounter.revelation
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-03 | — | §3.2.1 薄默认：非数值 `RANDOM`；`PAY_X` / Assign 本波仍既有默认 |
 | 2026-12-03 | — | 链 [pi-catalog](pi-catalog.md)：按**选择对象**分类的竖切工作索引（勿按功能场景硬分桶） |
 | 2026-10-26 | v0.5.5 | Assign Gate 落地：`ask_assign_damage/horror/among`；载荷 pending_total+candidates+constraints |
 | 2026-10-23 | v0.5.4 | Assign：静态 PI 会话（候选+约束→增减耗尽→确认；期间重算）；链 07 §4 |
