@@ -10,7 +10,12 @@
 //! separate triggers that nest the same flip core — not folded condition queries.
 //!
 //! Mythos 1.4: player-order each investigator → nest/run `draw_encounter` amount=1
-//! (design/02 §5.2 · 15 §17.7). Per-investigator Player Window deferred (thin).
+//! (design/02 §5.2 · 15 §17.7). Framework resolve processes **one** drawer per
+//! call; when more remain, opens `PW_MYTHOS_AFTER_ENCOUNTER_DRAW` (thin: host
+//! may silent-close). Batch helper [`draw_encounter_each`] still draws all.
+//!
+//! Enemy 3.3: one investigator's engaged attacks per resolve; when more remain,
+//! opens `PW_ENEMY_BETWEEN_ATTACKS` (same thin close).
 //!
 //! Investigation 2.2: refill Seat actions (standard 3); turn rotation is
 //! confirm / auto-detect on the 2.2.1 Initiation window — not a thick loop body.
@@ -563,9 +568,8 @@ pub fn resolve_current_step(
 
     // Round bodies: player order from Lead. Setup 03 writes Lead itself — do not
     // wipe cursor order with an empty StepCtx roster beforehand.
-    let order = if step.is_setup() {
-        snap.run.framework.player_order.clone()
-    } else {
+    // Sync round order from Lead (1.4 / 3.3 queues were seeded on enter).
+    if !step.is_setup() {
         let roster: Vec<String> = ctx
             .investigators
             .iter()
@@ -573,8 +577,7 @@ pub fn resolve_current_step(
             .collect();
         let order = crate::lead::player_order_from_lead(snap, &roster, true);
         sync_player_order(snap, &order);
-        order
-    };
+    }
 
     let mut report = StepBodyReport {
         step: step.as_str().into(),
@@ -604,11 +607,26 @@ pub fn resolve_current_step(
             report.agenda_back_settled = adv_rep.back_settled;
         }
         FwStep::Mythos14DrawEncounterEach => {
-            let draws = draw_encounter_each(snap, rt, &order, &ctx.encounter)?;
-            report.encounter_draws = draws
-                .into_iter()
-                .map(|(id, rep)| (id, rep.drawn))
-                .collect();
+            // Queue seeded on enter_step; drain one drawer per resolve.
+            if let Some(drawer_id) = {
+                let rem = &mut snap.run.framework.investigators_remaining;
+                if rem.is_empty() {
+                    None
+                } else {
+                    Some(rem.remove(0))
+                }
+            } {
+                let draws =
+                    draw_encounter_each(snap, rt, &[drawer_id], &ctx.encounter)?;
+                report.encounter_draws = draws
+                    .into_iter()
+                    .map(|(id, rep)| (id, rep.drawn))
+                    .collect();
+                // Between investigators: open PW (host may silent-close).
+                if !cursor(snap).investigators_remaining.is_empty() {
+                    super::open_player_window(snap, "PW_MYTHOS_AFTER_ENCOUNTER_DRAW");
+                }
+            }
         }
         FwStep::Inv22TurnBegins => {
             let id = start_investigator_turn(snap)?;
@@ -618,10 +636,23 @@ pub fn resolve_current_step(
             report.actions_forfeited = Some(forfeit_remaining_actions(snap)?);
         }
         FwStep::Enemy33EngagedAttacks => {
-            let dmg_map = ctx.enemy_damage.clone();
-            report.attacks = resolve_enemy_phase_attacks(snap, rt, &order, &|eid| {
-                dmg_map.get(eid).copied().unwrap_or(1)
-            })?;
+            if let Some(inv_id) = {
+                let rem = &mut snap.run.framework.investigators_remaining;
+                if rem.is_empty() {
+                    None
+                } else {
+                    Some(rem.remove(0))
+                }
+            } {
+                let dmg_map = ctx.enemy_damage.clone();
+                report.attacks =
+                    resolve_enemy_phase_attacks(snap, rt, &[inv_id], &|eid| {
+                        dmg_map.get(eid).copied().unwrap_or(1)
+                    })?;
+                if !cursor(snap).investigators_remaining.is_empty() {
+                    super::open_player_window(snap, "PW_ENEMY_BETWEEN_ATTACKS");
+                }
+            }
         }
         FwStep::Upkeep43ReadyExhausted => {
             report.cards_readied = ready_all_in_play(snap)?;

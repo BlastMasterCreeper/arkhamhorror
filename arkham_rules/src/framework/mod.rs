@@ -233,6 +233,15 @@ fn enter_step(snap: &mut Snapshot, step: FwStep) {
     if step == FwStep::Inv21PhaseBegins {
         c.investigators_remaining = c.player_order.clone();
     }
+    // Mythos 1.4 / Enemy 3.3: full player-order queue on enter. Resolve drains
+    // one per call; mid-step advance stays while the queue was partially drained
+    // (see [`advance`]). Shell advance with an untouched queue clears and leaves.
+    if matches!(
+        step,
+        FwStep::Mythos14DrawEncounterEach | FwStep::Enemy33EngagedAttacks
+    ) {
+        c.investigators_remaining = c.player_order.clone();
+    }
     if let Some(w) = window {
         c.waiting_player_window = true;
         c.pending_player_window = w.into();
@@ -364,6 +373,10 @@ pub fn begin_round(snap: &mut Snapshot) {
 /// Advance one framework step (cursor only; bodies via [`resolve_current_step`]).
 ///
 /// On `SETUP_14`, hands off to [`begin_round`] (round 1 → INV_2_1, skip Mythos).
+///
+/// Mythos 1.4 / Enemy 3.3: while `investigators_remaining` is non-empty, stay on
+/// the same step so the next [`resolve_current_step`] / [`advance_resolving`]
+/// processes the next investigator (after `PW_*` close).
 pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     let c = cursor(snap);
     if c.step.is_empty() {
@@ -382,6 +395,24 @@ pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     if step == FwStep::Setup14GameBeginsAbout {
         begin_round(snap);
         return Ok(FwStep::parse(&cursor(snap).step).unwrap_or(FwStep::Inv21PhaseBegins));
+    }
+    // Mythos 1.4 / Enemy 3.3 iteration:
+    // - Queue partially drained → stay for the next resolve after PW close.
+    // - Queue still equals full player_order (shell / never resolved) → clear
+    //   and leave so cursor-only drives do not spin.
+    // - Queue empty → leave to the next framework step.
+    if matches!(
+        step,
+        FwStep::Mythos14DrawEncounterEach | FwStep::Enemy33EngagedAttacks
+    ) {
+        let rem = &cursor(snap).investigators_remaining;
+        let order = &cursor(snap).player_order;
+        if !rem.is_empty() && rem.as_slice() != order.as_slice() {
+            return Ok(step);
+        }
+        if !rem.is_empty() {
+            cursor_mut(snap).investigators_remaining.clear();
+        }
     }
     let next = next_step(snap, step)?;
     enter_step(snap, next);
@@ -1019,16 +1050,110 @@ mod step_body_tests {
         assert_eq!(step, FwStep::Mythos13CheckDoomThreshold);
         assert!(!rep.agenda_advanced);
 
-        // 1.3 → 1.4 encounter draws
+        // 1.3 → 1.4 first investigator; PW between drawers
         let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
         assert_eq!(step, FwStep::Mythos14DrawEncounterEach);
+        assert_eq!(rep.encounter_draws, vec![("inv1".into(), vec!["T1".into()])]);
+        assert!(snap.run.framework.waiting_player_window);
         assert_eq!(
-            rep.encounter_draws,
-            vec![
-                ("inv1".into(), vec!["T1".into()]),
-                ("inv2".into(), vec!["T2".into()]),
-            ]
+            snap.run.framework.pending_player_window,
+            "PW_MYTHOS_AFTER_ENCOUNTER_DRAW"
         );
+        assert_eq!(
+            snap.run.framework.investigators_remaining,
+            vec!["inv2".to_string()]
+        );
+
+        // Close → second drawer; no PW after last
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Mythos14DrawEncounterEach);
+        assert_eq!(rep.encounter_draws, vec![("inv2".into(), vec!["T2".into()])]);
+        assert!(!snap.run.framework.waiting_player_window);
+        assert!(snap.run.framework.investigators_remaining.is_empty());
+    }
+
+    #[test]
+    fn mythos_1_4_opens_pw_between_investigators() {
+        let mut snap = board_for_bodies();
+        snap.data.framework.round = 1;
+        begin_round(&mut snap);
+        sync_player_order(&mut snap, &["inv1".into(), "inv2".into()]);
+        let mut rt = SeqRuntime::new();
+        let ctx = step_ctx();
+        // Land on 1.4
+        while snap.run.framework.step != "MYTHOS_1_4_DRAW_ENCOUNTER_EACH" {
+            let _ = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        }
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_MYTHOS_AFTER_ENCOUNTER_DRAW"
+        );
+        close_player_window(&mut snap);
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Mythos14DrawEncounterEach);
+        assert_eq!(rep.encounter_draws[0].0, "inv2");
+        // Leave 1.4 → 1.5 before-end window
+        let (step, _) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Mythos15PhaseEnds);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_MYTHOS_BEFORE_END"
+        );
+    }
+
+    #[test]
+    fn enemy_3_3_opens_pw_between_investigator_attacks() {
+        let mut snap = board_for_bodies();
+        // Ready E1 (engaged with inv1) and add E2 engaged with inv2.
+        snap.data.board.cards.insert("E2".into(), card("E2", CardType::Enemy, "encounter"));
+        snap.data.board.regions.insert(
+            "inv2_tok".into(),
+            region("inv2_tok", "tokens", "inv2", "", vec![]),
+        );
+        let (next, _) = commit(
+            snap.clone(),
+            &[
+                Intent::SetExhausted {
+                    card_id: "E1".into(),
+                    exhausted: false,
+                },
+                Intent::FactInsert {
+                    relation: engagement_relation("eng2", "E2", "E2", "inv2"),
+                },
+            ],
+        )
+        .unwrap();
+        snap = next;
+
+        sync_player_order(&mut snap, &["inv1".into(), "inv2".into()]);
+        enter_step(&mut snap, FwStep::Enemy33EngagedAttacks);
+        assert_eq!(
+            snap.run.framework.investigators_remaining,
+            vec!["inv1".to_string(), "inv2".to_string()]
+        );
+        let mut rt = SeqRuntime::new();
+        let mut ctx = step_ctx();
+        ctx.enemy_damage.insert("E1".into(), 1);
+        ctx.enemy_damage.insert("E2".into(), 1);
+        let rep = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(rep.attacks.len(), 1);
+        assert_eq!(rep.attacks[0].damage_dealt, 1);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+        assert!(snap.run.framework.waiting_player_window);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_ENEMY_BETWEEN_ATTACKS"
+        );
+        close_player_window(&mut snap);
+        let step = advance(&mut snap).unwrap();
+        assert_eq!(step, FwStep::Enemy33EngagedAttacks);
+        let rep = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(rep.attacks.len(), 1);
+        assert_eq!(rep.attacks[0].damage_dealt, 1);
+        assert_eq!(snap.token_on_card("inv2", "damage"), 1);
+        assert!(!snap.run.framework.waiting_player_window);
+        let step = advance(&mut snap).unwrap();
+        assert_eq!(step, FwStep::Enemy34PhaseEnds);
     }
 
     #[test]
