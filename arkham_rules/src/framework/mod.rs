@@ -211,10 +211,16 @@ fn cursor_mut(snap: &mut Snapshot) -> &mut FrameworkCursor {
     &mut snap.run.framework
 }
 
-fn open_window(snap: &mut Snapshot, window: &str) {
+/// Open a Framework Player Window (InitiationPool focus). Host / 
+/// [`crate::initiation_pool::drive_player_window`] drains then closes.
+pub fn open_player_window(snap: &mut Snapshot, window: &str) {
     let c = cursor_mut(snap);
     c.waiting_player_window = true;
     c.pending_player_window = window.into();
+}
+
+fn open_window(snap: &mut Snapshot, window: &str) {
+    open_player_window(snap, window);
 }
 
 fn enter_step(snap: &mut Snapshot, step: FwStep) {
@@ -1204,5 +1210,33 @@ mod step_body_tests {
             err,
             StepBodyError::Lead(crate::lead::LeadError::NoCandidates)
         ));
+    }
+
+    #[test]
+    fn advance_resolving_drives_framework_player_window() {
+        use crate::initiation_pool::{InitiationCandidate, InitiationEntry};
+        use crate::response::AbilityResponseMode;
+
+        let mut snap = board_for_bodies();
+        sync_player_order(&mut snap, &["inv1".into(), "inv2".into()]);
+        begin_round(&mut snap); // INV_2_1 + PW_INV_AFTER_PHASE_BEGIN
+        assert!(snap.run.framework.waiting_player_window);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_AFTER_PHASE_BEGIN"
+        );
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.initiation_registry.insert(InitiationEntry::trace(
+            InitiationCandidate::free_triggered("fw_free", "inv1", ""),
+        ));
+        let ctx = step_ctx();
+
+        // Drive fires InitiationPool then advances past 2.1.
+        let (step, _) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Inv22TurnBegins);
+        assert_eq!(rt.fire_log, vec!["fw_free".to_string()]);
+        assert!(!snap.run.framework.waiting_player_window);
     }
 }

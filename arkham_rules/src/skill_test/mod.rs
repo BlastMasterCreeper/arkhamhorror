@@ -5,12 +5,30 @@
 //! re-enters ST.3 under that nest (no ST.3↔ST.4 while).
 //!
 //! Prefs 60406：只提前**首次** ST.3；ST.4 仍在 Commit 后作框架步（Divert 日程后置）。
+//!
+//! Player Windows (OQ-04-01 · AHLP-75)：
+//! - ST.2 done → [`PW_SKILL_TEST_AFTER_COMMIT`]（进 ST.3 前）
+//! - ST.3–ST.4 链末 → [`PW_SKILL_TEST_AFTER_REVEAL`]（进 ST.5 前）
+//! - ST.4 内再入 ST.3：**无** PW
+//!
+//! Outer ResponseWindow: nest [`SKILL_TEST_FLOW`] via [`run_linear_in_seq`].
 
 use crate::chaos::{apply_symbol_ability, ChaosError};
 use crate::initiation::{query_skill_test_value, STAT_SKILL_VALUE};
+use crate::initiation_pool;
+use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{SkillTest, Snapshot};
 
 pub use crate::initiation::STAT_SKILL_VALUE as SKILL_VALUE_STAT;
+
+/// Named flow for the whole skill-test envelope (WHEN / AFTER ResponseWindow).
+pub const SKILL_TEST_FLOW: &str = "seq.skill_test";
+
+/// Player Window after ST.2 Commit (design/00 · 04 OQ-04-01).
+pub const PW_SKILL_TEST_AFTER_COMMIT: &str = "PW_SKILL_TEST_AFTER_COMMIT";
+
+/// Player Window after ST.3–ST.4 reveal chain (before ST.5).
+pub const PW_SKILL_TEST_AFTER_REVEAL: &str = "PW_SKILL_TEST_AFTER_REVEAL";
 
 /// Independent step ids (OQ-IDX-01) — not FrameworkStep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +100,10 @@ pub enum SkillTestError {
     EmptyStack,
     AlreadyEnded,
     UnknownStep(String),
+    /// Open Player Window must be driven / closed before the next ST step.
+    WaitingPlayerWindow,
     Chaos(ChaosError),
+    Seq(SeqError),
 }
 
 fn current_mut(snap: &mut Snapshot) -> Result<&mut SkillTest, SkillTestError> {
@@ -97,6 +118,39 @@ fn current(snap: &Snapshot) -> Result<&SkillTest, SkillTestError> {
         .skill_tests
         .last()
         .ok_or(SkillTestError::EmptyStack)
+}
+
+/// True when the top skill test holds an open Player Window.
+pub fn waiting_player_window(snap: &Snapshot) -> bool {
+    snap.run
+        .skill_tests
+        .last()
+        .map(|st| st.waiting_player_window)
+        .unwrap_or(false)
+}
+
+/// Pending ST Player Window id (empty if none / not waiting).
+pub fn pending_player_window(snap: &Snapshot) -> &str {
+    snap.run
+        .skill_tests
+        .last()
+        .map(|st| st.pending_player_window.as_str())
+        .unwrap_or("")
+}
+
+fn open_player_window(snap: &mut Snapshot, window: &str) -> Result<(), SkillTestError> {
+    let st = current_mut(snap)?;
+    st.waiting_player_window = true;
+    st.pending_player_window = window.into();
+    Ok(())
+}
+
+/// Close the open ST Player Window (no-op if none).
+pub fn close_player_window(snap: &mut Snapshot) {
+    if let Some(st) = snap.run.skill_tests.last_mut() {
+        st.waiting_player_window = false;
+        st.pending_player_window.clear();
+    }
 }
 
 /// ST.3 body: draw one into bag.revealed; record batch start. Empty bag = no-op.
@@ -125,6 +179,7 @@ fn nest_symbol_ability(snap: &mut Snapshot, index: usize) {
         return;
     }
     // Re-enter ST.3 under nest (does not rewrite outer st_step schedule).
+    // No Player Window on nested re-reveal (OQ-04-01).
     let nested_start = snap.data.chaos_bag.revealed.len();
     if snap.data.chaos_bag.reveal_one().is_err() {
         return;
@@ -165,11 +220,20 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
         chaos_modifier: 0,
         auto_fail: false,
         reveal_batch_start: 0,
+        waiting_player_window: false,
+        pending_player_window: String::new(),
     });
 }
 
 /// One linear step. ST.3/ST.4 use chaos bag; ST.5/ST.6 compute.
+///
+/// Opens ST Player Windows at Commit / Reveal-chain boundaries. While waiting,
+/// further [`step`] calls fail with [`SkillTestError::WaitingPlayerWindow`] —
+/// host should [`initiation_pool::drive_player_window`] or [`close_player_window`].
 pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
+    if waiting_player_window(snap) {
+        return Err(SkillTestError::WaitingPlayerWindow);
+    }
     let step = {
         let st = current(snap)?;
         StStep::parse(&st.st_step).ok_or_else(|| SkillTestError::UnknownStep(st.st_step.clone()))?
@@ -218,19 +282,72 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         snap.data.chaos_bag.return_all_revealed();
     }
     current_mut(snap)?.st_step = next.as_str().into();
+
+    // Player Window boundaries (OQ-04-01): after leaving the step body.
+    match step {
+        StStep::St2Commit => open_player_window(snap, PW_SKILL_TEST_AFTER_COMMIT)?,
+        StStep::St4Symbol => open_player_window(snap, PW_SKILL_TEST_AFTER_REVEAL)?,
+        _ => {}
+    }
+
     Ok(next)
 }
 
-/// Run linear ST1…ST8; leaves ended test on stack (caller may pop).
+/// Headless linear ST1…ST8; auto-closes ST Player Windows (no InitiationPool).
+///
+/// Leaves ended test on stack (caller may pop). Prefer [`run_linear_in_seq`] when
+/// ResponseWindow / PlayerWindow fire must run.
 pub fn run_linear(snap: &mut Snapshot, req: SkillTestRequest) -> Result<&SkillTest, SkillTestError> {
     begin(snap, req);
     loop {
         let arrived = step(snap)?;
+        if waiting_player_window(snap) {
+            close_player_window(snap);
+        }
         if arrived == StStep::St8End {
             break;
         }
     }
     current(snap)
+}
+
+/// Nest [`SKILL_TEST_FLOW`] envelope (WHEN/AFTER ResponseWindow) and drive ST
+/// Player Windows via [`initiation_pool::drive_player_window`] at boundaries.
+pub fn run_linear_in_seq(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    req: SkillTestRequest,
+) -> Result<(), SkillTestError> {
+    let nested = rt.nest(
+        snap,
+        Trigger::new(SKILL_TEST_FLOW),
+        RunOpts::default(),
+        |snap, rt| {
+            begin(snap, req.clone());
+            loop {
+                let arrived = step(snap).map_err(|e| match e {
+                    SkillTestError::Seq(se) => se,
+                    other => SeqError::Halt(format!("skill_test:{other:?}")),
+                })?;
+                if waiting_player_window(snap) {
+                    initiation_pool::drive_player_window(snap, rt)?;
+                    // Empty registry / closed pulse → drive closes; ensure clear.
+                    if waiting_player_window(snap) {
+                        close_player_window(snap);
+                    }
+                }
+                if arrived == StStep::St8End {
+                    break;
+                }
+            }
+            Ok(())
+        },
+    );
+    match nested {
+        Ok(()) => Ok(()),
+        Err(SeqError::Cancelled) => Ok(()),
+        Err(e) => Err(SkillTestError::Seq(e)),
+    }
 }
 
 /// Pop ended current test (no-op if empty).
@@ -252,8 +369,15 @@ pub fn pop_ended(snap: &mut Snapshot) -> Option<SkillTest> {
 mod tests {
     use super::*;
     use crate::chaos::{ChaosBag, ChaosToken, SymbolEffect, SymbolTable};
+    use crate::initiation_pool::{InitiationCandidate, InitiationEntry, InitiationFireBody};
+    use crate::intent::Intent;
     use crate::query::fold_stat_policy;
-    use crate::world::ModifierPayload;
+    use crate::response::{
+        AbilityResponseMode, ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts,
+    };
+    use crate::seq::{TimingSlot, SeqRuntime};
+    use crate::world::{ModifierPayload, Seat};
+    use crate::choice::AutoChoiceMode;
     use std::collections::BTreeMap;
 
     fn req(base: i32, diff: i32) -> SkillTestRequest {
@@ -305,6 +429,9 @@ mod tests {
         let mut seen = vec!["ST_1_BEGIN".to_string()];
         for _ in 0..7 {
             let s = step(&mut snap).unwrap();
+            if waiting_player_window(&snap) {
+                close_player_window(&mut snap);
+            }
             seen.push(s.as_str().into());
         }
         assert_eq!(
@@ -323,6 +450,131 @@ mod tests {
         assert!(step(&mut snap).is_err());
         let popped = pop_ended(&mut snap).unwrap();
         assert_eq!(popped.success, Some(true));
+    }
+
+    #[test]
+    fn st2_opens_after_commit_window() {
+        let mut snap = Snapshot::default();
+        begin(&mut snap, req(2, 3));
+        assert_eq!(step(&mut snap).unwrap(), StStep::St2Commit); // ST.1 → ST.2
+        assert!(!waiting_player_window(&snap));
+        assert_eq!(step(&mut snap).unwrap(), StStep::St3Reveal); // ST.2 → ST.3 + PW
+        assert!(waiting_player_window(&snap));
+        assert_eq!(pending_player_window(&snap), PW_SKILL_TEST_AFTER_COMMIT);
+        assert_eq!(step(&mut snap), Err(SkillTestError::WaitingPlayerWindow));
+        close_player_window(&mut snap);
+        assert_eq!(step(&mut snap).unwrap(), StStep::St4Symbol);
+    }
+
+    #[test]
+    fn st4_opens_after_reveal_window_nested_reenter_no_extra_pw() {
+        let mut snap = Snapshot::default();
+        snap.data.chaos_bag = ChaosBag::with_tokens(vec![
+            ChaosToken::symbol("b1", "bless"),
+            ChaosToken::numeric("n1", 0),
+        ]);
+        begin(&mut snap, req(2, 3));
+        // ST.1 → ST.2
+        step(&mut snap).unwrap();
+        // ST.2 → ST.3 + AFTER_COMMIT
+        step(&mut snap).unwrap();
+        close_player_window(&mut snap);
+        // ST.3 → ST.4
+        step(&mut snap).unwrap();
+        assert!(!waiting_player_window(&snap));
+        // ST.4 (bless nests re-reveal) → ST.5 + AFTER_REVEAL — still one PW
+        assert_eq!(step(&mut snap).unwrap(), StStep::St5Calculate);
+        assert!(waiting_player_window(&snap));
+        assert_eq!(pending_player_window(&snap), PW_SKILL_TEST_AFTER_REVEAL);
+        close_player_window(&mut snap);
+        // Finish
+        while step(&mut snap).unwrap() != StStep::St8End {}
+        let st = current(&snap).unwrap();
+        assert_eq!(st.chaos_modifier, 2);
+        assert_eq!(st.success, Some(true));
+    }
+
+    #[test]
+    fn drive_fires_free_at_after_commit() {
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        let mut cand = InitiationCandidate::free_triggered("st_free", "inv1", "");
+        cand.required_window = PW_SKILL_TEST_AFTER_COMMIT.into();
+        rt.initiation_registry.insert(InitiationEntry::new(
+            cand,
+            InitiationFireBody::Intents(vec![Intent::ChronicleRemember {
+                key: "st_pw".into(),
+                value: "commit".into(),
+            }]),
+        ));
+
+        begin(&mut snap, req(2, 3));
+        step(&mut snap).unwrap(); // → ST.2
+        step(&mut snap).unwrap(); // → ST.3 + PW commit
+        assert_eq!(pending_player_window(&snap), PW_SKILL_TEST_AFTER_COMMIT);
+
+        let report = initiation_pool::drive_player_window(&mut snap, &mut rt).unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired, vec!["st_free".to_string()]);
+        assert!(!waiting_player_window(&snap));
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("st_pw").map(String::as_str),
+            Some("commit")
+        );
+        // Framework cursor untouched
+        assert!(!snap.run.framework.waiting_player_window);
+    }
+
+    #[test]
+    fn run_linear_in_seq_opens_response_and_player_windows() {
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced("st_when", SKILL_TEST_FLOW, TimingSlot::When, ""),
+            ResponseFireBody::Trace,
+        ));
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction(
+                "st_after",
+                SKILL_TEST_FLOW,
+                TimingSlot::After,
+                "inv1",
+                "",
+            ),
+            ResponseFireBody::Trace,
+        ));
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        let mut cand = InitiationCandidate::free_triggered("reveal_free", "inv1", "");
+        cand.required_window = PW_SKILL_TEST_AFTER_REVEAL.into();
+        rt.initiation_registry
+            .insert(InitiationEntry::trace(cand));
+
+        run_linear_in_seq(&mut snap, &mut rt, req(5, 1)).unwrap();
+        assert!(rt.fire_log.iter().any(|id| id == "st_when"));
+        assert!(rt.fire_log.iter().any(|id| id == "st_after"));
+        assert!(rt.fire_log.iter().any(|id| id == "reveal_free"));
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == SKILL_TEST_FLOW && e.slot == TimingSlot::When));
+        let st = pop_ended(&mut snap).unwrap();
+        assert_eq!(st.success, Some(true));
+        assert!(!st.waiting_player_window);
     }
 
     #[test]

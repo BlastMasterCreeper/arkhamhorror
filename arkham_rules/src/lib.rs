@@ -148,10 +148,11 @@ pub use framework::{
     begin_round as framework_begin_round, begin_setup as framework_begin_setup,
     check_doom_threshold, check_hand_size, close_and_advance as framework_close_and_advance,
     close_player_window as framework_close_player_window, confirm_end_turn, draw_encounter_each,
-    is_action_phase, on_action_completed, place_mythos_doom, ready_all_in_play, refill_turn_actions,
-    resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end, start_investigator_turn,
-    sync_player_order, upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep,
-    InvestigatorStepPlaces, StepBodyError, StepBodyReport, StepCtx, BASE_ACTIONS,
+    is_action_phase, on_action_completed, open_player_window as framework_open_player_window,
+    place_mythos_doom, ready_all_in_play, refill_turn_actions, resolve_current_step,
+    resolve_enemy_phase_attacks, run_round_to_end, start_investigator_turn, sync_player_order,
+    upkeep_draw_and_resource, EncounterStepPlaces, FrameworkError, FwStep, InvestigatorStepPlaces,
+    StepBodyError, StepBodyReport, StepCtx, BASE_ACTIONS,
 };
 pub use eff::{
     answer, draw_one_eff, eval_pred, plan, run_to_ask_or_done, step, AskRequest, Eff, PlanResult,
@@ -222,8 +223,12 @@ pub use seq::{
     TimingSlot, Trigger,
 };
 pub use skill_test::{
-    begin as skill_test_begin, pop_ended as skill_test_pop_ended, run_linear as skill_test_run_linear,
-    step as skill_test_step, SkillTestError, SkillTestRequest, StStep, SKILL_VALUE_STAT,
+    begin as skill_test_begin, close_player_window as skill_test_close_player_window,
+    pending_player_window as skill_test_pending_player_window, pop_ended as skill_test_pop_ended,
+    run_linear as skill_test_run_linear, run_linear_in_seq as skill_test_run_linear_in_seq,
+    step as skill_test_step, waiting_player_window as skill_test_waiting_player_window,
+    SkillTestError, SkillTestRequest, StStep, PW_SKILL_TEST_AFTER_COMMIT,
+    PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW, SKILL_VALUE_STAT,
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,

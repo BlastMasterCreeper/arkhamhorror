@@ -749,12 +749,24 @@ pub fn run_player_window(
     Ok(report)
 }
 
-/// Drive the open Framework PlayerWindow (pending id) then
-/// [`crate::framework::close_player_window`] when the pool empties.
+/// Drive the open PlayerWindow (ST preferred over Framework) then close when
+/// the pool empties.
+///
+/// ST windows live on [`crate::world::SkillTest`] (OQ-04-01); Framework windows
+/// on [`crate::world::FrameworkCursor`]. Nested skill tests must not clobber
+/// the round cursor's pending window.
 pub fn drive_player_window(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
 ) -> Result<PlayerWindowReport, SeqError> {
+    if crate::skill_test::waiting_player_window(snap) {
+        let window_id = crate::skill_test::pending_player_window(snap).to_string();
+        let report = run_player_window(snap, rt, &window_id)?;
+        if report.closed {
+            crate::skill_test::close_player_window(snap);
+        }
+        return Ok(report);
+    }
     if !snap.run.framework.waiting_player_window {
         let report = PlayerWindowReport {
             closed: true,
