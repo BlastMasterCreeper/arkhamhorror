@@ -34,6 +34,7 @@ pub mod mount;
 pub mod prey;
 pub mod priority;
 pub mod query;
+pub mod response;
 pub mod restriction;
 pub mod scenario;
 pub mod seq;
@@ -89,6 +90,11 @@ pub use characteristic::{
 pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
 pub use prey::{
     filter_candidates as prey_filter_candidates, pick_who, prey_of, PreyInstruction, WhoPick,
+};
+pub use response::{
+    collect_eligible, decide_join, first_fail_collect, lead_decider_id, load_pool_from_focus,
+    offer_joins, passes_collect, prune_pool, sync_pool_to_focus, AbilityResponseMode, CollectCtx,
+    CollectReport, GateFail, ResponseAbilityKind, ResponsePool, ResponseSpec,
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
