@@ -36,6 +36,20 @@ pub struct EncounterDrawSpec {
     pub amount: i32,
 }
 
+/// Already-held instance → same priority settle as a drawn encounter card.
+///
+/// `as_drawn=false` (Act/Agenda / story encounter-type reverse): enter limbo +
+/// revelation/spawn/G4 same as draw rules, but **no** `ENCOUNTER_CARD_DRAWN` /
+/// when-drawn window and **no** after-drawn Surge consume (FAQ · Ward).
+#[derive(Clone, Debug)]
+pub struct ResolveCardSpec {
+    pub drawer_id: String,
+    pub card_id: String,
+    pub limbo_region: String,
+    pub discard_region: String,
+    pub as_drawn: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct EncounterCardFlags {
     pub has_revelation: bool,
@@ -338,11 +352,83 @@ enum Step {
     After,
 }
 
+/// Move an already-held card into limbo (no-op if already there).
+fn enter_limbo(
+    snap: Snapshot,
+    card_id: &str,
+    limbo_region: &str,
+) -> Result<Snapshot, EncounterError> {
+    let from = snap
+        .data
+        .board
+        .regions
+        .iter()
+        .find(|(_, r)| r.card_ids.iter().any(|c| c == card_id))
+        .map(|(id, _)| id.clone())
+        .ok_or_else(|| EncounterError::MissingCard(card_id.into()))?;
+    if from == limbo_region {
+        return Ok(snap);
+    }
+    let (snap, _) = commit(
+        snap,
+        &[Intent::MoveCard {
+            card_id: card_id.into(),
+            from_region: from,
+            to_region: limbo_region.into(),
+        }],
+    )
+    .map_err(EncounterError::Commit)?;
+    Ok(snap)
+}
+
+/// Settle one already-held encounter card via [`ENCOUNTER_BACK_FLOW`]-class entry
+/// (`seq.encounter.resolve_card`): limbo → priority drain (revelation / spawn).
+///
+/// Same kernel as post-draw settle. `as_drawn=false` skips when-drawn emit/window
+/// and does **not** re-reveal (Face B / encounter reverse stays as flipped).
+pub fn resolve_card(
+    mut snap: Snapshot,
+    rt: &mut SeqRuntime,
+    spec: &ResolveCardSpec,
+    flags: &EncounterCardFlags,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    mounts: Option<&MountTable>,
+) -> Result<(Snapshot, EncounterCardReport), EncounterError> {
+    let _ = region_cards(&snap, &spec.limbo_region)?;
+    let _ = region_cards(&snap, &spec.discard_region)?;
+    snap = enter_limbo(snap, &spec.card_id, &spec.limbo_region)?;
+    let revealed_to_all = if spec.as_drawn {
+        let (next, revealed) = reveal_encounter_drawn(snap, &spec.card_id, defs, blanks)?;
+        snap = next;
+        revealed
+    } else {
+        // Flip / held reverse: do not reveal_to_all (would fight Face B).
+        !is_hidden(&snap, &spec.card_id)
+    };
+    let (snap, mut report) = resolve_drawn_encounter_card_inner(
+        snap,
+        rt,
+        &spec.drawer_id,
+        &spec.card_id,
+        &spec.limbo_region,
+        &spec.discard_region,
+        flags,
+        defs,
+        blanks,
+        mounts,
+        spec.as_drawn,
+    )?;
+    report.revealed_to_all = revealed_to_all && report.revealed_to_all;
+    Ok((snap, report))
+}
+
 /// Settle one limbo encounter card through FrameworkPriority drain.
 ///
-/// Caller must already have run E1 (limbo) + E2 ([`reveal_encounter_drawn`]).
+/// Caller must already have run E1 (limbo). E2 reveal is caller's job when
+/// `as_drawn`; flip reverses skip public reveal.
 pub fn resolve_drawn_encounter_card(
-    mut snap: Snapshot,
+    snap: Snapshot,
     rt: &mut SeqRuntime,
     drawer_id: &str,
     card_id: &str,
@@ -353,8 +439,38 @@ pub fn resolve_drawn_encounter_card(
     blanks: Option<&BlankTable>,
     mounts: Option<&MountTable>,
 ) -> Result<(Snapshot, EncounterCardReport), EncounterError> {
-    let depth = rt.stack.depth().max(1);
-    rt.bus.emit(TIMING_ENCOUNTER_CARD_DRAWN, TimingSlot::When, depth);
+    resolve_drawn_encounter_card_inner(
+        snap,
+        rt,
+        drawer_id,
+        card_id,
+        limbo_region,
+        discard_region,
+        flags,
+        defs,
+        blanks,
+        mounts,
+        true,
+    )
+}
+
+fn resolve_drawn_encounter_card_inner(
+    mut snap: Snapshot,
+    rt: &mut SeqRuntime,
+    drawer_id: &str,
+    card_id: &str,
+    limbo_region: &str,
+    discard_region: &str,
+    flags: &EncounterCardFlags,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    mounts: Option<&MountTable>,
+    as_drawn: bool,
+) -> Result<(Snapshot, EncounterCardReport), EncounterError> {
+    if as_drawn {
+        let depth = rt.stack.depth().max(1);
+        rt.bus.emit(TIMING_ENCOUNTER_CARD_DRAWN, TimingSlot::When, depth);
+    }
 
     let hidden = is_hidden(&snap, card_id);
     let mut report = EncounterCardReport {
@@ -367,11 +483,14 @@ pub fn resolve_drawn_encounter_card(
     if flags.has_peril {
         q.enqueue(pri::PERIL_REGISTER, format!("peril:{card_id}"), Step::Peril);
     }
-    q.enqueue(
-        pri::PLAYER_WHEN_DRAW,
-        format!("when:{card_id}"),
-        Step::WhenDraw,
-    );
+    // FAQ · as_drawn=false: no when-drawn window (Ward etc. cannot Cancel).
+    if as_drawn {
+        q.enqueue(
+            pri::PLAYER_WHEN_DRAW,
+            format!("when:{card_id}"),
+            Step::WhenDraw,
+        );
+    }
     // Hidden always nests revelation (secret enter-hand); others need has_revelation.
     if flags.has_revelation || hidden {
         q.enqueue(pri::REVELATION, format!("rev:{card_id}"), Step::Revelation);
@@ -687,6 +806,55 @@ mod tests {
         snap.data.board = Board { cards, regions };
         snap.data.seats = seats;
         snap
+    }
+
+    #[test]
+    fn resolve_card_as_drawn_false_skips_when_drawn_still_spawns() {
+        let mut snap = base_snap(&[]);
+        snap.data.board.cards.insert(
+            "held_e".into(),
+            Card {
+                id: "held_e".into(),
+                definition_id: "held_e".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::B,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "held".into(),
+            Region {
+                id: "held".into(),
+                place: "play_area".into(),
+                card_ids: vec!["held_e".into()],
+                ..Region::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = resolve_card(
+            snap,
+            &mut rt,
+            &ResolveCardSpec {
+                drawer_id: "inv1".into(),
+                card_id: "held_e".into(),
+                limbo_region: "limbo".into(),
+                discard_region: "enc_discard".into(),
+                as_drawn: false,
+            },
+            &EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!rep.when_draw_opened);
+        assert!(!rep.steps.iter().any(|s| *s == "when_draw"));
+        assert!(rep.spawned);
+        assert!(out.is_engaged_with("held_e", "inv1"));
     }
 
     #[test]

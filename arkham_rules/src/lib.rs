@@ -197,9 +197,10 @@ pub use intent::{
 };
 pub use legal::{fold_guards, legal, play_source_region_ids, GuardedAct, LegalVerdict};
 pub use encounter::{
-    draw_encounter, resolve_drawn_encounter_card, spawn_from_encounter_draw, EncounterCardFlags,
-    EncounterCardReport, EncounterDrawReport, EncounterDrawSpec, EncounterError,
-    TIMING_AFTER_ENCOUNTER_CARD as ENC_AFTER_CARD, TIMING_ENCOUNTER_CARD_DRAWN,
+    draw_encounter, resolve_card, resolve_drawn_encounter_card, spawn_from_encounter_draw,
+    EncounterCardFlags, EncounterCardReport, EncounterDrawReport, EncounterDrawSpec,
+    EncounterError, ResolveCardSpec, TIMING_AFTER_ENCOUNTER_CARD as ENC_AFTER_CARD,
+    TIMING_ENCOUNTER_CARD_DRAWN,
 };
 pub use mount::{
     after_location_move, after_location_move_with_clues, card_limbo_region,
