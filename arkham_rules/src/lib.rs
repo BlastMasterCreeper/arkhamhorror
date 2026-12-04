@@ -101,13 +101,15 @@ pub use response::{
 };
 pub use initiation_pool::{
     candidates_from_paths, collect_eligible as collect_initiation_eligible,
-    decide_join as decide_initiation_join, first_fail_collect as first_fail_initiation_collect,
+    decide_join as decide_initiation_join, drive_player_window,
+    first_fail_collect as first_fail_initiation_collect,
     lead_decider_id as initiation_lead_decider_id, load_pool_from_focus as load_initiation_pool_from_focus,
     offer_joins as offer_initiation_joins, passes_collect as passes_initiation_collect, pulse,
-    prune_pool as prune_initiation_pool, sync_pool_to_focus as sync_initiation_pool_to_focus,
-    CollectReport as InitiationCollectReport, GateFail as InitiationGateFail, InitiationCandidate,
-    InitiationOfferKind, InitiationPool, InitiationPoolEntry, JoinError, PlayerWindowCtx,
-    PulseOutcome,
+    prune_pool as prune_initiation_pool, run_player_window,
+    sync_pool_to_focus as sync_initiation_pool_to_focus, CollectReport as InitiationCollectReport,
+    GateFail as InitiationGateFail, InitiationCandidate, InitiationEntry, InitiationFireBody,
+    InitiationOfferKind, InitiationPool, InitiationPoolEntry, InitiationRegistry, JoinError,
+    PlayerWindowCtx, PlayerWindowOpts, PlayerWindowReport, PulseOutcome, INITIATION_RESOLVE_FLOW,
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,

@@ -1,21 +1,31 @@
-//! PlayerWindow **InitiationPool** (16 §7.3 · 06 §6 · 43 §2.4).
+//! PlayerWindow **InitiationPool** + nest fire (16 §7.3 · 06 §6 · 43 §2.4).
 //!
 //! Active initiation candidates during an open player time window (Fast play /
 //! `[free]`). Sticky pool is interaction / Run focus — **not** Data
 //! (prefs: PI 不落世界). Aligns with [`crate::initiation`] paths; **≠**
 //! [`crate::response::ResponsePool`] (timing-window sticky responders).
 //!
-//! Thin slice: COLLECT eligible path/ability candidates + pool API
-//! (join / withdraw / pick / lock / pulse). No UI countdown; no ResponseWindow
-//! rewrite; no nest fire loop this wave.
+//! Thin slice: COLLECT → pool join → pulse/Lead pick → lock → nest
+//! [`INITIATION_RESOLVE_FLOW`] → unlock → refresh. No UI countdown; no L6/L7
+//! full Initiation; ResponseWindow stays in [`crate::response`].
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::choice::{pick_one, AutoChoiceMode};
 use crate::initiation::{InitiationPath, WindowConstraint};
+use crate::intent::{commit, Intent};
 use crate::lead::current_lead;
 use crate::legal::{legal, GuardedAct, LegalVerdict};
 use crate::response::AbilityResponseMode;
+use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::zone::place_is_in_play;
 use crate::world::Snapshot;
+
+/// Named flow nested when a PlayerWindow pool entry is released (thin Initiation stand-in).
+pub const INITIATION_RESOLVE_FLOW: &str = "seq.initiation.resolve";
+
+/// Safety cap for sticky-pool refresh rounds in one PlayerWindow.
+const MAX_WINDOW_ROUNDS: u32 = 64;
 
 /// What may join a PlayerWindow InitiationPool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -460,7 +470,8 @@ pub fn offer_joins(
         }
         let mode = mode_for(cand);
         if decide_join(mode, Some(&|| ask_for(cand))) {
-            let n = cand.clamp_repeat(1);
+            // Headless: enqueue at whitelist max_batch (UI would join at 1 then step).
+            let n = cand.clamp_repeat(cand.max_batch.max(1));
             if pool
                 .join(cand.id.clone(), cand.controller_id.clone(), n)
                 .is_ok()
@@ -507,6 +518,319 @@ pub fn load_pool_from_focus(snap: &Snapshot) -> InitiationPool {
 /// Lead seat id for contention pick.
 pub fn lead_decider_id(snap: &Snapshot) -> String {
     current_lead(snap).to_string()
+}
+
+/// What to run inside nested [`INITIATION_RESOLVE_FLOW`] (thin; not full Composition / L6).
+#[derive(Clone, Debug)]
+pub enum InitiationFireBody {
+    /// Nest only — prove stack/bus; no Data write.
+    Trace,
+    /// Nest + commit intents (vertical proof of CREATED settle under nest).
+    Intents(Vec<Intent>),
+}
+
+/// Subscription row: InitiationCandidate + fire body (Mount-like table for PW offers).
+#[derive(Clone, Debug)]
+pub struct InitiationEntry {
+    pub candidate: InitiationCandidate,
+    pub body: InitiationFireBody,
+}
+
+impl InitiationEntry {
+    pub fn new(candidate: InitiationCandidate, body: InitiationFireBody) -> Self {
+        Self { candidate, body }
+    }
+
+    pub fn trace(candidate: InitiationCandidate) -> Self {
+        Self::new(candidate, InitiationFireBody::Trace)
+    }
+}
+
+/// Mount-style offer table for PlayerWindow initiations.
+#[derive(Clone, Debug, Default)]
+pub struct InitiationRegistry {
+    entries: BTreeMap<String, InitiationEntry>,
+}
+
+impl InitiationRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn insert(&mut self, entry: InitiationEntry) {
+        self.entries.insert(entry.candidate.id.clone(), entry);
+    }
+
+    pub fn remove(&mut self, id: &str) -> Option<InitiationEntry> {
+        self.entries.remove(id)
+    }
+
+    pub fn get(&self, id: &str) -> Option<&InitiationEntry> {
+        self.entries.get(id)
+    }
+
+    pub fn candidates(&self) -> Vec<InitiationCandidate> {
+        self.entries.values().map(|e| e.candidate.clone()).collect()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
+/// Headless PlayerWindow options (interaction layer — not Data).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerWindowOpts {
+    /// Lead pool pick among members (contention ≥2).
+    pub pick_mode: AutoChoiceMode,
+    pub seed: u64,
+    /// Default join mode when no per-id override (`AUTO_JOIN` = pin only, never silent fire).
+    pub default_join: AbilityResponseMode,
+}
+
+impl Default for PlayerWindowOpts {
+    fn default() -> Self {
+        Self {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 0,
+            // Conservative: without ask, candidates stay off pool (GD / 16 §7.3.3).
+            default_join: AbilityResponseMode::Ask,
+        }
+    }
+}
+
+/// Report for one PlayerWindow drive (COLLECT → pool → nest releases).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlayerWindowReport {
+    pub window_id: String,
+    pub rounds: u32,
+    pub fired: Vec<String>,
+    pub joined: Vec<String>,
+    /// Pulse saw empty pool → window should close (caller / framework).
+    pub closed: bool,
+}
+
+/// Open sticky PlayerWindow loop (16 §7.3): COLLECT → offer → pulse → nest.
+///
+/// Reads active investigator from `data.framework.active_investigator_id`.
+/// Empty registry → immediate close signal. Restores prior
+/// `run.focus.initiation_pool_ids` on exit (PI 不落世界).
+pub fn run_player_window(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    window_id: &str,
+) -> Result<PlayerWindowReport, SeqError> {
+    let mut report = PlayerWindowReport {
+        window_id: window_id.into(),
+        ..PlayerWindowReport::default()
+    };
+    if rt.initiation_registry.is_empty() || window_id.is_empty() {
+        report.closed = true;
+        rt.last_player_window = Some(report.clone());
+        return Ok(report);
+    }
+
+    let opts = rt.player_window_opts.clone();
+    let previous_focus_pool = snap.run.focus.initiation_pool_ids.clone();
+    let mut pool = InitiationPool::new();
+    pool.begin_window();
+    let mut resolved: BTreeSet<String> = BTreeSet::new();
+    let active = snap.data.framework.active_investigator_id.clone();
+
+    for round in 1..=MAX_WINDOW_ROUNDS {
+        report.rounds = round;
+        let ctx = PlayerWindowCtx {
+            window_id,
+            active_investigator_id: &active,
+            window_open: true,
+        };
+        let cands = rt.initiation_registry.candidates();
+        let mut collect = collect_eligible(&cands, snap, &ctx);
+        collect
+            .candidates
+            .retain(|c| !resolved.contains(&c.id));
+
+        prune_pool(&mut pool, &cands, snap, &ctx);
+        // Drop resolved / illegal that may still sit in pool after prior fire.
+        pool.prune_with(|e| !resolved.contains(&e.id));
+        sync_pool_to_focus(snap, &pool);
+
+        let joined = offer_joins(
+            &mut pool,
+            &collect.candidates,
+            &|_| join_mode_for(&opts),
+            &|_| false, // no Gate ask this wave → Ask stays off pool
+        );
+        for id in &joined {
+            report.joined.push(id.clone());
+        }
+        if !joined.is_empty() {
+            sync_pool_to_focus(snap, &pool);
+        }
+
+        let outcome = match pulse(&pool, opts.pick_mode, opts.seed.wrapping_add(round as u64)) {
+            Ok(o) => o,
+            Err(JoinError::WindowClosed) | Err(JoinError::Locked) => {
+                report.closed = true;
+                break;
+            }
+            Err(_) => {
+                report.closed = true;
+                break;
+            }
+        };
+
+        let (picked_id, repeat_count) = match outcome {
+            PulseOutcome::WindowClose => {
+                report.closed = true;
+                break;
+            }
+            PulseOutcome::Sole { id, repeat_count } => (id, repeat_count),
+            PulseOutcome::Contention {
+                picked,
+                repeat_count,
+            } => (picked, repeat_count),
+        };
+
+        let still_ok = rt
+            .initiation_registry
+            .get(&picked_id)
+            .map(|e| passes_collect(&e.candidate, snap, &ctx))
+            .unwrap_or(false);
+        if !still_ok {
+            let _ = pool.take(&picked_id);
+            sync_pool_to_focus(snap, &pool);
+            continue;
+        }
+        let Some(entry) = rt.initiation_registry.get(&picked_id).cloned() else {
+            let _ = pool.take(&picked_id);
+            continue;
+        };
+
+        // Lock during settle (16 §7.3.1); release whole entry (incl. batch n).
+        pool.lock();
+        sync_pool_to_focus(snap, &pool);
+        let n = repeat_count.max(1);
+        let mut fired_any = false;
+        for _ in 0..n {
+            let ctx_now = PlayerWindowCtx {
+                window_id,
+                active_investigator_id: &active,
+                window_open: true,
+            };
+            if !passes_collect(&entry.candidate, snap, &ctx_now) {
+                break;
+            }
+            fire_entry(snap, rt, &entry)?;
+            report.fired.push(picked_id.clone());
+            fired_any = true;
+        }
+        let _ = pool.take(&picked_id);
+        pool.unlock();
+        resolved.insert(picked_id);
+        sync_pool_to_focus(snap, &pool);
+        if !fired_any {
+            // Dropped without fire — keep looping to drain / re-COLLECT.
+            continue;
+        }
+        // Round released → refresh so nest-spawned eligible can join.
+    }
+
+    if report.rounds >= MAX_WINDOW_ROUNDS && !report.closed {
+        report.closed = true;
+    }
+    pool.end_window();
+    snap.run.focus.initiation_pool_ids = previous_focus_pool;
+    rt.last_player_window = Some(report.clone());
+    Ok(report)
+}
+
+/// Drive the open Framework PlayerWindow (pending id) then
+/// [`crate::framework::close_player_window`] when the pool empties.
+pub fn drive_player_window(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+) -> Result<PlayerWindowReport, SeqError> {
+    if !snap.run.framework.waiting_player_window {
+        let report = PlayerWindowReport {
+            closed: true,
+            ..PlayerWindowReport::default()
+        };
+        rt.last_player_window = Some(report.clone());
+        return Ok(report);
+    }
+    let window_id = snap.run.framework.pending_player_window.clone();
+    let report = run_player_window(snap, rt, &window_id)?;
+    if report.closed {
+        crate::framework::close_player_window(snap);
+    }
+    Ok(report)
+}
+
+fn join_mode_for(opts: &PlayerWindowOpts) -> AbilityResponseMode {
+    opts.default_join
+}
+
+fn fire_entry(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    entry: &InitiationEntry,
+) -> Result<(), SeqError> {
+    let source = entry.candidate.source_id.clone();
+    if !source.is_empty() {
+        rt.push_causation(&source);
+    }
+    let ability_id = entry.candidate.id.clone();
+    let body = entry.body.clone();
+    let mut payload = BTreeMap::new();
+    payload.insert("ability_id".into(), ability_id.clone());
+    payload.insert("kind".into(), format!("{:?}", entry.candidate.kind));
+    let nested = rt.nest(
+        snap,
+        Trigger {
+            sequence_id: INITIATION_RESOLVE_FLOW.into(),
+            tags: Vec::new(),
+            payload,
+        },
+        RunOpts {
+            no_envelope_slot: true,
+            ..RunOpts::default()
+        },
+        |snap, _rt| apply_fire_body(snap, &body),
+    );
+    if !source.is_empty() {
+        rt.pop_causation();
+    }
+    match nested {
+        Ok(()) => {
+            rt.fire_log.push(ability_id);
+            Ok(())
+        }
+        Err(SeqError::Cancelled) => {
+            rt.fire_log.push(ability_id);
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn apply_fire_body(snap: &mut Snapshot, body: &InitiationFireBody) -> Result<(), SeqError> {
+    match body {
+        InitiationFireBody::Trace => Ok(()),
+        InitiationFireBody::Intents(intents) => {
+            if intents.is_empty() {
+                return Ok(());
+            }
+            let (next, _) = commit(snap.clone(), intents)
+                .map_err(|e| SeqError::Halt(format!("initiation_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+    }
 }
 
 fn gate_enabled_zone(cand: &InitiationCandidate, snap: &Snapshot) -> Option<GateFail> {
@@ -947,5 +1271,159 @@ mod tests {
             first_fail_collect(&cand, &snap, &ctx).unwrap().reason,
             "window_mismatch"
         );
+    }
+
+    #[test]
+    fn auto_join_free_nests_sole() {
+        use crate::intent::Intent;
+        use crate::seq::SeqRuntime;
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts = PlayerWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.initiation_registry.insert(InitiationEntry::new(
+            InitiationCandidate::free_triggered("free1", "inv1", ""),
+            InitiationFireBody::Intents(vec![Intent::ChronicleRemember {
+                key: "pw_fired".into(),
+                value: "1".into(),
+            }]),
+        ));
+
+        let report = run_player_window(&mut snap, &mut rt, "PW_INV_BEFORE_ACTION").unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired, vec!["free1".to_string()]);
+        assert_eq!(rt.fire_log, vec!["free1".to_string()]);
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("pw_fired").map(String::as_str),
+            Some("1")
+        );
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == INITIATION_RESOLVE_FLOW));
+        // PI pool must not linger in focus after window close.
+        assert!(snap.run.focus.initiation_pool_ids.is_empty());
+        assert!(snap.run.focus.response_pool_ids.is_empty());
+    }
+
+    #[test]
+    fn ask_default_closes_without_fire() {
+        use crate::seq::SeqRuntime;
+
+        let mut snap = Snapshot::default();
+        snap.data.framework.active_investigator_id = "inv1".into();
+        let mut rt = SeqRuntime::new();
+        // default_join = Ask → headless declines offer
+        rt.initiation_registry.insert(InitiationEntry::trace(
+            InitiationCandidate::free_triggered("ask1", "inv1", ""),
+        ));
+        let report = run_player_window(&mut snap, &mut rt, "PW_INV_BEFORE_ACTION").unwrap();
+        assert!(report.closed);
+        assert!(report.fired.is_empty());
+        assert!(rt.fire_log.is_empty());
+        assert!(report.joined.is_empty());
+    }
+
+    #[test]
+    fn contention_picks_then_second_round() {
+        use crate::seq::SeqRuntime;
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.seats.insert("inv2".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.initiation_registry.insert(InitiationEntry::trace(
+            InitiationCandidate::free_triggered("a", "inv1", ""),
+        ));
+        rt.initiation_registry.insert(InitiationEntry::trace(
+            InitiationCandidate::free_triggered("b", "inv2", ""),
+        ));
+
+        let report = run_player_window(&mut snap, &mut rt, "PW_INV_AFTER_ACTION").unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired.len(), 2);
+        // RegistrationOrder: "a" before "b" on first contention; second sole fires remaining.
+        assert_eq!(report.fired, vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(rt.fire_log, vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn batch_n_fires_repeat_count() {
+        use crate::seq::SeqRuntime;
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        let mut cand = InitiationCandidate::free_triggered("batch", "inv1", "");
+        cand.max_batch = 3;
+        rt.initiation_registry
+            .insert(InitiationEntry::trace(cand));
+        let report = run_player_window(&mut snap, &mut rt, "PW_X").unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired, vec!["batch".to_string(); 3]);
+        assert_eq!(rt.fire_log, vec!["batch".to_string(); 3]);
+    }
+
+    #[test]
+    fn drive_closes_framework_player_window() {
+        use crate::framework::{begin_round, sync_player_order};
+        use crate::seq::SeqRuntime;
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.lead_investigator_id = "inv1".into();
+        sync_player_order(&mut snap, &["inv1".into()]);
+        begin_round(&mut snap); // round 1 → INV_2_1 + PW_INV_AFTER_PHASE_BEGIN
+        assert!(snap.run.framework.waiting_player_window);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_INV_AFTER_PHASE_BEGIN"
+        );
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.initiation_registry.insert(InitiationEntry::trace(
+            InitiationCandidate::free_triggered("pw_free", "inv1", ""),
+        ));
+
+        let report = drive_player_window(&mut snap, &mut rt).unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired, vec!["pw_free".to_string()]);
+        assert!(!snap.run.framework.waiting_player_window);
+        assert!(snap.run.focus.initiation_pool_ids.is_empty());
+        // Data not polluted by PI session
+        assert!(snap.data.facts.chronicle.remembered.is_empty());
+    }
+
+    #[test]
+    fn empty_registry_signals_close() {
+        use crate::seq::SeqRuntime;
+
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        let report = run_player_window(&mut snap, &mut rt, "PW_X").unwrap();
+        assert!(report.closed);
+        assert!(report.fired.is_empty());
     }
 }
