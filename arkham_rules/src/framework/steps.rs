@@ -666,8 +666,20 @@ pub fn advance_resolving(
             snap.run.framework.investigators_remaining = order;
         }
     }
-    if cursor(snap).waiting_player_window {
-        super::close_player_window(snap);
+    // Framework / ST PlayerWindow: drive InitiationPool nest fire before leaving
+    // the boundary (AHLP-75 · reuse #167). Empty registry → immediate close.
+    if crate::skill_test::waiting_player_window(snap)
+        || cursor(snap).waiting_player_window
+    {
+        crate::initiation_pool::drive_player_window(snap, rt)
+            .map_err(StepBodyError::Seq)?;
+        // Force-clear if pulse did not signal close (should not linger).
+        if crate::skill_test::waiting_player_window(snap) {
+            crate::skill_test::close_player_window(snap);
+        }
+        if cursor(snap).waiting_player_window {
+            super::close_player_window(snap);
+        }
     }
     let next = super::advance(snap)?;
     let report = resolve_current_step(snap, rt, ctx)?;

@@ -583,6 +583,9 @@ pub struct SkillTest {
     pub auto_fail: bool,
     /// Index into `data.chaos_bag.revealed` for the latest ST.3 batch.
     pub reveal_batch_start: usize,
+    /// Player Window focus on this test (≠ Framework cursor; OQ-04-01).
+    pub waiting_player_window: bool,
+    pub pending_player_window: String,
 }
 
 impl Snapshot {
