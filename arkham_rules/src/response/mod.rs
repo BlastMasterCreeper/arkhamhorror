@@ -1,4 +1,4 @@
-//! ResponseWindow / Eligibility COLLECT thin cut (16 §7.1 · 06 §5–§6).
+//! ResponseWindow / Eligibility COLLECT + nest fire (16 §7.1 · 06 §5–§6 · 17 W3).
 //!
 //! Timing-window responders: **reaction** + **free-triggered** (`[free]` /
 //! ArkhamDB `[fast]` text). COLLECT = objective L1–L5 (no L6 cost / L7 dry-run).
@@ -6,17 +6,24 @@
 //! (prefs: PI 不落世界). Timing itself has no priority; [`ResponseSpec::priority`]
 //! belongs to the responder.
 //!
-//! This wave: collect legal candidates + pool target API. No UI countdown /
-//! full Gate loop; Forced auto-batch wiring stays call-site / later.
+//! SeqRuntime WHEN/WOULD/AFTER → COLLECT → Forced auto nest → optional pool
+//! pick → nest `seq.ability.resolve`. No UI countdown / InitiationPool.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::choice::{pick_one, AutoChoiceMode};
+use crate::intent::{commit, Intent};
 use crate::lead::current_lead;
 use crate::legal::{legal, GuardedAct, LegalVerdict};
-use crate::seq::TimingSlot;
+use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::zone::place_is_in_play;
 use crate::world::Snapshot;
+
+/// Named flow nested when a collected responder is released (thin Initiation stand-in).
+pub const ABILITY_RESOLVE_FLOW: &str = "seq.ability.resolve";
+
+/// Safety cap for sticky-pool refresh rounds in one timing window.
+const MAX_WINDOW_ROUNDS: u32 = 64;
 
 /// Optional response preference (16 §7.1.3) — session / Gate config, not Data.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -379,6 +386,305 @@ pub fn load_pool_from_focus(snap: &Snapshot) -> ResponsePool {
 /// Lead seat id for pool pick (empty → still pick via AutoChoice among members).
 pub fn lead_decider_id(snap: &Snapshot) -> String {
     current_lead(snap).to_string()
+}
+
+/// What to run inside nested [`ABILITY_RESOLVE_FLOW`] (thin; not full Composition).
+#[derive(Clone, Debug)]
+pub enum ResponseFireBody {
+    /// Nest only — prove stack/bus; no Data write.
+    Trace,
+    /// Nest + commit intents (vertical proof of CREATED settle under nest).
+    Intents(Vec<Intent>),
+}
+
+/// Subscription row: AbilitySpec stand-in + fire body (Mount-like table for responders).
+#[derive(Clone, Debug)]
+pub struct ResponseEntry {
+    pub spec: ResponseSpec,
+    pub body: ResponseFireBody,
+}
+
+impl ResponseEntry {
+    pub fn new(spec: ResponseSpec, body: ResponseFireBody) -> Self {
+        Self { spec, body }
+    }
+
+    pub fn trace(spec: ResponseSpec) -> Self {
+        Self::new(spec, ResponseFireBody::Trace)
+    }
+}
+
+/// Mount-style subscription table for timing-window responders.
+#[derive(Clone, Debug, Default)]
+pub struct ResponseRegistry {
+    entries: BTreeMap<String, ResponseEntry>,
+}
+
+impl ResponseRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn insert(&mut self, entry: ResponseEntry) {
+        self.entries.insert(entry.spec.id.clone(), entry);
+    }
+
+    pub fn remove(&mut self, id: &str) -> Option<ResponseEntry> {
+        self.entries.remove(id)
+    }
+
+    pub fn get(&self, id: &str) -> Option<&ResponseEntry> {
+        self.entries.get(id)
+    }
+
+    pub fn specs(&self) -> Vec<ResponseSpec> {
+        self.entries.values().map(|e| e.spec.clone()).collect()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
+/// Headless ResponseWindow options (interaction layer — not Data).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResponseWindowOpts {
+    /// Lead pool pick among members.
+    pub pick_mode: AutoChoiceMode,
+    pub seed: u64,
+    /// Default join mode when no per-id override.
+    pub default_join: AbilityResponseMode,
+}
+
+impl Default for ResponseWindowOpts {
+    fn default() -> Self {
+        Self {
+            // Conservative: without ask, optional responders decline (GD parity).
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 0,
+            default_join: AbilityResponseMode::Ask,
+        }
+    }
+}
+
+/// Report for one timing-window open (Forced batch + optional pool releases).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WindowReport {
+    pub sequence_id: String,
+    pub slot: Option<TimingSlot>,
+    pub rounds: u32,
+    pub forced_fired: Vec<String>,
+    pub optional_fired: Vec<String>,
+    pub joined: Vec<String>,
+    pub declined: Vec<String>,
+}
+
+/// Open sticky ResponseWindow on the current seq frame slot (16 §7.1).
+///
+/// Called from [`SeqRuntime`] WHEN/WOULD/AFTER emits. Empty registry → no-op.
+pub fn run_response_window(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    slot: TimingSlot,
+) -> Result<WindowReport, SeqError> {
+    let sequence_id = rt
+        .stack
+        .current()
+        .map(|f| f.trigger.sequence_id.clone())
+        .unwrap_or_default();
+    let tags = rt
+        .stack
+        .current()
+        .map(|f| f.trigger.tags.clone())
+        .unwrap_or_default();
+    let mut report = WindowReport {
+        sequence_id: sequence_id.clone(),
+        slot: Some(slot),
+        ..WindowReport::default()
+    };
+    if rt.response_registry.is_empty() || sequence_id.is_empty() {
+        return Ok(report);
+    }
+
+    let opts = rt.response_window_opts.clone();
+    let mut pool = ResponsePool::new();
+    let mut resolved: BTreeSet<String> = BTreeSet::new();
+    // Save outer focus mirror; restore after window (nested windows use own pool).
+    let previous_focus_pool = snap.run.focus.response_pool_ids.clone();
+
+    for round in 1..=MAX_WINDOW_ROUNDS {
+        report.rounds = round;
+        let causation = rt.causation_stack().to_vec();
+        let ctx = CollectCtx {
+            sequence_id: &sequence_id,
+            slot,
+            tags: &tags,
+            causation_stack: &causation,
+        };
+        let specs = rt.response_registry.specs();
+        let mut collect = collect_eligible(&specs, snap, &ctx);
+        collect
+            .forced
+            .retain(|s| !resolved.contains(&s.id));
+        collect
+            .optional
+            .retain(|s| !resolved.contains(&s.id));
+
+        prune_pool(&mut pool, &specs, snap, &ctx);
+        sync_pool_to_focus(snap, &pool);
+
+        let mut handled = 0u32;
+
+        // Forced auto batch — priority-sorted; each nests ability resolve.
+        for spec in collect.forced {
+            let Some(entry) = rt.response_registry.get(&spec.id).cloned() else {
+                continue;
+            };
+            fire_entry(snap, rt, &entry)?;
+            resolved.insert(spec.id.clone());
+            report.forced_fired.push(spec.id);
+            handled += 1;
+        }
+
+        // Re-collect tags/causation may have changed after Forced nests.
+        let causation = rt.causation_stack().to_vec();
+        let ctx = CollectCtx {
+            sequence_id: &sequence_id,
+            slot,
+            tags: &tags,
+            causation_stack: &causation,
+        };
+        let specs = rt.response_registry.specs();
+        let mut optional = collect_eligible(&specs, snap, &ctx).optional;
+        optional.retain(|s| !resolved.contains(&s.id));
+        prune_pool(&mut pool, &specs, snap, &ctx);
+
+        let joined = offer_joins(
+            &mut pool,
+            &optional,
+            &resolved,
+            &|s| join_mode_for(&opts, s),
+            &|_| false, // no Gate ask this wave → Ask declines
+        );
+        for id in &joined {
+            report.joined.push(id.clone());
+        }
+        for spec in &optional {
+            if pool.is_declined(&spec.id) && !report.declined.iter().any(|d| d == &spec.id) {
+                report.declined.push(spec.id.clone());
+            }
+        }
+        if !joined.is_empty() {
+            handled += 1;
+        }
+        sync_pool_to_focus(snap, &pool);
+
+        if pool.is_empty() {
+            if handled == 0 {
+                break;
+            }
+            continue;
+        }
+
+        // Lead releases exactly one pooled responder.
+        let Some(picked_id) = pool.pick_next(opts.pick_mode, opts.seed.wrapping_add(round as u64), None)
+        else {
+            break;
+        };
+        let still_ok = rt
+            .response_registry
+            .get(&picked_id)
+            .map(|e| passes_collect(&e.spec, snap, &ctx))
+            .unwrap_or(false);
+        if !still_ok {
+            pool.take(&picked_id);
+            sync_pool_to_focus(snap, &pool);
+            // Refresh COLLECT next round (member dropped; window stays open).
+            continue;
+        }
+        let Some(entry) = rt.response_registry.get(&picked_id).cloned() else {
+            pool.take(&picked_id);
+            continue;
+        };
+        pool.take(&picked_id);
+        sync_pool_to_focus(snap, &pool);
+        fire_entry(snap, rt, &entry)?;
+        resolved.insert(picked_id.clone());
+        report.optional_fired.push(picked_id);
+        // Round had a release → continue so nest-spawned responders can COLLECT.
+    }
+
+    snap.run.focus.response_pool_ids = previous_focus_pool;
+    rt.last_window = Some(report.clone());
+    Ok(report)
+}
+
+fn join_mode_for(opts: &ResponseWindowOpts, _spec: &ResponseSpec) -> AbilityResponseMode {
+    opts.default_join
+}
+
+fn fire_entry(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    entry: &ResponseEntry,
+) -> Result<(), SeqError> {
+    let source = entry.spec.source_id.clone();
+    if !source.is_empty() {
+        rt.push_causation(&source);
+    }
+    let ability_id = entry.spec.id.clone();
+    let body = entry.body.clone();
+    let mut payload = BTreeMap::new();
+    payload.insert("ability_id".into(), ability_id.clone());
+    payload.insert("kind".into(), format!("{:?}", entry.spec.kind));
+    let nested = rt.nest(
+        snap,
+        Trigger {
+            sequence_id: ABILITY_RESOLVE_FLOW.into(),
+            tags: Vec::new(),
+            payload,
+        },
+        RunOpts {
+            // Ability resolve body is the effect; no nested response envelope needed for Trace.
+            no_envelope_slot: true,
+            ..RunOpts::default()
+        },
+        |snap, _rt| apply_fire_body(snap, &body),
+    );
+    if !source.is_empty() {
+        rt.pop_causation();
+    }
+    match nested {
+        Ok(()) => {
+            rt.fire_log.push(ability_id);
+            Ok(())
+        }
+        Err(SeqError::Cancelled) => {
+            // Cancelled ability still counts as attempted; do not re-offer.
+            rt.fire_log.push(ability_id);
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), SeqError> {
+    match body {
+        ResponseFireBody::Trace => Ok(()),
+        ResponseFireBody::Intents(intents) => {
+            if intents.is_empty() {
+                return Ok(());
+            }
+            let (next, _) = commit(snap.clone(), intents)
+                .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+    }
 }
 
 fn gate_l1(spec: &ResponseSpec, snap: &Snapshot) -> Option<GateFail> {
@@ -774,5 +1080,182 @@ mod tests {
         let a = pool.pick_next(AutoChoiceMode::Random, 99, None).unwrap();
         let b = pool.pick_next(AutoChoiceMode::Random, 99, None).unwrap();
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn seq_when_forced_nests_before_optional_pool_pick() {
+        use crate::intent::Intent;
+        use crate::seq::{RunOpts, SeqRuntime, Trigger};
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.response_registry.insert(ResponseEntry::trace(ResponseSpec::forced(
+            "forced_a",
+            "seq.demo",
+            TimingSlot::When,
+            "src_f",
+        )));
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction(
+                "react_b",
+                "seq.demo",
+                TimingSlot::When,
+                "inv1",
+                "src_r",
+            ),
+            ResponseFireBody::Intents(vec![Intent::ChronicleRemember {
+                key: "reacted".into(),
+                value: "1".into(),
+            }]),
+        ));
+
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.demo"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+
+        assert_eq!(rt.fire_log, vec!["forced_a".to_string(), "react_b".to_string()]);
+        let win = rt.last_window.as_ref().unwrap();
+        // last_window is AFTER slot (envelope ends there); WHEN fired into fire_log.
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == ABILITY_RESOLVE_FLOW));
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("reacted").map(String::as_str),
+            Some("1")
+        );
+        // PI pool must not linger in focus after window close.
+        assert!(snap.run.focus.response_pool_ids.is_empty());
+        let _ = win;
+    }
+
+    #[test]
+    fn ask_default_skips_optional_forced_still_fires() {
+        use crate::seq::{RunOpts, SeqRuntime, Trigger};
+
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        // default_join = Ask → headless declines optional
+        rt.response_registry.insert(ResponseEntry::trace(ResponseSpec::forced(
+            "f1",
+            "seq.x",
+            TimingSlot::When,
+            "",
+        )));
+        rt.response_registry.insert(ResponseEntry::trace(ResponseSpec::reaction(
+            "r1",
+            "seq.x",
+            TimingSlot::When,
+            "inv1",
+            "",
+        )));
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.x"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(rt.fire_log, vec!["f1".to_string()]);
+        assert!(!rt.fire_log.iter().any(|id| id == "r1"));
+    }
+
+    #[test]
+    fn causation_blocks_self_response_during_nest() {
+        use crate::seq::{RunOpts, SeqRuntime, Trigger};
+
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        // Forced from srcA nests; reaction also from srcA on same WHEN — L2 blocks.
+        rt.response_registry.insert(ResponseEntry::trace(ResponseSpec::forced(
+            "f_self",
+            "seq.y",
+            TimingSlot::When,
+            "srcA",
+        )));
+        let mut react = ResponseSpec::reaction(
+            "r_self",
+            "seq.y",
+            TimingSlot::When,
+            "inv1",
+            "srcA",
+        );
+        react.synthetic = true;
+        rt.response_registry
+            .insert(ResponseEntry::trace(react));
+
+        // Only fire Forced first in same round: during Forced nest causation has srcA,
+        // but optional COLLECT for join happens *after* Forced batch completes (causation
+        // popped). L2 during Forced fire doesn't apply to later optional COLLECT.
+        // So seed a second Forced that nests while we try to collect a listener on AFTER
+        // of ability resolve — use AFTER subscription on parent with causation still set
+        // via overlapping: register reaction on seq.ability.resolve WHEN instead.
+        rt.response_registry.insert(ResponseEntry::trace({
+            let mut s = ResponseSpec::reaction(
+                "r_on_ability",
+                ABILITY_RESOLVE_FLOW,
+                TimingSlot::After,
+                "inv1",
+                "srcA",
+            );
+            s.synthetic = true;
+            s
+        }));
+
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.y"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        // Forced fired; self-reaction on ability AFTER blocked by causation.
+        assert!(rt.fire_log.iter().any(|id| id == "f_self"));
+        assert!(!rt.fire_log.iter().any(|id| id == "r_on_ability"));
+    }
+
+    #[test]
+    fn free_triggered_joins_pool_and_nests() {
+        use crate::seq::{RunOpts, SeqRuntime, Trigger};
+
+        let mut snap = Snapshot::default();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.response_registry.insert(ResponseEntry::trace(
+            ResponseSpec::free_triggered(
+                "free1",
+                "seq.z",
+                TimingSlot::After,
+                "inv1",
+                "",
+            ),
+        ));
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.z"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(rt.fire_log, vec!["free1".to_string()]);
+        let win = rt.last_window.as_ref().unwrap();
+        assert_eq!(win.slot, Some(TimingSlot::After));
+        assert_eq!(win.optional_fired, vec!["free1".to_string()]);
     }
 }
