@@ -552,11 +552,13 @@ pub fn resolve_current_step(
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<StepBodyReport, StepBodyError> {
-    let order: Vec<String> = ctx
+    let roster: Vec<String> = ctx
         .investigators
         .iter()
         .map(|i| i.investigator_id.clone())
         .collect();
+    // Player order starts at Lead (Grimoire); empty Lead → roster as given.
+    let order = crate::lead::player_order_from_lead(snap, &roster, true);
     sync_player_order(snap, &order);
 
     let step = FwStep::parse(&cursor(snap).step)
@@ -628,11 +630,12 @@ pub fn advance_resolving(
     rt: &mut SeqRuntime,
     ctx: &StepCtx,
 ) -> Result<(FwStep, StepBodyReport), StepBodyError> {
-    let order: Vec<String> = ctx
+    let roster: Vec<String> = ctx
         .investigators
         .iter()
         .map(|i| i.investigator_id.clone())
         .collect();
+    let order = crate::lead::player_order_from_lead(snap, &roster, true);
     sync_player_order(snap, &order);
     // If still on 2.1 with empty remaining but order now known, seed before leave.
     if FwStep::parse(&cursor(snap).step) == Some(FwStep::Inv21PhaseBegins)

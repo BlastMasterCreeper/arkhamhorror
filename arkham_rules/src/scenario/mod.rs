@@ -7,8 +7,9 @@
 //! 2. Default — all investigators eliminated (resigned and/or defeated) →
 //!    [`ResolutionId::NoResolution`] ("if no resolution was reached")
 //!
-//! Out of scope this wave: lead reselection PI, campaign-log UI, next-scenario
-//! transition (thin placeholders only via Chronicle remember).
+//! Lead reselection on eliminate is thin-random in [`crate::lead`] (full PI
+//! deferred). Out of scope here: campaign-log UI, next-scenario transition
+//! (thin placeholders only via Chronicle remember).
 
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::intent::{commit, Intent};
@@ -367,7 +368,7 @@ mod tests {
         let mut snap = two_inv_snap();
         let mut rt = SeqRuntime::new();
         let defs = DefinitionTable::default();
-        eliminate(
+        let rep = eliminate(
             &mut snap,
             &mut rt,
             &EliminateSpec {
@@ -382,6 +383,10 @@ mod tests {
         .unwrap();
         assert!(!has_entered_resolution(&snap));
         assert_eq!(remaining_investigators(&snap), vec!["inv2".to_string()]);
+        // Lead was inv1 → must reselect to sole survivor.
+        let lead = rep.lead_reselect.expect("lead reselect");
+        assert_eq!(lead.lead_id, "inv2");
+        assert_eq!(snap.data.framework.lead_investigator_id, "inv2");
     }
 
     #[test]

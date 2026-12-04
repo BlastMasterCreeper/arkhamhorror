@@ -2,11 +2,13 @@
 //!
 //! Nest `seq.investigator.eliminate`: discard encounter cards from threat area
 //! and Hidden encounter cards from hand → encounter discard; set Seat.eliminated.
-//! After cleanup: if no investigators remain → default scenario end (#15).
-//! Lead reselection (#14) deferred (interaction-layer wave).
+//! After cleanup:
+//! - if Lead out and survivors remain → thin random Lead reselect (#14)
+//! - if no investigators remain → default scenario end (#15)
 //! Resign clue-drop is a separate precede step (Composition Then).
 
 use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
+use crate::lead::{self, LeadReport};
 use crate::scenario::{self, EnterResolutionReport};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Seat, Snapshot};
@@ -27,6 +29,8 @@ pub struct EliminateReport {
     pub discarded: Vec<String>,
     pub investigator_left: bool,
     pub leave: Option<ZoneMoveReport>,
+    /// Lead reselected when prior Lead was eliminated and ≥1 remain.
+    pub lead_reselect: Option<LeadReport>,
     /// Set when this elimination emptied the table → default NO_RESOLUTION.
     pub default_resolution: Option<EnterResolutionReport>,
 }
@@ -38,6 +42,7 @@ pub enum EliminateError {
     MissingThreatRegion(String),
     MissingHandRegion(String),
     Zone(ZoneError),
+    Lead(lead::LeadError),
     Scenario(scenario::ScenarioError),
     Seq(SeqError),
 }
@@ -164,9 +169,23 @@ pub fn eliminate_body(
     Ok((snap, report))
 }
 
+/// Apply post-eliminate Lead reselect + default resolution (shared with defeat).
+pub fn after_eliminate_hooks(
+    snap: &mut Snapshot,
+    rt: Option<&mut SeqRuntime>,
+    eliminated_id: &str,
+) -> Result<(Option<LeadReport>, Option<EnterResolutionReport>), EliminateError> {
+    let seed = lead::seed_for_elimination(snap, eliminated_id);
+    let lead_rep = lead::maybe_reselect_lead_after_elimination(snap, seed)
+        .map_err(EliminateError::Lead)?;
+    let end = scenario::maybe_enter_default_resolution(snap, rt).map_err(EliminateError::Scenario)?;
+    Ok((lead_rep, end))
+}
+
 /// Nest `seq.investigator.eliminate` then run cleanup body.
 ///
-/// When the last investigator is eliminated, nests default
+/// When Lead is out and survivors remain → random Lead reselect.
+/// When the last investigator is eliminated → nests default
 /// [`scenario::ENTER_RESOLUTION_FLOW`] (NO_RESOLUTION).
 pub fn eliminate(
     snap: &mut Snapshot,
@@ -203,8 +222,8 @@ pub fn eliminate(
         Err(e) => return Err(EliminateError::Seq(e)),
     };
     if rep.eliminated {
-        let end = scenario::maybe_enter_default_resolution(snap, Some(rt))
-            .map_err(EliminateError::Scenario)?;
+        let (lead_rep, end) = after_eliminate_hooks(snap, Some(rt), &spec.investigator_id)?;
+        rep.lead_reselect = lead_rep;
         rep.default_resolution = end;
     }
     Ok(rep)
