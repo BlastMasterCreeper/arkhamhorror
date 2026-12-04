@@ -1,10 +1,14 @@
-//! Round framework phase cursor (AHLP-26 P3 · design/00 · 02).
+//! Framework phase cursor (AHLP-26 P3 · design/00 · 02).
 //!
-//! Thin zipper: Mythos → Investigation → Enemy → Upkeep. Cursor
-//! [`advance`] / [`begin_round`] stay side-effect free for shell steps; step
-//! bodies live in [`steps`] — call [`resolve_current_step`] /
-//! [`advance_resolving`] for Mythos 1.2–1.4, Investigation 2.2 refill,
-//! Enemy 3.3, Upkeep 4.3–4.5.
+//! Thin zippers:
+//! - **Setup** 1–14 ([`begin_setup`] / [`advance`]); SETUP_03 body → Lead
+//!   ([`crate::lead::setup_choose_lead_random`]).
+//! - **Round** Mythos → Investigation → Enemy → Upkeep.
+//!
+//! Cursor [`advance`] / [`begin_round`] / [`begin_setup`] stay side-effect free
+//! for shell steps; step bodies live in [`steps`] — call
+//! [`resolve_current_step`] / [`advance_resolving`] for Setup 03, Mythos
+//! 1.2–1.4, Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
 //!
 //! Investigation thicken (prefs): **actions + player windows (Initiation)**;
 //! turn rotation = player [`confirm_end_turn`] + [`auto_detect_turn_end`]
@@ -25,9 +29,25 @@ pub use crate::act_agenda::{
 
 use crate::world::{FrameworkCursor, Snapshot};
 
-/// Grimoire round FrameworkStep ids (not Setup / ST).
+/// Grimoire FrameworkStep ids (Setup + Round; not ST).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FwStep {
+    // --- Setup (Grimoire VI) ---
+    Setup01ChooseInvestigators,
+    Setup02ApplyTrauma,
+    Setup03ChooseLeadInvestigator,
+    Setup04ShuffleInvestigatorDecks,
+    Setup05AssembleTokenPool,
+    Setup06AssembleChaosBag,
+    Setup07StartingResources,
+    Setup08OpeningHandsMulligan,
+    Setup09ReadScenarioIntro,
+    Setup10ScenarioSetup,
+    Setup11SetAgendaDeck,
+    Setup12SetActDeck,
+    Setup13PlaceScenarioReference,
+    Setup14GameBeginsAbout,
+    // --- Round ---
     Mythos11PhaseBegins,
     Mythos12PlaceDoom,
     Mythos13CheckDoomThreshold,
@@ -55,6 +75,20 @@ pub enum FwStep {
 impl FwStep {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Setup01ChooseInvestigators => "SETUP_01_CHOOSE_INVESTIGATORS",
+            Self::Setup02ApplyTrauma => "SETUP_02_APPLY_TRAUMA",
+            Self::Setup03ChooseLeadInvestigator => "SETUP_03_CHOOSE_LEAD_INVESTIGATOR",
+            Self::Setup04ShuffleInvestigatorDecks => "SETUP_04_SHUFFLE_INVESTIGATOR_DECKS",
+            Self::Setup05AssembleTokenPool => "SETUP_05_ASSEMBLE_TOKEN_POOL",
+            Self::Setup06AssembleChaosBag => "SETUP_06_ASSEMBLE_CHAOS_BAG",
+            Self::Setup07StartingResources => "SETUP_07_STARTING_RESOURCES",
+            Self::Setup08OpeningHandsMulligan => "SETUP_08_OPENING_HANDS_MULLIGAN",
+            Self::Setup09ReadScenarioIntro => "SETUP_09_READ_SCENARIO_INTRO",
+            Self::Setup10ScenarioSetup => "SETUP_10_SCENARIO_SETUP",
+            Self::Setup11SetAgendaDeck => "SETUP_11_SET_AGENDA_DECK",
+            Self::Setup12SetActDeck => "SETUP_12_SET_ACT_DECK",
+            Self::Setup13PlaceScenarioReference => "SETUP_13_PLACE_SCENARIO_REFERENCE",
+            Self::Setup14GameBeginsAbout => "SETUP_14_GAME_BEGINS_ABOUT",
             Self::Mythos11PhaseBegins => "MYTHOS_1_1_PHASE_BEGINS",
             Self::Mythos12PlaceDoom => "MYTHOS_1_2_PLACE_DOOM",
             Self::Mythos13CheckDoomThreshold => "MYTHOS_1_3_CHECK_DOOM_THRESHOLD",
@@ -81,6 +115,20 @@ impl FwStep {
 
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
+            "SETUP_01_CHOOSE_INVESTIGATORS" => Self::Setup01ChooseInvestigators,
+            "SETUP_02_APPLY_TRAUMA" => Self::Setup02ApplyTrauma,
+            "SETUP_03_CHOOSE_LEAD_INVESTIGATOR" => Self::Setup03ChooseLeadInvestigator,
+            "SETUP_04_SHUFFLE_INVESTIGATOR_DECKS" => Self::Setup04ShuffleInvestigatorDecks,
+            "SETUP_05_ASSEMBLE_TOKEN_POOL" => Self::Setup05AssembleTokenPool,
+            "SETUP_06_ASSEMBLE_CHAOS_BAG" => Self::Setup06AssembleChaosBag,
+            "SETUP_07_STARTING_RESOURCES" => Self::Setup07StartingResources,
+            "SETUP_08_OPENING_HANDS_MULLIGAN" => Self::Setup08OpeningHandsMulligan,
+            "SETUP_09_READ_SCENARIO_INTRO" => Self::Setup09ReadScenarioIntro,
+            "SETUP_10_SCENARIO_SETUP" => Self::Setup10ScenarioSetup,
+            "SETUP_11_SET_AGENDA_DECK" => Self::Setup11SetAgendaDeck,
+            "SETUP_12_SET_ACT_DECK" => Self::Setup12SetActDeck,
+            "SETUP_13_PLACE_SCENARIO_REFERENCE" => Self::Setup13PlaceScenarioReference,
+            "SETUP_14_GAME_BEGINS_ABOUT" => Self::Setup14GameBeginsAbout,
             "MYTHOS_1_1_PHASE_BEGINS" => Self::Mythos11PhaseBegins,
             "MYTHOS_1_2_PLACE_DOOM" => Self::Mythos12PlaceDoom,
             "MYTHOS_1_3_CHECK_DOOM_THRESHOLD" => Self::Mythos13CheckDoomThreshold,
@@ -104,6 +152,27 @@ impl FwStep {
             "SCENARIO_RESOLUTION" => Self::ScenarioResolution,
             _ => return None,
         })
+    }
+
+    /// True for Grimoire VI Setup steps (not Round / ST).
+    pub fn is_setup(self) -> bool {
+        matches!(
+            self,
+            Self::Setup01ChooseInvestigators
+                | Self::Setup02ApplyTrauma
+                | Self::Setup03ChooseLeadInvestigator
+                | Self::Setup04ShuffleInvestigatorDecks
+                | Self::Setup05AssembleTokenPool
+                | Self::Setup06AssembleChaosBag
+                | Self::Setup07StartingResources
+                | Self::Setup08OpeningHandsMulligan
+                | Self::Setup09ReadScenarioIntro
+                | Self::Setup10ScenarioSetup
+                | Self::Setup11SetAgendaDeck
+                | Self::Setup12SetActDeck
+                | Self::Setup13PlaceScenarioReference
+                | Self::Setup14GameBeginsAbout
+        )
     }
 
     fn window_after_enter(self) -> Option<&'static str> {
@@ -167,7 +236,31 @@ fn enter_step(snap: &mut Snapshot, step: FwStep) {
     }
 }
 
+fn next_setup_step(step: FwStep) -> Option<FwStep> {
+    Some(match step {
+        FwStep::Setup01ChooseInvestigators => FwStep::Setup02ApplyTrauma,
+        FwStep::Setup02ApplyTrauma => FwStep::Setup03ChooseLeadInvestigator,
+        FwStep::Setup03ChooseLeadInvestigator => FwStep::Setup04ShuffleInvestigatorDecks,
+        FwStep::Setup04ShuffleInvestigatorDecks => FwStep::Setup05AssembleTokenPool,
+        FwStep::Setup05AssembleTokenPool => FwStep::Setup06AssembleChaosBag,
+        FwStep::Setup06AssembleChaosBag => FwStep::Setup07StartingResources,
+        FwStep::Setup07StartingResources => FwStep::Setup08OpeningHandsMulligan,
+        FwStep::Setup08OpeningHandsMulligan => FwStep::Setup09ReadScenarioIntro,
+        FwStep::Setup09ReadScenarioIntro => FwStep::Setup10ScenarioSetup,
+        FwStep::Setup10ScenarioSetup => FwStep::Setup11SetAgendaDeck,
+        FwStep::Setup11SetAgendaDeck => FwStep::Setup12SetActDeck,
+        FwStep::Setup12SetActDeck => FwStep::Setup13PlaceScenarioReference,
+        FwStep::Setup13PlaceScenarioReference => FwStep::Setup14GameBeginsAbout,
+        // SETUP_14 → begin_round (handled in [`advance`]).
+        FwStep::Setup14GameBeginsAbout => return None,
+        _ => return None,
+    })
+}
+
 fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
+    if let Some(next) = next_setup_step(step) {
+        return Ok(next);
+    }
     Ok(match step {
         FwStep::Mythos11PhaseBegins => FwStep::Mythos12PlaceDoom,
         FwStep::Mythos12PlaceDoom => FwStep::Mythos13CheckDoomThreshold,
@@ -206,6 +299,10 @@ fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
         FwStep::ScenarioResolution => {
             return Err(FrameworkError::ScenarioEnded);
         }
+        // SETUP_14 (and any stray setup) → [`advance`] hands off via begin_round.
+        other => {
+            return Err(FrameworkError::UnknownStep(other.as_str().into()));
+        }
     })
 }
 
@@ -216,6 +313,24 @@ fn next_step(snap: &Snapshot, step: FwStep) -> Result<FwStep, FrameworkError> {
 pub fn sync_player_order(snap: &mut Snapshot, order: &[String]) {
     let c = cursor_mut(snap);
     c.player_order = order.to_vec();
+}
+
+/// Start Grimoire Setup at `SETUP_01` (shell; bodies via [`resolve_current_step`]).
+///
+/// SETUP_03 resolves Lead via [`crate::lead::setup_choose_lead_random`]. Other
+/// Setup step bodies are still thin no-ops this wave.
+pub fn begin_setup(snap: &mut Snapshot) {
+    {
+        let c = cursor_mut(snap);
+        c.round_number = 0;
+        c.skip_mythos = false;
+        c.waiting_player_window = false;
+        c.pending_player_window.clear();
+        c.pending_action_loop = false;
+        c.investigators_remaining.clear();
+    }
+    snap.data.framework.round = 0;
+    enter_step(snap, FwStep::Setup01ChooseInvestigators);
 }
 
 /// Start a round: bump `data.framework.round`; round 1 skips Mythos.
@@ -241,6 +356,8 @@ pub fn begin_round(snap: &mut Snapshot) {
 }
 
 /// Advance one framework step (cursor only; bodies via [`resolve_current_step`]).
+///
+/// On `SETUP_14`, hands off to [`begin_round`] (round 1 → INV_2_1, skip Mythos).
 pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     let c = cursor(snap);
     if c.step.is_empty() {
@@ -255,6 +372,10 @@ pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     }
     if step == FwStep::Upkeep46PhaseEnds {
         return Err(FrameworkError::RoundAlreadyEnded);
+    }
+    if step == FwStep::Setup14GameBeginsAbout {
+        begin_round(snap);
+        return Ok(FwStep::parse(&cursor(snap).step).unwrap_or(FwStep::Inv21PhaseBegins));
     }
     let next = next_step(snap, step)?;
     enter_step(snap, next);
@@ -480,6 +601,37 @@ mod tests {
                 "UPKEEP_4_6_PHASE_ENDS",
             ]
         );
+    }
+
+    #[test]
+    fn begin_setup_starts_at_setup_01() {
+        let mut snap = Snapshot::default();
+        begin_setup(&mut snap);
+        assert_eq!(snap.run.framework.step, "SETUP_01_CHOOSE_INVESTIGATORS");
+        assert_eq!(snap.data.framework.round, 0);
+        assert!(!snap.run.framework.waiting_player_window);
+        let next = advance(&mut snap).unwrap();
+        assert_eq!(next, FwStep::Setup02ApplyTrauma);
+        let next = advance(&mut snap).unwrap();
+        assert_eq!(next, FwStep::Setup03ChooseLeadInvestigator);
+        assert_eq!(
+            next.as_str(),
+            crate::lead::SETUP_CHOOSE_LEAD_STEP
+        );
+    }
+
+    #[test]
+    fn setup_14_hands_off_to_round_one() {
+        let mut snap = Snapshot::default();
+        begin_setup(&mut snap);
+        while snap.run.framework.step != "SETUP_14_GAME_BEGINS_ABOUT" {
+            advance(&mut snap).unwrap();
+        }
+        let next = advance(&mut snap).unwrap();
+        assert_eq!(next, FwStep::Inv21PhaseBegins);
+        assert_eq!(snap.data.framework.round, 1);
+        assert!(snap.run.framework.skip_mythos);
+        assert_eq!(snap.run.framework.step, "INV_2_1_PHASE_BEGINS");
     }
 
     #[test]
@@ -751,6 +903,7 @@ mod step_body_tests {
             ],
             enemy_damage: BTreeMap::new(),
             encounter: enc_places(),
+            lead_seed: 0,
         }
     }
 
@@ -985,5 +1138,71 @@ mod step_body_tests {
         assert!(!snap.run.framework.pending_action_loop);
         close_player_window(&mut snap);
         assert_eq!(snap.run.framework.step, "INV_2_2_2_TURN_ENDS");
+    }
+
+    #[test]
+    fn setup_03_resolves_lead_random_and_rotates_order() {
+        let mut snap = board_for_bodies();
+        // Pre-seed cursor order so Lead rotate is observable.
+        sync_player_order(
+            &mut snap,
+            &["inv1".into(), "inv2".into()],
+        );
+        let mut rt = SeqRuntime::new();
+        let mut ctx = step_ctx();
+        ctx.lead_seed = 7;
+        begin_setup(&mut snap);
+        assert_eq!(snap.run.framework.step, "SETUP_01_CHOOSE_INVESTIGATORS");
+
+        // Shell advance to SETUP_02, then resolve into SETUP_03.
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Setup02ApplyTrauma);
+        assert!(rep.lead.is_none());
+
+        let (step, rep) = advance_resolving(&mut snap, &mut rt, &ctx).unwrap();
+        assert_eq!(step, FwStep::Setup03ChooseLeadInvestigator);
+        let lead = rep.lead.expect("SETUP_03 assigns Lead");
+        assert!(lead.changed);
+        assert!(!lead.lead_id.is_empty());
+        assert_eq!(lead.source, "setup:random");
+        assert_eq!(crate::lead::current_lead(&snap), lead.lead_id);
+        assert_eq!(snap.run.framework.player_order[0], lead.lead_id);
+        assert_eq!(
+            snap.run.framework.step,
+            crate::lead::SETUP_CHOOSE_LEAD_STEP
+        );
+
+        // Same seed → same Lead (direct resolve on a fresh setup cursor).
+        let mut again = board_for_bodies();
+        sync_player_order(
+            &mut again,
+            &["inv1".into(), "inv2".into()],
+        );
+        begin_setup(&mut again);
+        while again.run.framework.step != "SETUP_03_CHOOSE_LEAD_INVESTIGATOR" {
+            advance(&mut again).unwrap();
+        }
+        let rep2 = resolve_current_step(&mut again, &mut rt, &ctx).unwrap();
+        assert_eq!(
+            rep2.lead.as_ref().map(|l| l.lead_id.as_str()),
+            Some(lead.lead_id.as_str())
+        );
+    }
+
+    #[test]
+    fn setup_03_no_candidates_errors() {
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        let mut ctx = StepCtx::default();
+        ctx.lead_seed = 1;
+        begin_setup(&mut snap);
+        while snap.run.framework.step != "SETUP_03_CHOOSE_LEAD_INVESTIGATOR" {
+            advance(&mut snap).unwrap();
+        }
+        let err = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap_err();
+        assert!(matches!(
+            err,
+            StepBodyError::Lead(crate::lead::LeadError::NoCandidates)
+        ));
     }
 }

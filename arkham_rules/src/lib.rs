@@ -145,8 +145,8 @@ pub use evade::{
 };
 pub use framework::{
     advance as framework_advance, advance_resolving, auto_detect_turn_end,
-    begin_round as framework_begin_round, check_doom_threshold, check_hand_size,
-    close_and_advance as framework_close_and_advance,
+    begin_round as framework_begin_round, begin_setup as framework_begin_setup,
+    check_doom_threshold, check_hand_size, close_and_advance as framework_close_and_advance,
     close_player_window as framework_close_player_window, confirm_end_turn, draw_encounter_each,
     is_action_phase, on_action_completed, place_mythos_doom, ready_all_in_play, refill_turn_actions,
     resolve_current_step, resolve_enemy_phase_attacks, run_round_to_end, start_investigator_turn,
