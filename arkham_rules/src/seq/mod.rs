@@ -2,7 +2,8 @@
 //!
 //! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
 //! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
-//! rules-builtin + keyword path). Eligibility COLLECT / ResponseWindow later.
+//! rules-builtin + keyword path). Timing-window COLLECT / sticky ResponsePool:
+//! [`crate::response`] (L1–L5 + pool API; full Gate countdown deferred).
 
 use std::collections::BTreeMap;
 
