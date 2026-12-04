@@ -10,6 +10,7 @@ pub mod action;
 pub mod amount;
 pub mod attack;
 pub mod black_market;
+pub mod campaign;
 pub mod catalog;
 pub mod characteristic;
 pub mod chaos;
@@ -131,6 +132,14 @@ pub use scenario::{
     enter_resolution, enter_resolution_body, has_entered_resolution, maybe_enter_default_resolution,
     remaining_investigators, EnterResolutionReport, ResolutionId, ScenarioError,
     ENTER_RESOLUTION_FLOW, NO_RESOLUTION_VALUE, RESOLUTION_KEY, SCENARIO_RESOLUTION_STEP,
+};
+pub use campaign::{
+    check as campaign_check, check_notes, commit_campaign, cross_out as campaign_cross_out,
+    gathering_outcome_body, record_phrase, resolve_gathering_after_resolution, resolve_outcome,
+    resolve_outcome_body, CampaignError, CampaignIntent, CampaignLog, CampaignLogEntry,
+    CampaignState, OutcomeBody, OutcomeReport, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED,
+    PHRASE_HOUSE_STILL_STANDING, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING,
+    SECTION_CAMPAIGN_NOTES,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
