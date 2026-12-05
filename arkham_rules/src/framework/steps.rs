@@ -1,8 +1,8 @@
 //! Framework step bodies (Setup + Grimoire I–IV shells → real side effects).
 //!
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
-//! (or [`advance_resolving`]) to run Setup 03 (Lead), Mythos 1.2–1.4,
-//! Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
+//! (or [`advance_resolving`]) to run Setup 02 (trauma marks), Setup 03 (Lead),
+//! Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
 //!
 //! Mythos 1.3: plain doom ≥ printed threshold (skipped if agenda has Objective)
 //! → clear all doom → nest shared [`crate::act_agenda::advance`].
@@ -27,6 +27,7 @@ use crate::act_agenda::{
 use crate::attack::{
     perform_attack, ready_engaged_enemies, AttackError, AttackKind, AttackReport, AttackSpec,
 };
+use crate::campaign::{apply_setup_trauma, ApplyTraumaReport, CampaignError};
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::draw::{draw_investigator, DrawError, DrawInvestigatorSpec};
 use crate::encounter::{
@@ -38,6 +39,7 @@ use crate::mount::MountTable;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
 use crate::zone::place_is_in_play;
+use std::collections::BTreeMap;
 
 use super::{cursor, sync_player_order, FrameworkError, FwStep};
 
@@ -115,6 +117,9 @@ pub struct StepCtx {
     pub encounter: EncounterStepPlaces,
     /// SETUP_03 Lead random seed (thin; no PI ask this wave).
     pub lead_seed: u64,
+    /// SETUP_02: investigator_id → (physical trauma → damage, mental → horror).
+    /// Host projects from [`crate::campaign::trauma_marks_for_setup`].
+    pub setup_trauma: BTreeMap<String, (i32, i32)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -139,6 +144,8 @@ pub struct StepBodyReport {
     pub actions_forfeited: Option<(String, i32)>,
     /// SETUP_03: Lead assignment report.
     pub lead: Option<LeadReport>,
+    /// SETUP_02: trauma → damage/horror placement report.
+    pub trauma_applied: Option<ApplyTraumaReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,6 +154,7 @@ pub enum StepBodyError {
     MissingAgendaTokens(String),
     MissingRegion(String),
     MissingEncounterPlaces,
+    Campaign(CampaignError),
     Commit(crate::intent::CommitError),
     Seq(SeqError),
     Draw(DrawError),
@@ -584,6 +592,12 @@ pub fn resolve_current_step(
         ..StepBodyReport::default()
     };
     match step {
+        FwStep::Setup02ApplyTrauma => {
+            report.trauma_applied = Some(
+                apply_setup_trauma(snap, rt, &ctx.setup_trauma)
+                    .map_err(StepBodyError::Campaign)?,
+            );
+        }
         FwStep::Setup03ChooseLeadInvestigator => {
             report.lead = Some(
                 setup_choose_lead_random(snap, ctx.lead_seed).map_err(StepBodyError::Lead)?,
