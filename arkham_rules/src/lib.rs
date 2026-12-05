@@ -134,10 +134,13 @@ pub use scenario::{
     ENTER_RESOLUTION_FLOW, NO_RESOLUTION_VALUE, RESOLUTION_KEY, SCENARIO_RESOLUTION_STEP,
 };
 pub use campaign::{
-    check as campaign_check, check_notes, commit_campaign, cross_out as campaign_cross_out,
-    gathering_outcome_body, record_phrase, resolve_gathering_after_resolution, resolve_outcome,
-    resolve_outcome_body, CampaignError, CampaignIntent, CampaignLog, CampaignLogEntry,
-    CampaignState, OutcomeBody, OutcomeReport, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED,
+    apply_setup_trauma, apply_setup_trauma_body, apply_setup_trauma_from_campaign,
+    apply_trauma_delta, check as campaign_check, check_notes, commit_campaign,
+    cross_out as campaign_cross_out, enroll_investigator, gathering_outcome_body, record_phrase,
+    resolve_gathering_after_resolution, resolve_outcome, resolve_outcome_body,
+    trauma_marks_for_setup, ApplyTraumaReport, CampaignError, CampaignIntent,
+    CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry, CampaignState, OutcomeBody,
+    OutcomeReport, TraumaDeltaReport, APPLY_TRAUMA_FLOW, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED,
     PHRASE_HOUSE_STILL_STANDING, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING,
     SECTION_CAMPAIGN_NOTES,
 };
