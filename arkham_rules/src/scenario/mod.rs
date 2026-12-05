@@ -8,8 +8,9 @@
 //!    [`ResolutionId::NoResolution`] ("if no resolution was reached")
 //!
 //! Lead reselection on eliminate is thin-random in [`crate::lead`] (full PI
-//! deferred). Out of scope here: campaign-log UI, next-scenario transition
-//! (thin placeholders only via Chronicle remember).
+//! deferred). Campaign Log Record after enter-resolution lives in
+//! [`crate::campaign`] (`seq.campaign.resolve_outcome`); this module only
+//! stamps scenario-scoped Remember for the resolution cursor.
 
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::intent::{commit, Intent};
