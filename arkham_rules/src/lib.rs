@@ -136,17 +136,19 @@ pub use scenario::{
 };
 pub use campaign::{
     apply_setup_trauma, apply_setup_trauma_body, apply_setup_trauma_from_campaign,
-    apply_trauma_delta, apply_xp_delta, check as campaign_check, check_notes, commit_campaign,
-    cross_out as campaign_cross_out, deck_add, deck_count, deck_remove, enroll_investigator,
-    gathering_outcome_body, printed_xp_cost, record_phrase, resolve_gathering_after_resolution,
+    apply_trauma_delta, apply_xp_delta, base_xp_cost, check as campaign_check, check_notes,
+    commit_campaign, cross_out as campaign_cross_out, deck_add, deck_count, deck_remove,
+    enroll_investigator, fold_effective_xp_cost, gathering_outcome_body, paid_xp_pips,
+    printed_xp_cost, record_phrase, register_xp_cost_fold, resolve_gathering_after_resolution,
     resolve_outcome, resolve_outcome_body, run_purchase_window, settle_purchase_window_body,
     settle_purchase_window_op, total_victory_display_points, trauma_marks_for_setup,
-    victory_xp_earned, ApplyTraumaReport, CampaignError, CampaignIntent,
+    victory_xp_earned, xp_cost_fold_policy, ApplyTraumaReport, CampaignError, CampaignIntent,
     CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry, CampaignState, DeckEntry,
     DeckMutateReport, OutcomeBody, OutcomeReport, PurchaseKind, PurchaseSettleReport,
-    TraumaDeltaReport, UpgradeWindowOp, UpgradeWindowReport, XpDeltaReport, APPLY_TRAUMA_FLOW,
-    CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED, PHRASE_HOUSE_STILL_STANDING, PLACE_VICTORY_DISPLAY,
-    RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING, SECTION_CAMPAIGN_NOTES, PURCHASE_WINDOW_FLOW,
+    TraumaDeltaReport, UpgradeWindowOp, UpgradeWindowReport, XpCostModifiers, XpDeltaReport,
+    APPLY_TRAUMA_FLOW, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED, PHRASE_HOUSE_STILL_STANDING,
+    PLACE_VICTORY_DISPLAY, PURCHASE_WINDOW_FLOW, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING,
+    SECTION_CAMPAIGN_NOTES, STAT_XP_COST,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
