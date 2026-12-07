@@ -289,6 +289,40 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ---
 
+## 02003 · Jenny Barnes（珍妮·巴恩斯 · The Dilettante）
+
+### 官方印刷（ArkhamDB）
+
+> You collect 1 additional resource during each upkeep phase.
+
+### 问题
+
+- 印刷用 **collect … additional**，易被读成保养阶段 **另一次** 资源 **Gain**（卡牌效果获得）。
+- **01039 Deduction** FAQ：**additional** = 对原有效果数量的修正（Fold）；仍是 **一次** 效果，不是第二次 Gain。
+- 与个人版 **98003 Sacrificial Beast** 对齐：框架保养基础收取 ≠ 卡牌效果 Gain；Jenny 的 +1 是对「将收取数量」的 **modify**，故 Beast 的「禁修正将获量」可挡住它，而无需把 additional 当成第二次 Gain。
+
+### 个人版改写
+
+**EN**
+
+> Constant — During each upkeep phase, modify by +1 the amount of resources you would collect from the framework. This is not a separate resource gain.
+
+**ZH**
+
+> Constant — 在每个保养阶段，将你从框架收取的资源数量修正 +1。这不是另一次资源获得。
+
+### 引擎映射（个人版）
+
+| 句 | 引擎 |
+|---|---|
+| modify by +1 the amount … from the framework | **FoldStat** 叠在框架保养资源收取量上（非独立 Gain） |
+| not a separate resource gain | 不另开卡牌效果 **Gain**；不铸 `seq.card…` |
+| framework upkeep collect | 框架手续收取；非卡牌效果 |
+
+（本条仅文档对照，引擎接通另开。对照：98003。）
+
+---
+
 ## 98003 · Sacrificial Beast（献祭之兽）
 
 ### 官方印刷（ArkhamDB）
@@ -305,7 +339,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 - **01039 Deduction** FAQ：**additional** = 修正原有效果的数量（Fold）；仍是 **一次** 效果，不是第二次 Gain。
 - 官方 Beast FAQ 把 Jenny「collect 1 additional」当成「via a card effect」的 **Gain**，把 Fold/修正量并进 Gain，与上述模型冲突。
-- 个人版拆成两条禁令：(1) 不能通过卡牌效果 **获得** 资源；(2) 卡牌效果不能 **修正** 她将获得的资源数量。框架保养阶段的基础资源收取仍允许；Jenny 的 additional 按数量修正（Fold）禁止，不当第二次 Gain。
+- 个人版拆成两条禁令：(1) 不能通过卡牌效果 **获得** 资源；(2) 卡牌效果不能 **修正** 她将获得的资源数量。框架保养阶段的基础资源收取仍允许；Jenny 的 additional 按数量修正（Fold）禁止，不当第二次 Gain。见 **02003** 个人版。
 
 ### 个人版改写
 
@@ -322,7 +356,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | 句 | 引擎 |
 |---|---|
 | cannot gain resources from card effects | RESTRICTION / Forbid：卡牌效果来源的资源 **Gain** 入口 |
-| cannot modify the amount she would gain | Forbid：卡牌效果对资源获得量的 **FoldStat**（覆盖 Jenny 保养「collect 1 additional」） |
+| cannot modify the amount she would gain | Forbid：卡牌效果对资源获得量的 **FoldStat**（覆盖 Jenny 保养「collect 1 additional」／02003 个人版 modify） |
 | framework upkeep base resource | 非卡牌效果 → 仍收取 |
 
 （不铸 `seq.card…`；本条仅文档对照，引擎接通另开。）
@@ -333,6 +367,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-07 | 02003 Jenny Barnes | 保养 additional → 对框架收取量的 modify（Fold）；明确非另一次 Gain；对齐 98003 |
 | 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
 | 2026-12-01 | 05319 / 08016 | 无改写；打出他人牌控制权 + 08016 共付对照 |
 | 2026-12-01 | 08116 Talisman | 无改写；登记为控制者改写锚（官方 SoT） |
