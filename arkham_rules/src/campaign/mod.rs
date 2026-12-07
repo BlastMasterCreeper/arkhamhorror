@@ -1,25 +1,34 @@
-//! Campaign archive + Campaign Log (剧本日志) — trauma reinjection cut (AHLP-82).
+//! Campaign archive + Campaign Log (剧本日志) — Victory → XP cut (AHLP-84).
 //!
 //! **Separation:** [`CampaignState`] is **not** inside a scenario [`Snapshot`].
 //! Scenario-scoped Remember stays on `facts.chronicle.remembered`; persistent
-//! *Record* phrases and investigator trauma land here (Chronicle family,
+//! *Record* phrases, trauma, and unspent XP land here (Chronicle family,
 //! CREATED, not Register Buff).
 //!
 //! Named flows:
 //! - [`RESOLVE_OUTCOME_FLOW`] = `seq.campaign.resolve_outcome` — guide body after
-//!   [`crate::scenario::enter_resolution`] (RecordPhrase / TraumaDelta / …).
+//!   [`crate::scenario::enter_resolution`] (RecordPhrase / TraumaDelta / XpDelta /
+//!   AwardVictoryXp / …).
 //! - [`APPLY_TRAUMA_FLOW`] = `seq.setup.apply_trauma` — SETUP_02 body: project
 //!   campaign trauma onto board damage/horror (**no** defeat nest).
+//!
+//! **Victory → XP:** guide step reads printed Victory X in the victory display
+//! (+ optional guide constant) → [`CampaignIntent::XpDelta`]. Victory X is a
+//! printed score, **not** a keyword mount.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::characteristic::{victory_points, DefinitionTable};
 use crate::damage::{deal, Affliction, DamageError};
 use crate::intent::CommitReport;
 use crate::scenario::{current_resolution, has_entered_resolution, ResolutionId};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::Snapshot;
+
+/// Board region `place` for the shared victory display (out-of-play).
+pub const PLACE_VICTORY_DISPLAY: &str = "victory_display";
 
 /// Guide-body named flow after enter-resolution (design/11 · survey §4.4).
 pub const RESOLVE_OUTCOME_FLOW: &str = "seq.campaign.resolve_outcome";
@@ -72,7 +81,7 @@ pub struct CampaignInvestigatorRecord {
     pub printed_sanity: i32,
     pub killed: bool,
     pub insane: bool,
-    /// Stub for later XP cut.
+    /// Unspent experience (经验 · 未用 XP). Authority lives on campaign archive.
     pub unspent_xp: i32,
 }
 
@@ -144,6 +153,11 @@ pub enum CampaignIntent {
         physical: i32,
         mental: i32,
     },
+    /// ± unspent XP on an investigator column (design/11 · survey §4.2).
+    XpDelta {
+        investigator_id: String,
+        delta: i32,
+    },
 }
 
 /// Thin Composition stand-in for resolution / interlude guide bodies.
@@ -153,6 +167,14 @@ pub enum OutcomeBody {
     Empty,
     Intents(Vec<CampaignIntent>),
     Then(Vec<OutcomeBody>),
+    /// Read victory-display printed Victory sum + `guide_bonus` → [`XpDelta`] each id.
+    ///
+    /// Executes inside [`RESOLVE_OUTCOME_FLOW`] RESOLVE (not vacuum). Uses
+    /// [`PrintedProfile::victory`] only — never keyword `"victory"`.
+    AwardVictoryXp {
+        investigator_ids: Vec<String>,
+        guide_bonus: i32,
+    },
 }
 
 impl OutcomeBody {
@@ -175,6 +197,24 @@ impl OutcomeBody {
         }])
     }
 
+    pub fn xp_delta(investigator_id: impl Into<String>, delta: i32) -> Self {
+        Self::Intents(vec![CampaignIntent::XpDelta {
+            investigator_id: investigator_id.into(),
+            delta,
+        }])
+    }
+
+    /// Victory display total + guide constant → XpDelta for each investigator.
+    pub fn award_victory_xp(
+        investigator_ids: impl IntoIterator<Item = impl Into<String>>,
+        guide_bonus: i32,
+    ) -> Self {
+        Self::AwardVictoryXp {
+            investigator_ids: investigator_ids.into_iter().map(Into::into).collect(),
+            guide_bonus,
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         matches!(self, Self::Empty) || matches!(self, Self::Then(v) if v.is_empty())
     }
@@ -184,7 +224,7 @@ impl OutcomeBody {
 pub enum CampaignError {
     /// Must enter scenario resolution before resolving campaign outcome.
     NotInResolution,
-    /// TraumaDelta / enroll target missing from campaign roster.
+    /// TraumaDelta / XpDelta / enroll target missing from campaign roster.
     UnknownInvestigator(String),
     /// SETUP_02 placement failed (missing tokens region, …).
     Damage(String),
@@ -202,12 +242,22 @@ pub struct TraumaDeltaReport {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct XpDeltaReport {
+    pub investigator_id: String,
+    pub delta: i32,
+    pub unspent_xp_after: i32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OutcomeReport {
     pub resolved: bool,
     pub created: bool,
     pub phrases_recorded: Vec<String>,
     pub phrases_crossed_out: Vec<String>,
     pub trauma_deltas: Vec<TraumaDeltaReport>,
+    pub xp_deltas: Vec<XpDeltaReport>,
+    /// Victory-display printed sum used by [`OutcomeBody::AwardVictoryXp`] (if any).
+    pub victory_points_counted: Option<i32>,
     pub resolution: Option<ResolutionId>,
     pub source: String,
 }
@@ -327,13 +377,61 @@ pub fn apply_trauma_delta(
     Ok((CommitReport { created: true }, report))
 }
 
+/// Apply ±unspent XP to an enrolled investigator (CREATED).
+pub fn apply_xp_delta(
+    campaign: &mut CampaignState,
+    investigator_id: &str,
+    delta: i32,
+) -> Result<(CommitReport, XpDeltaReport), CampaignError> {
+    let rec = campaign
+        .investigators
+        .get_mut(investigator_id)
+        .ok_or_else(|| CampaignError::UnknownInvestigator(investigator_id.into()))?;
+    if delta != 0 {
+        rec.unspent_xp = (rec.unspent_xp + delta).max(0);
+    }
+    let report = XpDeltaReport {
+        investigator_id: investigator_id.into(),
+        delta,
+        unspent_xp_after: rec.unspent_xp,
+    };
+    // Zero delta still settles as CREATED when the leaf ran (guide wrote XpDelta).
+    Ok((CommitReport { created: true }, report))
+}
+
+/// Sum printed Victory X of cards currently in any `victory_display` region.
+///
+/// Uses [`victory_points`] / [`PrintedProfile::victory`] only — Vengeance and
+/// fake `"victory"` keywords do **not** contribute.
+pub fn total_victory_display_points(snap: &Snapshot, defs: &DefinitionTable) -> i32 {
+    let mut total = 0;
+    for region in snap.data.board.regions.values() {
+        if region.place != PLACE_VICTORY_DISPLAY {
+            continue;
+        }
+        for card_id in &region.card_ids {
+            let Some(card) = snap.data.board.cards.get(card_id) else {
+                continue;
+            };
+            total += victory_points(defs, &card.definition_id);
+        }
+    }
+    total
+}
+
+/// Experience earned this resolution: victory-display total + guide constant (≥ 0).
+pub fn victory_xp_earned(snap: &Snapshot, defs: &DefinitionTable, guide_bonus: i32) -> i32 {
+    (total_victory_display_points(snap, defs) + guide_bonus).max(0)
+}
+
 /// Commit campaign-scoped intents (CREATED when any write lands).
 pub fn commit_campaign(
     campaign: &mut CampaignState,
     intents: &[CampaignIntent],
-) -> Result<(CommitReport, Vec<TraumaDeltaReport>), CampaignError> {
+) -> Result<(CommitReport, Vec<TraumaDeltaReport>, Vec<XpDeltaReport>), CampaignError> {
     let mut created = false;
     let mut trauma_deltas = Vec::new();
+    let mut xp_deltas = Vec::new();
     for intent in intents {
         match intent {
             CampaignIntent::RecordPhrase { section, text } => {
@@ -354,22 +452,33 @@ pub fn commit_campaign(
                 created |= report.created;
                 trauma_deltas.push(delta);
             }
+            CampaignIntent::XpDelta {
+                investigator_id,
+                delta,
+            } => {
+                let (report, xp) = apply_xp_delta(campaign, investigator_id, *delta)?;
+                created |= report.created;
+                xp_deltas.push(xp);
+            }
         }
     }
-    Ok((CommitReport { created }, trauma_deltas))
+    Ok((CommitReport { created }, trauma_deltas, xp_deltas))
 }
 
 fn execute_body(
     campaign: &mut CampaignState,
+    snap: &Snapshot,
+    defs: &DefinitionTable,
     body: &OutcomeBody,
     report: &mut OutcomeReport,
 ) -> Result<(), CampaignError> {
     match body {
         OutcomeBody::Empty => Ok(()),
         OutcomeBody::Intents(intents) => {
-            let (cr, deltas) = commit_campaign(campaign, intents)?;
+            let (cr, trauma, xp) = commit_campaign(campaign, intents)?;
             report.created |= cr.created;
-            report.trauma_deltas.extend(deltas);
+            report.trauma_deltas.extend(trauma);
+            report.xp_deltas.extend(xp);
             for intent in intents {
                 match intent {
                     CampaignIntent::RecordPhrase { text, .. } => {
@@ -378,15 +487,34 @@ fn execute_body(
                     CampaignIntent::CrossOut { text, .. } => {
                         report.phrases_crossed_out.push(text.clone());
                     }
-                    CampaignIntent::TraumaDelta { .. } => {}
+                    CampaignIntent::TraumaDelta { .. } | CampaignIntent::XpDelta { .. } => {}
                 }
             }
             Ok(())
         }
         OutcomeBody::Then(steps) => {
             for step in steps {
-                execute_body(campaign, step, report)?;
+                execute_body(campaign, snap, defs, step, report)?;
             }
+            Ok(())
+        }
+        OutcomeBody::AwardVictoryXp {
+            investigator_ids,
+            guide_bonus,
+        } => {
+            let counted = total_victory_display_points(snap, defs);
+            let earned = (counted + guide_bonus).max(0);
+            report.victory_points_counted = Some(counted);
+            let intents: Vec<CampaignIntent> = investigator_ids
+                .iter()
+                .map(|id| CampaignIntent::XpDelta {
+                    investigator_id: id.clone(),
+                    delta: earned,
+                })
+                .collect();
+            let (cr, _trauma, xp) = commit_campaign(campaign, &intents)?;
+            report.created |= cr.created;
+            report.xp_deltas.extend(xp);
             Ok(())
         }
     }
@@ -396,6 +524,7 @@ fn execute_body(
 pub fn resolve_outcome_body(
     campaign: &mut CampaignState,
     snap: &Snapshot,
+    defs: &DefinitionTable,
     body: &OutcomeBody,
     source: &str,
 ) -> Result<OutcomeReport, CampaignError> {
@@ -408,10 +537,12 @@ pub fn resolve_outcome_body(
         phrases_recorded: Vec::new(),
         phrases_crossed_out: Vec::new(),
         trauma_deltas: Vec::new(),
+        xp_deltas: Vec::new(),
+        victory_points_counted: None,
         resolution: current_resolution(snap),
         source: source.into(),
     };
-    execute_body(campaign, body, &mut report)?;
+    execute_body(campaign, snap, defs, body, &mut report)?;
     Ok(report)
 }
 
@@ -423,6 +554,7 @@ pub fn resolve_outcome(
     campaign: &mut CampaignState,
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
+    defs: &DefinitionTable,
     body: OutcomeBody,
     source: &str,
 ) -> Result<OutcomeReport, CampaignError> {
@@ -436,7 +568,7 @@ pub fn resolve_outcome(
     let source_c = source.clone();
     let nested = {
         let run_body = |snap: &mut Snapshot, _rt: &mut SeqRuntime| {
-            match resolve_outcome_body(&mut owned, snap, &body_c, &source_c) {
+            match resolve_outcome_body(&mut owned, snap, defs, &body_c, &source_c) {
                 Ok(rep) => Ok(rep),
                 Err(e) => Err(SeqError::Halt(format!("campaign.resolve_outcome:{e:?}"))),
             }
@@ -466,6 +598,8 @@ pub fn resolve_outcome(
             phrases_recorded: Vec::new(),
             phrases_crossed_out: Vec::new(),
             trauma_deltas: Vec::new(),
+            xp_deltas: Vec::new(),
+            victory_points_counted: None,
             resolution: current_resolution(snap),
             source,
         }),
@@ -490,6 +624,7 @@ pub fn resolve_gathering_after_resolution(
     campaign: &mut CampaignState,
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
+    defs: &DefinitionTable,
     resolution: ResolutionId,
     source: &str,
 ) -> Result<(crate::scenario::EnterResolutionReport, OutcomeReport), CampaignError> {
@@ -504,6 +639,7 @@ pub fn resolve_gathering_after_resolution(
         campaign,
         snap,
         rt,
+        defs,
         body,
         &format!("notz.{SCENARIO_GATHERING}.{}", id.chronicle_value()),
     )?;
@@ -630,6 +766,7 @@ pub fn apply_setup_trauma_from_campaign(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::characteristic::PrintedProfile;
     use crate::framework::{
         advance_resolving, begin_setup, resolve_current_step, FwStep, StepCtx,
     };
@@ -675,6 +812,14 @@ mod tests {
                 ..Region::default()
             },
         );
+        regions.insert(
+            "victory".into(),
+            Region {
+                id: "victory".into(),
+                place: PLACE_VICTORY_DISPLAY.into(),
+                ..Region::default()
+            },
+        );
         let mut seats = BTreeMap::new();
         seats.insert("inv1".into(), Seat::fresh(3));
         let mut snap = Snapshot::default();
@@ -683,6 +828,10 @@ mod tests {
         snap.data.framework.lead_investigator_id = "inv1".into();
         snap.run.framework.step = "INV_2_2_1_TAKE_ACTION".into();
         snap
+    }
+
+    fn empty_defs() -> DefinitionTable {
+        DefinitionTable::default()
     }
 
     #[test]
@@ -710,6 +859,7 @@ mod tests {
         let err = resolve_outcome_body(
             &mut camp,
             &snap,
+            &empty_defs(),
             &OutcomeBody::record_notes(PHRASE_HOUSE_BURNED),
             "test",
         )
@@ -723,11 +873,13 @@ mod tests {
         let mut camp = CampaignState::notz();
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
 
         let (enter, outcome) = resolve_gathering_after_resolution(
             &mut camp,
             &mut snap,
             &mut rt,
+            &defs,
             ResolutionId::Numbered(1),
             "test:gathering.R1",
         )
@@ -767,6 +919,7 @@ mod tests {
         let mut camp = CampaignState::notz();
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
         let enter: EnterResolutionReport =
             enter_numbered_resolution(&mut snap, &mut rt, 2, "test:R2").unwrap();
         assert!(enter.entered);
@@ -775,6 +928,7 @@ mod tests {
             &mut camp,
             &mut snap,
             &mut rt,
+            &defs,
             body,
             "notz.the_gathering.2",
         )
@@ -802,14 +956,16 @@ mod tests {
         enroll_investigator(&mut camp, "inv1", 7, 5);
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
         enter_numbered_resolution(&mut snap, &mut rt, 1, "test:trauma").unwrap();
 
         let body = OutcomeBody::Then(vec![
             OutcomeBody::record_notes(PHRASE_HOUSE_BURNED),
             OutcomeBody::trauma_delta("inv1", 1, 2),
         ]);
-        let outcome = resolve_outcome(&mut camp, &mut snap, &mut rt, body, "test:trauma.body")
-            .unwrap();
+        let outcome =
+            resolve_outcome(&mut camp, &mut snap, &mut rt, &defs, body, "test:trauma.body")
+                .unwrap();
 
         assert!(outcome.created);
         assert_eq!(outcome.trauma_deltas.len(), 1);
@@ -833,12 +989,14 @@ mod tests {
         enroll_investigator(&mut camp, "inv1", 3, 5);
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
         enter_numbered_resolution(&mut snap, &mut rt, 1, "test:kill").unwrap();
 
         let outcome = resolve_outcome(
             &mut camp,
             &mut snap,
             &mut rt,
+            &defs,
             OutcomeBody::trauma_delta("inv1", 3, 0),
             "test:kill.body",
         )
@@ -857,11 +1015,13 @@ mod tests {
         enroll_investigator(&mut camp, "inv1", 7, 5);
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
         enter_numbered_resolution(&mut snap, &mut rt, 1, "test:setup").unwrap();
         resolve_outcome(
             &mut camp,
             &mut snap,
             &mut rt,
+            &defs,
             OutcomeBody::trauma_delta("inv1", 2, 1),
             "test:setup.outcome",
         )
@@ -924,5 +1084,146 @@ mod tests {
         // Direct resolve still ok.
         let again = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
         assert!(again.trauma_applied.is_some());
+    }
+
+    #[test]
+    fn xp_delta_in_outcome_writes_unspent_xp() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 1;
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:xp").unwrap();
+
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::xp_delta("inv1", 3),
+            "test:xp.body",
+        )
+        .unwrap();
+
+        assert!(outcome.created);
+        assert_eq!(outcome.xp_deltas.len(), 1);
+        assert_eq!(outcome.xp_deltas[0].delta, 3);
+        assert_eq!(outcome.xp_deltas[0].unspent_xp_after, 4);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 4);
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == RESOLVE_OUTCOME_FLOW));
+    }
+
+    #[test]
+    fn victory_display_to_xp_under_named_flow() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let mut snap = mini_snap();
+        // Two cards in victory display: Victory 2 + Victory 1 = 3; guide +1 → 4 XP.
+        snap.data
+            .board
+            .cards
+            .insert("e1".into(), card("e1", CardType::Enemy, "encounter"));
+        snap.data
+            .board
+            .cards
+            .insert("e2".into(), card("e2", CardType::Enemy, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["e1".into(), "e2".into()];
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "e1",
+            PrintedProfile {
+                victory: 2,
+                vengeance: 5, // must not count toward XP
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "e2",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        // Keyword-only "victory" with printed 0 must not inflate the total.
+        snap.data
+            .board
+            .cards
+            .insert("fake".into(), card("fake", CardType::Enemy, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids
+            .push("fake".into());
+        defs.insert(
+            "fake",
+            PrintedProfile {
+                keywords: std::collections::BTreeSet::from(["victory".into()]),
+                victory: 0,
+                ..PrintedProfile::default()
+            },
+        );
+
+        assert_eq!(total_victory_display_points(&snap, &defs), 3);
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:victory.xp").unwrap();
+
+        let body = OutcomeBody::Then(vec![
+            OutcomeBody::record_notes(PHRASE_HOUSE_BURNED),
+            OutcomeBody::award_victory_xp(["inv1"], 1),
+        ]);
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            body,
+            "notz.the_gathering.1.xp",
+        )
+        .unwrap();
+
+        assert!(outcome.resolved);
+        assert!(outcome.created);
+        assert_eq!(outcome.victory_points_counted, Some(3));
+        assert_eq!(outcome.xp_deltas.len(), 1);
+        assert_eq!(outcome.xp_deltas[0].delta, 4);
+        assert_eq!(outcome.xp_deltas[0].unspent_xp_after, 4);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 4);
+        assert!(check_notes(&camp, PHRASE_HOUSE_BURNED));
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == RESOLVE_OUTCOME_FLOW));
+    }
+
+    #[test]
+    fn vacuum_xp_rejected_without_resolution() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let snap = mini_snap();
+        let err = resolve_outcome_body(
+            &mut camp,
+            &snap,
+            &empty_defs(),
+            &OutcomeBody::xp_delta("inv1", 2),
+            "test:vacuum.xp",
+        )
+        .unwrap_err();
+        assert!(matches!(err, CampaignError::NotInResolution));
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 0);
     }
 }
