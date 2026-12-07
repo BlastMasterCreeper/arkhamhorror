@@ -35,11 +35,15 @@ func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -
 	var location_id_copy := location_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(DISCOVER) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
-	test.on_success = func(_ctx: SkillTestContext) -> void:
-		var plan := AmountPlan.discover_single(location_id_copy, 1)
-		if game_ctx != null and game_ctx.modifiers != null:
-			plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
-		ModifierEngine.settle_amount_plan(game_ctx, plan, {"inv_id": inv_copy})
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			var plan := AmountPlan.discover_single(location_id_copy, 1)
+			if game_ctx != null and game_ctx.modifiers != null:
+				plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
+			ModifierEngine.settle_amount_plan(game_ctx, plan, {"inv_id": inv_copy}),
+		&"investigate.discover"
+	)
 	var result := _skill_tests.run_full_test(test, game_ctx, commits)
 	return {
 		"ok": true,
@@ -108,14 +112,22 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(ATTACK_DAMAGE) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
-	test.on_success = func(_ctx: SkillTestContext) -> void:
-		var plan := AmountPlan.attack_damage_single(enemy_id_copy, 1)
-		if game_ctx != null and game_ctx.modifiers != null:
-			plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
-		ModifierEngine.settle_amount_plan(game_ctx, plan)
-	test.on_fail = func(_ctx: SkillTestContext) -> void:
-		var fight_damage: int = int(extra.get("fight_damage", 1))
-		FightFailRedirectResolver.try_redirect(game_ctx, inv_copy, enemy_id_copy, fight_damage)
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			var plan := AmountPlan.attack_damage_single(enemy_id_copy, 1)
+			if game_ctx != null and game_ctx.modifiers != null:
+				plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
+			ModifierEngine.settle_amount_plan(game_ctx, plan),
+		&"fight.damage"
+	)
+	test.enqueue_st7_fail(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			var fight_damage: int = int(extra.get("fight_damage", 1))
+			FightFailRedirectResolver.try_redirect(game_ctx, inv_copy, enemy_id_copy, fight_damage),
+		&"fight.fail_redirect"
+	)
 	var result := _skill_tests.run_full_test(test, game_ctx, commits)
 	return {
 		"ok": true,
@@ -144,8 +156,12 @@ func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：成功 → nest 躲避效果核（非 pop 后父 Seq；非真空 disengage+exhaust）。
-	test.on_success = func(_ctx: SkillTestContext) -> void:
-		EvadeFlow.after_attempt_success(game_ctx, enemy_id_copy, inv_copy)
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			EvadeFlow.after_attempt_success(game_ctx, enemy_id_copy, inv_copy),
+		&"evade.effect"
+	)
 	var result := _skill_tests.run_full_test(test, game_ctx, commits)
 	return {
 		"ok": true,

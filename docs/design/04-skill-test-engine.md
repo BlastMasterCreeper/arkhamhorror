@@ -164,20 +164,31 @@ base = investigator.get_skill(skill)
 
 ### 3.7 ST.7 Apply results
 
-> **FAQ / Grimoire**：凡依附 **本次检定 success/fail 判定** 的后果 — 包括 *If you succeed/fail*、*If this test is successful/failed*、*for each point you fail by*、committed skill *If this test is successful…*、chaos token *fail by X+* — **均在 ST.7 统一执行**；**不是** ST.6 嵌套时点，**不是** `seq.skill_test.*` nest pop 后父 Composition 的 Seq 步（OQ-05-03 · 07-composition §3.3）。
+> **FAQ / Grimoire / RR「Skill Test Results and Advanced Timing」**：凡依附 **本次检定 success/fail 判定** 的后果 — 包括 *If you succeed/fail*、*If this test is successful/failed*、*for each point you fail by*、committed skill *If this test is successful…*、chaos token *fail by X+* — **均在 ST.7 统一执行**；**不是** ST.6 嵌套时点，**不是** `seq.skill_test.*` nest pop 后父 Composition 的 Seq 步（OQ-05-03 · 07-composition §3.3）。
 
-**引擎落点**：`SkillTestSt7Plan` — 内联 **Composition 树**（可含 Choice / Seq / Atom），由 `SkillTestEngine.step_apply_results` 在 ST.7 调用 `CompositionExecutor`；**不**新建 TriggeringCondition。
+**FAQ 内联有序（已裁决）**：ST.7 时成功（失败同理）检定的 **全部效果先一并确定**，再 **one at a time** 结算。这是 **规则自带的内联排序**（框架步内 Seq 式逐条），**不是** Simultaneous 同优先级嵌套、也 **不是** TimingBus 同优先级玩家排序窗（ResponseWindow）。
 
-| 卡面模式 | `SkillTestSt7Plan` 槽 | ST.7 行为 |
+依赖成功/失败的 **reaction / Forced**（*After you successfully…*）按 FAQ 在 **ST.6** 触发；**不要**并进 ST.7 同时组。反击 / 警戒 / Haunted 仍在 **全部 ST.7 apply 完成之后**（post-ST7）。
+
+**引擎落点**：
+
+1. 各来源经 `SkillTestContext.enqueue_st7_*` / `SkillTestSt7Composition.register_plan` **入队** `SkillTestSt7Result`（带 `SourceKind`）。
+2. `SkillTestEngine.step_apply_results`：`collect_batch`（按成败过滤 → 默认序 → fail_by_each 展开）→ **逐条** `effect.call`（写 `st7_apply_log`）；内联 Composition 经 `CompositionMount` / `CompositionExecutor`。
+3. **不**新建 TriggeringCondition；**不** Simultaneous flush。
+
+| 卡面模式 | 入队 / 槽 | ST.7 行为 |
 |---|---|---|
-| *If this test is successful…* / *If you succeed…* | `on_success` | success 时 execute 一次 |
+| 检定本身默认后果（发现线索 / 攻击伤害 / 躲避核…） | `SourceKind.TEST_DEFAULT` | 按结局入队一条 |
+| *If this test is successful…* / *If you succeed…* | `SkillTestSt7Plan.on_success` → `INITIATOR`（或 `COMMITTED`） | success 时 execute 一次 |
 | *If you fail…* / *If this test fails…* | `on_fail` | fail 时 execute 一次 |
-| *For each point you fail by…* | `on_fail_by_each` | fail 时 execute × `fail_by` |
-| Committed skill 成功/失败支 | 同上（由 commit 注册进 plan） | 同左 |
-| Symbol *fail by X+* | `st7_fail_by_effects` 回调 | fail 且 `fail_by ≥ X` |
+| *For each point you fail by…* | `on_fail_by_each` | fail 时展开为 × `fail_by` 条，逐条 |
+| Symbol *on_success / on_fail / fail by X+* | `SourceKind.SYMBOL` | 按门槛过滤后入批 |
+
+**默认序（稳定）**：`TEST_DEFAULT` → `INITIATOR` → `COMMITTED` → `SYMBOL`；同档按入队序。
+
+**`ORDER_ST7`（收口）**：若实现，仅「内联队列谁先谁后」的薄 PI（可重排本批 `SkillTestSt7Result`）；**默认用上表稳定序**。禁止做成 ResponseWindow / 同优先级竞争窗。本刀不落完整 ORDER UI。
 
 - ST.6 仅判定 success/fail 并计算 `fail_by`（**不在 ST.6 执行上述后果**）
-- 调查员选顺序（多个 ST.7 结果）— 待 `PlayerInteractionGate.ORDER_ST7`（open question）
 
 ### 3.8 ST.8 End
 
@@ -459,6 +470,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 | OQ-04-02 | **Peril = 遭遇帧内持续 Cannot**（§4）；嵌套检定 ST.8 后入队仍不可协助。见 §4、§6。 | 2026-05-25 |
 | OQ-04-03 | **否。** 子检定入队，父检定继续 ST.5→ST.8；子检定于父 **ST.8 后**执行。 | 2026-05-25 |
 | OQ-05-03 | **Fail by 条件效果在 ST.7 结算**（ST.6 仅算 `fail_by`）。 | 2026-05-25 |
+| OQ-04-ST7-ORDER | **ST.7 内联有序**：本批效果先确定再 one at a time；默认 `TEST_DEFAULT → INITIATOR → COMMITTED → SYMBOL`。`ORDER_ST7` 仅可选薄 PI 重排内联队列，≠ Simultaneous / ResponseWindow。reaction/Forced after success\|fail @ ST.6；反击/警戒/Haunted @ post-ST7。 | 2026-12-07 |
 | OQ-PERIL-01 | drawer **confer** 仅 Presentation / 联机礼仪；引擎不阻断 drawer 行动。 | 2026-06-18 |
 
 ---
@@ -467,6 +479,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-07 | v0.8 | §3.7：FAQ 内联有序；收口 ORDER_ST7；`SkillTestSt7Result` 队列 |
 | 2026-05-25 | v0.1 | 初稿 |
 | 2026-05-25 | v0.2 | OQ-04-01 裁决；修正 ST.3 无 Window、ST.4 后 Window 仅整链一次 |
 | 2026-05-25 | v0.3 | OQ-04-02 裁决：Peril 覆盖 encounter 结算帧；嵌套检定 ST.8 后入队仍不可协助 |

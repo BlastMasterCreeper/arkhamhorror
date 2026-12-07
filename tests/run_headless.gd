@@ -320,6 +320,8 @@ func _initialize() -> void:
 	_run_test("PERIL-06 drawer play and trigger allowed", _test_peril_drawer_play_trigger_ok)
 	_run_test("PERIL-07 peril registers via seq.effect.register", _test_peril_register_no_vacuum)
 	_run_test("ST-07 apply success callback", _test_st_apply_success)
+	_run_test("ST-07b inline order default then initiator", _test_st7_inline_order_success)
+	_run_test("ST-07c fail path ordered one-at-a-time", _test_st7_inline_order_fail)
 	_run_test("ST-08 end discards committed", _test_st_end_cleanup)
 	_run_test("BAG-LEDGER-01 skill reveal ledger clears at ST.8", _test_bag_ledger_skill_reveal)
 	_run_test("BAG-LEDGER-02 ability curse if-revealed binary eager", _test_bag_ledger_ability_curse_gate)
@@ -7654,6 +7656,77 @@ func _test_st_apply_success() -> bool:
 		flags.applied = true
 	st.run(test)
 	return flags.applied
+
+
+func _test_st7_inline_order_success() -> bool:
+	## FAQ：成功后果先收集再 one at a time；默认 TEST_DEFAULT → INITIATOR（入队倒序仍按源序）。
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0)])
+	var st := SkillTestHelper.new(h.ctx)
+	var test := st.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 0)
+	var seen: Array[StringName] = []
+	var mid := {"default_done": false, "initiator_saw_default": false}
+	## 故意先入队 INITIATOR，再入队 TEST_DEFAULT —— apply 须重排。
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.INITIATOR,
+		func(_ctx: SkillTestContext) -> void:
+			mid.initiator_saw_default = bool(mid.default_done)
+			seen.append(&"initiator"),
+		&"initiator"
+	)
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			mid.default_done = true
+			seen.append(&"default"),
+		&"default"
+	)
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.SYMBOL,
+		func(_ctx: SkillTestContext) -> void:
+			seen.append(&"symbol"),
+		&"symbol"
+	)
+	st.run(test)
+	return (
+		test.success
+		and test.success_applied
+		and seen == [&"default", &"initiator", &"symbol"]
+		and test.st7_apply_log == [&"default", &"initiator", &"symbol"]
+		and bool(mid.initiator_saw_default)
+	)
+
+
+func _test_st7_inline_order_fail() -> bool:
+	## 失败路径：TEST_DEFAULT → INITIATOR 逐条；非 Simultaneous（后者看见前者写）。
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(-8)])
+	var st := SkillTestHelper.new(h.ctx)
+	var test := st.make_test(&"inv_1", AhcEnums.SkillType.COMBAT, 5)
+	var seen: Array[StringName] = []
+	var mid := {"redirect_done": false, "card_saw_redirect": false}
+	test.enqueue_st7_fail(
+		SkillTestSt7Result.SourceKind.INITIATOR,
+		func(_ctx: SkillTestContext) -> void:
+			mid.card_saw_redirect = bool(mid.redirect_done)
+			seen.append(&"card_fail"),
+		&"card_fail"
+	)
+	test.enqueue_st7_fail(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			mid.redirect_done = true
+			seen.append(&"redirect"),
+		&"redirect"
+	)
+	st.run(test)
+	return (
+		not test.success
+		and test.fail_applied
+		and seen == [&"redirect", &"card_fail"]
+		and test.st7_apply_log == [&"redirect", &"card_fail"]
+		and bool(mid.card_saw_redirect)
+	)
 
 
 func _test_st_end_cleanup() -> bool:

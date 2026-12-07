@@ -563,6 +563,23 @@ pub struct ChoiceState {
     pub candidates: Vec<String>,
 }
 
+/// ST.7 内联结果源序（FAQ one-at-a-time；≠ Simultaneous）。
+pub mod st7_source {
+    pub const TEST_DEFAULT: u8 = 0;
+    pub const INITIATOR: u8 = 1;
+    pub const COMMITTED: u8 = 2;
+    pub const SYMBOL: u8 = 3;
+}
+
+/// Queued ST.7 apply item (collect → resolve one at a time).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct St7QueuedResult {
+    pub source_kind: u8,
+    pub label: String,
+    /// `true` = success path; `false` = fail path.
+    pub on_success: bool,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SkillTest {
     pub test_id: String,
@@ -586,6 +603,10 @@ pub struct SkillTest {
     /// Player Window focus on this test (≠ Framework cursor; OQ-04-01).
     pub waiting_player_window: bool,
     pub pending_player_window: String,
+    /// ST.7 results collected before apply (FAQ inline order).
+    pub st7_queue: Vec<St7QueuedResult>,
+    /// Labels applied one-at-a-time during ST.7 (audit / tests).
+    pub st7_apply_log: Vec<String>,
 }
 
 impl Snapshot {
