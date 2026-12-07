@@ -521,9 +521,11 @@ Choice(must, filter=dry_run_executable):
   B: direct_damage(1) + direct_horror(1) + grant_surge
 ```
 
-#### 检定 ST.7 内联效果（已裁决 2026-07-08）
+#### 检定 ST.7 内联效果（已裁决 2026-07-08 · 有序收口 2026-12-07）
 
-凡 *If you succeed/fail*、*If this test is successful/failed*、*for each fail by*、committed *If successful…* — **均属 ST.7 内联 Composition**（`SkillTestSt7Plan`），**不是**显现/Revelation 父 Seq 的 post-nest 步。检定本身仍 **nest** `seq.skill_test.*`（15 §17.5）。
+凡 *If you succeed/fail*、*If this test is successful/failed*、*for each fail by*、committed *If successful…* — **均属 ST.7 内联 Composition**（`SkillTestSt7Plan` / `SkillTestSt7Result` 队列），**不是**显现/Revelation 父 Seq 的 post-nest 步。检定本身仍 **nest** `seq.skill_test.*`（15 §17.5）。
+
+**有序**：本批先收集再 **one at a time**（Seq 式）；**不是** `Simultaneous` 组 commit 后 flush。默认源序与 `ORDER_ST7` 薄 PI 边界见 [04 §3.7](04-skill-test-engine.md#37-st7-apply-results)。
 
 编译 JSON：
 

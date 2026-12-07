@@ -222,7 +222,37 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
         reveal_batch_start: 0,
         waiting_player_window: false,
         pending_player_window: String::new(),
+        st7_queue: Vec::new(),
+        st7_apply_log: Vec::new(),
     });
+}
+
+/// Enqueue an ST.7 result (call before ST.7; applied one-at-a-time in source order).
+pub fn enqueue_st7(snap: &mut Snapshot, entry: crate::world::St7QueuedResult) {
+    if let Ok(st) = current_mut(snap) {
+        st.st7_queue.push(entry);
+    }
+}
+
+/// Collect matching ST.7 entries and resolve labels one-at-a-time (stable source order).
+fn apply_st7_inline(snap: &mut Snapshot) {
+    let st = match current_mut(snap) {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    let success = st.success.unwrap_or(false);
+    let mut batch: Vec<(u8, usize, String)> = st
+        .st7_queue
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.on_success == success)
+        .map(|(i, e)| (e.source_kind, i, e.label.clone()))
+        .collect();
+    batch.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    st.st7_apply_log.clear();
+    for (_, _, label) in batch {
+        st.st7_apply_log.push(label);
+    }
 }
 
 /// One linear step. ST.3/ST.4 use chaos bag; ST.5/ST.6 compute.
@@ -271,7 +301,8 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         }
         StStep::St8End => {}
         StStep::St7Apply => {
-            // ST.7 plan Composition later; return tokens at end of ST.8 enter.
+            // FAQ: determine batch, resolve one at a time (inline Seq; ≠ Simultaneous).
+            apply_st7_inline(snap);
         }
         StStep::St1Begin | StStep::St2Commit => {}
     }
@@ -606,6 +637,65 @@ mod tests {
         assert_eq!(snap.data.chaos_bag.pool[0].kind, "bless");
         assert_eq!(snap.data.chaos_bag.tokens.len(), 1);
         assert_eq!(snap.data.chaos_bag.tokens[0].kind, "numeric");
+    }
+
+    #[test]
+    fn st7_inline_order_success_default_then_initiator() {
+        use crate::world::{st7_source, St7QueuedResult};
+        let mut snap = Snapshot::default();
+        begin(&mut snap, req(5, 1));
+        // Enqueue out of source order — apply must restack.
+        enqueue_st7(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::INITIATOR,
+                label: "initiator".into(),
+                on_success: true,
+            },
+        );
+        enqueue_st7(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::TEST_DEFAULT,
+                label: "default".into(),
+                on_success: true,
+            },
+        );
+        enqueue_st7(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::SYMBOL,
+                label: "symbol".into(),
+                on_success: true,
+            },
+        );
+        enqueue_st7(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::TEST_DEFAULT,
+                label: "fail_only".into(),
+                on_success: false,
+            },
+        );
+        loop {
+            let arrived = step(&mut snap).unwrap();
+            if waiting_player_window(&snap) {
+                close_player_window(&mut snap);
+            }
+            if arrived == StStep::St8End {
+                break;
+            }
+        }
+        let st = current(&snap).unwrap();
+        assert_eq!(st.success, Some(true));
+        assert_eq!(
+            st.st7_apply_log,
+            vec![
+                "default".to_string(),
+                "initiator".to_string(),
+                "symbol".to_string()
+            ]
+        );
     }
 
     #[test]

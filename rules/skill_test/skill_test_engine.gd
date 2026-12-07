@@ -294,19 +294,22 @@ func step_determine_success(ctx: SkillTestContext) -> bool:
 
 func step_apply_results(ctx: SkillTestContext) -> Dictionary:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_7_APPLY
+	## FAQ：本批效果先确定，再内联 one at a time（非 Simultaneous flush）。
+	SkillTestSt7Composition.bridge_legacy_callables(ctx)
+	var batch: Array = SkillTestSt7Composition.collect_batch(ctx)
+	ctx.st7_apply_log.clear()
+	for raw in batch:
+		var entry: SkillTestSt7Result = raw as SkillTestSt7Result
+		if entry == null or not entry.effect.is_valid():
+			continue
+		ctx.st7_apply_log.append(entry.label)
+		entry.effect.call(ctx)
 	if ctx.success:
-		if ctx.on_success.is_valid():
-			ctx.on_success.call(ctx)
 		ctx.success_applied = true
 	else:
-		if ctx.on_fail.is_valid():
-			ctx.on_fail.call(ctx)
-		for effect in ctx.st7_fail_by_effects:
-			if effect.is_valid():
-				effect.call(ctx)
 		ctx.fail_applied = true
 	_advance_step(AhcEnums.SkillTestStep.ST_7_APPLY, ctx)
-	return {"ok": true}
+	return {"ok": true, "applied": ctx.st7_apply_log.duplicate()}
 
 
 func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:

@@ -18,15 +18,57 @@ var nested_depth: int = 0
 var encounter_resolution_id: StringName = &""
 var pending_nested_tests: Array[SkillTestContext] = []
 var target_enemy_id: StringName = &""
+## @deprecated 兼容旧赋值；ST.7 请用 enqueue_st7_*。step_apply_results 会桥接进队列。
 var on_success: Callable
+## @deprecated 同上。
 var on_fail: Callable
+## @deprecated 同上；新路径走 st7_results + ON_FAIL_BY。
 var st7_fail_by_effects: Array[Callable] = []
+## ST.7 内联结果队列（FAQ：先确定本批，再 one at a time）。
+var st7_results: Array = []
+## 最近一次 ST.7 apply 的 label 序（测试 / 审计；非 Simultaneous flush）。
+var st7_apply_log: Array[StringName] = []
 var waiting_player_window: bool = false
 var pending_player_window: AhcEnums.PlayerWindow = AhcEnums.PlayerWindow.PW_SKILL_TEST_AFTER_COMMIT
 var current_step: AhcEnums.SkillTestStep = AhcEnums.SkillTestStep.ST_1_BEGIN
 var ally_committed: bool = false
 var success_applied: bool = false
 var fail_applied: bool = false
+
+
+func enqueue_st7_result(entry: SkillTestSt7Result) -> void:
+	if entry == null or not entry.effect.is_valid():
+		return
+	entry.order_index = st7_results.size()
+	st7_results.append(entry)
+
+
+func enqueue_st7_success(
+	source_kind: int,
+	effect: Callable,
+	label: StringName = &""
+) -> void:
+	enqueue_st7_result(SkillTestSt7Result.make_success(source_kind, effect, label))
+
+
+func enqueue_st7_fail(
+	source_kind: int,
+	effect: Callable,
+	label: StringName = &""
+) -> void:
+	enqueue_st7_result(SkillTestSt7Result.make_fail(source_kind, effect, label))
+
+
+func enqueue_st7_fail_by(
+	source_kind: int,
+	effect: Callable,
+	threshold: int = 1,
+	each: bool = false,
+	label: StringName = &""
+) -> void:
+	enqueue_st7_result(
+		SkillTestSt7Result.make_fail_by(source_kind, effect, threshold, each, label)
+	)
 ## *If … is revealed*：紧贴 resolved 揭示触发。
 ## 项：{ "kind"|"kinds", "mode": &"any"|"each", "on_match": Callable, "fired": bool }
 ## any（默认）= 自肃本检定至多一次；each = for-each，每枚一次、不自肃。
