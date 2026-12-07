@@ -9,7 +9,7 @@
 //! - [`RESOLVE_OUTCOME_FLOW`] = `seq.campaign.resolve_outcome` — guide body after
 //!   [`crate::scenario::enter_resolution`] (RecordPhrase / TraumaDelta / XpDelta /
 //!   AwardVictoryXp / …).
-//! - [`UPGRADE_WINDOW_FLOW`] = `seq.campaign.upgrade_window` — RR Experience step 2:
+//! - [`PURCHASE_WINDOW_FLOW`] = `seq.campaign.purchase_window` — RR Experience step 2:
 //!   purchase new cards / upgrade existing, spending [`CampaignInvestigatorRecord::unspent_xp`]
 //!   via [`CampaignIntent::XpDelta`] (−) + thin deck mutate (no FoldCost yet).
 //! - [`APPLY_TRAUMA_FLOW`] = `seq.setup.apply_trauma` — SETUP_02 body: project
@@ -39,8 +39,8 @@ pub const PLACE_VICTORY_DISPLAY: &str = "victory_display";
 /// Guide-body named flow after enter-resolution (design/11 · survey §4.4).
 pub const RESOLVE_OUTCOME_FLOW: &str = "seq.campaign.resolve_outcome";
 
-/// RR Experience step 2 — purchase / upgrade window (design purchase-xp-cost-fold §4.1).
-pub const UPGRADE_WINDOW_FLOW: &str = "seq.campaign.upgrade_window";
+/// RR Experience step 2 — purchase / purchase window (design purchase-xp-cost-fold §4.1).
+pub const PURCHASE_WINDOW_FLOW: &str = "seq.campaign.purchase_window";
 
 /// SETUP_02 Take trauma — place damage/horror from campaign records (Grimoire VI.2).
 pub const APPLY_TRAUMA_FLOW: &str = "seq.setup.apply_trauma";
@@ -196,7 +196,7 @@ pub enum CampaignIntent {
     },
 }
 
-/// Purchase / upgrade kind for the upgrade window (XP spend axis).
+/// Purchase / upgrade kind for the purchase window (XP spend axis).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PurchaseKind {
     /// New card from collection → deck (RR: cost = max(1, printed level)).
@@ -205,7 +205,7 @@ pub enum PurchaseKind {
     Upgrade,
 }
 
-/// One confirmed purchase or upgrade inside [`UPGRADE_WINDOW_FLOW`].
+/// One confirmed purchase or upgrade inside [`PURCHASE_WINDOW_FLOW`].
 ///
 /// Host / PI supplies the op after eligibility; this crate settles printed XP
 /// cost + thin deck mutate. **No** FoldCost `xp_cost` modifiers yet.
@@ -380,7 +380,7 @@ pub struct DeckMutateReport {
     pub removed: Vec<String>,
 }
 
-/// One settled purchase or upgrade inside the upgrade window.
+/// One settled purchase or upgrade inside the purchase window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PurchaseSettleReport {
     pub investigator_id: String,
@@ -985,8 +985,8 @@ fn validate_purchase_op(
     Ok(())
 }
 
-/// Pure settle for one purchase / upgrade (no seq envelope). Prefer [`run_upgrade_window`].
-pub fn settle_upgrade_window_op(
+/// Pure settle for one purchase / upgrade (no seq envelope). Prefer [`run_purchase_window`].
+pub fn settle_purchase_window_op(
     campaign: &mut CampaignState,
     op: &UpgradeWindowOp,
 ) -> Result<PurchaseSettleReport, CampaignError> {
@@ -1004,7 +1004,7 @@ pub fn settle_upgrade_window_op(
 }
 
 /// Pure body: settle each op in order (stops on first error; prior ops kept).
-pub fn settle_upgrade_window_body(
+pub fn settle_purchase_window_body(
     campaign: &mut CampaignState,
     ops: &[UpgradeWindowOp],
     source: &str,
@@ -1016,7 +1016,7 @@ pub fn settle_upgrade_window_body(
         source: source.into(),
     };
     for op in ops {
-        let one = settle_upgrade_window_op(campaign, op)?;
+        let one = settle_purchase_window_op(campaign, op)?;
         if one.xp_cost > 0 || !one.deck.added.is_empty() || !one.deck.removed.is_empty() {
             report.created = true;
         }
@@ -1025,11 +1025,11 @@ pub fn settle_upgrade_window_body(
     Ok(report)
 }
 
-/// Nest/run [`UPGRADE_WINDOW_FLOW`] then settle purchase / upgrade ops → Campaign archive.
+/// Nest/run [`PURCHASE_WINDOW_FLOW`] then settle purchase / upgrade ops → Campaign archive.
 ///
 /// Does **not** require scenario resolution (幕间 / between scenarios). Writes are
 /// CREATED Chronicle-family settles under the named-flow envelope (**not** vacuum).
-pub fn run_upgrade_window(
+pub fn run_purchase_window(
     campaign: &mut CampaignState,
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -1043,22 +1043,22 @@ pub fn run_upgrade_window(
     let nested = {
         let run_body = |snap: &mut Snapshot, _rt: &mut SeqRuntime| {
             let _ = snap;
-            match settle_upgrade_window_body(&mut owned, &ops_c, &source_c) {
+            match settle_purchase_window_body(&mut owned, &ops_c, &source_c) {
                 Ok(rep) => Ok(rep),
-                Err(e) => Err(SeqError::Halt(format!("campaign.upgrade_window:{e:?}"))),
+                Err(e) => Err(SeqError::Halt(format!("campaign.purchase_window:{e:?}"))),
             }
         };
         if rt.stack.depth() > 0 {
             rt.nest(
                 snap,
-                Trigger::new(UPGRADE_WINDOW_FLOW),
+                Trigger::new(PURCHASE_WINDOW_FLOW),
                 RunOpts::default(),
                 run_body,
             )
         } else {
             rt.run(
                 snap,
-                Trigger::new(UPGRADE_WINDOW_FLOW),
+                Trigger::new(PURCHASE_WINDOW_FLOW),
                 RunOpts::default(),
                 run_body,
             )
@@ -1716,7 +1716,7 @@ mod tests {
         };
         assert_eq!(buy.printed_xp_cost(), 2);
 
-        let window = run_upgrade_window(
+        let window = run_purchase_window(
             &mut camp,
             &mut snap,
             &mut rt,
@@ -1745,7 +1745,7 @@ mod tests {
             .bus
             .events
             .iter()
-            .any(|e| e.sequence_id == UPGRADE_WINDOW_FLOW));
+            .any(|e| e.sequence_id == PURCHASE_WINDOW_FLOW));
     }
 
     #[test]
@@ -1780,7 +1780,7 @@ mod tests {
         };
         assert_eq!(upgrade.printed_xp_cost(), 2);
 
-        let window = run_upgrade_window(
+        let window = run_purchase_window(
             &mut camp,
             &mut snap,
             &mut rt,
@@ -1799,7 +1799,7 @@ mod tests {
             .bus
             .events
             .iter()
-            .any(|e| e.sequence_id == UPGRADE_WINDOW_FLOW));
+            .any(|e| e.sequence_id == PURCHASE_WINDOW_FLOW));
     }
 
     #[test]
@@ -1817,7 +1817,7 @@ mod tests {
         };
         assert_eq!(buy.printed_xp_cost(), 3);
 
-        let err = settle_upgrade_window_op(&mut camp, &buy).unwrap_err();
+        let err = settle_purchase_window_op(&mut camp, &buy).unwrap_err();
         assert!(matches!(
             err,
             CampaignError::InsufficientXp {
@@ -1847,7 +1847,7 @@ mod tests {
         };
         assert_eq!(upgrade.printed_xp_cost(), 3);
 
-        let err = settle_upgrade_window_op(&mut camp, &upgrade).unwrap_err();
+        let err = settle_purchase_window_op(&mut camp, &upgrade).unwrap_err();
         assert!(matches!(
             err,
             CampaignError::InsufficientXp {
@@ -1874,7 +1874,7 @@ mod tests {
             to_definition_id: "missing2".into(),
             to_level: 2,
         };
-        let err = settle_upgrade_window_op(&mut camp, &upgrade).unwrap_err();
+        let err = settle_purchase_window_op(&mut camp, &upgrade).unwrap_err();
         assert!(matches!(
             err,
             CampaignError::CardNotInDeck {
