@@ -7,8 +7,9 @@
 //!
 //! Cursor [`advance`] / [`begin_round`] / [`begin_setup`] stay side-effect free
 //! for shell steps; step bodies live in [`steps`] — call
-//! [`resolve_current_step`] / [`advance_resolving`] for Setup 03, Mythos
-//! 1.2–1.4, Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
+//! [`resolve_current_step`] / [`advance_resolving`] for Setup 02 (trauma),
+//! Setup 03 (Lead), Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.3,
+//! Upkeep 4.3–4.5.
 //!
 //! Investigation thicken (prefs): **actions + player windows (Initiation)**;
 //! turn rotation = player [`confirm_end_turn`] + [`auto_detect_turn_end`]
@@ -941,6 +942,7 @@ mod step_body_tests {
             enemy_damage: BTreeMap::new(),
             encounter: enc_places(),
             lead_seed: 0,
+            setup_trauma: BTreeMap::new(),
         }
     }
 
