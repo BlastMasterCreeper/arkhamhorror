@@ -289,10 +289,51 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ---
 
+## 98003 · Sacrificial Beast（献祭之兽）
+
+### 官方印刷（ArkhamDB）
+
+> Jenny Barnes cannot gain resources via card effects.
+
+### 官方 FAQ（ArkhamDB / rules form · 2018-02-17）
+
+> Q: Sacrificial Beast indicates Jenny cannot gain resources through card effects. Is Jenny's own effect of collecting an additional resource in upkeep considered gaining resources through a card effect…?
+>
+> A: Yes, the additional resource collected from Jenny’s ability is still a resource gained via a card effect, so while Sacrificial Beast is in play, you will not collect the additional resource from Jenny’s ability.
+
+### 问题
+
+- **01039 Deduction** FAQ：**additional** = 修正原有效果的数量（Fold）；仍是 **一次** 效果，不是第二次 Gain。
+- 官方 Beast FAQ 把 Jenny「collect 1 additional」当成「via a card effect」的 **Gain**，把 Fold/修正量并进 Gain，与上述模型冲突。
+- 个人版拆成两条禁令：(1) 不能通过卡牌效果 **获得** 资源；(2) 卡牌效果不能 **修正** 她将获得的资源数量。框架保养阶段的基础资源收取仍允许；Jenny 的 additional 按数量修正（Fold）禁止，不当第二次 Gain。
+
+### 个人版改写
+
+**EN**
+
+> Jenny Barnes cannot gain resources from card effects, and card effects cannot modify the amount of resources she would gain.
+
+**ZH**
+
+> Jenny Barnes 不能通过卡牌效果获得资源，且卡牌效果不能修正她将获得的资源数量。
+
+### 引擎映射（个人版）
+
+| 句 | 引擎 |
+|---|---|
+| cannot gain resources from card effects | RESTRICTION / Forbid：卡牌效果来源的资源 **Gain** 入口 |
+| cannot modify the amount she would gain | Forbid：卡牌效果对资源获得量的 **FoldStat**（覆盖 Jenny 保养「collect 1 additional」） |
+| framework upkeep base resource | 非卡牌效果 → 仍收取 |
+
+（不铸 `seq.card…`；本条仅文档对照，引擎接通另开。）
+
+---
+
 ## 变更记录
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
 | 2026-12-01 | 05319 / 08016 | 无改写；打出他人牌控制权 + 08016 共付对照 |
 | 2026-12-01 | 08116 Talisman | 无改写；登记为控制者改写锚（官方 SoT） |
 | 2026-11-30 | 09072 Chuck Fergus | 补 +2 无类型检定技能值路径；分清 untyped `skill_value` vs typed 调查员技能；`AlternatePlayGrant` 通用化 |
