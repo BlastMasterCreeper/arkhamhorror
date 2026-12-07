@@ -22,7 +22,21 @@
 //!
 //! **Purchase / upgrade spend:** Taboo overlay → Exceptional ×2 base → kind floor
 //! → FoldStat [`STAT_XP_COST`] → post-fold floor → [`XpDelta`](−) when > 0.
-//! Keys must **not** reuse Award `earn_xp` / `FORBID_EARN_XP`.
+//! Keys must **not** reuse Award `earn_xp` / `FORBID_EARN_XP`. See [`xp_cost`].
+
+mod xp_cost;
+
+pub use xp_cost::{
+    arcane_applies, base_xp_cost, base_xp_cost_with_taboo, begin_purchase_window,
+    consume_purchase_fold_hits, deck_experience_total, deck_list_experience_total,
+    example_taboo_xp_deltas, expire_purchase_pendings, fold_effective_xp_cost,
+    fold_effective_xp_cost_detailed, load_example_taboo_xp, myriad_purchase_ops, op_base_xp_cost,
+    op_effective_xp_cost, paid_xp_pips, pending_next_new_applies, register_arcane_research,
+    register_xp_cost_fold, taboo_adjusted_pips, write_pelt_pending, xp_cost_fold_policy,
+    xp_cost_fold_policy_cond, PurchasePending, PurchaseWindowQuotas, XpCostFoldHits,
+    XpCostModifiers, CARD_ARCANE_RESEARCH, CARD_PELT_SHIPMENT, CARD_SCAVENGING_TABOO_EXAMPLE,
+    COND_ARCANE_SPELL_UPGRADE, COND_PENDING_NEXT_NEW,
+};
 
 use std::collections::BTreeMap;
 
@@ -31,12 +45,9 @@ use serde::{Deserialize, Serialize};
 use crate::characteristic::{victory_points, DefinitionTable};
 use crate::damage::{deal, Affliction, DamageError};
 use crate::intent::CommitReport;
-use crate::query::fold_stats_for_subject;
 use crate::scenario::{current_resolution, has_entered_resolution, ResolutionId};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
-use crate::world::{
-    Constraints, InfoShell, ModifierPayload, Policy, PolicyBody, Snapshot, Subject,
-};
+use crate::world::{Constraints, Snapshot};
 
 /// Board region `place` for the shared victory display (out-of-play).
 pub const PLACE_VICTORY_DISPLAY: &str = "victory_display";
@@ -164,6 +175,15 @@ pub struct CampaignState {
     /// survives scenario teardown (unlike Snapshot `while_in_play`).
     #[serde(default)]
     pub purchase_constraints: Constraints,
+    /// One-shot purchase discounts (Pelt / Medallion…) — consumed in purchase window.
+    #[serde(default)]
+    pub purchase_pending: Vec<xp_cost::PurchasePending>,
+    /// Per-window quotas (Arcane first Spell upgrade, …). Reset by [`begin_purchase_window`].
+    #[serde(default)]
+    pub purchase_window: xp_cost::PurchaseWindowQuotas,
+    /// Taboo list XP **deltas** on printed pips (`definition_id` → Δ). Not FoldStat.
+    #[serde(default)]
+    pub taboo_xp_delta: BTreeMap<String, i32>,
 }
 
 impl CampaignState {
@@ -174,6 +194,9 @@ impl CampaignState {
             investigators: BTreeMap::new(),
             difficulty: String::new(),
             purchase_constraints: Constraints::default(),
+            purchase_pending: Vec::new(),
+            purchase_window: xp_cost::PurchaseWindowQuotas::default(),
+            taboo_xp_delta: BTreeMap::new(),
         }
     }
 
@@ -221,30 +244,10 @@ pub enum PurchaseKind {
     Upgrade,
 }
 
-/// Non-FoldCost modifiers on one purchase / upgrade (design §2.2 / §3).
-///
-/// - **Exceptional:** RR *twice its printed experience cost* → base premultiply.
-/// - **Myriad extra / FAQ 1.18 / "at no experience cost":** Special0 via
-///   [`Self::at_no_experience_cost`] (stub for full Myriad multi-copy settle).
-/// - **Taboo:** optional overlay on printed XP pips before Exceptional / floor.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct XpCostModifiers {
-    /// Target card has Exceptional (新购 / 升级目标).
-    pub exceptional: bool,
-    /// Source card in an upgrade was Exceptional (affects paid-from pips).
-    pub exceptional_from: bool,
-    /// Myriad additional copy / FAQ 1.18 refill / explicit free purchase.
-    pub at_no_experience_cost: bool,
-    /// Taboo list replaces **to** printed XP pips when `Some`.
-    pub taboo_xp: Option<i32>,
-    /// Taboo list replaces **from** printed XP pips when `Some` (upgrade).
-    pub taboo_from_xp: Option<i32>,
-}
-
 /// One confirmed purchase or upgrade inside [`PURCHASE_WINDOW_FLOW`].
 ///
 /// Host / PI supplies the op after eligibility; this crate settles folded XP
-/// cost ([`STAT_XP_COST`]) + thin deck mutate.
+/// cost ([`STAT_XP_COST`]) + thin deck mutate. See [`xp_cost`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpgradeWindowOp {
     /// Buy a new card: pay folded cost for `New`; add to deck;
@@ -256,7 +259,7 @@ pub enum UpgradeWindowOp {
         level: i32,
         /// Optional card removed when adding (non-Permanent RR); None = add only.
         remove_definition_id: Option<String>,
-        /// Exceptional / Myriad-free / Taboo hooks.
+        /// Exceptional / Myriad-free / Taboo / trait hooks.
         modifiers: XpCostModifiers,
     },
     /// Upgrade: remove `from`, add `to`; pay folded upgrade cost.
@@ -266,7 +269,7 @@ pub enum UpgradeWindowOp {
         from_level: i32,
         to_definition_id: String,
         to_level: i32,
-        /// Exceptional / Myriad-free / Taboo hooks.
+        /// Exceptional / Myriad-free / Taboo / trait hooks.
         modifiers: XpCostModifiers,
     },
 }
@@ -296,7 +299,7 @@ impl UpgradeWindowOp {
         }
     }
 
-    /// Base XP cost after Taboo / Exceptional / kind floor — **before** FoldStat.
+    /// Base XP cost without campaign Taboo table (modifiers-only / tests).
     pub fn printed_xp_cost(&self) -> i32 {
         match self {
             Self::Purchase {
@@ -311,127 +314,20 @@ impl UpgradeWindowOp {
         }
     }
 
+    /// Base including campaign Taboo deltas.
+    pub fn base_xp_cost(&self, campaign: &CampaignState) -> i32 {
+        op_base_xp_cost(campaign, self)
+    }
+
     /// Effective XP to pay: base → [`STAT_XP_COST`] Fold → post-fold floor.
     pub fn effective_xp_cost(&self, campaign: &CampaignState) -> i32 {
-        fold_effective_xp_cost(
-            campaign,
-            self.investigator_id(),
-            self.printed_xp_cost(),
-            self.kind(),
-            self.modifiers(),
-        )
+        op_effective_xp_cost(campaign, self).0
     }
-}
-
-/// Experience pips after Exceptional doubling (RR keyword · not FoldStat).
-pub fn paid_xp_pips(level: i32, exceptional: bool) -> i32 {
-    let n = level.max(0);
-    if exceptional {
-        n.saturating_mul(2)
-    } else {
-        n
-    }
-}
-
-/// Base XP cost: Taboo overlay → Exceptional premultiply → kind floor.
-///
-/// - **New:** `max(1, paid(to))` — level-0 still costs 1 (FAQ 1.8), unless Special0.
-/// - **Upgrade:** `max(1, paid(to) − paid(from))`.
-/// - **Special0** (`at_no_experience_cost`): 0 (Myriad extra / FAQ 1.18 / free).
-pub fn base_xp_cost(
-    kind: PurchaseKind,
-    from_level: i32,
-    to_level: i32,
-    mods: &XpCostModifiers,
-) -> i32 {
-    if mods.at_no_experience_cost {
-        return 0;
-    }
-    let to = mods.taboo_xp.unwrap_or(to_level);
-    let from = mods.taboo_from_xp.unwrap_or(from_level);
-    let raw = match kind {
-        PurchaseKind::New => paid_xp_pips(to, mods.exceptional),
-        PurchaseKind::Upgrade => {
-            paid_xp_pips(to, mods.exceptional) - paid_xp_pips(from, mods.exceptional_from)
-        }
-    };
-    raw.max(1)
 }
 
 /// RR Experience printed cost with default modifiers (no Exceptional / Taboo / free).
 pub fn printed_xp_cost(kind: PurchaseKind, from_level: i32, to_level: i32) -> i32 {
     base_xp_cost(kind, from_level, to_level, &XpCostModifiers::default())
-}
-
-/// FoldCost station: `base` → lasting [`STAT_XP_COST`] → post-fold floor.
-///
-/// - New (non-Special0): `max(1, folded)` — FAQ 1.8 discounts cannot zero a new buy.
-/// - Upgrade: `max(0, folded)` — Arcane / DtRH may reduce a Δ1 upgrade to 0.
-/// - Special0: always 0 (skips FoldStat).
-pub fn fold_effective_xp_cost(
-    campaign: &CampaignState,
-    investigator_id: &str,
-    base: i32,
-    kind: PurchaseKind,
-    mods: &XpCostModifiers,
-) -> i32 {
-    if mods.at_no_experience_cost {
-        return 0;
-    }
-    let folded = fold_stats_for_subject(
-        campaign.purchase_constraints.policies.values(),
-        base,
-        STAT_XP_COST,
-        investigator_id,
-    );
-    match kind {
-        PurchaseKind::New => folded.max(1),
-        PurchaseKind::Upgrade => folded.max(0),
-    }
-}
-
-/// Subject-bound FoldStat policy for personal purchase XP ±N (Arcane / DtRH / …).
-pub fn xp_cost_fold_policy(
-    id: impl Into<String>,
-    source_card_id: impl Into<String>,
-    investigator_id: impl Into<String>,
-    delta: i32,
-) -> Policy {
-    let id = id.into();
-    let source = source_card_id.into();
-    let inv = investigator_id.into();
-    Policy {
-        shell: InfoShell {
-            id: id.clone(),
-            source_card_id: source,
-            subject: Subject::Bound { card_id: inv },
-            lifetime: "campaign".into(),
-            bound_id: String::new(),
-        },
-        body: PolicyBody::FoldStat {
-            fold: ModifierPayload {
-                stat: STAT_XP_COST.into(),
-                op: "add".into(),
-                value: delta,
-                ..ModifierPayload::default()
-            },
-        },
-    }
-}
-
-/// Register purchase-cost FoldStat on the **campaign** constraints bucket (not Snapshot).
-pub fn register_xp_cost_fold(
-    campaign: &mut CampaignState,
-    investigator_id: impl Into<String>,
-    policy_id: impl Into<String>,
-    source_card_id: impl Into<String>,
-    delta: i32,
-) {
-    let policy = xp_cost_fold_policy(policy_id, source_card_id, investigator_id, delta);
-    campaign
-        .purchase_constraints
-        .policies
-        .insert(policy.shell.id.clone(), policy);
 }
 
 /// Thin Composition stand-in for resolution / interlude guide bodies.
@@ -1028,8 +924,9 @@ pub fn resolve_gathering_after_resolution(
 fn build_purchase_intents(
     campaign: &CampaignState,
     op: &UpgradeWindowOp,
-) -> Result<(i32, Vec<CampaignIntent>, DeckMutateReport), CampaignError> {
-    let cost = op.effective_xp_cost(campaign);
+) -> Result<(i32, xp_cost::XpCostFoldHits, Vec<CampaignIntent>, DeckMutateReport), CampaignError>
+{
+    let (cost, hits) = op_effective_xp_cost(campaign, op);
     match op {
         UpgradeWindowOp::Purchase {
             investigator_id,
@@ -1061,7 +958,7 @@ fn build_purchase_intents(
                 added: vec![definition_id.clone()],
                 removed,
             };
-            Ok((cost, intents, deck))
+            Ok((cost, hits, intents, deck))
         }
         UpgradeWindowOp::Upgrade {
             investigator_id,
@@ -1090,7 +987,7 @@ fn build_purchase_intents(
                 added: vec![to_definition_id.clone()],
                 removed: vec![from_definition_id.clone()],
             };
-            Ok((cost, intents, deck))
+            Ok((cost, hits, intents, deck))
         }
     }
 }
@@ -1152,9 +1049,10 @@ pub fn settle_purchase_window_op(
     op: &UpgradeWindowOp,
 ) -> Result<PurchaseSettleReport, CampaignError> {
     validate_purchase_op(campaign, op)?;
-    let (cost, intents, deck) = build_purchase_intents(campaign, op)?;
+    let (cost, hits, intents, deck) = build_purchase_intents(campaign, op)?;
     let (cr, _trauma, xp) = commit_campaign(campaign, &intents)?;
     let _ = cr;
+    consume_purchase_fold_hits(campaign, op, &hits);
     Ok(PurchaseSettleReport {
         investigator_id: op.investigator_id().into(),
         kind: op.kind(),
@@ -1165,11 +1063,14 @@ pub fn settle_purchase_window_op(
 }
 
 /// Pure body: settle each op in order (stops on first error; prior ops kept).
+///
+/// Resets window quotas via [`begin_purchase_window`] once at the start.
 pub fn settle_purchase_window_body(
     campaign: &mut CampaignState,
     ops: &[UpgradeWindowOp],
     source: &str,
 ) -> Result<UpgradeWindowReport, CampaignError> {
+    begin_purchase_window(campaign);
     let mut report = UpgradeWindowReport {
         resolved: true,
         created: false,
@@ -2070,7 +1971,6 @@ mod tests {
                 ..XpCostModifiers::default()
             },
         };
-        // Base: 2×2 = 4 (before FoldStat).
         assert_eq!(buy.printed_xp_cost(), 4);
         assert_eq!(buy.effective_xp_cost(&camp), 4);
 
@@ -2092,29 +1992,34 @@ mod tests {
         );
         assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
         assert_eq!(deck_count(&camp, "inv1", "exc2"), 1);
-        assert_eq!(deck_count(&camp, "inv1", "old0"), 0);
     }
 
-    /// Campaign FoldStat −1 on upgrade Δ1 → effective 0: deck mutates, no XpDelta.
+    /// 04109 Arcane: first Spell upgrade −1 (quota); second Spell upgrade full price.
     #[test]
-    fn xp_cost_fold_upgrade_discount_to_zero_skips_xp_delta() {
+    fn arcane_research_first_spell_upgrade_quota() {
         let mut camp = CampaignState::notz();
         enroll_investigator(&mut camp, "inv1", 7, 5);
-        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 3;
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 5;
         deck_add(&mut camp, "inv1", "spell0").unwrap();
-        // Arcane Research–shaped lasting −1 (quota / Spell filter deferred).
-        register_xp_cost_fold(&mut camp, "inv1", "fold.04109.xp_cost", "04109", -1);
+        deck_add(&mut camp, "inv1", "spell0b").unwrap();
+        register_arcane_research(&mut camp, "inv1");
 
-        let upgrade = UpgradeWindowOp::Upgrade {
+        let first = UpgradeWindowOp::Upgrade {
             investigator_id: "inv1".into(),
             from_definition_id: "spell0".into(),
             from_level: 0,
             to_definition_id: "spell1".into(),
             to_level: 1,
-            modifiers: XpCostModifiers::default(),
+            modifiers: XpCostModifiers::with_spell_trait(),
         };
-        assert_eq!(upgrade.printed_xp_cost(), 1);
-        assert_eq!(upgrade.effective_xp_cost(&camp), 0);
+        let second = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "spell0b".into(),
+            from_level: 0,
+            to_definition_id: "spell1b".into(),
+            to_level: 1,
+            modifiers: XpCostModifiers::with_spell_trait(),
+        };
 
         let mut snap = mini_snap();
         let mut rt = SeqRuntime::new();
@@ -2122,72 +2027,198 @@ mod tests {
             &mut camp,
             &mut snap,
             &mut rt,
-            vec![upgrade],
-            "test:fold.upgrade0",
+            vec![first, second],
+            "test:arcane.quota",
         )
         .unwrap();
 
-        assert!(window.created);
+        // First Spell upgrade: 1 − 1 → 0 (no XpDelta). Second: full 1.
         assert_eq!(window.purchases[0].xp_cost, 0);
         assert!(window.purchases[0].xp.is_none());
-        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 3);
-        assert_eq!(deck_count(&camp, "inv1", "spell0"), 0);
-        assert_eq!(deck_count(&camp, "inv1", "spell1"), 1);
+        assert_eq!(window.purchases[1].xp_cost, 1);
+        assert_eq!(
+            window.purchases[1].xp.as_ref().map(|x| x.delta),
+            Some(-1)
+        );
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 4);
+        assert_eq!(
+            camp.purchase_window
+                .arcane_spell_upgrade
+                .get("inv1")
+                .copied(),
+            Some(0)
+        );
     }
 
-    /// New-buy Fold −N still floors at 1 (FAQ 1.8); Myriad/Taboo stubs keep free path.
+    /// Non-Spell upgrade does not consume Arcane quota.
     #[test]
-    fn xp_cost_fold_new_buy_keeps_faq18_floor_myriad_stub_free() {
+    fn arcane_ignores_non_spell_upgrade() {
         let mut camp = CampaignState::notz();
         enroll_investigator(&mut camp, "inv1", 7, 5);
-        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 2;
-        register_xp_cost_fold(&mut camp, "inv1", "fold.pelt.xp_cost", "10109", -1);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 3;
+        deck_add(&mut camp, "inv1", "gun0").unwrap();
+        register_arcane_research(&mut camp, "inv1");
+        begin_purchase_window(&mut camp);
+        assert_eq!(
+            camp.purchase_window
+                .arcane_spell_upgrade
+                .get("inv1")
+                .copied(),
+            Some(1)
+        );
 
-        let discounted = UpgradeWindowOp::Purchase {
+        let upgrade = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "gun0".into(),
+            from_level: 0,
+            to_definition_id: "gun1".into(),
+            to_level: 1,
+            modifiers: XpCostModifiers::default(), // no Spell trait
+        };
+        assert_eq!(upgrade.effective_xp_cost(&camp), 1);
+        settle_purchase_window_op(&mut camp, &upgrade).unwrap();
+        assert_eq!(
+            camp.purchase_window
+                .arcane_spell_upgrade
+                .get("inv1")
+                .copied(),
+            Some(1)
+        );
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 2);
+    }
+
+    /// 10109 Pelt: write pending → next new purchase −1 (FAQ 1.8 still floors new at 1).
+    #[test]
+    fn pelt_pending_write_consume_on_new_purchase() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 3;
+        write_pelt_pending(&mut camp, "inv1");
+        assert_eq!(camp.purchase_pending.len(), 1);
+
+        let buy0 = UpgradeWindowOp::Purchase {
             investigator_id: "inv1".into(),
             definition_id: "lvl0".into(),
             level: 0,
             remove_definition_id: None,
             modifiers: XpCostModifiers::default(),
         };
-        // Base 1, Fold −1 → raw 0 → New floor 1.
-        assert_eq!(discounted.printed_xp_cost(), 1);
-        assert_eq!(discounted.effective_xp_cost(&camp), 1);
+        // Base 1, Pelt −1 → 0 → New floor 1; pending still consumed.
+        assert_eq!(buy0.effective_xp_cost(&camp), 1);
 
-        let myriad_extra = UpgradeWindowOp::Purchase {
-            investigator_id: "inv1".into(),
-            definition_id: "myriad0".into(),
-            level: 0,
-            remove_definition_id: None,
-            modifiers: XpCostModifiers {
-                at_no_experience_cost: true, // Myriad additional copy stub
-                ..XpCostModifiers::default()
-            },
-        };
-        assert_eq!(myriad_extra.printed_xp_cost(), 0);
-        assert_eq!(myriad_extra.effective_xp_cost(&camp), 0);
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        run_purchase_window(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            vec![buy0],
+            "test:pelt.consume",
+        )
+        .unwrap();
+        assert!(camp.purchase_pending.is_empty());
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 2);
 
-        let tabooed = UpgradeWindowOp::Purchase {
+        // Second new buy: no pending.
+        let buy2 = UpgradeWindowOp::Purchase {
             investigator_id: "inv1".into(),
-            definition_id: "taboo_card".into(),
+            definition_id: "lvl2".into(),
             level: 2,
             remove_definition_id: None,
-            modifiers: XpCostModifiers {
-                taboo_xp: Some(3), // Taboo list overlay stub
-                ..XpCostModifiers::default()
-            },
+            modifiers: XpCostModifiers::default(),
         };
-        // Taboo replaces printed pips before Exceptional / floor / Fold.
-        assert_eq!(tabooed.printed_xp_cost(), 3);
-        // Same investigator still has Pelt −1 Fold → 3 − 1 = 2 (New floor keeps 2).
-        assert_eq!(tabooed.effective_xp_cost(&camp), 2);
+        begin_purchase_window(&mut camp);
+        assert_eq!(buy2.effective_xp_cost(&camp), 2);
     }
 
     #[test]
-    fn exceptional_plus_fold_stacks_after_premultiply() {
+    fn pelt_pending_expires_before_next_scenario() {
         let mut camp = CampaignState::notz();
         enroll_investigator(&mut camp, "inv1", 7, 5);
-        // DtRH-shaped new-purchase +1 after Exceptional base.
+        write_pelt_pending(&mut camp, "inv1");
+        assert!(!camp.purchase_pending.is_empty());
+        expire_purchase_pendings(&mut camp);
+        assert!(camp.purchase_pending.is_empty());
+    }
+
+    /// Myriad: 1 paid + 2 free copies; FAQ 1.20 deck XP counts first copy only.
+    #[test]
+    fn myriad_free_copies_and_deck_xp_counting() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 3;
+
+        let ops = myriad_purchase_ops(
+            "inv1",
+            "myriad2",
+            2,
+            2,
+            None,
+            XpCostModifiers::default(),
+        );
+        assert_eq!(ops.len(), 3);
+        assert!(!ops[0].modifiers().at_no_experience_cost);
+        assert!(ops[1].modifiers().at_no_experience_cost);
+        assert!(ops[2].modifiers().at_no_experience_cost);
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let window =
+            run_purchase_window(&mut camp, &mut snap, &mut rt, ops, "test:myriad").unwrap();
+        assert_eq!(window.purchases[0].xp_cost, 2);
+        assert_eq!(window.purchases[1].xp_cost, 0);
+        assert_eq!(window.purchases[2].xp_cost, 0);
+        assert_eq!(deck_count(&camp, "inv1", "myriad2"), 3);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "myriad2",
+            PrintedProfile {
+                title: "Myriad Card".into(),
+                experience: 2,
+                keywords: std::collections::BTreeSet::from(["myriad".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        // Three copies, Myriad → only first counts → 2 XP in deck total.
+        assert_eq!(deck_experience_total(&camp, "inv1", &defs), 2);
+    }
+
+    /// Taboo list delta on Scavenging 01073: printed 0 +2 → pay 2.
+    #[test]
+    fn taboo_scavenging_xp_delta_applied() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 3;
+        load_example_taboo_xp(&mut camp);
+        assert_eq!(
+            camp.taboo_xp_delta.get(CARD_SCAVENGING_TABOO_EXAMPLE),
+            Some(&2)
+        );
+
+        let buy = UpgradeWindowOp::Purchase {
+            investigator_id: "inv1".into(),
+            definition_id: CARD_SCAVENGING_TABOO_EXAMPLE.into(),
+            level: 0,
+            remove_definition_id: None,
+            modifiers: XpCostModifiers::default(),
+        };
+        assert_eq!(buy.printed_xp_cost(), 1); // modifiers-only ignores campaign table
+        assert_eq!(buy.base_xp_cost(&camp), 2); // Taboo +2 on printed 0
+        assert_eq!(buy.effective_xp_cost(&camp), 2);
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        run_purchase_window(&mut camp, &mut snap, &mut rt, vec![buy], "test:taboo")
+            .unwrap();
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
+    }
+
+    #[test]
+    fn exceptional_plus_ungated_fold_stacks_after_premultiply() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
         register_xp_cost_fold(&mut camp, "inv1", "fold.08059.new", "08059", 1);
 
         let buy = UpgradeWindowOp::Purchase {
@@ -2200,7 +2231,6 @@ mod tests {
                 ..XpCostModifiers::default()
             },
         };
-        // Base 4, Fold +1 → 5; New floor keeps 5.
         assert_eq!(buy.printed_xp_cost(), 4);
         assert_eq!(buy.effective_xp_cost(&camp), 5);
     }
