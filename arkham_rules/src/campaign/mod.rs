@@ -1,4 +1,4 @@
-//! Campaign archive + Campaign Log (剧本日志) — Victory → XP + purchase window.
+//! Campaign archive + Campaign Log (剧本日志) — Victory → XP + earn_xp Fold + purchase window.
 //!
 //! **Separation:** [`CampaignState`] is **not** inside a scenario [`Snapshot`].
 //! Scenario-scoped Remember stays on `facts.chronicle.remembered`; persistent
@@ -17,8 +17,10 @@
 //!   campaign trauma onto board damage/horror (**no** defeat nest).
 //!
 //! **Victory → XP:** guide step reads printed Victory X in the victory display
-//! (+ optional guide constant) → [`CampaignIntent::XpDelta`]. Victory X is a
-//! printed score, **not** a keyword mount.
+//! (+ optional guide constant) as shared base, then per-investigator
+//! [`STAT_EARN_XP`] FoldStat + [`FORBID_EARN_XP`] Restriction →
+//! [`CampaignIntent::XpDelta`] only when earned ≥ 1. Victory X is a printed
+//! score, **not** a keyword mount. Cannot-earn is Restriction (not Cancel).
 //!
 //! **Purchase / upgrade spend:** Taboo overlay → Exceptional ×2 base → kind floor
 //! → FoldStat [`STAT_XP_COST`] → post-fold floor → [`XpDelta`](−) when > 0.
@@ -45,13 +47,24 @@ use serde::{Deserialize, Serialize};
 
 use crate::characteristic::{victory_points, DefinitionTable};
 use crate::damage::{deal, Affliction, DamageError};
-use crate::intent::CommitReport;
+use crate::intent::{commit, guard_policy, CommitReport, Intent};
+use crate::legal::{legal, GuardedAct, LegalVerdict};
+use crate::query::query_stat_for_subject;
 use crate::scenario::{current_resolution, has_entered_resolution, ResolutionId};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
-use crate::world::{Constraints, Snapshot};
+use crate::world::{
+    Constraints, GatePayload, GuardPolarity, InfoShell, ModifierPayload, Policy, PolicyBody,
+    Snapshot, Subject,
+};
 
 /// Board region `place` for the shared victory display (out-of-play).
 pub const PLACE_VICTORY_DISPLAY: &str = "victory_display";
+
+/// FoldStat `stat` key — personal ± on Award / Count experience (B/D class).
+pub const STAT_EARN_XP: &str = "earn_xp";
+
+/// Restriction gate kind — Ascetic *cannot earn experience* (C class; not Cancel).
+pub const FORBID_EARN_XP: &str = "earn_xp";
 
 /// Guide-body named flow after enter-resolution (design/11 · survey §4.4).
 pub const RESOLVE_OUTCOME_FLOW: &str = "seq.campaign.resolve_outcome";
@@ -338,7 +351,9 @@ pub enum OutcomeBody {
     Empty,
     Intents(Vec<CampaignIntent>),
     Then(Vec<OutcomeBody>),
-    /// Read victory-display printed Victory sum + `guide_bonus` → [`XpDelta`] each id.
+    /// Read victory-display printed Victory sum + `guide_bonus` as shared base,
+    /// fold per-investigator [`STAT_EARN_XP`], honor [`FORBID_EARN_XP`], then
+    /// settle [`XpDelta`] only when earned ≥ 1 (0-amount ban).
     ///
     /// Executes inside [`RESOLVE_OUTCOME_FLOW`] RESOLVE (not vacuum). Uses
     /// [`PrintedProfile::victory`] only — never keyword `"victory"`.
@@ -465,6 +480,9 @@ pub struct OutcomeReport {
     pub xp_deltas: Vec<XpDeltaReport>,
     /// Victory-display printed sum used by [`OutcomeBody::AwardVictoryXp`] (if any).
     pub victory_points_counted: Option<i32>,
+    /// Per-investigator earned after FoldStat / Restriction / `max(0,·)` (Award path).
+    /// Includes zeros that skipped [`XpDelta`] settle.
+    pub earned_after_fold: Vec<(String, i32)>,
     pub resolution: Option<ResolutionId>,
     pub source: String,
 }
@@ -678,9 +696,122 @@ pub fn total_victory_display_points(snap: &Snapshot, defs: &DefinitionTable) -> 
     total
 }
 
-/// Experience earned this resolution: victory-display total + guide constant (≥ 0).
+/// Shared Award base before personal FoldStat: VD printed sum + guide constant.
+pub fn victory_xp_base(snap: &Snapshot, defs: &DefinitionTable, guide_bonus: i32) -> i32 {
+    total_victory_display_points(snap, defs) + guide_bonus
+}
+
+/// Experience earned this resolution **without** personal Fold / Restriction (≥ 0).
+/// Prefer [`earned_xp_for_investigator`] on the Award path.
 pub fn victory_xp_earned(snap: &Snapshot, defs: &DefinitionTable, guide_bonus: i32) -> i32 {
-    (total_victory_display_points(snap, defs) + guide_bonus).max(0)
+    victory_xp_base(snap, defs, guide_bonus).max(0)
+}
+
+/// Restriction at earn entry: Ascetic *cannot earn experience* (not Cancel).
+pub fn forbids_earn_xp(snap: &Snapshot, investigator_id: &str) -> bool {
+    legal(
+        &snap.data,
+        &GuardedAct::EarnXp {
+            actor_id: investigator_id.into(),
+        },
+    ) == LegalVerdict::Forbid
+}
+
+/// Per-investigator Award earn after FoldStat `earn_xp`, Restriction, and floor 0.
+///
+/// Formula: `max(0, query_stat_for_subject(base, earn_xp, inv))`; FORBID → 0.
+/// Does **not** drain prior `unspent_xp`.
+pub fn earned_xp_for_investigator(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    guide_bonus: i32,
+    investigator_id: &str,
+) -> i32 {
+    if forbids_earn_xp(snap, investigator_id) {
+        return 0;
+    }
+    let base = victory_xp_base(snap, defs, guide_bonus);
+    query_stat_for_subject(&snap.data, base, STAT_EARN_XP, investigator_id).max(0)
+}
+
+/// Build a subject-bound FoldStat policy for personal earn ±N (B/D class).
+pub fn earn_xp_fold_policy(
+    id: impl Into<String>,
+    source_card_id: impl Into<String>,
+    investigator_id: impl Into<String>,
+    delta: i32,
+) -> Policy {
+    let id = id.into();
+    let source = source_card_id.into();
+    let inv = investigator_id.into();
+    Policy {
+        shell: InfoShell {
+            id: id.clone(),
+            source_card_id: source,
+            subject: Subject::Bound {
+                card_id: inv.clone(),
+            },
+            lifetime: "while_in_play".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::FoldStat {
+            fold: ModifierPayload {
+                stat: STAT_EARN_XP.into(),
+                op: "add".into(),
+                value: delta,
+                ..ModifierPayload::default()
+            },
+        },
+    }
+}
+
+/// Build Restrict GuardIntent for cannot-earn (C class · Ascetic).
+pub fn forbid_earn_xp_policy(
+    id: impl Into<String>,
+    source_card_id: impl Into<String>,
+    investigator_id: impl Into<String>,
+) -> Policy {
+    let inv = investigator_id.into();
+    guard_policy(
+        id,
+        source_card_id,
+        GuardPolarity::Restrict,
+        GatePayload::EarnXp {
+            subject_id: inv,
+        },
+    )
+}
+
+/// Register personal earn FoldStat via ConstraintInsert (not vacuum).
+pub fn register_earn_xp_fold(
+    snap: Snapshot,
+    investigator_id: impl Into<String>,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+    delta: i32,
+) -> Result<Snapshot, CampaignError> {
+    let inv = investigator_id.into();
+    let policy = earn_xp_fold_policy(policy_id, source_card_id, inv, delta);
+    let (next, _) = commit(snap, &[Intent::ConstraintInsert { policy }])
+        .map_err(|e| CampaignError::Halt(format!("register_earn_xp_fold:{e:?}")))?;
+    Ok(next)
+}
+
+/// Register FORBID_EARN_XP Restriction via ConstraintInsert (not vacuum / not Cancel).
+pub fn register_forbid_earn_xp(
+    snap: Snapshot,
+    investigator_id: impl Into<String>,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+) -> Result<Snapshot, CampaignError> {
+    let inv = investigator_id.into();
+    if forbids_earn_xp(&snap, &inv) {
+        return Ok(snap);
+    }
+    let policy = forbid_earn_xp_policy(policy_id, source_card_id, inv);
+    let (next, _) = commit(snap, &[Intent::ConstraintInsert { policy }])
+        .map_err(|e| CampaignError::Halt(format!("register_forbid_earn_xp:{e:?}")))?;
+    Ok(next)
 }
 
 /// Commit campaign-scoped intents (CREATED when any write lands).
@@ -779,18 +910,24 @@ fn execute_body(
             guide_bonus,
         } => {
             let counted = total_victory_display_points(snap, defs);
-            let earned = (counted + guide_bonus).max(0);
             report.victory_points_counted = Some(counted);
-            let intents: Vec<CampaignIntent> = investigator_ids
-                .iter()
-                .map(|id| CampaignIntent::XpDelta {
-                    investigator_id: id.clone(),
-                    delta: earned,
-                })
-                .collect();
-            let (cr, _trauma, xp) = commit_campaign(campaign, &intents)?;
-            report.created |= cr.created;
-            report.xp_deltas.extend(xp);
+            let mut intents = Vec::new();
+            for id in investigator_ids {
+                let earned = earned_xp_for_investigator(snap, defs, *guide_bonus, id);
+                report.earned_after_fold.push((id.clone(), earned));
+                // Fold / FORBID → 0: do not settle XpDelta (AmountPlan zero ban).
+                if earned > 0 {
+                    intents.push(CampaignIntent::XpDelta {
+                        investigator_id: id.clone(),
+                        delta: earned,
+                    });
+                }
+            }
+            if !intents.is_empty() {
+                let (cr, _trauma, xp) = commit_campaign(campaign, &intents)?;
+                report.created |= cr.created;
+                report.xp_deltas.extend(xp);
+            }
             Ok(())
         }
     }
@@ -815,6 +952,7 @@ pub fn resolve_outcome_body(
         trauma_deltas: Vec::new(),
         xp_deltas: Vec::new(),
         victory_points_counted: None,
+        earned_after_fold: Vec::new(),
         resolution: current_resolution(snap),
         source: source.into(),
     };
@@ -876,6 +1014,7 @@ pub fn resolve_outcome(
             trauma_deltas: Vec::new(),
             xp_deltas: Vec::new(),
             victory_points_counted: None,
+            earned_after_fold: Vec::new(),
             resolution: current_resolution(snap),
             source,
         }),
@@ -1692,6 +1831,7 @@ mod tests {
         assert!(outcome.resolved);
         assert!(outcome.created);
         assert_eq!(outcome.victory_points_counted, Some(3));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 4)]);
         assert_eq!(outcome.xp_deltas.len(), 1);
         assert_eq!(outcome.xp_deltas[0].delta, 4);
         assert_eq!(outcome.xp_deltas[0].unspent_xp_after, 4);
@@ -2348,5 +2488,279 @@ mod tests {
             camp.purchase_window.dtrh_upgrade.get("inv1").copied(),
             Some(1)
         );
+    }
+
+    /// B +: Charon's Obol (+2) + Delve Too Deep Victory 1 shared base → 3 XP.
+    #[test]
+    fn earn_xp_fold_obol_plus_delve_victory() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let mut snap = mini_snap();
+        // 02111 Delve Too Deep — Victory 1 in shared VD pool.
+        snap.data
+            .board
+            .cards
+            .insert("02111".into(), card("02111", CardType::Event, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["02111".into()];
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "02111",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        // 03308 Charon's Obol — personal FoldStat +2 (no printed Victory on card).
+        snap = register_earn_xp_fold(snap, "inv1", "fold.03308.earn_xp", "03308", 2).unwrap();
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:obol").unwrap();
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 0),
+            "test:obol.award",
+        )
+        .unwrap();
+
+        assert_eq!(outcome.victory_points_counted, Some(1));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 3)]);
+        assert_eq!(outcome.xp_deltas.len(), 1);
+        assert_eq!(outcome.xp_deltas[0].delta, 3);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 3);
+    }
+
+    /// B +: 06160 in VD with no printed Victory → does not inflate A; Fold +1 does.
+    #[test]
+    fn earn_xp_fold_06160_no_victory_plus_one() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let mut snap = mini_snap();
+        snap.data
+            .board
+            .cards
+            .insert("06160".into(), card("06160", CardType::Treachery, "encounter"));
+        snap.data
+            .board
+            .cards
+            .insert("02111".into(), card("02111", CardType::Event, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["06160".into(), "02111".into()];
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "06160",
+            PrintedProfile {
+                victory: 0, // no Victory on card — A class contributes 0
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "02111",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        snap = register_earn_xp_fold(snap, "inv1", "fold.06160.earn_xp", "06160", 1).unwrap();
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:06160").unwrap();
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 0),
+            "test:06160.award",
+        )
+        .unwrap();
+
+        // Shared VD = only 02111's Victory 1; 06160 +1 is personal Fold.
+        assert_eq!(outcome.victory_points_counted, Some(1));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 2)]);
+        assert_eq!(outcome.xp_deltas[0].delta, 2);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 2);
+    }
+
+    /// B −: Hospital Debts −2 with floor; does not drain prior unspent.
+    #[test]
+    fn earn_xp_fold_hospital_debts_floor_preserves_prior() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 5;
+        let mut snap = mini_snap();
+        // Shared base Victory 1; Fold −2 → raw −1 → earned 0 (no settle).
+        snap.data
+            .board
+            .cards
+            .insert("02111".into(), card("02111", CardType::Event, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["02111".into()];
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "02111",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        snap = register_earn_xp_fold(snap, "inv1", "fold.01011.earn_xp", "01011", -2).unwrap();
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:debts").unwrap();
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 0),
+            "test:debts.award",
+        )
+        .unwrap();
+
+        assert_eq!(outcome.victory_points_counted, Some(1));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 0)]);
+        assert!(outcome.xp_deltas.is_empty());
+        assert!(!outcome.created);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 5);
+
+        // Fewer with positive remainder: base 3, −2 → earn 1; prior 5 → 6.
+        let mut camp2 = CampaignState::notz();
+        enroll_investigator(&mut camp2, "inv1", 7, 5);
+        camp2.investigators.get_mut("inv1").unwrap().unspent_xp = 5;
+        let mut snap2 = mini_snap();
+        snap2.data
+            .board
+            .cards
+            .insert("e1".into(), card("e1", CardType::Enemy, "encounter"));
+        snap2.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["e1".into()];
+        let mut defs2 = DefinitionTable::default();
+        defs2.insert(
+            "e1",
+            PrintedProfile {
+                victory: 3,
+                ..PrintedProfile::default()
+            },
+        );
+        snap2 = register_earn_xp_fold(snap2, "inv1", "fold.01011.earn_xp", "01011", -2).unwrap();
+        let mut rt2 = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap2, &mut rt2, 1, "test:debts2").unwrap();
+        let outcome2 = resolve_outcome(
+            &mut camp2,
+            &mut snap2,
+            &mut rt2,
+            &defs2,
+            OutcomeBody::award_victory_xp(["inv1"], 0),
+            "test:debts2.award",
+        )
+        .unwrap();
+        assert_eq!(outcome2.earned_after_fold, vec![("inv1".into(), 1)]);
+        assert_eq!(outcome2.xp_deltas[0].delta, 1);
+        assert_eq!(camp2.investigators.get("inv1").unwrap().unspent_xp, 6);
+    }
+
+    /// C: Ascetic FORBID_EARN_XP → Award skips XpDelta; direct purchase grant still ok.
+    #[test]
+    fn forbid_earn_xp_blocks_award_not_direct_grant() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let mut snap = mini_snap();
+        snap.data
+            .board
+            .cards
+            .insert("02111".into(), card("02111", CardType::Event, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["02111".into()];
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "02111",
+            PrintedProfile {
+                victory: 1,
+                ..PrintedProfile::default()
+            },
+        );
+        // 11095 Ascetic — Restriction at earn entry (ConstraintInsert, not Cancel).
+        snap = register_forbid_earn_xp(snap, "inv1", "restrict.11095.forbid_earn", "11095")
+            .unwrap();
+        assert!(forbids_earn_xp(&snap, "inv1"));
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:ascetic").unwrap();
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 2),
+            "test:ascetic.award",
+        )
+        .unwrap();
+
+        assert_eq!(outcome.victory_points_counted, Some(1));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 0)]);
+        assert!(outcome.xp_deltas.is_empty());
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 0);
+
+        // Purchase-window grant (E1) still settles XpDelta directly — Restriction
+        // only gates Award earn, not spend / prior unspent / instant grant.
+        let grant = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::xp_delta("inv1", 10),
+            "test:ascetic.purchase_grant",
+        )
+        .unwrap();
+        assert_eq!(grant.xp_deltas[0].delta, 10);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 10);
+    }
+
+    #[test]
+    fn award_zero_base_skips_xp_delta_settle() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:zero").unwrap();
+        let outcome = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 0),
+            "test:zero.award",
+        )
+        .unwrap();
+        assert_eq!(outcome.victory_points_counted, Some(0));
+        assert_eq!(outcome.earned_after_fold, vec![("inv1".into(), 0)]);
+        assert!(outcome.xp_deltas.is_empty());
+        assert!(!outcome.created);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 0);
     }
 }
