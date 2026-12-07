@@ -135,14 +135,14 @@ pub use scenario::{
 };
 pub use campaign::{
     apply_setup_trauma, apply_setup_trauma_body, apply_setup_trauma_from_campaign,
-    apply_trauma_delta, check as campaign_check, check_notes, commit_campaign,
+    apply_trauma_delta, apply_xp_delta, check as campaign_check, check_notes, commit_campaign,
     cross_out as campaign_cross_out, enroll_investigator, gathering_outcome_body, record_phrase,
     resolve_gathering_after_resolution, resolve_outcome, resolve_outcome_body,
-    trauma_marks_for_setup, ApplyTraumaReport, CampaignError, CampaignIntent,
-    CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry, CampaignState, OutcomeBody,
-    OutcomeReport, TraumaDeltaReport, APPLY_TRAUMA_FLOW, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED,
-    PHRASE_HOUSE_STILL_STANDING, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING,
-    SECTION_CAMPAIGN_NOTES,
+    total_victory_display_points, trauma_marks_for_setup, victory_xp_earned, ApplyTraumaReport,
+    CampaignError, CampaignIntent, CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry,
+    CampaignState, OutcomeBody, OutcomeReport, TraumaDeltaReport, XpDeltaReport,
+    APPLY_TRAUMA_FLOW, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED, PHRASE_HOUSE_STILL_STANDING,
+    PLACE_VICTORY_DISPLAY, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING, SECTION_CAMPAIGN_NOTES,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
