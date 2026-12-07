@@ -86,7 +86,8 @@ pub use chaos::{
 pub use characteristic::{
     effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
     has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
-    printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
+    experience_level, printed_after_blank, routes_to_victory_display, vengeance_points,
+    victory_points, BlankMask,
     BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
     KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
@@ -136,13 +137,16 @@ pub use scenario::{
 pub use campaign::{
     apply_setup_trauma, apply_setup_trauma_body, apply_setup_trauma_from_campaign,
     apply_trauma_delta, apply_xp_delta, check as campaign_check, check_notes, commit_campaign,
-    cross_out as campaign_cross_out, enroll_investigator, gathering_outcome_body, record_phrase,
-    resolve_gathering_after_resolution, resolve_outcome, resolve_outcome_body,
-    total_victory_display_points, trauma_marks_for_setup, victory_xp_earned, ApplyTraumaReport,
-    CampaignError, CampaignIntent, CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry,
-    CampaignState, OutcomeBody, OutcomeReport, TraumaDeltaReport, XpDeltaReport,
-    APPLY_TRAUMA_FLOW, CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED, PHRASE_HOUSE_STILL_STANDING,
-    PLACE_VICTORY_DISPLAY, RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING, SECTION_CAMPAIGN_NOTES,
+    cross_out as campaign_cross_out, deck_add, deck_count, deck_remove, enroll_investigator,
+    gathering_outcome_body, printed_xp_cost, record_phrase, resolve_gathering_after_resolution,
+    resolve_outcome, resolve_outcome_body, run_upgrade_window, settle_upgrade_window_body,
+    settle_upgrade_window_op, total_victory_display_points, trauma_marks_for_setup,
+    victory_xp_earned, ApplyTraumaReport, CampaignError, CampaignIntent,
+    CampaignInvestigatorRecord, CampaignLog, CampaignLogEntry, CampaignState, DeckEntry,
+    DeckMutateReport, OutcomeBody, OutcomeReport, PurchaseKind, PurchaseSettleReport,
+    TraumaDeltaReport, UpgradeWindowOp, UpgradeWindowReport, XpDeltaReport, APPLY_TRAUMA_FLOW,
+    CAMPAIGN_NOTZ, PHRASE_HOUSE_BURNED, PHRASE_HOUSE_STILL_STANDING, PLACE_VICTORY_DISPLAY,
+    RESOLVE_OUTCOME_FLOW, SCENARIO_GATHERING, SECTION_CAMPAIGN_NOTES, UPGRADE_WINDOW_FLOW,
 };
 pub use engage::{
     after_created, after_created_at, blocks_auto_engage, clear_block_auto_engage, engage,
