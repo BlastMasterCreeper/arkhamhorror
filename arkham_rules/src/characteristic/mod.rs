@@ -65,10 +65,17 @@ pub struct PrintedProfile {
     pub victory: i32,
     /// Printed Vengeance X points (not a keyword).
     pub vengeance: i32,
+    /// Printed card level / experience pips (0–5). Not FoldCost.
+    pub experience: i32,
     /// Printed health (0 = no damage-cap auto-defeat).
     pub health: i32,
     /// Printed sanity (0 = no horror-cap auto-defeat).
     pub sanity: i32,
+}
+
+/// Printed experience level / pips (0 if missing).
+pub fn experience_level(defs: &DefinitionTable, definition_id: &str) -> i32 {
+    defs.get(definition_id).map(|p| p.experience).unwrap_or(0)
 }
 
 /// Printed Victory X (0 if missing).

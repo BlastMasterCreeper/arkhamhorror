@@ -1,20 +1,26 @@
-//! Campaign archive + Campaign Log (剧本日志) — Victory → XP cut (AHLP-84).
+//! Campaign archive + Campaign Log (剧本日志) — Victory → XP + purchase window.
 //!
 //! **Separation:** [`CampaignState`] is **not** inside a scenario [`Snapshot`].
 //! Scenario-scoped Remember stays on `facts.chronicle.remembered`; persistent
-//! *Record* phrases, trauma, and unspent XP land here (Chronicle family,
-//! CREATED, not Register Buff).
+//! *Record* phrases, trauma, unspent XP, and thin deck lists land here
+//! (Chronicle family, CREATED, not Register Buff).
 //!
 //! Named flows:
 //! - [`RESOLVE_OUTCOME_FLOW`] = `seq.campaign.resolve_outcome` — guide body after
 //!   [`crate::scenario::enter_resolution`] (RecordPhrase / TraumaDelta / XpDelta /
 //!   AwardVictoryXp / …).
+//! - [`PURCHASE_WINDOW_FLOW`] = `seq.campaign.purchase_window` — RR Experience step 2:
+//!   purchase new cards / upgrade existing, spending [`CampaignInvestigatorRecord::unspent_xp`]
+//!   via [`CampaignIntent::XpDelta`] (−) + thin deck mutate (no FoldCost yet).
 //! - [`APPLY_TRAUMA_FLOW`] = `seq.setup.apply_trauma` — SETUP_02 body: project
 //!   campaign trauma onto board damage/horror (**no** defeat nest).
 //!
 //! **Victory → XP:** guide step reads printed Victory X in the victory display
 //! (+ optional guide constant) → [`CampaignIntent::XpDelta`]. Victory X is a
 //! printed score, **not** a keyword mount.
+//!
+//! **Purchase / upgrade spend:** printed XP cost only (`max(1, level)` for new;
+//! `max(1, to − from)` for upgrade). FoldCost `xp_cost` modifiers are out of scope.
 
 use std::collections::BTreeMap;
 
@@ -32,6 +38,9 @@ pub const PLACE_VICTORY_DISPLAY: &str = "victory_display";
 
 /// Guide-body named flow after enter-resolution (design/11 · survey §4.4).
 pub const RESOLVE_OUTCOME_FLOW: &str = "seq.campaign.resolve_outcome";
+
+/// RR Experience step 2 — purchase / purchase window (design purchase-xp-cost-fold §4.1).
+pub const PURCHASE_WINDOW_FLOW: &str = "seq.campaign.purchase_window";
 
 /// SETUP_02 Take trauma — place damage/horror from campaign records (Grimoire VI.2).
 pub const APPLY_TRAUMA_FLOW: &str = "seq.setup.apply_trauma";
@@ -67,6 +76,20 @@ pub struct CampaignLog {
     pub sections: BTreeMap<String, Vec<CampaignLogEntry>>,
 }
 
+/// One card copy in a campaign deck list (thin; no sleeve / upgrade-sheet yet).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckEntry {
+    pub definition_id: String,
+}
+
+impl DeckEntry {
+    pub fn new(definition_id: impl Into<String>) -> Self {
+        Self {
+            definition_id: definition_id.into(),
+        }
+    }
+}
+
 /// Persistent per-investigator campaign column (design/11 §6).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampaignInvestigatorRecord {
@@ -83,6 +106,8 @@ pub struct CampaignInvestigatorRecord {
     pub insane: bool,
     /// Unspent experience (经验 · 未用 XP). Authority lives on campaign archive.
     pub unspent_xp: i32,
+    /// Thin campaign deck list (购买 / 升级 mutate here, not Board).
+    pub deck_list: Vec<DeckEntry>,
 }
 
 impl CampaignInvestigatorRecord {
@@ -100,6 +125,7 @@ impl CampaignInvestigatorRecord {
             killed: false,
             insane: false,
             unspent_xp: 0,
+            deck_list: Vec::new(),
         }
     }
 
@@ -158,6 +184,94 @@ pub enum CampaignIntent {
         investigator_id: String,
         delta: i32,
     },
+    /// Add one copy to the campaign deck list (purchase / upgrade target).
+    DeckAdd {
+        investigator_id: String,
+        definition_id: String,
+    },
+    /// Remove one matching copy from the campaign deck list.
+    DeckRemove {
+        investigator_id: String,
+        definition_id: String,
+    },
+}
+
+/// Purchase / upgrade kind for the purchase window (XP spend axis).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PurchaseKind {
+    /// New card from collection → deck (RR: cost = max(1, printed level)).
+    New,
+    /// Same-title higher level; remove lower, add higher (RR: cost = max(1, Δlevel)).
+    Upgrade,
+}
+
+/// One confirmed purchase or upgrade inside [`PURCHASE_WINDOW_FLOW`].
+///
+/// Host / PI supplies the op after eligibility; this crate settles printed XP
+/// cost + thin deck mutate. **No** FoldCost `xp_cost` modifiers yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpgradeWindowOp {
+    /// Buy a new card: pay [`printed_xp_cost`]`(New, level, level)`; add to deck;
+    /// optionally remove one other copy (deck-size maintenance, thin).
+    Purchase {
+        investigator_id: String,
+        definition_id: String,
+        /// Printed level / pips for the card being bought.
+        level: i32,
+        /// Optional card removed when adding (non-Permanent RR); None = add only.
+        remove_definition_id: Option<String>,
+    },
+    /// Upgrade: remove `from`, add `to`; pay max(1, to_level − from_level).
+    Upgrade {
+        investigator_id: String,
+        from_definition_id: String,
+        from_level: i32,
+        to_definition_id: String,
+        to_level: i32,
+    },
+}
+
+impl UpgradeWindowOp {
+    pub fn investigator_id(&self) -> &str {
+        match self {
+            Self::Purchase {
+                investigator_id, ..
+            }
+            | Self::Upgrade {
+                investigator_id, ..
+            } => investigator_id,
+        }
+    }
+
+    pub fn kind(&self) -> PurchaseKind {
+        match self {
+            Self::Purchase { .. } => PurchaseKind::New,
+            Self::Upgrade { .. } => PurchaseKind::Upgrade,
+        }
+    }
+
+    /// Printed XP cost before any FoldCost modifiers (out of scope).
+    pub fn printed_xp_cost(&self) -> i32 {
+        match self {
+            Self::Purchase { level, .. } => printed_xp_cost(PurchaseKind::New, *level, *level),
+            Self::Upgrade {
+                from_level,
+                to_level,
+                ..
+            } => printed_xp_cost(PurchaseKind::Upgrade, *from_level, *to_level),
+        }
+    }
+}
+
+/// RR Experience printed cost (no FoldCost).
+///
+/// - **New:** `max(1, to_level)` — level-0 still costs 1 (RR / FAQ 1.8 base).
+/// - **Upgrade:** `max(1, to_level − from_level)`.
+pub fn printed_xp_cost(kind: PurchaseKind, from_level: i32, to_level: i32) -> i32 {
+    match kind {
+        PurchaseKind::New => to_level.max(1),
+        PurchaseKind::Upgrade => (to_level - from_level).max(1),
+    }
 }
 
 /// Thin Composition stand-in for resolution / interlude guide bodies.
@@ -226,6 +340,17 @@ pub enum CampaignError {
     NotInResolution,
     /// TraumaDelta / XpDelta / enroll target missing from campaign roster.
     UnknownInvestigator(String),
+    /// Purchase / upgrade needs more unspent XP than available.
+    InsufficientXp {
+        investigator_id: String,
+        need: i32,
+        have: i32,
+    },
+    /// Upgrade / remove target missing from campaign deck list.
+    CardNotInDeck {
+        investigator_id: String,
+        definition_id: String,
+    },
     /// SETUP_02 placement failed (missing tokens region, …).
     Damage(String),
     Seq(SeqError),
@@ -246,6 +371,31 @@ pub struct XpDeltaReport {
     pub investigator_id: String,
     pub delta: i32,
     pub unspent_xp_after: i32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeckMutateReport {
+    pub investigator_id: String,
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+/// One settled purchase or upgrade inside the purchase window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PurchaseSettleReport {
+    pub investigator_id: String,
+    pub kind: PurchaseKind,
+    pub xp_cost: i32,
+    pub xp: Option<XpDeltaReport>,
+    pub deck: DeckMutateReport,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UpgradeWindowReport {
+    pub resolved: bool,
+    pub created: bool,
+    pub purchases: Vec<PurchaseSettleReport>,
+    pub source: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -399,6 +549,58 @@ pub fn apply_xp_delta(
     Ok((CommitReport { created: true }, report))
 }
 
+/// Add one copy to an enrolled investigator's campaign deck list (CREATED).
+pub fn deck_add(
+    campaign: &mut CampaignState,
+    investigator_id: &str,
+    definition_id: &str,
+) -> Result<CommitReport, CampaignError> {
+    let rec = campaign
+        .investigators
+        .get_mut(investigator_id)
+        .ok_or_else(|| CampaignError::UnknownInvestigator(investigator_id.into()))?;
+    rec.deck_list.push(DeckEntry::new(definition_id));
+    Ok(CommitReport { created: true })
+}
+
+/// Remove one matching copy from the campaign deck list (CREATED when removed).
+pub fn deck_remove(
+    campaign: &mut CampaignState,
+    investigator_id: &str,
+    definition_id: &str,
+) -> Result<CommitReport, CampaignError> {
+    let rec = campaign
+        .investigators
+        .get_mut(investigator_id)
+        .ok_or_else(|| CampaignError::UnknownInvestigator(investigator_id.into()))?;
+    let Some(idx) = rec
+        .deck_list
+        .iter()
+        .position(|e| e.definition_id == definition_id)
+    else {
+        return Err(CampaignError::CardNotInDeck {
+            investigator_id: investigator_id.into(),
+            definition_id: definition_id.into(),
+        });
+    };
+    rec.deck_list.remove(idx);
+    Ok(CommitReport { created: true })
+}
+
+/// Count copies of `definition_id` in the campaign deck list.
+pub fn deck_count(campaign: &CampaignState, investigator_id: &str, definition_id: &str) -> i32 {
+    campaign
+        .investigators
+        .get(investigator_id)
+        .map(|rec| {
+            rec.deck_list
+                .iter()
+                .filter(|e| e.definition_id == definition_id)
+                .count() as i32
+        })
+        .unwrap_or(0)
+}
+
 /// Sum printed Victory X of cards currently in any `victory_display` region.
 ///
 /// Uses [`victory_points`] / [`PrintedProfile::victory`] only — Vengeance and
@@ -460,6 +662,20 @@ pub fn commit_campaign(
                 created |= report.created;
                 xp_deltas.push(xp);
             }
+            CampaignIntent::DeckAdd {
+                investigator_id,
+                definition_id,
+            } => {
+                let report = deck_add(campaign, investigator_id, definition_id)?;
+                created |= report.created;
+            }
+            CampaignIntent::DeckRemove {
+                investigator_id,
+                definition_id,
+            } => {
+                let report = deck_remove(campaign, investigator_id, definition_id)?;
+                created |= report.created;
+            }
         }
     }
     Ok((CommitReport { created }, trauma_deltas, xp_deltas))
@@ -487,7 +703,10 @@ fn execute_body(
                     CampaignIntent::CrossOut { text, .. } => {
                         report.phrases_crossed_out.push(text.clone());
                     }
-                    CampaignIntent::TraumaDelta { .. } | CampaignIntent::XpDelta { .. } => {}
+                    CampaignIntent::TraumaDelta { .. }
+                    | CampaignIntent::XpDelta { .. }
+                    | CampaignIntent::DeckAdd { .. }
+                    | CampaignIntent::DeckRemove { .. } => {}
                 }
             }
             Ok(())
@@ -644,6 +863,218 @@ pub fn resolve_gathering_after_resolution(
         &format!("notz.{SCENARIO_GATHERING}.{}", id.chronicle_value()),
     )?;
     Ok((enter, outcome))
+}
+
+fn build_purchase_intents(
+    op: &UpgradeWindowOp,
+) -> Result<(i32, Vec<CampaignIntent>, DeckMutateReport), CampaignError> {
+    let cost = op.printed_xp_cost();
+    match op {
+        UpgradeWindowOp::Purchase {
+            investigator_id,
+            definition_id,
+            remove_definition_id,
+            ..
+        } => {
+            let mut intents = Vec::new();
+            let mut removed = Vec::new();
+            if let Some(remove_id) = remove_definition_id {
+                intents.push(CampaignIntent::DeckRemove {
+                    investigator_id: investigator_id.clone(),
+                    definition_id: remove_id.clone(),
+                });
+                removed.push(remove_id.clone());
+            }
+            intents.push(CampaignIntent::DeckAdd {
+                investigator_id: investigator_id.clone(),
+                definition_id: definition_id.clone(),
+            });
+            if cost > 0 {
+                intents.push(CampaignIntent::XpDelta {
+                    investigator_id: investigator_id.clone(),
+                    delta: -cost,
+                });
+            }
+            let deck = DeckMutateReport {
+                investigator_id: investigator_id.clone(),
+                added: vec![definition_id.clone()],
+                removed,
+            };
+            Ok((cost, intents, deck))
+        }
+        UpgradeWindowOp::Upgrade {
+            investigator_id,
+            from_definition_id,
+            to_definition_id,
+            ..
+        } => {
+            let mut intents = vec![
+                CampaignIntent::DeckRemove {
+                    investigator_id: investigator_id.clone(),
+                    definition_id: from_definition_id.clone(),
+                },
+                CampaignIntent::DeckAdd {
+                    investigator_id: investigator_id.clone(),
+                    definition_id: to_definition_id.clone(),
+                },
+            ];
+            if cost > 0 {
+                intents.push(CampaignIntent::XpDelta {
+                    investigator_id: investigator_id.clone(),
+                    delta: -cost,
+                });
+            }
+            let deck = DeckMutateReport {
+                investigator_id: investigator_id.clone(),
+                added: vec![to_definition_id.clone()],
+                removed: vec![from_definition_id.clone()],
+            };
+            Ok((cost, intents, deck))
+        }
+    }
+}
+
+fn validate_purchase_op(
+    campaign: &CampaignState,
+    op: &UpgradeWindowOp,
+) -> Result<(), CampaignError> {
+    let inv = op.investigator_id();
+    let rec = campaign
+        .investigators
+        .get(inv)
+        .ok_or_else(|| CampaignError::UnknownInvestigator(inv.into()))?;
+    let cost = op.printed_xp_cost();
+    if cost > 0 && rec.unspent_xp < cost {
+        return Err(CampaignError::InsufficientXp {
+            investigator_id: inv.into(),
+            need: cost,
+            have: rec.unspent_xp,
+        });
+    }
+    match op {
+        UpgradeWindowOp::Purchase {
+            remove_definition_id: Some(remove_id),
+            ..
+        } => {
+            if !rec.deck_list.iter().any(|e| e.definition_id == *remove_id) {
+                return Err(CampaignError::CardNotInDeck {
+                    investigator_id: inv.into(),
+                    definition_id: remove_id.clone(),
+                });
+            }
+        }
+        UpgradeWindowOp::Upgrade {
+            from_definition_id, ..
+        } => {
+            if !rec
+                .deck_list
+                .iter()
+                .any(|e| e.definition_id == *from_definition_id)
+            {
+                return Err(CampaignError::CardNotInDeck {
+                    investigator_id: inv.into(),
+                    definition_id: from_definition_id.clone(),
+                });
+            }
+        }
+        UpgradeWindowOp::Purchase {
+            remove_definition_id: None,
+            ..
+        } => {}
+    }
+    Ok(())
+}
+
+/// Pure settle for one purchase / upgrade (no seq envelope). Prefer [`run_purchase_window`].
+pub fn settle_purchase_window_op(
+    campaign: &mut CampaignState,
+    op: &UpgradeWindowOp,
+) -> Result<PurchaseSettleReport, CampaignError> {
+    validate_purchase_op(campaign, op)?;
+    let (cost, intents, deck) = build_purchase_intents(op)?;
+    let (cr, _trauma, xp) = commit_campaign(campaign, &intents)?;
+    let _ = cr;
+    Ok(PurchaseSettleReport {
+        investigator_id: op.investigator_id().into(),
+        kind: op.kind(),
+        xp_cost: cost,
+        xp: xp.into_iter().next(),
+        deck,
+    })
+}
+
+/// Pure body: settle each op in order (stops on first error; prior ops kept).
+pub fn settle_purchase_window_body(
+    campaign: &mut CampaignState,
+    ops: &[UpgradeWindowOp],
+    source: &str,
+) -> Result<UpgradeWindowReport, CampaignError> {
+    let mut report = UpgradeWindowReport {
+        resolved: true,
+        created: false,
+        purchases: Vec::new(),
+        source: source.into(),
+    };
+    for op in ops {
+        let one = settle_purchase_window_op(campaign, op)?;
+        if one.xp_cost > 0 || !one.deck.added.is_empty() || !one.deck.removed.is_empty() {
+            report.created = true;
+        }
+        report.purchases.push(one);
+    }
+    Ok(report)
+}
+
+/// Nest/run [`PURCHASE_WINDOW_FLOW`] then settle purchase / upgrade ops → Campaign archive.
+///
+/// Does **not** require scenario resolution (幕间 / between scenarios). Writes are
+/// CREATED Chronicle-family settles under the named-flow envelope (**not** vacuum).
+pub fn run_purchase_window(
+    campaign: &mut CampaignState,
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    ops: Vec<UpgradeWindowOp>,
+    source: &str,
+) -> Result<UpgradeWindowReport, CampaignError> {
+    let source = source.to_string();
+    let ops_c = ops;
+    let mut owned = std::mem::take(campaign);
+    let source_c = source.clone();
+    let nested = {
+        let run_body = |snap: &mut Snapshot, _rt: &mut SeqRuntime| {
+            let _ = snap;
+            match settle_purchase_window_body(&mut owned, &ops_c, &source_c) {
+                Ok(rep) => Ok(rep),
+                Err(e) => Err(SeqError::Halt(format!("campaign.purchase_window:{e:?}"))),
+            }
+        };
+        if rt.stack.depth() > 0 {
+            rt.nest(
+                snap,
+                Trigger::new(PURCHASE_WINDOW_FLOW),
+                RunOpts::default(),
+                run_body,
+            )
+        } else {
+            rt.run(
+                snap,
+                Trigger::new(PURCHASE_WINDOW_FLOW),
+                RunOpts::default(),
+                run_body,
+            )
+        }
+    };
+    *campaign = owned;
+    match nested {
+        Ok(rep) => Ok(rep),
+        Err(SeqError::Cancelled) => Ok(UpgradeWindowReport {
+            resolved: false,
+            created: false,
+            purchases: Vec::new(),
+            source,
+        }),
+        Err(e) => Err(CampaignError::Seq(e)),
+    }
 }
 
 /// Project campaign trauma → SETUP_02 damage/horror marks (skips killed/insane).
@@ -1225,5 +1656,232 @@ mod tests {
         .unwrap_err();
         assert!(matches!(err, CampaignError::NotInResolution));
         assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 0);
+    }
+
+    #[test]
+    fn printed_xp_cost_new_and_upgrade() {
+        assert_eq!(printed_xp_cost(PurchaseKind::New, 0, 0), 1);
+        assert_eq!(printed_xp_cost(PurchaseKind::New, 0, 2), 2);
+        assert_eq!(printed_xp_cost(PurchaseKind::Upgrade, 0, 1), 1);
+        assert_eq!(printed_xp_cost(PurchaseKind::Upgrade, 1, 3), 2);
+        assert_eq!(printed_xp_cost(PurchaseKind::Upgrade, 2, 2), 1);
+    }
+
+    #[test]
+    fn award_then_purchase_deducts_unspent_xp() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        // Seed a level-0 card to remove when buying (deck-size maintenance).
+        deck_add(&mut camp, "inv1", "old0").unwrap();
+
+        let mut snap = mini_snap();
+        snap.data
+            .board
+            .cards
+            .insert("e1".into(), card("e1", CardType::Enemy, "encounter"));
+        snap.data
+            .board
+            .regions
+            .get_mut("victory")
+            .unwrap()
+            .card_ids = vec!["e1".into()];
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "e1",
+            PrintedProfile {
+                victory: 2,
+                ..PrintedProfile::default()
+            },
+        );
+
+        let mut rt = SeqRuntime::new();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:buy.award").unwrap();
+        let award = resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::award_victory_xp(["inv1"], 1),
+            "test:buy.award.body",
+        )
+        .unwrap();
+        assert_eq!(award.xp_deltas[0].unspent_xp_after, 3);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 3);
+
+        let buy = UpgradeWindowOp::Purchase {
+            investigator_id: "inv1".into(),
+            definition_id: "gun2".into(),
+            level: 2,
+            remove_definition_id: Some("old0".into()),
+        };
+        assert_eq!(buy.printed_xp_cost(), 2);
+
+        let window = run_purchase_window(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            vec![buy],
+            "test:buy.window",
+        )
+        .unwrap();
+
+        assert!(window.resolved);
+        assert!(window.created);
+        assert_eq!(window.purchases.len(), 1);
+        assert_eq!(window.purchases[0].kind, PurchaseKind::New);
+        assert_eq!(window.purchases[0].xp_cost, 2);
+        assert_eq!(
+            window.purchases[0].xp.as_ref().map(|x| x.delta),
+            Some(-2)
+        );
+        assert_eq!(
+            window.purchases[0].xp.as_ref().map(|x| x.unspent_xp_after),
+            Some(1)
+        );
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
+        assert_eq!(deck_count(&camp, "inv1", "gun2"), 1);
+        assert_eq!(deck_count(&camp, "inv1", "old0"), 0);
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == PURCHASE_WINDOW_FLOW));
+    }
+
+    #[test]
+    fn award_then_upgrade_deducts_level_delta() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        deck_add(&mut camp, "inv1", "flash0").unwrap();
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 0;
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let defs = empty_defs();
+        enter_numbered_resolution(&mut snap, &mut rt, 1, "test:up.award").unwrap();
+        resolve_outcome(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            &defs,
+            OutcomeBody::xp_delta("inv1", 4),
+            "test:up.award.body",
+        )
+        .unwrap();
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 4);
+
+        // Upgrade 0 → 2 costs max(1, 2) = 2.
+        let upgrade = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "flash0".into(),
+            from_level: 0,
+            to_definition_id: "flash2".into(),
+            to_level: 2,
+        };
+        assert_eq!(upgrade.printed_xp_cost(), 2);
+
+        let window = run_purchase_window(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            vec![upgrade],
+            "test:up.window",
+        )
+        .unwrap();
+
+        assert!(window.created);
+        assert_eq!(window.purchases[0].kind, PurchaseKind::Upgrade);
+        assert_eq!(window.purchases[0].xp_cost, 2);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 2);
+        assert_eq!(deck_count(&camp, "inv1", "flash0"), 0);
+        assert_eq!(deck_count(&camp, "inv1", "flash2"), 1);
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == PURCHASE_WINDOW_FLOW));
+    }
+
+    #[test]
+    fn purchase_insufficient_xp_fails_without_mutation() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 1;
+        deck_add(&mut camp, "inv1", "keeper").unwrap();
+
+        let buy = UpgradeWindowOp::Purchase {
+            investigator_id: "inv1".into(),
+            definition_id: "expensive3".into(),
+            level: 3,
+            remove_definition_id: Some("keeper".into()),
+        };
+        assert_eq!(buy.printed_xp_cost(), 3);
+
+        let err = settle_purchase_window_op(&mut camp, &buy).unwrap_err();
+        assert!(matches!(
+            err,
+            CampaignError::InsufficientXp {
+                need: 3,
+                have: 1,
+                ..
+            }
+        ));
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
+        assert_eq!(deck_count(&camp, "inv1", "keeper"), 1);
+        assert_eq!(deck_count(&camp, "inv1", "expensive3"), 0);
+    }
+
+    #[test]
+    fn upgrade_insufficient_xp_fails_without_mutation() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 1;
+        deck_add(&mut camp, "inv1", "flash0").unwrap();
+
+        let upgrade = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "flash0".into(),
+            from_level: 0,
+            to_definition_id: "flash3".into(),
+            to_level: 3,
+        };
+        assert_eq!(upgrade.printed_xp_cost(), 3);
+
+        let err = settle_purchase_window_op(&mut camp, &upgrade).unwrap_err();
+        assert!(matches!(
+            err,
+            CampaignError::InsufficientXp {
+                need: 3,
+                have: 1,
+                ..
+            }
+        ));
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 1);
+        assert_eq!(deck_count(&camp, "inv1", "flash0"), 1);
+        assert_eq!(deck_count(&camp, "inv1", "flash3"), 0);
+    }
+
+    #[test]
+    fn upgrade_missing_from_card_fails() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 5;
+
+        let upgrade = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "missing0".into(),
+            from_level: 0,
+            to_definition_id: "missing2".into(),
+            to_level: 2,
+        };
+        let err = settle_purchase_window_op(&mut camp, &upgrade).unwrap_err();
+        assert!(matches!(
+            err,
+            CampaignError::CardNotInDeck {
+                definition_id: ref id,
+                ..
+            } if id == "missing0"
+        ));
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 5);
     }
 }
