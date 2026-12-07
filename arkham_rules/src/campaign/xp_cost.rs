@@ -18,6 +18,8 @@ use super::{
 
 /// Arcane Research (04109).
 pub const CARD_ARCANE_RESEARCH: &str = "04109";
+/// Down the Rabbit Hole (08059).
+pub const CARD_DOWN_THE_RABBIT_HOLE: &str = "08059";
 /// Pelt Shipment (10109).
 pub const CARD_PELT_SHIPMENT: &str = "10109";
 /// Example Taboo XP delta target — Scavenging (01073): printed 0 → +2.
@@ -25,8 +27,15 @@ pub const CARD_SCAVENGING_TABOO_EXAMPLE: &str = "01073";
 
 /// FoldStat condition: first [[Spell]] upgrade this purchase window (Arcane).
 pub const COND_ARCANE_SPELL_UPGRADE: &str = "arcane_spell_upgrade";
+/// FoldStat condition: DtRH permanent +1 on **new** purchases.
+pub const COND_DTRH_NEW: &str = "dtrh_new";
+/// FoldStat condition: DtRH first N upgrades this window −1 each.
+pub const COND_DTRH_UPGRADE: &str = "dtrh_upgrade";
 /// FoldStat condition: next **new** purchase pending (Pelt).
 pub const COND_PENDING_NEXT_NEW: &str = "pending_next_new";
+
+/// DtRH window upgrade −1 uses (「前 2 次升级」).
+pub const DTRH_UPGRADE_QUOTA: i32 = 2;
 
 /// Non-FoldCost modifiers on one purchase / upgrade (design §2.2 / §3).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,12 +84,17 @@ pub enum PurchasePending {
 pub struct PurchaseWindowQuotas {
     /// investigator → remaining Arcane first-Spell-upgrade −1 uses.
     pub arcane_spell_upgrade: BTreeMap<String, i32>,
+    /// investigator → remaining DtRH upgrade −1 uses (starts at [`DTRH_UPGRADE_QUOTA`]).
+    pub dtrh_upgrade: BTreeMap<String, i32>,
 }
 
 /// Which gated FoldStat clauses matched for one op (for consume-on-settle).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct XpCostFoldHits {
     pub arcane_spell_upgrade: bool,
+    /// DtRH new-purchase +1 hit (permanent; no quota consume).
+    pub dtrh_new: bool,
+    pub dtrh_upgrade: bool,
     pub pending_next_new: bool,
 }
 
@@ -185,6 +199,15 @@ fn arcane_quota_remaining(campaign: &CampaignState, investigator_id: &str) -> i3
         .unwrap_or(0)
 }
 
+fn dtrh_upgrade_quota_remaining(campaign: &CampaignState, investigator_id: &str) -> i32 {
+    campaign
+        .purchase_window
+        .dtrh_upgrade
+        .get(investigator_id)
+        .copied()
+        .unwrap_or(0)
+}
+
 /// Whether Arcane's gated −1 applies to this op (quota + Spell upgrade).
 pub fn arcane_applies(campaign: &CampaignState, op: &UpgradeWindowOp) -> bool {
     op.kind() == PurchaseKind::Upgrade
@@ -250,6 +273,20 @@ pub fn fold_effective_xp_cost_detailed(
                 {
                     value = apply_fold_op(value, fold);
                     hits.arcane_spell_upgrade = true;
+                }
+            }
+            COND_DTRH_NEW => {
+                if kind == PurchaseKind::New {
+                    value = apply_fold_op(value, fold);
+                    hits.dtrh_new = true;
+                }
+            }
+            COND_DTRH_UPGRADE => {
+                if kind == PurchaseKind::Upgrade
+                    && dtrh_upgrade_quota_remaining(campaign, investigator_id) > 0
+                {
+                    value = apply_fold_op(value, fold);
+                    hits.dtrh_upgrade = true;
                 }
             }
             COND_PENDING_NEXT_NEW => {
@@ -363,21 +400,67 @@ pub fn register_arcane_research(
         .insert(policy.shell.id.clone(), policy);
 }
 
-/// Open a purchase window: reset Arcane quotas for investigators with Arcane FoldStat.
+/// Register **08059 Down the Rabbit Hole** dual-leaf:
+/// - permanent **+1** on new purchases (`COND_DTRH_NEW`)
+/// - first [`DTRH_UPGRADE_QUOTA`] upgrades this window each **−1** (`COND_DTRH_UPGRADE`)
+///
+/// Call [`begin_purchase_window`] to reset the upgrade quota.
+pub fn register_down_the_rabbit_hole(
+    campaign: &mut CampaignState,
+    investigator_id: impl Into<String>,
+) {
+    let inv = investigator_id.into();
+    let new_leaf = xp_cost_fold_policy_cond(
+        format!("fold.{CARD_DOWN_THE_RABBIT_HOLE}.new.{inv}"),
+        CARD_DOWN_THE_RABBIT_HOLE,
+        inv.clone(),
+        1,
+        COND_DTRH_NEW,
+    );
+    let up_leaf = xp_cost_fold_policy_cond(
+        format!("fold.{CARD_DOWN_THE_RABBIT_HOLE}.upgrade.{inv}"),
+        CARD_DOWN_THE_RABBIT_HOLE,
+        inv,
+        -1,
+        COND_DTRH_UPGRADE,
+    );
+    campaign
+        .purchase_constraints
+        .policies
+        .insert(new_leaf.shell.id.clone(), new_leaf);
+    campaign
+        .purchase_constraints
+        .policies
+        .insert(up_leaf.shell.id.clone(), up_leaf);
+}
+
+/// Open a purchase window: reset Arcane / DtRH quotas from registered FoldStats.
 pub fn begin_purchase_window(campaign: &mut CampaignState) {
     campaign.purchase_window = PurchaseWindowQuotas::default();
     for policy in campaign.purchase_constraints.policies.values() {
         let PolicyBody::FoldStat { fold } = &policy.body else {
             continue;
         };
-        if fold.stat != STAT_XP_COST || fold.condition != COND_ARCANE_SPELL_UPGRADE {
+        if fold.stat != STAT_XP_COST {
             continue;
         }
-        if let Subject::Bound { card_id } = &policy.shell.subject {
-            campaign
-                .purchase_window
-                .arcane_spell_upgrade
-                .insert(card_id.clone(), 1);
+        let Subject::Bound { card_id } = &policy.shell.subject else {
+            continue;
+        };
+        match fold.condition.as_str() {
+            COND_ARCANE_SPELL_UPGRADE => {
+                campaign
+                    .purchase_window
+                    .arcane_spell_upgrade
+                    .insert(card_id.clone(), 1);
+            }
+            COND_DTRH_UPGRADE => {
+                campaign
+                    .purchase_window
+                    .dtrh_upgrade
+                    .insert(card_id.clone(), DTRH_UPGRADE_QUOTA);
+            }
+            _ => {}
         }
     }
 }
@@ -438,6 +521,12 @@ pub fn consume_purchase_fold_hits(campaign: &mut CampaignState, op: &UpgradeWind
     if hits.arcane_spell_upgrade {
         let inv = op.investigator_id();
         if let Some(q) = campaign.purchase_window.arcane_spell_upgrade.get_mut(inv) {
+            *q = (*q - 1).max(0);
+        }
+    }
+    if hits.dtrh_upgrade {
+        let inv = op.investigator_id();
+        if let Some(q) = campaign.purchase_window.dtrh_upgrade.get_mut(inv) {
             *q = (*q - 1).max(0);
         }
     }

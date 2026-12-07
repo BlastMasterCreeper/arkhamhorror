@@ -32,10 +32,11 @@ pub use xp_cost::{
     example_taboo_xp_deltas, expire_purchase_pendings, fold_effective_xp_cost,
     fold_effective_xp_cost_detailed, load_example_taboo_xp, myriad_purchase_ops, op_base_xp_cost,
     op_effective_xp_cost, paid_xp_pips, pending_next_new_applies, register_arcane_research,
-    register_xp_cost_fold, taboo_adjusted_pips, write_pelt_pending, xp_cost_fold_policy,
-    xp_cost_fold_policy_cond, PurchasePending, PurchaseWindowQuotas, XpCostFoldHits,
-    XpCostModifiers, CARD_ARCANE_RESEARCH, CARD_PELT_SHIPMENT, CARD_SCAVENGING_TABOO_EXAMPLE,
-    COND_ARCANE_SPELL_UPGRADE, COND_PENDING_NEXT_NEW,
+    register_down_the_rabbit_hole, register_xp_cost_fold, taboo_adjusted_pips, write_pelt_pending,
+    xp_cost_fold_policy, xp_cost_fold_policy_cond, PurchasePending, PurchaseWindowQuotas,
+    XpCostFoldHits, XpCostModifiers, CARD_ARCANE_RESEARCH, CARD_DOWN_THE_RABBIT_HOLE,
+    CARD_PELT_SHIPMENT, CARD_SCAVENGING_TABOO_EXAMPLE, COND_ARCANE_SPELL_UPGRADE, COND_DTRH_NEW,
+    COND_DTRH_UPGRADE, COND_PENDING_NEXT_NEW, DTRH_UPGRADE_QUOTA,
 };
 
 use std::collections::BTreeMap;
@@ -2219,7 +2220,7 @@ mod tests {
     fn exceptional_plus_ungated_fold_stacks_after_premultiply() {
         let mut camp = CampaignState::notz();
         enroll_investigator(&mut camp, "inv1", 7, 5);
-        register_xp_cost_fold(&mut camp, "inv1", "fold.08059.new", "08059", 1);
+        register_xp_cost_fold(&mut camp, "inv1", "fold.generic.new", "x", 1);
 
         let buy = UpgradeWindowOp::Purchase {
             investigator_id: "inv1".into(),
@@ -2233,5 +2234,119 @@ mod tests {
         };
         assert_eq!(buy.printed_xp_cost(), 4);
         assert_eq!(buy.effective_xp_cost(&camp), 5);
+    }
+
+    /// 08059 DtRH leaf 1: permanent +1 on new purchases.
+    #[test]
+    fn dtrh_new_purchase_plus_one() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 5;
+        register_down_the_rabbit_hole(&mut camp, "inv1");
+
+        let buy = UpgradeWindowOp::Purchase {
+            investigator_id: "inv1".into(),
+            definition_id: "gun2".into(),
+            level: 2,
+            remove_definition_id: None,
+            modifiers: XpCostModifiers::default(),
+        };
+        // Base 2 + DtRH +1 → 3.
+        assert_eq!(buy.printed_xp_cost(), 2);
+        begin_purchase_window(&mut camp);
+        assert_eq!(buy.effective_xp_cost(&camp), 3);
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let window =
+            run_purchase_window(&mut camp, &mut snap, &mut rt, vec![buy], "test:dtrh.new")
+                .unwrap();
+        assert_eq!(window.purchases[0].xp_cost, 3);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 2);
+    }
+
+    /// 08059 DtRH leaf 2: first two upgrades −1 each; third full price.
+    #[test]
+    fn dtrh_first_two_upgrades_minus_one() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 10;
+        deck_add(&mut camp, "inv1", "a0").unwrap();
+        deck_add(&mut camp, "inv1", "b0").unwrap();
+        deck_add(&mut camp, "inv1", "c0").unwrap();
+        register_down_the_rabbit_hole(&mut camp, "inv1");
+
+        let ups: Vec<_> = ["a", "b", "c"]
+            .iter()
+            .map(|t| UpgradeWindowOp::Upgrade {
+                investigator_id: "inv1".into(),
+                from_definition_id: format!("{t}0"),
+                from_level: 0,
+                to_definition_id: format!("{t}1"),
+                to_level: 1,
+                modifiers: XpCostModifiers::default(),
+            })
+            .collect();
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let window =
+            run_purchase_window(&mut camp, &mut snap, &mut rt, ups, "test:dtrh.up").unwrap();
+
+        // Δ1 upgrades: 1−1=0, 1−1=0, then full 1.
+        assert_eq!(window.purchases[0].xp_cost, 0);
+        assert_eq!(window.purchases[1].xp_cost, 0);
+        assert_eq!(window.purchases[2].xp_cost, 1);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 9);
+        assert_eq!(
+            camp.purchase_window.dtrh_upgrade.get("inv1").copied(),
+            Some(0)
+        );
+    }
+
+    /// DtRH both leaves in one window: new +1 and upgrade −1 stack correctly.
+    #[test]
+    fn dtrh_dual_leaf_same_window() {
+        let mut camp = CampaignState::notz();
+        enroll_investigator(&mut camp, "inv1", 7, 5);
+        camp.investigators.get_mut("inv1").unwrap().unspent_xp = 8;
+        deck_add(&mut camp, "inv1", "flash0").unwrap();
+        register_down_the_rabbit_hole(&mut camp, "inv1");
+
+        let buy = UpgradeWindowOp::Purchase {
+            investigator_id: "inv1".into(),
+            definition_id: "tool1".into(),
+            level: 1,
+            remove_definition_id: None,
+            modifiers: XpCostModifiers::default(),
+        };
+        let upgrade = UpgradeWindowOp::Upgrade {
+            investigator_id: "inv1".into(),
+            from_definition_id: "flash0".into(),
+            from_level: 0,
+            to_definition_id: "flash2".into(),
+            to_level: 2,
+            modifiers: XpCostModifiers::default(),
+        };
+
+        let mut snap = mini_snap();
+        let mut rt = SeqRuntime::new();
+        let window = run_purchase_window(
+            &mut camp,
+            &mut snap,
+            &mut rt,
+            vec![buy, upgrade],
+            "test:dtrh.both",
+        )
+        .unwrap();
+
+        // New level 1: 1+1=2. Upgrade 0→2: base 2 −1 = 1.
+        assert_eq!(window.purchases[0].xp_cost, 2);
+        assert_eq!(window.purchases[1].xp_cost, 1);
+        assert_eq!(camp.investigators.get("inv1").unwrap().unspent_xp, 5);
+        assert_eq!(
+            camp.purchase_window.dtrh_upgrade.get("inv1").copied(),
+            Some(1)
+        );
     }
 }
