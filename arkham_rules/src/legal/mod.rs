@@ -29,6 +29,8 @@ pub enum GuardedAct {
     Attack { actor_id: String },
     /// Narrow location **move** initiation — not place swap (FAQ 2.26).
     Move { actor_id: String },
+    /// Campaign Award / Count experience — cannot earn (Ascetic).
+    EarnXp { actor_id: String },
 }
 
 impl GuardedAct {
@@ -43,7 +45,8 @@ impl GuardedAct {
             | Self::DiscoverClue { actor_id }
             | Self::SpendClue { actor_id }
             | Self::Attack { actor_id }
-            | Self::Move { actor_id } => actor_id,
+            | Self::Move { actor_id }
+            | Self::EarnXp { actor_id } => actor_id,
         }
     }
 
@@ -59,6 +62,7 @@ impl GuardedAct {
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
             Self::Move { .. } => "move",
+            Self::EarnXp { .. } => "earn_xp",
         }
     }
 }
@@ -100,7 +104,8 @@ fn gate_matches(gate: &GatePayload, act: &GuardedAct) -> bool {
         | GatePayload::DiscoverClue { subject_id }
         | GatePayload::SpendClue { subject_id }
         | GatePayload::Attack { subject_id }
-        | GatePayload::Move { subject_id } => subject_id == act.actor_id(),
+        | GatePayload::Move { subject_id }
+        | GatePayload::EarnXp { subject_id } => subject_id == act.actor_id(),
         GatePayload::Play { scope }
         | GatePayload::Trigger { scope }
         | GatePayload::CommitToTest { scope } => scope_matches(scope, act.actor_id()),

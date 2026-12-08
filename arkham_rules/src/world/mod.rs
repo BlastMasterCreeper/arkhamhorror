@@ -350,6 +350,8 @@ pub enum GatePayload {
     Attack { subject_id: String },
     /// Narrow location move (Buried Secrets etc.). Does **not** gate SwapPlaces.
     Move { subject_id: String },
+    /// Cannot earn experience (Ascetic etc.) — Restrict at Award / earn entry.
+    EarnXp { subject_id: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -379,6 +381,7 @@ impl GatePayload {
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
             Self::Move { .. } => "move",
+            Self::EarnXp { .. } => "earn_xp",
         }
     }
 }
