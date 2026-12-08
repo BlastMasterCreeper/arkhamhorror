@@ -342,6 +342,8 @@ pub enum GatePayload {
     Trigger { scope: GateScope },
     CommitToTest { scope: GateScope },
     LeaveHand { subject_id: String },
+    /// Permanent leave-play forbid (in-play → out-of-play matching set).
+    LeavePlay { subject_id: String },
     DiscoverClue { subject_id: String },
     SpendClue { subject_id: String },
     Attack { subject_id: String },
@@ -371,6 +373,7 @@ impl GatePayload {
             Self::Trigger { .. } => "trigger",
             Self::CommitToTest { .. } => "commit_to_test",
             Self::LeaveHand { .. } => "leave_hand",
+            Self::LeavePlay { .. } => "leave_play",
             Self::DiscoverClue { .. } => "discover_clue",
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
@@ -404,13 +407,20 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Permanent — cannot leave play (except elimination; thin).
+    /// Expanded from keyword Permanent — element presence (`is_permanent`).
+    /// Leave-play forbid is GuardIntent LeavePlay, not this Divert.
     Permanent {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Hidden（隐秘）— E2 skip public reveal; secret hand;
-    /// leave-hand forbid; ability as-if overlay (treachery).
+    /// Expanded from keyword Unique — element presence (`is_unique`); enter-play
+    /// gates read this, never the keyword string.
+    Unique {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Expanded from keyword Hidden（隐秘）— E2/G4 presence (`is_hidden`).
+    /// Leave-hand forbid is GuardIntent LeaveHand; as-if is Proposition.
     Hidden {
         #[serde(default)]
         subject_id: String,

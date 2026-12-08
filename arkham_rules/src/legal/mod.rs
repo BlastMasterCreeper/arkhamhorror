@@ -23,6 +23,7 @@ pub enum GuardedAct {
     Trigger { actor_id: String },
     CommitToTest { actor_id: String },
     LeaveHand { actor_id: String },
+    LeavePlay { actor_id: String },
     DiscoverClue { actor_id: String },
     SpendClue { actor_id: String },
     Attack { actor_id: String },
@@ -38,6 +39,7 @@ impl GuardedAct {
             | Self::Trigger { actor_id }
             | Self::CommitToTest { actor_id }
             | Self::LeaveHand { actor_id }
+            | Self::LeavePlay { actor_id }
             | Self::DiscoverClue { actor_id }
             | Self::SpendClue { actor_id }
             | Self::Attack { actor_id }
@@ -52,6 +54,7 @@ impl GuardedAct {
             Self::Trigger { .. } => "trigger",
             Self::CommitToTest { .. } => "commit_to_test",
             Self::LeaveHand { .. } => "leave_hand",
+            Self::LeavePlay { .. } => "leave_play",
             Self::DiscoverClue { .. } => "discover_clue",
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
@@ -93,6 +96,7 @@ fn gate_matches(gate: &GatePayload, act: &GuardedAct) -> bool {
     match gate {
         GatePayload::Draw { subject_id }
         | GatePayload::LeaveHand { subject_id }
+        | GatePayload::LeavePlay { subject_id }
         | GatePayload::DiscoverClue { subject_id }
         | GatePayload::SpendClue { subject_id }
         | GatePayload::Attack { subject_id }

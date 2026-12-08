@@ -443,6 +443,7 @@ mod tests {
                 base_skill: 2,
                 test_id: "evade_try".into(),
                 spend_action: true,
+                target_enemy_id: String::new(),
             },
         )
         .unwrap();

@@ -190,29 +190,63 @@ fn register_peril(
     drawer_id: &str,
     card_id: &str,
 ) -> Result<Snapshot, EncounterError> {
-    let pol = guard_policy(
-        format!("peril:{card_id}"),
-        card_id,
-        GuardPolarity::Restrict,
-        GatePayload::Play {
-            scope: GateScope::Peril {
-                drawer_id: drawer_id.into(),
-                drawn_card_id: card_id.into(),
-                encounter_frame_id: format!("enc:{card_id}"),
-            },
+    let scope = GateScope::Peril {
+        drawer_id: drawer_id.into(),
+        drawn_card_id: card_id.into(),
+        encounter_frame_id: format!("enc:{card_id}"),
+    };
+    // Grimoire peril: cannot play / trigger / commit (except drawer).
+    let intents = [
+        Intent::ConstraintInsert {
+            policy: guard_policy(
+                format!("peril_play:{card_id}"),
+                card_id,
+                GuardPolarity::Restrict,
+                GatePayload::Play {
+                    scope: scope.clone(),
+                },
+            ),
         },
-    );
-    let (snap, _) = commit(snap, &[Intent::ConstraintInsert { policy: pol }])
-        .map_err(EncounterError::Commit)?;
+        Intent::ConstraintInsert {
+            policy: guard_policy(
+                format!("peril_trigger:{card_id}"),
+                card_id,
+                GuardPolarity::Restrict,
+                GatePayload::Trigger {
+                    scope: scope.clone(),
+                },
+            ),
+        },
+        Intent::ConstraintInsert {
+            policy: guard_policy(
+                format!("peril_commit:{card_id}"),
+                card_id,
+                GuardPolarity::Restrict,
+                GatePayload::CommitToTest { scope },
+            ),
+        },
+    ];
+    let (snap, _) = commit(snap, &intents).map_err(EncounterError::Commit)?;
     Ok(snap)
 }
 
 fn unregister_peril(snap: Snapshot, card_id: &str) -> Result<Snapshot, EncounterError> {
-    let id = format!("peril:{card_id}");
-    if !snap.data.constraints.policies.contains_key(&id) {
+    let ids = [
+        format!("peril_play:{card_id}"),
+        format!("peril_trigger:{card_id}"),
+        format!("peril_commit:{card_id}"),
+        // Legacy single-id from older mounts.
+        format!("peril:{card_id}"),
+    ];
+    let intents: Vec<Intent> = ids
+        .into_iter()
+        .filter(|id| snap.data.constraints.policies.contains_key(id))
+        .map(|id| Intent::CompanionRemove { id })
+        .collect();
+    if intents.is_empty() {
         return Ok(snap);
     }
-    commit(snap, &[Intent::CompanionRemove { id }])
+    commit(snap, &intents)
         .map(|(s, _)| s)
         .map_err(EncounterError::Commit)
 }
@@ -903,6 +937,75 @@ mod tests {
             .card_ids
             .contains(&"T1".into()));
         assert!(!out.data.constraints.policies.contains_key("peril:T1"));
+        assert!(!out.data.constraints.policies.contains_key("peril_play:T1"));
+        assert!(!out
+            .data
+            .constraints
+            .policies
+            .contains_key("peril_trigger:T1"));
+        assert!(!out
+            .data
+            .constraints
+            .policies
+            .contains_key("peril_commit:T1"));
+    }
+
+    #[test]
+    fn peril_registers_play_trigger_commit_guards() {
+        use crate::legal::{legal, GuardedAct, LegalVerdict};
+
+        let snap = base_snap(&["T1"]);
+        let snap = register_peril(snap, "inv1", "T1").unwrap();
+        for id in ["peril_play:T1", "peril_trigger:T1", "peril_commit:T1"] {
+            assert!(
+                snap.data.constraints.policies.contains_key(id),
+                "missing {id}"
+            );
+        }
+        // Drawer exempt; other investigators restricted for Play/Trigger/Commit.
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Play {
+                    actor_id: "inv1".into()
+                }
+            ),
+            LegalVerdict::Ok
+        );
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Play {
+                    actor_id: "inv2".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Trigger {
+                    actor_id: "inv2".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::CommitToTest {
+                    actor_id: "inv2".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+        let cleared = unregister_peril(snap, "T1").unwrap();
+        assert!(!cleared
+            .data
+            .constraints
+            .policies
+            .keys()
+            .any(|k| k.starts_with("peril")));
     }
 
     #[test]
@@ -1285,6 +1388,7 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
+        let snap = crate::restriction::mount_unique_keyword(snap, &defs, None, "naomi_p").unwrap();
         let mut rt = SeqRuntime::new();
         let (out, rep) = draw_encounter(
             snap,

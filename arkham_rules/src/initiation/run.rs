@@ -63,11 +63,15 @@ pub struct InitiationReport {
 }
 
 /// Restriction gates for PLAY_CARD Initiation (Unique in-play conflict, …).
+///
+/// Mounts Unique Divert on the subject (mount layer) then reads elements only.
 pub fn restriction_allows_play(
-    snap: &Snapshot,
+    snap: &mut Snapshot,
     path: &InitiationPath,
     defs: &crate::characteristic::DefinitionTable,
 ) -> Result<(), ValidityError> {
+    *snap = crate::restriction::mount_unique_keyword(snap.clone(), defs, None, &path.subject_id)
+        .map_err(|e| ValidityError::Restriction(format!("unique_mount:{e:?}")))?;
     if crate::restriction::blocks_unique_enter_play(snap, defs, None, &path.subject_id) {
         return Err(ValidityError::Restriction("unique_in_play".into()));
     }
@@ -153,9 +157,10 @@ pub fn resolve_would_create(snap: &Snapshot, path: &InitiationPath, resolve: &Pl
     Ok(report.created)
 }
 
-/// Snapshot validity (read-only): Unique/restriction + FoldCost can_pay (via evaluate_path) + effect dry-run.
+/// Snapshot validity: Unique mount + restriction + FoldCost can_pay + effect dry-run.
+/// May insert Unique Divert on the play subject (mount layer).
 pub fn check_initiation_validity(
-    snap: &Snapshot,
+    snap: &mut Snapshot,
     path: &InitiationPath,
     eval_ctx: &PathEvalContext,
     resolve: &PlayResolveSpec,
@@ -213,13 +218,13 @@ fn pay_intents(
 ///
 /// `assign_ctx` is required with `asset_slot` (characteristic / FoldStat query for φ and need).
 pub fn run_initiation(
-    snap: Snapshot,
+    mut snap: Snapshot,
     path: &InitiationPath,
     eval_ctx: &PathEvalContext,
     resolve: &PlayResolveSpec,
     asset_slot: Option<(&AssetSlotResolve, &crate::slot::AssignCtx<'_>)>,
 ) -> Result<(Snapshot, InitiationReport), ValidityError> {
-    let eval = check_initiation_validity(&snap, path, eval_ctx, resolve)?;
+    let eval = check_initiation_validity(&mut snap, path, eval_ctx, resolve)?;
 
     let pay = pay_intents(&snap, &eval, resolve)?;
     let (mut snap, _) = commit(snap, &pay).map_err(ValidityError::Commit)?;
@@ -412,8 +417,12 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
+        // Mount Unique Divert on in-play copy and the card about to play.
+        snap = crate::restriction::mount_unique_keyword(snap, &ctx.defs, None, "card_in_play")
+            .unwrap();
+        snap = crate::restriction::mount_unique_keyword(snap, &ctx.defs, None, "card1").unwrap();
         let path = default_play_path("card1", false);
-        let err = check_initiation_validity(&snap, &path, &ctx, &resolve_spec(CardType::Asset))
+        let err = check_initiation_validity(&mut snap, &path, &ctx, &resolve_spec(CardType::Asset))
             .unwrap_err();
         assert!(matches!(
             err,
@@ -423,9 +432,9 @@ mod tests {
 
     #[test]
     fn validity_rejects_insufficient_resources() {
-        let snap = base_snap(CardType::Asset, 1, 3);
+        let mut snap = base_snap(CardType::Asset, 1, 3);
         let path = default_play_path("card1", false);
-        let err = check_initiation_validity(&snap, &path, &eval_ctx(3), &resolve_spec(CardType::Asset))
+        let err = check_initiation_validity(&mut snap, &path, &eval_ctx(3), &resolve_spec(CardType::Asset))
             .unwrap_err();
         assert!(matches!(
             err,
@@ -435,9 +444,9 @@ mod tests {
 
     #[test]
     fn validity_rejects_insufficient_actions() {
-        let snap = base_snap(CardType::Asset, 5, 0);
+        let mut snap = base_snap(CardType::Asset, 5, 0);
         let path = default_play_path("card1", false);
-        let err = check_initiation_validity(&snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset))
+        let err = check_initiation_validity(&mut snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset))
             .unwrap_err();
         assert!(matches!(
             err,
@@ -447,7 +456,7 @@ mod tests {
 
     #[test]
     fn run_plays_asset_into_owner_play_area() {
-        let snap = base_snap(CardType::Asset, 5, 3);
+        let mut snap = base_snap(CardType::Asset, 5, 3);
         let path = default_play_path("card1", false);
         let (out, report) =
             run_initiation(snap, &path, &eval_ctx(2), &resolve_spec(CardType::Asset), None)
@@ -471,7 +480,7 @@ mod tests {
 
     #[test]
     fn run_plays_event_limbo_empty_settle_then_finalize_discard() {
-        let snap = base_snap(CardType::Event, 4, 2);
+        let mut snap = base_snap(CardType::Event, 4, 2);
         let path = default_play_path("card1", false);
         let (out, report) =
             run_initiation(snap, &path, &eval_ctx(1), &resolve_spec(CardType::Event), None)
@@ -510,7 +519,7 @@ mod tests {
 
     #[test]
     fn fast_path_skips_action_and_aoo_stub_flag() {
-        let snap = base_snap(CardType::Asset, 3, 1);
+        let mut snap = base_snap(CardType::Asset, 3, 1);
         let path = default_play_path("card1", true);
         let (out, report) =
             run_initiation(snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset), None)
@@ -525,10 +534,10 @@ mod tests {
 
     #[test]
     fn check_does_not_mutate() {
-        let snap = base_snap(CardType::Asset, 5, 3);
+        let mut snap = base_snap(CardType::Asset, 5, 3);
         let before = snap.clone();
         let path = default_play_path("card1", false);
-        check_initiation_validity(&snap, &path, &eval_ctx(2), &resolve_spec(CardType::Asset))
+        check_initiation_validity(&mut snap, &path, &eval_ctx(2), &resolve_spec(CardType::Asset))
             .unwrap();
         assert_eq!(
             snap.data.board.regions["pool_P1"].token_stacks["resource"],
@@ -542,7 +551,7 @@ mod tests {
 
     #[test]
     fn asset_effect_rewrite_redirects_place() {
-        let snap = base_snap(CardType::Asset, 5, 3);
+        let mut snap = base_snap(CardType::Asset, 5, 3);
         // Extra region for rewrite target.
         let mut snap = snap;
         snap.data.board.regions.insert(
@@ -652,7 +661,7 @@ mod tests {
         };
         // Validity still ok while slots full.
         let path = default_play_path("card1", false);
-        check_initiation_validity(&snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset))
+        check_initiation_validity(&mut snap, &path, &eval_ctx(0), &resolve_spec(CardType::Asset))
             .unwrap();
 
         let (board, req) =

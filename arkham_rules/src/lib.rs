@@ -93,7 +93,8 @@ pub use characteristic::{
     KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
 };
 pub use eligibility::{
-    hand_discard_candidates, is_hand_discard_candidate, HandDiscardMode,
+    fight_target_candidates, hand_discard_candidates, is_fight_target_candidate,
+    is_hand_discard_candidate, HandDiscardMode,
 };
 pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
 pub use prey::{
@@ -269,11 +270,12 @@ pub use world::{
 pub use restriction::{
     blocks_unique_enter_play, commit_hidden_enter_hand, enter_play_with_unique_displace,
     expand_restriction_keywords, forbids_leave_hand, forbids_leave_play, forbids_unengaged_fight,
-    hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique_encounter_side,
-    is_unique_player_side, mount_hidden_keyword, player_discard_region_id, register_aloof,
-    register_hidden, register_permanent, resolve_unique_permanent_setup, unique_copy_in_play,
-    unique_player_copy_in_play, unregister_hidden, RestrictionError, UniqueDisplaceReport,
-    UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
+    hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique,
+    is_unique_encounter_side, is_unique_player_side, mount_hidden_keyword, mount_unique_keyword,
+    player_discard_region_id, register_aloof, register_hidden, register_permanent, register_unique,
+    resolve_unique_permanent_setup, unique_copy_in_play, unique_player_copy_in_play,
+    unregister_hidden, RestrictionError, UniqueDisplaceReport, UniquePermanentOffer,
+    UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
 };
 pub use zone::{
     leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play, zone_move,

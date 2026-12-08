@@ -1,6 +1,6 @@
-//! Hand-discard Eligibility filters (prefs 2026-12-08).
+//! Eligibility candidate filters (prefs 2026-12-08).
 //!
-//! Two orthogonal rules:
+//! Hand discard:
 //! - **Hidden leave-hand**: cards with [`crate::restriction::forbids_leave_hand`]
 //!   (LeaveHand **GuardIntent**) are never discard candidates — consequence of the
 //!   guard, not a discard-only rule.
@@ -8,12 +8,17 @@
 //!   discard, weaknesses are excluded from candidates. Forced **all** / **random**
 //!   discards may still include weaknesses.
 //!
-//! Base rules read Guard / Divert elements / printed `is_weakness` — never the
-//! Hidden keyword string.
+//! Fight targets:
+//! - Base pool = enemies at the investigator's location (including threat area).
+//! - **Aloof ∧ not engaged** → out of candidate set via
+//!   [`crate::restriction::forbids_unengaged_fight`] (not a fight-seq Guard).
+//!
+//! Base rules read Guard / Divert elements / printed `is_weakness` — never keyword
+//! strings for Hidden / Aloof.
 
 use crate::characteristic::{is_weakness, DefinitionTable};
-use crate::restriction::forbids_leave_hand;
-use crate::world::Snapshot;
+use crate::restriction::{forbids_leave_hand, forbids_unengaged_fight};
+use crate::world::{CardType, Snapshot};
 
 /// How hand cards are selected for discard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +72,88 @@ pub fn is_hand_discard_candidate(
         return false;
     }
     true
+}
+
+/// Enemies that may be chosen as Fight targets for `investigator_id`.
+///
+/// Pool: enemies in the investigator's location `on` region and in their
+/// `threat_area`. Aloof ∧ not engaged with this investigator are filtered out.
+pub fn fight_target_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
+    let mut ids = Vec::new();
+    if let Some(loc) = snap.location_of(investigator_id) {
+        if let Some(rid) = snap.region_id_for_place(loc, "on") {
+            push_enemies_from_region(snap, rid, &mut ids);
+        }
+    }
+    if let Some(rid) = snap.region_id_for_place(investigator_id, "threat_area") {
+        push_enemies_from_region(snap, rid, &mut ids);
+    }
+    ids.sort();
+    ids.dedup();
+    ids.into_iter()
+        .filter(|eid| is_fight_target_candidate(snap, investigator_id, eid))
+        .collect()
+}
+
+/// Whether `enemy_id` may appear in the Fight candidate set for `investigator_id`.
+pub fn is_fight_target_candidate(
+    snap: &Snapshot,
+    investigator_id: &str,
+    enemy_id: &str,
+) -> bool {
+    let Some(card) = snap.data.board.cards.get(enemy_id) else {
+        return false;
+    };
+    if card.card_type != CardType::Enemy {
+        return false;
+    }
+    if !enemy_in_fight_pool(snap, investigator_id, enemy_id) {
+        return false;
+    }
+    !forbids_unengaged_fight(snap, enemy_id, investigator_id)
+}
+
+fn enemy_in_fight_pool(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
+    if let Some(loc) = snap.location_of(investigator_id) {
+        if let Some(rid) = snap.region_id_for_place(loc, "on") {
+            if region_has_card(snap, rid, enemy_id) {
+                return true;
+            }
+        }
+    }
+    if let Some(rid) = snap.region_id_for_place(investigator_id, "threat_area") {
+        if region_has_card(snap, rid, enemy_id) {
+            return true;
+        }
+    }
+    false
+}
+
+fn push_enemies_from_region(snap: &Snapshot, region_id: &str, out: &mut Vec<String>) {
+    let Some(region) = snap.data.board.regions.get(region_id) else {
+        return;
+    };
+    for id in &region.card_ids {
+        if snap
+            .data
+            .board
+            .cards
+            .get(id)
+            .map(|c| c.card_type == CardType::Enemy)
+            .unwrap_or(false)
+        {
+            out.push(id.clone());
+        }
+    }
+}
+
+fn region_has_card(snap: &Snapshot, region_id: &str, card_id: &str) -> bool {
+    snap.data
+        .board
+        .regions
+        .get(region_id)
+        .map(|r| r.card_ids.iter().any(|id| id == card_id))
+        .unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -162,5 +249,119 @@ mod tests {
             assert!(is_hand_discard_candidate(&snap, &defs, "w1", mode));
             assert!(!is_hand_discard_candidate(&snap, &defs, "h1", mode));
         }
+    }
+
+    fn fight_board() -> Snapshot {
+        use crate::intent::{commit, Intent};
+        use crate::restriction::register_aloof;
+        use crate::world::{Board, Region, Seat};
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "E_plain".into(),
+            Card {
+                id: "E_plain".into(),
+                definition_id: "E_plain".into(),
+                card_type: CardType::Enemy,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "E_aloof".into(),
+            Card {
+                id: "E_aloof".into(),
+                definition_id: "E_aloof".into(),
+                card_type: CardType::Enemy,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "E_aloof_eng".into(),
+            Card {
+                id: "E_aloof_eng".into(),
+                definition_id: "E_aloof_eng".into(),
+                card_type: CardType::Enemy,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "on1".into(),
+            Region {
+                id: "on1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec![
+                    "inv1".into(),
+                    "E_plain".into(),
+                    "E_aloof".into(),
+                    "E_aloof_eng".into(),
+                ],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "threat_inv1".into(),
+            Region {
+                id: "threat_inv1".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap = register_aloof(snap, "E_aloof", "aloof:E_aloof", "E_aloof").unwrap();
+        snap = register_aloof(snap, "E_aloof_eng", "aloof:E_aloof_eng", "E_aloof_eng").unwrap();
+        let (snap, _) = commit(
+            snap,
+            &[Intent::FactInsert {
+                relation: crate::intent::engagement_relation(
+                    "eng1",
+                    "E_aloof_eng",
+                    "E_aloof_eng",
+                    "inv1",
+                ),
+            }],
+        )
+        .unwrap();
+        snap
+    }
+
+    #[test]
+    fn fight_candidates_drop_aloof_unengaged_keep_engaged() {
+        let snap = fight_board();
+        let cands = fight_target_candidates(&snap, "inv1");
+        assert_eq!(
+            cands,
+            vec!["E_aloof_eng".to_string(), "E_plain".to_string()]
+        );
+        assert!(is_fight_target_candidate(&snap, "inv1", "E_plain"));
+        assert!(!is_fight_target_candidate(&snap, "inv1", "E_aloof"));
+        assert!(is_fight_target_candidate(&snap, "inv1", "E_aloof_eng"));
     }
 }
