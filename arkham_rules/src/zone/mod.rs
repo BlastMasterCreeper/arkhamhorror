@@ -13,7 +13,9 @@ use crate::characteristic::{
     routes_to_victory_display, BlankTable, DefinitionTable,
 };
 use crate::intent::{commit, Intent};
-use crate::restriction::{forbids_leave_hand, forbids_leave_play};
+use crate::restriction::{
+    forbids_leave_hand, forbids_leave_play, unique_title_collision_discard_intents,
+};
 use crate::world::{CardType, Snapshot, TOKEN_SUPPLY};
 
 /// Places that count as in-play (Grimoire; ATTACHED included for cascade).
@@ -122,6 +124,9 @@ pub struct ZoneMoveReport {
     pub tokens_returned: i32,
     pub attachments_discarded: Vec<String>,
     pub lasting_removed: Vec<String>,
+    /// Unique enter-collision LISTENER: other unique same title discarded simultaneously.
+    pub unique_collision_discarded: Option<String>,
+    pub unique_collision_discard_region: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -306,12 +311,57 @@ pub fn leave_play_cleanup_intents(
 /// `seq.zone.move`: MoveCard ± enter/leave-play simultaneous cleanup.
 ///
 /// Leave package = move ∥ token→pool ∥ discard attachments ∥ lasting expire.
+/// Unique enter-collision LISTENER is **not** applied here — use
+/// [`zone_move_with_unique_listeners`] when defs are available.
 pub fn zone_move(
     snap: Snapshot,
     card_id: impl Into<String>,
     from_region: impl Into<String>,
     to_region: impl Into<String>,
     attachment_discard: Option<&str>,
+) -> Result<(Snapshot, ZoneMoveReport), ZoneError> {
+    zone_move_inner(
+        snap,
+        card_id,
+        from_region,
+        to_region,
+        attachment_discard,
+        None,
+    )
+}
+
+/// Generalized move with Unique enter-collision **LISTENER** folded into the
+/// same Simultaneous package as the enter MoveCard (prefs / 90052 / RR).
+///
+/// Does **not** apply player play hard-block Divert — that path limbo-diverts
+/// before enter. Permanent same-title is **exempt** from LISTENER discard
+/// (setup overflow resolves those conflicts).
+pub fn zone_move_with_unique_listeners(
+    snap: Snapshot,
+    card_id: impl Into<String>,
+    from_region: impl Into<String>,
+    to_region: impl Into<String>,
+    attachment_discard: Option<&str>,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+) -> Result<(Snapshot, ZoneMoveReport), ZoneError> {
+    zone_move_inner(
+        snap,
+        card_id,
+        from_region,
+        to_region,
+        attachment_discard,
+        Some((defs, blanks)),
+    )
+}
+
+fn zone_move_inner(
+    snap: Snapshot,
+    card_id: impl Into<String>,
+    from_region: impl Into<String>,
+    to_region: impl Into<String>,
+    attachment_discard: Option<&str>,
+    unique_defs: Option<(&DefinitionTable, Option<&BlankTable>)>,
 ) -> Result<(Snapshot, ZoneMoveReport), ZoneError> {
     let card_id = card_id.into();
     let from_region = from_region.into();
@@ -364,6 +414,28 @@ pub fn zone_move(
         report.tokens_returned = clean_rep.tokens_returned;
         report.attachments_discarded = clean_rep.attachments_discarded;
         report.lasting_removed = clean_rep.lasting_removed;
+    }
+
+    // Unique LISTENER: enter ∥ discard other unique same title (not Divert hard-block).
+    if enter {
+        if let Some((defs, blanks)) = unique_defs {
+            let (extra, discarded, disc_reg) =
+                unique_title_collision_discard_intents(&snap, defs, blanks, &card_id).map_err(
+                    |e| match e {
+                        crate::restriction::RestrictionError::MissingCard(id) => {
+                            ZoneError::MissingCard(id)
+                        }
+                        crate::restriction::RestrictionError::MissingRegion(id) => {
+                            ZoneError::MissingRegion(id)
+                        }
+                        crate::restriction::RestrictionError::Commit(c) => ZoneError::Commit(c),
+                        other => ZoneError::MissingRegion(format!("unique_collision:{other:?}")),
+                    },
+                )?;
+            intents.extend(extra);
+            report.unique_collision_discarded = discarded;
+            report.unique_collision_discard_region = disc_reg;
+        }
     }
 
     let (snap, _) = commit(snap, &intents).map_err(ZoneError::Commit)?;

@@ -7,8 +7,9 @@
 //! - if no investigators remain → default scenario end (#15)
 //! Resign clue-drop is a separate precede step (Composition Then).
 
-use crate::characteristic::{has_effective_keyword, BlankTable, DefinitionTable};
+use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::lead::{self, LeadReport};
+use crate::restriction::{forbids_leave_hand, unregister_hidden, RestrictionError};
 use crate::scenario::{self, EnterResolutionReport};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Seat, Snapshot};
@@ -42,6 +43,7 @@ pub enum EliminateError {
     MissingThreatRegion(String),
     MissingHandRegion(String),
     Zone(ZoneError),
+    Restriction(RestrictionError),
     Lead(lead::LeadError),
     Scenario(scenario::ScenarioError),
     Seq(SeqError),
@@ -62,27 +64,29 @@ fn is_encounterish(snap: &Snapshot, card_id: &str) -> bool {
     card.card_type == CardType::Enemy || card.owner_id == "encounter"
 }
 
-fn is_hidden_encounter_in_hand(
-    snap: &Snapshot,
-    card_id: &str,
-    defs: &DefinitionTable,
-    blanks: Option<&BlankTable>,
-) -> bool {
+/// Encounter card in hand under LeaveHand Guard (Hidden pack) — elimination special case.
+fn is_hidden_encounter_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     let Some(card) = snap.data.board.cards.get(card_id) else {
         return false;
     };
     if card.owner_id != "encounter" {
         return false;
     }
-    has_effective_keyword(&snap.data, defs, blanks, card_id, "hidden")
+    forbids_leave_hand(snap, card_id)
 }
 
+/// Elimination leave-hand special case: clear Hidden pack (Divert+Guard+Prop), then discard.
 fn discard_to_encounter(
     snap: Snapshot,
     card_id: &str,
     from_region: &str,
     discard_region: &str,
 ) -> Result<(Snapshot, ZoneMoveReport), EliminateError> {
+    let snap = if forbids_leave_hand(&snap, card_id) {
+        unregister_hidden(snap, card_id).map_err(EliminateError::Restriction)?
+    } else {
+        snap
+    };
     zone::zone_move(snap, card_id, from_region, discard_region, Some(discard_region))
         .map_err(EliminateError::Zone)
 }
@@ -136,8 +140,9 @@ pub fn eliminate_body(
         .get(&hand_id)
         .map(|r| r.card_ids.clone())
         .unwrap_or_default();
+    let _ = (defs, blanks); // API kept; Hidden leave reads LeaveHand Guard, not keyword.
     for cid in hand_cards {
-        if !is_hidden_encounter_in_hand(&snap, &cid, defs, blanks) {
+        if !is_hidden_encounter_in_hand(&snap, &cid) {
             continue;
         }
         let (next, _) = discard_to_encounter(snap, &cid, &hand_id, discard)?;
@@ -234,6 +239,7 @@ mod tests {
     use super::*;
     use crate::characteristic::{DefinitionTable, PrintedProfile};
     use crate::intent::{commit, engagement_relation, Intent};
+    use crate::restriction::mount_hidden_keyword;
     use crate::world::{Board, Card, CardType, Face, Region, Seat};
     use std::collections::{BTreeMap, BTreeSet};
 
@@ -339,6 +345,8 @@ mod tests {
         assert!(snap.is_engaged_with("E1", "inv1"));
         let mut rt = SeqRuntime::new();
         let defs = hidden_defs();
+        // Keyword mount → Divert; elimination reads Divert (not keyword string).
+        snap = mount_hidden_keyword(snap, &defs, None, "H1").unwrap();
         let rep = eliminate(
             &mut snap,
             &mut rt,

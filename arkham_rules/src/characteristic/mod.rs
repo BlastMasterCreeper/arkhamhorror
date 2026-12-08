@@ -71,6 +71,8 @@ pub struct PrintedProfile {
     pub health: i32,
     /// Printed sanity (0 = no horror-cap auto-defeat).
     pub sanity: i32,
+    /// Weakness card (subtype / ArkhamDB `is_weakness`) — not a keyword mount.
+    pub is_weakness: bool,
 }
 
 /// Printed experience level / pips (0 if missing).
@@ -91,6 +93,21 @@ pub fn vengeance_points(defs: &DefinitionTable, definition_id: &str) -> i32 {
 /// Defeat/overcome leave → victory display when either printed score is > 0.
 pub fn routes_to_victory_display(defs: &DefinitionTable, definition_id: &str) -> bool {
     victory_points(defs, definition_id) > 0 || vengeance_points(defs, definition_id) > 0
+}
+
+/// Printed weakness flag on the card's definition (not a keyword Divert).
+pub fn definition_is_weakness(defs: &DefinitionTable, definition_id: &str) -> bool {
+    defs.get(definition_id)
+        .map(|p| p.is_weakness)
+        .unwrap_or(false)
+}
+
+/// Instance → definition weakness query.
+pub fn is_weakness(snap: &crate::world::Snapshot, defs: &DefinitionTable, card_id: &str) -> bool {
+    let Some(card) = snap.data.board.cards.get(card_id) else {
+        return false;
+    };
+    definition_is_weakness(defs, &card.definition_id)
 }
 
 #[derive(Clone, Debug, Default)]

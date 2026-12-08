@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn anchor_08116_offer_lists_investigators_at_location() {
-        let snap = talisman_snap();
+        let mut snap = talisman_snap();
         let roster = [("inv1", "play_P1"), ("inv2", "play_P2")];
         let req = offer_asset_control_place(&snap, "08116", "hand_inv1", "inv1", &roster).unwrap();
         assert_eq!(req.candidates.len(), 2);
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn anchor_08116_rewrite_places_under_other_controller() {
-        let snap = talisman_snap();
+        let mut snap = talisman_snap();
         let roster = [("inv1", "play_P1"), ("inv2", "play_P2")];
         let req = offer_asset_control_place(&snap, "08116", "hand_inv1", "inv1", &roster).unwrap();
         // Choose inv2 (index 1) — "any investigator at your location".
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn anchor_08116_default_keeps_self_control() {
-        let snap = talisman_snap();
+        let mut snap = talisman_snap();
         let roster = [("inv1", "play_P1"), ("inv2", "play_P2")];
         let req = offer_asset_control_place(&snap, "08116", "hand_inv1", "inv1", &roster).unwrap();
         let rewrite = default_asset_control_place(&req).unwrap();
@@ -322,13 +322,13 @@ mod tests {
 
     #[test]
     fn rewrite_still_created_for_validity() {
-        let snap = talisman_snap();
+        let mut snap = talisman_snap();
         let roster = [("inv1", "play_P1"), ("inv2", "play_P2")];
         let req = offer_asset_control_place(&snap, "08116", "hand_inv1", "inv1", &roster).unwrap();
         let rewrite = resolve_asset_control_place(&req, 1).unwrap();
         let resolve = resolve_with_rewrite(rewrite);
         let path = default_play_path("08116", true);
-        check_initiation_validity(&snap, &path, &eval_ctx(), &resolve).unwrap();
+        check_initiation_validity(&mut snap, &path, &eval_ctx(), &resolve).unwrap();
     }
 
     #[test]

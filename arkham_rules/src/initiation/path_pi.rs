@@ -50,8 +50,9 @@ pub fn filter_valid_play_paths(
         return Err(PathChoiceError::EmptyOffer);
     }
     let mut out = Vec::new();
+    let mut work = snap.clone();
     for path in &offer.paths {
-        match check_initiation_validity(snap, path, eval_ctx, resolve) {
+        match check_initiation_validity(&mut work, path, eval_ctx, resolve) {
             Ok(evaluation) => {
                 let ability_source = path.opened_by.clone();
                 let prompt_key = path_prompt_key(path);
