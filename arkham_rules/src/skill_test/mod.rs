@@ -13,13 +13,31 @@
 //!
 //! Outer ResponseWindow: nest [`SKILL_TEST_FLOW`] via [`run_linear_in_seq`].
 
+use crate::catalog::Catalog;
 use crate::chaos::{apply_symbol_ability, ChaosError};
+use crate::eff::{self, Eff, StepResult};
 use crate::initiation::{query_skill_test_value, STAT_SKILL_VALUE};
 use crate::initiation_pool;
+use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{SkillTest, Snapshot};
 
 pub use crate::initiation::STAT_SKILL_VALUE as SKILL_VALUE_STAT;
+
+/// ST.7 leaf body — Composition / Eff stand-in (inline in ST.7; ≠ ResponseWindow).
+///
+/// Label-only [`St7FireBody::Trace`] remains valid for audit; production leaves
+/// use [`St7FireBody::Intents`] or [`St7FireBody::Eff`].
+#[derive(Clone, Debug, Default)]
+pub enum St7FireBody {
+    /// Label audit only — no Data write.
+    #[default]
+    Trace,
+    /// Direct CREATED settle under ST.7 (one-at-a-time).
+    Intents(Vec<Intent>),
+    /// Eff algebra leaf (Do / Seq / If / Empty / Pass). Nest/Ask → Halt this cut.
+    Eff(Eff),
+}
 
 /// Named flow for the whole skill-test envelope (WHEN / AFTER ResponseWindow).
 pub const SKILL_TEST_FLOW: &str = "seq.skill_test";
@@ -223,36 +241,92 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
         waiting_player_window: false,
         pending_player_window: String::new(),
         st7_queue: Vec::new(),
+        st7_bodies: Vec::new(),
         st7_apply_log: Vec::new(),
     });
 }
 
-/// Enqueue an ST.7 result (call before ST.7; applied one-at-a-time in source order).
+/// Enqueue an ST.7 result with Trace body (call before ST.7; applied one-at-a-time).
 pub fn enqueue_st7(snap: &mut Snapshot, entry: crate::world::St7QueuedResult) {
+    enqueue_st7_with_body(snap, entry, St7FireBody::Trace);
+}
+
+/// Enqueue ST.7 metadata + fire body (index-aligned with `st7_queue` / `st7_bodies`).
+pub fn enqueue_st7_with_body(
+    snap: &mut Snapshot,
+    entry: crate::world::St7QueuedResult,
+    body: St7FireBody,
+) {
     if let Ok(st) = current_mut(snap) {
         st.st7_queue.push(entry);
+        st.st7_bodies.push(body);
     }
 }
 
-/// Collect matching ST.7 entries and resolve labels one-at-a-time (stable source order).
-fn apply_st7_inline(snap: &mut Snapshot) {
-    let st = match current_mut(snap) {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    let success = st.success.unwrap_or(false);
-    let mut batch: Vec<(u8, usize, String)> = st
-        .st7_queue
-        .iter()
-        .enumerate()
-        .filter(|(_, e)| e.on_success == success)
-        .map(|(i, e)| (e.source_kind, i, e.label.clone()))
-        .collect();
-    batch.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-    st.st7_apply_log.clear();
-    for (_, _, label) in batch {
-        st.st7_apply_log.push(label);
+fn run_st7_body(
+    snap: &mut Snapshot,
+    catalog: &Catalog,
+    body: &St7FireBody,
+) -> Result<(), SkillTestError> {
+    match body {
+        St7FireBody::Trace => Ok(()),
+        St7FireBody::Intents(intents) => {
+            if intents.is_empty() {
+                return Ok(());
+            }
+            let (next, _) = commit(snap.clone(), intents).map_err(|e| {
+                SkillTestError::Seq(SeqError::Halt(format!("st7_intents:{e:?}")))
+            })?;
+            *snap = next;
+            Ok(())
+        }
+        St7FireBody::Eff(eff) => match eff::run_to_ask_or_done(snap.clone(), catalog, eff.clone(), 256)
+        {
+            StepResult::Done { snap: out } => {
+                *snap = out;
+                Ok(())
+            }
+            StepResult::NeedAsk { .. } => Err(SkillTestError::Seq(SeqError::Halt(
+                "ask in ST.7 fire (no Gate UI this cut)".into(),
+            ))),
+            StepResult::Halt { reason } => Err(SkillTestError::Seq(SeqError::Halt(reason))),
+            StepResult::Next { .. } => Err(SkillTestError::Seq(SeqError::Halt(
+                "ST.7 Eff step budget".into(),
+            ))),
+        },
     }
+}
+
+/// Collect matching ST.7 entries and resolve bodies one-at-a-time (stable source order).
+fn apply_st7_inline(snap: &mut Snapshot) -> Result<(), SkillTestError> {
+    let batch: Vec<(u8, usize, String, St7FireBody)> = {
+        let st = match current_mut(snap) {
+            Ok(s) => s,
+            Err(_) => return Ok(()),
+        };
+        let success = st.success.unwrap_or(false);
+        let mut batch: Vec<(u8, usize, String, St7FireBody)> = st
+            .st7_queue
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.on_success == success)
+            .map(|(i, e)| {
+                let body = st.st7_bodies.get(i).cloned().unwrap_or_default();
+                (e.source_kind, i, e.label.clone(), body)
+            })
+            .collect();
+        batch.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        st.st7_apply_log.clear();
+        batch
+    };
+    let catalog = Catalog::new();
+    for (_, _, label, body) in batch {
+        run_st7_body(snap, &catalog, &body)?;
+        if let Ok(st) = current_mut(snap) {
+            st.st7_apply_log.push(label);
+        }
+    }
+    Ok(())
 }
 
 /// One linear step. ST.3/ST.4 use chaos bag; ST.5/ST.6 compute.
@@ -302,7 +376,7 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         StStep::St8End => {}
         StStep::St7Apply => {
             // FAQ: determine batch, resolve one at a time (inline Seq; ≠ Simultaneous).
-            apply_st7_inline(snap);
+            apply_st7_inline(snap)?;
         }
         StStep::St1Begin | StStep::St2Commit => {}
     }
@@ -695,6 +769,62 @@ mod tests {
                 "initiator".to_string(),
                 "symbol".to_string()
             ]
+        );
+    }
+
+    #[test]
+    fn st7_applies_eff_and_intents_in_source_order() {
+        use crate::world::{st7_source, St7QueuedResult};
+        let mut snap = Snapshot::default();
+        begin(&mut snap, req(5, 1));
+        // INITIATOR before DEFAULT in enqueue; apply must restack DEFAULT → INITIATOR.
+        enqueue_st7_with_body(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::INITIATOR,
+                label: "initiator_eff".into(),
+                on_success: true,
+            },
+            St7FireBody::Eff(Eff::Do(Intent::ChronicleRemember {
+                key: "st7_init".into(),
+                value: "ok".into(),
+            })),
+        );
+        enqueue_st7_with_body(
+            &mut snap,
+            St7QueuedResult {
+                source_kind: st7_source::TEST_DEFAULT,
+                label: "default_intents".into(),
+                on_success: true,
+            },
+            St7FireBody::Intents(vec![Intent::ChronicleRemember {
+                key: "st7_default".into(),
+                value: "ok".into(),
+            }]),
+        );
+        loop {
+            let arrived = step(&mut snap).unwrap();
+            if waiting_player_window(&snap) {
+                close_player_window(&mut snap);
+            }
+            if arrived == StStep::St8End {
+                break;
+            }
+        }
+        let st = current(&snap).unwrap();
+        assert_eq!(st.success, Some(true));
+        assert_eq!(
+            st.st7_apply_log,
+            vec!["default_intents".to_string(), "initiator_eff".to_string()]
+        );
+        // DEFAULT settled before INITIATOR — both CREATED writes landed.
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("st7_default").map(String::as_str),
+            Some("ok")
+        );
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("st7_init").map(String::as_str),
+            Some("ok")
         );
     }
 
