@@ -20,7 +20,8 @@ pub type AbilityId = String;
 pub enum AbilityKind {
     Reaction,
     Forced,
-    FreeTriggered,
+    /// `[free]` (ArkhamDB text often marks `[fast]`); aligns with reaction/action short names.
+    Free,
     Action,
     Constant,
     Revelation,
@@ -590,6 +591,26 @@ mod tests {
             }
             other => panic!("expected nest, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn ability_kind_free_loads_rejects_free_triggered() {
+        let ok = r#"{
+          "ability_id": "free:0",
+          "ability_kind": "free",
+          "hook": { "flow_id": "seq.draw.investigator", "slot": "WHEN" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effect": { "pass": null }
+        }"#;
+        let spec = load_ability_json(ok).expect("free");
+        assert_eq!(spec.ability_kind, AbilityKind::Free);
+
+        let bad = ok.replace("\"free\"", "\"free_triggered\"");
+        assert!(
+            load_ability_json(&bad).is_err(),
+            "legacy free_triggered must fail"
+        );
     }
 
     #[test]
