@@ -16,7 +16,7 @@ use crate::mount::{
 };
 use crate::priority::{encounter as pri, PriorityQueue};
 use crate::restriction::{
-    commit_hidden_enter_hand, is_hidden, mount_hidden_keyword, RestrictionError,
+    commit_hidden_enter_hand, diverts_hidden_encounter, mount_hidden_keyword, RestrictionError,
 };
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{
@@ -146,9 +146,9 @@ fn draw_one_to_limbo(
     Ok((snap, top))
 }
 
-/// E2: mount Hidden if keyword, then public reveal **or** skip (stay HiddenAll).
+/// E2: mount Hidden if keyword, then public reveal **or** Divert skip (stay HiddenAll).
 ///
-/// Base rules read [`is_hidden`] Divert — not the keyword string.
+/// Reads Hidden **Divert** ([`diverts_hidden_encounter`]) — not a presence flag.
 fn reveal_encounter_drawn(
     mut snap: Snapshot,
     card_id: &str,
@@ -156,7 +156,7 @@ fn reveal_encounter_drawn(
     blanks: Option<&BlankTable>,
 ) -> Result<(Snapshot, bool), EncounterError> {
     snap = mount_hidden_keyword(snap, defs, blanks, card_id).map_err(EncounterError::Restriction)?;
-    if is_hidden(&snap, card_id) {
+    if diverts_hidden_encounter(&snap, card_id) {
         let (snap, _) = commit(
             snap,
             &[Intent::SetAudience {
@@ -438,7 +438,7 @@ pub fn resolve_card(
         revealed
     } else {
         // Flip / held reverse: do not reveal_to_all (would fight Face B).
-        !is_hidden(&snap, &spec.card_id)
+        !diverts_hidden_encounter(&snap, &spec.card_id)
     };
     let (snap, mut report) = resolve_drawn_encounter_card_inner(
         snap,
@@ -506,7 +506,7 @@ fn resolve_drawn_encounter_card_inner(
         rt.bus.emit(TIMING_ENCOUNTER_CARD_DRAWN, TimingSlot::When, depth);
     }
 
-    let hidden = is_hidden(&snap, card_id);
+    let hidden = diverts_hidden_encounter(&snap, card_id);
     let mut report = EncounterCardReport {
         card_id: card_id.into(),
         revealed_to_all: !hidden,
@@ -544,7 +544,7 @@ fn resolve_drawn_encounter_card_inner(
                 report.steps.push("when_draw");
             }
             Step::Revelation => {
-                if is_hidden(&snap, card_id) {
+                if diverts_hidden_encounter(&snap, card_id) {
                     let hand = snap
                         .region_id_for_place(drawer_id, "hand")
                         .cloned()
@@ -587,7 +587,7 @@ fn resolve_drawn_encounter_card_inner(
             Step::G4 => {
                 snap = unregister_peril(snap, card_id)?;
                 // Hidden already in hand: left limbo — skip spawn; discard via settle skips too.
-                if is_hidden(&snap, card_id) && card_in_hand(&snap, card_id) {
+                if diverts_hidden_encounter(&snap, card_id) && card_in_hand(&snap, card_id) {
                     report.steps.push("g4_skip_hidden");
                     continue;
                 }
@@ -1175,7 +1175,9 @@ mod tests {
 
     #[test]
     fn hidden_treachery_e2_not_all_secret_hand_g4_no_discard() {
-        use crate::restriction::{forbids_leave_hand, hidden_ability_legal_for_bearer, is_hidden};
+        use crate::restriction::{
+            diverts_hidden_encounter, forbids_leave_hand, hidden_ability_legal_for_bearer,
+        };
         use crate::world::Audience;
         use crate::zone::{zone_move, ZoneError};
 
@@ -1211,7 +1213,7 @@ mod tests {
         assert!(!card.discarded);
         assert!(!card.spawned);
         assert!(card.steps.contains(&"g4_skip_hidden"));
-        assert!(is_hidden(&out, "T_hid"));
+        assert!(diverts_hidden_encounter(&out, "T_hid"));
         // Owner (controller) sees; other investigator does not.
         assert!(out.face_known_to("T_hid", "inv1"));
         assert!(!out.face_known_to("T_hid", "inv2"));
@@ -1287,7 +1289,7 @@ mod tests {
 
     #[test]
     fn hidden_enemy_stays_in_hand_no_g4_spawn() {
-        use crate::restriction::{hidden_ability_legal_for_bearer, is_hidden};
+        use crate::restriction::{diverts_hidden_encounter, hidden_ability_legal_for_bearer};
 
         let snap = base_snap(&["E_hid"]);
         let mut defs = DefinitionTable::default();
@@ -1319,7 +1321,7 @@ mod tests {
         assert!(rep.cards[0].secret_hand);
         assert!(!rep.cards[0].spawned);
         assert!(!rep.cards[0].discarded);
-        assert!(is_hidden(&out, "E_hid"));
+        assert!(diverts_hidden_encounter(&out, "E_hid"));
         assert!(out.face_known_to("E_hid", "inv1"));
         assert!(!out.face_known_to("E_hid", "inv2"));
         assert!(!out.is_engaged_with("E_hid", "inv1"));

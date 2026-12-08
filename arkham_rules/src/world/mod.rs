@@ -409,20 +409,19 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Permanent — element presence (`is_permanent`).
-    /// Leave-play forbid is GuardIntent LeavePlay, not this Divert.
+    /// **Deprecated / unused**: Permanent mounts LeavePlay Guard only (no Divert).
+    /// Kept for serde stability; do not insert new rows.
     Permanent {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Unique — element presence (`is_unique`); enter-play
-    /// gates read this, never the keyword string.
+    /// Unique-title enter-play / displace / setup **conflict Divert**.
     Unique {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Hidden（隐秘）— E2/G4 presence (`is_hidden`).
-    /// Leave-hand forbid is GuardIntent LeaveHand; as-if is Proposition.
+    /// Hidden E2 skip-public-reveal / G4 skip-spawn **Divert**.
+    /// Leave-hand = GuardIntent LeaveHand; as-if = Proposition.
     Hidden {
         #[serde(default)]
         subject_id: String,

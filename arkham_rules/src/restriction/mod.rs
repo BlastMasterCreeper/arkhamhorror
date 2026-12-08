@@ -5,9 +5,9 @@
 //! auto-engage live under [`crate::engage`]. This module covers:
 //! - Aloof Divert（禁自动交战）+ **GuardIntent Attack**（禁作 Attack 目标；读 `legal`）
 //! - Unique Divert mount + enter-play / displace / setup (gates read element)
-//! - Permanent Divert presence + LeavePlay **GuardIntent**
-//! - Hidden（隐秘）draw/hand elements (E2 audience divert, secret hand, leave-hand,
-//!   as-if threat Proposition for treachery ability legality)
+//! - Permanent LeavePlay **GuardIntent** only (no empty Divert flag)
+//! - Hidden：E2/G4 **Divert** + LeaveHand Guard + as-if Proposition
+//! - Unique：title-conflict **Divert** (enter-play / displace / setup)
 //!
 //! Unique follow-ups (FAQ / Grimoire):
 //! 1. Player play with same title in play → initiation blocked
@@ -167,18 +167,8 @@ pub fn forbids_attack_target(snap: &Snapshot, enemy_id: &str) -> bool {
     ) == LegalVerdict::Forbid
 }
 
-/// Keyword Permanent element present (Divert).
-pub fn is_permanent(snap: &Snapshot, card_id: &str) -> bool {
-    snap.data.constraints.policies.values().any(|p| match &p.body {
-        PolicyBody::DivertFlow {
-            divert: DirectivePayload::Permanent { subject_id },
-        } => subject_id == card_id,
-        _ => false,
-    })
-}
-
-/// Mount-layer: keyword `permanent` → Permanent Divert presence only.
-/// LeavePlay Guard attaches on enter-play via [`register_permanent`].
+/// Mount-layer: keyword `permanent` → LeavePlay **GuardIntent** only.
+/// No Divert — Permanent has no flow-divert semantics (prefs: payload must mean something).
 pub fn mount_permanent_keyword(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -188,54 +178,18 @@ pub fn mount_permanent_keyword(
     if !has_effective_keyword(&snap.data, defs, blanks, card_id, "permanent") {
         return Ok(snap);
     }
-    if is_permanent(&snap, card_id) {
-        return Ok(snap);
-    }
-    register_permanent_divert(snap, card_id, format!("permanent:{card_id}"), card_id)
+    register_permanent(snap, card_id, format!("permanent:{card_id}"), card_id)
 }
 
-fn register_permanent_divert(
-    snap: Snapshot,
-    card_id: impl Into<String>,
-    policy_id: impl Into<String>,
-    source_card_id: impl Into<String>,
-) -> Result<Snapshot, RestrictionError> {
-    let card_id = card_id.into();
-    if is_permanent(&snap, &card_id) {
-        return Ok(snap);
-    }
-    let policy = Policy {
-        shell: InfoShell {
-            id: policy_id.into(),
-            source_card_id: source_card_id.into(),
-            subject: Subject::Bound {
-                card_id: card_id.clone(),
-            },
-            lifetime: "while_in_play".into(),
-            bound_id: String::new(),
-        },
-        body: PolicyBody::DivertFlow {
-            divert: DirectivePayload::Permanent {
-                subject_id: card_id,
-            },
-        },
-    };
-    let (next, _) =
-        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
-    Ok(next)
-}
-
-/// Register Permanent: Divert presence + LeavePlay **GuardIntent** (cannot leave play).
+/// Register Permanent LeavePlay **GuardIntent** (cannot leave play). No Divert flag.
 pub fn register_permanent(
     snap: Snapshot,
     card_id: impl Into<String>,
-    policy_id: impl Into<String>,
+    _policy_id: impl Into<String>,
     source_card_id: impl Into<String>,
 ) -> Result<Snapshot, RestrictionError> {
     let card_id = card_id.into();
-    let policy_id = policy_id.into();
     let source_card_id = source_card_id.into();
-    let snap = register_permanent_divert(snap, &card_id, &policy_id, &source_card_id)?;
     if forbids_leave_play(&snap, &card_id) {
         return Ok(snap);
     }
@@ -261,7 +215,7 @@ pub fn register_permanent(
     Ok(next)
 }
 
-/// Cannot leave play — LeavePlay **GuardIntent** (not Divert `is_permanent`).
+/// Cannot leave play — LeavePlay **GuardIntent**.
 pub fn forbids_leave_play(snap: &Snapshot, card_id: &str) -> bool {
     legal(
         &snap.data,
@@ -271,8 +225,10 @@ pub fn forbids_leave_play(snap: &Snapshot, card_id: &str) -> bool {
     ) == LegalVerdict::Forbid
 }
 
-/// Keyword Hidden（隐秘）element present.
-pub fn is_hidden(snap: &Snapshot, card_id: &str) -> bool {
+/// Hidden E2/G4 **DivertFlow** mounted — skip public reveal / G4 spawn divert.
+///
+/// Not a keyword-presence flag. Leave-hand uses [`forbids_leave_hand`]; as-if uses Proposition.
+pub fn diverts_hidden_encounter(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
             divert: DirectivePayload::Hidden { subject_id },
@@ -281,9 +237,10 @@ pub fn is_hidden(snap: &Snapshot, card_id: &str) -> bool {
     })
 }
 
-/// Register Hidden keyword elements (packed; payloads classified per prefs):
-/// - [`DirectivePayload::Hidden`] Divert — E2/G4 presence (`is_hidden`)
-/// - GuardIntent Restrict + LeaveHand — cannot leave hand (not Divert presence)
+/// Register Hidden keyword elements (packed; each payload has real semantics):
+/// - [`DirectivePayload::Hidden`] Divert — E2 skip public reveal / G4 skip spawn
+/// - GuardIntent Restrict + LeaveHand — cannot leave hand
+/// - (caller) as-if Proposition via [`commit_hidden_enter_hand`]
 ///
 /// Lifetime `while_hidden_in_hand`. Base rules never read the keyword string.
 pub fn register_hidden(
@@ -296,7 +253,7 @@ pub fn register_hidden(
     let policy_id = policy_id.into();
     let source_card_id = source_card_id.into();
     let mut intents: Vec<Intent> = Vec::new();
-    if !is_hidden(&snap, &card_id) {
+    if !diverts_hidden_encounter(&snap, &card_id) {
         intents.push(Intent::ConstraintInsert {
             policy: Policy {
                 shell: InfoShell {
@@ -358,7 +315,7 @@ pub fn mount_hidden_keyword(
     register_hidden(snap, card_id, format!("hidden:{card_id}"), card_id)
 }
 
-/// Cannot leave hand — reads LeaveHand **GuardIntent** (not Divert `is_hidden`).
+/// Cannot leave hand — reads LeaveHand **GuardIntent** (not Hidden Divert).
 ///
 /// Card-text / elimination paths must [`unregister_hidden`] before `zone_move`.
 pub fn forbids_leave_hand(snap: &Snapshot, card_id: &str) -> bool {
@@ -514,8 +471,11 @@ fn card_region_place<'a>(snap: &'a Snapshot, card_id: &str) -> Option<&'a str> {
     None
 }
 
-/// Keyword Unique element present (Divert) — base rules read this, not keyword string.
-pub fn is_unique(snap: &Snapshot, card_id: &str) -> bool {
+/// Unique-title **conflict Divert** mounted — enter-play / displace / setup overflow
+/// paths divert when another Unique same title is in play.
+///
+/// Not a keyword-presence flag; handlers read this Divert then take conflict branch.
+pub fn diverts_unique_title_conflict(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
             divert: DirectivePayload::Unique { subject_id },
@@ -524,7 +484,7 @@ pub fn is_unique(snap: &Snapshot, card_id: &str) -> bool {
     })
 }
 
-/// Mount-layer: keyword `unique` → Unique Divert. Idempotent.
+/// Mount-layer: keyword `unique` → Unique-title conflict Divert. Idempotent.
 pub fn mount_unique_keyword(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -534,13 +494,13 @@ pub fn mount_unique_keyword(
     if !has_effective_keyword(&snap.data, defs, blanks, card_id, "unique") {
         return Ok(snap);
     }
-    if is_unique(&snap, card_id) {
+    if diverts_unique_title_conflict(&snap, card_id) {
         return Ok(snap);
     }
     register_unique(snap, card_id, format!("unique:{card_id}"), card_id)
 }
 
-/// Register Unique Divert presence.
+/// Register Unique-title conflict Divert (enter-play / displace / setup).
 pub fn register_unique(
     snap: Snapshot,
     card_id: impl Into<String>,
@@ -548,7 +508,7 @@ pub fn register_unique(
     source_card_id: impl Into<String>,
 ) -> Result<Snapshot, RestrictionError> {
     let card_id = card_id.into();
-    if is_unique(&snap, &card_id) {
+    if diverts_unique_title_conflict(&snap, &card_id) {
         return Ok(snap);
     }
     let policy = Policy {
@@ -595,7 +555,7 @@ pub fn unique_copy_in_play(
         if !place_counts_in_play(place) {
             continue;
         }
-        if !is_unique(snap, &id) {
+        if !diverts_unique_title_conflict(snap, &id) {
             continue;
         }
         if card_title(snap, defs, &id) == title {
@@ -605,7 +565,7 @@ pub fn unique_copy_in_play(
     None
 }
 
-/// Unique enter-play gate: Unique Divert mounted ∧ same title already in play.
+/// Unique enter-play gate: conflict Divert mounted ∧ same title already in play.
 /// Call [`mount_unique_keyword`] before this (mount layer may read keyword).
 pub fn blocks_unique_enter_play(
     snap: &Snapshot,
@@ -613,7 +573,7 @@ pub fn blocks_unique_enter_play(
     blanks: Option<&BlankTable>,
     entering_card_id: &str,
 ) -> bool {
-    if !is_unique(snap, entering_card_id) {
+    if !diverts_unique_title_conflict(snap, entering_card_id) {
         return false;
     }
     let title = card_title(snap, defs, entering_card_id);
@@ -678,7 +638,7 @@ pub fn unique_player_copy_in_play(
         if !place_counts_in_play(place) {
             continue;
         }
-        if !is_unique(snap, &id) {
+        if !diverts_unique_title_conflict(snap, &id) {
             continue;
         }
         if card_title(snap, defs, &id) == title {
@@ -759,7 +719,8 @@ pub fn enter_play_with_unique_displace(
 
     let snap = mount_unique_keyword(snap, defs, blanks, entering_card_id)?;
     let entering = snap.data.board.cards.get(entering_card_id).unwrap().clone();
-    let can_displace = is_unique_encounter_side(&entering) && is_unique(&snap, entering_card_id);
+    let can_displace =
+        is_unique_encounter_side(&entering) && diverts_unique_title_conflict(&snap, entering_card_id);
     if can_displace {
         let title = card_title(&snap, defs, entering_card_id);
         if let Some(player_id) =
@@ -797,12 +758,12 @@ pub fn enter_play_with_unique_displace(
 /// Expand RESTRICTION keywords on enter-play / setup (not Peril — that is G2).
 ///
 /// - enemy `aloof` → [`register_aloof`] (Divert + Attack Guard)
-/// - any `permanent` → [`mount_permanent_keyword`] + LeavePlay via [`register_permanent`]
-/// - `hidden` → [`mount_hidden_keyword`]
-/// - `unique` → [`mount_unique_keyword`] (Divert；gates read element)
+/// - any `permanent` → [`mount_permanent_keyword`] (LeavePlay Guard only)
+/// - `hidden` → [`mount_hidden_keyword`] (E2/G4 Divert + LeaveHand Guard)
+/// - `unique` → [`mount_unique_keyword`] (title-conflict Divert)
 ///
-/// **Whitelist**: this expand/mount layer may read keyword strings; runtime gates
-/// must use `is_*` / Guard elements only.
+/// **Whitelist**: expand/mount may read keyword strings; runtime gates read
+/// meaningful Divert/Guard/Proposition only — never empty presence flags.
 pub fn expand_restriction_keywords(
     mut snap: Snapshot,
     defs: &DefinitionTable,
@@ -813,11 +774,7 @@ pub fn expand_restriction_keywords(
     {
         snap = register_aloof(snap, card_id, format!("aloof:{card_id}"), card_id)?;
     }
-    // Mount Divert from keyword, then attach LeavePlay (enter-play path).
     snap = mount_permanent_keyword(snap, defs, blanks, card_id)?;
-    if is_permanent(&snap, card_id) && !forbids_leave_play(&snap, card_id) {
-        snap = register_permanent(snap, card_id, format!("permanent:{card_id}"), card_id)?;
-    }
     snap = mount_hidden_keyword(snap, defs, blanks, card_id)?;
     snap = mount_unique_keyword(snap, defs, blanks, card_id)?;
     Ok(snap)
@@ -864,11 +821,12 @@ pub fn resolve_unique_permanent_setup(
         if !snap.data.board.cards.contains_key(&offer.card_id) {
             return Err(RestrictionError::MissingCard(offer.card_id.clone()));
         }
-        // Mount Unique + Permanent Divert now (mount layer may read keywords).
-        // LeavePlay Guard only when the card actually enters play.
+        // Mount Unique conflict Divert + Permanent LeavePlay Guard (mount may read keywords).
         snap = mount_unique_keyword(snap, defs, blanks, &offer.card_id)?;
         snap = mount_permanent_keyword(snap, defs, blanks, &offer.card_id)?;
-        if !is_unique(&snap, &offer.card_id) || !is_permanent(&snap, &offer.card_id) {
+        if !diverts_unique_title_conflict(&snap, &offer.card_id)
+            || !forbids_leave_play(&snap, &offer.card_id)
+        {
             continue;
         }
         let title = card_title(&snap, defs, &offer.card_id);
@@ -1139,7 +1097,7 @@ mod tests {
             },
         );
         snap = mount_hidden_keyword(snap, &defs, None, "T1").unwrap();
-        assert!(is_hidden(&snap, "T1"));
+        assert!(diverts_hidden_encounter(&snap, "T1"));
         snap = commit_hidden_enter_hand(snap, "T1", "inv1", "limbo", "hand").unwrap();
         assert!(hidden_ability_legal_for_bearer(&snap, "T1", "inv1"));
         assert!(!hidden_ability_legal_for_bearer(&snap, "T1", "inv2"));
@@ -1154,7 +1112,7 @@ mod tests {
             .contains(&"T1".into()));
         assert!(forbids_leave_hand(&snap, "T1"));
         snap = unregister_hidden(snap, "T1").unwrap();
-        assert!(!is_hidden(&snap, "T1"));
+        assert!(!diverts_hidden_encounter(&snap, "T1"));
         assert!(!forbids_leave_hand(&snap, "T1"));
         assert!(!hidden_ability_legal_for_bearer(&snap, "T1", "inv1"));
     }
@@ -1267,7 +1225,7 @@ mod tests {
             }],
         )
         .unwrap();
-        assert!(!is_hidden(&snap, "C1"));
+        assert!(!diverts_hidden_encounter(&snap, "C1"));
         assert!(forbids_leave_hand(&snap, "C1"));
         let err = zone_move(snap, "C1", "hand", "discard", None).unwrap_err();
         assert!(matches!(err, ZoneError::ForbiddenLeaveHand(_)));
@@ -1330,7 +1288,7 @@ mod tests {
             },
         );
         let snap = mount_unique_keyword(base_snap(), &defs, None, "gun2").unwrap();
-        assert!(!is_unique(&snap, "gun2"));
+        assert!(!diverts_unique_title_conflict(&snap, "gun2"));
         assert!(!blocks_unique_enter_play(&snap, &defs, None, "gun2"));
     }
 
@@ -1345,7 +1303,6 @@ mod tests {
             },
         );
         let snap = expand_restriction_keywords(base_snap(), &defs, None, "gun").unwrap();
-        assert!(is_permanent(&snap, "gun"));
         assert!(forbids_leave_play(&snap, "gun"));
         let err = zone_move(snap, "gun", "play", "discard", None).unwrap_err();
         assert!(matches!(err, ZoneError::ForbiddenLeavePlay(_)));
@@ -1513,11 +1470,9 @@ mod tests {
         // sorted ids: obol1, obol2 → RegistrationOrder picks obol1
         assert_eq!(rep.entered_play, vec!["obol1".to_string()]);
         assert_eq!(rep.overflow_set_aside, vec!["obol2".to_string()]);
-        // Divert presence may sit on overflow (mount filter); LeavePlay only on enter-play.
-        assert!(is_permanent(&out, "obol1"));
-        assert!(is_permanent(&out, "obol2"));
+        // LeavePlay Guard is the Permanent payload (mounted for filter; inert out of play).
         assert!(forbids_leave_play(&out, "obol1"));
-        assert!(!forbids_leave_play(&out, "obol2"));
+        assert!(forbids_leave_play(&out, "obol2"));
         assert!(out
             .data
             .board

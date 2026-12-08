@@ -27,6 +27,13 @@
 - 候选：`attack_candidates` dry-run `settle_attack_target`。
 - 敌人 `perform_attack`（阶段/AOO/反击/警戒）**不是**该条目标禁令。
 
+## 挂载 payload 必须有意义
+
+- **禁止**单挂「有无关键词」存在位 Divert/Flag（旧 `is_hidden`/`is_unique`/`is_permanent`）。
+- Permanent：只挂 LeavePlay Guard；无 `DirectivePayload::Permanent` Divert。
+- Hidden：E2/G4 Divert（`diverts_hidden_encounter`）+ LeaveHand Guard；淘汰读 Guard。
+- Unique：title-conflict Divert（`diverts_unique_title_conflict`），非空存在位代理。
+
 ## 禁止
 
 - Eligibility / 候选 API `use forbids_leave_hand` / `forbids_attack_target` 等直读。

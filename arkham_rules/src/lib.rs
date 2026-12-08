@@ -271,9 +271,9 @@ pub use world::{
 pub use restriction::{
     blocks_unique_enter_play, commit_hidden_enter_hand, enter_play_with_unique_displace,
     expand_restriction_keywords, forbids_attack_target, forbids_leave_hand, forbids_leave_play,
-    hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique,
-    is_unique_encounter_side, is_unique_player_side, mount_hidden_keyword, mount_permanent_keyword,
-    mount_unique_keyword,
+    diverts_hidden_encounter, diverts_unique_title_conflict, hidden_ability_legal_for_bearer,
+    is_aloof, is_unique_encounter_side, is_unique_player_side, mount_hidden_keyword,
+    mount_permanent_keyword, mount_unique_keyword,
     player_discard_region_id, register_aloof, register_hidden, register_permanent, register_unique,
     resolve_unique_permanent_setup, unique_copy_in_play, unique_player_copy_in_play,
     unregister_hidden, RestrictionError, UniqueDisplaceReport, UniquePermanentOffer,

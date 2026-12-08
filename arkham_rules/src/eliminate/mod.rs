@@ -9,7 +9,7 @@
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::lead::{self, LeadReport};
-use crate::restriction::{is_hidden, unregister_hidden, RestrictionError};
+use crate::restriction::{forbids_leave_hand, unregister_hidden, RestrictionError};
 use crate::scenario::{self, EnterResolutionReport};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Seat, Snapshot};
@@ -64,7 +64,7 @@ fn is_encounterish(snap: &Snapshot, card_id: &str) -> bool {
     card.card_type == CardType::Enemy || card.owner_id == "encounter"
 }
 
-/// Hidden encounter in hand — Divert [`is_hidden`] only (P0-2: never keyword string).
+/// Encounter card in hand under LeaveHand Guard (Hidden pack) — elimination special case.
 fn is_hidden_encounter_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     let Some(card) = snap.data.board.cards.get(card_id) else {
         return false;
@@ -72,17 +72,17 @@ fn is_hidden_encounter_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     if card.owner_id != "encounter" {
         return false;
     }
-    is_hidden(snap, card_id)
+    forbids_leave_hand(snap, card_id)
 }
 
-/// Elimination leave-hand special case: unregister Hidden Divert, then discard.
+/// Elimination leave-hand special case: clear Hidden pack (Divert+Guard+Prop), then discard.
 fn discard_to_encounter(
     snap: Snapshot,
     card_id: &str,
     from_region: &str,
     discard_region: &str,
 ) -> Result<(Snapshot, ZoneMoveReport), EliminateError> {
-    let snap = if is_hidden(&snap, card_id) {
+    let snap = if forbids_leave_hand(&snap, card_id) {
         unregister_hidden(snap, card_id).map_err(EliminateError::Restriction)?
     } else {
         snap
@@ -140,7 +140,7 @@ pub fn eliminate_body(
         .get(&hand_id)
         .map(|r| r.card_ids.clone())
         .unwrap_or_default();
-    let _ = (defs, blanks); // API kept; Hidden leave reads Divert, not keyword.
+    let _ = (defs, blanks); // API kept; Hidden leave reads LeaveHand Guard, not keyword.
     for cid in hand_cards {
         if !is_hidden_encounter_in_hand(&snap, &cid) {
             continue;
