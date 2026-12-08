@@ -13,6 +13,9 @@
 //! **分配候选**（Grimoire Dealing Damage/Horror）：调查员可把伤/恐分到
 //! 其控制且可承伤（有 health）/可承恐（有 sanity）的场上卡；不超过击败该卡所需量；
 //! 分不完的归调查员。见 [`assign_candidates`] / [`card_assign_remaining`]。
+//!
+//! **GuardIntent Permit 扩候选**（Bodyguard）：`GatePayload::AssignInclude` +
+//! `other_at_location` — 同地他人受伤时可把该卡并入受害者分配候选。
 //! Attack 主路径见 [`crate::attack::perform_attack`]。
 
 use crate::amount::{
@@ -25,7 +28,9 @@ use crate::defeat::{
 };
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
-use crate::world::{CardType, Snapshot};
+use crate::world::{
+    CardType, GatePayload, GuardPolarity, InfoShell, Policy, PolicyBody, Snapshot, Subject,
+};
 use crate::zone::LeaveRoutes;
 
 /// Named flow: no-assign / already-determined legs (`seq.effect.deal`).
@@ -119,10 +124,47 @@ pub fn card_assign_remaining(
     (effective - tokens).max(0)
 }
 
+fn affliction_filter_matches(filter: &str, affliction: Affliction) -> bool {
+    match filter {
+        "either" | "" => true,
+        "damage" => affliction == Affliction::Damage,
+        "horror" => affliction == Affliction::Horror,
+        _ => false,
+    }
+}
+
+fn same_location(snap: &Snapshot, a: &str, b: &str) -> bool {
+    match (snap.location_of(a), snap.location_of(b)) {
+        (Some(la), Some(lb)) => la == lb,
+        _ => false,
+    }
+}
+
+fn push_assign_card_candidate(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    ids: &mut Vec<String>,
+    card_id: &str,
+    affliction: Affliction,
+) {
+    if ids.iter().any(|x| x == card_id) {
+        return;
+    }
+    if snap.region_id_for_place(card_id, "tokens").is_none() {
+        return;
+    }
+    if card_assign_remaining(snap, defs, card_id, affliction) <= 0 {
+        return;
+    }
+    ids.push(card_id.to_string());
+}
+
 /// Assign candidates for damage/horror dealt to an investigator (Grimoire Assign).
 ///
-/// Primary investigator is always first (uncapped). Then controlled `play_area`
-/// cards with [`card_assign_remaining`] > 0 and a `tokens` region.
+/// 1. Primary investigator (uncapped).
+/// 2. Controlled `play_area` cards with [`card_assign_remaining`] > 0.
+/// 3. **GuardIntent Permit** [`GatePayload::AssignInclude`] expansions
+///    (Bodyguard `other_at_location`, `self_deals`).
 pub fn assign_candidates(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -144,18 +186,85 @@ pub fn assign_candidates(
             if card.card_type == CardType::Investigator {
                 continue;
             }
-            if snap.region_id_for_place(cid, "tokens").is_none() {
-                continue;
+            push_assign_card_candidate(snap, defs, &mut ids, cid, affliction);
+        }
+    }
+
+    // GuardIntent Permit → expand assign candidates (Bodyguard class).
+    for policy in snap.data.constraints.policies.values() {
+        let PolicyBody::GuardIntent {
+            polarity: GuardPolarity::Permit,
+            gate:
+                GatePayload::AssignInclude {
+                    subject_id,
+                    controller_id,
+                    expand_scope,
+                    affliction: aff_filter,
+                },
+        } = &policy.body
+        else {
+            continue;
+        };
+        if !affliction_filter_matches(aff_filter, affliction) {
+            continue;
+        }
+        match expand_scope.as_str() {
+            "other_at_location" => {
+                // Bodyguard: controller ≠ dealt investigator; same location.
+                if controller_id == investigator_id {
+                    continue;
+                }
+                if !same_location(snap, controller_id, investigator_id) {
+                    continue;
+                }
+                push_assign_card_candidate(snap, defs, &mut ids, subject_id, affliction);
             }
-            if card_assign_remaining(snap, defs, cid, affliction) <= 0 {
-                continue;
+            "self_deals" => {
+                // Include subject when the dealt investigator is the controller.
+                if controller_id != investigator_id {
+                    continue;
+                }
+                push_assign_card_candidate(snap, defs, &mut ids, subject_id, affliction);
             }
-            if !ids.iter().any(|x| x == cid) {
-                ids.push(cid.clone());
-            }
+            _ => {}
         }
     }
     ids
+}
+
+/// Register GuardIntent **Permit** [`GatePayload::AssignInclude`] (Bodyguard…).
+pub fn register_assign_include_permit(
+    snap: Snapshot,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+    subject_id: impl Into<String>,
+    controller_id: impl Into<String>,
+    expand_scope: impl Into<String>,
+    affliction: impl Into<String>,
+) -> Result<Snapshot, DamageError> {
+    let subject_id = subject_id.into();
+    let policy = Policy {
+        shell: InfoShell {
+            id: policy_id.into(),
+            source_card_id: source_card_id.into(),
+            subject: Subject::Bound {
+                card_id: subject_id.clone(),
+            },
+            lifetime: "while_in_play".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::GuardIntent {
+            polarity: GuardPolarity::Permit,
+            gate: GatePayload::AssignInclude {
+                subject_id,
+                controller_id: controller_id.into(),
+                expand_scope: expand_scope.into(),
+                affliction: affliction.into(),
+            },
+        },
+    };
+    let (next, _) = commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(DamageError::Commit)?;
+    Ok(next)
 }
 
 fn validate_assign_caps(
@@ -1171,5 +1280,211 @@ mod tests {
         assert_eq!(rep.dealt, 0);
         assert!(rt.fire_log.is_empty());
         assert_eq!(snap.token_on_card("inv1", "damage"), 0);
+    }
+
+    /// Bodyguard-shaped board: inv1 owns guard; inv2 is another investigator.
+    fn bodyguard_board(same_location: bool) -> (Snapshot, DefinitionTable) {
+        use crate::characteristic::PrintedProfile;
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "L2".into(),
+            Card {
+                id: "L2".into(),
+                definition_id: "L2".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "inv2".into(),
+            Card {
+                id: "inv2".into(),
+                definition_id: "inv2".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P2".into(),
+                controller_id: "inv2".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "guard".into(),
+            Card {
+                id: "guard".into(),
+                definition_id: "guard".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "on_L1".into(),
+            Region {
+                id: "on_L1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: if same_location {
+                    vec!["inv1".into(), "inv2".into()]
+                } else {
+                    vec!["inv1".into()]
+                },
+                ..Region::default()
+            },
+        );
+        if !same_location {
+            regions.insert(
+                "on_L2".into(),
+                Region {
+                    id: "on_L2".into(),
+                    place: "on".into(),
+                    host_card_id: "L2".into(),
+                    card_ids: vec!["inv2".into()],
+                    ..Region::default()
+                },
+            );
+        }
+        regions.insert(
+            "play1".into(),
+            Region {
+                id: "play1".into(),
+                place: "play_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["guard".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_inv1".into(),
+            Region {
+                id: "tok_inv1".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_inv2".into(),
+            Region {
+                id: "tok_inv2".into(),
+                place: "tokens".into(),
+                host_card_id: "inv2".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_guard".into(),
+            Region {
+                id: "tok_guard".into(),
+                place: "tokens".into(),
+                host_card_id: "guard".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        seats.insert("inv2".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "guard",
+            PrintedProfile {
+                health: 2,
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    #[test]
+    fn permit_other_at_location_expands_damage_candidates() {
+        let (mut snap, defs) = bodyguard_board(true);
+        // Without Permit: inv2 only sees self.
+        assert_eq!(
+            assign_candidates(&snap, &defs, "inv2", Affliction::Damage),
+            vec!["inv2".to_string()]
+        );
+        snap = register_assign_include_permit(
+            snap,
+            "permit:guard",
+            "guard",
+            "guard",
+            "inv1",
+            "other_at_location",
+            "damage",
+        )
+        .unwrap();
+        let cands = assign_candidates(&snap, &defs, "inv2", Affliction::Damage);
+        assert_eq!(cands, vec!["inv2".to_string(), "guard".to_string()]);
+        // Owner's own deal does not use other_at_location expand.
+        let own = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        assert_eq!(own, vec!["inv1".to_string(), "guard".to_string()]);
+    }
+
+    #[test]
+    fn permit_other_at_location_requires_same_location() {
+        let (mut snap, defs) = bodyguard_board(false);
+        snap = register_assign_include_permit(
+            snap,
+            "permit:guard",
+            "guard",
+            "guard",
+            "inv1",
+            "other_at_location",
+            "damage",
+        )
+        .unwrap();
+        let cands = assign_candidates(&snap, &defs, "inv2", Affliction::Damage);
+        assert_eq!(
+            cands,
+            vec!["inv2".to_string()],
+            "far location must not expand Bodyguard"
+        );
+    }
+
+    #[test]
+    fn permit_affliction_filter_skips_horror_when_damage_only() {
+        let (mut snap, defs) = bodyguard_board(true);
+        snap = register_assign_include_permit(
+            snap,
+            "permit:guard",
+            "guard",
+            "guard",
+            "inv1",
+            "other_at_location",
+            "damage",
+        )
+        .unwrap();
+        let horror = assign_candidates(&snap, &defs, "inv2", Affliction::Horror);
+        assert_eq!(horror, vec!["inv2".to_string()]);
     }
 }

@@ -109,6 +109,8 @@ fn gate_matches(gate: &GatePayload, act: &GuardedAct) -> bool {
         GatePayload::Play { scope }
         | GatePayload::Trigger { scope }
         | GatePayload::CommitToTest { scope } => scope_matches(scope, act.actor_id()),
+        // AssignInclude is Permit payload for Assign candidates — not initiation.
+        GatePayload::AssignInclude { .. } => false,
     }
 }
 

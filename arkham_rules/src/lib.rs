@@ -73,7 +73,8 @@ pub use cost::{
 pub use damage::{
     assign_candidates, card_assign_remaining, deal, deal_assignable, deal_assignable_bundle,
     deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
-    Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
+    register_assign_include_permit, Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW,
+    DEAL_FLOW,
 };
 pub use defeat::{
     aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,
