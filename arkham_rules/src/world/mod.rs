@@ -346,6 +346,7 @@ pub enum GatePayload {
     LeavePlay { subject_id: String },
     DiscoverClue { subject_id: String },
     SpendClue { subject_id: String },
+    /// Attack **target** subject (e.g. Aloof enemy cannot be attacked while unengaged).
     Attack { subject_id: String },
     /// Narrow location move (Buried Secrets etc.). Does **not** gate SwapPlaces.
     Move { subject_id: String },
@@ -397,7 +398,8 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Aloof — skip auto-engage; unengaged FORBID Fight.
+    /// Expanded from keyword Aloof — skip auto-engage presence.
+    /// Attack-target forbid is GuardIntent Attack, not this Divert.
     Aloof {
         #[serde(default)]
         subject_id: String,

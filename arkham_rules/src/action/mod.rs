@@ -235,8 +235,8 @@ fn nest_skill_action(
 
 /// `seq.action.fight` → nest combat skill test.
 ///
-/// Aloof “cannot be attacked” is **Attack** semantics (enemy perform-attack /
-/// Attack candidates), not Fight-action validity — see prefs Fight≠Attack.
+/// Fight 是行动类型，**无目标轴**；通常衍生 Attack。Aloof「cannot attack」钉在
+/// Attack 目标（[`crate::attack::settle_attack_target`] / GuardIntent），不挡 Fight 发起。
 pub fn action_fight(
     snap: Snapshot,
     spec: &ActionSkillSpec,

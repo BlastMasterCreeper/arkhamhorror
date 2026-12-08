@@ -2,17 +2,18 @@
 //!
 //! **禁止 Eligibility 直读 forbid payload**（prefs）：候选排除 = 以该目标
 //! 走结算序列时**有效性失败**的后果。硬门/`legal`/`forbids_*` 只在 settle
-//! 核（[`crate::zone::zone_move`]、[`crate::attack::perform_attack`]）内消费。
+//! 核（[`crate::zone::zone_move`]、[`crate::attack::settle_attack_target`]、
+//! 以及 `commit` 对裸 MoveCard 离手）内消费。
 //!
 //! Hand discard:
 //! - **Choose**：dry-run `zone_move(hand→discard)`；失败（含 LeaveHand Guard）→ 不出候选。
 //!   弱点另按印刷 `is_weakness` 筛（非 forbid）。
 //! - **All / Random**：不因 LeaveHand 剔候选；无选择弃在 settle 硬挡。
 //!
-//! Attack（enemy perform-attack；prefs Fight≠Attack）:
-//! - 地点池 dry-run [`crate::attack::perform_attack`]；失败（含 Aloof∧未交战）→ 不出候选。
+//! Attack **目标**（prefs：Fight 无目标轴，只衍生 Attack；Aloof 禁 Attack 目标）:
+//! - 地点池 dry-run [`crate::attack::settle_attack_target`]；失败（含 Aloof∧未交战）→ 不出候选。
 
-use crate::attack::{perform_attack, AttackKind, AttackSpec};
+use crate::attack::settle_attack_target;
 use crate::characteristic::{is_weakness, DefinitionTable};
 use crate::world::{CardType, Snapshot};
 use crate::zone::zone_move;
@@ -99,10 +100,10 @@ fn can_settle_hand_discard(
     .is_ok()
 }
 
-/// Enemies that may **Attack** `investigator_id` (enemy perform-attack semantics).
+/// Enemies that may be **Attack targets** for `investigator_id`.
 ///
 /// Pool: enemies in the investigator's location `on` region and threat area.
-/// Filtered by dry-run [`perform_attack`] (validity), not by reading forbid helpers.
+/// Filtered by dry-run [`settle_attack_target`] (validity), not by reading forbid helpers.
 pub fn attack_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     if let Some(loc) = snap.location_of(investigator_id) {
@@ -120,7 +121,7 @@ pub fn attack_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> 
         .collect()
 }
 
-/// Whether `enemy_id` may appear in the Attack candidate set vs `investigator_id`.
+/// Whether `enemy_id` may appear as an Attack **target** for `investigator_id`.
 pub fn is_attack_candidate(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
     let Some(card) = snap.data.board.cards.get(enemy_id) else {
         return false;
@@ -131,21 +132,12 @@ pub fn is_attack_candidate(snap: &Snapshot, investigator_id: &str, enemy_id: &st
     if !enemy_in_attack_pool(snap, investigator_id, enemy_id) {
         return false;
     }
-    can_settle_attack(snap, enemy_id, investigator_id)
+    can_settle_attack_target(snap, enemy_id)
 }
 
-/// Dry-run Attack settle: clone + [`perform_attack`] (damage 0). No `forbids_*` read.
-fn can_settle_attack(snap: &Snapshot, enemy_id: &str, investigator_id: &str) -> bool {
-    perform_attack(
-        snap.clone(),
-        &AttackSpec {
-            enemy_id: enemy_id.into(),
-            investigator_id: investigator_id.into(),
-            kind: AttackKind::EnemyPhase,
-            damage: 0,
-        },
-    )
-    .is_ok()
+/// Dry-run Attack-target settle: clone + [`settle_attack_target`]. No `forbids_*` read.
+fn can_settle_attack_target(snap: &Snapshot, enemy_id: &str) -> bool {
+    settle_attack_target(snap.clone(), enemy_id).is_ok()
 }
 
 fn enemy_in_attack_pool(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {

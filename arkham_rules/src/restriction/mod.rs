@@ -3,7 +3,7 @@
 //! Keywords expand into lasting elements; runtime gates read elements — not
 //! keyword strings. Peril already registers in encounter G2; Massive/Aloof
 //! auto-engage live under [`crate::engage`]. This module covers:
-//! - Aloof Divert（禁自动交战）+ [`forbids_unengaged_attack`]（Attack 候选；非 Fight）
+//! - Aloof Divert（禁自动交战）+ **GuardIntent Attack**（禁作 Attack 目标；读 `legal`）
 //! - Unique Divert mount + enter-play / displace / setup (gates read element)
 //! - Permanent Divert presence + LeavePlay **GuardIntent**
 //! - Hidden（隐秘）draw/hand elements (E2 audience divert, secret hand, leave-hand,
@@ -58,7 +58,7 @@ fn place_counts_in_play(place: &str) -> bool {
     )
 }
 
-/// Keyword Aloof element present (not generic SuppressAutoEngage).
+/// Keyword Aloof Divert present (禁自动交战 presence; not the Attack Guard).
 pub fn is_aloof(snap: &Snapshot, enemy_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
@@ -68,8 +68,29 @@ pub fn is_aloof(snap: &Snapshot, enemy_id: &str) -> bool {
     })
 }
 
-/// Register Aloof Divert (禁自动交战). Attack Eligibility reads [`is_aloof`] via
-/// [`forbids_unengaged_attack`] — not Fight action validity (prefs Fight≠Attack).
+fn has_attack_target_guard(snap: &Snapshot, enemy_id: &str) -> bool {
+    legal(
+        &snap.data,
+        &GuardedAct::Attack {
+            actor_id: enemy_id.into(),
+        },
+    ) == LegalVerdict::Forbid
+}
+
+/// Enemy engaged with **any** investigator (Grimoire Aloof attack clause).
+fn enemy_engaged_with_anyone(snap: &Snapshot, enemy_id: &str) -> bool {
+    snap.data.facts.relations.values().any(|r| match &r.body {
+        RelationBody::Engagement {
+            enemy_id: e,
+            ..
+        } => e == enemy_id,
+        RelationBody::HiddenAsIfBearer { .. } => false,
+    })
+}
+
+/// Register Aloof: Divert（禁自动交战）+ GuardIntent Restrict Attack（禁作 Attack 目标）.
+///
+/// Fight 行动无目标轴；目标禁令只在 Attack settle / `legal`（prefs 2026-12-08）.
 pub fn register_aloof(
     snap: Snapshot,
     enemy_id: impl Into<String>,
@@ -77,43 +98,82 @@ pub fn register_aloof(
     source_card_id: impl Into<String>,
 ) -> Result<Snapshot, RestrictionError> {
     let enemy_id = enemy_id.into();
-    if is_aloof(&snap, &enemy_id) {
+    let policy_id = policy_id.into();
+    let source_card_id = source_card_id.into();
+    let mut intents: Vec<Intent> = Vec::new();
+    if !is_aloof(&snap, &enemy_id) {
+        intents.push(Intent::ConstraintInsert {
+            policy: Policy {
+                shell: InfoShell {
+                    id: policy_id,
+                    source_card_id: source_card_id.clone(),
+                    subject: Subject::Bound {
+                        card_id: enemy_id.clone(),
+                    },
+                    lifetime: "while_in_play".into(),
+                    bound_id: String::new(),
+                },
+                body: PolicyBody::DivertFlow {
+                    divert: DirectivePayload::Aloof {
+                        subject_id: enemy_id.clone(),
+                    },
+                },
+            },
+        });
+    }
+    if !has_attack_target_guard(&snap, &enemy_id) {
+        intents.push(Intent::ConstraintInsert {
+            policy: Policy {
+                shell: InfoShell {
+                    id: format!("aloof_attack:{enemy_id}"),
+                    source_card_id,
+                    subject: Subject::Bound {
+                        card_id: enemy_id.clone(),
+                    },
+                    lifetime: "while_in_play".into(),
+                    bound_id: String::new(),
+                },
+                body: PolicyBody::GuardIntent {
+                    polarity: GuardPolarity::Restrict,
+                    gate: GatePayload::Attack {
+                        subject_id: enemy_id,
+                    },
+                },
+            },
+        });
+    }
+    if intents.is_empty() {
         return Ok(snap);
     }
-    let policy = Policy {
-        shell: InfoShell {
-            id: policy_id.into(),
-            source_card_id: source_card_id.into(),
-            subject: Subject::Bound {
-                card_id: enemy_id.clone(),
-            },
-            lifetime: "while_in_play".into(),
-            bound_id: String::new(),
-        },
-        body: PolicyBody::DivertFlow {
-            divert: DirectivePayload::Aloof {
-                subject_id: enemy_id,
-            },
-        },
-    };
-    let (next, _) =
-        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
+    let (next, _) = commit(snap, &intents).map_err(RestrictionError::Commit)?;
     Ok(next)
 }
 
-/// Aloof ∧ not engaged with `investigator_id` → out of **Attack** candidate set
-/// (enemy perform-attack semantics; Eligibility / [`crate::attack::perform_attack`]).
+/// Unengaged enemy cannot be an **Attack target** — reads Attack **GuardIntent**
+/// via [`legal`], not Divert `is_aloof`.
 ///
-/// Not Fight-action validity (prefs: Aloof 禁 Attack，不是 Fight).
+/// Matching set: Attack whose target is this enemy **while** not engaged with
+/// any investigator (Grimoire). Engagement short-circuit is set membership;
+/// forbid payload is Guard. Not Fight-action validity (Fight 无目标轴).
+pub fn forbids_attack_target(snap: &Snapshot, enemy_id: &str) -> bool {
+    if enemy_engaged_with_anyone(snap, enemy_id) {
+        return false;
+    }
+    legal(
+        &snap.data,
+        &GuardedAct::Attack {
+            actor_id: enemy_id.into(),
+        },
+    ) == LegalVerdict::Forbid
+}
+
+/// Alias — historical name; prefer [`forbids_attack_target`].
 pub fn forbids_unengaged_attack(
     snap: &Snapshot,
     enemy_id: &str,
-    investigator_id: &str,
+    _investigator_id: &str,
 ) -> bool {
-    if !is_aloof(snap, enemy_id) {
-        return false;
-    }
-    !snap.is_engaged_with(enemy_id, investigator_id)
+    forbids_attack_target(snap, enemy_id)
 }
 
 /// Keyword Permanent element present (Divert).
@@ -720,7 +780,7 @@ pub fn enter_play_with_unique_displace(
 
 /// Expand RESTRICTION keywords on enter-play / setup (not Peril — that is G2).
 ///
-/// - enemy `aloof` → [`register_aloof`] (Divert；Attack 候选另读)
+/// - enemy `aloof` → [`register_aloof`] (Divert + Attack Guard)
 /// - any `permanent` → [`register_permanent`] (Divert + LeavePlay Guard)
 /// - `hidden` → [`register_hidden`]
 /// - `unique` → [`mount_unique_keyword`] (Divert；gates read element)
@@ -1082,6 +1142,52 @@ mod tests {
     }
 
     #[test]
+    fn bare_move_card_leave_hand_blocked_at_commit() {
+        use crate::intent::CommitError;
+        let mut snap = base_snap();
+        snap.data.board.regions.insert(
+            "hand".into(),
+            crate::world::Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["T1".into()],
+                ..crate::world::Region::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "discard".into(),
+            crate::world::Region {
+                id: "discard".into(),
+                place: "discard".into(),
+                host_card_id: "inv1".into(),
+                ..crate::world::Region::default()
+            },
+        );
+        snap.data.board.cards.insert(
+            "T1".into(),
+            Card {
+                id: "T1".into(),
+                definition_id: "T1".into(),
+                card_type: CardType::Treachery,
+                face: crate::world::Face::A,
+                ..Card::default()
+            },
+        );
+        snap = register_hidden(snap, "T1", "hidden:T1", "T1").unwrap();
+        let err = commit(
+            snap,
+            &[Intent::MoveCard {
+                card_id: "T1".into(),
+                from_region: "hand".into(),
+                to_region: "discard".into(),
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(err, CommitError::ForbiddenLeaveHand(id) if id == "T1"));
+    }
+
+    #[test]
     fn leave_hand_guard_without_divert_blocks_zone_move() {
         use crate::zone::{zone_move, ZoneError};
         use crate::world::{Board, Card, CardType, Face, Region};
@@ -1150,7 +1256,7 @@ mod tests {
     }
 
     #[test]
-    fn aloof_blocks_auto_and_unengaged_attack() {
+    fn aloof_blocks_auto_and_unengaged_attack_target() {
         let mut defs = DefinitionTable::default();
         defs.insert(
             "E1",
@@ -1162,7 +1268,8 @@ mod tests {
         let snap = expand_restriction_keywords(base_snap(), &defs, None, "E1").unwrap();
         assert!(is_aloof(&snap, "E1"));
         assert!(blocks_auto_engage(&snap, "E1"));
-        assert!(forbids_unengaged_attack(&snap, "E1", "inv1"));
+        assert!(forbids_attack_target(&snap, "E1"));
+        assert!(has_attack_target_guard(&snap, "E1"));
         let (engaged, _) = commit(
             snap,
             &[Intent::FactInsert {
@@ -1170,7 +1277,9 @@ mod tests {
             }],
         )
         .unwrap();
-        assert!(!forbids_unengaged_attack(&engaged, "E1", "inv1"));
+        // Guard still mounted; engagement lifts matching-set forbid.
+        assert!(has_attack_target_guard(&engaged, "E1"));
+        assert!(!forbids_attack_target(&engaged, "E1"));
     }
 
     #[test]

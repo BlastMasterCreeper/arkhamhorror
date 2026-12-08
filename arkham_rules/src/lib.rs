@@ -57,7 +57,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, ready_engaged_enemies, resolve_aoo, AooReport, AttackError, AttackKind,
+    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target, AooReport,
+    AttackError, AttackKind,
     AttackReport, AttackSpec,
 };
 pub use location::{
@@ -269,7 +270,8 @@ pub use world::{
 };
 pub use restriction::{
     blocks_unique_enter_play, commit_hidden_enter_hand, enter_play_with_unique_displace,
-    expand_restriction_keywords, forbids_leave_hand, forbids_leave_play, forbids_unengaged_attack,
+    expand_restriction_keywords, forbids_attack_target, forbids_leave_hand, forbids_leave_play,
+    forbids_unengaged_attack,
     hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique,
     is_unique_encounter_side, is_unique_player_side, mount_hidden_keyword, mount_unique_keyword,
     player_discard_region_id, register_aloof, register_hidden, register_permanent, register_unique,

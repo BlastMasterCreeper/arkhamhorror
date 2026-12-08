@@ -1,5 +1,10 @@
 //! Unique Data writers — commit(Intent[]) → (Snapshot', CommitReport).
+//!
+//! Leave-hand: bare [`Intent::MoveCard`] hand→non-hand is hard-gated here via
+//! [`crate::legal`] (same Guard as [`crate::zone::zone_move`]) so callers cannot
+//! bypass LeaveHand by skipping `zone_move`.
 
+use crate::legal::{legal, GuardedAct, LegalVerdict};
 use crate::world::{
     Audience, Data, Face, GatePayload, GainedCharacteristic, GuardPolarity, InfoShell, LogEntry,
     Policy, PolicyBody, Region, Relation, Snapshot, Subject, TOKEN_SUPPLY,
@@ -124,6 +129,9 @@ pub enum CommitError {
     RegionNotEmpty(String),
     /// [`Intent::CreateRegion`] with empty `region.id`.
     EmptyRegionId,
+    /// Leave-hand Guard forbid — bare [`Intent::MoveCard`] hand→non-hand blocked.
+    /// Prefer [`crate::zone::zone_move`] (same gate + leave cleanup).
+    ForbiddenLeaveHand(String),
 }
 
 /// Apply intents in order. `created` iff settlement-sort Data changed (Audience ignored).
@@ -180,6 +188,33 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
             from_region,
             to_region,
         } => {
+            let from_place = snap
+                .data
+                .board
+                .regions
+                .get(from_region)
+                .ok_or_else(|| CommitError::MissingRegion(from_region.clone()))?
+                .place
+                .clone();
+            let to_place = snap
+                .data
+                .board
+                .regions
+                .get(to_region)
+                .ok_or_else(|| CommitError::MissingRegion(to_region.clone()))?
+                .place
+                .clone();
+            if from_place == "hand"
+                && to_place != "hand"
+                && legal(
+                    &snap.data,
+                    &GuardedAct::LeaveHand {
+                        actor_id: card_id.clone(),
+                    },
+                ) == LegalVerdict::Forbid
+            {
+                return Err(CommitError::ForbiddenLeaveHand(card_id.clone()));
+            }
             {
                 let from = snap
                     .data

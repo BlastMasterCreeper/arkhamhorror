@@ -8,12 +8,13 @@
 //! (post ST.7 / pre ST.8) via [`crate::mount::fire_post_st7_fail`] — presence of
 //! the mount is the gate; do not re-read keyword strings at fire time.
 //!
-//! Aloof ∧ unengaged → out of Attack candidates / [`perform_attack`] Forbid
-//! ([`crate::restriction::forbids_unengaged_attack`]); not Fight-action validity.
+//! **Attack target** (prefs): investigator→enemy settle [`settle_attack_target`]
+//! — Aloof GuardIntent Restrict when unengaged. Fight 无目标轴；敌人
+//! [`perform_attack`]（阶段/AOO/反击/警戒）不是 Aloof「cannot attack」目标禁令。
 
 use crate::action::read_skip_aoo;
 use crate::damage::{deal, Affliction, DamageError};
-use crate::restriction::forbids_unengaged_attack;
+use crate::restriction::forbids_attack_target;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, RelationBody, Snapshot};
 
@@ -47,14 +48,41 @@ pub enum AttackError {
     Seq(SeqError),
     MissingEnemy(String),
     MissingInvestigator(String),
-    /// Aloof ∧ not engaged — enemy may not Attack this investigator.
-    ForbiddenAloofUnengaged {
+    /// Unengaged aloof (etc.) — enemy may not be an Attack **target**.
+    ForbiddenAttackTarget {
         enemy_id: String,
-        investigator_id: String,
     },
 }
 
-/// Thin attack body: deal DETERMINED damage to investigator tokens.
+/// Investigator Attack settle vs enemy **target** (Fight-derived Attack, etc.).
+///
+/// Hard gate: [`forbids_attack_target`] ← Attack GuardIntent / `legal`.
+/// Validation-only body (damage lands elsewhere); Eligibility dry-runs this.
+pub fn settle_attack_target(
+    snap: Snapshot,
+    enemy_id: &str,
+) -> Result<(Snapshot, AttackReport), AttackError> {
+    if !snap.data.board.cards.contains_key(enemy_id) {
+        return Err(AttackError::MissingEnemy(enemy_id.into()));
+    }
+    if forbids_attack_target(&snap, enemy_id) {
+        return Err(AttackError::ForbiddenAttackTarget {
+            enemy_id: enemy_id.into(),
+        });
+    }
+    Ok((
+        snap,
+        AttackReport {
+            attacked: true,
+            damage_dealt: 0,
+            kind: None,
+        },
+    ))
+}
+
+/// Thin enemy→investigator attack body: deal DETERMINED damage to investigator tokens.
+///
+/// Does **not** apply Aloof Attack-target Guard (that gates [`settle_attack_target`]).
 pub fn perform_attack(
     snap: Snapshot,
     spec: &AttackSpec,
@@ -66,12 +94,6 @@ pub fn perform_attack(
         && !snap.data.seats.contains_key(&spec.investigator_id)
     {
         return Err(AttackError::MissingInvestigator(spec.investigator_id.clone()));
-    }
-    if forbids_unengaged_attack(&snap, &spec.enemy_id, &spec.investigator_id) {
-        return Err(AttackError::ForbiddenAloofUnengaged {
-            enemy_id: spec.enemy_id.clone(),
-            investigator_id: spec.investigator_id.clone(),
-        });
     }
     if spec.damage <= 0 {
         return Ok((
@@ -101,8 +123,6 @@ pub fn perform_attack(
 }
 
 /// Ready (unexhausted) enemies engaged with `investigator_id` that may Attack.
-///
-/// Drops Aloof∧unengaged via [`forbids_unengaged_attack`] (engaged copies pass).
 pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     for r in snap.data.facts.relations.values() {
@@ -115,9 +135,6 @@ pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<Stri
                     continue;
                 };
                 if enemy.card_type != CardType::Enemy || enemy.exhausted {
-                    continue;
-                }
-                if forbids_unengaged_attack(snap, enemy_id, investigator_id) {
                     continue;
                 }
                 ids.push(enemy_id.clone());
@@ -268,9 +285,9 @@ mod tests {
     }
 
     #[test]
-    fn perform_attack_forbids_aloof_unengaged() {
+    fn settle_attack_target_forbids_aloof_unengaged() {
         use crate::restriction::register_aloof;
-        use crate::world::{Board, Region, Seat};
+        use crate::world::{Board, Seat};
         use std::collections::BTreeMap;
 
         let mut cards = BTreeMap::new();
@@ -294,24 +311,13 @@ mod tests {
                 ..Card::default()
             },
         );
-        cards.insert(
-            "L1".into(),
-            Card {
-                id: "L1".into(),
-                definition_id: "L1".into(),
-                card_type: CardType::Location,
-                face: Face::A,
-                ..Card::default()
-            },
-        );
         let mut regions = BTreeMap::new();
         regions.insert(
-            "on1".into(),
+            "tok".into(),
             Region {
-                id: "on1".into(),
-                place: "on".into(),
-                host_card_id: "L1".into(),
-                card_ids: vec!["inv1".into(), "E1".into()],
+                id: "tok".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
                 ..Region::default()
             },
         );
@@ -319,7 +325,13 @@ mod tests {
         snap.data.board = Board { cards, regions };
         snap.data.seats.insert("inv1".into(), Seat::fresh(3));
         let snap = register_aloof(snap, "E1", "aloof:E1", "E1").unwrap();
-        let err = perform_attack(
+        let err = settle_attack_target(snap.clone(), "E1").unwrap_err();
+        assert!(matches!(
+            err,
+            AttackError::ForbiddenAttackTarget { enemy_id } if enemy_id == "E1"
+        ));
+        // Enemy perform_attack is not the Aloof Attack-target gate.
+        let (out, rep) = perform_attack(
             snap,
             &AttackSpec {
                 enemy_id: "E1".into(),
@@ -328,11 +340,18 @@ mod tests {
                 damage: 1,
             },
         )
-        .unwrap_err();
-        assert!(matches!(
-            err,
-            AttackError::ForbiddenAloofUnengaged { enemy_id, investigator_id }
-                if enemy_id == "E1" && investigator_id == "inv1"
-        ));
+        .unwrap();
+        assert!(rep.attacked);
+        assert_eq!(out.token_on_card("inv1", "damage"), 1);
+    }
+
+    #[test]
+    fn settle_attack_target_allows_engaged_aloof() {
+        use crate::restriction::register_aloof;
+
+        let mut snap = snap_engaged();
+        snap = register_aloof(snap, "E1", "aloof:E1", "E1").unwrap();
+        let (_out, rep) = settle_attack_target(snap, "E1").unwrap();
+        assert!(rep.attacked);
     }
 }
