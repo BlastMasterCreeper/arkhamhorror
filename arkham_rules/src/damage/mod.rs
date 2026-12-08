@@ -9,6 +9,7 @@
 //!
 //! NL「受到伤害时」= **伤害将承**：Assign 后、Apply（标记写入）前 — **不是**应用后。
 //! Assign 本身是 PI（非时点砖）；本切用逾期默认腿，不做 PI UI。
+//! Attack 主路径见 [`crate::attack::perform_attack`]（P2-2：多候选 → ASSIGN）。
 
 use crate::amount::{
     apply_folds, assign, build_plan, settle_intents, AmountEffectShape, AmountPlan,

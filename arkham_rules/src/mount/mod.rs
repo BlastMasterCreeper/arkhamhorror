@@ -578,22 +578,13 @@ fn fire_retaliate_alert(
         snap,
         Trigger::new(flow),
         RunOpts::default(),
-        |snap, _rt| {
-            match attack::perform_attack(
-                snap.clone(),
-                &AttackSpec {
-                    enemy_id: eid.clone(),
-                    investigator_id: inv_owned.clone(),
-                    kind,
-                    damage: dmg,
-                },
-            ) {
-                Ok((next, rep)) => {
-                    *snap = next;
-                    Ok(rep)
-                }
-                Err(e) => Err(SeqError::Halt(format!("post_st7:{e:?}"))),
-            }
+        |snap, rt| {
+            attack::perform_attack(
+                snap,
+                rt,
+                &AttackSpec::thin(eid.clone(), inv_owned.clone(), kind, dmg),
+            )
+            .map_err(|e| SeqError::Halt(format!("post_st7:{e:?}")))
         },
     );
     match nested {
