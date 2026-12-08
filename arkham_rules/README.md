@@ -19,6 +19,7 @@ Functional rules kernel (Rust). Shape follows
 - **FoldCost**：`resource_cost` 查询站多源 FoldStat → `evaluate_path`（路径 delta 另算）；见 [41](../docs/design/41-fold-cost.md)
 - **SwapPlaces**：地点交换原子 Intent（≠ 互相 MoveCard；leave/enter 仅时点）；见 [42](../docs/design/42-swap-places.md)
 - **Host（M3）**：`host::RulesSession` — snapshot / query / legal / commit·dry_run JSON / Eff ask 环；gdext 见 [`arkham_gdext/`](../arkham_gdext/) · [40](../docs/design/40-gdext-rules-bridge.md)
+- **Eligibility 候选**：dry-run settle（`zone_move` / `perform_attack`），**不**直读 `forbids_*`；硬门仍在 settle 核 · [44](../docs/design/44-eligibility-forbid-consequence.md)
 
 ```bash
 # from repo root (workspace)

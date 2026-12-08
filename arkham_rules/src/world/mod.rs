@@ -342,8 +342,11 @@ pub enum GatePayload {
     Trigger { scope: GateScope },
     CommitToTest { scope: GateScope },
     LeaveHand { subject_id: String },
+    /// Permanent leave-play forbid (in-play → out-of-play matching set).
+    LeavePlay { subject_id: String },
     DiscoverClue { subject_id: String },
     SpendClue { subject_id: String },
+    /// Attack **target** subject (e.g. Aloof enemy cannot be attacked while unengaged).
     Attack { subject_id: String },
     /// Narrow location move (Buried Secrets etc.). Does **not** gate SwapPlaces.
     Move { subject_id: String },
@@ -371,6 +374,7 @@ impl GatePayload {
             Self::Trigger { .. } => "trigger",
             Self::CommitToTest { .. } => "commit_to_test",
             Self::LeaveHand { .. } => "leave_hand",
+            Self::LeavePlay { .. } => "leave_play",
             Self::DiscoverClue { .. } => "discover_clue",
             Self::SpendClue { .. } => "spend_clue",
             Self::Attack { .. } => "attack",
@@ -394,7 +398,8 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Aloof — skip auto-engage; unengaged FORBID Fight.
+    /// Expanded from keyword Aloof — skip auto-engage presence.
+    /// Attack-target forbid is GuardIntent Attack, not this Divert.
     Aloof {
         #[serde(default)]
         subject_id: String,
@@ -404,13 +409,19 @@ pub enum DirectivePayload {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Permanent — cannot leave play (except elimination; thin).
+    /// **Deprecated / unused**: Permanent mounts LeavePlay Guard only (no Divert).
+    /// Kept for serde stability; do not insert new rows.
     Permanent {
         #[serde(default)]
         subject_id: String,
     },
-    /// Expanded from keyword Hidden（隐秘）— E2 skip public reveal; secret hand;
-    /// leave-hand forbid; ability as-if overlay (treachery).
+    /// Unique-title enter-play / displace / setup **conflict Divert**.
+    Unique {
+        #[serde(default)]
+        subject_id: String,
+    },
+    /// Hidden E2 skip-public-reveal / G4 skip-spawn **Divert**.
+    /// Leave-hand = GuardIntent LeaveHand; as-if = Proposition.
     Hidden {
         #[serde(default)]
         subject_id: String,

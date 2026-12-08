@@ -943,6 +943,7 @@ mod step_body_tests {
             encounter: enc_places(),
             lead_seed: 0,
             setup_trauma: BTreeMap::new(),
+            defs: DefinitionTable::default(),
         }
     }
 
@@ -1022,7 +1023,7 @@ mod step_body_tests {
         assert_eq!(snap.resources_of("P1"), 1);
         assert_eq!(snap.data.board.regions["hand"].card_ids.len(), 10);
 
-        let discards = check_hand_size(&mut snap, &places).unwrap();
+        let discards = check_hand_size(&mut snap, &places, &DefinitionTable::default()).unwrap();
         assert_eq!(discards[0].1.len(), 2);
         assert_eq!(snap.data.board.regions["hand"].card_ids.len(), 8);
         assert_eq!(snap.data.board.regions["discard"].card_ids.len(), 2);
@@ -1033,6 +1034,64 @@ mod step_body_tests {
         assert_eq!(attacks.len(), 1);
         assert_eq!(attacks[0].damage_dealt, 2);
         assert_eq!(snap.token_on_card("inv1", "damage"), 2);
+    }
+
+    #[test]
+    fn hand_size_skips_hidden_and_weakness_choose() {
+        use crate::restriction::mount_hidden_keyword;
+        use std::collections::BTreeSet;
+
+        let mut snap = board_for_bodies();
+        // Hand: 9 cards already; replace two with weakness + Hidden so excess=1 after no draw.
+        // Force 10 cards with wkn + hidden near the end (old headless would pick those).
+        snap.data.board.regions.get_mut("hand").unwrap().card_ids =
+            vec![
+                "c1".into(),
+                "c2".into(),
+                "c3".into(),
+                "c4".into(),
+                "c5".into(),
+                "c6".into(),
+                "c7".into(),
+                "c8".into(),
+                "c9".into(),
+                "c10".into(),
+            ];
+        snap.data.board.regions.get_mut("deck").unwrap().card_ids.clear();
+        // Repurpose c9 as weakness, c10 as Hidden encounter.
+        snap.data.board.cards.get_mut("c9").unwrap().definition_id = "wkn".into();
+        snap.data.board.cards.get_mut("c10").unwrap().definition_id = "hid".into();
+        snap.data.board.cards.get_mut("c10").unwrap().owner_id = "encounter".into();
+        snap.data.board.cards.get_mut("c10").unwrap().card_type = CardType::Treachery;
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "wkn",
+            PrintedProfile {
+                is_weakness: true,
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "hid",
+            PrintedProfile {
+                keywords: BTreeSet::from(["hidden".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        for id in ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"] {
+            defs.insert(id, PrintedProfile::default());
+        }
+        snap = mount_hidden_keyword(snap, &defs, None, "c10").unwrap();
+
+        let places = vec![inv_places()];
+        let discards = check_hand_size(&mut snap, &places, &defs).unwrap();
+        // Excess 2; headless takes from end of *legal* pool → c8, c7 (not c10/c9).
+        assert_eq!(discards[0].1, vec!["c8".to_string(), "c7".to_string()]);
+        let hand = &snap.data.board.regions["hand"].card_ids;
+        assert!(hand.contains(&"c9".into()), "weakness stays (choose)");
+        assert!(hand.contains(&"c10".into()), "Hidden stays");
+        assert_eq!(hand.len(), 8);
     }
 
     #[test]

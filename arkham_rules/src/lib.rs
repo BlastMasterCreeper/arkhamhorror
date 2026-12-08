@@ -18,6 +18,7 @@ pub mod cost;
 pub mod damage;
 pub mod defeat;
 pub mod draw;
+pub mod eligibility;
 pub mod eliminate;
 pub mod lead;
 pub mod encounter;
@@ -56,7 +57,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, ready_engaged_enemies, resolve_aoo, AooReport, AttackError, AttackKind,
+    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target, AooReport,
+    AttackError, AttackKind,
     AttackReport, AttackSpec,
 };
 pub use location::{
@@ -84,12 +86,16 @@ pub use chaos::{
     SymbolTable,
 };
 pub use characteristic::{
-    effective_keywords, effective_set, effective_traits, eval_pred as eval_char_pred, filter_cards,
-    has_effective, has_effective_keyword, has_effective_trait, has_gained, has_printed,
-    experience_level, printed_after_blank, routes_to_victory_display, vengeance_points,
-    victory_points, BlankMask,
+    definition_is_weakness, effective_keywords, effective_set, effective_traits,
+    eval_pred as eval_char_pred, experience_level, filter_cards, has_effective,
+    has_effective_keyword, has_effective_trait, has_gained, has_printed, is_weakness,
+    printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
     BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
     KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+};
+pub use eligibility::{
+    attack_candidates, hand_discard_candidates, is_attack_candidate, is_hand_discard_candidate,
+    HandDiscardMode,
 };
 pub use choice::{pick_one as choice_pick_one, AutoChoiceMode};
 pub use prey::{
@@ -263,15 +269,19 @@ pub use world::{
     RegionShape, Relation, RelationBody, Run, Seat, Snapshot, Subject, TOKEN_SUPPLY,
 };
 pub use restriction::{
-    blocks_unique_enter_play, commit_hidden_enter_hand, enter_play_with_unique_displace,
-    expand_restriction_keywords, forbids_leave_hand, forbids_leave_play, forbids_unengaged_fight,
-    hidden_ability_legal_for_bearer, is_aloof, is_hidden, is_permanent, is_unique_encounter_side,
-    is_unique_player_side, mount_hidden_keyword, player_discard_region_id, register_aloof,
-    register_hidden, register_permanent, resolve_unique_permanent_setup, unique_copy_in_play,
-    unique_player_copy_in_play, unregister_hidden, RestrictionError, UniqueDisplaceReport,
-    UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
+    after_unique_enter_collision_listener_hook, blocks_unique_enter_play, commit_hidden_enter_hand,
+    enter_play_with_unique_displace, expand_restriction_keywords, forbids_attack_target,
+    forbids_leave_hand, forbids_leave_play, diverts_hidden_encounter,
+    diverts_unique_title_conflict, hidden_ability_legal_for_bearer, is_aloof,
+    is_unique_encounter_side, is_unique_player_side, listens_unique_enter_collision,
+    mount_hidden_keyword, mount_permanent_keyword, mount_unique_collision_listener,
+    mount_unique_keyword, player_discard_region_id, register_aloof, register_hidden,
+    register_permanent, register_unique, resolve_unique_permanent_setup, unique_copy_in_play,
+    unique_player_copy_in_play, unique_title_collision_discard_intents, unregister_hidden,
+    RestrictionError, UniqueDisplaceReport, UniquePermanentOffer, UniquePermanentSetupReport,
+    COMPOSITION_UNIQUE_TITLE_COLLISION, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW, TIMING_ENTER_PLAY,
 };
 pub use zone::{
     leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play, zone_move,
-    LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
+    zone_move_with_unique_listeners, LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
 };
