@@ -290,6 +290,7 @@ pub use restriction::{
     COMPOSITION_UNIQUE_TITLE_COLLISION, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW, TIMING_ENTER_PLAY,
 };
 pub use zone::{
-    leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play, zone_move,
-    zone_move_with_unique_listeners, LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
+    leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play,
+    while_in_play_expire_intents, zone_move, zone_move_with_unique_listeners, LeaveDestKind,
+    LeaveRoutes, ZoneError, ZoneMoveReport,
 };
