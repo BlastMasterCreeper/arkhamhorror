@@ -7,7 +7,8 @@
 //!
 //! **DETERMINED ≡ already Assigned:** legs fixed at [`build_plan`] — no Assign PI step.
 //! Will-take (Assign 后 · Apply 前) for assignable deals lives in [`crate::damage::deal_assignable`].
-//! Chuck / full PI Assign UI / gdext — out of scope.
+//! Attack main path (`perform_attack`) uses ASSIGN when multi-candidate / explicit legs
+//! (P2-2); single-target may DETERMINED short-cut (≡ Assign). Chuck / PI Assign UI / gdext — out of scope.
 
 use crate::intent::Intent;
 use crate::query::query_stat;

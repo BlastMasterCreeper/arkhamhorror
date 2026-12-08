@@ -566,22 +566,18 @@ pub fn resolve_enemy_phase_attacks(
                 snap,
                 Trigger::new("seq.attack.enemy_phase"),
                 RunOpts::default(),
-                |snap, _rt| {
-                    match perform_attack(
-                        snap.clone(),
-                        &AttackSpec {
-                            enemy_id: eid.clone(),
-                            investigator_id: inv.clone(),
-                            kind: AttackKind::EnemyPhase,
-                            damage: dmg,
-                        },
-                    ) {
-                        Ok((next, rep)) => {
-                            *snap = next;
-                            Ok(rep)
-                        }
-                        Err(e) => Err(SeqError::Halt(format!("enemy_3_3:{e:?}"))),
-                    }
+                |snap, rt| {
+                    perform_attack(
+                        snap,
+                        rt,
+                        &AttackSpec::thin(
+                            eid.clone(),
+                            inv.clone(),
+                            AttackKind::EnemyPhase,
+                            dmg,
+                        ),
+                    )
+                    .map_err(|e| SeqError::Halt(format!("enemy_3_3:{e:?}")))
                 },
             );
             match nested {

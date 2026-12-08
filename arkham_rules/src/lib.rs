@@ -57,9 +57,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target, AooReport,
-    AttackError, AttackKind,
-    AttackReport, AttackSpec,
+    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target,
+    soak_damage_candidates, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
 };
 pub use location::{
     is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
