@@ -2,7 +2,7 @@
 //!
 //! Cursor [`super::advance`] stays side-effect free; call [`resolve_current_step`]
 //! (or [`advance_resolving`]) to run Setup 02 (trauma marks), Setup 03 (Lead),
-//! Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.3, Upkeep 4.3–4.5.
+//! Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.2–3.3, Upkeep 4.3–4.5.
 //!
 //! Mythos 1.3: plain doom ≥ printed threshold (skipped if agenda has Objective)
 //! → clear all doom → nest shared [`crate::act_agenda::advance`].
@@ -14,6 +14,8 @@
 //! call; when more remain, opens `PW_MYTHOS_AFTER_ENCOUNTER_DRAW` (thin: host
 //! may silent-close). Batch helper [`draw_encounter_each`] still draws all.
 //!
+//! Enemy 3.2: fire Hunter/Patrol mounts via [`crate::mount::fire_enemy_3_2`]
+//! (keyword → mount table; no base-rule keyword-string gate).
 //! Enemy 3.3: one investigator's engaged attacks per resolve; when more remain,
 //! opens `PW_ENEMY_BETWEEN_ATTACKS` (same thin close).
 //!
@@ -36,7 +38,7 @@ use crate::encounter::{
 };
 use crate::intent::{commit, Intent};
 use crate::lead::{setup_choose_lead_random, LeadError, LeadReport};
-use crate::mount::MountTable;
+use crate::mount::{fire_enemy_3_2, FireReport, MountError, MountTable};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
 use crate::zone::{place_is_in_play, zone_move, ZoneError};
@@ -116,13 +118,18 @@ pub struct StepCtx {
     pub enemy_damage: std::collections::BTreeMap<String, i32>,
     /// Mythos 1.4 encounter deck bindings (empty regions → 1.4 no-op / error).
     pub encounter: EncounterStepPlaces,
+    /// Enemy 3.2: Hunter/Patrol (+ post-move colocation) mounts. Host expands
+    /// keywords into this table; base rules only fire mounts.
+    pub mounts: MountTable,
+    /// Printed profiles: Enemy 3.2 pathing + hand-size Eligibility / keyword mounts.
+    pub defs: DefinitionTable,
+    /// Blank overlay for 3.2 characteristic queries (optional; empty = none).
+    pub blanks: BlankTable,
     /// SETUP_03 Lead random seed (thin; no PI ask this wave).
     pub lead_seed: u64,
     /// SETUP_02: investigator_id → (physical trauma → damage, mental → horror).
     /// Host projects from [`crate::campaign::trauma_marks_for_setup`].
     pub setup_trauma: BTreeMap<String, (i32, i32)>,
-    /// Card definitions (weakness / keyword mounts for hand-size Eligibility).
-    pub defs: DefinitionTable,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -149,6 +156,8 @@ pub struct StepBodyReport {
     pub lead: Option<LeadReport>,
     /// SETUP_02: trauma → damage/horror placement report.
     pub trauma_applied: Option<ApplyTraumaReport>,
+    /// Enemy 3.2: Hunter/Patrol fire report (empty mounts → default fire report).
+    pub enemy_3_2: Option<FireReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,6 +175,7 @@ pub enum StepBodyError {
     Encounter(EncounterError),
     ActAgenda(ActAgendaError),
     Lead(LeadError),
+    Mount(MountError),
 }
 
 impl From<FrameworkError> for StepBodyError {
@@ -667,6 +677,18 @@ pub fn resolve_current_step(
         }
         FwStep::Inv222TurnEnds => {
             report.actions_forfeited = Some(forfeit_remaining_actions(snap)?);
+        }
+        FwStep::Enemy32HunterPatrolMove => {
+            // Keyword → mount (host); base rules only fire the table.
+            let fire = fire_enemy_3_2(
+                snap,
+                rt,
+                &ctx.mounts,
+                &ctx.defs,
+                Some(&ctx.blanks),
+            )
+            .map_err(StepBodyError::Mount)?;
+            report.enemy_3_2 = Some(fire);
         }
         FwStep::Enemy33EngagedAttacks => {
             if let Some(inv_id) = {
