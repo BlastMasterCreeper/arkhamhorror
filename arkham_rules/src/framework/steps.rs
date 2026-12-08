@@ -411,8 +411,8 @@ pub fn upkeep_draw_and_resource(
 
 /// Upkeep 4.5 — choose-and-discard until ≤ hand_limit (headless: tail of legal candidates).
 ///
-/// Uses [`HandDiscardMode::Choose`]: Hidden Divert and weaknesses are not candidates.
-/// Settles via [`zone_move`] so leave-hand Divert is never bypassed.
+/// Uses [`HandDiscardMode::Choose`]: LeaveHand Guard + weaknesses are not candidates.
+/// Settles via [`zone_move`] so leave-hand Guard is never bypassed.
 pub fn check_hand_size(
     snap: &mut Snapshot,
     investigators: &[InvestigatorStepPlaces],

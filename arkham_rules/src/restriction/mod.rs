@@ -29,9 +29,10 @@ use crate::characteristic::{
 };
 use crate::choice::{pick_one, AutoChoiceMode};
 use crate::intent::{commit, Intent};
+use crate::legal::{legal, GuardedAct, LegalVerdict};
 use crate::world::{
-    Card, CardType, DirectivePayload, InfoShell, Policy, PolicyBody, Relation, RelationBody,
-    Snapshot, Subject,
+    Card, CardType, DirectivePayload, GatePayload, GuardPolarity, InfoShell, Policy, PolicyBody,
+    Relation, RelationBody, Snapshot, Subject,
 };
 use crate::zone::leave_play_cleanup_intents;
 
@@ -168,10 +169,11 @@ pub fn is_hidden(snap: &Snapshot, card_id: &str) -> bool {
     })
 }
 
-/// Register Hidden RESTRICTION Divert (audience divert / leave-hand / as-if mount).
+/// Register Hidden keyword elements (packed; payloads classified per prefs):
+/// - [`DirectivePayload::Hidden`] Divert — E2/G4 presence (`is_hidden`)
+/// - GuardIntent Restrict + LeaveHand — cannot leave hand (not Divert presence)
 ///
-/// Lifetime `while_hidden_in_hand` — element is the gate source; base rules read
-/// this Divert, never the keyword string.
+/// Lifetime `while_hidden_in_hand`. Base rules never read the keyword string.
 pub fn register_hidden(
     snap: Snapshot,
     card_id: impl Into<String>,
@@ -179,31 +181,59 @@ pub fn register_hidden(
     source_card_id: impl Into<String>,
 ) -> Result<Snapshot, RestrictionError> {
     let card_id = card_id.into();
-    if is_hidden(&snap, &card_id) {
+    let policy_id = policy_id.into();
+    let source_card_id = source_card_id.into();
+    let mut intents: Vec<Intent> = Vec::new();
+    if !is_hidden(&snap, &card_id) {
+        intents.push(Intent::ConstraintInsert {
+            policy: Policy {
+                shell: InfoShell {
+                    id: policy_id.clone(),
+                    source_card_id: source_card_id.clone(),
+                    subject: Subject::Bound {
+                        card_id: card_id.clone(),
+                    },
+                    lifetime: "while_hidden_in_hand".into(),
+                    bound_id: String::new(),
+                },
+                body: PolicyBody::DivertFlow {
+                    divert: DirectivePayload::Hidden {
+                        subject_id: card_id.clone(),
+                    },
+                },
+            },
+        });
+    }
+    if !forbids_leave_hand(&snap, &card_id) {
+        intents.push(Intent::ConstraintInsert {
+            policy: Policy {
+                shell: InfoShell {
+                    id: format!("hidden_leave_hand:{card_id}"),
+                    source_card_id: source_card_id.clone(),
+                    subject: Subject::Bound {
+                        card_id: card_id.clone(),
+                    },
+                    lifetime: "while_hidden_in_hand".into(),
+                    bound_id: String::new(),
+                },
+                body: PolicyBody::GuardIntent {
+                    polarity: GuardPolarity::Restrict,
+                    gate: GatePayload::LeaveHand {
+                        subject_id: card_id.clone(),
+                    },
+                },
+            },
+        });
+    }
+    if intents.is_empty() {
         return Ok(snap);
     }
-    let policy = Policy {
-        shell: InfoShell {
-            id: policy_id.into(),
-            source_card_id: source_card_id.into(),
-            subject: Subject::Bound {
-                card_id: card_id.clone(),
-            },
-            lifetime: "while_hidden_in_hand".into(),
-            bound_id: String::new(),
-        },
-        body: PolicyBody::DivertFlow {
-            divert: DirectivePayload::Hidden {
-                subject_id: card_id,
-            },
-        },
-    };
-    let (next, _) =
-        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
+    let (next, _) = commit(snap, &intents).map_err(RestrictionError::Commit)?;
     Ok(next)
 }
 
-/// Mount-layer: keyword `hidden` → [`register_hidden`]. Safe no-op if already mounted.
+/// Mount-layer: keyword `hidden` → [`register_hidden`] (Divert + LeaveHand Guard).
+/// Idempotent per element.
 pub fn mount_hidden_keyword(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -213,31 +243,42 @@ pub fn mount_hidden_keyword(
     if !has_effective_keyword(&snap.data, defs, blanks, card_id, "hidden") {
         return Ok(snap);
     }
-    if is_hidden(&snap, card_id) {
-        return Ok(snap);
-    }
     register_hidden(snap, card_id, format!("hidden:{card_id}"), card_id)
 }
 
-/// Hidden card cannot leave hand except via card-text paths that unregister first.
+/// Cannot leave hand — reads LeaveHand **GuardIntent** (not Divert `is_hidden`).
+///
+/// Card-text / elimination paths must [`unregister_hidden`] before `zone_move`.
 pub fn forbids_leave_hand(snap: &Snapshot, card_id: &str) -> bool {
-    is_hidden(snap, card_id)
+    legal(
+        &snap.data,
+        &GuardedAct::LeaveHand {
+            actor_id: card_id.into(),
+        },
+    ) == LegalVerdict::Forbid
 }
 
-/// Clear Hidden Divert + bearer as-if Proposition (card-text expose / legal leave).
+/// Clear Hidden Divert + LeaveHand Guard + bearer as-if Proposition
+/// (card-text expose / legal leave / elimination special case).
 pub fn unregister_hidden(
     snap: Snapshot,
     card_id: &str,
 ) -> Result<Snapshot, RestrictionError> {
     let mut ids: Vec<String> = Vec::new();
     for (id, pol) in &snap.data.constraints.policies {
-        if matches!(
-            &pol.body,
+        match &pol.body {
             PolicyBody::DivertFlow {
-                divert: DirectivePayload::Hidden { subject_id }
-            } if subject_id == card_id
-        ) {
-            ids.push(id.clone());
+                divert: DirectivePayload::Hidden { subject_id },
+            } if subject_id == card_id => {
+                ids.push(id.clone());
+            }
+            PolicyBody::GuardIntent {
+                polarity: GuardPolarity::Restrict,
+                gate: GatePayload::LeaveHand { subject_id },
+            } if subject_id == card_id => {
+                ids.push(id.clone());
+            }
+            _ => {}
         }
     }
     for (id, rel) in &snap.data.facts.relations {
@@ -275,8 +316,8 @@ pub fn hidden_ability_legal_for_bearer(
 }
 
 /// E4 secret enter-hand: limbo → hand, controller=drawer, Audience=Controller,
-/// leave-hand Divert, [`RelationBody::HiddenAsIfBearer`] Proposition for ability
-/// eligibility (constant active + trigger feasibility).
+/// Hidden Divert + LeaveHand Guard, [`RelationBody::HiddenAsIfBearer`] Proposition
+/// for ability eligibility (constant active + trigger feasibility).
 ///
 /// Audience write is Permission (not CREATED). Placement stays HAND — as-if does
 /// **not** overwrite threat_area Placement.
@@ -939,7 +980,76 @@ mod tests {
         assert!(forbids_leave_hand(&snap, "T1"));
         snap = unregister_hidden(snap, "T1").unwrap();
         assert!(!is_hidden(&snap, "T1"));
+        assert!(!forbids_leave_hand(&snap, "T1"));
         assert!(!hidden_ability_legal_for_bearer(&snap, "T1", "inv1"));
+    }
+
+    #[test]
+    fn leave_hand_guard_without_divert_blocks_zone_move() {
+        use crate::zone::{zone_move, ZoneError};
+        use crate::world::{Board, Card, CardType, Face, Region};
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "C1".into(),
+            Card {
+                id: "C1".into(),
+                definition_id: "C1".into(),
+                card_type: CardType::Event,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["C1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "discard".into(),
+            Region {
+                id: "discard".into(),
+                place: "discard".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        // Guard only — no Hidden Divert.
+        let (snap, _) = commit(
+            snap,
+            &[Intent::ConstraintInsert {
+                policy: Policy {
+                    shell: InfoShell {
+                        id: "leave_only".into(),
+                        source_card_id: "C1".into(),
+                        subject: Subject::Bound {
+                            card_id: "C1".into(),
+                        },
+                        lifetime: "while_hidden_in_hand".into(),
+                        bound_id: String::new(),
+                    },
+                    body: PolicyBody::GuardIntent {
+                        polarity: GuardPolarity::Restrict,
+                        gate: GatePayload::LeaveHand {
+                            subject_id: "C1".into(),
+                        },
+                    },
+                },
+            }],
+        )
+        .unwrap();
+        assert!(!is_hidden(&snap, "C1"));
+        assert!(forbids_leave_hand(&snap, "C1"));
+        let err = zone_move(snap, "C1", "hand", "discard", None).unwrap_err();
+        assert!(matches!(err, ZoneError::ForbiddenLeaveHand(_)));
     }
 
     #[test]

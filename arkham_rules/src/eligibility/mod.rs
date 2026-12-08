@@ -2,12 +2,14 @@
 //!
 //! Two orthogonal rules:
 //! - **Hidden leave-hand**: cards with [`crate::restriction::forbids_leave_hand`]
-//!   are never discard candidates (consequence of the Divert gate; not a discard-only rule).
+//!   (LeaveHand **GuardIntent**) are never discard candidates — consequence of the
+//!   guard, not a discard-only rule.
 //! - **Weakness choose-discard**: when the player **chooses** which hand cards to
 //!   discard, weaknesses are excluded from candidates. Forced **all** / **random**
 //!   discards may still include weaknesses.
 //!
-//! Base rules read Divert / printed `is_weakness` — never the Hidden keyword string.
+//! Base rules read Guard / Divert elements / printed `is_weakness` — never the
+//! Hidden keyword string.
 
 use crate::characteristic::{is_weakness, DefinitionTable};
 use crate::restriction::forbids_leave_hand;
