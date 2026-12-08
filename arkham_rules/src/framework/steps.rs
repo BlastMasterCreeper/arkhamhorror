@@ -116,6 +116,8 @@ pub struct StepCtx {
     pub investigators: Vec<InvestigatorStepPlaces>,
     /// Thin enemy damage lookup key → printed damage (3.3).
     pub enemy_damage: std::collections::BTreeMap<String, i32>,
+    /// Thin enemy horror lookup key → printed horror (3.3).
+    pub enemy_horror: std::collections::BTreeMap<String, i32>,
     /// Mythos 1.4 encounter deck bindings (empty regions → 1.4 no-op / error).
     pub encounter: EncounterStepPlaces,
     /// Enemy 3.2: Hunter/Patrol (+ post-move colocation) mounts. Host expands
@@ -552,14 +554,17 @@ pub fn forfeit_remaining_actions(snap: &mut Snapshot) -> Result<(String, i32), S
 pub fn resolve_enemy_phase_attacks(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
+    defs: &DefinitionTable,
     investigator_order: &[String],
     damage_of: &dyn Fn(&str) -> i32,
+    horror_of: &dyn Fn(&str) -> i32,
 ) -> Result<Vec<AttackReport>, StepBodyError> {
     let mut attacks = Vec::new();
     for inv_id in investigator_order {
         let enemies = ready_engaged_enemies(snap, inv_id);
         for enemy_id in enemies {
             let dmg = damage_of(&enemy_id);
+            let hor = horror_of(&enemy_id);
             let inv = inv_id.clone();
             let eid = enemy_id.clone();
             let nested = rt.nest(
@@ -570,11 +575,13 @@ pub fn resolve_enemy_phase_attacks(
                     perform_attack(
                         snap,
                         rt,
-                        &AttackSpec::thin(
+                        defs,
+                        &AttackSpec::thin_dh(
                             eid.clone(),
                             inv.clone(),
                             AttackKind::EnemyPhase,
                             dmg,
+                            hor,
                         ),
                     )
                     .map_err(|e| SeqError::Halt(format!("enemy_3_3:{e:?}")))
@@ -696,10 +703,15 @@ pub fn resolve_current_step(
                 }
             } {
                 let dmg_map = ctx.enemy_damage.clone();
-                report.attacks =
-                    resolve_enemy_phase_attacks(snap, rt, &[inv_id], &|eid| {
-                        dmg_map.get(eid).copied().unwrap_or(1)
-                    })?;
+                let hor_map = ctx.enemy_horror.clone();
+                report.attacks = resolve_enemy_phase_attacks(
+                    snap,
+                    rt,
+                    &ctx.defs,
+                    &[inv_id],
+                    &|eid| dmg_map.get(eid).copied().unwrap_or(1),
+                    &|eid| hor_map.get(eid).copied().unwrap_or(0),
+                )?;
                 if !cursor(snap).investigators_remaining.is_empty() {
                     super::open_player_window(snap, "PW_ENEMY_BETWEEN_ATTACKS");
                 }

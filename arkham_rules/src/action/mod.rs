@@ -117,9 +117,11 @@ fn pay_shell(
 pub fn pay_and_aoo(
     snap: Snapshot,
     rt: &mut crate::seq::SeqRuntime,
+    defs: &crate::characteristic::DefinitionTable,
     seat_id: &str,
     subject_id: &str,
     damage_of: &dyn Fn(&str) -> i32,
+    horror_of: &dyn Fn(&str) -> i32,
 ) -> Result<(Snapshot, ActionReport, crate::attack::AooReport), ActionError> {
     let (mut snap, mut report) = pay_shell(snap, seat_id, subject_id, true)?;
     let aoo = if report.aoo_skipped {
@@ -129,7 +131,7 @@ pub fn pay_and_aoo(
             ..crate::attack::AooReport::default()
         }
     } else if report.aoo_stubbed {
-        crate::attack::resolve_aoo(&mut snap, rt, subject_id, damage_of)
+        crate::attack::resolve_aoo(&mut snap, rt, defs, subject_id, damage_of, horror_of)
             .map_err(ActionError::Attack)?
     } else {
         crate::attack::AooReport::default()

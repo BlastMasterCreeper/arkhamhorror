@@ -5,21 +5,27 @@
 //! | API | Shape | Timing |
 //! |---|---|---|
 //! | [`deal`] | DETERMINED short-cut | no seq; legs fixed at build ≡ **already Assigned** |
-//! | [`deal_assignable`] | ASSIGN | build→fold→Assign(thin default)→**将承** (WOULD/WHEN)→Apply |
+//! | [`deal_assignable`] / [`deal_assignable_bundle`] | ASSIGN | build→fold→Assign(thin default)→**将承** (WOULD/WHEN)→Apply |
 //!
 //! NL「受到伤害时」= **伤害将承**：Assign 后、Apply（标记写入）前 — **不是**应用后。
 //! Assign 本身是 PI（非时点砖）；本切用逾期默认腿，不做 PI UI。
-//! Attack 主路径见 [`crate::attack::perform_attack`]（P2-2：多候选 → ASSIGN）。
+//!
+//! **分配候选**（Grimoire Dealing Damage/Horror）：调查员可把伤/恐分到
+//! 其控制且可承伤（有 health）/可承恐（有 sanity）的场上卡；不超过击败该卡所需量；
+//! 分不完的归调查员。见 [`assign_candidates`] / [`card_assign_remaining`]。
+//! Attack 主路径见 [`crate::attack::perform_attack`]。
 
 use crate::amount::{
     apply_folds, assign, build_plan, settle_intents, AmountEffectShape, AmountPlan,
     AmountPlanKind, AssignError, SettleError,
 };
 use crate::characteristic::{BlankTable, DefinitionTable};
-use crate::defeat::{self, DefeatError, DefeatReport, InvestigatorDefeatSpec};
+use crate::defeat::{
+    self, effective_health, effective_sanity, DefeatError, DefeatReport, InvestigatorDefeatSpec,
+};
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
-use crate::world::Snapshot;
+use crate::world::{CardType, Snapshot};
 use crate::zone::LeaveRoutes;
 
 /// Named flow: no-assign / already-determined legs (`seq.effect.deal`).
@@ -52,6 +58,13 @@ pub enum DamageError {
     MissingTokensRegion(String),
     Settle(SettleError),
     Assign(AssignError),
+    /// Explicit Assign leg exceeds card remaining capacity (Grimoire).
+    AssignCapExceeded {
+        subject_id: String,
+        affliction: Affliction,
+        amount: i32,
+        remaining: i32,
+    },
     Commit(crate::intent::CommitError),
     MissingRegion(String),
     Seq(SeqError),
@@ -59,11 +72,126 @@ pub enum DamageError {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DealReport {
+    /// Tokens placed by a **single-affliction** [`deal`] / [`deal_assignable`] call
+    /// (damage **or** horror amount). Bundle path mirrors [`Self::dealt_damage`].
     pub dealt: i32,
+    pub dealt_damage: i32,
+    pub dealt_horror: i32,
     pub defeated: bool,
-    /// Primary subject's token count after will-take WHEN, before Apply.
+    /// Primary subject's **damage** token count after will-take WHEN, before Apply.
     /// `None` on DETERMINED short-cut [`deal`] (no timing window).
     pub primary_tokens_at_will_take: Option<i32>,
+}
+
+/// Grimoire: remaining assignable capacity on a **card** (not investigator).
+///
+/// - Damage: must have health; remaining = effective health − damage tokens.
+/// - Horror: must have sanity; remaining = effective sanity − horror tokens.
+/// - No printed health/sanity → 0 (cannot be assigned that affliction).
+/// - Investigator subjects are uncapped — callers should not use this for them.
+pub fn card_assign_remaining(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    card_id: &str,
+    affliction: Affliction,
+) -> i32 {
+    let Some(card) = snap.data.board.cards.get(card_id) else {
+        return 0;
+    };
+    if card.card_type == CardType::Investigator {
+        return i32::MAX;
+    }
+    let printed = defs
+        .get(&card.definition_id)
+        .map(|p| match affliction {
+            Affliction::Damage => p.health,
+            Affliction::Horror => p.sanity,
+        })
+        .unwrap_or(0);
+    if printed <= 0 {
+        return 0;
+    }
+    let effective = match affliction {
+        Affliction::Damage => effective_health(snap, card_id, printed),
+        Affliction::Horror => effective_sanity(snap, card_id, printed),
+    };
+    let tokens = snap.token_on_card(card_id, affliction.token_type());
+    (effective - tokens).max(0)
+}
+
+/// Assign candidates for damage/horror dealt to an investigator (Grimoire Assign).
+///
+/// Primary investigator is always first (uncapped). Then controlled `play_area`
+/// cards with [`card_assign_remaining`] > 0 and a `tokens` region.
+pub fn assign_candidates(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    investigator_id: &str,
+    affliction: Affliction,
+) -> Vec<String> {
+    let mut ids = vec![investigator_id.to_string()];
+    for r in snap.data.board.regions.values() {
+        if r.place != "play_area" {
+            continue;
+        }
+        for cid in &r.card_ids {
+            let Some(card) = snap.data.board.cards.get(cid) else {
+                continue;
+            };
+            if card.controller_id != investigator_id {
+                continue;
+            }
+            if card.card_type == CardType::Investigator {
+                continue;
+            }
+            if snap.region_id_for_place(cid, "tokens").is_none() {
+                continue;
+            }
+            if card_assign_remaining(snap, defs, cid, affliction) <= 0 {
+                continue;
+            }
+            if !ids.iter().any(|x| x == cid) {
+                ids.push(cid.clone());
+            }
+        }
+    }
+    ids
+}
+
+fn validate_assign_caps(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    primary_subject_id: &str,
+    affliction: Affliction,
+    parts: &[(String, i32)],
+) -> Result<(), DamageError> {
+    for (id, n) in parts {
+        if *n <= 0 {
+            continue;
+        }
+        if id == primary_subject_id {
+            continue;
+        }
+        if snap
+            .data
+            .board
+            .cards
+            .get(id)
+            .is_some_and(|c| c.card_type == CardType::Investigator)
+        {
+            continue;
+        }
+        let remaining = card_assign_remaining(snap, defs, id, affliction);
+        if *n > remaining {
+            return Err(DamageError::AssignCapExceeded {
+                subject_id: id.clone(),
+                affliction,
+                amount: *n,
+                remaining,
+            });
+        }
+    }
+    Ok(())
 }
 
 fn tokens_region<'a>(snap: &'a Snapshot, subject_id: &str) -> Result<&'a str, DamageError> {
@@ -129,24 +257,24 @@ pub fn deal(
     // DETERMINED legs ≡ already Assigned; Apply is settle+commit only.
     let intents = settle_plan(&snap, &plan, affliction)?;
     let dealt = dealt_from(&intents);
+    let (dealt_damage, dealt_horror) = match affliction {
+        Affliction::Damage => (dealt, 0),
+        Affliction::Horror => (0, dealt),
+    };
     let (snap, _) = commit(snap, &intents).map_err(DamageError::Commit)?;
     Ok((
         snap,
         DealReport {
             dealt,
+            dealt_damage,
+            dealt_horror,
             defeated: false,
             primary_tokens_at_will_take: None,
         },
     ))
 }
 
-/// Assignable / multi-target deal: build → fold → Assign (thin default) →
-/// **将承** (WOULD then WHEN on [`DEAL_ASSIGNABLE_FLOW`]) → Apply settle.
-///
-/// - Assign = PI confirmation, not a timing brick; `assign_parts` empty → overdue
-///   default (all amount on primary). **No PI UI** this cut.
-/// - Will-take WHEN is the NL「受到伤害时」anchor — after Assign, before tokens.
-/// - Envelope AFTER (post-Apply) is **伤害应用后**, not will-take.
+/// Single-affliction assignable deal (compat). Dual damage+horror → [`deal_assignable_bundle`].
 pub fn deal_assignable(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -156,32 +284,114 @@ pub fn deal_assignable(
     amount: i32,
     assign_parts: &[(String, i32)],
 ) -> Result<DealReport, DamageError> {
+    let mut rep = match affliction {
+        Affliction::Damage => deal_assignable_bundle(
+            snap,
+            rt,
+            None,
+            primary_subject_id,
+            amount,
+            0,
+            candidate_ids,
+            Vec::new(),
+            assign_parts,
+            &[],
+        )?,
+        Affliction::Horror => deal_assignable_bundle(
+            snap,
+            rt,
+            None,
+            primary_subject_id,
+            0,
+            amount,
+            Vec::new(),
+            candidate_ids,
+            &[],
+            assign_parts,
+        )?,
+    };
+    rep.dealt = match affliction {
+        Affliction::Damage => rep.dealt_damage,
+        Affliction::Horror => rep.dealt_horror,
+    };
+    Ok(rep)
+}
+
+/// Assignable deal with **damage and/or horror** in one named flow.
+///
+/// Assign each affliction (thin overdue default = all on primary), then one
+/// 将承 window, then **simultaneous** Apply (07 §4 · 禁止伤/恐各开一条).
+///
+/// `defs` enables Grimoire capacity checks on explicit card legs; `None` skips
+/// cap validation (caller already filtered / test fixtures).
+pub fn deal_assignable_bundle(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    defs: Option<&DefinitionTable>,
+    primary_subject_id: &str,
+    damage: i32,
+    horror: i32,
+    damage_candidates: Vec<String>,
+    horror_candidates: Vec<String>,
+    damage_parts: &[(String, i32)],
+    horror_parts: &[(String, i32)],
+) -> Result<DealReport, DamageError> {
     let _ = tokens_region(snap, primary_subject_id)?;
-    for id in &candidate_ids {
+    for id in damage_candidates
+        .iter()
+        .chain(horror_candidates.iter())
+    {
         let _ = tokens_region(snap, id)?;
     }
 
-    let mut plan = build_plan(
-        affliction.plan_kind(),
+    let mut dmg_plan = build_plan(
+        AmountPlanKind::AttackDamage,
         AmountEffectShape::Assign,
-        amount,
+        damage,
         primary_subject_id,
-        candidate_ids,
+        damage_candidates,
     );
-    apply_folds(&snap.data, &mut plan);
+    apply_folds(&snap.data, &mut dmg_plan);
 
-    // Zero ban: fold 后 0 → 不 Assign、不开将承、不 settle。
-    if plan.amount <= 0 {
-        return Ok(DealReport {
-            dealt: 0,
-            defeated: false,
-            primary_tokens_at_will_take: None,
-        });
+    let mut hor_plan = build_plan(
+        AmountPlanKind::AttackDamage,
+        AmountEffectShape::Assign,
+        horror,
+        primary_subject_id,
+        horror_candidates,
+    );
+    // Horror pool is not folded via attack_damage; keep base amount.
+    hor_plan.amount = horror.max(0);
+
+    // Zero ban: both 0 → no Assign / will-take / settle.
+    if dmg_plan.amount <= 0 && hor_plan.amount <= 0 {
+        return Ok(DealReport::default());
+    }
+
+    if let Some(defs) = defs {
+        if dmg_plan.amount > 0 && !damage_parts.is_empty() {
+            validate_assign_caps(
+                snap,
+                defs,
+                primary_subject_id,
+                Affliction::Damage,
+                damage_parts,
+            )?;
+        }
+        if hor_plan.amount > 0 && !horror_parts.is_empty() {
+            validate_assign_caps(
+                snap,
+                defs,
+                primary_subject_id,
+                Affliction::Horror,
+                horror_parts,
+            )?;
+        }
     }
 
     let primary = primary_subject_id.to_string();
-    let token = affliction.token_type().to_string();
-    let parts: Vec<(String, i32)> = assign_parts.to_vec();
+    let d_parts: Vec<(String, i32)> = damage_parts.to_vec();
+    let h_parts: Vec<(String, i32)> = horror_parts.to_vec();
 
     rt.run(
         snap,
@@ -192,24 +402,63 @@ pub fn deal_assignable(
             ..RunOpts::default()
         },
         |snap, rt| {
-            assign(&mut plan, &parts).map_err(|e| SeqError::Halt(format!("assign:{e:?}")))?;
+            if dmg_plan.amount > 0 {
+                assign(&mut dmg_plan, &d_parts)
+                    .map_err(|e| SeqError::Halt(format!("assign_damage:{e:?}")))?;
+            }
+            if hor_plan.amount > 0 {
+                assign(&mut hor_plan, &h_parts)
+                    .map_err(|e| SeqError::Halt(format!("assign_horror:{e:?}")))?;
+            }
             // Assign 完成 → 将承窗（WOULD 早档 / WHEN = when you take）。
             rt.offer_slot(snap, TimingSlot::Would)?;
             rt.offer_slot(snap, TimingSlot::When)?;
-            let at_will_take = snap.token_on_card(&primary, &token);
+            let at_will_take = snap.token_on_card(&primary, "damage");
             snap.run
                 .memory
                 .entry("deal".into())
                 .or_default()
                 .insert("primary_tokens_at_will_take".into(), at_will_take.to_string());
-            let intents = settle_plan(snap, &plan, affliction)
-                .map_err(|e| SeqError::Halt(format!("settle:{e:?}")))?;
-            let dealt = dealt_from(&intents);
-            snap.run
-                .memory
-                .entry("deal".into())
-                .or_default()
-                .insert("dealt".into(), dealt.to_string());
+
+            let mut intents = Vec::new();
+            if dmg_plan.amount > 0 {
+                intents.extend(
+                    settle_plan(snap, &dmg_plan, Affliction::Damage)
+                        .map_err(|e| SeqError::Halt(format!("settle_damage:{e:?}")))?,
+                );
+            }
+            if hor_plan.amount > 0 {
+                intents.extend(
+                    settle_plan(snap, &hor_plan, Affliction::Horror)
+                        .map_err(|e| SeqError::Halt(format!("settle_horror:{e:?}")))?,
+                );
+            }
+            let dealt_damage = intents
+                .iter()
+                .filter_map(|i| match i {
+                    Intent::TransferToken {
+                        token_type,
+                        amount,
+                        ..
+                    } if token_type == "damage" => Some(*amount),
+                    _ => None,
+                })
+                .sum::<i32>();
+            let dealt_horror = intents
+                .iter()
+                .filter_map(|i| match i {
+                    Intent::TransferToken {
+                        token_type,
+                        amount,
+                        ..
+                    } if token_type == "horror" => Some(*amount),
+                    _ => None,
+                })
+                .sum::<i32>();
+            let mem = snap.run.memory.entry("deal".into()).or_default();
+            mem.insert("dealt_damage".into(), dealt_damage.to_string());
+            mem.insert("dealt_horror".into(), dealt_horror.to_string());
+            mem.insert("dealt".into(), dealt_damage.to_string());
             if !intents.is_empty() {
                 let (next, _) = commit(snap.clone(), &intents)
                     .map_err(|e| SeqError::Halt(format!("commit:{e:?}")))?;
@@ -224,12 +473,18 @@ pub fn deal_assignable(
     let at_will_take = mem
         .and_then(|m| m.get("primary_tokens_at_will_take"))
         .and_then(|s| s.parse().ok());
-    let dealt = mem
-        .and_then(|m| m.get("dealt"))
+    let dealt_damage = mem
+        .and_then(|m| m.get("dealt_damage"))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let dealt_horror = mem
+        .and_then(|m| m.get("dealt_horror"))
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     Ok(DealReport {
-        dealt,
+        dealt: dealt_damage,
+        dealt_damage,
+        dealt_horror,
         defeated: false,
         primary_tokens_at_will_take: at_will_take,
     })
@@ -275,14 +530,7 @@ pub fn defeat_if_threshold(
     let hor = snap.token_on_card(subject_id, "horror");
     let over = (health > 0 && dmg >= health) || (sanity > 0 && hor >= sanity);
     if !over {
-        return Ok((
-            snap,
-            DealReport {
-                dealt: 0,
-                defeated: false,
-                primary_tokens_at_will_take: None,
-            },
-        ));
+        return Ok((snap, DealReport::default()));
     }
     // Legacy unrouted path — discard_region only (no Victory / typed aftermath).
     let (snap, _) = crate::zone::zone_move(
@@ -296,9 +544,8 @@ pub fn defeat_if_threshold(
     Ok((
         snap,
         DealReport {
-            dealt: 0,
             defeated: true,
-            primary_tokens_at_will_take: None,
+            ..DealReport::default()
         },
     ))
 }
@@ -329,9 +576,8 @@ pub fn defeat_if_threshold_routed(
     Ok((
         snap,
         DealReport {
-            dealt: 0,
             defeated: def_rep.defeated,
-            primary_tokens_at_will_take: None,
+            ..DealReport::default()
         },
         def_rep,
     ))

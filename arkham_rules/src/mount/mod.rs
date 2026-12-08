@@ -174,6 +174,8 @@ pub struct FireContext {
     pub against_investigator_id: Option<String>,
     /// Thin printed enemy damage for the trigger subject.
     pub enemy_damage: i32,
+    /// Thin printed enemy horror for the trigger subject.
+    pub enemy_horror: i32,
     /// Override discard destination for limbo cleanup (else infer from card).
     pub discard_region: Option<String>,
 }
@@ -380,6 +382,7 @@ fn fire_one(
                 rt,
                 mount,
                 ctx,
+                defs,
                 AttackKind::Retaliate,
                 "combat",
                 "seq.attack.retaliate",
@@ -391,6 +394,7 @@ fn fire_one(
                 rt,
                 mount,
                 ctx,
+                defs,
                 AttackKind::Alert,
                 "agility",
                 "seq.attack.alert",
@@ -543,6 +547,7 @@ fn fire_retaliate_alert(
     rt: &mut SeqRuntime,
     mount: &Mount,
     ctx: &FireContext,
+    defs: &DefinitionTable,
     kind: AttackKind,
     required_skill: &str,
     flow: &str,
@@ -572,6 +577,7 @@ fn fire_retaliate_alert(
         return Ok(FireOne::Skipped);
     }
     let dmg = ctx.enemy_damage;
+    let hor = ctx.enemy_horror;
     let eid = subject.clone();
     let inv_owned = inv.to_string();
     let nested = rt.nest(
@@ -582,7 +588,8 @@ fn fire_retaliate_alert(
             attack::perform_attack(
                 snap,
                 rt,
-                &AttackSpec::thin(eid.clone(), inv_owned.clone(), kind, dmg),
+                defs,
+                &AttackSpec::thin_dh(eid.clone(), inv_owned.clone(), kind, dmg, hor),
             )
             .map_err(|e| SeqError::Halt(format!("post_st7:{e:?}")))
         },
