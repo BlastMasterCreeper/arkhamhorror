@@ -13,8 +13,9 @@
 //!    留 limbo → limbo_cleanup. 非 validity Forbid.
 //! 2. **入场碰撞 LISTENER** — Forced / 剧本 / 遭遇等非硬拦入场：[`OnTiming`] LISTENER
 //!    （[`TIMING_ENTER_PLAY`]）→ [`zone_move_with_unique_listeners`] 与入场 **同时组**弃旧
-//!    （锚 90052；RR 遭遇进∥弃玩家同形）。
-//! 3. Setup 03308 overflow — [`PLACE_UNIQUE_OVERFLOW`]（FAQ，非本 Divert）.
+//!    （锚 90052）。**豁免 permanent 同名**（不与 LeavePlay 撞车）。
+//! 3. **永久独特 setup 溢出**（03308 / 戎银币）— [`resolve_unique_permanent_setup`]：
+//!    只留一张进场，其余 [`PLACE_UNIQUE_OVERFLOW`]（不进场/不洗库/不 limbo）。
 //!
 //! Set-aside is not one flat bin (01 OQ-01-04): Bonded keeps `WHILE_SET_ASIDE` +
 //! host bond on its own place; unique-permanent overflow uses
@@ -710,8 +711,8 @@ pub struct UniqueDisplaceReport {
 /// Mounts enter-collision LISTENER on `entering`, then
 /// [`crate::zone::zone_move_with_unique_listeners`]: enter ∥ discard other unique
 /// same title (+ leave-play cleanup). Never limbo Divert; never
-/// [`PLACE_UNIQUE_OVERFLOW`]. Bypasses ordinary [`forbids_leave_play`] on the
-/// discarded copy.
+/// [`PLACE_UNIQUE_OVERFLOW`]. **Skips** when the in-play copy is permanent
+/// ([`forbids_leave_play`]) — permanent unique conflicts use setup overflow.
 pub fn enter_play_with_unique_displace(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -843,8 +844,11 @@ fn unique_collision_discard_region(snap: &Snapshot, card: &Card) -> Option<Strin
 
 /// Simultaneous intents: discard other in-play unique same title (+ leave cleanup).
 ///
-/// Bypasses [`forbids_leave_play`] (Permanent may still be displaced by Unique
-/// collision / RR). Empty when LISTENER absent or no conflicting copy.
+/// **Permanent exemption** (prefs): if the other copy [`forbids_leave_play`], or
+/// the entering card is permanent, return empty — permanent unique conflicts are
+/// resolved by [`resolve_unique_permanent_setup`] overflow before enter, not by
+/// LISTENER discard (avoids LeavePlay clash). Empty also when LISTENER absent
+/// or no conflicting copy.
 pub fn unique_title_collision_discard_intents(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -854,12 +858,19 @@ pub fn unique_title_collision_discard_intents(
     if !listens_unique_enter_collision(snap, entering_card_id) {
         return Ok((Vec::new(), None, None));
     }
+    // Permanent ↔ LeavePlay: do not LISTENER-discard permanent same title.
+    if forbids_leave_play(snap, entering_card_id) {
+        return Ok((Vec::new(), None, None));
+    }
     let title = card_title(snap, defs, entering_card_id);
     let Some(other_id) =
         unique_copy_in_play(snap, defs, blanks, &title, Some(entering_card_id))
     else {
         return Ok((Vec::new(), None, None));
     };
+    if forbids_leave_play(snap, &other_id) {
+        return Ok((Vec::new(), None, None));
+    }
     let other = snap
         .data
         .board
@@ -1467,6 +1478,67 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"gun".into()));
+    }
+
+    #[test]
+    fn unique_listener_exempts_permanent_same_title_in_play() {
+        // Permanent already in play: LISTENER must not discard it (LeavePlay).
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "gun_perm",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into(), "permanent".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        defs.insert(
+            "gun_copy",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut snap = base_snap();
+        snap.data.board.cards.get_mut("gun").unwrap().definition_id = "gun_perm".into();
+        snap.data.board.cards.get_mut("gun2").unwrap().definition_id = "gun_copy".into();
+        snap = mount_permanent_keyword(snap, &defs, None, "gun").unwrap();
+        assert!(forbids_leave_play(&snap, "gun"));
+        snap.data.board.regions.get_mut("hand").unwrap().card_ids.clear();
+        snap.data.board.regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                card_ids: vec!["gun2".into()],
+                limbo_kind: crate::world::LimboKind::Resolving,
+                ..Region::default()
+            },
+        );
+        snap = mount_unique_collision_listener(snap, &defs, None, "gun2").unwrap();
+        let (out, rep) = crate::zone::zone_move_with_unique_listeners(
+            snap, "gun2", "limbo", "play", None, &defs, None,
+        )
+        .unwrap();
+        assert!(rep.enter_play);
+        assert!(rep.unique_collision_discarded.is_none());
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"gun".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"gun2".into()));
     }
 
     #[test]

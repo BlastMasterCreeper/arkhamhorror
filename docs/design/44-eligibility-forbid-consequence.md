@@ -33,7 +33,7 @@
 - Permanent：只挂 LeavePlay Guard；无 `DirectivePayload::Permanent` Divert。
 - Hidden：E2/G4 Divert（`diverts_hidden_encounter`）+ LeaveHand Guard；淘汰读 Guard。
 - Unique **硬拦 Divert**（`diverts_unique_title_conflict`）：仅打出/触发能力的**入场直接效果**同名冲突 → 不跑该入场效果后续、牌 **留 limbo** → limbo_cleanup。
-- Unique **入场碰撞 LISTENER**（`OnTiming` @ `enter_play` / `unique_title_collision_discard`）：Forced/剧本/遭遇等非硬拦入场 → [`zone_move_with_unique_listeners`] 与入场 **同时组**弃已在场同名（90052 / RR）；非 Divert、非事后 nest。
+- Unique **入场碰撞 LISTENER**（`OnTiming` @ `enter_play` / `unique_title_collision_discard`）：Forced/剧本/遭遇等非硬拦入场 → [`zone_move_with_unique_listeners`] 与入场 **同时组**弃已在场同名（90052）；**豁免 permanent 同名**（LeavePlay）；永久独特冲突走 setup [`PLACE_UNIQUE_OVERFLOW`]（03308）。
 
 ## 禁止
 

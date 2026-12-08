@@ -322,7 +322,8 @@ pub fn zone_move(
 /// same Simultaneous package as the enter MoveCard (prefs / 90052 / RR).
 ///
 /// Does **not** apply player play hard-block Divert — that path limbo-diverts
-/// before enter. Permanent LeavePlay on the **discarded** copy is bypassed.
+/// before enter. Permanent same-title is **exempt** from LISTENER discard
+/// (setup overflow resolves those conflicts).
 pub fn zone_move_with_unique_listeners(
     snap: Snapshot,
     card_id: impl Into<String>,
