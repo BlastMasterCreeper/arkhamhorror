@@ -14,8 +14,14 @@
 //! 其控制且可承伤（有 health）/可承恐（有 sanity）的场上卡；不超过击败该卡所需量；
 //! 分不完的归调查员。见 [`assign_candidates`] / [`card_assign_remaining`]。
 //!
+//! **Direct Damage / Direct Horror**（Grimoire）：效果造成 direct → Assign **必须**
+//! 钉指定卡，cannot 改派别处。调查员受 direct 且未另指卡 → 指定卡 = 调查员卡。
+//! [`AmountPlan::direct`] + [`DealAssignOpts`]；Assign 消费标志收窄候选并校验腿。
+//! **禁止**靠 `AssignInclude`/`self_deals` 拆 Direct cannot（04015 类 = Assign 后
+//! WILL/WOULD 再分配，再分配后该批不再带 Direct — 不在本切竖切）。
+//!
 //! **GuardIntent Permit 扩候选**（Bodyguard）：`GatePayload::AssignInclude` +
-//! `other_at_location` — 同地他人受伤时可把该卡并入受害者分配候选。
+//! `other_at_location` — **非 Direct** 时同地他人受伤可把该卡并入受害者分配候选。
 //! Attack 主路径见 [`crate::attack::perform_attack`]。
 
 use crate::amount::{
@@ -86,6 +92,45 @@ pub struct DealReport {
     /// Primary subject's **damage** token count after will-take WHEN, before Apply.
     /// `None` on DETERMINED short-cut [`deal`] (no timing window).
     pub primary_tokens_at_will_take: Option<i32>,
+}
+
+/// Options for assignable deal (Direct flags). Default = ordinary Assign.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DealAssignOpts {
+    /// Damage pool is Direct → pin [`deal_assignable_bundle`] primary; no reassign.
+    pub direct_damage: bool,
+    /// Horror pool is Direct → same pin rule.
+    pub direct_horror: bool,
+}
+
+impl DealAssignOpts {
+    pub const fn ordinary() -> Self {
+        Self {
+            direct_damage: false,
+            direct_horror: false,
+        }
+    }
+
+    pub const fn direct_damage() -> Self {
+        Self {
+            direct_damage: true,
+            direct_horror: false,
+        }
+    }
+
+    pub const fn direct_horror() -> Self {
+        Self {
+            direct_damage: false,
+            direct_horror: true,
+        }
+    }
+
+    pub const fn direct_both() -> Self {
+        Self {
+            direct_damage: true,
+            direct_horror: true,
+        }
+    }
 }
 
 /// Grimoire: remaining assignable capacity on a **card** (not investigator).
@@ -161,16 +206,38 @@ fn push_assign_card_candidate(
 
 /// Assign candidates for damage/horror dealt to an investigator (Grimoire Assign).
 ///
+/// **Ordinary (`direct = false`):**
 /// 1. Primary investigator (uncapped).
 /// 2. Controlled `play_area` cards with [`card_assign_remaining`] > 0.
 /// 3. **GuardIntent Permit** [`GatePayload::AssignInclude`] expansions
-///    (Bodyguard `other_at_location`, `self_deals`).
+///    (Bodyguard `other_at_location`; `self_deals` only for non-Direct).
+///
+/// **Direct (`direct = true`):** only the specified card. Investigator takes
+/// Direct with no other card named → `investigator_id` alone. **No** asset soak,
+/// **no** `AssignInclude` / `self_deals` expand — Direct cannot is not split by
+/// INCLUDE (04015-class redistribute is post-Assign WOULD/WHEN).
 pub fn assign_candidates(
     snap: &Snapshot,
     defs: &DefinitionTable,
     investigator_id: &str,
     affliction: Affliction,
 ) -> Vec<String> {
+    assign_candidates_direct(snap, defs, investigator_id, affliction, false)
+}
+
+/// Like [`assign_candidates`], with Direct pin when `direct` is true.
+pub fn assign_candidates_direct(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    investigator_id: &str,
+    affliction: Affliction,
+    direct: bool,
+) -> Vec<String> {
+    if direct {
+        // Grimoire: Direct → specified card only (here: investigator card).
+        return vec![investigator_id.to_string()];
+    }
+
     let mut ids = vec![investigator_id.to_string()];
     for r in snap.data.board.regions.values() {
         if r.place != "play_area" {
@@ -191,6 +258,7 @@ pub fn assign_candidates(
     }
 
     // GuardIntent Permit → expand assign candidates (Bodyguard class).
+    // Never applied under Direct (see [`assign_candidates_direct`] early return).
     for policy in snap.data.constraints.policies.values() {
         let PolicyBody::GuardIntent {
             polarity: GuardPolarity::Permit,
@@ -220,7 +288,9 @@ pub fn assign_candidates(
                 push_assign_card_candidate(snap, defs, &mut ids, subject_id, affliction);
             }
             "self_deals" => {
-                // Include subject when the dealt investigator is the controller.
+                // Non-Direct only: owner already sees controlled assets above;
+                // kept for explicit Permit subjects that are otherwise filtered.
+                // Does **not** authorize Direct reassign (R1 baseline).
                 if controller_id != investigator_id {
                     continue;
                 }
@@ -347,12 +417,32 @@ fn dealt_from(intents: &[Intent]) -> i32 {
 /// **Short-cut:** no seq envelope and no will-take emit. Legs are fixed at
 /// [`build_plan`] — engine-equivalent to **already Assigned** (prefs: Assign is
 /// PI, not a timing brick). Prefer [`deal_assignable`] when responses must hang
-/// on 将承 (Assign 后 · Apply 前).
+/// on 将承 (Assign 后 · Apply 前). Ordinary (non-Direct) short-cut.
 pub fn deal(
     snap: Snapshot,
     subject_id: &str,
     affliction: Affliction,
     amount: i32,
+) -> Result<(Snapshot, DealReport), DamageError> {
+    deal_with_direct(snap, subject_id, affliction, amount, false)
+}
+
+/// Like [`deal`], marking the AmountPlan as **Direct** (specified card = `subject_id`).
+pub fn deal_direct(
+    snap: Snapshot,
+    subject_id: &str,
+    affliction: Affliction,
+    amount: i32,
+) -> Result<(Snapshot, DealReport), DamageError> {
+    deal_with_direct(snap, subject_id, affliction, amount, true)
+}
+
+fn deal_with_direct(
+    snap: Snapshot,
+    subject_id: &str,
+    affliction: Affliction,
+    amount: i32,
+    direct: bool,
 ) -> Result<(Snapshot, DealReport), DamageError> {
     let _ = tokens_region(&snap, subject_id)?;
     let mut plan = build_plan(
@@ -362,6 +452,7 @@ pub fn deal(
         subject_id,
         vec![subject_id.into()],
     );
+    plan.direct = direct;
     apply_folds(&snap.data, &mut plan);
     // DETERMINED legs ≡ already Assigned; Apply is settle+commit only.
     let intents = settle_plan(&snap, &plan, affliction)?;
@@ -393,6 +484,29 @@ pub fn deal_assignable(
     amount: i32,
     assign_parts: &[(String, i32)],
 ) -> Result<DealReport, DamageError> {
+    deal_assignable_with_opts(
+        snap,
+        rt,
+        primary_subject_id,
+        candidate_ids,
+        affliction,
+        amount,
+        assign_parts,
+        DealAssignOpts::ordinary(),
+    )
+}
+
+/// Like [`deal_assignable`] with Direct opts.
+pub fn deal_assignable_with_opts(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    primary_subject_id: &str,
+    candidate_ids: Vec<String>,
+    affliction: Affliction,
+    amount: i32,
+    assign_parts: &[(String, i32)],
+    opts: DealAssignOpts,
+) -> Result<DealReport, DamageError> {
     let mut rep = match affliction {
         Affliction::Damage => deal_assignable_bundle(
             snap,
@@ -405,6 +519,7 @@ pub fn deal_assignable(
             Vec::new(),
             assign_parts,
             &[],
+            opts,
         )?,
         Affliction::Horror => deal_assignable_bundle(
             snap,
@@ -417,6 +532,7 @@ pub fn deal_assignable(
             candidate_ids,
             &[],
             assign_parts,
+            opts,
         )?,
     };
     rep.dealt = match affliction {
@@ -433,6 +549,10 @@ pub fn deal_assignable(
 ///
 /// `defs` enables Grimoire capacity checks on explicit card legs; `None` skips
 /// cap validation (caller already filtered / test fixtures).
+///
+/// **Direct** (`opts.direct_*`): narrow that affliction's candidates to the
+/// primary (specified) card and set [`AmountPlan::direct`] so Assign rejects
+/// reassign legs.
 pub fn deal_assignable_bundle(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -444,8 +564,22 @@ pub fn deal_assignable_bundle(
     horror_candidates: Vec<String>,
     damage_parts: &[(String, i32)],
     horror_parts: &[(String, i32)],
+    opts: DealAssignOpts,
 ) -> Result<DealReport, DamageError> {
     let _ = tokens_region(snap, primary_subject_id)?;
+
+    // Direct → force pin candidates to specified card (primary).
+    let damage_candidates = if opts.direct_damage {
+        vec![primary_subject_id.to_string()]
+    } else {
+        damage_candidates
+    };
+    let horror_candidates = if opts.direct_horror {
+        vec![primary_subject_id.to_string()]
+    } else {
+        horror_candidates
+    };
+
     for id in damage_candidates
         .iter()
         .chain(horror_candidates.iter())
@@ -460,6 +594,7 @@ pub fn deal_assignable_bundle(
         primary_subject_id,
         damage_candidates,
     );
+    dmg_plan.direct = opts.direct_damage;
     apply_folds(&snap.data, &mut dmg_plan);
 
     let mut hor_plan = build_plan(
@@ -469,6 +604,7 @@ pub fn deal_assignable_bundle(
         primary_subject_id,
         horror_candidates,
     );
+    hor_plan.direct = opts.direct_horror;
     // Horror pool is not folded via attack_damage; keep base amount.
     hor_plan.amount = horror.max(0);
 
@@ -1486,5 +1622,152 @@ mod tests {
         .unwrap();
         let horror = assign_candidates(&snap, &defs, "inv2", Affliction::Horror);
         assert_eq!(horror, vec!["inv2".to_string()]);
+    }
+
+    fn inv_with_asset_defs() -> (Snapshot, DefinitionTable) {
+        use crate::characteristic::PrintedProfile;
+        let snap = inv_assignable_snap();
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "asset1",
+            PrintedProfile {
+                health: 3,
+                sanity: 2,
+                ..PrintedProfile::default()
+            },
+        );
+        (snap, defs)
+    }
+
+    #[test]
+    fn ordinary_assign_includes_controlled_asset() {
+        let (snap, defs) = inv_with_asset_defs();
+        let cands = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        assert_eq!(cands, vec!["inv1".to_string(), "asset1".to_string()]);
+    }
+
+    #[test]
+    fn direct_candidates_pin_investigator_only() {
+        let (snap, defs) = inv_with_asset_defs();
+        let ordinary = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        assert!(ordinary.contains(&"asset1".to_string()));
+        let direct =
+            assign_candidates_direct(&snap, &defs, "inv1", Affliction::Damage, true);
+        assert_eq!(
+            direct,
+            vec!["inv1".to_string()],
+            "investigator Direct must pin investigator card"
+        );
+    }
+
+    #[test]
+    fn direct_assign_rejects_leg_on_asset() {
+        let (mut snap, _defs) = inv_with_asset_defs();
+        let mut rt = SeqRuntime::new();
+        let err = deal_assignable_with_opts(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            2,
+            &[("inv1".into(), 1), ("asset1".into(), 1)],
+            DealAssignOpts::direct_damage(),
+        )
+        .expect_err("Direct damage to asset is illegal when pinned to investigator");
+        match err {
+            DamageError::Seq(SeqError::Halt(msg)) => {
+                assert!(
+                    msg.contains("DirectReassignForbidden") || msg.contains("assign_damage"),
+                    "unexpected halt: {msg}"
+                );
+            }
+            other => panic!("expected Seq halt on Direct reassign, got {other:?}"),
+        }
+        assert_eq!(snap.token_on_card("inv1", "damage"), 0);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 0);
+    }
+
+    #[test]
+    fn direct_assign_pins_investigator_card() {
+        let (mut snap, _defs) = inv_with_asset_defs();
+        let mut rt = SeqRuntime::new();
+        let rep = deal_assignable_with_opts(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            2,
+            &[], // overdue default → primary
+            DealAssignOpts::direct_damage(),
+        )
+        .unwrap();
+        assert_eq!(rep.dealt, 2);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 2);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 0);
+    }
+
+    #[test]
+    fn ordinary_assign_may_leg_asset_contrast() {
+        let (mut snap, defs) = inv_with_asset_defs();
+        let mut rt = SeqRuntime::new();
+        let cands = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            cands,
+            Affliction::Damage,
+            2,
+            &[("inv1".into(), 1), ("asset1".into(), 1)],
+        )
+        .unwrap();
+        assert_eq!(rep.dealt, 2);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 1);
+    }
+
+    #[test]
+    fn direct_ignores_self_deals_include() {
+        // Baseline: INCLUDE·self_deals must not expand Direct candidates /
+        // authorize Direct Assign onto the asset (04015 is post-Assign WOULD).
+        let (mut snap, defs) = inv_with_asset_defs();
+        snap = register_assign_include_permit(
+            snap,
+            "permit:asset1",
+            "asset1",
+            "asset1",
+            "inv1",
+            "self_deals",
+            "either",
+        )
+        .unwrap();
+        let direct =
+            assign_candidates_direct(&snap, &defs, "inv1", Affliction::Damage, true);
+        assert_eq!(direct, vec!["inv1".to_string()]);
+
+        let mut rt = SeqRuntime::new();
+        let err = deal_assignable_with_opts(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            1,
+            &[("asset1".into(), 1)],
+            DealAssignOpts::direct_damage(),
+        )
+        .expect_err("self_deals must not split Direct cannot");
+        assert!(matches!(err, DamageError::Seq(_)));
+    }
+
+    #[test]
+    fn deal_direct_determined_pins_subject() {
+        let (snap, _) = inv_with_asset_defs();
+        let (out, rep) = deal_direct(snap, "inv1", Affliction::Horror, 1).unwrap();
+        assert_eq!(rep.dealt, 1);
+        assert_eq!(out.token_on_card("inv1", "horror"), 1);
+        assert_eq!(out.token_on_card("asset1", "horror"), 0);
     }
 }
