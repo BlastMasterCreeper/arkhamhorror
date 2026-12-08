@@ -3,6 +3,12 @@
 //! Default `PLAY_CARD`: asset → owner's play area (rewritable); event → limbo →
 //! EmptySettle body → shared after-settle limbo cleanup nest
 //! ([`crate::mount::fire_after_card_settle`] / `rules.limbo_cleanup` @ priority 80).
+//!
+//! **Unique title conflict Divert** (prefs): initiation still proceeds; Resolve
+//! puts the card in **limbo** (not play), skips subsequent enter/effect package,
+//! then limbo cleanup discards / routes — not a validity Forbid, not a special
+//! unique zone.
+//!
 //! Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
 //! Framework discard is **not** counted for effect CREATED / L7.
 //! Slot PI is interaction-only ([`crate::slot::offer_slot_discard_choice`]); confirmation
@@ -62,9 +68,8 @@ pub struct InitiationReport {
     pub resolve_created: bool,
 }
 
-/// Restriction gates for PLAY_CARD Initiation (Unique in-play conflict, …).
-///
-/// Mounts Unique Divert on the subject (mount layer) then reads elements only.
+/// Mount Unique Divert on the play subject (mount layer). Title conflict is
+/// **not** a validity Forbid — Resolve reads Divert and limbo-diverts (prefs).
 pub fn restriction_allows_play(
     snap: &mut Snapshot,
     path: &InitiationPath,
@@ -72,10 +77,19 @@ pub fn restriction_allows_play(
 ) -> Result<(), ValidityError> {
     *snap = crate::restriction::mount_unique_keyword(snap.clone(), defs, None, &path.subject_id)
         .map_err(|e| ValidityError::Restriction(format!("unique_mount:{e:?}")))?;
-    if crate::restriction::blocks_unique_enter_play(snap, defs, None, &path.subject_id) {
-        return Err(ValidityError::Restriction("unique_in_play".into()));
-    }
     Ok(())
+}
+
+/// Unique conflict Divert settle: hand → limbo only (skip enter-play / card effects).
+fn unique_conflict_limbo_intents(
+    path: &InitiationPath,
+    resolve: &PlayResolveSpec,
+) -> Vec<Intent> {
+    vec![Intent::MoveCard {
+        card_id: path.subject_id.clone(),
+        from_region: resolve.hand_region.clone(),
+        to_region: resolve.limbo_region.clone(),
+    }]
 }
 
 /// Effect-body intents only (counts for CREATED). Event: hand → limbo (+ EmptySettle separately).
@@ -237,24 +251,37 @@ pub fn run_initiation(
             .map_err(ValidityError::Attack)?;
     }
 
-    let place = play_effect_intents(path, resolve)?;
-    let effect = match (resolve.card_type, asset_slot) {
-        (CardType::Asset, Some((slot, ctx))) => {
-            // Discards leave the enter destination (rewrite may change owner play area — 08116).
-            let enter_area = crate::initiation::place_destination_region(
-                &place,
-                &resolve.owner_play_area,
-            )
-            .to_string();
-            asset_slot_resolve_intents(place, slot, ctx, &enter_area, &resolve.discard_region)
-                .map_err(ValidityError::SlotSelection)?
+    // Unique Divert: same-title already in play → limbo + skip subsequent effects.
+    let unique_conflict = crate::restriction::blocks_unique_enter_play(
+        &snap,
+        &eval_ctx.defs,
+        None,
+        &path.subject_id,
+    );
+    let effect = if unique_conflict {
+        unique_conflict_limbo_intents(path, resolve)
+    } else {
+        let place = play_effect_intents(path, resolve)?;
+        match (resolve.card_type, asset_slot) {
+            (CardType::Asset, Some((slot, ctx))) => {
+                // Discards leave the enter destination (rewrite may change owner play area — 08116).
+                let enter_area = crate::initiation::place_destination_region(
+                    &place,
+                    &resolve.owner_play_area,
+                )
+                .to_string();
+                asset_slot_resolve_intents(place, slot, ctx, &enter_area, &resolve.discard_region)
+                    .map_err(ValidityError::SlotSelection)?
+            }
+            _ => place,
         }
-        _ => place,
     };
     // One commit = Simultaneous enter∥discard when discards present (43 §3.3.2b).
     let (mut snap, effect_report) = commit(snap, &effect).map_err(ValidityError::Commit)?;
-    let body_created = match resolve.card_type {
-        CardType::Event => plan(&snap, &play_event_body_eff(path, resolve)).created,
+    let body_created = match (resolve.card_type, unique_conflict) {
+        // Conflict Divert skips subsequent effect body (incl. EmptySettle leaf).
+        (_, true) => false,
+        (CardType::Event, false) => plan(&snap, &play_event_body_eff(path, resolve)).created,
         _ => false,
     };
     // After settle: once-registered limbo cleanup nest (priority 80); not inline shell.
@@ -382,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn validity_rejects_unique_already_in_play() {
+    fn unique_conflict_diverts_to_limbo_then_cleanup_discard() {
         use crate::characteristic::PrintedProfile;
         use std::collections::BTreeSet;
 
@@ -417,17 +444,49 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
-        // Mount Unique Divert on in-play copy and the card about to play.
+        // Mount Unique Divert on in-play copy; play path mounts the subject.
         snap = crate::restriction::mount_unique_keyword(snap, &ctx.defs, None, "card_in_play")
             .unwrap();
-        snap = crate::restriction::mount_unique_keyword(snap, &ctx.defs, None, "card1").unwrap();
         let path = default_play_path("card1", false);
-        let err = check_initiation_validity(&mut snap, &path, &ctx, &resolve_spec(CardType::Asset))
-            .unwrap_err();
-        assert!(matches!(
-            err,
-            ValidityError::Restriction(msg) if msg == "unique_in_play"
-        ));
+        let resolve = resolve_spec(CardType::Asset);
+        // Validity must still pass (conflict is Divert at Resolve, not Forbid).
+        check_initiation_validity(&mut snap, &path, &ctx, &resolve).unwrap();
+        let (out, rep) = run_initiation(snap, &path, &ctx, &resolve, None).unwrap();
+        assert!(rep.resolve_created);
+        // Diverted card never entered play; limbo cleanup sent it to discard.
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("play_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"card1".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("discard_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"card1".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("limbo_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"card1".into()));
+        // Prior unique copy remains in play.
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play_P1")
+            .unwrap()
+            .card_ids
+            .contains(&"card_in_play".into()));
     }
 
     #[test]

@@ -9,9 +9,9 @@
 //! - Hidden：E2/G4 **Divert** + LeaveHand Guard + as-if Proposition
 //! - Unique：title-conflict **Divert** (enter-play / displace / setup)
 //!
-//! Unique follow-ups (FAQ / Grimoire):
-//! 1. Player play with same title in play → initiation blocked
-//!    ([`blocks_unique_enter_play`] via PLAY_CARD validity).
+//! Unique follow-ups (FAQ / Grimoire / prefs):
+//! 1. Player play with same title in play → **Divert**: limbo + skip effects +
+//!    limbo cleanup ([`blocks_unique_enter_play`] at Resolve; not validity Forbid).
 //! 2. Unique encounter displacing unique player → simultaneous player discard
 //!    ([`enter_play_with_unique_displace`]; player discard path, not limbo /
 //!    not unique-overflow set-aside).
@@ -471,10 +471,14 @@ fn card_region_place<'a>(snap: &'a Snapshot, card_id: &str) -> Option<&'a str> {
     None
 }
 
-/// Unique-title **conflict Divert** mounted — enter-play / displace / setup overflow
-/// paths divert when another Unique same title is in play.
+/// Unique-title **conflict Divert** mounted.
 ///
-/// Not a keyword-presence flag; handlers read this Divert then take conflict branch.
+/// Player play conflict (prefs): Resolve **skips subsequent effects**, card **stays
+/// in limbo**, then automatic limbo cleanup (discard / other region). Not a validity
+/// Forbid, not a special unique zone, not an empty presence flag.
+///
+/// Encounter→player displace and setup overflow are separate rules paths that also
+/// read this Divert membership.
 pub fn diverts_unique_title_conflict(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
@@ -565,8 +569,11 @@ pub fn unique_copy_in_play(
     None
 }
 
-/// Unique enter-play gate: conflict Divert mounted ∧ same title already in play.
-/// Call [`mount_unique_keyword`] before this (mount layer may read keyword).
+/// Whether Unique title conflict Divert should fire for `entering_card_id`
+/// (Divert mounted ∧ same title already in play).
+///
+/// Used at **Resolve** to limbo-divert (prefs) — not as PLAY_CARD validity Forbid.
+/// Call [`mount_unique_keyword`] first (mount layer may read keyword).
 pub fn blocks_unique_enter_play(
     snap: &Snapshot,
     defs: &DefinitionTable,
