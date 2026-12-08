@@ -57,8 +57,8 @@ pub use action::{
     read_skip_aoo, ActionError, ActionReport, ActionSkillSpec, MoveKind, MoveSpec,
 };
 pub use attack::{
-    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target,
-    soak_damage_candidates, AooReport, AttackError, AttackKind, AttackReport, AttackSpec,
+    perform_attack, ready_engaged_enemies, resolve_aoo, settle_attack_target, AooReport,
+    AttackError, AttackKind, AttackReport, AttackSpec,
 };
 pub use location::{
     is_unrevealed, maybe_reveal_on_enter, reveal_location, LocationError, RevealReport,
@@ -71,8 +71,9 @@ pub use cost::{
     exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
 };
 pub use damage::{
-    deal, deal_assignable, deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold,
-    defeat_if_threshold_routed, Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW,
+    assign_candidates, card_assign_remaining, deal, deal_assignable, deal_assignable_bundle,
+    deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
+    register_assign_include_permit, Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW,
     DEAL_FLOW,
 };
 pub use defeat::{

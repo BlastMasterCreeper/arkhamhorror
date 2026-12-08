@@ -1027,8 +1027,15 @@ mod step_body_tests {
         assert_eq!(snap.data.board.regions["discard"].card_ids.len(), 2);
 
         let mut rt = SeqRuntime::new();
-        let attacks =
-            resolve_enemy_phase_attacks(&mut snap, &mut rt, &["inv1".into()], &|_| 2).unwrap();
+        let attacks = resolve_enemy_phase_attacks(
+            &mut snap,
+            &mut rt,
+            &DefinitionTable::default(),
+            &["inv1".into()],
+            &|_| 2,
+            &|_| 0,
+        )
+        .unwrap();
         assert_eq!(attacks.len(), 1);
         assert_eq!(attacks[0].damage_dealt, 2);
         assert_eq!(snap.token_on_card("inv1", "damage"), 2);

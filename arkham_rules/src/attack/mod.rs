@@ -12,12 +12,19 @@
 //! — Aloof GuardIntent Restrict when unengaged. Fight 无目标轴；敌人
 //! [`perform_attack`]（阶段/AOO/反击/警戒）不是 Aloof「cannot attack」目标禁令。
 //!
-//! **Damage path (P2-2):** multi-target / assignable attacks use AmountPlan
-//! Assign via [`crate::damage::deal_assignable`] (thin overdue default; **no PI UI**).
-//! Single-candidate may DETERMINED short-cut — engine-equivalent to **already Assigned**.
+//! **Damage/horror path:** multi-candidate / dual affliction / explicit legs use
+//! AmountPlan Assign via [`crate::damage::deal_assignable_bundle`] (thin overdue
+//! default; **no PI UI**). Single-candidate damage-only (or horror-only) may
+//! DETERMINED short-cut — engine-equivalent to **already Assigned**.
+//!
+//! **分配候选**（Grimoire）：调查员 + 其控制且可承伤/承恐的 play_area 卡
+//! （[`crate::damage::assign_candidates`]；有 health/sanity 且 remaining > 0）。
 
 use crate::action::read_skip_aoo;
-use crate::damage::{deal, deal_assignable, Affliction, DamageError, DEAL_ASSIGNABLE_FLOW};
+use crate::characteristic::DefinitionTable;
+use crate::damage::{
+    assign_candidates, deal, deal_assignable_bundle, Affliction, DamageError, DEAL_ASSIGNABLE_FLOW,
+};
 use crate::restriction::forbids_attack_target;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{CardType, RelationBody, Snapshot};
@@ -37,29 +44,49 @@ pub struct AttackSpec {
     pub kind: AttackKind,
     /// Thin: printed enemy damage (caller supplies).
     pub damage: i32,
-    /// Assign candidates (investigator + soak assets). Empty → auto
-    /// [`soak_damage_candidates`].
+    /// Thin: printed enemy horror (caller supplies). Grimoire: attack deals both.
+    pub horror: i32,
+    /// Damage Assign candidates (investigator + controllable cards). Empty → auto
+    /// [`assign_candidates`] for Damage.
     pub candidate_ids: Vec<String>,
-    /// Explicit Assign legs; empty → thin overdue default (all on primary).
+    /// Horror Assign candidates. Empty → auto [`assign_candidates`] for Horror.
+    pub horror_candidate_ids: Vec<String>,
+    /// Explicit damage Assign legs; empty → thin overdue default (all on primary).
     /// **No PI UI** this cut.
     pub assign_parts: Vec<(String, i32)>,
+    /// Explicit horror Assign legs; empty → thin overdue default.
+    pub horror_assign_parts: Vec<(String, i32)>,
 }
 
 impl AttackSpec {
-    /// Thin constructor: auto soak candidates + overdue Assign default.
+    /// Thin constructor: auto assign candidates + overdue Assign default; horror 0.
     pub fn thin(
         enemy_id: impl Into<String>,
         investigator_id: impl Into<String>,
         kind: AttackKind,
         damage: i32,
     ) -> Self {
+        Self::thin_dh(enemy_id, investigator_id, kind, damage, 0)
+    }
+
+    /// Thin constructor with both damage and horror amounts.
+    pub fn thin_dh(
+        enemy_id: impl Into<String>,
+        investigator_id: impl Into<String>,
+        kind: AttackKind,
+        damage: i32,
+        horror: i32,
+    ) -> Self {
         Self {
             enemy_id: enemy_id.into(),
             investigator_id: investigator_id.into(),
             kind,
             damage,
+            horror,
             candidate_ids: Vec::new(),
+            horror_candidate_ids: Vec::new(),
             assign_parts: Vec::new(),
+            horror_assign_parts: Vec::new(),
         }
     }
 }
@@ -68,10 +95,11 @@ impl AttackSpec {
 pub struct AttackReport {
     pub attacked: bool,
     pub damage_dealt: i32,
+    pub horror_dealt: i32,
     pub kind: Option<AttackKind>,
-    /// `true` when damage went through AmountPlan ASSIGN (`deal_assignable`).
+    /// `true` when damage/horror went through AmountPlan ASSIGN (`deal_assignable_bundle`).
     pub used_assign: bool,
-    /// Primary tokens at will-take WHEN (Assign 后 · Apply 前); `None` on
+    /// Primary damage tokens at will-take WHEN (Assign 后 · Apply 前); `None` on
     /// DETERMINED short-cut.
     pub primary_tokens_at_will_take: Option<i32>,
 }
@@ -106,58 +134,27 @@ pub fn settle_attack_target(
         snap,
         AttackReport {
             attacked: true,
-            damage_dealt: 0,
-            kind: None,
-            used_assign: false,
-            primary_tokens_at_will_take: None,
+            ..AttackReport::default()
         },
     ))
 }
 
-/// Controlled assets in `play_area` that have a `tokens` region (thin soak set).
-/// Primary investigator is always first. Health/sanity caps are out of this cut.
-pub fn soak_damage_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
-    let mut ids = vec![investigator_id.to_string()];
-    for r in snap.data.board.regions.values() {
-        if r.place != "play_area" {
-            continue;
-        }
-        for cid in &r.card_ids {
-            let Some(card) = snap.data.board.cards.get(cid) else {
-                continue;
-            };
-            if card.card_type != CardType::Asset {
-                continue;
-            }
-            if card.controller_id != investigator_id {
-                continue;
-            }
-            if snap.region_id_for_place(cid, "tokens").is_none() {
-                continue;
-            }
-            if !ids.iter().any(|x| x == cid) {
-                ids.push(cid.clone());
-            }
-        }
-    }
-    ids
-}
-
-/// Enemy→investigator attack damage: AmountPlan DETERMINED short-cut **or** ASSIGN
-/// via [`deal_assignable`].
+/// Enemy→investigator attack: AmountPlan DETERMINED short-cut **or** ASSIGN
+/// via [`deal_assignable_bundle`].
 ///
 /// Does **not** apply Aloof Attack-target Guard (that gates [`settle_attack_target`]).
 ///
-/// | Candidates / parts | Path |
+/// | Situation | Path |
 /// |---|---|
-/// | single primary, empty `assign_parts` | [`deal`] DETERMINED ≡ already Assigned |
-/// | multi-candidate **or** explicit parts | [`deal_assignable`] ASSIGN → 将承 → Apply |
+/// | single affliction, single primary, empty parts | [`deal`] DETERMINED ≡ already Assigned |
+/// | multi-candidate, dual damage+horror, or explicit parts | [`deal_assignable_bundle`] → 将承 → Apply |
 ///
 /// Thin overdue Assign (empty parts) puts the full pool on the investigator.
 /// **No PI UI.**
 pub fn perform_attack(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
+    defs: &DefinitionTable,
     spec: &AttackSpec,
 ) -> Result<AttackReport, AttackError> {
     if !snap.data.board.cards.contains_key(&spec.enemy_id) {
@@ -168,55 +165,86 @@ pub fn perform_attack(
     {
         return Err(AttackError::MissingInvestigator(spec.investigator_id.clone()));
     }
-    if spec.damage <= 0 {
+    let damage = spec.damage.max(0);
+    let horror = spec.horror.max(0);
+    if damage <= 0 && horror <= 0 {
         return Ok(AttackReport {
             attacked: true,
-            damage_dealt: 0,
             kind: Some(spec.kind),
-            used_assign: false,
-            primary_tokens_at_will_take: None,
+            ..AttackReport::default()
         });
     }
 
-    let candidates = if spec.candidate_ids.is_empty() {
-        soak_damage_candidates(snap, &spec.investigator_id)
+    let dmg_candidates = if spec.candidate_ids.is_empty() {
+        assign_candidates(snap, defs, &spec.investigator_id, Affliction::Damage)
     } else {
         spec.candidate_ids.clone()
     };
-    let use_assign = candidates.len() > 1 || !spec.assign_parts.is_empty();
+    let hor_candidates = if spec.horror_candidate_ids.is_empty() {
+        assign_candidates(snap, defs, &spec.investigator_id, Affliction::Horror)
+    } else {
+        spec.horror_candidate_ids.clone()
+    };
+
+    let dmg_needs_assign = damage > 0
+        && (dmg_candidates.len() > 1 || !spec.assign_parts.is_empty());
+    let hor_needs_assign = horror > 0
+        && (hor_candidates.len() > 1 || !spec.horror_assign_parts.is_empty());
+    // Dual affliction → one assignable flow (simultaneous Apply); design 07 §4.
+    let use_assign = dmg_needs_assign || hor_needs_assign || (damage > 0 && horror > 0);
 
     if !use_assign {
-        // DETERMINED short-cut ≡ already Assigned (single primary; no will-take emit).
-        let (next, deal_rep) = deal(
-            snap.clone(),
-            &spec.investigator_id,
-            Affliction::Damage,
-            spec.damage,
-        )
-        .map_err(AttackError::Damage)?;
-        *snap = next;
+        let mut dealt_damage = 0;
+        let mut dealt_horror = 0;
+        if damage > 0 {
+            let (next, deal_rep) = deal(
+                snap.clone(),
+                &spec.investigator_id,
+                Affliction::Damage,
+                damage,
+            )
+            .map_err(AttackError::Damage)?;
+            *snap = next;
+            dealt_damage = deal_rep.dealt_damage;
+        }
+        if horror > 0 {
+            let (next, deal_rep) = deal(
+                snap.clone(),
+                &spec.investigator_id,
+                Affliction::Horror,
+                horror,
+            )
+            .map_err(AttackError::Damage)?;
+            *snap = next;
+            dealt_horror = deal_rep.dealt_horror;
+        }
         return Ok(AttackReport {
             attacked: true,
-            damage_dealt: deal_rep.dealt,
+            damage_dealt: dealt_damage,
+            horror_dealt: dealt_horror,
             kind: Some(spec.kind),
             used_assign: false,
             primary_tokens_at_will_take: None,
         });
     }
 
-    let deal_rep = deal_assignable(
+    let deal_rep = deal_assignable_bundle(
         snap,
         rt,
+        Some(defs),
         &spec.investigator_id,
-        candidates,
-        Affliction::Damage,
-        spec.damage,
+        damage,
+        horror,
+        dmg_candidates,
+        hor_candidates,
         &spec.assign_parts,
+        &spec.horror_assign_parts,
     )
     .map_err(AttackError::Damage)?;
     Ok(AttackReport {
         attacked: true,
-        damage_dealt: deal_rep.dealt,
+        damage_dealt: deal_rep.dealt_damage,
+        horror_dealt: deal_rep.dealt_horror,
         kind: Some(spec.kind),
         used_assign: true,
         primary_tokens_at_will_take: deal_rep.primary_tokens_at_will_take,
@@ -256,12 +284,14 @@ pub struct AooReport {
 }
 
 /// INIT_2B: after provoke-AOO cost paid — nest opportunity attacks (or SkipAoo).
-/// `damage_of(enemy_id)` supplies thin printed enemy damage.
+/// `damage_of` / `horror_of` supply thin printed enemy damage/horror.
 pub fn resolve_aoo(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
+    defs: &DefinitionTable,
     investigator_id: &str,
     damage_of: &dyn Fn(&str) -> i32,
+    horror_of: &dyn Fn(&str) -> i32,
 ) -> Result<AooReport, AttackError> {
     let mut report = AooReport {
         checked: true,
@@ -274,6 +304,7 @@ pub fn resolve_aoo(
     let enemies = ready_engaged_enemies(snap, investigator_id);
     for enemy_id in enemies {
         let dmg = damage_of(&enemy_id);
+        let hor = horror_of(&enemy_id);
         let inv = investigator_id.to_string();
         let eid = enemy_id.clone();
         let nested = rt.nest(
@@ -284,7 +315,14 @@ pub fn resolve_aoo(
                 perform_attack(
                     snap,
                     rt,
-                    &AttackSpec::thin(eid.clone(), inv.clone(), AttackKind::Opportunity, dmg),
+                    defs,
+                    &AttackSpec::thin_dh(
+                        eid.clone(),
+                        inv.clone(),
+                        AttackKind::Opportunity,
+                        dmg,
+                        hor,
+                    ),
                 )
                 .map_err(|e| SeqError::Halt(format!("aoo:{e:?}")))
             },
@@ -301,6 +339,7 @@ pub fn resolve_aoo(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::characteristic::PrintedProfile;
     use crate::intent::{commit, engagement_relation, Intent};
     use crate::response::{
         AbilityResponseMode, ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts,
@@ -367,7 +406,20 @@ mod tests {
             .0
     }
 
-    fn snap_engaged_with_soak_asset() -> Snapshot {
+    fn defs_with_asset(health: i32, sanity: i32) -> DefinitionTable {
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "asset1",
+            PrintedProfile {
+                health,
+                sanity,
+                ..PrintedProfile::default()
+            },
+        );
+        defs
+    }
+
+    fn snap_engaged_with_asset() -> Snapshot {
         let mut snap = snap_engaged();
         snap.data.board.cards.insert(
             "asset1".into(),
@@ -408,7 +460,8 @@ mod tests {
     fn aoo_nests_opportunity_damage() {
         let mut snap = snap_engaged();
         let mut rt = SeqRuntime::new();
-        let rep = resolve_aoo(&mut snap, &mut rt, "inv1", &|_| 2).unwrap();
+        let defs = DefinitionTable::default();
+        let rep = resolve_aoo(&mut snap, &mut rt, &defs, "inv1", &|_| 2, &|_| 0).unwrap();
         assert!(rep.checked);
         assert_eq!(rep.attacks.len(), 1);
         assert_eq!(rep.attacks[0].damage_dealt, 2);
@@ -464,9 +517,11 @@ mod tests {
         // Enemy perform_attack is not the Aloof Attack-target gate.
         let mut snap = snap;
         let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
         let rep = perform_attack(
             &mut snap,
             &mut rt,
+            &defs,
             &AttackSpec::thin("E1", "inv1", AttackKind::Alert, 1),
         )
         .unwrap();
@@ -488,9 +543,11 @@ mod tests {
     fn single_target_determined_equiv_assign() {
         let mut snap = snap_engaged();
         let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
         let rep = perform_attack(
             &mut snap,
             &mut rt,
+            &defs,
             &AttackSpec::thin("E1", "inv1", AttackKind::EnemyPhase, 3),
         )
         .unwrap();
@@ -502,15 +559,27 @@ mod tests {
     }
 
     #[test]
+    fn asset_without_health_not_damage_candidate() {
+        let snap = snap_engaged_with_asset();
+        let defs = defs_with_asset(0, 3); // sanity only — cannot take damage
+        let cands = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        assert_eq!(cands, vec!["inv1".to_string()]);
+        let hor = assign_candidates(&snap, &defs, "inv1", Affliction::Horror);
+        assert_eq!(hor, vec!["inv1".to_string(), "asset1".to_string()]);
+    }
+
+    #[test]
     fn multi_candidate_uses_assign_thin_default() {
-        let mut snap = snap_engaged_with_soak_asset();
+        let mut snap = snap_engaged_with_asset();
         let mut rt = SeqRuntime::new();
-        let cands = soak_damage_candidates(&snap, "inv1");
+        let defs = defs_with_asset(3, 0);
+        let cands = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
         assert_eq!(cands, vec!["inv1".to_string(), "asset1".to_string()]);
 
         let rep = perform_attack(
             &mut snap,
             &mut rt,
+            &defs,
             &AttackSpec::thin("E1", "inv1", AttackKind::EnemyPhase, 3),
         )
         .unwrap();
@@ -523,9 +592,29 @@ mod tests {
     }
 
     #[test]
+    fn asset_at_full_damage_excluded_from_candidates() {
+        let mut snap = snap_engaged_with_asset();
+        snap.data
+            .board
+            .regions
+            .get_mut("tok_asset")
+            .unwrap()
+            .token_stacks
+            .insert("damage".into(), 2);
+        let defs = defs_with_asset(2, 0);
+        let cands = assign_candidates(&snap, &defs, "inv1", Affliction::Damage);
+        assert_eq!(
+            cands,
+            vec!["inv1".to_string()],
+            "remaining health 0 → not a damage assign candidate"
+        );
+    }
+
+    #[test]
     fn multi_candidate_explicit_legs_and_will_take() {
-        let mut snap = snap_engaged_with_soak_asset();
+        let mut snap = snap_engaged_with_asset();
         let mut rt = SeqRuntime::new();
+        let defs = defs_with_asset(3, 0);
         rt.response_window_opts = ResponseWindowOpts {
             pick_mode: crate::choice::AutoChoiceMode::RegistrationOrder,
             seed: 1,
@@ -561,13 +650,17 @@ mod tests {
         let rep = perform_attack(
             &mut snap,
             &mut rt,
+            &defs,
             &AttackSpec {
                 enemy_id: "E1".into(),
                 investigator_id: "inv1".into(),
                 kind: AttackKind::Retaliate,
                 damage: 3,
+                horror: 0,
                 candidate_ids: vec!["inv1".into(), "asset1".into()],
+                horror_candidate_ids: Vec::new(),
                 assign_parts: vec![("inv1".into(), 1), ("asset1".into(), 2)],
+                horror_assign_parts: Vec::new(),
             },
         )
         .unwrap();
@@ -612,10 +705,87 @@ mod tests {
     }
 
     #[test]
-    fn aoo_with_soak_asset_uses_assign() {
-        let mut snap = snap_engaged_with_soak_asset();
+    fn explicit_leg_over_cap_errors() {
+        let mut snap = snap_engaged_with_asset();
         let mut rt = SeqRuntime::new();
-        let rep = resolve_aoo(&mut snap, &mut rt, "inv1", &|_| 2).unwrap();
+        let defs = defs_with_asset(1, 0); // only 1 remaining
+        let err = perform_attack(
+            &mut snap,
+            &mut rt,
+            &defs,
+            &AttackSpec {
+                enemy_id: "E1".into(),
+                investigator_id: "inv1".into(),
+                kind: AttackKind::EnemyPhase,
+                damage: 3,
+                horror: 0,
+                candidate_ids: vec!["inv1".into(), "asset1".into()],
+                horror_candidate_ids: Vec::new(),
+                assign_parts: vec![("inv1".into(), 1), ("asset1".into(), 2)],
+                horror_assign_parts: Vec::new(),
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            AttackError::Damage(DamageError::AssignCapExceeded { remaining: 1, .. })
+        ));
+    }
+
+    #[test]
+    fn attack_horror_leg_with_sanity_asset() {
+        let mut snap = snap_engaged_with_asset();
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_asset(0, 2);
+        let rep = perform_attack(
+            &mut snap,
+            &mut rt,
+            &defs,
+            &AttackSpec {
+                enemy_id: "E1".into(),
+                investigator_id: "inv1".into(),
+                kind: AttackKind::EnemyPhase,
+                damage: 0,
+                horror: 2,
+                candidate_ids: Vec::new(),
+                horror_candidate_ids: Vec::new(),
+                assign_parts: Vec::new(),
+                horror_assign_parts: vec![("inv1".into(), 1), ("asset1".into(), 1)],
+            },
+        )
+        .unwrap();
+        assert!(rep.used_assign);
+        assert_eq!(rep.horror_dealt, 2);
+        assert_eq!(snap.token_on_card("inv1", "horror"), 1);
+        assert_eq!(snap.token_on_card("asset1", "horror"), 1);
+    }
+
+    #[test]
+    fn attack_damage_and_horror_simultaneous_assign() {
+        let mut snap = snap_engaged_with_asset();
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_asset(2, 2);
+        let rep = perform_attack(
+            &mut snap,
+            &mut rt,
+            &defs,
+            &AttackSpec::thin_dh("E1", "inv1", AttackKind::EnemyPhase, 1, 1),
+        )
+        .unwrap();
+        assert!(rep.used_assign, "dual affliction → one assignable flow");
+        assert_eq!(rep.damage_dealt, 1);
+        assert_eq!(rep.horror_dealt, 1);
+        // Thin default → both on investigator.
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+        assert_eq!(snap.token_on_card("inv1", "horror"), 1);
+    }
+
+    #[test]
+    fn aoo_with_damage_candidate_asset_uses_assign() {
+        let mut snap = snap_engaged_with_asset();
+        let mut rt = SeqRuntime::new();
+        let defs = defs_with_asset(3, 0);
+        let rep = resolve_aoo(&mut snap, &mut rt, &defs, "inv1", &|_| 2, &|_| 0).unwrap();
         assert_eq!(rep.attacks.len(), 1);
         assert!(rep.attacks[0].used_assign);
         assert_eq!(rep.attacks[0].damage_dealt, 2);

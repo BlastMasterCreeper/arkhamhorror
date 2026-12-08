@@ -248,8 +248,15 @@ pub fn run_initiation(
     let mut rt = SeqRuntime::new();
     let mut aoo = AooReport::default();
     if eval.play_action_cost > 0 {
-        aoo = resolve_aoo(&mut snap, &mut rt, &resolve.investigator_id, &|_| 1)
-            .map_err(ValidityError::Attack)?;
+        aoo = resolve_aoo(
+            &mut snap,
+            &mut rt,
+            &eval_ctx.defs,
+            &resolve.investigator_id,
+            &|_| 1,
+            &|_| 0,
+        )
+        .map_err(ValidityError::Attack)?;
     }
 
     // Unique hard-block: same-title already in play → limbo + skip enter package.

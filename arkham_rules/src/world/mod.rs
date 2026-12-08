@@ -352,6 +352,18 @@ pub enum GatePayload {
     Move { subject_id: String },
     /// Cannot earn experience (Ascetic etc.) — Restrict at Award / earn entry.
     EarnXp { subject_id: String },
+    /// GuardIntent **Permit**: expand damage/horror Assign candidates (Bodyguard…).
+    /// Not an initiation gate — read by [`crate::damage::assign_candidates`].
+    AssignInclude {
+        /// Card that may receive the assigned tokens (e.g. Bodyguard instance).
+        subject_id: String,
+        /// Ability controller (Bodyguard owner investigator).
+        controller_id: String,
+        /// `other_at_location` | `self_deals`
+        expand_scope: String,
+        /// `damage` | `horror` | `either`
+        affliction: String,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -382,6 +394,7 @@ impl GatePayload {
             Self::Attack { .. } => "attack",
             Self::Move { .. } => "move",
             Self::EarnXp { .. } => "earn_xp",
+            Self::AssignInclude { .. } => "assign_include",
         }
     }
 }
