@@ -23,7 +23,8 @@
 use crate::action::read_skip_aoo;
 use crate::characteristic::DefinitionTable;
 use crate::damage::{
-    assign_candidates, deal, deal_assignable_bundle, Affliction, DamageError, DEAL_ASSIGNABLE_FLOW,
+    assign_candidates, deal, deal_assignable_bundle, Affliction, DamageError, DealAssignOpts,
+    DEAL_ASSIGNABLE_FLOW,
 };
 use crate::restriction::forbids_attack_target;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
@@ -239,6 +240,7 @@ pub fn perform_attack(
         hor_candidates,
         &spec.assign_parts,
         &spec.horror_assign_parts,
+        DealAssignOpts::ordinary(),
     )
     .map_err(AttackError::Damage)?;
     Ok(AttackReport {

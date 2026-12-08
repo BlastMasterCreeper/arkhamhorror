@@ -71,10 +71,11 @@ pub use cost::{
     exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
 };
 pub use damage::{
-    assign_candidates, card_assign_remaining, deal, deal_assignable, deal_assignable_bundle,
-    deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
-    register_assign_include_permit, Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW,
-    DEAL_FLOW,
+    assign_candidates, assign_candidates_direct, card_assign_remaining, deal, deal_assignable,
+    deal_assignable_bundle, deal_assignable_with_opts, deal_direct, deal_then_defeat,
+    deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
+    register_assign_include_permit, Affliction, DamageError, DealAssignOpts, DealReport,
+    DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
 };
 pub use defeat::{
     aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,

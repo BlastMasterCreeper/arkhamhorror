@@ -354,12 +354,14 @@ pub enum GatePayload {
     EarnXp { subject_id: String },
     /// GuardIntent **Permit**: expand damage/horror Assign candidates (Bodyguard…).
     /// Not an initiation gate — read by [`crate::damage::assign_candidates`].
+    /// **Does not** override Direct pin: Direct Assign ignores AssignInclude
+    /// (`self_deals` cannot split Direct cannot; 04015-class = post-Assign WOULD).
     AssignInclude {
         /// Card that may receive the assigned tokens (e.g. Bodyguard instance).
         subject_id: String,
         /// Ability controller (Bodyguard owner investigator).
         controller_id: String,
-        /// `other_at_location` | `self_deals`
+        /// `other_at_location` | `self_deals` (non-Direct only; see damage R1)
         expand_scope: String,
         /// `damage` | `horror` | `either`
         affliction: String,

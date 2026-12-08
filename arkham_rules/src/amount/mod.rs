@@ -62,6 +62,10 @@ pub struct AmountPlan {
     pub legs: Vec<AmountLeg>,
     pub primary_subject_id: String,
     pub candidate_ids: Vec<String>,
+    /// Grimoire **Direct Damage / Direct Horror**: Assign must pin the specified
+    /// card (`primary_subject_id`); cannot reassign elsewhere. Investigator takes
+    /// direct with no other card named → primary = investigator card.
+    pub direct: bool,
 }
 
 /// Step 1–2: open a plan before FoldStat / Assign.
@@ -80,6 +84,7 @@ pub fn build_plan(
         legs: Vec::new(),
         primary_subject_id: primary.clone(),
         candidate_ids,
+        direct: false,
     };
     if shape == AmountEffectShape::Determined {
         plan.legs.push(AmountLeg {
@@ -105,6 +110,11 @@ pub fn apply_folds(data: &Data, plan: &mut AmountPlan) {
 /// Step 3b (ASSIGN only): PI materialization — not settlement.
 /// `parts`: (subject_id, amount); sum must equal `plan.amount`.
 /// Empty `parts` → default: all amount on primary (overdue Gate default).
+///
+/// **Direct:** every positive leg must be the pinned card
+/// (`primary_subject_id`); cannot reassign to assets / other subjects.
+/// `INCLUDE` / Permit does **not** override this pin (04015-class redistribute
+/// is post-Assign WOULD/WHEN, and the batch then drops Direct).
 pub fn assign(plan: &mut AmountPlan, parts: &[(String, i32)]) -> Result<(), AssignError> {
     if plan.effect_shape != AmountEffectShape::Assign {
         return Err(AssignError::NotAssignable);
@@ -124,6 +134,12 @@ pub fn assign(plan: &mut AmountPlan, parts: &[(String, i32)]) -> Result<(), Assi
     for (id, n) in &parts {
         if *n < 0 {
             return Err(AssignError::NegativeAmount);
+        }
+        if plan.direct && *n > 0 && id != &plan.primary_subject_id {
+            return Err(AssignError::DirectReassignForbidden {
+                pinned: plan.primary_subject_id.clone(),
+                attempted: id.clone(),
+            });
         }
         if !plan.candidate_ids.is_empty() && !plan.candidate_ids.iter().any(|c| c == id) {
             return Err(AssignError::NotCandidate(id.clone()));
@@ -146,6 +162,8 @@ pub enum AssignError {
     SumMismatch { expected: i32, got: i32 },
     NegativeAmount,
     NotCandidate(String),
+    /// Direct Damage/Horror: Assign tried to place tokens off the pinned card.
+    DirectReassignForbidden { pinned: String, attempted: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -349,6 +367,25 @@ mod tests {
             Intent::TransferToken { amount, .. } => assert_eq!(*amount, 1),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn direct_assign_rejects_reassign_off_pin() {
+        let mut plan = build_plan(
+            AmountPlanKind::AttackDamage,
+            AmountEffectShape::Assign,
+            2,
+            "inv1",
+            vec!["inv1".into()],
+        );
+        plan.direct = true;
+        assert!(matches!(
+            assign(&mut plan, &[("inv1".into(), 1), ("asset1".into(), 1)]),
+            Err(AssignError::DirectReassignForbidden { .. })
+        ));
+        assign(&mut plan, &[("inv1".into(), 2)]).unwrap();
+        assert_eq!(plan.legs.len(), 1);
+        assert_eq!(plan.legs[0].subject_id, "inv1");
     }
 
     #[test]
