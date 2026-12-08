@@ -396,6 +396,12 @@ pub enum ResponseFireBody {
     Trace,
     /// Nest + commit intents (vertical proof of CREATED settle under nest).
     Intents(Vec<Intent>),
+    /// Read `token_on_card` at fire time → ChronicleRemember (will-take / AFTER proofs).
+    RememberTokenCount {
+        subject_id: String,
+        token_type: String,
+        key: String,
+    },
 }
 
 /// Subscription row: AbilitySpec stand-in + fire body (Mount-like table for responders).
@@ -682,6 +688,23 @@ fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), S
             }
             let (next, _) = commit(snap.clone(), intents)
                 .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+        ResponseFireBody::RememberTokenCount {
+            subject_id,
+            token_type,
+            key,
+        } => {
+            let n = snap.token_on_card(subject_id, token_type);
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::ChronicleRemember {
+                    key: key.clone(),
+                    value: n.to_string(),
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
             *snap = next;
             Ok(())
         }
