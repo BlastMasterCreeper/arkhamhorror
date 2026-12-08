@@ -4,19 +4,17 @@
 //! keyword strings. Peril already registers in encounter G2; Massive/Aloof
 //! auto-engage live under [`crate::engage`]. This module covers:
 //! - Aloof Divert（禁自动交战）+ **GuardIntent Attack**（禁作 Attack 目标；读 `legal`）
-//! - Unique Divert mount + enter-play / displace / setup (gates read element)
+//! - Unique **硬拦 Divert**：仅打出/触发能力的**入场直接效果**（支援打出默认＝进玩家区域）
 //! - Permanent LeavePlay **GuardIntent** only (no empty Divert flag)
 //! - Hidden：E2/G4 **Divert** + LeaveHand Guard + as-if Proposition
-//! - Unique：title-conflict **Divert** (enter-play / displace / setup)
 //!
-//! Unique follow-ups (FAQ / Grimoire / prefs):
-//! 1. Player play with same title in play → **Divert**: limbo + skip effects +
-//!    limbo cleanup ([`blocks_unique_enter_play`] at Resolve; not validity Forbid).
-//! 2. Unique encounter displacing unique player → simultaneous player discard
-//!    ([`enter_play_with_unique_displace`]; player discard path, not limbo /
-//!    not unique-overflow set-aside).
-//! 3. Setup: multiple unique permanents same title (e.g. 03308) → choose one
-//!    into play; others → owner **set-aside subtype** (not limbo; not Bonded pile).
+//! Unique 分轨（prefs）:
+//! 1. **硬拦 Divert** — 打出 / 触发能力的入场直接效果同名冲突 → 不执行该入场效果后续、
+//!    留 limbo → limbo_cleanup. 非 validity Forbid.
+//! 2. **入场后碰撞 LISTENER** — Forced attach / 剧本放入等**不**走硬拦；宜另轨
+//!    （锚 90052：新进后弃已在场同名）。见 [`after_unique_enter_collision_listener_hook`].
+//! 3. Unique encounter→player **displace** — RR 另条 [`enter_play_with_unique_displace`].
+//! 4. Setup 03308 overflow — [`PLACE_UNIQUE_OVERFLOW`]（FAQ，非本 Divert）.
 //!
 //! Set-aside is not one flat bin (01 OQ-01-04): Bonded keeps `WHILE_SET_ASIDE` +
 //! host bond on its own place; unique-permanent overflow uses
@@ -471,14 +469,11 @@ fn card_region_place<'a>(snap: &'a Snapshot, card_id: &str) -> Option<&'a str> {
     None
 }
 
-/// Unique-title **conflict Divert** mounted.
+/// Unique **hard-block Divert** mounted on subject (play / trigger enter-effect).
 ///
-/// Player play conflict (prefs): Resolve **skips subsequent effects**, card **stays
-/// in limbo**, then automatic limbo cleanup (discard / other region). Not a validity
-/// Forbid, not a special unique zone, not an empty presence flag.
-///
-/// Encounter→player displace and setup overflow are separate rules paths that also
-/// read this Divert membership.
+/// Only mounted when resolving the **direct enter-play effect** of PLAY_CARD or
+/// a player-triggered put-into-play. Conflict → skip that enter package, stay in
+/// limbo → limbo cleanup. Not for Forced/scenario enter (those → LISTENER rail).
 pub fn diverts_unique_title_conflict(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
         PolicyBody::DivertFlow {
@@ -488,7 +483,9 @@ pub fn diverts_unique_title_conflict(snap: &Snapshot, card_id: &str) -> bool {
     })
 }
 
-/// Mount-layer: keyword `unique` → Unique-title conflict Divert. Idempotent.
+/// Mount Unique hard-block Divert when keyword `unique` (mount may read keyword).
+/// Call **only** from play / trigger **enter-effect** paths — not expand /
+/// Forced attach / scenario put / encounter displace.
 pub fn mount_unique_keyword(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -504,7 +501,7 @@ pub fn mount_unique_keyword(
     register_unique(snap, card_id, format!("unique:{card_id}"), card_id)
 }
 
-/// Register Unique-title conflict Divert (enter-play / displace / setup).
+/// Register Unique hard-block Divert for play/trigger enter-effect conflict.
 pub fn register_unique(
     snap: Snapshot,
     card_id: impl Into<String>,
@@ -536,11 +533,25 @@ pub fn register_unique(
     Ok(next)
 }
 
+/// Printed / effective `unique` on a card (characteristic scan for title occupancy).
+///
+/// Used to find in-play unique titles for player-bring conflict and encounter
+/// displace — **not** the limbo Divert gate. Forced-entered uniques have no
+/// Unique Divert but still occupy the title.
+fn card_is_unique(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    card_id: &str,
+) -> bool {
+    has_effective_keyword(&snap.data, defs, blanks, card_id, "unique")
+}
+
 /// Other in-play unique card with the same title (if any).
 pub fn unique_copy_in_play(
     snap: &Snapshot,
     defs: &DefinitionTable,
-    _blanks: Option<&BlankTable>,
+    blanks: Option<&BlankTable>,
     title: &str,
     except_card_id: Option<&str>,
 ) -> Option<String> {
@@ -559,7 +570,7 @@ pub fn unique_copy_in_play(
         if !place_counts_in_play(place) {
             continue;
         }
-        if !diverts_unique_title_conflict(snap, &id) {
+        if !card_is_unique(snap, defs, blanks, &id) {
             continue;
         }
         if card_title(snap, defs, &id) == title {
@@ -569,11 +580,12 @@ pub fn unique_copy_in_play(
     None
 }
 
-/// Whether Unique title conflict Divert should fire for `entering_card_id`
-/// (Divert mounted ∧ same title already in play).
+/// Whether Unique **hard-block Divert** should fire for the enter-effect subject
+/// (Divert mounted on this play/trigger path ∧ same unique title already in play).
 ///
-/// Used at **Resolve** to limbo-divert (prefs) — not as PLAY_CARD validity Forbid.
-/// Call [`mount_unique_keyword`] first (mount layer may read keyword).
+/// Only call from PLAY_CARD / player-triggered put-into-play Resolve of the
+/// **direct enter-play effect** — never Forced attach / scenario put. Not a
+/// validity Forbid. Call [`mount_unique_keyword`] first on the subject.
 pub fn blocks_unique_enter_play(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -620,7 +632,7 @@ fn card_region_id<'a>(snap: &'a Snapshot, card_id: &str) -> Option<&'a str> {
 pub fn unique_player_copy_in_play(
     snap: &Snapshot,
     defs: &DefinitionTable,
-    _blanks: Option<&BlankTable>,
+    blanks: Option<&BlankTable>,
     title: &str,
     except_card_id: Option<&str>,
 ) -> Option<String> {
@@ -645,7 +657,7 @@ pub fn unique_player_copy_in_play(
         if !place_counts_in_play(place) {
             continue;
         }
-        if !diverts_unique_title_conflict(snap, &id) {
+        if !card_is_unique(snap, defs, blanks, &id) {
             continue;
         }
         if card_title(snap, defs, &id) == title {
@@ -687,15 +699,16 @@ pub struct UniqueDisplaceReport {
     pub discard_region: Option<String>,
 }
 
-/// Zone move into play with Unique encounter→player displace (Grimoire).
+/// Zone move into play with Unique encounter→player displace (Grimoire RR).
 ///
 /// When `entering` is unique **encounter-side** and a unique **player-side** copy
 /// of the same title is in play: one Simultaneous commit =
 /// encounter enter ∥ player → **owner discard** (+ leave-play cleanup).
-/// Never limbo; never [`PLACE_UNIQUE_OVERFLOW`].
+/// Never limbo Divert; never [`PLACE_UNIQUE_OVERFLOW`].
 ///
-/// Unique displace is a rules path that may move a Permanent player unique off
-/// play (bypasses [`forbids_leave_play`] gate used by ordinary `zone_move`).
+/// This is **not** the player-bring Unique Divert (prefs). Encounter enter is
+/// allowed; the player copy is discarded. May move a Permanent player unique
+/// off play (bypasses ordinary [`forbids_leave_play`] gate).
 pub fn enter_play_with_unique_displace(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -724,10 +737,10 @@ pub fn enter_play_with_unique_displace(
         ..UniqueDisplaceReport::default()
     };
 
-    let snap = mount_unique_keyword(snap, defs, blanks, entering_card_id)?;
+    // RR encounter displace: characteristic unique — not player-bring limbo Divert.
     let entering = snap.data.board.cards.get(entering_card_id).unwrap().clone();
-    let can_displace =
-        is_unique_encounter_side(&entering) && diverts_unique_title_conflict(&snap, entering_card_id);
+    let can_displace = is_unique_encounter_side(&entering)
+        && card_is_unique(&snap, defs, blanks, entering_card_id);
     if can_displace {
         let title = card_title(&snap, defs, entering_card_id);
         if let Some(player_id) =
@@ -767,7 +780,8 @@ pub fn enter_play_with_unique_displace(
 /// - enemy `aloof` → [`register_aloof`] (Divert + Attack Guard)
 /// - any `permanent` → [`mount_permanent_keyword`] (LeavePlay Guard only)
 /// - `hidden` → [`mount_hidden_keyword`] (E2/G4 Divert + LeaveHand Guard)
-/// - `unique` → [`mount_unique_keyword`] (title-conflict Divert)
+/// - **not** `unique` — hard-block Divert mounts only on play/trigger enter-effect
+///   ([`mount_unique_keyword`]); other enter collisions → LISTENER rail (TODO).
 ///
 /// **Whitelist**: expand/mount may read keyword strings; runtime gates read
 /// meaningful Divert/Guard/Proposition only — never empty presence flags.
@@ -783,8 +797,25 @@ pub fn expand_restriction_keywords(
     }
     snap = mount_permanent_keyword(snap, defs, blanks, card_id)?;
     snap = mount_hidden_keyword(snap, defs, blanks, card_id)?;
-    snap = mount_unique_keyword(snap, defs, blanks, card_id)?;
     Ok(snap)
+}
+
+/// Thin hook for the **post-enter Unique title-collision LISTENER** rail.
+///
+/// Prefs split: Forced attach / scenario put / 90052-style collisions are **not**
+/// the hard-block limbo Divert — new card enters, then a LISTENER may discard
+/// already-in-play same title. This PR does **not** implement that LISTENER;
+/// call sites may invoke the hook after a non-play enter so future work has one
+/// seam. Currently a documented no-op (returns `snap` unchanged).
+///
+/// TODO(ahlp-92): implement Unique title-collision LISTENER body (90052 et al.).
+pub fn after_unique_enter_collision_listener_hook(
+    snap: Snapshot,
+    _defs: &DefinitionTable,
+    _blanks: Option<&BlankTable>,
+    _entered_card_id: &str,
+) -> Snapshot {
+    snap
 }
 
 /// One unique-permanent candidate at setup (not yet in play).
@@ -828,10 +859,10 @@ pub fn resolve_unique_permanent_setup(
         if !snap.data.board.cards.contains_key(&offer.card_id) {
             return Err(RestrictionError::MissingCard(offer.card_id.clone()));
         }
-        // Mount Unique conflict Divert + Permanent LeavePlay Guard (mount may read keywords).
-        snap = mount_unique_keyword(snap, defs, blanks, &offer.card_id)?;
+        // Setup overflow FAQ — not player-bring limbo Divert. Characteristic unique
+        // + Permanent LeavePlay Guard (mount may read keywords).
         snap = mount_permanent_keyword(snap, defs, blanks, &offer.card_id)?;
-        if !diverts_unique_title_conflict(&snap, &offer.card_id)
+        if !card_is_unique(&snap, defs, blanks, &offer.card_id)
             || !forbids_leave_play(&snap, &offer.card_id)
         {
             continue;
@@ -1277,11 +1308,86 @@ mod tests {
             },
         );
         let mut snap = base_snap();
-        snap = mount_unique_keyword(snap, &defs, None, "gun").unwrap();
+        // In-play copy occupies title by printed unique (no hard-block Divert).
+        // Divert mounts only on the play/trigger enter-effect subject (gun2).
         snap = mount_unique_keyword(snap, &defs, None, "gun2").unwrap();
-        // gun already in play_area with same title/def; gun2 in hand.
+        assert!(diverts_unique_title_conflict(&snap, "gun2"));
+        assert!(!diverts_unique_title_conflict(&snap, "gun"));
         assert!(blocks_unique_enter_play(&snap, &defs, None, "gun2"));
         assert!(!blocks_unique_enter_play(&snap, &defs, None, "gun"));
+    }
+
+    #[test]
+    fn expand_does_not_mount_unique_hard_block_divert() {
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "gun_def",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into(), "permanent".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let snap = expand_restriction_keywords(base_snap(), &defs, None, "gun").unwrap();
+        assert!(!diverts_unique_title_conflict(&snap, "gun"));
+        assert!(forbids_leave_play(&snap, "gun"));
+    }
+
+    #[test]
+    fn non_play_enter_does_not_fire_unique_hard_block_divert() {
+        // Forced / framework put: same title already in play — new unique still
+        // enters; hard-block Divert is not consulted (LISTENER rail TODO).
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "gun_def",
+            PrintedProfile {
+                keywords: BTreeSet::from(["unique".into()]),
+                title: "Fancy Gun".into(),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut snap = base_snap();
+        // gun already in play; put gun2 into limbo then zone_move into play.
+        snap.data.board.regions.get_mut("hand").unwrap().card_ids.clear();
+        snap.data.board.regions.insert(
+            "limbo".into(),
+            Region {
+                id: "limbo".into(),
+                place: "limbo".into(),
+                card_ids: vec!["gun2".into()],
+                limbo_kind: crate::world::LimboKind::Resolving,
+                ..Region::default()
+            },
+        );
+        // No mount_unique_keyword — framework enter must not require Divert.
+        assert!(!blocks_unique_enter_play(&snap, &defs, None, "gun2"));
+        let (out, _) = zone_move(snap, "gun2", "limbo", "play", None).unwrap();
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"gun2".into()));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"gun".into()));
+        // Thin LISTENER hook is currently a no-op (both uniques remain).
+        let out = after_unique_enter_collision_listener_hook(out, &defs, None, "gun2");
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("play")
+            .unwrap()
+            .card_ids
+            .contains(&"gun".into()));
     }
 
     #[test]
@@ -1598,7 +1704,7 @@ mod tests {
             .unwrap()
             .card_ids
             .push("obol0".into());
-        snap = mount_unique_keyword(snap, &defs, None, "obol0").unwrap();
+        // Setup overflow reads printed unique — not hard-block Divert.
         let (out, rep) = resolve_unique_permanent_setup(
             snap,
             &defs,
@@ -1741,8 +1847,7 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
-        // In-play player unique must carry Unique Divert (gates read element).
-        let snap = mount_unique_keyword(snap, &defs, None, "naomi_p").unwrap();
+        // Displace reads printed unique on in-play player copy — not limbo Divert.
         (snap, defs)
     }
 

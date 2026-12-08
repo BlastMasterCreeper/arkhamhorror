@@ -4,10 +4,11 @@
 //! EmptySettle body → shared after-settle limbo cleanup nest
 //! ([`crate::mount::fire_after_card_settle`] / `rules.limbo_cleanup` @ priority 80).
 //!
-//! **Unique title conflict Divert** (prefs): initiation still proceeds; Resolve
-//! puts the card in **limbo** (not play), skips subsequent enter/effect package,
-//! then limbo cleanup discards / routes — not a validity Forbid, not a special
-//! unique zone.
+//! **Unique hard-block Divert** (prefs): only the **direct enter-play effect** of
+//! PLAY_CARD / player-triggered put-into-play. Conflict → initiation still
+//! proceeds; Resolve puts the card in **limbo** (not play), skips that enter
+//! package, then limbo cleanup. Forced/scenario enter collisions are a separate
+//! LISTENER rail (not this Divert).
 //!
 //! Asset enter may Simultaneous-discard overflow via [`AssetSlotResolve`].
 //! Framework discard is **not** counted for effect CREATED / L7.
@@ -68,8 +69,8 @@ pub struct InitiationReport {
     pub resolve_created: bool,
 }
 
-/// Mount Unique Divert on the play subject (mount layer). Title conflict is
-/// **not** a validity Forbid — Resolve reads Divert and limbo-diverts (prefs).
+/// Mount Unique hard-block Divert for PLAY_CARD's direct enter-effect (mount layer).
+/// Conflict is **not** a validity Forbid — Resolve limbo-diverts (prefs).
 pub fn restriction_allows_play(
     snap: &mut Snapshot,
     path: &InitiationPath,
@@ -80,7 +81,7 @@ pub fn restriction_allows_play(
     Ok(())
 }
 
-/// Unique conflict Divert settle: hand → limbo only (skip enter-play / card effects).
+/// Unique hard-block Divert settle: hand → limbo only (skip enter-play package).
 fn unique_conflict_limbo_intents(
     path: &InitiationPath,
     resolve: &PlayResolveSpec,
@@ -251,7 +252,7 @@ pub fn run_initiation(
             .map_err(ValidityError::Attack)?;
     }
 
-    // Unique Divert: same-title already in play → limbo + skip subsequent effects.
+    // Unique hard-block: same-title already in play → limbo + skip enter package.
     let unique_conflict = crate::restriction::blocks_unique_enter_play(
         &snap,
         &eval_ctx.defs,
@@ -444,9 +445,7 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
-        // Mount Unique Divert on in-play copy; play path mounts the subject.
-        snap = crate::restriction::mount_unique_keyword(snap, &ctx.defs, None, "card_in_play")
-            .unwrap();
+        // In-play copy occupies title by printed unique; play path mounts Divert.
         let path = default_play_path("card1", false);
         let resolve = resolve_spec(CardType::Asset);
         // Validity must still pass (conflict is Divert at Resolve, not Forbid).

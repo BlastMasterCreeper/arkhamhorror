@@ -1390,7 +1390,7 @@ mod tests {
                 ..PrintedProfile::default()
             },
         );
-        let snap = crate::restriction::mount_unique_keyword(snap, &defs, None, "naomi_p").unwrap();
+        // Encounter displace reads printed unique — no hard-block Divert mount.
         let mut rt = SeqRuntime::new();
         let (out, rep) = draw_encounter(
             snap,

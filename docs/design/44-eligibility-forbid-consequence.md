@@ -32,7 +32,7 @@
 - **禁止**单挂「有无关键词」存在位 Divert/Flag（旧 `is_hidden`/`is_unique`/`is_permanent`）。
 - Permanent：只挂 LeavePlay Guard；无 `DirectivePayload::Permanent` Divert。
 - Hidden：E2/G4 Divert（`diverts_hidden_encounter`）+ LeaveHand Guard；淘汰读 Guard。
-- Unique：title-conflict Divert（`diverts_unique_title_conflict`）＝进场冲突时 **不跑后续效果**、牌 **留 limbo** → 自动 limbo 收口；非 validity Forbid、非专开独特区、非空存在位。
+- Unique **硬拦 Divert**（`diverts_unique_title_conflict`）：仅打出/触发能力的**入场直接效果**同名冲突 → 不跑该入场效果后续、牌 **留 limbo** → limbo_cleanup。Forced/剧本等碰撞另轨 LISTENER（TODO hook）；非 validity Forbid、非专开独特区。
 
 ## 禁止
 
