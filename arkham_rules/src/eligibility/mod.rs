@@ -1,24 +1,21 @@
 //! Eligibility candidate filters (prefs 2026-12-08).
 //!
+//! **禁止 Eligibility 直读 forbid payload**（prefs）：候选排除 = 以该目标
+//! 走结算序列时**有效性失败**的后果。硬门/`legal`/`forbids_*` 只在 settle
+//! 核（[`crate::zone::zone_move`]、[`crate::attack::perform_attack`]）内消费。
+//!
 //! Hand discard:
-//! - **Hidden leave-hand**: cards with [`crate::restriction::forbids_leave_hand`]
-//!   (LeaveHand **GuardIntent**) are never discard candidates — consequence of the
-//!   guard, not a discard-only rule.
-//! - **Weakness choose-discard**: when the player **chooses** which hand cards to
-//!   discard, weaknesses are excluded from candidates. Forced **all** / **random**
-//!   discards may still include weaknesses.
+//! - **Choose**：dry-run `zone_move(hand→discard)`；失败（含 LeaveHand Guard）→ 不出候选。
+//!   弱点另按印刷 `is_weakness` 筛（非 forbid）。
+//! - **All / Random**：不因 LeaveHand 剔候选；无选择弃在 settle 硬挡。
 //!
-//! Attack (enemy perform-attack; prefs Fight≠Attack):
-//! - Base pool = enemies at the investigator's location (including threat area).
-//! - **Aloof ∧ not engaged** → out of Attack candidate set via
-//!   [`crate::restriction::forbids_unengaged_attack`] (not Fight-action validity).
-//!
-//! Base rules read Guard / Divert elements / printed `is_weakness` — never keyword
-//! strings for Hidden / Aloof.
+//! Attack（enemy perform-attack；prefs Fight≠Attack）:
+//! - 地点池 dry-run [`crate::attack::perform_attack`]；失败（含 Aloof∧未交战）→ 不出候选。
 
+use crate::attack::{perform_attack, AttackKind, AttackSpec};
 use crate::characteristic::{is_weakness, DefinitionTable};
-use crate::restriction::{forbids_leave_hand, forbids_unengaged_attack};
 use crate::world::{CardType, Snapshot};
+use crate::zone::zone_move;
 
 /// How hand cards are selected for discard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,16 +32,22 @@ impl HandDiscardMode {
     pub fn filters_weakness(self) -> bool {
         matches!(self, Self::Choose)
     }
+
+    /// Choose mode excludes cards whose discard settle would fail validity.
+    pub fn uses_settle_validity(self) -> bool {
+        matches!(self, Self::Choose)
+    }
 }
 
 /// Hand cards eligible for discard under `mode`.
 ///
-/// Order preserved from the hand region. Hidden Divert always filtered;
-/// weakness filtered only for [`HandDiscardMode::Choose`].
+/// `discard_region` is the settle destination used for Choose-mode dry-run
+/// ([`zone_move`]). All/Random ignore leave-hand validity at candidate time.
 pub fn hand_discard_candidates(
     snap: &Snapshot,
     defs: &DefinitionTable,
     hand_region: &str,
+    discard_region: &str,
     mode: HandDiscardMode,
 ) -> Vec<String> {
     let Some(hand) = snap.data.board.regions.get(hand_region) else {
@@ -52,8 +55,9 @@ pub fn hand_discard_candidates(
     };
     hand.card_ids
         .iter()
-        .filter(|cid| !forbids_leave_hand(snap, cid))
-        .filter(|cid| !(mode.filters_weakness() && is_weakness(snap, defs, cid)))
+        .filter(|cid| {
+            is_hand_discard_candidate(snap, defs, cid, hand_region, discard_region, mode)
+        })
         .cloned()
         .collect()
 }
@@ -63,22 +67,42 @@ pub fn is_hand_discard_candidate(
     snap: &Snapshot,
     defs: &DefinitionTable,
     card_id: &str,
+    hand_region: &str,
+    discard_region: &str,
     mode: HandDiscardMode,
 ) -> bool {
-    if forbids_leave_hand(snap, card_id) {
+    if mode.filters_weakness() && is_weakness(snap, defs, card_id) {
         return false;
     }
-    if mode.filters_weakness() && is_weakness(snap, defs, card_id) {
+    if mode.uses_settle_validity()
+        && !can_settle_hand_discard(snap, card_id, hand_region, discard_region)
+    {
         return false;
     }
     true
 }
 
+/// Dry-run leave-hand settle: clone + [`zone_move`]. Does not read `forbids_*`.
+fn can_settle_hand_discard(
+    snap: &Snapshot,
+    card_id: &str,
+    hand_region: &str,
+    discard_region: &str,
+) -> bool {
+    zone_move(
+        snap.clone(),
+        card_id,
+        hand_region,
+        discard_region,
+        None,
+    )
+    .is_ok()
+}
+
 /// Enemies that may **Attack** `investigator_id` (enemy perform-attack semantics).
 ///
-/// Pool: enemies in the investigator's location `on` region and in their
-/// `threat_area`. Aloof ∧ not engaged with this investigator are filtered out
-/// ([`forbids_unengaged_attack`]). Not a Fight-action candidate API.
+/// Pool: enemies in the investigator's location `on` region and threat area.
+/// Filtered by dry-run [`perform_attack`] (validity), not by reading forbid helpers.
 pub fn attack_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     if let Some(loc) = snap.location_of(investigator_id) {
@@ -107,7 +131,21 @@ pub fn is_attack_candidate(snap: &Snapshot, investigator_id: &str, enemy_id: &st
     if !enemy_in_attack_pool(snap, investigator_id, enemy_id) {
         return false;
     }
-    !forbids_unengaged_attack(snap, enemy_id, investigator_id)
+    can_settle_attack(snap, enemy_id, investigator_id)
+}
+
+/// Dry-run Attack settle: clone + [`perform_attack`] (damage 0). No `forbids_*` read.
+fn can_settle_attack(snap: &Snapshot, enemy_id: &str, investigator_id: &str) -> bool {
+    perform_attack(
+        snap.clone(),
+        &AttackSpec {
+            enemy_id: enemy_id.into(),
+            investigator_id: investigator_id.into(),
+            kind: AttackKind::EnemyPhase,
+            damage: 0,
+        },
+    )
+    .is_ok()
 }
 
 fn enemy_in_attack_pool(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
@@ -159,6 +197,7 @@ mod tests {
     use crate::characteristic::PrintedProfile;
     use crate::restriction::mount_hidden_keyword;
     use crate::world::{Board, Card, CardType, Face, Region};
+    use crate::zone::ZoneError;
     use std::collections::{BTreeMap, BTreeSet};
 
     fn card(id: &str, def: &str, ty: CardType) -> Card {
@@ -191,6 +230,15 @@ mod tests {
                 ..Region::default()
             },
         );
+        regions.insert(
+            "discard".into(),
+            Region {
+                id: "discard".into(),
+                place: "discard".into(),
+                host_player_id: "P1".into(),
+                ..Region::default()
+            },
+        );
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
         let mut defs = DefinitionTable::default();
@@ -215,37 +263,58 @@ mod tests {
     }
 
     #[test]
-    fn choose_excludes_weakness_and_hidden() {
+    fn choose_excludes_weakness_and_hidden_via_settle_validity() {
         let (snap, defs) = board();
-        let cands = hand_discard_candidates(&snap, &defs, "hand", HandDiscardMode::Choose);
+        let cands =
+            hand_discard_candidates(&snap, &defs, "hand", "discard", HandDiscardMode::Choose);
         assert_eq!(cands, vec!["n1".to_string(), "n2".to_string()]);
         assert!(!is_hand_discard_candidate(
             &snap,
             &defs,
             "w1",
+            "hand",
+            "discard",
             HandDiscardMode::Choose
         ));
         assert!(!is_hand_discard_candidate(
             &snap,
             &defs,
             "h1",
+            "hand",
+            "discard",
             HandDiscardMode::Choose
         ));
     }
 
     #[test]
-    fn random_and_all_keep_weakness_still_drop_hidden() {
+    fn random_and_all_keep_weakness_and_hidden_in_candidates() {
         let (snap, defs) = board();
         for mode in [HandDiscardMode::Random, HandDiscardMode::All] {
-            let cands = hand_discard_candidates(&snap, &defs, "hand", mode);
+            let cands = hand_discard_candidates(&snap, &defs, "hand", "discard", mode);
             assert_eq!(
                 cands,
-                vec!["n1".to_string(), "w1".to_string(), "n2".to_string()],
+                vec![
+                    "n1".to_string(),
+                    "w1".to_string(),
+                    "h1".to_string(),
+                    "n2".to_string()
+                ],
                 "{mode:?}"
             );
-            assert!(is_hand_discard_candidate(&snap, &defs, "w1", mode));
-            assert!(!is_hand_discard_candidate(&snap, &defs, "h1", mode));
+            assert!(is_hand_discard_candidate(
+                &snap, &defs, "w1", "hand", "discard", mode
+            ));
+            assert!(is_hand_discard_candidate(
+                &snap, &defs, "h1", "hand", "discard", mode
+            ));
         }
+    }
+
+    #[test]
+    fn all_mode_hidden_still_hard_blocked_at_zone_move() {
+        let (snap, _defs) = board();
+        let err = zone_move(snap, "h1", "hand", "discard", None).unwrap_err();
+        assert!(matches!(err, ZoneError::ForbiddenLeaveHand(_)));
     }
 
     fn attack_board() -> Snapshot {
@@ -350,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    fn attack_candidates_drop_aloof_unengaged_keep_engaged() {
+    fn attack_candidates_drop_aloof_unengaged_via_settle_validity() {
         let snap = attack_board();
         let cands = attack_candidates(&snap, "inv1");
         assert_eq!(

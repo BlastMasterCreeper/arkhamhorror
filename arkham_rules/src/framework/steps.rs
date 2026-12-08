@@ -411,8 +411,9 @@ pub fn upkeep_draw_and_resource(
 
 /// Upkeep 4.5 — choose-and-discard until ≤ hand_limit (headless: tail of legal candidates).
 ///
-/// Uses [`HandDiscardMode::Choose`]: LeaveHand Guard + weaknesses are not candidates.
-/// Settles via [`zone_move`] so leave-hand Guard is never bypassed.
+/// Uses [`HandDiscardMode::Choose`]: discard settle dry-run + printed weakness
+/// filter out candidates (Eligibility does **not** read `forbids_*`).
+/// Settles via [`zone_move`] so leave-hand Guard remains the hard gate.
 pub fn check_hand_size(
     snap: &mut Snapshot,
     investigators: &[InvestigatorStepPlaces],
@@ -446,11 +447,12 @@ pub fn check_hand_size(
             all.push((inv.investigator_id.clone(), Vec::new()));
             continue;
         }
-        // Choose mode: filter Hidden + weakness; headless picks from end of legal pool.
+        // Choose: validity dry-run (zone_move) + weakness printed fact.
         let legal = hand_discard_candidates(
             snap,
             defs,
             &inv.hand_region,
+            &inv.discard_region,
             HandDiscardMode::Choose,
         );
         let discard_ids: Vec<String> = legal
