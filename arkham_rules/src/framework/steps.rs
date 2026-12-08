@@ -30,6 +30,7 @@ use crate::attack::{
 use crate::campaign::{apply_setup_trauma, ApplyTraumaReport, CampaignError};
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::draw::{draw_investigator, DrawError, DrawInvestigatorSpec};
+use crate::eligibility::{hand_discard_candidates, HandDiscardMode};
 use crate::encounter::{
     draw_encounter, EncounterCardFlags, EncounterDrawReport, EncounterDrawSpec, EncounterError,
 };
@@ -38,7 +39,7 @@ use crate::lead::{setup_choose_lead_random, LeadError, LeadReport};
 use crate::mount::MountTable;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{Snapshot, TOKEN_SUPPLY};
-use crate::zone::place_is_in_play;
+use crate::zone::{place_is_in_play, zone_move, ZoneError};
 use std::collections::BTreeMap;
 
 use super::{cursor, sync_player_order, FrameworkError, FwStep};
@@ -120,6 +121,8 @@ pub struct StepCtx {
     /// SETUP_02: investigator_id → (physical trauma → damage, mental → horror).
     /// Host projects from [`crate::campaign::trauma_marks_for_setup`].
     pub setup_trauma: BTreeMap<String, (i32, i32)>,
+    /// Card definitions (weakness / keyword mounts for hand-size Eligibility).
+    pub defs: DefinitionTable,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -156,6 +159,7 @@ pub enum StepBodyError {
     MissingEncounterPlaces,
     Campaign(CampaignError),
     Commit(crate::intent::CommitError),
+    Zone(ZoneError),
     Seq(SeqError),
     Draw(DrawError),
     Attack(AttackError),
@@ -405,10 +409,14 @@ pub fn upkeep_draw_and_resource(
     Ok((draws, resources))
 }
 
-/// Upkeep 4.5 — discard from end of hand until ≤ hand_limit (headless default).
+/// Upkeep 4.5 — choose-and-discard until ≤ hand_limit (headless: tail of legal candidates).
+///
+/// Uses [`HandDiscardMode::Choose`]: Hidden Divert and weaknesses are not candidates.
+/// Settles via [`zone_move`] so leave-hand Divert is never bypassed.
 pub fn check_hand_size(
     snap: &mut Snapshot,
     investigators: &[InvestigatorStepPlaces],
+    defs: &DefinitionTable,
 ) -> Result<Vec<(String, Vec<String>)>, StepBodyError> {
     let mut all = Vec::new();
     for inv in investigators {
@@ -417,12 +425,14 @@ pub fn check_hand_size(
         } else {
             8
         };
-        let hand = snap
+        let hand_len = snap
             .data
             .board
             .regions
             .get(&inv.hand_region)
-            .ok_or_else(|| StepBodyError::MissingRegion(inv.hand_region.clone()))?;
+            .ok_or_else(|| StepBodyError::MissingRegion(inv.hand_region.clone()))?
+            .card_ids
+            .len();
         if !snap
             .data
             .board
@@ -431,28 +441,35 @@ pub fn check_hand_size(
         {
             return Err(StepBodyError::MissingRegion(inv.discard_region.clone()));
         }
-        let excess = hand.card_ids.len() as i32 - limit;
+        let excess = hand_len as i32 - limit;
         if excess <= 0 {
             all.push((inv.investigator_id.clone(), Vec::new()));
             continue;
         }
-        let discard_ids: Vec<String> = hand
-            .card_ids
+        // Choose mode: filter Hidden + weakness; headless picks from end of legal pool.
+        let legal = hand_discard_candidates(
+            snap,
+            defs,
+            &inv.hand_region,
+            HandDiscardMode::Choose,
+        );
+        let discard_ids: Vec<String> = legal
             .iter()
             .rev()
             .take(excess as usize)
             .cloned()
             .collect();
-        let mut intents = Vec::new();
         for cid in &discard_ids {
-            intents.push(Intent::MoveCard {
-                card_id: cid.clone(),
-                from_region: inv.hand_region.clone(),
-                to_region: inv.discard_region.clone(),
-            });
+            let (next, _) = zone_move(
+                snap.clone(),
+                cid,
+                &inv.hand_region,
+                &inv.discard_region,
+                None,
+            )
+            .map_err(StepBodyError::Zone)?;
+            *snap = next;
         }
-        let (next, _) = commit(snap.clone(), &intents).map_err(StepBodyError::Commit)?;
-        *snap = next;
         all.push((inv.investigator_id.clone(), discard_ids));
     }
     Ok(all)
@@ -677,7 +694,7 @@ pub fn resolve_current_step(
             report.resources_gained = resources;
         }
         FwStep::Upkeep45CheckHandSize => {
-            report.hand_discards = check_hand_size(snap, &ctx.investigators)?;
+            report.hand_discards = check_hand_size(snap, &ctx.investigators, &ctx.defs)?;
         }
         _ => {}
     }
