@@ -133,7 +133,7 @@ pub fn register_massive(
 
 /// Unpack enemy keywords → Register elements. Call at spawn / enter-play.
 ///
-/// - aloof → [`register_aloof`] (skip auto-engage + unengaged Fight forbid)
+/// - aloof → [`register_aloof`] (skip auto-engage; Attack candidate via helper)
 /// - massive → [`register_massive`]
 pub fn expand_enemy_keywords(
     mut snap: Snapshot,

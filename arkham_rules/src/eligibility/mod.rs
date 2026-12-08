@@ -8,16 +8,16 @@
 //!   discard, weaknesses are excluded from candidates. Forced **all** / **random**
 //!   discards may still include weaknesses.
 //!
-//! Fight targets:
+//! Attack (enemy perform-attack; prefs Fight≠Attack):
 //! - Base pool = enemies at the investigator's location (including threat area).
-//! - **Aloof ∧ not engaged** → out of candidate set via
-//!   [`crate::restriction::forbids_unengaged_fight`] (not a fight-seq Guard).
+//! - **Aloof ∧ not engaged** → out of Attack candidate set via
+//!   [`crate::restriction::forbids_unengaged_attack`] (not Fight-action validity).
 //!
 //! Base rules read Guard / Divert elements / printed `is_weakness` — never keyword
 //! strings for Hidden / Aloof.
 
 use crate::characteristic::{is_weakness, DefinitionTable};
-use crate::restriction::{forbids_leave_hand, forbids_unengaged_fight};
+use crate::restriction::{forbids_leave_hand, forbids_unengaged_attack};
 use crate::world::{CardType, Snapshot};
 
 /// How hand cards are selected for discard.
@@ -74,11 +74,12 @@ pub fn is_hand_discard_candidate(
     true
 }
 
-/// Enemies that may be chosen as Fight targets for `investigator_id`.
+/// Enemies that may **Attack** `investigator_id` (enemy perform-attack semantics).
 ///
 /// Pool: enemies in the investigator's location `on` region and in their
-/// `threat_area`. Aloof ∧ not engaged with this investigator are filtered out.
-pub fn fight_target_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
+/// `threat_area`. Aloof ∧ not engaged with this investigator are filtered out
+/// ([`forbids_unengaged_attack`]). Not a Fight-action candidate API.
+pub fn attack_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     if let Some(loc) = snap.location_of(investigator_id) {
         if let Some(rid) = snap.region_id_for_place(loc, "on") {
@@ -91,29 +92,25 @@ pub fn fight_target_candidates(snap: &Snapshot, investigator_id: &str) -> Vec<St
     ids.sort();
     ids.dedup();
     ids.into_iter()
-        .filter(|eid| is_fight_target_candidate(snap, investigator_id, eid))
+        .filter(|eid| is_attack_candidate(snap, investigator_id, eid))
         .collect()
 }
 
-/// Whether `enemy_id` may appear in the Fight candidate set for `investigator_id`.
-pub fn is_fight_target_candidate(
-    snap: &Snapshot,
-    investigator_id: &str,
-    enemy_id: &str,
-) -> bool {
+/// Whether `enemy_id` may appear in the Attack candidate set vs `investigator_id`.
+pub fn is_attack_candidate(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
     let Some(card) = snap.data.board.cards.get(enemy_id) else {
         return false;
     };
     if card.card_type != CardType::Enemy {
         return false;
     }
-    if !enemy_in_fight_pool(snap, investigator_id, enemy_id) {
+    if !enemy_in_attack_pool(snap, investigator_id, enemy_id) {
         return false;
     }
-    !forbids_unengaged_fight(snap, enemy_id, investigator_id)
+    !forbids_unengaged_attack(snap, enemy_id, investigator_id)
 }
 
-fn enemy_in_fight_pool(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
+fn enemy_in_attack_pool(snap: &Snapshot, investigator_id: &str, enemy_id: &str) -> bool {
     if let Some(loc) = snap.location_of(investigator_id) {
         if let Some(rid) = snap.region_id_for_place(loc, "on") {
             if region_has_card(snap, rid, enemy_id) {
@@ -251,7 +248,7 @@ mod tests {
         }
     }
 
-    fn fight_board() -> Snapshot {
+    fn attack_board() -> Snapshot {
         use crate::intent::{commit, Intent};
         use crate::restriction::register_aloof;
         use crate::world::{Board, Region, Seat};
@@ -353,15 +350,15 @@ mod tests {
     }
 
     #[test]
-    fn fight_candidates_drop_aloof_unengaged_keep_engaged() {
-        let snap = fight_board();
-        let cands = fight_target_candidates(&snap, "inv1");
+    fn attack_candidates_drop_aloof_unengaged_keep_engaged() {
+        let snap = attack_board();
+        let cands = attack_candidates(&snap, "inv1");
         assert_eq!(
             cands,
             vec!["E_aloof_eng".to_string(), "E_plain".to_string()]
         );
-        assert!(is_fight_target_candidate(&snap, "inv1", "E_plain"));
-        assert!(!is_fight_target_candidate(&snap, "inv1", "E_aloof"));
-        assert!(is_fight_target_candidate(&snap, "inv1", "E_aloof_eng"));
+        assert!(is_attack_candidate(&snap, "inv1", "E_plain"));
+        assert!(!is_attack_candidate(&snap, "inv1", "E_aloof"));
+        assert!(is_attack_candidate(&snap, "inv1", "E_aloof_eng"));
     }
 }

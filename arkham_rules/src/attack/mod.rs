@@ -7,9 +7,13 @@
 //! Retaliate / Alert are **keyword mounts** fired from the skill-test brick
 //! (post ST.7 / pre ST.8) via [`crate::mount::fire_post_st7_fail`] — presence of
 //! the mount is the gate; do not re-read keyword strings at fire time.
+//!
+//! Aloof ∧ unengaged → out of Attack candidates / [`perform_attack`] Forbid
+//! ([`crate::restriction::forbids_unengaged_attack`]); not Fight-action validity.
 
 use crate::action::read_skip_aoo;
 use crate::damage::{deal, Affliction, DamageError};
+use crate::restriction::forbids_unengaged_attack;
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, RelationBody, Snapshot};
 
@@ -43,6 +47,11 @@ pub enum AttackError {
     Seq(SeqError),
     MissingEnemy(String),
     MissingInvestigator(String),
+    /// Aloof ∧ not engaged — enemy may not Attack this investigator.
+    ForbiddenAloofUnengaged {
+        enemy_id: String,
+        investigator_id: String,
+    },
 }
 
 /// Thin attack body: deal DETERMINED damage to investigator tokens.
@@ -57,6 +66,12 @@ pub fn perform_attack(
         && !snap.data.seats.contains_key(&spec.investigator_id)
     {
         return Err(AttackError::MissingInvestigator(spec.investigator_id.clone()));
+    }
+    if forbids_unengaged_attack(&snap, &spec.enemy_id, &spec.investigator_id) {
+        return Err(AttackError::ForbiddenAloofUnengaged {
+            enemy_id: spec.enemy_id.clone(),
+            investigator_id: spec.investigator_id.clone(),
+        });
     }
     if spec.damage <= 0 {
         return Ok((
@@ -85,7 +100,9 @@ pub fn perform_attack(
     ))
 }
 
-/// Ready (unexhausted) enemies engaged with `investigator_id`.
+/// Ready (unexhausted) enemies engaged with `investigator_id` that may Attack.
+///
+/// Drops Aloof∧unengaged via [`forbids_unengaged_attack`] (engaged copies pass).
 pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<String> {
     let mut ids = Vec::new();
     for r in snap.data.facts.relations.values() {
@@ -98,6 +115,9 @@ pub fn ready_engaged_enemies(snap: &Snapshot, investigator_id: &str) -> Vec<Stri
                     continue;
                 };
                 if enemy.card_type != CardType::Enemy || enemy.exhausted {
+                    continue;
+                }
+                if forbids_unengaged_attack(snap, enemy_id, investigator_id) {
                     continue;
                 }
                 ids.push(enemy_id.clone());
@@ -245,5 +265,74 @@ mod tests {
         assert_eq!(rep.attacks[0].damage_dealt, 2);
         assert_eq!(snap.token_on_card("inv1", "damage"), 2);
         assert!(rt.stack.is_empty());
+    }
+
+    #[test]
+    fn perform_attack_forbids_aloof_unengaged() {
+        use crate::restriction::register_aloof;
+        use crate::world::{Board, Region, Seat};
+        use std::collections::BTreeMap;
+
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "E1".into(),
+            Card {
+                id: "E1".into(),
+                definition_id: "E1".into(),
+                card_type: CardType::Enemy,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "on1".into(),
+            Region {
+                id: "on1".into(),
+                place: "on".into(),
+                host_card_id: "L1".into(),
+                card_ids: vec!["inv1".into(), "E1".into()],
+                ..Region::default()
+            },
+        );
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        let snap = register_aloof(snap, "E1", "aloof:E1", "E1").unwrap();
+        let err = perform_attack(
+            snap,
+            &AttackSpec {
+                enemy_id: "E1".into(),
+                investigator_id: "inv1".into(),
+                kind: AttackKind::Alert,
+                damage: 1,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            AttackError::ForbiddenAloofUnengaged { enemy_id, investigator_id }
+                if enemy_id == "E1" && investigator_id == "inv1"
+        ));
     }
 }

@@ -3,7 +3,7 @@
 //! Keywords expand into lasting elements; runtime gates read elements — not
 //! keyword strings. Peril already registers in encounter G2; Massive/Aloof
 //! auto-engage live under [`crate::engage`]. This module covers:
-//! - Aloof Divert（禁自动交战）+ Eligibility fight-candidate filter helper
+//! - Aloof Divert（禁自动交战）+ [`forbids_unengaged_attack`]（Attack 候选；非 Fight）
 //! - Unique Divert mount + enter-play / displace / setup (gates read element)
 //! - Permanent Divert presence + LeavePlay **GuardIntent**
 //! - Hidden（隐秘）draw/hand elements (E2 audience divert, secret hand, leave-hand,
@@ -68,8 +68,8 @@ pub fn is_aloof(snap: &Snapshot, enemy_id: &str) -> bool {
     })
 }
 
-/// Register Aloof Divert (禁自动交战). Fight eligibility reads [`is_aloof`] via
-/// candidate filter — not a Guard Forbid on fight seq.
+/// Register Aloof Divert (禁自动交战). Attack Eligibility reads [`is_aloof`] via
+/// [`forbids_unengaged_attack`] — not Fight action validity (prefs Fight≠Attack).
 pub fn register_aloof(
     snap: Snapshot,
     enemy_id: impl Into<String>,
@@ -101,8 +101,11 @@ pub fn register_aloof(
     Ok(next)
 }
 
-/// Aloof ∧ not engaged → out of fight **candidate** set (Eligibility reads this).
-pub fn forbids_unengaged_fight(
+/// Aloof ∧ not engaged with `investigator_id` → out of **Attack** candidate set
+/// (enemy perform-attack semantics; Eligibility / [`crate::attack::perform_attack`]).
+///
+/// Not Fight-action validity (prefs: Aloof 禁 Attack，不是 Fight).
+pub fn forbids_unengaged_attack(
     snap: &Snapshot,
     enemy_id: &str,
     investigator_id: &str,
@@ -717,7 +720,7 @@ pub fn enter_play_with_unique_displace(
 
 /// Expand RESTRICTION keywords on enter-play / setup (not Peril — that is G2).
 ///
-/// - enemy `aloof` → [`register_aloof`] (Divert；fight 候选另读)
+/// - enemy `aloof` → [`register_aloof`] (Divert；Attack 候选另读)
 /// - any `permanent` → [`register_permanent`] (Divert + LeavePlay Guard)
 /// - `hidden` → [`register_hidden`]
 /// - `unique` → [`mount_unique_keyword`] (Divert；gates read element)
@@ -1147,7 +1150,7 @@ mod tests {
     }
 
     #[test]
-    fn aloof_blocks_auto_and_unengaged_fight() {
+    fn aloof_blocks_auto_and_unengaged_attack() {
         let mut defs = DefinitionTable::default();
         defs.insert(
             "E1",
@@ -1159,7 +1162,7 @@ mod tests {
         let snap = expand_restriction_keywords(base_snap(), &defs, None, "E1").unwrap();
         assert!(is_aloof(&snap, "E1"));
         assert!(blocks_auto_engage(&snap, "E1"));
-        assert!(forbids_unengaged_fight(&snap, "E1", "inv1"));
+        assert!(forbids_unengaged_attack(&snap, "E1", "inv1"));
         let (engaged, _) = commit(
             snap,
             &[Intent::FactInsert {
@@ -1167,7 +1170,7 @@ mod tests {
             }],
         )
         .unwrap();
-        assert!(!forbids_unengaged_fight(&engaged, "E1", "inv1"));
+        assert!(!forbids_unengaged_attack(&engaged, "E1", "inv1"));
     }
 
     #[test]

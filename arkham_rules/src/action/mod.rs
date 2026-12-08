@@ -36,9 +36,6 @@ pub struct ActionSkillSpec {
     pub test_id: String,
     /// Spend 1 action (basic action shell). False = free / nested effect entry.
     pub spend_action: bool,
-    /// Fight target enemy. Empty = skip eligibility (nested / legacy callers).
-    /// When set, must be in [`crate::eligibility::fight_target_candidates`].
-    pub target_enemy_id: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -61,8 +58,6 @@ pub enum ActionError {
         to: String,
     },
     SubjectNotAtFrom,
-    /// Fight target not in Eligibility candidate set (e.g. Aloof unengaged).
-    IneligibleFightTarget(String),
     Commit(crate::intent::CommitError),
     SkillTest(SkillTestError),
     Attack(crate::attack::AttackError),
@@ -240,8 +235,8 @@ fn nest_skill_action(
 
 /// `seq.action.fight` → nest combat skill test.
 ///
-/// When [`ActionSkillSpec::target_enemy_id`] is set, Eligibility must admit it
-/// ([`crate::eligibility::is_fight_target_candidate`]) before the shell pays.
+/// Aloof “cannot be attacked” is **Attack** semantics (enemy perform-attack /
+/// Attack candidates), not Fight-action validity — see prefs Fight≠Attack.
 pub fn action_fight(
     snap: Snapshot,
     spec: &ActionSkillSpec,
@@ -249,17 +244,6 @@ pub fn action_fight(
     let mut spec = spec.clone();
     if spec.skill.is_empty() {
         spec.skill = "combat".into();
-    }
-    if !spec.target_enemy_id.is_empty()
-        && !crate::eligibility::is_fight_target_candidate(
-            &snap,
-            &spec.investigator_id,
-            &spec.target_enemy_id,
-        )
-    {
-        return Err(ActionError::IneligibleFightTarget(
-            spec.target_enemy_id.clone(),
-        ));
     }
     nest_skill_action(snap, &spec)
 }
@@ -458,7 +442,6 @@ mod tests {
                 base_skill: 2,
                 test_id: "fight1".into(),
                 spend_action: true,
-                target_enemy_id: String::new(),
             },
         )
         .unwrap();
@@ -467,47 +450,6 @@ mod tests {
         assert_eq!(rep.test_success, Some(true));
         assert_eq!(out.data.seats["inv1"].actions_remaining, 2);
         assert!(out.run.skill_tests.is_empty());
-    }
-
-    #[test]
-    fn fight_rejects_aloof_unengaged_target() {
-        use crate::restriction::register_aloof;
-        use crate::world::{Card, Face};
-
-        let mut snap = two_loc_snap();
-        snap.data.board.cards.insert(
-            "E1".into(),
-            Card {
-                id: "E1".into(),
-                definition_id: "E1".into(),
-                card_type: CardType::Enemy,
-                face: Face::A,
-                ..Card::default()
-            },
-        );
-        snap.data
-            .board
-            .regions
-            .get_mut("on1")
-            .unwrap()
-            .card_ids
-            .push("E1".into());
-        let snap = register_aloof(snap, "E1", "aloof:E1", "E1").unwrap();
-        let err = action_fight(
-            snap,
-            &ActionSkillSpec {
-                investigator_id: "inv1".into(),
-                seat_id: "inv1".into(),
-                skill: String::new(),
-                difficulty: 0,
-                base_skill: 2,
-                test_id: "fight_aloof".into(),
-                spend_action: true,
-                target_enemy_id: "E1".into(),
-            },
-        )
-        .unwrap_err();
-        assert!(matches!(err, ActionError::IneligibleFightTarget(id) if id == "E1"));
     }
 
     #[test]
