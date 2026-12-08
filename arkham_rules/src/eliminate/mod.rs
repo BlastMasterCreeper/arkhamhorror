@@ -64,7 +64,7 @@ fn is_encounterish(snap: &Snapshot, card_id: &str) -> bool {
     card.card_type == CardType::Enemy || card.owner_id == "encounter"
 }
 
-/// Hidden encounter in hand — read Divert [`is_hidden`], never the keyword string.
+/// Hidden encounter in hand — Divert [`is_hidden`] only (P0-2: never keyword string).
 fn is_hidden_encounter_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     let Some(card) = snap.data.board.cards.get(card_id) else {
         return false;

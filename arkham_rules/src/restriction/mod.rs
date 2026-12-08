@@ -167,15 +167,6 @@ pub fn forbids_attack_target(snap: &Snapshot, enemy_id: &str) -> bool {
     ) == LegalVerdict::Forbid
 }
 
-/// Alias — historical name; prefer [`forbids_attack_target`].
-pub fn forbids_unengaged_attack(
-    snap: &Snapshot,
-    enemy_id: &str,
-    _investigator_id: &str,
-) -> bool {
-    forbids_attack_target(snap, enemy_id)
-}
-
 /// Keyword Permanent element present (Divert).
 pub fn is_permanent(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.constraints.policies.values().any(|p| match &p.body {
@@ -184,6 +175,54 @@ pub fn is_permanent(snap: &Snapshot, card_id: &str) -> bool {
         } => subject_id == card_id,
         _ => false,
     })
+}
+
+/// Mount-layer: keyword `permanent` → Permanent Divert presence only.
+/// LeavePlay Guard attaches on enter-play via [`register_permanent`].
+pub fn mount_permanent_keyword(
+    snap: Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    card_id: &str,
+) -> Result<Snapshot, RestrictionError> {
+    if !has_effective_keyword(&snap.data, defs, blanks, card_id, "permanent") {
+        return Ok(snap);
+    }
+    if is_permanent(&snap, card_id) {
+        return Ok(snap);
+    }
+    register_permanent_divert(snap, card_id, format!("permanent:{card_id}"), card_id)
+}
+
+fn register_permanent_divert(
+    snap: Snapshot,
+    card_id: impl Into<String>,
+    policy_id: impl Into<String>,
+    source_card_id: impl Into<String>,
+) -> Result<Snapshot, RestrictionError> {
+    let card_id = card_id.into();
+    if is_permanent(&snap, &card_id) {
+        return Ok(snap);
+    }
+    let policy = Policy {
+        shell: InfoShell {
+            id: policy_id.into(),
+            source_card_id: source_card_id.into(),
+            subject: Subject::Bound {
+                card_id: card_id.clone(),
+            },
+            lifetime: "while_in_play".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::DivertFlow {
+            divert: DirectivePayload::Permanent {
+                subject_id: card_id,
+            },
+        },
+    };
+    let (next, _) =
+        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
+    Ok(next)
 }
 
 /// Register Permanent: Divert presence + LeavePlay **GuardIntent** (cannot leave play).
@@ -196,52 +235,29 @@ pub fn register_permanent(
     let card_id = card_id.into();
     let policy_id = policy_id.into();
     let source_card_id = source_card_id.into();
-    let mut intents: Vec<Intent> = Vec::new();
-    if !is_permanent(&snap, &card_id) {
-        intents.push(Intent::ConstraintInsert {
-            policy: Policy {
-                shell: InfoShell {
-                    id: policy_id.clone(),
-                    source_card_id: source_card_id.clone(),
-                    subject: Subject::Bound {
-                        card_id: card_id.clone(),
-                    },
-                    lifetime: "while_in_play".into(),
-                    bound_id: String::new(),
-                },
-                body: PolicyBody::DivertFlow {
-                    divert: DirectivePayload::Permanent {
-                        subject_id: card_id.clone(),
-                    },
-                },
-            },
-        });
-    }
-    if !forbids_leave_play(&snap, &card_id) {
-        intents.push(Intent::ConstraintInsert {
-            policy: Policy {
-                shell: InfoShell {
-                    id: format!("permanent_leave_play:{card_id}"),
-                    source_card_id: source_card_id.clone(),
-                    subject: Subject::Bound {
-                        card_id: card_id.clone(),
-                    },
-                    lifetime: "while_in_play".into(),
-                    bound_id: String::new(),
-                },
-                body: PolicyBody::GuardIntent {
-                    polarity: GuardPolarity::Restrict,
-                    gate: GatePayload::LeavePlay {
-                        subject_id: card_id.clone(),
-                    },
-                },
-            },
-        });
-    }
-    if intents.is_empty() {
+    let snap = register_permanent_divert(snap, &card_id, &policy_id, &source_card_id)?;
+    if forbids_leave_play(&snap, &card_id) {
         return Ok(snap);
     }
-    let (next, _) = commit(snap, &intents).map_err(RestrictionError::Commit)?;
+    let policy = Policy {
+        shell: InfoShell {
+            id: format!("permanent_leave_play:{card_id}"),
+            source_card_id,
+            subject: Subject::Bound {
+                card_id: card_id.clone(),
+            },
+            lifetime: "while_in_play".into(),
+            bound_id: String::new(),
+        },
+        body: PolicyBody::GuardIntent {
+            polarity: GuardPolarity::Restrict,
+            gate: GatePayload::LeavePlay {
+                subject_id: card_id,
+            },
+        },
+    };
+    let (next, _) =
+        commit(snap, &[Intent::ConstraintInsert { policy }]).map_err(RestrictionError::Commit)?;
     Ok(next)
 }
 
@@ -781,9 +797,12 @@ pub fn enter_play_with_unique_displace(
 /// Expand RESTRICTION keywords on enter-play / setup (not Peril — that is G2).
 ///
 /// - enemy `aloof` → [`register_aloof`] (Divert + Attack Guard)
-/// - any `permanent` → [`register_permanent`] (Divert + LeavePlay Guard)
-/// - `hidden` → [`register_hidden`]
+/// - any `permanent` → [`mount_permanent_keyword`] + LeavePlay via [`register_permanent`]
+/// - `hidden` → [`mount_hidden_keyword`]
 /// - `unique` → [`mount_unique_keyword`] (Divert；gates read element)
+///
+/// **Whitelist**: this expand/mount layer may read keyword strings; runtime gates
+/// must use `is_*` / Guard elements only.
 pub fn expand_restriction_keywords(
     mut snap: Snapshot,
     defs: &DefinitionTable,
@@ -794,9 +813,9 @@ pub fn expand_restriction_keywords(
     {
         snap = register_aloof(snap, card_id, format!("aloof:{card_id}"), card_id)?;
     }
-    if has_effective_keyword(&snap.data, defs, blanks, card_id, "permanent")
-        && !is_permanent(&snap, card_id)
-    {
+    // Mount Divert from keyword, then attach LeavePlay (enter-play path).
+    snap = mount_permanent_keyword(snap, defs, blanks, card_id)?;
+    if is_permanent(&snap, card_id) && !forbids_leave_play(&snap, card_id) {
         snap = register_permanent(snap, card_id, format!("permanent:{card_id}"), card_id)?;
     }
     snap = mount_hidden_keyword(snap, defs, blanks, card_id)?;
@@ -845,12 +864,11 @@ pub fn resolve_unique_permanent_setup(
         if !snap.data.board.cards.contains_key(&offer.card_id) {
             return Err(RestrictionError::MissingCard(offer.card_id.clone()));
         }
-        // Mount Unique Divert now; Permanent Guard only when the card actually
-        // enters play (overflow copies stay out of play without LeavePlay Guard).
+        // Mount Unique + Permanent Divert now (mount layer may read keywords).
+        // LeavePlay Guard only when the card actually enters play.
         snap = mount_unique_keyword(snap, defs, blanks, &offer.card_id)?;
-        let wants_permanent =
-            has_effective_keyword(&snap.data, defs, blanks, &offer.card_id, "permanent");
-        if !is_unique(&snap, &offer.card_id) || !wants_permanent {
+        snap = mount_permanent_keyword(snap, defs, blanks, &offer.card_id)?;
+        if !is_unique(&snap, &offer.card_id) || !is_permanent(&snap, &offer.card_id) {
             continue;
         }
         let title = card_title(&snap, defs, &offer.card_id);
@@ -1495,8 +1513,11 @@ mod tests {
         // sorted ids: obol1, obol2 → RegistrationOrder picks obol1
         assert_eq!(rep.entered_play, vec!["obol1".to_string()]);
         assert_eq!(rep.overflow_set_aside, vec!["obol2".to_string()]);
+        // Divert presence may sit on overflow (mount filter); LeavePlay only on enter-play.
         assert!(is_permanent(&out, "obol1"));
-        assert!(!is_permanent(&out, "obol2"));
+        assert!(is_permanent(&out, "obol2"));
+        assert!(forbids_leave_play(&out, "obol1"));
+        assert!(!forbids_leave_play(&out, "obol2"));
         assert!(out
             .data
             .board
