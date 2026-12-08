@@ -4,7 +4,10 @@
 //! **Zero ban:** fold 后 `amount == 0` **禁止结算** — `settle_intents` 跳过（`Ok([])`），
 //! 不写 TransferToken(0)、无 CREATED、不开时点。0 底只可进 Fold 管道。
 //! Thin cut: ATTACK_DAMAGE / DISCOVER · DETERMINED / ASSIGN shapes.
-//! Chuck / full deal.assignable seq / gdext — out of scope.
+//!
+//! **DETERMINED ≡ already Assigned:** legs fixed at [`build_plan`] — no Assign PI step.
+//! Will-take (Assign 后 · Apply 前) for assignable deals lives in [`crate::damage::deal_assignable`].
+//! Chuck / full PI Assign UI / gdext — out of scope.
 
 use crate::intent::Intent;
 use crate::query::query_stat;
@@ -36,6 +39,8 @@ impl AmountPlanKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AmountEffectShape {
     /// Legs already fixed; FoldStat adjusts primary (then legs[0] for thin cut).
+    /// Engine-equivalent to **already Assigned** (no Assign PI; will-take may still
+    /// open on a timed deal path — see [`crate::damage::deal`] short-cut vs assignable).
     Determined,
     /// `amount` is pooled; Assign (PI) materializes legs.
     Assign,

@@ -83,6 +83,8 @@ pub fn settle_attack_target(
 /// Thin enemy→investigator attack body: deal DETERMINED damage to investigator tokens.
 ///
 /// Does **not** apply Aloof Attack-target Guard (that gates [`settle_attack_target`]).
+/// Uses [`crate::damage::deal`] short-cut (DETERMINED ≡ already Assigned; no Assign
+/// PI / will-take emit). Wiring AmountPlan ASSIGN into the attack main path is P2-2.
 pub fn perform_attack(
     snap: Snapshot,
     spec: &AttackSpec,

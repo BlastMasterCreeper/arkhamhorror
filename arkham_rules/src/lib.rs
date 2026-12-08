@@ -72,8 +72,9 @@ pub use cost::{
     exhaust_pay_intent, pack_exhaust_and_uses, uses_pay_intent, CostError,
 };
 pub use damage::{
-    deal, deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
-    Affliction, DamageError, DealReport,
+    deal, deal_assignable, deal_then_defeat, deal_then_defeat_routed, defeat_if_threshold,
+    defeat_if_threshold_routed, Affliction, DamageError, DealReport, DEAL_ASSIGNABLE_FLOW,
+    DEAL_FLOW,
 };
 pub use defeat::{
     aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,

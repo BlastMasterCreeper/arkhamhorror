@@ -1,16 +1,30 @@
 //! Damage / horror deal + defeat threshold (AHLP-26 P5).
 //!
-//! Builds on AmountPlan DETERMINED settle. Routed defeat entries delegate to
-//! [`crate::defeat`] (shared multi-entry kernel → typed aftermath).
+//! Builds on AmountPlan. Two deal shapes (prefs · 07 §4 · timing-nl-step-vs-sequence):
+//!
+//! | API | Shape | Timing |
+//! |---|---|---|
+//! | [`deal`] | DETERMINED short-cut | no seq; legs fixed at build ≡ **already Assigned** |
+//! | [`deal_assignable`] | ASSIGN | build→fold→Assign(thin default)→**将承** (WOULD/WHEN)→Apply |
+//!
+//! NL「受到伤害时」= **伤害将承**：Assign 后、Apply（标记写入）前 — **不是**应用后。
+//! Assign 本身是 PI（非时点砖）；本切用逾期默认腿，不做 PI UI。
 
 use crate::amount::{
-    apply_folds, build_plan, settle_intents, AmountEffectShape, AmountPlanKind, SettleError,
+    apply_folds, assign, build_plan, settle_intents, AmountEffectShape, AmountPlan,
+    AmountPlanKind, AssignError, SettleError,
 };
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::defeat::{self, DefeatError, DefeatReport, InvestigatorDefeatSpec};
 use crate::intent::{commit, Intent};
+use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::Snapshot;
 use crate::zone::LeaveRoutes;
+
+/// Named flow: no-assign / already-determined legs (`seq.effect.deal`).
+pub const DEAL_FLOW: &str = "seq.effect.deal";
+/// Named flow: assignable deal — Assign → will-take → Apply.
+pub const DEAL_ASSIGNABLE_FLOW: &str = "seq.effect.deal.assignable";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Affliction {
@@ -20,7 +34,7 @@ pub enum Affliction {
 
 impl Affliction {
     fn plan_kind(self) -> AmountPlanKind {
-        // Reuse AttackDamage token type for damage; horror uses TransferToken directly.
+        // Reuse AttackDamage token type for damage; horror uses TransferToken rewrite.
         AmountPlanKind::AttackDamage
     }
 
@@ -36,74 +50,188 @@ impl Affliction {
 pub enum DamageError {
     MissingTokensRegion(String),
     Settle(SettleError),
+    Assign(AssignError),
     Commit(crate::intent::CommitError),
     MissingRegion(String),
+    Seq(SeqError),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DealReport {
     pub dealt: i32,
     pub defeated: bool,
+    /// Primary subject's token count after will-take WHEN, before Apply.
+    /// `None` on DETERMINED short-cut [`deal`] (no timing window).
+    pub primary_tokens_at_will_take: Option<i32>,
+}
+
+fn tokens_region<'a>(snap: &'a Snapshot, subject_id: &str) -> Result<&'a str, DamageError> {
+    snap.region_id_for_place(subject_id, "tokens")
+        .map(String::as_str)
+        .ok_or_else(|| DamageError::MissingTokensRegion(subject_id.into()))
+}
+
+fn rewrite_horror(intents: &mut [Intent]) {
+    for i in intents {
+        if let Intent::TransferToken { token_type, .. } = i {
+            *token_type = "horror".into();
+        }
+    }
+}
+
+fn settle_plan(
+    snap: &Snapshot,
+    plan: &AmountPlan,
+    affliction: Affliction,
+) -> Result<Vec<Intent>, DamageError> {
+    let mut intents = settle_intents(plan, |id| {
+        snap.region_id_for_place(id, "tokens").cloned()
+    })
+    .map_err(DamageError::Settle)?;
+    if affliction == Affliction::Horror {
+        rewrite_horror(&mut intents);
+    }
+    Ok(intents)
+}
+
+fn dealt_from(intents: &[Intent]) -> i32 {
+    intents
+        .iter()
+        .filter_map(|i| match i {
+            Intent::TransferToken { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .sum()
 }
 
 /// Deal DETERMINED amount to subject's tokens (folds `attack_damage` for Damage).
+///
+/// **Short-cut:** no seq envelope and no will-take emit. Legs are fixed at
+/// [`build_plan`] — engine-equivalent to **already Assigned** (prefs: Assign is
+/// PI, not a timing brick). Prefer [`deal_assignable`] when responses must hang
+/// on 将承 (Assign 后 · Apply 前).
 pub fn deal(
     snap: Snapshot,
     subject_id: &str,
     affliction: Affliction,
     amount: i32,
 ) -> Result<(Snapshot, DealReport), DamageError> {
-    let region = snap
-        .region_id_for_place(subject_id, "tokens")
-        .ok_or_else(|| DamageError::MissingTokensRegion(subject_id.into()))?
-        .clone();
-    let intents = match affliction {
-        Affliction::Damage => {
-            let mut plan = build_plan(
-                affliction.plan_kind(),
-                AmountEffectShape::Determined,
-                amount,
-                subject_id,
-                vec![subject_id.into()],
-            );
-            apply_folds(&snap.data, &mut plan);
-            settle_intents(&plan, |_| Some(region.clone())).map_err(DamageError::Settle)?
-        }
-        Affliction::Horror => {
-            let mut plan = build_plan(
-                AmountPlanKind::AttackDamage,
-                AmountEffectShape::Determined,
-                amount,
-                subject_id,
-                vec![subject_id.into()],
-            );
-            // Horror: settle as damage plan then rewrite token type.
-            apply_folds(&snap.data, &mut plan);
-            let mut intents =
-                settle_intents(&plan, |_| Some(region.clone())).map_err(DamageError::Settle)?;
-            for i in &mut intents {
-                if let Intent::TransferToken { token_type, .. } = i {
-                    *token_type = "horror".into();
-                }
-            }
-            intents
-        }
-    };
-    let dealt = intents
-        .iter()
-        .filter_map(|i| match i {
-            Intent::TransferToken { amount, .. } => Some(*amount),
-            _ => None,
-        })
-        .sum();
+    let _ = tokens_region(&snap, subject_id)?;
+    let mut plan = build_plan(
+        affliction.plan_kind(),
+        AmountEffectShape::Determined,
+        amount,
+        subject_id,
+        vec![subject_id.into()],
+    );
+    apply_folds(&snap.data, &mut plan);
+    // DETERMINED legs ≡ already Assigned; Apply is settle+commit only.
+    let intents = settle_plan(&snap, &plan, affliction)?;
+    let dealt = dealt_from(&intents);
     let (snap, _) = commit(snap, &intents).map_err(DamageError::Commit)?;
     Ok((
         snap,
         DealReport {
             dealt,
             defeated: false,
+            primary_tokens_at_will_take: None,
         },
     ))
+}
+
+/// Assignable / multi-target deal: build → fold → Assign (thin default) →
+/// **将承** (WOULD then WHEN on [`DEAL_ASSIGNABLE_FLOW`]) → Apply settle.
+///
+/// - Assign = PI confirmation, not a timing brick; `assign_parts` empty → overdue
+///   default (all amount on primary). **No PI UI** this cut.
+/// - Will-take WHEN is the NL「受到伤害时」anchor — after Assign, before tokens.
+/// - Envelope AFTER (post-Apply) is **伤害应用后**, not will-take.
+pub fn deal_assignable(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    primary_subject_id: &str,
+    candidate_ids: Vec<String>,
+    affliction: Affliction,
+    amount: i32,
+    assign_parts: &[(String, i32)],
+) -> Result<DealReport, DamageError> {
+    let _ = tokens_region(snap, primary_subject_id)?;
+    for id in &candidate_ids {
+        let _ = tokens_region(snap, id)?;
+    }
+
+    let mut plan = build_plan(
+        affliction.plan_kind(),
+        AmountEffectShape::Assign,
+        amount,
+        primary_subject_id,
+        candidate_ids,
+    );
+    apply_folds(&snap.data, &mut plan);
+
+    // Zero ban: fold 后 0 → 不 Assign、不开将承、不 settle。
+    if plan.amount <= 0 {
+        return Ok(DealReport {
+            dealt: 0,
+            defeated: false,
+            primary_tokens_at_will_take: None,
+        });
+    }
+
+    let primary = primary_subject_id.to_string();
+    let token = affliction.token_type().to_string();
+    let parts: Vec<(String, i32)> = assign_parts.to_vec();
+
+    rt.run(
+        snap,
+        Trigger::new(DEAL_ASSIGNABLE_FLOW),
+        RunOpts {
+            // WOULD/WHEN offered inside RESOLVE after Assign (07 §4 PreImpact).
+            no_envelope_slot: true,
+            ..RunOpts::default()
+        },
+        |snap, rt| {
+            assign(&mut plan, &parts).map_err(|e| SeqError::Halt(format!("assign:{e:?}")))?;
+            // Assign 完成 → 将承窗（WOULD 早档 / WHEN = when you take）。
+            rt.offer_slot(snap, TimingSlot::Would)?;
+            rt.offer_slot(snap, TimingSlot::When)?;
+            let at_will_take = snap.token_on_card(&primary, &token);
+            snap.run
+                .memory
+                .entry("deal".into())
+                .or_default()
+                .insert("primary_tokens_at_will_take".into(), at_will_take.to_string());
+            let intents = settle_plan(snap, &plan, affliction)
+                .map_err(|e| SeqError::Halt(format!("settle:{e:?}")))?;
+            let dealt = dealt_from(&intents);
+            snap.run
+                .memory
+                .entry("deal".into())
+                .or_default()
+                .insert("dealt".into(), dealt.to_string());
+            if !intents.is_empty() {
+                let (next, _) = commit(snap.clone(), &intents)
+                    .map_err(|e| SeqError::Halt(format!("commit:{e:?}")))?;
+                *snap = next;
+            }
+            Ok(())
+        },
+    )
+    .map_err(DamageError::Seq)?;
+
+    let mem = snap.run.memory.get("deal");
+    let at_will_take = mem
+        .and_then(|m| m.get("primary_tokens_at_will_take"))
+        .and_then(|s| s.parse().ok());
+    let dealt = mem
+        .and_then(|m| m.get("dealt"))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    Ok(DealReport {
+        dealt,
+        defeated: false,
+        primary_tokens_at_will_take: at_will_take,
+    })
 }
 
 fn map_zone(e: crate::zone::ZoneError) -> DamageError {
@@ -151,6 +279,7 @@ pub fn defeat_if_threshold(
             DealReport {
                 dealt: 0,
                 defeated: false,
+                primary_tokens_at_will_take: None,
             },
         ));
     }
@@ -168,6 +297,7 @@ pub fn defeat_if_threshold(
         DealReport {
             dealt: 0,
             defeated: true,
+            primary_tokens_at_will_take: None,
         },
     ))
 }
@@ -200,6 +330,7 @@ pub fn defeat_if_threshold_routed(
         DealReport {
             dealt: 0,
             defeated: def_rep.defeated,
+            primary_tokens_at_will_take: None,
         },
         def_rep,
     ))
@@ -265,7 +396,10 @@ pub fn deal_then_defeat_routed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::{Board, Card, CardType, Face, Region};
+    use crate::response::{
+        ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts, AbilityResponseMode,
+    };
+    use crate::world::{Board, Card, CardType, Face, Region, Seat};
     use std::collections::BTreeMap;
 
     fn enemy_snap() -> Snapshot {
@@ -314,6 +448,71 @@ mod tests {
         );
         let mut snap = Snapshot::default();
         snap.data.board = Board { cards, regions };
+        snap
+    }
+
+    fn inv_assignable_snap() -> Snapshot {
+        let mut cards = BTreeMap::new();
+        cards.insert(
+            "inv1".into(),
+            Card {
+                id: "inv1".into(),
+                definition_id: "inv1".into(),
+                card_type: CardType::Investigator,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        cards.insert(
+            "asset1".into(),
+            Card {
+                id: "asset1".into(),
+                definition_id: "asset1".into(),
+                card_type: CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "play".into(),
+            Region {
+                id: "play".into(),
+                place: "play_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["asset1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_inv".into(),
+            Region {
+                id: "tok_inv".into(),
+                place: "tokens".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "tok_asset".into(),
+            Region {
+                id: "tok_asset".into(),
+                place: "tokens".into(),
+                host_card_id: "asset1".into(),
+                ..Region::default()
+            },
+        );
+        let mut seats = BTreeMap::new();
+        seats.insert("inv1".into(), Seat::fresh(3));
+        let mut snap = Snapshot::default();
+        snap.data.board = Board { cards, regions };
+        snap.data.seats = seats;
         snap
     }
 
@@ -541,5 +740,189 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn determined_short_cut_skips_will_take_window() {
+        let snap = enemy_snap();
+        let (out, rep) = deal(snap, "E1", Affliction::Damage, 2).unwrap();
+        assert_eq!(rep.dealt, 2);
+        assert_eq!(rep.primary_tokens_at_will_take, None);
+        assert_eq!(out.token_on_card("E1", "damage"), 2);
+    }
+
+    #[test]
+    fn assignable_will_take_before_apply_responses() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: crate::choice::AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        // 将承：Assign 后 · Apply 前 — tokens still 0.
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced(
+                "will_take",
+                DEAL_ASSIGNABLE_FLOW,
+                TimingSlot::When,
+                "src_will",
+            ),
+            ResponseFireBody::RememberTokenCount {
+                subject_id: "inv1".into(),
+                token_type: "damage".into(),
+                key: "when_saw_damage".into(),
+            },
+        ));
+        // Apply 后：伤害应用后 — not the will-take window.
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced(
+                "after_take",
+                DEAL_ASSIGNABLE_FLOW,
+                TimingSlot::After,
+                "src_after",
+            ),
+            ResponseFireBody::RememberTokenCount {
+                subject_id: "inv1".into(),
+                token_type: "damage".into(),
+                key: "after_saw_damage".into(),
+            },
+        ));
+
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            3,
+            &[], // thin overdue default → all on primary
+        )
+        .unwrap();
+
+        assert_eq!(rep.dealt, 3);
+        assert_eq!(rep.primary_tokens_at_will_take, Some(0));
+        assert_eq!(
+            snap.data
+                .facts
+                .chronicle
+                .remembered
+                .get("when_saw_damage")
+                .map(String::as_str),
+            Some("0"),
+            "will-take WHEN must see tokens before Apply"
+        );
+        assert_eq!(
+            snap.data
+                .facts
+                .chronicle
+                .remembered
+                .get("after_saw_damage")
+                .map(String::as_str),
+            Some("3"),
+            "AFTER is post-Apply (伤害应用后), not will-take"
+        );
+        assert_eq!(snap.token_on_card("inv1", "damage"), 3);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 0);
+
+        let wi = rt
+            .fire_log
+            .iter()
+            .position(|id| id == "will_take")
+            .expect("WHEN will-take fired");
+        let ai = rt
+            .fire_log
+            .iter()
+            .position(|id| id == "after_take")
+            .expect("AFTER fired");
+        assert!(wi < ai);
+
+        // Bus: Resolve → Would → When → (Apply) → After
+        let deal_slots: Vec<_> = rt
+            .bus
+            .events
+            .iter()
+            .filter(|e| e.sequence_id == DEAL_ASSIGNABLE_FLOW)
+            .map(|e| e.slot)
+            .collect();
+        assert_eq!(
+            deal_slots,
+            vec![
+                TimingSlot::Resolve,
+                TimingSlot::Would,
+                TimingSlot::When,
+                TimingSlot::After
+            ]
+        );
+    }
+
+    #[test]
+    fn assignable_explicit_legs_still_will_take_before_apply() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced(
+                "will_take",
+                DEAL_ASSIGNABLE_FLOW,
+                TimingSlot::When,
+                "",
+            ),
+            ResponseFireBody::RememberTokenCount {
+                subject_id: "asset1".into(),
+                token_type: "damage".into(),
+                key: "asset_at_when".into(),
+            },
+        ));
+
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            3,
+            &[("inv1".into(), 1), ("asset1".into(), 2)],
+        )
+        .unwrap();
+
+        assert_eq!(rep.dealt, 3);
+        assert_eq!(rep.primary_tokens_at_will_take, Some(0));
+        assert_eq!(
+            snap.data
+                .facts
+                .chronicle
+                .remembered
+                .get("asset_at_when")
+                .map(String::as_str),
+            Some("0")
+        );
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 2);
+        assert!(rt.fire_log.iter().any(|id| id == "will_take"));
+    }
+
+    #[test]
+    fn assignable_zero_skips_will_take_and_settle() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        rt.response_registry.insert(ResponseEntry::trace(ResponseSpec::forced(
+            "will_take",
+            DEAL_ASSIGNABLE_FLOW,
+            TimingSlot::When,
+            "",
+        )));
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into()],
+            Affliction::Damage,
+            0,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(rep.dealt, 0);
+        assert!(rt.fire_log.is_empty());
+        assert_eq!(snap.token_on_card("inv1", "damage"), 0);
     }
 }
