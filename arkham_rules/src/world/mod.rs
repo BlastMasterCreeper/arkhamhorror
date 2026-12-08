@@ -582,7 +582,10 @@ pub mod st7_source {
     pub const SYMBOL: u8 = 3;
 }
 
-/// Queued ST.7 apply item (collect → resolve one at a time).
+/// Queued ST.7 apply item metadata (collect → resolve one at a time).
+///
+/// Fire body (Eff / Intents) lives index-aligned on [`SkillTest::st7_bodies`] —
+/// runtime only; not World_FP Data.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct St7QueuedResult {
     pub source_kind: u8,
@@ -616,6 +619,9 @@ pub struct SkillTest {
     pub pending_player_window: String,
     /// ST.7 results collected before apply (FAQ inline order).
     pub st7_queue: Vec<St7QueuedResult>,
+    /// Index-aligned ST.7 fire bodies (Eff / Intents). Runtime; not Data.
+    #[serde(skip)]
+    pub st7_bodies: Vec<crate::skill_test::St7FireBody>,
     /// Labels applied one-at-a-time during ST.7 (audit / tests).
     pub st7_apply_log: Vec<String>,
 }

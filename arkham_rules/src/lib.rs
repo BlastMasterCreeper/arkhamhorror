@@ -256,10 +256,12 @@ pub use seq::{
 };
 pub use skill_test::{
     begin as skill_test_begin, close_player_window as skill_test_close_player_window,
+    enqueue_st7 as skill_test_enqueue_st7,
+    enqueue_st7_with_body as skill_test_enqueue_st7_with_body,
     pending_player_window as skill_test_pending_player_window, pop_ended as skill_test_pop_ended,
     run_linear as skill_test_run_linear, run_linear_in_seq as skill_test_run_linear_in_seq,
     step as skill_test_step, waiting_player_window as skill_test_waiting_player_window,
-    SkillTestError, SkillTestRequest, StStep, PW_SKILL_TEST_AFTER_COMMIT,
+    SkillTestError, SkillTestRequest, St7FireBody, StStep, PW_SKILL_TEST_AFTER_COMMIT,
     PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW, SKILL_VALUE_STAT,
 };
 pub use slot::{

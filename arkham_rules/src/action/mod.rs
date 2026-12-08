@@ -5,6 +5,7 @@
 //! `seq.effect.move` shape (`move` respects connections; `move_to` ignores).
 
 use crate::intent::{commit, Intent};
+use crate::seq::SeqRuntime;
 use crate::skill_test::{self, SkillTestError, SkillTestRequest};
 use crate::world::{CardType, DirectivePayload, PolicyBody, SkillTest, Snapshot};
 
@@ -216,8 +217,12 @@ fn nest_skill_action(
 ) -> Result<(Snapshot, ActionReport, SkillTest), ActionError> {
     let (mut snap, mut report) =
         pay_shell(snap, &spec.seat_id, &spec.investigator_id, spec.spend_action)?;
-    let st = skill_test::run_linear(
+    // Production path: nest `seq.skill_test` envelope (WHEN/AFTER ResponseWindow) +
+    // drive ST Player Windows via InitiationPool (empty registry → silent close; prefs OK).
+    let mut rt = SeqRuntime::new();
+    skill_test::run_linear_in_seq(
         &mut snap,
+        &mut rt,
         SkillTestRequest {
             test_id: spec.test_id.clone(),
             investigator_id: spec.investigator_id.clone(),
@@ -226,10 +231,13 @@ fn nest_skill_action(
             base_skill: spec.base_skill,
         },
     )
-    .map_err(ActionError::SkillTest)?
-    .clone();
+    .map_err(ActionError::SkillTest)?;
+    let st = skill_test::pop_ended(&mut snap).ok_or_else(|| {
+        ActionError::SkillTest(SkillTestError::Seq(crate::seq::SeqError::Halt(
+            "skill test did not end".into(),
+        )))
+    })?;
     report.test_success = st.success;
-    let _ = skill_test::pop_ended(&mut snap);
     Ok((snap, report, st))
 }
 

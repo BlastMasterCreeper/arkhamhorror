@@ -11,7 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::catalog::Catalog;
 use crate::choice::{pick_one, AutoChoiceMode};
+use crate::eff::{self, Eff, StepResult};
 use crate::initiation::{InitiationPath, WindowConstraint};
 use crate::intent::{commit, Intent};
 use crate::lead::current_lead;
@@ -520,13 +522,15 @@ pub fn lead_decider_id(snap: &Snapshot) -> String {
     current_lead(snap).to_string()
 }
 
-/// What to run inside nested [`INITIATION_RESOLVE_FLOW`] (thin; not full Composition / L6).
+/// What to run inside nested [`INITIATION_RESOLVE_FLOW`] (Eff / Intents; not L6 / Gate UI).
 #[derive(Clone, Debug)]
 pub enum InitiationFireBody {
     /// Nest only — prove stack/bus; no Data write.
     Trace,
     /// Nest + commit intents (vertical proof of CREATED settle under nest).
     Intents(Vec<Intent>),
+    /// Eff algebra leaf under the initiation-resolve nest (Composition stand-in).
+    Eff(Eff),
 }
 
 /// Subscription row: InitiationCandidate + fire body (Mount-like table for PW offers).
@@ -841,6 +845,22 @@ fn apply_fire_body(snap: &mut Snapshot, body: &InitiationFireBody) -> Result<(),
                 .map_err(|e| SeqError::Halt(format!("initiation_fire:{e:?}")))?;
             *snap = next;
             Ok(())
+        }
+        InitiationFireBody::Eff(eff) => {
+            let catalog = Catalog::new();
+            match eff::run_to_ask_or_done(snap.clone(), &catalog, eff.clone(), 256) {
+                StepResult::Done { snap: out } => {
+                    *snap = out;
+                    Ok(())
+                }
+                StepResult::NeedAsk { .. } => {
+                    Err(SeqError::Halt("ask in initiation fire (no Gate UI)".into()))
+                }
+                StepResult::Halt { reason } => Err(SeqError::Halt(reason)),
+                StepResult::Next { .. } => {
+                    Err(SeqError::Halt("initiation Eff step budget".into()))
+                }
+            }
         }
     }
 }
@@ -1326,6 +1346,35 @@ mod tests {
         // PI pool must not linger in focus after window close.
         assert!(snap.run.focus.initiation_pool_ids.is_empty());
         assert!(snap.run.focus.response_pool_ids.is_empty());
+    }
+
+    #[test]
+    fn initiation_fire_body_eff_settles_under_nest() {
+        use crate::seq::SeqRuntime;
+        use crate::world::Seat;
+
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.player_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.initiation_registry.insert(InitiationEntry::new(
+            InitiationCandidate::free_triggered("eff1", "inv1", ""),
+            InitiationFireBody::Eff(Eff::Do(Intent::ChronicleRemember {
+                key: "pw_eff".into(),
+                value: "1".into(),
+            })),
+        ));
+
+        let report = run_player_window(&mut snap, &mut rt, "PW_INV_BEFORE_ACTION").unwrap();
+        assert!(report.closed);
+        assert_eq!(report.fired, vec!["eff1".to_string()]);
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("pw_eff").map(String::as_str),
+            Some("1")
+        );
     }
 
     #[test]

@@ -12,7 +12,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::catalog::Catalog;
 use crate::choice::{pick_one, AutoChoiceMode};
+use crate::eff::{self, Eff, StepResult};
 use crate::intent::{commit, Intent};
 use crate::lead::current_lead;
 use crate::legal::{legal, GuardedAct, LegalVerdict};
@@ -389,7 +391,7 @@ pub fn lead_decider_id(snap: &Snapshot) -> String {
     current_lead(snap).to_string()
 }
 
-/// What to run inside nested [`ABILITY_RESOLVE_FLOW`] (thin; not full Composition).
+/// What to run inside nested [`ABILITY_RESOLVE_FLOW`] (Eff / Intents; not Gate UI).
 #[derive(Clone, Debug)]
 pub enum ResponseFireBody {
     /// Nest only — prove stack/bus; no Data write.
@@ -402,6 +404,8 @@ pub enum ResponseFireBody {
         token_type: String,
         key: String,
     },
+    /// Eff algebra leaf under the ability-resolve nest (Composition stand-in).
+    Eff(Eff),
 }
 
 /// Subscription row: AbilitySpec stand-in + fire body (Mount-like table for responders).
@@ -707,6 +711,20 @@ fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), S
             .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
             *snap = next;
             Ok(())
+        }
+        ResponseFireBody::Eff(eff) => {
+            let catalog = Catalog::new();
+            match eff::run_to_ask_or_done(snap.clone(), &catalog, eff.clone(), 256) {
+                StepResult::Done { snap: out } => {
+                    *snap = out;
+                    Ok(())
+                }
+                StepResult::NeedAsk { .. } => {
+                    Err(SeqError::Halt("ask in response fire (no Gate UI)".into()))
+                }
+                StepResult::Halt { reason } => Err(SeqError::Halt(reason)),
+                StepResult::Next { .. } => Err(SeqError::Halt("response Eff step budget".into())),
+            }
         }
     }
 }
@@ -1196,6 +1214,34 @@ mod tests {
         .unwrap();
         assert_eq!(rt.fire_log, vec!["f1".to_string()]);
         assert!(!rt.fire_log.iter().any(|id| id == "r1"));
+    }
+
+    #[test]
+    fn response_fire_body_eff_settles_under_nest() {
+        use crate::seq::{RunOpts, SeqRuntime, Trigger};
+
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts.default_join = AbilityResponseMode::AutoJoin;
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced("eff_forced", "seq.demo", TimingSlot::When, ""),
+            ResponseFireBody::Eff(Eff::Do(Intent::ChronicleRemember {
+                key: "resp_eff".into(),
+                value: "1".into(),
+            })),
+        ));
+        rt.run(
+            &mut snap,
+            Trigger::new("seq.demo"),
+            RunOpts::default(),
+            |_s, _rt| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(rt.fire_log, vec!["eff_forced".to_string()]);
+        assert_eq!(
+            snap.data.facts.chronicle.remembered.get("resp_eff").map(String::as_str),
+            Some("1")
+        );
     }
 
     #[test]
