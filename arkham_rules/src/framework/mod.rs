@@ -8,7 +8,7 @@
 //! Cursor [`advance`] / [`begin_round`] / [`begin_setup`] stay side-effect free
 //! for shell steps; step bodies live in [`steps`] — call
 //! [`resolve_current_step`] / [`advance_resolving`] for Setup 02 (trauma),
-//! Setup 03 (Lead), Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.3,
+//! Setup 03 (Lead), Mythos 1.2–1.4, Investigation 2.2 refill, Enemy 3.2–3.3,
 //! Upkeep 4.3–4.5.
 //!
 //! Investigation thicken (prefs): **actions + player windows (Initiation)**;
@@ -941,9 +941,7 @@ mod step_body_tests {
             ],
             enemy_damage: BTreeMap::new(),
             encounter: enc_places(),
-            lead_seed: 0,
-            setup_trauma: BTreeMap::new(),
-            defs: DefinitionTable::default(),
+            ..StepCtx::default()
         }
     }
 
@@ -1215,6 +1213,93 @@ mod step_body_tests {
         assert!(!snap.run.framework.waiting_player_window);
         let step = advance(&mut snap).unwrap();
         assert_eq!(step, FwStep::Enemy34PhaseEnds);
+    }
+
+    #[test]
+    fn enemy_3_2_resolve_fires_hunter_mount_and_moves() {
+        use crate::mount::{mount_keyword_hunter, mount_rules_builtins};
+        use crate::world::Face;
+        use std::collections::BTreeSet;
+
+        let mut snap = board_for_bodies();
+        // L1 ←→ L2; inv1 on L1; unengaged hunter E1 on L2 (not in threat).
+        snap.data.board.cards.insert(
+            "L2".into(),
+            Card {
+                id: "L2".into(),
+                definition_id: "L2".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: vec!["L1".into()],
+            },
+        );
+        snap.data.board.cards.get_mut("L1").unwrap().connections = vec!["L2".into()];
+        snap.data.board.cards.get_mut("E1").unwrap().exhausted = false;
+        // Peel E1 off threat (board_for_bodies starts engaged-in-threat).
+        snap.data.board.regions.get_mut("threat").unwrap().card_ids.clear();
+        snap.data.board.regions.insert(
+            "on2".into(),
+            Region {
+                id: "on2".into(),
+                place: "on".into(),
+                host_card_id: "L2".into(),
+                card_ids: vec!["E1".into()],
+                ..Region::default()
+            },
+        );
+        // Drop engagement fact if any (board starts with eng1).
+        snap.data.facts.relations.clear();
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "E1",
+            PrintedProfile {
+                keywords: BTreeSet::from(["hunter".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+        let mut mounts = crate::mount::MountTable::new();
+        mount_rules_builtins(&mut mounts);
+        mount_keyword_hunter(&mut mounts, "E1");
+
+        let mut ctx = step_ctx();
+        ctx.mounts = mounts;
+        ctx.defs = defs;
+
+        enter_step(&mut snap, FwStep::Enemy32HunterPatrolMove);
+        assert_eq!(
+            snap.run.framework.pending_player_window,
+            "PW_ENEMY_AFTER_MOVE"
+        );
+        let mut rt = SeqRuntime::new();
+        let rep = resolve_current_step(&mut snap, &mut rt, &ctx).unwrap();
+        let fire = rep.enemy_3_2.expect("3.2 fire report");
+        assert!(
+            fire.hunter_moved.iter().any(|id| id == "E1"),
+            "hunter should move via mount fire: {fire:?}"
+        );
+        // Left L2; after colocation auto-engage, E1 sits in threat (not on `on`).
+        assert!(!snap
+            .data
+            .board
+            .regions
+            .get("on2")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(snap.is_engaged_with("E1", "inv1"));
+        assert!(fire.fired.iter().any(|id| id == "rules.auto_engage"));
+        assert!(snap
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
     }
 
     #[test]
