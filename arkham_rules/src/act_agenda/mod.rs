@@ -14,6 +14,12 @@
 //! settle an effect body on flip ([`flip_and_settle`]) — same body runner, no
 //! separate story mechanism. PI/Gate UI deferred; silent defaults only.
 //!
+//! **OQ-02-02 (flip unregister):** on a→b, expire a-face `while_in_play`
+//! mounts (Restrict / lasting) in the same Intent package as [`Intent::SetFace`].
+//! Effect-created Delayed (`until_fired` / `duration`) **keep**. Advance RFG
+//! uses raw [`Intent::MoveCard`] (not [`crate::zone::zone_move`]), so flip must
+//! unregister here — leave-play cleanup does not run on the RFG brick.
+//!
 //! Encounter-type reverse nests existing [`ENCOUNTER_BACK_FLOW`] =
 //! `seq.encounter.resolve_card` (`as_drawn=false`) → same spawn/revelation kernel.
 
@@ -24,6 +30,7 @@ use crate::encounter::{
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
 use crate::world::{CardType, Face, Snapshot, TOKEN_SUPPLY};
+use crate::zone::while_in_play_expire_intents;
 
 /// Shared flip + promote named flow (Act and Agenda).
 pub const ADVANCE_FLOW: &str = "seq.act_agenda.advance";
@@ -149,6 +156,8 @@ pub struct AdvanceReport {
     pub resolution: Option<i32>,
     /// Encounter-type reverse: card not moved to removed.
     pub encounter_back: bool,
+    /// a-face `while_in_play` lasting ids removed on flip (OQ-02-02).
+    pub face_a_unregistered: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -552,7 +561,7 @@ fn settle_back(
 /// Shared Act/Agenda flip core — **no entry conditions**.
 ///
 /// 1. Clear tokens on the advancing card  
-/// 2. Flip a→b  
+/// 2. Flip a→b **and** unregister a-face `while_in_play` (OQ-02-02; Delayed keep)  
 /// 3. Nest [`RESOLVE_BACK_FLOW`] (instruction / nest / `(→R#)` / encounter)  
 /// 4. Move advancing card → removed (**skip** on encounter-type reverse)  
 /// 5. Promote sequential next (if any)  
@@ -669,8 +678,12 @@ fn advance_body_inner(
         card_id: card_id.clone(),
         face: Face::B,
     });
+    // OQ-02-02: a face leaves play on flip — drop WHILE_IN_PLAY; keep Delayed.
+    let (expire, face_a_gone) = while_in_play_expire_intents(snap, &card_id);
+    intents.extend(expire);
     let (next, _) = commit(snap.clone(), &intents).map_err(ActAgendaError::Commit)?;
     *snap = next;
+    report.face_a_unregistered = face_a_gone;
 
     let body = places.effective_back_body();
     let settle = settle_back(snap, rt, kind, &card_id, &definition_id, &body)?;
@@ -1236,5 +1249,194 @@ mod tests {
         assert!(snap.data.board.regions["rfg"]
             .card_ids
             .contains(&"ag1".to_string()));
+    }
+
+    /// OQ-02-02: face-A Restrict drops on flip; Delayed (`until_fired`) keeps.
+    #[test]
+    fn face_a_restrict_unregisters_on_flip_delayed_kept() {
+        use crate::intent::guard_policy;
+        use crate::legal::{legal, GuardedAct, LegalVerdict};
+        use crate::world::{
+            GatePayload, GateScope, GuardPolarity, InfoShell, ListenerPayload, Policy, PolicyBody,
+            Subject,
+        };
+
+        let mut snap = base_snap();
+        let (next, _) = commit(
+            snap.clone(),
+            &[
+                Intent::ConstraintInsert {
+                    policy: guard_policy(
+                        "ag1_restrict_play",
+                        "ag1",
+                        GuardPolarity::Restrict,
+                        GatePayload::Play {
+                            scope: GateScope::Subject {
+                                subject_id: "lead".into(),
+                            },
+                        },
+                    ),
+                },
+                Intent::ConstraintInsert {
+                    policy: Policy {
+                        shell: InfoShell {
+                            id: "ag1_delayed".into(),
+                            source_card_id: "ag1".into(),
+                            subject: Subject::Bound {
+                                card_id: "ag1".into(),
+                            },
+                            lifetime: "until_fired".into(),
+                            bound_id: String::new(),
+                        },
+                        body: PolicyBody::OnTiming {
+                            on_timing: ListenerPayload {
+                                timing: "seq.mythos.begin".into(),
+                                composition: "draw_1".into(),
+                            },
+                        },
+                    },
+                },
+                Intent::ConstraintInsert {
+                    policy: Policy {
+                        shell: InfoShell {
+                            id: "ag1_duration".into(),
+                            source_card_id: "ag1".into(),
+                            subject: Subject::Bound {
+                                card_id: "lead".into(),
+                            },
+                            lifetime: "duration".into(),
+                            bound_id: String::new(),
+                        },
+                        body: PolicyBody::OnTiming {
+                            on_timing: ListenerPayload {
+                                timing: "end_of_round".into(),
+                                composition: "expire_marker".into(),
+                            },
+                        },
+                    },
+                },
+            ],
+        )
+        .unwrap();
+        snap = next;
+
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Play {
+                    actor_id: "lead".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+        assert!(snap
+            .data
+            .constraints
+            .policies
+            .contains_key("ag1_restrict_play"));
+
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: FlipBody::Empty,
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = advance(&mut snap, &mut rt, ActAgendaKind::Agenda, &places).unwrap();
+        assert!(rep.flipped);
+        assert!(rep
+            .face_a_unregistered
+            .iter()
+            .any(|id| id == "ag1_restrict_play"));
+        // Face A Restrict gone — does not follow to b / next agenda.
+        assert!(!snap
+            .data
+            .constraints
+            .policies
+            .contains_key("ag1_restrict_play"));
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Play {
+                    actor_id: "lead".into()
+                }
+            ),
+            LegalVerdict::Ok
+        );
+        // Delayed / duration lasting created from a face keep (OQ-02-02).
+        assert!(snap.data.constraints.policies.contains_key("ag1_delayed"));
+        assert!(snap.data.constraints.policies.contains_key("ag1_duration"));
+        assert_eq!(
+            snap.data.constraints.policies["ag1_delayed"]
+                .shell
+                .lifetime,
+            "until_fired"
+        );
+    }
+
+    #[test]
+    fn act_face_a_restrict_unregisters_same_as_agenda() {
+        use crate::intent::guard_policy;
+        use crate::legal::{legal, GuardedAct, LegalVerdict};
+        use crate::world::{GatePayload, GuardPolarity};
+
+        let mut snap = base_snap();
+        snap.data.board.cards.get_mut("ag1").unwrap().card_type = CardType::Act;
+        snap.data.board.cards.get_mut("ag2").unwrap().card_type = CardType::Act;
+        snap.data.framework.current_act_id = "ag1".into();
+        snap.data.framework.current_agenda_id.clear();
+        snap.data.board.regions.get_mut("cur").unwrap().place = "current_act".into();
+        snap.data.board.regions.get_mut("deck").unwrap().place = "act_deck".into();
+        let (next, _) = commit(
+            snap.clone(),
+            &[Intent::ConstraintInsert {
+                policy: guard_policy(
+                    "act1_restrict_move",
+                    "ag1",
+                    GuardPolarity::Restrict,
+                    GatePayload::Move {
+                        subject_id: "lead".into(),
+                    },
+                ),
+            }],
+        )
+        .unwrap();
+        snap = next;
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Move {
+                    actor_id: "lead".into()
+                }
+            ),
+            LegalVerdict::Forbid
+        );
+
+        let places = ActAgendaPlaces {
+            current_region: "cur".into(),
+            deck_region: "deck".into(),
+            removed_region: "rfg".into(),
+            back_body: FlipBody::Empty,
+            ..ActAgendaPlaces::default()
+        };
+        let mut rt = SeqRuntime::new();
+        let rep = advance(&mut snap, &mut rt, ActAgendaKind::Act, &places).unwrap();
+        assert!(rep.flipped);
+        assert_eq!(rep.kind, "act");
+        assert!(!snap
+            .data
+            .constraints
+            .policies
+            .contains_key("act1_restrict_move"));
+        assert_eq!(
+            legal(
+                &snap.data,
+                &GuardedAct::Move {
+                    actor_id: "lead".into()
+                }
+            ),
+            LegalVerdict::Ok
+        );
     }
 }

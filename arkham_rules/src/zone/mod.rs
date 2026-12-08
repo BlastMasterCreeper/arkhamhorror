@@ -201,6 +201,28 @@ fn lasting_ids_for_card(snap: &Snapshot, card_id: &str) -> Vec<String> {
     ids
 }
 
+/// Expire `while_in_play` lasting rows sourced/bound to `card_id`.
+///
+/// Used by leave-play cleanup and Act/Agenda flip (OQ-02-02): a-face
+/// Restrict / Constant / Forced mounts drop when the face leaves play.
+/// Does **not** remove `duration` / `until_fired` (Delayed / duration lasting).
+pub fn while_in_play_expire_intents(
+    snap: &Snapshot,
+    card_id: &str,
+) -> (Vec<Intent>, Vec<String>) {
+    let mut intents = Vec::new();
+    let mut removed = Vec::new();
+    for id in lasting_ids_for_card(snap, card_id) {
+        if snap.data.facts.gains.contains_key(&id) {
+            intents.push(Intent::GainRemove { id: id.clone() });
+        } else {
+            intents.push(Intent::CompanionRemove { id: id.clone() });
+        }
+        removed.push(id);
+    }
+    (intents, removed)
+}
+
 fn token_return_intents(snap: &Snapshot, card_id: &str) -> (Vec<Intent>, i32) {
     let mut intents = Vec::new();
     let mut total = 0;
@@ -261,14 +283,9 @@ pub fn leave_play_cleanup_intents(
             let (tok, n) = token_return_intents(snap, &att_id);
             intents.extend(tok);
             report.tokens_returned += n;
-            for id in lasting_ids_for_card(snap, &att_id) {
-                if snap.data.facts.gains.contains_key(&id) {
-                    intents.push(Intent::GainRemove { id: id.clone() });
-                } else {
-                    intents.push(Intent::CompanionRemove { id: id.clone() });
-                }
-                report.lasting_removed.push(id);
-            }
+            let (expire, lasting) = while_in_play_expire_intents(snap, &att_id);
+            intents.extend(expire);
+            report.lasting_removed.extend(lasting);
             for child in attachment_ids(snap, &att_id) {
                 queue.push(child);
             }
@@ -279,14 +296,9 @@ pub fn leave_play_cleanup_intents(
     intents.extend(tok);
     report.tokens_returned += n;
 
-    for id in lasting_ids_for_card(snap, card_id) {
-        if snap.data.facts.gains.contains_key(&id) {
-            intents.push(Intent::GainRemove { id: id.clone() });
-        } else {
-            intents.push(Intent::CompanionRemove { id: id.clone() });
-        }
-        report.lasting_removed.push(id);
-    }
+    let (expire, lasting) = while_in_play_expire_intents(snap, card_id);
+    intents.extend(expire);
+    report.lasting_removed.extend(lasting);
 
     (intents, report)
 }

@@ -272,6 +272,6 @@ pub use restriction::{
     UniquePermanentOffer, UniquePermanentSetupReport, PLACE_SET_ASIDE, PLACE_UNIQUE_OVERFLOW,
 };
 pub use zone::{
-    leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play, zone_move,
-    LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
+    leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play,
+    while_in_play_expire_intents, zone_move, LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
 };
