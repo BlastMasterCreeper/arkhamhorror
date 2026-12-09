@@ -423,18 +423,18 @@ impl EnvValue {
     }
 }
 
-/// Sequence group（序列组）— **explicit** `{ "group": [...] }` container.
+/// Sequence group（序列组）— And/Then **side** content.
 ///
-/// Used **only** as sides of Grimoire [`EffIr::Then`] / [`EffIr::And`], where the
-/// connector needs a group boundary.
+/// Wire:
+/// - **single step**: bare [`EffIr`] (usually one `flow`) — **not** `{ "group": [flow] }`
+/// - **multi-step / explicit boundary**: `{ "group": [ <EffIr>, … ] }` (len ≥ 1)
 ///
-/// **Not** [`AbilitySpecIr::effect`] — the ability body is [`EffectBody`] (array or
-/// bare Eff tree), **without** a redundant `{ "group": [...] }` shell.
+/// Use the `{ "group": [...] }` shell **only when the connector side needs a group
+/// boundary** (multiple steps). Do **not** wrap every lone flow in `{group}`.
 ///
-/// Wire: `{ "group": [ <EffIr>, … ] }` (len ≥ 1).
+/// **Not** [`AbilitySpecIr::effect`] — that is [`EffectBody`] (list of flows / bare Eff).
 /// **≠** [`EffIr::Seq`] (Seq is non-connector structural order elsewhere).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeqGroup {
     pub group: Vec<EffIr>,
 }
@@ -445,13 +445,65 @@ impl SeqGroup {
     }
 }
 
-/// Ability / ST.7 effect body — sequence-group **content** (no `{group}` shell).
+impl Serialize for SeqGroup {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.group.as_slice() {
+            // Single-flow / single-step side: write the Eff directly (no {group:[…]} shell).
+            [only] => only.serialize(serializer),
+            steps => {
+                use serde::ser::SerializeMap;
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("group", &steps)?;
+                map.end()
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SeqGroup {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        match value {
+            serde_json::Value::Object(ref map)
+                if map.len() == 1 && map.contains_key("group") =>
+            {
+                let items = map.get("group").and_then(|v| v.as_array()).ok_or_else(|| {
+                    serde::de::Error::custom("SeqGroup.group must be a non-empty array")
+                })?;
+                if items.is_empty() {
+                    return Err(serde::de::Error::custom("SeqGroup.group must be non-empty"));
+                }
+                // Degenerate `{ "group": [ one_flow ] }` is accepted on load but
+                // round-trips back to the bare Eff (serialize collapses one-step).
+                let mut group = Vec::with_capacity(items.len());
+                for item in items {
+                    group.push(
+                        serde_json::from_value(item.clone())
+                            .map_err(serde::de::Error::custom)?,
+                    );
+                }
+                Ok(Self { group })
+            }
+            serde_json::Value::Array(_) => Err(serde::de::Error::custom(
+                "And/Then side is not a bare steps array; use one Eff or {\"group\":[…]} when multi-step",
+            )),
+            other => {
+                let step: EffIr =
+                    serde_json::from_value(other).map_err(serde::de::Error::custom)?;
+                Ok(Self::one(step))
+            }
+        }
+    }
+}
+
+/// Ability / ST.7 effect body — a **composition of flows**.
 ///
-/// Wire (either form):
-/// - one [`EffIr`] object (degenerate single-step group)
-/// - a non-empty JSON array of [`EffIr`] steps
+/// Wire (default = **list**):
+/// - **multi-step**: JSON array of [`EffIr`] steps (usually `flow` leaves)
+/// - **single-flow**: one [`EffIr`] object (or a one-item list if written uniformly)
 ///
-/// **Rejects** `{ "group": [...] }` at this root — that shell is only for And/Then sides.
+/// **Rejects** `{ "group": [...] }` at this root — that shell is **not** “wrap every
+/// flow”; it is only for And/Then **sides** that need an explicit group boundary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectBody {
     pub steps: Vec<EffIr>,
@@ -542,12 +594,14 @@ pub enum EffIr {
     Seq(Vec<EffIr>),
     /// Grimoire **Then** — joins two **sequence groups** (前后序列组), not two leaves.
     ///
-    /// - `before` / `then`: [`SeqGroup`] containers (`{ "group": [...] }`, len ≥ 1).
-    /// - Post-group runs **only if** the front group successfully resolved (CREATED ≥ 1).
+    /// - `before` / `then`: [`SeqGroup`] sides (single step = bare Eff; multi-step =
+    ///   `{ "group": [...] }` only when a group boundary is needed).
+    /// - Post side runs **only if** the front side successfully resolved (CREATED ≥ 1).
     /// - **After rule**: Afters from `before` must **not** nest into / interrupt `before`;
-    ///   the `then` group has timing priority over those Afters.
+    ///   the `then` side has timing priority over those Afters.
     ///
-    /// Wire: `{ "then": { "before": { "group": [...] }, "then": { "group": [...] } } }`.
+    /// Wire example (single-flow sides):  
+    /// `{ "then": { "before": { "flow": … }, "then": { "flow": … } } }`.  
     /// Not a timing slot; ≠ [`If`]'s `then` branch (under `"if"`).
     /// Multi-step paper Then chains right-assoc nest this form.
     #[serde(rename = "then")]
@@ -563,7 +617,9 @@ pub enum EffIr {
     /// - Resolve **each** group as much as able (no CREATED gate between sides — ≠ [`Then`]).
     /// - **All** sides have timing priority over Afters from **any** side.
     ///
-    /// Wire: `{ "and": { "left": { "group": [...] }, "right": { "group": [...] } } }`.
+    /// Wire example (single-flow sides):  
+    /// `{ "and": { "left": { "flow": … }, "right": { "flow": … } } }`.  
+    /// Multi-step side uses `{ "group": […] }` only when that side needs a boundary.
     /// **Not** [`Seq`].
     #[serde(rename = "and")]
     And {
@@ -1054,30 +1110,22 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
   "effect": {
     "and": {
       "left": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.gain_resource",
-              "env": {
-                "amount": 3,
-                "investigator": "controller"
-              }
-            }
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 3,
+            "investigator": "controller"
           }
-        ]
+        }
       },
       "right": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.draw.investigator",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
           }
-        ]
+        }
       }
     }
   }
@@ -1109,30 +1157,22 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   "effect": {
     "then": {
       "before": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.draw.encounter",
-              "env": {
-                "amount": 1
-              }
-            }
+        "flow": {
+          "flow_id": "seq.draw.encounter",
+          "env": {
+            "amount": 1
           }
-        ]
+        }
       },
       "then": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 2,
-                "investigator": "controller",
-                "location": "controller_location"
-              }
-            }
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "controller",
+            "location": "controller_location"
           }
-        ]
+        }
       }
     }
   }
@@ -1785,30 +1825,22 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   "effect": {
     "then": {
       "before": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.interrupt.cancel",
-              "env": {
-                "target_kind": "revelation",
-                "card": "step_subject"
-              }
-            }
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": {
+            "target_kind": "revelation",
+            "card": "step_subject"
           }
-        ]
+        }
       },
       "then": {
-        "group": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.take_horror",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
           }
-        ]
+        }
       }
     }
   }
@@ -7196,6 +7228,14 @@ mod tests {
             }
             other => panic!("expected and {{ left, right }} SeqGroups, got {other:?}"),
         }
+        // Single-flow And sides round-trip as bare flow — not {group:[flow]}.
+        let cache2_wire: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&cache2).unwrap()).unwrap();
+        let and = &cache2_wire["effect"]["and"];
+        assert!(and["left"].get("flow").is_some(), "left should be bare flow");
+        assert!(and["left"].get("group").is_none());
+        assert!(and["right"].get("flow").is_some(), "right should be bare flow");
+        assert!(and["right"].get("group").is_none());
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
         match &flame.effect.steps[0] {
@@ -7216,6 +7256,13 @@ mod tests {
             }
             other => panic!("expected then {{ before, then }} SeqGroups, got {other:?}"),
         }
+        let flame_wire: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&flame).unwrap()).unwrap();
+        let then = &flame_wire["effect"]["then"];
+        assert!(then["before"].get("flow").is_some());
+        assert!(then["before"].get("group").is_none());
+        assert!(then["then"].get("flow").is_some());
+        assert!(then["then"].get("group").is_none());
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
         assert_eq!(hunch.costs, vec![CostIr::Resource { amount: 2 }]);
