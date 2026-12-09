@@ -48,6 +48,7 @@ pub use slot_play::{
 use crate::intent::Intent;
 use crate::query::fold_stat_policy;
 use crate::world::{Data, ModifierPayload, Policy, Snapshot, TOKEN_SUPPLY};
+use serde::{Deserialize, Serialize};
 
 /// Untyped test-result axis key (ST.5 skill value). **Not** an investigator typed skill.
 pub const STAT_SKILL_VALUE: &str = "skill_value";
@@ -57,19 +58,36 @@ pub const STAT_SKILL_VALUE: &str = "skill_value";
 pub const STAT_RESOURCE_COST: &str = "resource_cost";
 
 /// Printed / path play form — kinds remain `PLAY_CARD` (06 §4.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// Also the AbilitySpec IR `play_form` field (`snake_case` JSON).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PlayForm {
     /// Default non-Fast: costs 1 Play action (≈ activate trigger symmetry).
+    #[default]
     PlayAction,
     /// Fast, no timing point — Player Window; Taboo: during your turn.
     FastWindow,
-    /// Fast with when/after timing.
+    /// Fast with when/after/would timing (hook already names the slot).
     FastTiming,
 }
 
 impl PlayForm {
     pub fn waives_play_action(self) -> bool {
         matches!(self, Self::FastWindow | Self::FastTiming)
+    }
+
+    pub fn is_play_action(self) -> bool {
+        matches!(self, Self::PlayAction)
+    }
+
+    /// Serde `skip_serializing_if` target (`fn(&Self) -> bool`).
+    pub fn skip_if_play_action(form: &Self) -> bool {
+        form.is_play_action()
+    }
+
+    pub fn is_fast(self) -> bool {
+        self.waives_play_action()
     }
 }
 

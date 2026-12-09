@@ -827,12 +827,22 @@ pub enum CostIr {
     SpendToken { token: String, amount: u32 },
 }
 
+/// Re-export initiation [`PlayForm`](crate::initiation::PlayForm) for AbilitySpec IR.
+///
+/// Fast is **not** a kind, **not** a Cond, **not** an invented action in `costs`.
+/// JSON: `play_action` (default) | `fast_window` | `fast_timing`.
+pub use crate::initiation::PlayForm;
+
 /// Full loadable ability spec.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilitySpecIr {
     pub ability_id: AbilityId,
     pub ability_kind: AbilityKind,
+    /// PlayForm. Default `play_action`; omit on non-play. Printed Fast **must** set
+    /// `fast_window` (untimed) or `fast_timing` (hook WHEN/AFTER/WOULD).
+    #[serde(default, skip_serializing_if = "PlayForm::skip_if_play_action")]
+    pub play_form: PlayForm,
     pub hook: AbilityHookIr,
     pub condition: Cond,
     pub limit: LimitIr,
@@ -904,6 +914,8 @@ pub enum AbilityIrError {
     LimitUnlimitedFalse,
     LegacySt6ResolveName,
     MemoryEqEmptyKey,
+    /// `play_form: fast` is only legal on `ability_kind: play`.
+    PlayFormOnNonPlay,
 }
 
 impl std::fmt::Display for AbilityIrError {
@@ -929,6 +941,12 @@ impl std::fmt::Display for AbilityIrError {
                 write!(f, "use ST_6_DETERMINE; ST_6_RESOLVE_RESULT rejected")
             }
             Self::MemoryEqEmptyKey => write!(f, "memory_eq.key empty"),
+            Self::PlayFormOnNonPlay => {
+                write!(
+                    f,
+                    "play_form fast_window/fast_timing requires ability_kind play"
+                )
+            }
         }
     }
 }
@@ -963,6 +981,9 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
     }
     if spec.hook.flow_id.is_empty() {
         return Err(AbilityIrError::EmptyFlowId);
+    }
+    if spec.play_form.is_fast() && spec.ability_kind != AbilityKind::Play {
+        return Err(AbilityIrError::PlayFormOnNonPlay);
     }
     validate_cond(&spec.condition)?;
     validate_limit(&spec.limit)?;
@@ -1381,6 +1402,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
 pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -1425,6 +1447,7 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
 pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.defeat",
     "slot": "AFTER"
@@ -1580,6 +1603,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
 pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -1928,6 +1952,7 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test",
     "slot": "AFTER"
@@ -2023,6 +2048,7 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
 pub const DODGE_01523_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
     "slot": "WHEN"
@@ -2066,6 +2092,7 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
 pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.draw.encounter",
     "slot": "WHEN"
@@ -5359,6 +5386,7 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
 pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
     "slot": "WOULD"
@@ -6584,6 +6612,7 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
 pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
     "slot": "AFTER"
@@ -6980,6 +7009,7 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
 pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "WHEN"
@@ -7556,9 +7586,58 @@ mod tests {
     }
 
     #[test]
+    fn play_form_fast_on_play_loads_standard_default() {
+        let cache = load_ability_json(EMERGENCY_CACHE_01088_PLAY_JSON).expect("01088");
+        assert_eq!(cache.play_form, PlayForm::PlayAction);
+        assert!(!cache.play_form.waives_play_action());
+
+        let cryptic = load_ability_json(CRYPTIC_RESEARCH_01543_PLAY_JSON).expect("01543");
+        assert_eq!(cryptic.play_form, PlayForm::FastWindow);
+        assert!(cryptic.play_form.waives_play_action());
+
+        let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
+        assert_eq!(hunch.play_form, PlayForm::FastWindow);
+
+        for json in [
+            EVIDENCE_01522_PLAY_JSON,
+            LOOK_WHAT_I_FOUND_01579_PLAY_JSON,
+            DODGE_01523_PLAY_JSON,
+            WARD_OF_PROTECTION_01565_PLAY_JSON,
+            COUNTERATTACK_12026_PLAY_JSON,
+            LESSON_LEARNED_12022_PLAY_JSON,
+            GATHER_INTEL_12036_PLAY_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            assert_eq!(
+                spec.play_form,
+                PlayForm::FastTiming,
+                "timed Fast play must set play_form=fast_timing ({})",
+                spec.ability_id
+            );
+            assert_eq!(spec.ability_kind, AbilityKind::Play);
+        }
+
+        let bad = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "play_form": "fast_window",
+  "hook": { "flow_id": "seq.enemy.defeat", "slot": "AFTER" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{ "flow": { "flow_id": "seq.draw.investigator", "env": { "amount": 1, "investigator": "controller" } } }]
+}"#;
+        assert!(matches!(
+            load_ability_json(bad),
+            Err(AbilityIrError::PlayFormOnNonPlay)
+        ));
+    }
+
+    #[test]
     fn gather_intel_12036_fast_timed_play_loads() {
         let spec = load_ability_json(GATHER_INTEL_12036_PLAY_JSON).expect("12036");
         assert_eq!(spec.ability_kind, AbilityKind::Play);
+        assert_eq!(spec.play_form, PlayForm::FastTiming);
         assert_eq!(spec.hook.flow_id, "seq.zone.move");
         assert_eq!(spec.hook.slot, HookSlot::When);
         assert_eq!(spec.costs, vec![CostIr::Resource { amount: 1 }]);
@@ -7784,6 +7863,7 @@ mod tests {
         }
 
         let cryptic = load_ability_json(CRYPTIC_RESEARCH_01543_PLAY_JSON).expect("01543");
+        assert_eq!(cryptic.play_form, PlayForm::FastWindow);
         match &cryptic.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { flow_id, env } => {
