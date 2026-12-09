@@ -600,6 +600,9 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
 /// Event Resolve shell (limbo → effect → `finalize_limbo_discard`) is **kind-driven
 /// policy** for `ability_kind=play` + event cardtype — not a second IR shape and not
 /// encoded in this JSON.
+///
+/// Non-fast Play's 1 action is the **Play action channel**, not [`AbilitySpecIr::costs`].
+/// `costs` holds printed/colon/additional ability costs only (here: resource 0).
 pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -610,7 +613,6 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [
-    { "action": { "amount": 1 } },
     { "resource": { "amount": 0 } }
   ],
   "effect": {
@@ -781,13 +783,7 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Play);
         assert_eq!(spec.hook.flow_id, "seq.ability.resolve");
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
-        assert_eq!(
-            spec.costs,
-            vec![
-                CostIr::Action { amount: 1 },
-                CostIr::Resource { amount: 0 },
-            ]
-        );
+        assert_eq!(spec.costs, vec![CostIr::Resource { amount: 0 }]);
         match &spec.effect {
             EffIr::Nest { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
