@@ -54,6 +54,15 @@ func on_drawn_card_finalize(card_id: StringName) -> void:
 	unregister_by_drawn_card(card_id)
 
 
+func get_by_id(id: StringName) -> Registration:
+	if id == &"":
+		return null
+	for reg in _entries:
+		if reg.id == id:
+			return reg
+	return null
+
+
 func unregister(id: StringName) -> void:
 	if _stat_projections != null:
 		_stat_projections.detach(id)

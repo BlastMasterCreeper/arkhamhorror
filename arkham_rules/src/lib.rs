@@ -88,8 +88,9 @@ pub use damage::{
 pub use defeat::{
     aftermath_after_defeat, cause_source_for_health_recheck, cause_source_for_sanity_recheck,
     check_threshold as defeat_check_threshold, defeat_by_effect, effective_health, effective_sanity,
-    recheck_after_stat_change, threshold_cause, DefeatAftermath, DefeatCause, DefeatError,
-    DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
+    recheck_after_stat_change, resolve_cause_source, threshold_cause, CauseSeed, CauseSourceHit,
+    CauseSourceKind, DefeatAftermath, DefeatCause, DefeatError, DefeatReport,
+    InvestigatorDefeatSpec, MAX_CAUSE_SOURCE_HOPS, STAT_HEALTH, STAT_SANITY,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{

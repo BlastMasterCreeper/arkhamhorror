@@ -13,6 +13,10 @@
 //! card that caused **this** crossing — the damage-writer vs the health-changer —
 //! not merely the last damage ever dealt.
 //!
+//! Callers often only have a **seed** (Registration/Policy id, nested ability ref,
+//! FoldStat `source_card_id`). Final frame `cause_source` must be
+//! [`resolve_cause_source`] over the **provenance chain**, not a one-layer lookup.
+//!
 //! ## Typed aftermath (by `CardType`)
 //! | Subject | Path |
 //! |---|---|
@@ -253,21 +257,229 @@ pub fn recheck_after_stat_change(
     )
 }
 
-/// Prefer last (policy-id order) FoldStat `health` source card bound to `subject_id`.
+/// Prefer last (policy-id order) FoldStat `health` **seed** (`source_card_id`)
+/// bound to `subject_id`.
 ///
-/// That `source_card_id` is the defeat-frame `cause_source` when a health-modifier
-/// payload crosses the damage cap (`cap_trigger=health_change`).
+/// This is a **seed**, not the final defeat-frame attribution guarantee: run
+/// [`resolve_cause_source`] before stamping `cause_source` (`cap_trigger=health_change`).
 pub fn cause_source_for_health_recheck(snap: &Snapshot, subject_id: &str) -> Option<String> {
     fold_stat_source_cards(&snap.data, subject_id, STAT_HEALTH)
         .into_iter()
         .next_back()
 }
 
-/// Prefer last FoldStat `sanity` source card (horror_cap via sanity_change).
+/// Prefer last FoldStat `sanity` seed (horror_cap via sanity_change); then resolve.
 pub fn cause_source_for_sanity_recheck(snap: &Snapshot, subject_id: &str) -> Option<String> {
     fold_stat_source_cards(&snap.data, subject_id, STAT_SANITY)
         .into_iter()
         .next_back()
+}
+
+/// Hop cap for provenance-chain walks (cycle / proxy depth).
+pub const MAX_CAUSE_SOURCE_HOPS: usize = 8;
+
+/// Seed for "you defeat" attribution before multi-hop resolve.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CauseSeed {
+    /// Already a card or investigator id string (still classified).
+    Id(String),
+    /// Registration / Policy id → hop via [`InfoShell::source_card_id`].
+    Registration(String),
+    /// Ability unit provenance (prefer `instance_id`).
+    AbilityUnit {
+        flow_id: String,
+        definition_id: String,
+        ability_id: String,
+        instance_id: String,
+    },
+    /// Loose frame / deal params.
+    FrameHint {
+        cause_source: String,
+        card_id: String,
+        source_ability_id: String,
+        controller_id: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CauseSourceKind {
+    Card,
+    Investigator,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CauseSourceHop {
+    pub seed: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CauseSourceHit {
+    pub id: String,
+    pub kind: CauseSourceKind,
+    pub hops: Vec<CauseSourceHop>,
+    pub truncated: bool,
+}
+
+/// Walk provenance until a terminal **card** or **investigator**.
+///
+/// One-layer `source_card_id` / deal `card_id` is insufficient when the seed is a
+/// Registration, nested ability, or proxy — query the chain (design §5).
+pub fn resolve_cause_source(snap: &Snapshot, seed: CauseSeed) -> Option<CauseSourceHit> {
+    let mut hops = Vec::new();
+    let mut seen = std::collections::BTreeSet::<String>::new();
+    let mut cur = seed;
+    let mut truncated = false;
+
+    for _ in 0..MAX_CAUSE_SOURCE_HOPS {
+        let key = cause_seed_key(&cur);
+        if key.is_empty() {
+            return None;
+        }
+        if !seen.insert(key.clone()) {
+            truncated = true;
+            break;
+        }
+        hops.push(CauseSourceHop { seed: key });
+
+        match classify_cause_seed(snap, &cur) {
+            CauseClass::Terminal { id, kind } => {
+                return Some(CauseSourceHit {
+                    id,
+                    kind,
+                    hops,
+                    truncated,
+                });
+            }
+            CauseClass::Continue(next) => {
+                cur = next;
+            }
+            CauseClass::Fail => return None,
+        }
+    }
+    let _ = (truncated, hops);
+    None
+}
+
+fn cause_seed_key(seed: &CauseSeed) -> String {
+    match seed {
+        CauseSeed::Id(id) => id.clone(),
+        CauseSeed::Registration(id) => format!("reg:{id}"),
+        CauseSeed::AbilityUnit {
+            instance_id,
+            ability_id,
+            definition_id,
+            ..
+        } => {
+            if !instance_id.is_empty() {
+                format!("ability:{instance_id}")
+            } else if !ability_id.is_empty() {
+                format!("ability_id:{ability_id}")
+            } else {
+                format!("def:{definition_id}")
+            }
+        }
+        CauseSeed::FrameHint {
+            cause_source,
+            card_id,
+            source_ability_id,
+            controller_id,
+        } => {
+            if !cause_source.is_empty() {
+                format!("hint:{cause_source}")
+            } else if !card_id.is_empty() {
+                format!("hint:{card_id}")
+            } else if !source_ability_id.is_empty() {
+                format!("hint_ab:{source_ability_id}")
+            } else {
+                format!("hint_ctrl:{controller_id}")
+            }
+        }
+    }
+}
+
+enum CauseClass {
+    Terminal {
+        id: String,
+        kind: CauseSourceKind,
+    },
+    Continue(CauseSeed),
+    Fail,
+}
+
+fn classify_cause_seed(snap: &Snapshot, seed: &CauseSeed) -> CauseClass {
+    match seed {
+        CauseSeed::Id(id) if id.is_empty() => CauseClass::Fail,
+        CauseSeed::Id(id) => classify_id(snap, id),
+        CauseSeed::Registration(reg_id) => {
+            if let Some(pol) = snap.data.constraints.policies.get(reg_id) {
+                let src = pol.shell.source_card_id.clone();
+                if src.is_empty() {
+                    CauseClass::Fail
+                } else {
+                    CauseClass::Continue(CauseSeed::Id(src))
+                }
+            } else {
+                CauseClass::Fail
+            }
+        }
+        CauseSeed::AbilityUnit { instance_id, .. } => {
+            if instance_id.is_empty() {
+                // P1: definition_id → in-play instance under controller.
+                CauseClass::Fail
+            } else {
+                CauseClass::Continue(CauseSeed::Id(instance_id.clone()))
+            }
+        }
+        CauseSeed::FrameHint {
+            cause_source,
+            card_id,
+            source_ability_id,
+            controller_id,
+        } => {
+            if !cause_source.is_empty() {
+                CauseClass::Continue(CauseSeed::Id(cause_source.clone()))
+            } else if !card_id.is_empty() {
+                CauseClass::Continue(CauseSeed::Id(card_id.clone()))
+            } else if !source_ability_id.is_empty() {
+                CauseClass::Continue(CauseSeed::AbilityUnit {
+                    flow_id: String::new(),
+                    definition_id: String::new(),
+                    ability_id: source_ability_id.clone(),
+                    instance_id: String::new(),
+                })
+            } else if !controller_id.is_empty() && is_investigator(snap, controller_id) {
+                CauseClass::Terminal {
+                    id: controller_id.clone(),
+                    kind: CauseSourceKind::Investigator,
+                }
+            } else {
+                CauseClass::Fail
+            }
+        }
+    }
+}
+
+fn classify_id(snap: &Snapshot, id: &str) -> CauseClass {
+    if is_investigator(snap, id) {
+        return CauseClass::Terminal {
+            id: id.into(),
+            kind: CauseSourceKind::Investigator,
+        };
+    }
+    if snap.data.board.cards.contains_key(id) {
+        return CauseClass::Terminal {
+            id: id.into(),
+            kind: CauseSourceKind::Card,
+        };
+    }
+    if snap.data.constraints.policies.contains_key(id) {
+        return CauseClass::Continue(CauseSeed::Registration(id.into()));
+    }
+    // Unknown id: treat as card terminal (caller stamped a card not yet on board).
+    CauseClass::Terminal {
+        id: id.into(),
+        kind: CauseSourceKind::Card,
+    }
 }
 
 /// Entry 3 — card-text defeat: no token threshold; always shared typed aftermath.
@@ -582,8 +794,14 @@ mod tests {
         assert_eq!(
             cause_source_for_health_recheck(&snap, "E1").as_deref(),
             Some("debuff"),
-            "health-modifier payload source_card_id is cause_source"
+            "health-modifier payload source_card_id is seed"
         );
+
+        let hit = resolve_cause_source(&snap, CauseSeed::Registration("hp_minus1".into()))
+            .expect("policy → source_card_id");
+        assert_eq!(hit.id, "debuff");
+        assert_eq!(hit.kind, CauseSourceKind::Card);
+        assert!(hit.hops.len() >= 2, "registration hop then card terminal");
 
         let (out, rep) =
             recheck_after_stat_change(snap, &defs, None, "E1", "loc", &routes(), None).unwrap();
@@ -598,6 +816,75 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn resolve_cause_source_ability_unit_to_instance() {
+        let (snap, _defs) = enemy_board(2, 3);
+        let hit = resolve_cause_source(
+            &snap,
+            CauseSeed::AbilityUnit {
+                flow_id: "seq.effect.deal".into(),
+                definition_id: "01020".into(),
+                ability_id: "fight".into(),
+                instance_id: "E1".into(),
+            },
+        )
+        .expect("instance_id terminal");
+        assert_eq!(hit.id, "E1");
+        assert_eq!(hit.kind, CauseSourceKind::Card);
+    }
+
+    #[test]
+    fn resolve_cause_source_investigator_terminal() {
+        let (snap, _defs) = investigator_board(7, 7);
+        let hit = resolve_cause_source(&snap, CauseSeed::Id("inv1".into())).expect("inv");
+        assert_eq!(hit.id, "inv1");
+        assert_eq!(hit.kind, CauseSourceKind::Investigator);
+    }
+
+    #[test]
+    fn resolve_cause_source_cycle_truncates() {
+        let (mut snap, _defs) = enemy_board(2, 3);
+        // Two policies that point at each other as source_card_id masquerading as reg ids.
+        let mut a = fold_stat_policy(
+            "pol_a",
+            "pol_b",
+            ModifierPayload {
+                stat: STAT_HEALTH.into(),
+                op: "add".into(),
+                value: -1,
+                ..ModifierPayload::default()
+            },
+        );
+        a.shell.subject = Subject::Bound {
+            card_id: "E1".into(),
+        };
+        let mut b = fold_stat_policy(
+            "pol_b",
+            "pol_a",
+            ModifierPayload {
+                stat: STAT_HEALTH.into(),
+                op: "add".into(),
+                value: -1,
+                ..ModifierPayload::default()
+            },
+        );
+        b.shell.subject = Subject::Bound {
+            card_id: "E1".into(),
+        };
+        snap.data
+            .constraints
+            .policies
+            .insert(a.shell.id.clone(), a);
+        snap.data
+            .constraints
+            .policies
+            .insert(b.shell.id.clone(), b);
+        assert!(
+            resolve_cause_source(&snap, CauseSeed::Registration("pol_a".into())).is_none(),
+            "cycle must not invent a terminal"
+        );
     }
 
     #[test]

@@ -28,6 +28,7 @@ const FLOW_LEAVE := &"seq.defeat.leave_play"
 
 ## 基本行动 / 有宿主卡的归因：有卡用卡，无卡用调查员 id（ownership）。
 ## 禁止铸造虚拟默认卡；`controller_of(inv)` → inv 自身。
+## 返回值仍是 **seed**；写击败帧前须 `resolve_cause_source`（§5 多跳）。
 static func cause_source_for_actor(
 	investigator_id: StringName,
 	source_card_id: StringName = &""
@@ -35,6 +36,142 @@ static func cause_source_for_actor(
 	if source_card_id != &"":
 		return source_card_id
 	return investigator_id
+
+
+## 多跳 provenance 上限（环 / 代理链）；触顶 → truncated，不发明虚拟卡。
+const MAX_CAUSE_SOURCE_HOPS := 8
+
+
+## 将伤害/health-mod **种子**解析为终端 cause_source（卡或调查员）。
+## 一层 `source_card_id` / deal params 不够时沿 Registration → AbilityUnitRef → 卡/调查员走链。
+## `seed`：StringName，或 Dictionary FrameHint / AbilityUnitRef.to_log_dict()。
+static func resolve_cause_source(game_ctx: GameContext, seed: Variant) -> StringName:
+	var hit := resolve_cause_source_hit(game_ctx, seed)
+	return hit.get("id", &"") as StringName
+
+
+## 详细命中：`{ id, kind, hops, truncated }`；kind = &"card" | &"investigator" | &""。
+static func resolve_cause_source_hit(game_ctx: GameContext, seed: Variant) -> Dictionary:
+	var hops: Array = []
+	var seen: Dictionary = {}
+	var cur: Variant = seed
+	var truncated := false
+	for _i in range(MAX_CAUSE_SOURCE_HOPS):
+		var key := _cause_seed_key(cur)
+		if key == &"":
+			return _cause_hit(&"", &"", hops, truncated)
+		if seen.has(key):
+			truncated = true
+			break
+		seen[key] = true
+		hops.append({"seed": key})
+
+		var classified := _classify_cause_seed(game_ctx, cur)
+		var kind: StringName = classified.get("kind", &"") as StringName
+		var id: StringName = classified.get("id", &"") as StringName
+		var next: Variant = classified.get("next", null)
+
+		if kind == &"card" or kind == &"investigator":
+			return _cause_hit(id, kind, hops, truncated)
+		if next == null or _cause_seed_key(next) == &"":
+			## 无法再 hop：若 id 非空权当终端猜测，否则失败。
+			if id != &"":
+				return _cause_hit(id, &"card", hops, truncated)
+			return _cause_hit(&"", &"", hops, truncated)
+		cur = next
+	return _cause_hit(&"", &"", hops, true)
+
+
+static func _cause_hit(
+	id: StringName, kind: StringName, hops: Array, truncated: bool
+) -> Dictionary:
+	return {"id": id, "kind": kind, "hops": hops, "truncated": truncated}
+
+
+static func _cause_seed_key(seed: Variant) -> StringName:
+	if seed == null:
+		return &""
+	if typeof(seed) == TYPE_STRING_NAME or typeof(seed) == TYPE_STRING:
+		return seed as StringName
+	if typeof(seed) == TYPE_DICTIONARY:
+		var d: Dictionary = seed
+		if d.has("instance_id") and str(d.get("instance_id", "")) != "":
+			return StringName("ability:%s" % str(d.get("instance_id")))
+		if d.has("cause_source") and str(d.get("cause_source", "")) != "":
+			return StringName("hint:%s" % str(d.get("cause_source")))
+		if d.has("card_id") and str(d.get("card_id", "")) != "":
+			return StringName("hint:%s" % str(d.get("card_id")))
+		if d.has("id") and str(d.get("id", "")) != "":
+			return StringName("ref:%s" % str(d.get("id")))
+		if d.has("ability_id") and str(d.get("ability_id", "")) != "":
+			return StringName("ability_id:%s" % str(d.get("ability_id")))
+	return &""
+
+
+## 分类当前种子：终端 card/investigator，或给出 next hop。
+static func _classify_cause_seed(game_ctx: GameContext, seed: Variant) -> Dictionary:
+	if typeof(seed) == TYPE_DICTIONARY:
+		return _classify_cause_dict(game_ctx, seed as Dictionary)
+	var id := seed as StringName
+	if id == &"":
+		return {"kind": &"", "id": &"", "next": null}
+	if _is_investigator_id(game_ctx, id):
+		return {"kind": &"investigator", "id": id, "next": null}
+	if _is_card_id(game_ctx, id):
+		return {"kind": &"card", "id": id, "next": null}
+	var from_reg := _hop_registration_source(game_ctx, id)
+	if from_reg != &"":
+		return {"kind": &"", "id": &"", "next": from_reg}
+	## 未知 id：保守当作卡终端（调用方已给卡 id、世界尚未登记时）。
+	return {"kind": &"card", "id": id, "next": null}
+
+
+static func _classify_cause_dict(game_ctx: GameContext, d: Dictionary) -> Dictionary:
+	## AbilityUnitRef / log dict
+	if d.has("instance_id") or d.has("definition_id") or d.has("ability_id"):
+		var inst: StringName = d.get("instance_id", &"") as StringName
+		if inst != &"":
+			return {"kind": &"", "id": &"", "next": inst}
+		## definition-only：P1 再按 controller 场上定位；P0 停。
+		return {"kind": &"", "id": &"", "next": null}
+	## FrameHint
+	var cs: StringName = d.get("cause_source", &"") as StringName
+	if cs != &"":
+		return {"kind": &"", "id": &"", "next": cs}
+	var card: StringName = d.get("card_id", &"") as StringName
+	if card != &"":
+		return {"kind": &"", "id": &"", "next": card}
+	var ab: StringName = d.get("source_ability_id", &"") as StringName
+	if ab != &"":
+		return {"kind": &"", "id": &"", "next": {"ability_id": ab}}
+	var inv: StringName = d.get("controller_id", &"") as StringName
+	if inv != &"" and _is_investigator_id(game_ctx, inv):
+		return {"kind": &"investigator", "id": inv, "next": null}
+	return {"kind": &"", "id": &"", "next": null}
+
+
+static func _is_investigator_id(game_ctx: GameContext, id: StringName) -> bool:
+	if game_ctx == null or game_ctx.state == null or game_ctx.state.registry == null or id == &"":
+		return false
+	return game_ctx.state.registry.get_investigator(id) != null
+
+
+static func _is_card_id(game_ctx: GameContext, id: StringName) -> bool:
+	if game_ctx == null or game_ctx.state == null or game_ctx.state.registry == null or id == &"":
+		return false
+	return game_ctx.state.registry.get_card(id) != null
+
+
+## Registration → 卡宿主 hop（controller_id 常为挂载卡；drawn_card 视 WHILE_DRAWN）。
+static func _hop_registration_source(game_ctx: GameContext, reg_id: StringName) -> StringName:
+	if game_ctx == null or game_ctx.registrations == null or reg_id == &"":
+		return &""
+	var reg: Registration = game_ctx.registrations.get_by_id(reg_id)
+	if reg == null:
+		return &""
+	if reg.controller_id != &"":
+		return reg.controller_id
+	return reg.drawn_card_id
 
 
 static func nest_or_run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
@@ -110,7 +247,9 @@ static func _enemy_damage_cap(
 		"cap_trigger": cap_trigger,
 	}
 	if cause_source != &"":
-		params["cause_source"] = cause_source
+		## seed → 多跳解析后的终端（卡或调查员）；可选保留种子供调试。
+		params["cause_source_seed"] = cause_source
+		params["cause_source"] = resolve_cause_source(game_ctx, cause_source)
 	return nest_or_run(game_ctx, params)
 
 
@@ -227,7 +366,8 @@ static func defeat_enemy_effect(
 		"cause": CAUSE_EFFECT,
 	}
 	if cause_source != &"":
-		params["cause_source"] = cause_source
+		params["cause_source_seed"] = cause_source
+		params["cause_source"] = resolve_cause_source(game_ctx, cause_source)
 	return nest_or_run(game_ctx, params)
 
 
@@ -369,11 +509,17 @@ static func _normalize_params(game_ctx: GameContext, params: Dictionary) -> Dict
 		p["definition_id"] = p.get("definition_id", _enemy_definition_id(game_ctx, enemy_id))
 		if not p.has("cause"):
 			p["cause"] = CAUSE_DAMAGE_CAP
-		## 保留 cause_source（本次过线归因卡）；空串也保留键以便 TC/Cond 读 step。
+		## 保留 cause_source（解析后的终端卡/调查员）；空串也保留键以便 TC/Cond 读 step。
+		## 若调用方只给了种子、尚未 resolve，在此再走一遍多跳查询。
 		if not p.has("cause_source"):
 			p["cause_source"] = &""
 		else:
-			p["cause_source"] = p.get("cause_source", &"") as StringName
+			var raw_cs: StringName = p.get("cause_source", &"") as StringName
+			if not p.has("cause_source_seed") and raw_cs != &"":
+				p["cause_source_seed"] = raw_cs
+			p["cause_source"] = (
+				resolve_cause_source(game_ctx, raw_cs) if raw_cs != &"" else &""
+			)
 		## 阈值类：伤变 vs 血变（缺省伤变，兼容旧调用）。
 		var cause: StringName = p.get("cause", CAUSE_DAMAGE_CAP) as StringName
 		if cause == CAUSE_DAMAGE_CAP or cause == CAUSE_HORROR_CAP:
