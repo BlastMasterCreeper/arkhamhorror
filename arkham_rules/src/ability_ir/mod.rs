@@ -208,6 +208,8 @@ pub enum SetSpec {
     InvestigatorsInGame,
     /// Enemies at the ability controller's location (12131 Mutated!).
     EnemiesAtControllerLocation,
+    /// Cards in the ability controller's hand (12127 Extraplanar Visions).
+    CardsInControllerHand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -3073,6 +3075,356 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
   }
 }"#;
 
+/// === NotZ B13 — composable Cond volume ===
+
+/// 12045 M1903 Hammerless — spend ammo: Fight (agility); +1 damage if target exhausted.
+///
+/// Uses(4 ammo) is definition uses. Exhausted bonus gated at fight-kernel (`gate`).
+pub const M1903_12045_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "spend_token": { "token": "ammo", "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "agility",
+        "damage_bonus": 1,
+        "damage_bonus_gate": "target_exhausted",
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12135 Emergent Evils — Resign; each investigator resigns.
+pub const EMERGENT_EVILS_12135_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.resign",
+      "env": {
+        "investigator": "each_investigator"
+      }
+    }
+  }
+}"#;
+
+/// 12127 Extraplanar Visions — test willpower or intellect (X=hand size); fail → damage + random discard.
+pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12127:skill",
+      "kind": "choose_branch",
+      "candidates_spec": "option:willpower|option:intellect",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "picked_skill",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "memory:picked_skill",
+            "difficulty_source": "count:cards_in_controller_hand",
+            "st7_plan": "12127:st7:on_fail"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"{
+  "seq": [
+    {
+      "nest": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    },
+    {
+      "nest": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "mode": "random",
+          "zone": "hand",
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 12074 Hunter's Instinct — after engage: spend supply + exhaust → event from discard to hand.
+pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.engage",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "spend_token": { "token": "supply", "amount": 1 } },
+    "exhaust_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12074:event",
+      "kind": "target_entity",
+      "candidates_spec": "discard_level0_event:controller",
+      "default_spec": "first_viable",
+      "bind_key": "picked_card",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "card": "memory:picked_card",
+            "to": "controller_hand"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12037 Through the Cracks — Evade; +1 agility per clue (max +3); may disengage+move on success.
+pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.evade",
+      "env": {
+        "skill": "agility",
+        "skill_modifier_per_clue": 1,
+        "skill_modifier_max": 3,
+        "investigator": "controller",
+        "st7_plan": "12037:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12037:flee",
+    "kind": "choose_branch",
+    "candidates_spec": "option:flee|option:stay",
+    "default_spec": "option:stay",
+    "bind_key": "flee_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "flee_choice" } }, { "lit": "flee" } ] },
+        "then": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.engage",
+                "env": {
+                  "mode": "disengage_all",
+                  "investigator": "controller"
+                }
+              }
+            },
+            {
+              "ask": {
+                "ask_id": "12037:destination",
+                "kind": "target_entity",
+                "candidates_spec": "location_connecting_revealed:controller",
+                "default_spec": "first_viable",
+                "bind_key": "picked_location",
+                "cont": {
+                  "nest": {
+                    "flow_id": "seq.effect.move",
+                    "env": {
+                      "move_kind": "move",
+                      "subject": "controller",
+                      "destination": "memory:picked_location"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": { "pass": null }
+      }
+    }
+  }
+}"#;
+
+/// 12041 Through the Cracks — same tree; +2 agility per clue (max +6).
+pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.evade",
+      "env": {
+        "skill": "agility",
+        "skill_modifier_per_clue": 2,
+        "skill_modifier_max": 6,
+        "investigator": "controller",
+        "st7_plan": "12037:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+/// 12183 Sewer Tunnels — Forced after enter: discard encounter until enemy, then draw it.
+pub const SEWER_TUNNELS_12183_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      { "step": "destination" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.encounter",
+      "env": {
+        "mode": "discard_until_enemy_then_draw",
+        "investigator": "performing"
+      }
+    }
+  }
+}"#;
+
+/// 12157 Arcane Lock — attach to location; action test (4) to discard.
+///
+/// Additional action cost to enter/leave = Restriction Register (enter-play mount).
+pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "card": "self",
+            "to": "attach_controller_location",
+            "limit_one_per_location": "true"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "template": "additional_action_cost_enter_leave_attached",
+            "bearer": "self"
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
+  "ability_id": "action:1",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12157:skill",
+      "kind": "choose_branch",
+      "candidates_spec": "option:willpower|option:intellect",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "picked_skill",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "memory:picked_skill",
+            "difficulty": 4,
+            "st7_plan": "12157:st7:on_success"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+pub const ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "nest": {
+    "flow_id": "seq.effect.discard_card",
+    "env": {
+      "card": "self"
+    }
+  }
+}"#;
+
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
 pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
@@ -5157,6 +5509,125 @@ mod tests {
             COUNTERATTACK_12026_PLAY_JSON,
             JUMPSUIT_12075_FREE_JSON,
             SEWER_CULVERT_12182_ACTION_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+        #[test]
+    fn b13_m1903_evils_extraplanar_hunter_load() {
+        let gun = load_ability_json(M1903_12045_ACTION_JSON).expect("12045");
+        assert_eq!(
+            gun.costs,
+            vec![
+                CostIr::Action { amount: 1 },
+                CostIr::SpendToken {
+                    token: "ammo".into(),
+                    amount: 1
+                },
+            ]
+        );
+        match &gun.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
+                assert_eq!(
+                    env.get("damage_bonus_gate"),
+                    Some(&EnvValue::Str("target_exhausted".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let evils = load_ability_json(EMERGENT_EVILS_12135_ACTION_JSON).expect("12135");
+        match &evils.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.resign");
+                assert_eq!(
+                    env.get("investigator"),
+                    Some(&EnvValue::Str("each_investigator".into()))
+                );
+            }
+            other => panic!("expected resign, got {other:?}"),
+        }
+
+        let extra = load_ability_json(EXTRAPLANAR_VISIONS_12127_REVELATION_JSON).expect("12127");
+        match &extra.effect {
+            EffIr::Ask { cont, .. } => match cont.as_ref() {
+                EffIr::Nest { env, .. } => assert_eq!(
+                    env.get("difficulty_source"),
+                    Some(&EnvValue::Str("count:cards_in_controller_hand".into()))
+                ),
+                other => panic!("expected nest, got {other:?}"),
+            },
+            other => panic!("expected ask, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON).unwrap(),
+            EffIr::Seq(xs) if xs.len() == 2
+        ));
+
+        let hunt = load_ability_json(HUNTERS_INSTINCT_12074_REACTION_JSON).expect("12074");
+        assert_eq!(hunt.hook.flow_id, "seq.engage");
+        assert!(hunt.costs.iter().any(|c| matches!(c, CostIr::ExhaustSelf)));
+    }
+
+    #[test]
+    fn b13_cracks_sewer_arcane_load() {
+        let c37 = load_ability_json(THROUGH_THE_CRACKS_12037_PLAY_JSON).expect("12037");
+        match &c37.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.evade");
+                assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(3)));
+            }
+            other => panic!("expected evade, got {other:?}"),
+        }
+        let c41 = load_ability_json(THROUGH_THE_CRACKS_12041_PLAY_JSON).expect("12041");
+        match &c41.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill_modifier_per_clue"), Some(&EnvValue::Int(2)));
+                assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(6)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Ask { .. }
+        ));
+
+        let sewer = load_ability_json(SEWER_TUNNELS_12183_FORCED_JSON).expect("12183");
+        assert_eq!(
+            sewer.condition.normalize(),
+            Cond::eq(
+                Val::step(StepField::Destination),
+                Val::location_of(Val::entity(EntityRef::Source)),
+            )
+        );
+        match &sewer.effect {
+            EffIr::Nest { env, .. } => assert_eq!(
+                env.get("mode"),
+                Some(&EnvValue::Str("discard_until_enemy_then_draw".into()))
+            ),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let lock = load_ability_json(ARCANE_LOCK_12157_REVELATION_JSON).expect("12157 rev");
+        match &lock.effect {
+            EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
+            other => panic!("expected seq, got {other:?}"),
+        }
+        let lock_a = load_ability_json(ARCANE_LOCK_12157_ACTION_JSON).expect("12157 act");
+        assert!(matches!(lock_a.effect, EffIr::Ask { .. }));
+        assert!(matches!(
+            load_eff_json(ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Nest { .. }
+        ));
+
+        for json in [
+            M1903_12045_ACTION_JSON,
+            THROUGH_THE_CRACKS_12037_PLAY_JSON,
+            SEWER_TUNNELS_12183_FORCED_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
