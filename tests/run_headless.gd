@@ -413,6 +413,12 @@ func _initialize() -> void:
 	_run_test("G5-10 unowned story asset defeat to REMOVED", _test_g5_unowned_story_asset_removed)
 	_run_test("G5-11 weakness enemy defeat to owner discard", _test_g5_weakness_enemy_owner_discard)
 	_run_test("G5-12 vengeance enemy defeat to victory display", _test_g5_vengeance_to_victory_display)
+	_run_test("G5-13 damage write stamps resolved cause_source", _test_g5_damage_cause_source_card)
+	_run_test("G5-14 registration seed resolves to host card", _test_g5_cause_source_reg_hop)
+	_run_test("G5-15 basic fight cause_source is investigator", _test_g5_cause_source_inv)
+	_run_test("G5-16 health change recheck cause_source", _test_g5_health_change_cause_source)
+	_run_test("G5-17 direct defeat effect cause_source", _test_g5_effect_defeat_cause_source)
+	_run_test("G5-18 FrameHint provenance resolves", _test_g5_cause_source_frame_hint)
 	_run_test("ZM-01 seq.zone.move catalog", _test_zm_catalog)
 	_run_test("ZM-02 leave play on discard from play", _test_zm_leave_play_discard_asset)
 	_run_test("ZM-03 enemy discard-from-play leave play", _test_zm_enemy_discard_leave_play)
@@ -9778,6 +9784,160 @@ func _test_g5_vengeance_to_victory_display() -> bool:
 		and h.ctx.state.victory_display.has(card_id)
 		and card != null
 		and card.zone == AhcEnums.Zone.VICTORY_DISPLAY
+	)
+
+
+func _test_g5_damage_cause_source_card() -> bool:
+	## 伤变：seed=武器卡 → 帧 cause_source=武器卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_cs", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_dmg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, weapon)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_reg_hop() -> bool:
+	## Registration id 种子 → hop 到挂载卡 controller_id。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_reg", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_reg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var tpl := RegistrationTemplate.lasting_modifier(
+		weapon,
+		AhcEnums.DurationAnchorKind.THIS_TURN,
+		ModifierPayload.attack_damage_bonus(0)
+	)
+	var reg_id := h.ctx.registrations.register(tpl)
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, reg_id)
+	if hit.get("id", &"") != weapon or hit.get("kind", &"") != &"card":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, reg_id)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cause_source_seed", &"") == reg_id
+	)
+
+
+func _test_g5_cause_source_inv() -> bool:
+	## 基本 Fight：cause_source_for_actor → inv id；resolve 终端为调查员。
+	var h := RuleTestHarness.new(42)
+	var seed := DefeatFlow.cause_source_for_actor(&"inv_1", &"")
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, seed)
+	return (
+		seed == &"inv_1"
+		and hit.get("id", &"") == &"inv_1"
+		and hit.get("kind", &"") == &"investigator"
+	)
+
+
+func _test_g5_health_change_cause_source() -> bool:
+	## 血变：降 health 过线 → cap_trigger=health_change；cause_source=改血卡。
+	var h := RuleTestHarness.new(42)
+	var debuff := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"debuff_g5_hp", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hp", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 3}}
+	)
+	if enemy_id == &"" or debuff == &"":
+		return false
+	var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+	enemy.damage = 2
+	var res := DefeatFlow.apply_enemy_health_change(h.ctx, enemy_id, 2, debuff)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == debuff
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_HEALTH_CHANGE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_effect_defeat_cause_source() -> bool:
+	## 直败：cause_source=发动卡。
+	var h := RuleTestHarness.new(42)
+	var event_card := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"event_g5_df", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_fx", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 5}}
+	)
+	if enemy_id == &"" or event_card == &"":
+		return false
+	var res := DefeatFlow.defeat_enemy_effect(h.ctx, enemy_id, event_card)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == event_card
+		and res.get("cause", &"") == DefeatFlow.CAUSE_EFFECT
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_frame_hint() -> bool:
+	## FrameHint / AbilityUnitRef dict → instance_id 卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_hint", {"health": 1}
+	)
+	if weapon == &"":
+		return false
+	var hint := {
+		"instance_id": weapon,
+		"definition_id": &"weapon_g5_hint",
+		"ability_id": &"fight",
+		"flow_id": &"seq.effect.deal",
+	}
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, hint)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hint", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"":
+		return false
+	var res := DefeatFlow.nest_or_run(
+		h.ctx,
+		{
+			"subject": DefeatFlow.SUBJECT_ENEMY,
+			"enemy_id": enemy_id,
+			"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+			"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+			"cause_source": hint,
+		}
+	)
+	## 伤未满时 _eligible 可能拒；先灌满伤再 nest。
+	if not bool(res.get("defeated", false)):
+		var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+		if enemy != null:
+			enemy.damage = enemy.health
+		res = DefeatFlow.nest_or_run(
+			h.ctx,
+			{
+				"subject": DefeatFlow.SUBJECT_ENEMY,
+				"enemy_id": enemy_id,
+				"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+				"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+				"cause_source": hint,
+			}
+		)
+	return (
+		hit.get("id", &"") == weapon
+		and bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
 	)
 
 

@@ -25,7 +25,7 @@
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::eliminate::{eliminate_body, EliminateError, EliminateReport, EliminateSpec};
-use crate::query::{fold_stat_source_cards, query_stat_for_subject};
+use crate::query::{fold_stat_policies, fold_stat_source_cards, query_stat_for_subject};
 use crate::world::{CardType, Snapshot};
 use crate::zone::{leave_play_routed, LeaveDestKind, LeaveRoutes, ZoneError};
 
@@ -273,6 +273,28 @@ pub fn cause_source_for_sanity_recheck(snap: &Snapshot, subject_id: &str) -> Opt
     fold_stat_source_cards(&snap.data, subject_id, STAT_SANITY)
         .into_iter()
         .next_back()
+}
+
+/// Health-recheck: last FoldStat policy id → provenance walk → terminal cause_source.
+pub fn resolved_cause_source_for_health_recheck(
+    snap: &Snapshot,
+    subject_id: &str,
+) -> Option<CauseSourceHit> {
+    let (policy_id, _) = fold_stat_policies(&snap.data, subject_id, STAT_HEALTH)
+        .into_iter()
+        .next_back()?;
+    resolve_cause_source(snap, CauseSeed::Registration(policy_id))
+}
+
+/// Sanity-recheck: last FoldStat policy → terminal cause_source.
+pub fn resolved_cause_source_for_sanity_recheck(
+    snap: &Snapshot,
+    subject_id: &str,
+) -> Option<CauseSourceHit> {
+    let (policy_id, _) = fold_stat_policies(&snap.data, subject_id, STAT_SANITY)
+        .into_iter()
+        .next_back()?;
+    resolve_cause_source(snap, CauseSeed::Registration(policy_id))
 }
 
 /// Hop cap for provenance-chain walks (cycle / proxy depth).
@@ -803,6 +825,11 @@ mod tests {
         assert_eq!(hit.kind, CauseSourceKind::Card);
         assert!(hit.hops.len() >= 2, "registration hop then card terminal");
 
+        let resolved = resolved_cause_source_for_health_recheck(&snap, "E1")
+            .expect("policy walk from health recheck");
+        assert_eq!(resolved.id, "debuff");
+        assert_eq!(resolved.kind, CauseSourceKind::Card);
+
         let (out, rep) =
             recheck_after_stat_change(snap, &defs, None, "E1", "loc", &routes(), None).unwrap();
         assert!(rep.defeated);
@@ -841,6 +868,23 @@ mod tests {
         let hit = resolve_cause_source(&snap, CauseSeed::Id("inv1".into())).expect("inv");
         assert_eq!(hit.id, "inv1");
         assert_eq!(hit.kind, CauseSourceKind::Investigator);
+    }
+
+    #[test]
+    fn resolve_cause_source_frame_hint_to_card() {
+        let (snap, _defs) = enemy_board(2, 3);
+        let hit = resolve_cause_source(
+            &snap,
+            CauseSeed::FrameHint {
+                cause_source: String::new(),
+                card_id: "E1".into(),
+                source_ability_id: String::new(),
+                controller_id: String::new(),
+            },
+        )
+        .expect("hint card_id");
+        assert_eq!(hit.id, "E1");
+        assert_eq!(hit.kind, CauseSourceKind::Card);
     }
 
     #[test]

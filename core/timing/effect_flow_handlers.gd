@@ -251,12 +251,18 @@ static func _damage_one(
 				sid = params.get(
 					"enemy_id", params.get("card_id", params.get("primary_id", &""))
 				)
-			return DealSubject.apply(game_ctx, kind, sid, amount)
+			var cs: StringName = params.get(
+				"cause_source", params.get("source", params.get("card_id", &""))
+			) as StringName
+			return DealSubject.apply(game_ctx, kind, sid, amount, cs)
 		&"asset", &"card":
 			var asset_id: StringName = override_id
 			if asset_id == &"":
 				asset_id = params.get("card_id", params.get("asset_id", &""))
-			return DealSubject.apply(game_ctx, kind, asset_id, amount)
+			var asset_cs: StringName = params.get(
+				"cause_source", params.get("source", params.get("card_id", &""))
+			) as StringName
+			return DealSubject.apply(game_ctx, kind, asset_id, amount, asset_cs)
 		_:
 			## 调查员承伤无 legs = 待分配，无分配帧不写。
 			return 0
@@ -391,8 +397,32 @@ static func register_buff(game_ctx: GameContext, params: Dictionary) -> Dictiona
 			&"last_register_id",
 			reg_id
 		)
-	return {"ok": reg_id != &"", "reg_id": reg_id}
-
+	## 可选：注册后血变 recheck（params 显式给出敌人 + 新血量 / 仅 recheck）。
+	## 种子优先 reg_id（多跳 → 挂载卡），否则 card_id / controller。
+	var recheck_enemy: StringName = params.get(
+		"health_recheck_enemy_id", params.get("recheck_enemy_id", &"")
+	) as StringName
+	var defeat_res := {}
+	if recheck_enemy != &"":
+		var seed: StringName = reg_id
+		if seed == &"":
+			seed = params.get(
+				"cause_source",
+				params.get("card_id", (template as RegistrationTemplate).controller_id)
+			) as StringName
+		if params.has("new_health"):
+			defeat_res = DefeatFlow.apply_enemy_health_change(
+				game_ctx, recheck_enemy, int(params.get("new_health", 0)), seed
+			)
+		else:
+			defeat_res = DefeatFlow.recheck_enemy_after_stat_change(
+				game_ctx, recheck_enemy, seed
+			)
+	return {
+		"ok": reg_id != &"",
+		"reg_id": reg_id,
+		"defeat": defeat_res,
+	}
 
 static func unregister_buff(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.registrations == null:
@@ -648,6 +678,7 @@ static func _deal_non_elite_with_health_at_attached(
 	amount: int
 ) -> int:
 	var source: StringName = params.get("source", params.get("card_id", &""))
+	var cause_source: StringName = params.get("cause_source", source) as StringName
 	var loc_id := _attached_location_id(game_ctx, source)
 	if loc_id == &"":
 		return 0
@@ -666,7 +697,9 @@ static func _deal_non_elite_with_health_at_attached(
 		var card := game_ctx.state.registry.get_card(enemy_id)
 		if card != null and _has_elite_trait(card.id.definition_id):
 			continue
-		var result := EnemyDefeatResolver.deal_damage(game_ctx, enemy_id, amount)
+		var result := EnemyDefeatResolver.deal_damage(
+			game_ctx, enemy_id, amount, cause_source
+		)
 		if bool(result.get("ok", false)):
 			dealt += amount
 	return dealt

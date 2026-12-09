@@ -1007,8 +1007,11 @@ func _execute_deal_damage_enemy(node: CompositionNode) -> bool:
 	if enemy_id == &"":
 		return false
 	var amount := maxi(node.marker_delta, 1)
-	## 能力宿主卡 = 击败 cause_source（「you defeat」）。
-	var cause_source: StringName = node.card_id
+	## 击败归因种子：卡宿主 / provenance → resolve 成终端后再写入伤/帧。
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
 	var result := EnemyDefeatResolver.deal_damage(
 		_game_ctx, enemy_id, amount, cause_source
 	)
@@ -1855,6 +1858,10 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 		flow_id = &"seq.effect.deal.assignable"
 	elif flow_id == &"" or flow_id == &"seq.effect.damage":
 		flow_id = &"seq.effect.deal"
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
 	var nest_params := {
 		"controller_id": inv_id,
 		"direct": node.is_direct,
@@ -1862,6 +1869,7 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 		"source": node.card_id,
 		"card_id": node.card_id,
 		"enemy_id": enemy_id,
+		"cause_source": cause_source,
 	}
 	## bundle：伤+恐同条；否则单 kind+amount。
 	if node.atom_name == &"nest_deal_assignable" or node.definition_id == &"deal_bundle":

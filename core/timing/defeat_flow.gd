@@ -221,9 +221,9 @@ static func check_enemy_damage_cap(
 
 
 ## 血变路径：effective health 变更后 recheck（对齐 Rust `recheck_after_stat_change`）。
-## `cause_source` = **health-modifier payload 的来源卡**
-## （FoldStat / Registration 的 `source_card_id`，或瞬时改血效果卡）—
-## **不是** subject 敌人，也 **不是** 先前堆伤的卡。cap_trigger=health_change。
+## `cause_source` 参数是 **种子**（FoldStat/Registration 的 source 卡，或 Policy/reg id）—
+## 写帧前经 `resolve_cause_source`。**不是** subject 敌人，也 **不是** 先前堆伤的卡。
+## cap_trigger=health_change。
 static func recheck_enemy_after_stat_change(
 	game_ctx: GameContext,
 	enemy_id: StringName,
@@ -232,6 +232,46 @@ static func recheck_enemy_after_stat_change(
 	return _enemy_damage_cap(
 		game_ctx, enemy_id, cause_source, CAP_TRIGGER_HEALTH_CHANGE
 	)
+
+
+## 瞬时改敌 health（血变入口）：写入新值后若已过线 → recheck（seed → resolve）。
+## 所有中局改敌血量应走此 API，禁止裸写 `enemy.health` 后不 recheck。
+static func apply_enemy_health_change(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	new_health: int,
+	cause_source_seed: StringName = &""
+) -> Dictionary:
+	if game_ctx == null or game_ctx.state == null or enemy_id == &"":
+		return {"ok": false, "defeated": false, "error": "invalid_params"}
+	var enemy := game_ctx.state.registry.get_enemy(enemy_id)
+	if enemy == null:
+		return {"ok": false, "defeated": false, "error": "unknown_enemy"}
+	enemy.health = new_health
+	var recheck := recheck_enemy_after_stat_change(
+		game_ctx, enemy_id, cause_source_seed
+	)
+	recheck["ok"] = true
+	recheck["health"] = enemy.health
+	return recheck
+
+
+## Composition 叶 → 击败归因种子：卡宿主优先，否则 AbilityUnitRef / FrameHint。
+static func seed_from_composition(node: CompositionNode) -> Variant:
+	if node == null:
+		return &""
+	if node.card_id != &"":
+		return node.card_id
+	if node.provenance != null:
+		var d := node.provenance.to_log_dict()
+		if str(d.get("instance_id", "")) != "" or str(d.get("ability_id", "")) != "":
+			return d
+	if node.source_ability_id != &"":
+		return {
+			"source_ability_id": node.source_ability_id,
+			"controller_id": node.inv_id,
+		}
+	return &""
 
 
 static func _enemy_damage_cap(
@@ -416,14 +456,28 @@ static func resolve(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			"defeated": false,
 			"cancelled": true,
 			"subject": subject,
+			"cause_source": p.get("cause_source", &""),
+			"cause_source_seed": p.get("cause_source_seed", &""),
+			"cap_trigger": p.get("cap_trigger", &""),
+			"cause": p.get("cause", &""),
 		}
+	var leave_res: Dictionary
 	if (
 		game_ctx != null
 		and game_ctx.sequence_catalog != null
 		and game_ctx.sequence_catalog.has_flow(FLOW_LEAVE)
 	):
-		return game_ctx.sequence_catalog.nest(game_ctx, FLOW_LEAVE, p)
-	return leave_play(game_ctx, p)
+		leave_res = game_ctx.sequence_catalog.nest(game_ctx, FLOW_LEAVE, p)
+	else:
+		leave_res = leave_play(game_ctx, p)
+	## 把解析后的归因带回调用方 / 竖切测（TC payload 已在建帧时带上）。
+	if leave_res == null:
+		leave_res = {}
+	leave_res["cause_source"] = p.get("cause_source", &"")
+	leave_res["cause_source_seed"] = p.get("cause_source_seed", &"")
+	leave_res["cap_trigger"] = p.get("cap_trigger", &"")
+	leave_res["cause"] = p.get("cause", &"")
+	return leave_res
 
 
 static func leave_play(game_ctx: GameContext, params: Dictionary) -> Dictionary:
@@ -510,16 +564,14 @@ static func _normalize_params(game_ctx: GameContext, params: Dictionary) -> Dict
 		if not p.has("cause"):
 			p["cause"] = CAUSE_DAMAGE_CAP
 		## 保留 cause_source（解析后的终端卡/调查员）；空串也保留键以便 TC/Cond 读 step。
-		## 若调用方只给了种子、尚未 resolve，在此再走一遍多跳查询。
+		## 若调用方只给了种子（StringName / FrameHint dict）、尚未 resolve，在此多跳查询。
 		if not p.has("cause_source"):
 			p["cause_source"] = &""
 		else:
-			var raw_cs: StringName = p.get("cause_source", &"") as StringName
-			if not p.has("cause_source_seed") and raw_cs != &"":
+			var raw_cs: Variant = p.get("cause_source", &"")
+			if not p.has("cause_source_seed") and _cause_seed_key(raw_cs) != &"":
 				p["cause_source_seed"] = raw_cs
-			p["cause_source"] = (
-				resolve_cause_source(game_ctx, raw_cs) if raw_cs != &"" else &""
-			)
+			p["cause_source"] = resolve_cause_source(game_ctx, raw_cs)
 		## 阈值类：伤变 vs 血变（缺省伤变，兼容旧调用）。
 		var cause: StringName = p.get("cause", CAUSE_DAMAGE_CAP) as StringName
 		if cause == CAUSE_DAMAGE_CAP or cause == CAUSE_HORROR_CAP:

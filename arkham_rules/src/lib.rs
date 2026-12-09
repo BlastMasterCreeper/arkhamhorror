@@ -88,7 +88,8 @@ pub use damage::{
 pub use defeat::{
     aftermath_after_defeat, cause_source_for_health_recheck, cause_source_for_sanity_recheck,
     check_threshold as defeat_check_threshold, defeat_by_effect, effective_health, effective_sanity,
-    recheck_after_stat_change, resolve_cause_source, threshold_cause, CauseSeed, CauseSourceHit,
+    recheck_after_stat_change, resolve_cause_source, resolved_cause_source_for_health_recheck,
+    resolved_cause_source_for_sanity_recheck, threshold_cause, CauseSeed, CauseSourceHit,
     CauseSourceKind, DefeatAftermath, DefeatCause, DefeatError, DefeatReport,
     InvestigatorDefeatSpec, MAX_CAUSE_SOURCE_HOPS, STAT_HEALTH, STAT_SANITY,
 };
@@ -258,7 +259,8 @@ pub use mount::{
     TIMING_COLOCATION, TIMING_ENEMY_3_2, TIMING_ON_DEFEAT, TIMING_POST_ST7_FAIL,
 };
 pub use query::{
-    fold_stat_policy, fold_stat_source_cards, fold_stats, fold_stats_for_subject, query_stat,
+    fold_stat_policies, fold_stat_policy, fold_stat_source_cards, fold_stats,
+    fold_stats_for_subject, query_stat,
     query_stat_for_subject,
 };
 pub use priority::{

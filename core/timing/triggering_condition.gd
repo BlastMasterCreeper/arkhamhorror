@@ -708,6 +708,7 @@ static func enemy_defeated(
 		"enemy_id": enemy_id,
 		"location_id": location_id,
 		"definition_id": definition_id,
+		## 解析后的终端归因（卡或调查员）；Cond 读此字段。
 		"cause_source": cause_source,
 		"cap_trigger": cap_trigger,
 	}
