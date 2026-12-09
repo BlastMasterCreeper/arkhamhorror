@@ -73,8 +73,9 @@ static func check_enemy_damage_cap(
 
 
 ## 血变路径：effective health 变更后 recheck（对齐 Rust `recheck_after_stat_change`）。
-## `cause_source` = **造成本次 health 变更**的来源卡（FoldStat 宿主 / 改血效果卡）—
-## 不是先前堆伤的那张卡。cap_trigger=health_change。
+## `cause_source` = **health-modifier payload 的来源卡**
+## （FoldStat / Registration 的 `source_card_id`，或瞬时改血效果卡）—
+## **不是** subject 敌人，也 **不是** 先前堆伤的卡。cap_trigger=health_change。
 static func recheck_enemy_after_stat_change(
 	game_ctx: GameContext,
 	enemy_id: StringName,

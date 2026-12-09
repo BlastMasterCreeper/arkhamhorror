@@ -21,7 +21,7 @@
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::eliminate::{eliminate_body, EliminateError, EliminateReport, EliminateSpec};
-use crate::query::query_stat_for_subject;
+use crate::query::{fold_stat_source_cards, query_stat_for_subject};
 use crate::world::{CardType, Snapshot};
 use crate::zone::{leave_play_routed, LeaveDestKind, LeaveRoutes, ZoneError};
 
@@ -214,9 +214,11 @@ pub fn check_threshold(
 /// Entry 2 — after health/sanity modifiers change: fold printed caps, then same aftermath.
 ///
 /// Callers that stamp a defeat frame / TC for "you defeat" must set
-/// `cause_source` to the **card that changed health/sanity** (FoldStat host /
-/// effect source) and `cap_trigger=health_change` (or `sanity_change`) — not the
-/// earlier damage-writing card.
+/// `cause_source` to the **health-modifier payload source card**
+/// ([`InfoShell::source_card_id`](crate::world::InfoShell::source_card_id) of the
+/// FoldStat / the card that applied the instantaneous health change) and
+/// `cap_trigger=health_change` (or `sanity_change`) — **not** the earlier
+/// damage-writing card. See [`cause_source_for_health_recheck`].
 pub fn recheck_after_stat_change(
     snap: Snapshot,
     defs: &DefinitionTable,
@@ -249,6 +251,23 @@ pub fn recheck_after_stat_change(
         sanity,
         inv,
     )
+}
+
+/// Prefer last (policy-id order) FoldStat `health` source card bound to `subject_id`.
+///
+/// That `source_card_id` is the defeat-frame `cause_source` when a health-modifier
+/// payload crosses the damage cap (`cap_trigger=health_change`).
+pub fn cause_source_for_health_recheck(snap: &Snapshot, subject_id: &str) -> Option<String> {
+    fold_stat_source_cards(&snap.data, subject_id, STAT_HEALTH)
+        .into_iter()
+        .next_back()
+}
+
+/// Prefer last FoldStat `sanity` source card (horror_cap via sanity_change).
+pub fn cause_source_for_sanity_recheck(snap: &Snapshot, subject_id: &str) -> Option<String> {
+    fold_stat_source_cards(&snap.data, subject_id, STAT_SANITY)
+        .into_iter()
+        .next_back()
 }
 
 /// Entry 3 — card-text defeat: no token threshold; always shared typed aftermath.
@@ -559,6 +578,12 @@ mod tests {
             .constraints
             .policies
             .insert(pol.shell.id.clone(), pol);
+
+        assert_eq!(
+            cause_source_for_health_recheck(&snap, "E1").as_deref(),
+            Some("debuff"),
+            "health-modifier payload source_card_id is cause_source"
+        );
 
         let (out, rep) =
             recheck_after_stat_change(snap, &defs, None, "E1", "loc", &routes(), None).unwrap();

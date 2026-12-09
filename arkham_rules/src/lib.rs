@@ -86,9 +86,10 @@ pub use damage::{
     DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
 };
 pub use defeat::{
-    aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,
-    effective_health, effective_sanity, recheck_after_stat_change, threshold_cause, DefeatAftermath,
-    DefeatCause, DefeatError, DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
+    aftermath_after_defeat, cause_source_for_health_recheck, cause_source_for_sanity_recheck,
+    check_threshold as defeat_check_threshold, defeat_by_effect, effective_health, effective_sanity,
+    recheck_after_stat_change, threshold_cause, DefeatAftermath, DefeatCause, DefeatError,
+    DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{
@@ -256,7 +257,8 @@ pub use mount::{
     TIMING_COLOCATION, TIMING_ENEMY_3_2, TIMING_ON_DEFEAT, TIMING_POST_ST7_FAIL,
 };
 pub use query::{
-    fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
+    fold_stat_policy, fold_stat_source_cards, fold_stats, fold_stats_for_subject, query_stat,
+    query_stat_for_subject,
 };
 pub use priority::{
     after_settle as after_settle_priority, enqueue_encounter_draw_framework,
