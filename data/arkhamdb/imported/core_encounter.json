@@ -2314,7 +2314,6 @@
               "ask_id": "01155:heal",
               "kind": "choose_branch",
               "candidates_spec": "option:damage|option:horror",
-              "default_spec": "first_viable_dry_run",
               "bind_key": "heal_choice",
               "cont": {
                 "if": {

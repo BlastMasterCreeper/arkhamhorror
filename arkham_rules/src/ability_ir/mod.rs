@@ -682,14 +682,15 @@ pub enum EffIr {
         #[serde(rename = "else")]
         else_branch: Box<EffIr>,
     },
+    /// Player Interaction ask — translation stamps **what** to choose, not **how**
+    /// Gate defaults overdue choices (`first_viable`, …). Those strategies live in
+    /// the PI / Gate layer, **not** in AbilitySpec IR.
     #[serde(rename = "ask")]
     Ask {
         ask_id: String,
         kind: String,
         #[serde(default)]
         candidates_spec: String,
-        #[serde(default)]
-        default_spec: String,
         bind_key: String,
         cont: Box<EffIr>,
     },
@@ -1364,7 +1365,6 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
         "ask_id": "01552:exhausted_enemy",
         "kind": "target_entity",
         "candidates_spec": "exhausted_enemy_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -1407,7 +1407,6 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
         "ask_id": "01526:firearm",
         "kind": "target_entity",
         "candidates_spec": "firearm_asset_controlled_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_firearm",
         "cont": {
           "flow": {
@@ -1449,7 +1448,6 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
         "ask_id": "01543:investigator",
         "kind": "target_entity",
         "candidates_spec": "investigators_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_investigator",
         "cont": {
           "flow": {
@@ -2153,7 +2151,6 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
         "ask_id": "01155:heal",
         "kind": "choose_branch",
         "candidates_spec": "option:damage|option:horror",
-        "default_spec": "first_viable_dry_run",
         "bind_key": "heal_choice",
         "cont": {
           "if": {
@@ -2368,7 +2365,6 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
         "ask_id": "01518:enemy",
         "kind": "target_entity",
         "candidates_spec": "enemy_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -2405,7 +2401,6 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
         "ask_id": "01576:enemy",
         "kind": "target_entity",
         "candidates_spec": "non_elite_enemy_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -2562,7 +2557,6 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"[
       "ask_id": "12158:fail_by",
       "kind": "choose_branch",
       "candidates_spec": "option:action|option:clue",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {
@@ -2901,7 +2895,6 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
         "ask_id": "12118:discard_hand",
         "kind": "discard_select",
         "candidates_spec": "hand:controller",
-        "default_spec": "random_n:1",
         "bind_key": "discarded_card",
         "cont": {
           "flow": {
@@ -2971,7 +2964,6 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
         "ask_id": "12116:move_connecting",
         "kind": "target_entity",
         "candidates_spec": "location_connecting:source",
-        "default_spec": "first_viable",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -3027,7 +3019,6 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
             "ask_id": "12113:engage_connecting",
             "kind": "target_entity",
             "candidates_spec": "enemy_at_connecting:source",
-            "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
               "seq": [
@@ -3127,7 +3118,6 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
         "ask_id": "12122:discard_asset",
         "kind": "discard_select",
         "candidates_spec": "controlled_assets:controller",
-        "default_spec": "random_n:1",
         "bind_key": "discarded_asset",
         "cont": {
           "flow": {
@@ -3251,7 +3241,6 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
         "ask_id": "12130:skill",
         "kind": "choose_branch",
         "candidates_spec": "option:willpower|option:agility",
-        "default_spec": "first_viable",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -3326,7 +3315,6 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
           "ask_id": "12192:discard_asset",
           "kind": "discard_select",
           "candidates_spec": "controlled_assets:controller:non_story",
-          "default_spec": "random_n:1",
           "bind_key": "discarded_asset",
           "cont": {
             "flow": {
@@ -3393,7 +3381,6 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
         "ask_id": "12151:move_connecting",
         "kind": "target_entity",
         "candidates_spec": "location_connecting:source",
-        "default_spec": "first_viable",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -3431,7 +3418,6 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
         "ask_id": "12008:draw_or_move",
         "kind": "choose_branch",
         "candidates_spec": "option:draw|option:move",
-        "default_spec": "first_viable_dry_run",
         "bind_key": "covert_choice",
         "cont": {
           "if": {
@@ -3461,7 +3447,6 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
                 "ask_id": "12008:move_connecting",
                 "kind": "target_entity",
                 "candidates_spec": "location_connecting:controller",
-                "default_spec": "first_viable",
                 "bind_key": "picked_location",
                 "cont": {
                   "flow": {
@@ -3510,7 +3495,6 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
         "ask_id": "12016:damage_enemy",
         "kind": "target_entity",
         "candidates_spec": "enemy_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -3552,7 +3536,6 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
         "ask_id": "12027:damage_enemy",
         "kind": "target_entity",
         "candidates_spec": "enemy_at:controller_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -3601,7 +3584,6 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
       "ask_id": "12191:fail",
       "kind": "choose_branch",
       "candidates_spec": "option:doom_asset|option:damage",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -3622,7 +3604,6 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
               "ask_id": "12191:pick_asset",
               "kind": "target_entity",
               "candidates_spec": "controlled_assets:controller",
-              "default_spec": "first_viable",
               "bind_key": "picked_asset",
               "cont": {
                 "flow": {
@@ -3872,7 +3853,6 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
             "ask_id": "12005:heal",
             "kind": "choose_branch",
             "candidates_spec": "option:damage|option:horror",
-            "default_spec": "first_viable_dry_run",
             "bind_key": "heal_choice",
             "cont": {
               "if": {
@@ -3944,7 +3924,6 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
         "ask_id": "12147:heal_distribute",
         "kind": "assign_amount",
         "candidates_spec": "investigators_or_ally_assets_at:source_location",
-        "default_spec": "all_to_controller",
         "bind_key": "heal_shares",
         "cont": {
           "flow": {
@@ -3993,7 +3972,6 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
         "ask_id": "12149:discover_arkham",
         "kind": "target_entity",
         "candidates_spec": "location_revealed_trait:Arkham",
-        "default_spec": "first_viable",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -4040,7 +4018,6 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
         "ask_id": "12146:heal_horror",
         "kind": "target_entity",
         "candidates_spec": "investigators_or_ally_assets_at:source_location",
-        "default_spec": "first_viable",
         "bind_key": "heal_target",
         "cont": {
           "flow": {
@@ -4177,7 +4154,6 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
       "ask_id": "12176:fail",
       "kind": "choose_branch",
       "candidates_spec": "option:damage|option:horror;prefer_more_tokens",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -4240,7 +4216,6 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
             "ask_id": "12066:doom_card",
             "kind": "target_entity",
             "candidates_spec": "controlled_player_cards:controller",
-            "default_spec": "first_viable",
             "bind_key": "picked_card",
             "cont": {
               "flow": {
@@ -4272,7 +4247,6 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
             "ask_id": "12066:other_location",
             "kind": "target_entity",
             "candidates_spec": "revealed_location_other_than:controller_location",
-            "default_spec": "first_viable",
             "bind_key": "picked_location",
             "cont": {
               "flow": {
@@ -4331,7 +4305,6 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"[
       "ask_id": "12086:discard_bonus",
       "kind": "choose_branch",
       "candidates_spec": "option:discard|option:keep",
-      "default_spec": "option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -4406,7 +4379,6 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
         "ask_id": "12153:draw_distribute",
         "kind": "assign_amount",
         "candidates_spec": "investigators_at:source_location",
-        "default_spec": "all_to_controller",
         "bind_key": "draw_shares",
         "cont": {
           "flow": {
@@ -4450,7 +4422,6 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
         "ask_id": "12058:enemy",
         "kind": "target_entity",
         "candidates_spec": "enemy_at:source_location",
-        "default_spec": "first_viable",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -4633,7 +4604,6 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
       "ask_id": "12131:fail",
       "kind": "choose_branch",
       "candidates_spec": "option:self_damage_2|option:each_horror_1",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -4762,7 +4732,6 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"[
       "ask_id": "12088:discard_shroud",
       "kind": "choose_branch",
       "candidates_spec": "option:discard|option:keep",
-      "default_spec": "option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -4856,7 +4825,6 @@ pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"[
           "ask_id": "12194:cardtype",
           "kind": "choose_branch",
           "candidates_spec": "option:asset|option:event|option:skill",
-          "default_spec": "first_viable_dry_run",
           "bind_key": "named_cardtype",
           "cont": {
             "flow": {
@@ -4909,7 +4877,6 @@ pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"[
       "ask_id": "12195:cardtype",
       "kind": "choose_branch",
       "candidates_spec": "option:asset|option:event|option:skill",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "named_cardtype",
       "cont": {
         "flow": {
@@ -5100,7 +5067,6 @@ pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"[
       "ask_id": "12028:exhaust_bonus",
       "kind": "choose_branch",
       "candidates_spec": "option:exhaust|option:keep",
-      "default_spec": "option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -5219,7 +5185,6 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
             "ask_id": "12075:from_discard",
             "kind": "target_entity",
             "candidates_spec": "discard_trait:Tool|Weapon:controller",
-            "default_spec": "first_viable",
             "bind_key": "picked_card",
             "cont": {
               "flow": {
@@ -5264,7 +5229,6 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
         "ask_id": "12154:discard",
         "kind": "discard_select",
         "candidates_spec": "hand:controller",
-        "default_spec": "first_viable",
         "bind_key": "discarded_card",
         "cont": {
           "seq": [
@@ -5281,14 +5245,12 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
                 "ask_id": "12154:token_kind",
                 "kind": "choose_branch",
                 "candidates_spec": "option:charge|option:secret",
-                "default_spec": "first_viable_dry_run",
                 "bind_key": "token_kind",
                 "cont": {
                   "ask": {
                     "ask_id": "12154:asset",
                     "kind": "target_entity",
                     "candidates_spec": "controlled_assets:controller",
-                    "default_spec": "first_viable",
                     "bind_key": "picked_asset",
                     "cont": {
                       "flow": {
@@ -5492,7 +5454,6 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
         "ask_id": "12127:skill",
         "kind": "choose_branch",
         "candidates_spec": "option:willpower|option:intellect",
-        "default_spec": "first_viable_dry_run",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -5571,7 +5532,6 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
         "ask_id": "12074:event",
         "kind": "target_entity",
         "candidates_spec": "discard_level0_event:controller",
-        "default_spec": "first_viable",
         "bind_key": "picked_card",
         "cont": {
           "flow": {
@@ -5622,7 +5582,6 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
       "ask_id": "12037:flee",
       "kind": "choose_branch",
       "candidates_spec": "option:flee|option:stay",
-      "default_spec": "option:stay",
       "bind_key": "flee_choice",
       "cont": {
         "if": {
@@ -5654,7 +5613,6 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
                   "ask_id": "12037:destination",
                   "kind": "target_entity",
                   "candidates_spec": "location_connecting_revealed:controller",
-                  "default_spec": "first_viable",
                   "bind_key": "picked_location",
                   "cont": {
                     "flow": {
@@ -5813,7 +5771,6 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
         "ask_id": "12157:skill",
         "kind": "choose_branch",
         "candidates_spec": "option:willpower|option:intellect",
-        "default_spec": "first_viable_dry_run",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -5899,7 +5856,6 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
         "ask_id": "12046:move_connecting",
         "kind": "target_entity",
         "candidates_spec": "location_connecting:source",
-        "default_spec": "first_viable",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -6295,7 +6251,6 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
         "ask_id": "10069:distribute_resources",
         "kind": "assign_amount",
         "candidates_spec": "investigators_at:controller_location",
-        "default_spec": "all_to_controller",
         "bind_key": "resource_shares",
         "cont": {
           "flow": {
@@ -6378,7 +6333,6 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
       "ask_id": "12126:fail_by",
       "kind": "choice_must",
       "candidates_spec": "option:clue|option:horror",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {
@@ -6754,7 +6708,6 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
         "ask_id": "12124:revelation",
         "kind": "choose_branch",
         "candidates_spec": "option:agenda|option:punish",
-        "default_spec": "first_viable_dry_run",
         "bind_key": "revelation_choice",
         "cont": {
           "if": {
@@ -6854,7 +6807,6 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"[
       "ask_id": "12128:fail_by",
       "kind": "choose_branch",
       "candidates_spec": "option:discard|option:resource",
-      "default_spec": "first_viable_dry_run",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {

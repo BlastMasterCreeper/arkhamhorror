@@ -968,7 +968,6 @@
               "ask_id": "01518:enemy",
               "kind": "target_entity",
               "candidates_spec": "enemy_at:controller_location",
-              "default_spec": "first_viable",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
@@ -1398,7 +1397,6 @@
               "ask_id": "01526:firearm",
               "kind": "target_entity",
               "candidates_spec": "firearm_asset_controlled_at:controller_location",
-              "default_spec": "first_viable",
               "bind_key": "picked_firearm",
               "cont": {
                 "flow": {
@@ -2188,7 +2186,6 @@
               "ask_id": "01543:investigator",
               "kind": "target_entity",
               "candidates_spec": "investigators_at:controller_location",
-              "default_spec": "first_viable",
               "bind_key": "picked_investigator",
               "cont": {
                 "flow": {
@@ -2649,7 +2646,6 @@
               "ask_id": "01552:exhausted_enemy",
               "kind": "target_entity",
               "candidates_spec": "exhausted_enemy_at:controller_location",
-              "default_spec": "first_viable",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
@@ -3780,7 +3776,6 @@
               "ask_id": "01576:enemy",
               "kind": "target_entity",
               "candidates_spec": "non_elite_enemy_at:controller_location",
-              "default_spec": "first_viable",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
