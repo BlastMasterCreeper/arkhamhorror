@@ -1060,6 +1060,10 @@ fn validate_pay_body(body: &PayBody) -> Result<(), AbilityIrError> {
 }
 
 /// Pay mount must use **spend** envelopes for resource/action — not bare `lose_*`.
+///
+/// `amount: 0` **may** appear in compiled IR (FoldCost can raise it). After fold, a
+/// still-zero leaf is dropped at Pay expand — never settles as Spend(0). Validate
+/// does **not** reject compile-time 0.
 fn reject_pay_lose_kernel(eff: &EffIr) -> Result<(), AbilityIrError> {
     match eff {
         EffIr::Flow { flow_id, .. } => {
@@ -1341,7 +1345,8 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
 /// encoded in this JSON.
 ///
 /// Non-fast Play's 1 action is the **Play action channel**, not [`AbilitySpecIr::costs`].
-/// `costs` holds printed/colon/additional ability costs only (here: resource 0).
+/// Printed resource **0** may stay as `spend_resources` amount 0 in IR (FoldCost can
+/// raise it); after fold, still-0 ⇒ drop Pay leaf — never settle Spend(0).
 pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -10167,6 +10172,12 @@ mod tests {
                 "legacy / bare-lose cost must not load: {bad}"
             );
         }
+        // amount:0 is legal in compiled IR (FoldCost may raise); Pay expand drops still-0.
+        let zero = load_ability_json(&mk(
+            r#"{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 0, "investigator": "controller" } } }"#,
+        ))
+        .expect("compile-time spend amount 0 ok");
+        assert_eq!(zero.costs, PayBody::one(pay_spend_resources(0)));
         let ok = load_ability_json(&mk(
             r#"{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 1, "investigator": "controller" } } }"#,
         ))
