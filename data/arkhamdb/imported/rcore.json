@@ -1200,7 +1200,11 @@
               "env": {
                 "amount": 1,
                 "investigator": "controller",
-                "location": "controller_location"
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           }
@@ -1907,7 +1911,11 @@
               "env": {
                 "amount": 1,
                 "investigator": "controller",
-                "location": "controller_location"
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           }
@@ -3183,7 +3191,11 @@
                   "env": {
                     "amount": 2,
                     "investigator": "controller",
-                    "location": "controller_location"
+                    "location": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
                   }
                 }
               }
@@ -3885,7 +3897,15 @@
               "flow_id": "seq.effect.evade",
               "env": {
                 "mode": "automatic",
-                "target": "each_enemy_at_controller_location",
+                "target": {
+                  "each_in": {
+                    "enemies_at": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                },
                 "investigator": "controller"
               }
             }
@@ -3981,7 +4001,11 @@
               "env": {
                 "amount": 2,
                 "investigator": "controller",
-                "location": "controller_location"
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           }

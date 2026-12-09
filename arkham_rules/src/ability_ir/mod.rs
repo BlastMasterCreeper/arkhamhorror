@@ -206,14 +206,20 @@ pub enum CharName {
     RemainingSanity,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Closed set language for [`Val::Count`] / [`Val::EachIn`].
+///
+/// Location / hand seats are **composable [`Val`]s** — do **not** bake
+/// `*_controller_location` into the set name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SetSpec {
     InvestigatorsInGame,
-    /// Enemies at the ability controller's location (12131 Mutated!).
-    EnemiesAtControllerLocation,
-    /// Cards in the ability controller's hand (12127 Extraplanar Visions).
-    CardsInControllerHand,
+    /// Enemies at a location Val (e.g. `location_of` controller).
+    EnemiesAt(Box<Val>),
+    /// Investigators at a location Val.
+    InvestigatorsAt(Box<Val>),
+    /// Cards in an investigator's hand (`ref` controller / …).
+    CardsInHandOf(Box<Val>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,6 +263,12 @@ pub enum Val {
     Char { of: Box<Val>, name: CharName },
     #[serde(rename = "count")]
     Count { set: SetSpec },
+    /// Every entity in a [`SetSpec`] (Flow env “each …” targets).
+    #[serde(rename = "each_in")]
+    EachIn(Box<SetSpec>),
+    /// Threat area of an investigator / card bearer.
+    #[serde(rename = "threat_area_of")]
+    ThreatAreaOf(Box<Val>),
     #[serde(rename = "memory")]
     Memory { key: String },
 }
@@ -400,26 +412,65 @@ impl Val {
     pub fn memory(key: impl Into<String>) -> Self {
         Self::Memory { key: key.into() }
     }
+
+    pub fn each_in(set: SetSpec) -> Self {
+        Self::EachIn(Box::new(set))
+    }
+
+    pub fn threat_area_of(of: Val) -> Self {
+        Self::ThreatAreaOf(Box::new(of))
+    }
 }
 
-/// Nest env value: int, literal string, or closed referent.
+/// Nest env value: int, catalog string literal, or composable [`Val`].
+///
+/// **Banned sugar strings** (must be [`Val`] instead): `controller_location`,
+/// `source_location`, `each_at_controller_location`, `*_threat_area`, …
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum EnvValue {
     Int(i32),
+    /// Composable read-head (`location_of` / `ref` / `each_in` / …).
+    Val(Val),
+    /// Catalog / mode / skill literals only — **not** location/each sugars.
     Str(String),
 }
+
+/// Env string literals that are phrase sugar and must be written as [`Val`].
+pub const BANNED_ENV_SUGAR: &[&str] = &[
+    "controller_location",
+    "source_location",
+    "performing_location",
+    "each_at_controller_location",
+    "each_at_source_location",
+    "each_enemy_at_controller_location",
+    "each_enemy_at_source_location",
+    "enemies_at_controller_location",
+    "attach_controller_location",
+    "controller_threat_area",
+    "source_threat_area",
+];
 
 impl EnvValue {
     pub fn as_ref_name(&self) -> Option<&str> {
         match self {
             Self::Str(s) => Some(s.as_str()),
-            Self::Int(_) => None,
+            Self::Val(Val::Ref(r)) => Some(match r {
+                EntityRef::Controller => "controller",
+                EntityRef::Source => "source",
+                EntityRef::Performing => "performing",
+            }),
+            Self::Val(Val::Memory { .. }) => None, // handled via validate_val
+            Self::Int(_) | Self::Val(_) => None,
         }
     }
 
     pub fn is_allowed_ref(s: &str) -> bool {
-        matches!(s, "controller" | "performing") || s.starts_with("memory:")
+        matches!(s, "controller" | "performing" | "source") || s.starts_with("memory:")
+    }
+
+    pub fn is_banned_sugar(s: &str) -> bool {
+        BANNED_ENV_SUGAR.contains(&s) || s.starts_with("count:")
     }
 }
 
@@ -875,14 +926,25 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
     }
 }
 
+fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
+    match set {
+        SetSpec::InvestigatorsInGame => Ok(()),
+        SetSpec::EnemiesAt(loc) | SetSpec::InvestigatorsAt(loc) => validate_val(loc),
+        SetSpec::CardsInHandOf(who) => validate_val(who),
+    }
+}
+
 fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
     match v {
         Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
         Val::Proj { of, .. }
         | Val::LocationOf(of)
         | Val::ZoneOf(of)
-        | Val::Char { of, .. } => validate_val(of),
-        Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Count { .. } | Val::Memory { .. } => Ok(()),
+        | Val::Char { of, .. }
+        | Val::ThreatAreaOf(of) => validate_val(of),
+        Val::Count { set } => validate_set_spec(set),
+        Val::EachIn(set) => validate_set_spec(set.as_ref()),
+        Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Memory { .. } => Ok(()),
     }
 }
 
@@ -905,15 +967,25 @@ fn validate_cast_flow_env(
         return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
     }
     for v in env.values() {
-        if let Some(s) = v.as_ref_name() {
-            if EnvValue::is_allowed_ref(s) {
-                if let Some(rest) = s.strip_prefix("memory:") {
-                    if rest.is_empty() {
-                        return Err(AbilityIrError::NestEnvEmptyMemoryKey);
-                    }
+        match v {
+            EnvValue::Int(_) => {}
+            EnvValue::Val(val) => validate_val(val)?,
+            EnvValue::Str(s) => {
+                if EnvValue::is_banned_sugar(s) {
+                    return Err(AbilityIrError::NestEnvBadRef(s.clone()));
                 }
-            } else if s.is_empty() {
-                return Err(AbilityIrError::NestEnvBadRef(s.into()));
+                if let Some(name) = v.as_ref_name() {
+                    if EnvValue::is_allowed_ref(name) {
+                        if let Some(rest) = name.strip_prefix("memory:") {
+                            if rest.is_empty() {
+                                return Err(AbilityIrError::NestEnvEmptyMemoryKey);
+                            }
+                        }
+                    } else if name.is_empty() {
+                        return Err(AbilityIrError::NestEnvBadRef(name.into()));
+                    }
+                    // Non-ref strings are catalog literals (skill / mode / …).
+                }
             }
         }
     }
@@ -1177,7 +1249,11 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 2,
               "investigator": "controller",
-              "location": "controller_location"
+              "location": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
             }
           }
         }
@@ -1215,7 +1291,11 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "investigator": "controller",
-          "location": "controller_location"
+          "location": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -1248,7 +1328,11 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "investigator": "controller",
-          "location": "controller_location"
+          "location": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -1738,7 +1822,11 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
         "env": {
           "amount": 2,
           "investigator": "controller",
-          "location": "controller_location"
+          "location": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -1915,7 +2003,15 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
         "flow_id": "seq.effect.evade",
         "env": {
           "mode": "automatic",
-          "target": "each_enemy_at_controller_location",
+          "target": {
+            "each_in": {
+              "enemies_at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          },
           "investigator": "controller"
         }
       }
@@ -2497,7 +2593,11 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"[
               "env": {
                 "amount": 1,
                 "from": "controller",
-                "to": "controller_location"
+                "to": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           }
@@ -2541,7 +2641,15 @@ pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"[
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
-        "investigator": "each_at_controller_location"
+        "investigator": {
+          "each_in": {
+            "investigators_at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -2939,7 +3047,11 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
                     "env": {
                       "move_kind": "move_to",
                       "subject": "memory:picked_enemy",
-                      "destination": "source_location"
+                      "destination": {
+                        "location_of": {
+                          "ref": "source"
+                        }
+                      }
                     }
                   }
                 },
@@ -3054,7 +3166,11 @@ pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.zone.move",
         "env": {
           "card": "self",
-          "to": "controller_threat_area"
+          "to": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -3565,7 +3681,11 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "from": "controller",
-              "to": "controller_location"
+              "to": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
             }
           }
         },
@@ -3645,7 +3765,15 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
         "env": {
           "kind": "damage",
           "amount": 1,
-          "target": "each_enemy_at_source_location"
+          "target": {
+            "each_in": {
+              "enemies_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -3671,7 +3799,11 @@ pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.zone.move",
         "env": {
           "card": "self",
-          "to": "controller_threat_area"
+          "to": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -4000,7 +4132,11 @@ pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"[
           "env": {
             "amount": 1,
             "from": "controller",
-            "to": "controller_location"
+            "to": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
           }
         }
       }
@@ -4123,7 +4259,11 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "investigator": "controller",
-              "location": "controller_location"
+              "location": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
             }
           }
         },
@@ -4384,7 +4524,11 @@ pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.zone.move",
         "env": {
           "card": "self",
-          "to": "controller_threat_area"
+          "to": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -4443,7 +4587,13 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
           "cmp": {
             "left": {
               "count": {
-                "set": "enemies_at_controller_location"
+                "set": {
+                  "enemies_at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
               }
             },
             "op": "ge",
@@ -4513,7 +4663,15 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "each_at_controller_location"
+                "investigator": {
+                  "each_in": {
+                    "investigators_at": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -4635,7 +4793,11 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"[
                   "flow_id": "seq.effect.register",
                   "env": {
                     "template": "location_shroud_minus_1_until_end_of_round",
-                    "bearer": "controller_location"
+                    "bearer": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
                   }
                 }
               }
@@ -5212,7 +5374,11 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.effect.move",
             "env": {
               "subject": "nearest_non_elite_enemy",
-              "toward": "controller_location",
+              "toward": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              },
               "steps": 1,
               "move_kind": "move"
             }
@@ -5333,7 +5499,15 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
-              "difficulty_source": "count:cards_in_controller_hand",
+              "difficulty_source": {
+                "count": {
+                  "set": {
+                    "cards_in_hand_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              },
               "st7_plan": "12127:st7:on_fail"
             }
           }
@@ -5592,7 +5766,11 @@ pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.zone.move",
             "env": {
               "card": "self",
-              "to": "attach_controller_location",
+              "to": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              },
               "limit_one_per_location": "true"
             }
           }
@@ -5862,7 +6040,15 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "each_at_source_location"
+          "investigator": {
+            "each_in": {
+              "investigators_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -5965,7 +6151,11 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "investigator": "controller",
-          "location": "controller_location"
+          "location": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -6210,7 +6400,11 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
               "env": {
                 "amount": 1,
                 "from": "controller",
-                "to": "controller_location"
+                "to": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           },
@@ -6377,7 +6571,11 @@ pub const PURSUED_12102_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.zone.move",
         "env": {
           "card": "self",
-          "to": "controller_threat_area"
+          "to": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -6905,7 +7103,7 @@ mod tests {
         match &rev.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.zone.move");
-                assert_eq!(env.get("to"), Some(&EnvValue::Str("controller_threat_area".into())));
+                assert_eq!(env.get("to"), Some(&EnvValue::Val(Val::threat_area_of(Val::entity(EntityRef::Controller)))));
             }
             other => panic!("expected nest, got {other:?}"),
         }
@@ -7264,7 +7462,7 @@ mod tests {
                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Str("each_enemy_at_controller_location".into()))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }
             other => panic!("expected evade flow, got {other:?}"),
@@ -7661,7 +7859,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("investigator"),
-                    Some(&EnvValue::Str("each_at_controller_location".into()))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::InvestigatorsAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }
             other => panic!("expected nest, got {other:?}"),
@@ -7962,7 +8160,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Str("each_enemy_at_source_location".into()))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Source)))))))
                 );
             }
             other => panic!("expected heal nest, got {other:?}"),
@@ -8045,7 +8243,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
                     env.get("to"),
-                    Some(&EnvValue::Str("controller_threat_area".into()))
+                    Some(&EnvValue::Val(Val::threat_area_of(Val::entity(EntityRef::Controller))))
                 );
             }
             other => panic!("expected nest, got {other:?}"),
@@ -8348,7 +8546,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
                     env.get("to"),
-                    Some(&EnvValue::Str("controller_threat_area".into()))
+                    Some(&EnvValue::Val(Val::threat_area_of(Val::entity(EntityRef::Controller))))
                 );
             }
             other => panic!("expected nest, got {other:?}"),
@@ -8369,7 +8567,7 @@ mod tests {
                     pred.normalize(),
                     Cond::Tagged(CondTagged::Cmp {
                         left: Val::Count {
-                            set: SetSpec::EnemiesAtControllerLocation,
+                            set: SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))),
                         },
                         op: CmpOp::Ge,
                         right: Val::lit_int(1),
@@ -8598,7 +8796,7 @@ mod tests {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { env, .. } => assert_eq!(
                     env.get("difficulty_source"),
-                    Some(&EnvValue::Str("count:cards_in_controller_hand".into()))
+                    Some(&EnvValue::Val(Val::Count { set: SetSpec::CardsInHandOf(Box::new(Val::entity(EntityRef::Controller))) }))
                 ),
                 other => panic!("expected nest, got {other:?}"),
             },
@@ -8934,6 +9132,54 @@ mod tests {
     }
 
     #[test]
+
+    #[test]
+    fn rejects_controller_location_env_sugar() {
+        let bad = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effects": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": "controller_location"
+                }
+              }
+            }
+          ]
+        }"#;
+        assert!(
+            load_ability_json(bad).is_err(),
+            "controller_location env sugar must fail"
+        );
+        let ok = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effects": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": { "location_of": { "ref": "controller" } }
+                }
+              }
+            }
+          ]
+        }"#;
+        load_ability_json(ok).expect("location_of Val ok");
+    }
+
     fn effect_body_accepts_steps_array() {
         let ok = r#"{
   "ability_id": "play:0",
