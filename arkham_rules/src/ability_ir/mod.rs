@@ -382,6 +382,9 @@ pub enum CostIr {
     Action { amount: u32 },
     #[serde(rename = "exhaust_self")]
     ExhaustSelf,
+    /// Spend printed uses / charge / ammo / secret / etc. (12019).
+    #[serde(rename = "spend_token")]
+    SpendToken { token: String, amount: u32 },
 }
 
 /// Full loadable ability spec.
@@ -416,6 +419,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // NotZ B4 — revelation choice / fail-by
     "seq.effect.place_doom",
     "seq.effect.lose_resources",
+    // NotZ B5 — Downpour / Crossfire / M1911
+    "seq.effect.lose_action",
+    "seq.action.fight",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -657,6 +663,128 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
 
 /// NotZ reprint stub **12089** `duplicate_of` **01088** — same play AbilitySpecIr tree.
 pub const EMERGENCY_CACHE_12089_PLAY_JSON: &str = EMERGENCY_CACHE_01088_PLAY_JSON;
+
+/// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
+pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "agility",
+        "difficulty": 3,
+        "st7_plan": "12158:st7:fail_by_each"
+      }
+    }
+  }
+}"#;
+
+/// 12158 ST.7 `on_fail_by_each` companion.
+pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12158:fail_by",
+    "kind": "choose_branch",
+    "candidates_spec": "option:action|option:clue",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "fail_by_choice",
+    "cont": {
+      "if": {
+        "pred": { "memory_eq": { "key": "fail_by_choice", "value": "action" } },
+        "then": {
+          "nest": {
+            "flow_id": "seq.effect.lose_action",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        },
+        "else": {
+          "nest": {
+            "flow_id": "seq.effect.place_clue",
+            "env": {
+              "amount": 1,
+              "from": "controller",
+              "to": "controller_location"
+            }
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12165 Crossfire — agility (3); ST.7 on_fail: each at location takes 1 damage.
+pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "agility",
+        "difficulty": 3,
+        "st7_plan": "12165:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+/// 12165 ST.7 `on_fail` companion EffIr.
+pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"{
+  "nest": {
+    "flow_id": "seq.effect.take_damage",
+    "env": {
+      "amount": 1,
+      "investigator": "each_at_controller_location"
+    }
+  }
+}"#;
+
+/// 12019 M1911 — activate: spend 1 action + 1 ammo → Fight with +1 combat / +1 damage.
+///
+/// Printed `Uses (4 ammo)` is definition uses, **not** this AbilitySpec.
+/// Activate channel: printed `[action]` → [`CostIr::Action`]; ammo → [`CostIr::SpendToken`].
+pub const M1911_12019_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "spend_token": { "token": "ammo", "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 1,
+        "damage_bonus": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
 
 /// 10069 Bank Job — Double event play AbilitySpecIr.
 ///
@@ -1453,6 +1581,95 @@ mod tests {
         let b = load_ability_json(EMERGENCY_CACHE_12089_PLAY_JSON).unwrap();
         assert_eq!(a, b);
         assert_eq!(a.ability_kind, AbilityKind::Play);
+    }
+
+    #[test]
+    fn downpour_12158_revelation_and_st7_load() {
+        let spec = load_ability_json(DOWNPOUR_12158_REVELATION_JSON).expect("12158");
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let eff = load_eff_json(DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON).expect("st7");
+        match eff {
+            EffIr::Ask { kind, cont, .. } => {
+                assert_eq!(kind, "choose_branch");
+                match cont.as_ref() {
+                    EffIr::If {
+                        then, else_branch, ..
+                    } => {
+                        match then.as_ref() {
+                            EffIr::Nest { flow_id, .. } => {
+                                assert_eq!(flow_id, "seq.effect.lose_action")
+                            }
+                            other => panic!("expected lose_action, got {other:?}"),
+                        }
+                        match else_branch.as_ref() {
+                            EffIr::Nest { flow_id, .. } => {
+                                assert_eq!(flow_id, "seq.effect.place_clue")
+                            }
+                            other => panic!("expected place_clue, got {other:?}"),
+                        }
+                    }
+                    other => panic!("expected if, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn crossfire_12165_revelation_and_st7_on_fail_load() {
+        let spec = load_ability_json(CROSSFIRE_12165_REVELATION_JSON).expect("12165");
+        match &spec.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(
+                    env.get("st7_plan"),
+                    Some(&EnvValue::Str("12165:st7:on_fail".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let eff = load_eff_json(CROSSFIRE_12165_ST7_ON_FAIL_JSON).expect("on_fail");
+        match eff {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.take_damage");
+                assert_eq!(
+                    env.get("investigator"),
+                    Some(&EnvValue::Str("each_at_controller_location".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn m1911_12019_action_spend_ammo_fight_loads() {
+        let spec = load_ability_json(M1911_12019_ACTION_JSON).expect("12019");
+        assert_eq!(spec.ability_kind, AbilityKind::Action);
+        assert_eq!(
+            spec.costs,
+            vec![
+                CostIr::Action { amount: 1 },
+                CostIr::SpendToken {
+                    token: "ammo".into(),
+                    amount: 1
+                },
+            ]
+        );
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.fight");
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
+                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let again = serde_json::to_string(&spec).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), spec);
     }
 
     #[test]
