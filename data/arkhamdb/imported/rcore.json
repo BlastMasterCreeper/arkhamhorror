@@ -674,14 +674,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda",
-              "may_advance": "true"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.place_doom",
+                "env": {
+                  "amount": 1,
+                  "target": "current_agenda",
+                  "may_advance": "true"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -845,15 +849,19 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.action.fight",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 1,
-              "damage_bonus": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.action.fight",
+                "env": {
+                  "skill": "combat",
+                  "skill_modifier": 1,
+                  "damage_bonus": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -959,22 +967,26 @@
           "discard_self"
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01518:enemy",
-            "kind": "target_entity",
-            "candidates_spec": "enemy_at:controller_location",
-            "default_spec": "first_viable",
-            "bind_key": "picked_enemy",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": 1,
-                  "enemy": "memory:picked_enemy"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01518:enemy",
+                "kind": "target_entity",
+                "candidates_spec": "enemy_at:controller_location",
+                "default_spec": "first_viable",
+                "bind_key": "picked_enemy",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "enemy": "memory:picked_enemy"
+                    }
+                  }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -1126,13 +1138,17 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 1,
-              "target": "attack_subject"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "target": "attack_subject"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1186,14 +1202,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.discover_clue",
-            "env": {
-              "amount": 1,
-              "investigator": "controller",
-              "location": "controller_location"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": "controller_location"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1259,13 +1279,17 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "sequence",
-              "sequence": "current"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "sequence",
+                  "sequence": "current"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1377,23 +1401,27 @@
           }
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01526:firearm",
-            "kind": "target_entity",
-            "candidates_spec": "firearm_asset_controlled_at:controller_location",
-            "default_spec": "first_viable",
-            "bind_key": "picked_firearm",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.place_token",
-                "env": {
-                  "token": "ammo",
-                  "amount": 3,
-                  "target": "memory:picked_firearm"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01526:firearm",
+                "kind": "target_entity",
+                "candidates_spec": "firearm_asset_controlled_at:controller_location",
+                "default_spec": "first_viable",
+                "bind_key": "picked_firearm",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.place_token",
+                    "env": {
+                      "token": "ammo",
+                      "amount": 3,
+                      "target": "memory:picked_firearm"
+                    }
+                  }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -1712,13 +1740,17 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1885,14 +1917,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.discover_clue",
-            "env": {
-              "amount": 1,
-              "investigator": "controller",
-              "location": "controller_location"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": "controller_location"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -2157,22 +2193,26 @@
           }
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01543:investigator",
-            "kind": "target_entity",
-            "candidates_spec": "investigators_at:controller_location",
-            "default_spec": "first_viable",
-            "bind_key": "picked_investigator",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.draw.investigator",
-                "env": {
-                  "amount": 3,
-                  "investigator": "memory:picked_investigator"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01543:investigator",
+                "kind": "target_entity",
+                "candidates_spec": "investigators_at:controller_location",
+                "default_spec": "first_viable",
+                "bind_key": "picked_investigator",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.draw.investigator",
+                    "env": {
+                      "amount": 3,
+                      "investigator": "memory:picked_investigator"
+                    }
+                  }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -2336,13 +2376,17 @@
           "exhaust_self"
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -2550,14 +2594,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.action.fight",
-            "env": {
-              "skill": "agility",
-              "damage_bonus": 2,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.action.fight",
+                "env": {
+                  "skill": "agility",
+                  "damage_bonus": 2,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -2612,22 +2660,26 @@
           }
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01552:exhausted_enemy",
-            "kind": "target_entity",
-            "candidates_spec": "exhausted_enemy_at:controller_location",
-            "default_spec": "first_viable",
-            "bind_key": "picked_enemy",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": 2,
-                  "enemy": "memory:picked_enemy"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01552:exhausted_enemy",
+                "kind": "target_entity",
+                "candidates_spec": "exhausted_enemy_at:controller_location",
+                "default_spec": "first_viable",
+                "bind_key": "picked_enemy",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 2,
+                      "enemy": "memory:picked_enemy"
+                    }
+                  }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -2812,13 +2864,17 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 10,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 10,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -3139,34 +3195,38 @@
           }
         ],
         "effect": {
-          "then": {
-            "before": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.draw.encounter",
-                    "env": {
-                      "amount": 1
+          "group": [
+            {
+              "then": {
+                "before": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.draw.encounter",
+                        "env": {
+                          "amount": 1
+                        }
+                      }
                     }
-                  }
-                }
-              ]
-            },
-            "then": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.discover_clue",
-                    "env": {
-                      "amount": 2,
-                      "investigator": "controller",
-                      "location": "controller_location"
+                  ]
+                },
+                "then": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.discover_clue",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "controller",
+                          "location": "controller_location"
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
-              ]
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -3252,34 +3312,38 @@
           }
         ],
         "effect": {
-          "then": {
-            "before": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.interrupt.cancel",
-                    "env": {
-                      "target_kind": "revelation",
-                      "card": "step_subject"
+          "group": [
+            {
+              "then": {
+                "before": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.interrupt.cancel",
+                        "env": {
+                          "target_kind": "revelation",
+                          "card": "step_subject"
+                        }
+                      }
                     }
-                  }
-                }
-              ]
-            },
-            "then": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.take_horror",
-                    "env": {
-                      "amount": 1,
-                      "investigator": "controller"
+                  ]
+                },
+                "then": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
-              ]
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -3677,13 +3741,17 @@
           "exhaust_self"
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -3745,23 +3813,27 @@
           "discard_self"
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01576:enemy",
-            "kind": "target_entity",
-            "candidates_spec": "non_elite_enemy_at:controller_location",
-            "default_spec": "first_viable",
-            "bind_key": "picked_enemy",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.evade",
-                "env": {
-                  "mode": "automatic",
-                  "target": "memory:picked_enemy",
-                  "investigator": "controller"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01576:enemy",
+                "kind": "target_entity",
+                "candidates_spec": "non_elite_enemy_at:controller_location",
+                "default_spec": "first_viable",
+                "bind_key": "picked_enemy",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.evade",
+                    "env": {
+                      "mode": "automatic",
+                      "target": "memory:picked_enemy",
+                      "investigator": "controller"
+                    }
+                  }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -3860,14 +3932,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.evade",
-            "env": {
-              "mode": "automatic",
-              "target": "each_enemy_at_controller_location",
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.evade",
+                "env": {
+                  "mode": "automatic",
+                  "target": "each_enemy_at_controller_location",
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -3953,14 +4029,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.discover_clue",
-            "env": {
-              "amount": 2,
-              "investigator": "controller",
-              "location": "controller_location"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller",
+                  "location": "controller_location"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -4213,14 +4293,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.action.fight",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.action.fight",
+                "env": {
+                  "skill": "combat",
+                  "skill_modifier": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       },
       {
@@ -4243,15 +4327,19 @@
           "discard_self"
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.action.fight",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 2,
-              "damage_bonus": 1,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.action.fight",
+                "env": {
+                  "skill": "combat",
+                  "skill_modifier": 2,
+                  "damage_bonus": 1,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -4327,14 +4415,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.action.investigate",
-            "env": {
-              "skill": "intellect",
-              "shroud_modifier": -2,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.action.investigate",
+                "env": {
+                  "skill": "intellect",
+                  "shroud_modifier": -2,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -4386,13 +4478,17 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 3,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -4701,13 +4797,17 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.lose_resources",
-            "env": {
-              "all": "true",
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.lose_resources",
+                "env": {
+                  "all": "true",
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -5519,34 +5619,38 @@
           }
         ],
         "effect": {
-          "and": {
-            "left": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.gain_resource",
-                    "env": {
-                      "amount": 3,
-                      "investigator": "controller"
+          "group": [
+            {
+              "and": {
+                "left": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.gain_resource",
+                        "env": {
+                          "amount": 3,
+                          "investigator": "controller"
+                        }
+                      }
                     }
-                  }
-                }
-              ]
-            },
-            "right": {
-              "group": [
-                {
-                  "flow": {
-                    "flow_id": "seq.draw.investigator",
-                    "env": {
-                      "amount": 1,
-                      "investigator": "controller"
+                  ]
+                },
+                "right": {
+                  "group": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.draw.investigator",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
-              ]
+              }
             }
-          }
+          ]
         }
       }
     ],

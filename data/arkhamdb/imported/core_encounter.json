@@ -360,13 +360,17 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.take_horror",
-            "env": {
-              "amount": 1,
-              "investigator": "mover"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 1,
+                  "investigator": "mover"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -444,13 +448,17 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 1,
-              "investigator": "mover"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "investigator": "mover"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1075,13 +1083,17 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 3,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1184,14 +1196,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.heal",
-            "env": {
-              "kind": "damage",
-              "amount": 3,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1310,13 +1326,17 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 3,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -1381,14 +1401,18 @@
           }
         ],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.heal",
-            "env": {
-              "kind": "horror",
-              "amount": 3,
-              "investigator": "controller"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "horror",
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
@@ -2297,49 +2321,53 @@
           }
         ],
         "effect": {
-          "ask": {
-            "ask_id": "01155:heal",
-            "kind": "choose_branch",
-            "candidates_spec": "option:damage|option:horror",
-            "default_spec": "first_viable_dry_run",
-            "bind_key": "heal_choice",
-            "cont": {
-              "if": {
-                "pred": {
-                  "eq": [
-                    {
-                      "memory": {
-                        "key": "heal_choice"
+          "group": [
+            {
+              "ask": {
+                "ask_id": "01155:heal",
+                "kind": "choose_branch",
+                "candidates_spec": "option:damage|option:horror",
+                "default_spec": "first_viable_dry_run",
+                "bind_key": "heal_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "heal_choice"
+                          }
+                        },
+                        {
+                          "lit": "damage"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.heal",
+                        "env": {
+                          "kind": "damage",
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
                       }
                     },
-                    {
-                      "lit": "damage"
-                    }
-                  ]
-                },
-                "then": {
-                  "flow": {
-                    "flow_id": "seq.effect.heal",
-                    "env": {
-                      "kind": "damage",
-                      "amount": 1,
-                      "investigator": "controller"
-                    }
-                  }
-                },
-                "else": {
-                  "flow": {
-                    "flow_id": "seq.effect.heal",
-                    "env": {
-                      "kind": "horror",
-                      "amount": 1,
-                      "investigator": "controller"
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.heal",
+                        "env": {
+                          "kind": "horror",
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
                     }
                   }
                 }
               }
             }
-          }
+          ]
         }
       }
     ],
@@ -2628,14 +2656,18 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "agility",
-              "difficulty": 3,
-              "st7_plan": "01162:st7:fail_by_each"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.skill_test",
+                "env": {
+                  "skill": "agility",
+                  "difficulty": 3,
+                  "st7_plan": "01162:st7:fail_by_each"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ]
@@ -2688,14 +2720,18 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "willpower",
-              "difficulty": 3,
-              "st7_plan": "01163:st7:fail_by_each"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.skill_test",
+                "env": {
+                  "skill": "willpower",
+                  "difficulty": 3,
+                  "st7_plan": "01163:st7:fail_by_each"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ]
@@ -2875,14 +2911,18 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda",
-              "may_advance": "true"
+          "group": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.place_doom",
+                "env": {
+                  "amount": 1,
+                  "target": "current_agenda",
+                  "may_advance": "true"
+                }
+              }
             }
-          }
+          ]
         }
       }
     ],
