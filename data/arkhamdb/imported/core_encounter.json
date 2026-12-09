@@ -359,7 +359,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.take_horror",
@@ -445,7 +445,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.take_damage",
@@ -1078,7 +1078,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.draw.investigator",
@@ -1189,7 +1189,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.heal",
@@ -1317,7 +1317,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.gain_resource",
@@ -1390,7 +1390,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.heal",
@@ -2308,7 +2308,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01155:heal",
@@ -2641,7 +2641,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.skill_test",
@@ -2703,7 +2703,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.skill_test",
@@ -2892,7 +2892,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.place_doom",

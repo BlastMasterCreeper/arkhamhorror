@@ -673,7 +673,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.place_doom",
@@ -846,7 +846,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.action.fight",
@@ -962,7 +962,7 @@
         "costs": [
           "discard_self"
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01518:enemy",
@@ -1131,7 +1131,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.take_damage",
@@ -1193,7 +1193,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.discover_clue",
@@ -1268,7 +1268,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.interrupt.cancel",
@@ -1388,7 +1388,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01526:firearm",
@@ -1725,7 +1725,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.gain_resource",
@@ -1900,7 +1900,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.discover_clue",
@@ -2174,7 +2174,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01543:investigator",
@@ -2355,7 +2355,7 @@
         "costs": [
           "exhaust_self"
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.draw.investigator",
@@ -2571,7 +2571,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.action.fight",
@@ -2635,7 +2635,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01552:exhausted_enemy",
@@ -2837,7 +2837,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.gain_resource",
@@ -3166,7 +3166,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "then": {
               "before": {
@@ -3273,7 +3273,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "then": {
               "before": {
@@ -3692,7 +3692,7 @@
         "costs": [
           "exhaust_self"
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.draw.investigator",
@@ -3762,7 +3762,7 @@
         "costs": [
           "discard_self"
         ],
-        "effect": [
+        "effects": [
           {
             "ask": {
               "ask_id": "01576:enemy",
@@ -3879,7 +3879,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.evade",
@@ -3974,7 +3974,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.discover_clue",
@@ -4236,7 +4236,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.action.fight",
@@ -4268,7 +4268,7 @@
           },
           "discard_self"
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.action.fight",
@@ -4354,7 +4354,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.action.investigate",
@@ -4415,7 +4415,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.gain_resource",
@@ -4732,7 +4732,7 @@
         },
         "limit": "unlimited",
         "costs": [],
-        "effect": [
+        "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.lose_resources",
@@ -5552,7 +5552,7 @@
             }
           }
         ],
-        "effect": [
+        "effects": [
           {
             "and": {
               "left": {

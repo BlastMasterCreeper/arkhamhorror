@@ -432,7 +432,7 @@ impl EnvValue {
 /// Use the `{ "group": [...] }` shell **only when the connector side needs a group
 /// boundary** (multiple steps). Do **not** wrap every lone flow in `{group}`.
 ///
-/// **Not** [`AbilitySpecIr::effect`] — that is [`EffectBody`] (list of flows / bare Eff).
+/// **Not** [`AbilitySpecIr::effects`] — that is [`EffectBody`] (flows array).
 /// **≠** [`EffIr::Seq`] (Seq is non-connector structural order elsewhere).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeqGroup {
@@ -496,7 +496,7 @@ impl<'de> Deserialize<'de> for SeqGroup {
     }
 }
 
-/// Ability / ST.7 effect body — a **composition of flows**, always a JSON **array**.
+/// Ability `effects` / ST.7 body — a **composition of flows**, always a JSON **array**.
 ///
 /// Wire: `[ <EffIr>, … ]` with length ≥ 1.
 /// - multi-step: several `flow` (etc.) entries
@@ -532,7 +532,7 @@ impl<'de> Deserialize<'de> for EffectBody {
             serde_json::Value::Array(items) => {
                 if items.is_empty() {
                     return Err(serde::de::Error::custom(
-                        "effect must be a non-empty array of flows",
+                        "effects must be a non-empty array of flows",
                     ));
                 }
                 let mut steps = Vec::with_capacity(items.len());
@@ -547,14 +547,14 @@ impl<'de> Deserialize<'de> for EffectBody {
                 if map.len() == 1 && map.contains_key("group") =>
             {
                 Err(serde::de::Error::custom(
-                    "ability effect must not use {\"group\":[...]} shell; write a flows array (group shell is only for And/Then sides)",
+                    "ability effects must not use {\"group\":[...]} shell; write a flows array (group shell is only for And/Then sides)",
                 ))
             }
             serde_json::Value::Object(_) => Err(serde::de::Error::custom(
-                "ability effect must be a JSON array of flows (single-flow = [flow], not a bare flow object)",
+                "ability effects must be a JSON array of flows (single-flow = [flow], not a bare flow object)",
             )),
             other => Err(serde::de::Error::custom(format!(
-                "ability effect must be a non-empty JSON array of flows, got {other}"
+                "ability effects must be a non-empty JSON array of flows, got {other}"
             ))),
         }
     }
@@ -565,7 +565,7 @@ impl<'de> Deserialize<'de> for EffectBody {
 /// **Grimoire effect connectors** ([`Then`], [`And`]) are first-class — do **not**
 /// substitute [`Seq`]. Card trees stamp **flow refs** only ([`Flow`]); whether a ref
 /// **nests** vs runs in-frame is a **runtime relation to the parent frame** (§4.0.5),
-/// decided at load/execute — **not** an AbilitySpec.effect constructor.
+/// decided at load/execute — **not** an AbilitySpec.effectss constructor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum EffIr {
@@ -708,7 +708,7 @@ pub struct AbilitySpecIr {
     pub costs: Vec<CostIr>,
     /// Ability body — always a flows **array** ([`EffectBody`]); single-flow = length 1.
     /// **No** bare flow object; **no** `{ "group": [...] }` shell (And/Then sides only).
-    pub effect: EffectBody,
+    pub effects: EffectBody,
 }
 
 /// Catalog / cast `flow_id`s accepted on [`EffIr::Flow`].
@@ -834,7 +834,7 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
     }
     validate_cond(&spec.condition)?;
     validate_limit(&spec.limit)?;
-    validate_effect_body(&spec.effect)?;
+    validate_effect_body(&spec.effects)?;
     Ok(())
 }
 
@@ -997,7 +997,7 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -1036,7 +1036,7 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -1076,7 +1076,7 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -1111,7 +1111,7 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "and": {
         "left": {
@@ -1160,7 +1160,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "then": {
         "before": {
@@ -1208,7 +1208,7 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discover_clue",
@@ -1241,7 +1241,7 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discover_clue",
@@ -1274,7 +1274,7 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01552:exhausted_enemy",
@@ -1317,7 +1317,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01526:firearm",
@@ -1359,7 +1359,7 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01543:investigator",
@@ -1396,7 +1396,7 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -1424,7 +1424,7 @@ pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -1458,7 +1458,7 @@ pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -1492,7 +1492,7 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.heal",
@@ -1527,7 +1527,7 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -1561,7 +1561,7 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.heal",
@@ -1597,7 +1597,7 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_horror",
@@ -1632,7 +1632,7 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_damage",
@@ -1666,7 +1666,7 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -1731,7 +1731,7 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discover_clue",
@@ -1758,7 +1758,7 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.lose_resources",
@@ -1801,7 +1801,7 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.interrupt.cancel",
@@ -1864,7 +1864,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "then": {
         "before": {
@@ -1909,7 +1909,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.evade",
@@ -1936,7 +1936,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.place_doom",
@@ -1963,7 +1963,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -2003,7 +2003,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -2051,7 +2051,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01155:heal",
@@ -2127,7 +2127,7 @@ pub const AUTOMATIC_45_01516_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -2161,7 +2161,7 @@ pub const KNIFE_01586_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -2195,7 +2195,7 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
     },
     "discard_self"
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -2235,7 +2235,7 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.investigate",
@@ -2266,7 +2266,7 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   "costs": [
     "discard_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01518:enemy",
@@ -2303,7 +2303,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "costs": [
     "discard_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "01576:enemy",
@@ -2351,7 +2351,7 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -2384,7 +2384,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_damage",
@@ -2418,7 +2418,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.place_doom",
@@ -2445,7 +2445,7 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -2520,7 +2520,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -2575,7 +2575,7 @@ pub const M1911_12019_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -2605,7 +2605,7 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -2665,7 +2665,7 @@ pub const ORNE_LIBRARY_12120_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -2699,7 +2699,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -2752,7 +2752,7 @@ pub const WARREN_OBSERVATORY_12119_REACTION_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -2787,7 +2787,7 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12118:discard_hand",
@@ -2857,7 +2857,7 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12116:move_connecting",
@@ -2901,7 +2901,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -3009,7 +3009,7 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12122:discard_asset",
@@ -3048,7 +3048,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.zone.move",
@@ -3073,7 +3073,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_horror",
@@ -3104,7 +3104,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discard_card",
@@ -3129,7 +3129,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12130:skill",
@@ -3178,7 +3178,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -3271,7 +3271,7 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12151:move_connecting",
@@ -3309,7 +3309,7 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12008:draw_or_move",
@@ -3388,7 +3388,7 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12016:damage_enemy",
@@ -3430,7 +3430,7 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12027:damage_enemy",
@@ -3465,7 +3465,7 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -3556,7 +3556,7 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -3638,7 +3638,7 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.heal",
@@ -3665,7 +3665,7 @@ pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.zone.move",
@@ -3696,7 +3696,7 @@ pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discard_card",
@@ -3723,7 +3723,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -3806,7 +3806,7 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12147:heal_distribute",
@@ -3855,7 +3855,7 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12149:discover_arkham",
@@ -3902,7 +3902,7 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12146:heal_horror",
@@ -3938,7 +3938,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "if": {
         "pred": {
@@ -4021,7 +4021,7 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -4096,7 +4096,7 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -4170,7 +4170,7 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -4260,7 +4260,7 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12153:draw_distribute",
@@ -4304,7 +4304,7 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12058:enemy",
@@ -4348,7 +4348,7 @@ pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_damage",
@@ -4378,7 +4378,7 @@ pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.zone.move",
@@ -4409,7 +4409,7 @@ pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.zone.move",
@@ -4436,7 +4436,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "if": {
         "pred": {
@@ -4538,7 +4538,7 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.evade",
@@ -4583,7 +4583,7 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.investigate",
@@ -4663,7 +4663,7 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -4727,7 +4727,7 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -4787,7 +4787,7 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -4839,7 +4839,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -4884,7 +4884,7 @@ pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -4917,7 +4917,7 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -4999,7 +4999,7 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -5041,7 +5041,7 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -5096,7 +5096,7 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12154:discard",
@@ -5170,7 +5170,7 @@ pub const SEWER_CULVERT_12182_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.resign",
@@ -5195,7 +5195,7 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -5261,7 +5261,7 @@ pub const M1903_12045_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.fight",
@@ -5295,7 +5295,7 @@ pub const EMERGENT_EVILS_12135_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.resign",
@@ -5320,7 +5320,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12127:skill",
@@ -5391,7 +5391,7 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
     },
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12074:event",
@@ -5426,7 +5426,7 @@ pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.evade",
@@ -5518,7 +5518,7 @@ pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.action.evade",
@@ -5556,7 +5556,7 @@ pub const SEWER_TUNNELS_12183_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.encounter",
@@ -5584,7 +5584,7 @@ pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -5629,7 +5629,7 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12157:skill",
@@ -5685,7 +5685,7 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -5715,7 +5715,7 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12046:move_connecting",
@@ -5760,7 +5760,7 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.lose_action",
@@ -5823,7 +5823,7 @@ pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.place_doom",
@@ -5856,7 +5856,7 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_horror",
@@ -5891,7 +5891,7 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -5958,7 +5958,7 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discover_clue",
@@ -5985,7 +5985,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "seq": [
         {
@@ -6099,7 +6099,7 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "10069:distribute_resources",
@@ -6137,7 +6137,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "if": {
         "pred": {
@@ -6249,7 +6249,7 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -6280,7 +6280,7 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.gain_resource",
@@ -6345,7 +6345,7 @@ pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -6371,7 +6371,7 @@ pub const PURSUED_12102_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.zone.move",
@@ -6427,7 +6427,7 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_horror",
@@ -6461,7 +6461,7 @@ pub const PURSUED_12102_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.discard_card",
@@ -6490,7 +6490,7 @@ pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_damage",
@@ -6521,7 +6521,7 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
     "once_per": "turn"
   },
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.effect.take_damage",
@@ -6550,7 +6550,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "ask": {
         "ask_id": "12124:revelation",
@@ -6635,7 +6635,7 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.skill_test",
@@ -6739,7 +6739,7 @@ mod tests {
         );
         assert!(spec.costs.is_empty());
 
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
@@ -6765,7 +6765,7 @@ mod tests {
     "always": null
   },
   "limit": "unlimited",
-  "effect": [
+  "effects": [
     {
       "pass": null
     }
@@ -6789,7 +6789,7 @@ mod tests {
         assert_eq!(spec.hook.flow_id, "seq.ability.resolve");
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
         assert_eq!(spec.costs, vec![CostIr::Resource { amount: 0 }]);
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -6829,7 +6829,7 @@ mod tests {
             }
             other => panic!("expected All, got {other:?}"),
         }
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
@@ -6847,7 +6847,7 @@ mod tests {
         assert_eq!(spec.hook.flow_id, "seq.enemy.defeat");
         assert_eq!(spec.hook.slot, HookSlot::After);
         assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
@@ -6886,7 +6886,7 @@ mod tests {
             }
             other => panic!("expected All filter, got {other:?}"),
         }
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
@@ -6902,7 +6902,7 @@ mod tests {
         let rev = load_ability_json(PURSUED_12102_REVELATION_JSON).expect("rev");
         assert_eq!(rev.ability_kind, AbilityKind::Revelation);
         assert_eq!(rev.hook.flow_id, "seq.enter_hand");
-        match &rev.effect.steps[0] {
+        match &rev.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(env.get("to"), Some(&EnvValue::Str("controller_threat_area".into())));
@@ -6913,7 +6913,7 @@ mod tests {
         let forced = load_ability_json(PURSUED_12102_FORCED_JSON).expect("forced");
         assert_eq!(forced.ability_kind, AbilityKind::Forced);
         assert_eq!(forced.hook.slot, HookSlot::After);
-        match &forced.effect.steps[0] {
+        match &forced.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
             other => panic!("expected nest, got {other:?}"),
         }
@@ -6921,7 +6921,7 @@ mod tests {
         let act = load_ability_json(PURSUED_12102_ACTION_JSON).expect("action");
         assert_eq!(act.ability_kind, AbilityKind::Action);
         assert_eq!(act.costs, vec![CostIr::Action { amount: 2 }]);
-        match &act.effect.steps[0] {
+        match &act.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discard_card");
                 assert_eq!(env.get("card"), Some(&EnvValue::Str("self".into())));
@@ -6934,7 +6934,7 @@ mod tests {
     fn weakness_12103_12104_forced_load() {
         let s = load_ability_json(SYNDICATE_12103_FORCED_JSON).expect("12103");
         assert_eq!(s.hook.flow_id, "seq.effect.lose_resources");
-        match &s.effect.steps[0] {
+        match &s.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
             other => panic!("expected nest, got {other:?}"),
         }
@@ -6956,7 +6956,7 @@ mod tests {
         let spec = load_ability_json(COSMIC_EVILS_12124_REVELATION_JSON).expect("12124");
         assert_eq!(spec.ability_kind, AbilityKind::Revelation);
         assert_eq!(spec.hook.flow_id, "seq.encounter.revelation");
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Ask {
                 ask_id, kind, bind_key, cont, ..
             } => {
@@ -7002,7 +7002,7 @@ mod tests {
     #[test]
     fn wild_compulsion_12128_revelation_and_st7_load() {
         let spec = load_ability_json(WILD_COMPULSION_12128_REVELATION_JSON).expect("12128");
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
@@ -7057,7 +7057,7 @@ mod tests {
     #[test]
     fn rcore_r2_player_and_locations_load() {
         let ammo = load_ability_json(EXTRA_AMMUNITION_01526_PLAY_JSON).expect("01526");
-        match &ammo.effect.steps[0] {
+        match &ammo.effects.steps[0] {
             EffIr::Ask {
                 candidates_spec,
                 cont,
@@ -7080,7 +7080,7 @@ mod tests {
         }
 
         let cryptic = load_ability_json(CRYPTIC_RESEARCH_01543_PLAY_JSON).expect("01543");
-        match &cryptic.effect.steps[0] {
+        match &cryptic.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { flow_id, env } => {
                     assert_eq!(flow_id, "seq.draw.investigator");
@@ -7105,7 +7105,7 @@ mod tests {
 
         let south = load_ability_json(SOUTHSIDE_01126_ACTION_JSON).expect("01126");
         assert!(matches!(south.limit, LimitIr::OncePer { once_per: LimitPeriod::Game }));
-        match &south.effect.steps[0] {
+        match &south.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -7114,7 +7114,7 @@ mod tests {
         }
 
         let mary = load_ability_json(ST_MARYS_01128_ACTION_JSON).expect("01128");
-        match &mary.effect.steps[0] {
+        match &mary.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
@@ -7124,13 +7124,13 @@ mod tests {
         }
 
         let dt_res = load_ability_json(DOWNTOWN_01130_ACTION_JSON).expect("01130");
-        match &dt_res.effect.steps[0] {
+        match &dt_res.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
             other => panic!("expected gain, got {other:?}"),
         }
 
         let dt_hor = load_ability_json(DOWNTOWN_01131_ACTION_JSON).expect("01131");
-        match &dt_hor.effect.steps[0] {
+        match &dt_hor.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -7140,7 +7140,7 @@ mod tests {
 
         let attic = load_ability_json(ATTIC_01113_FORCED_JSON).expect("01113");
         assert_eq!(attic.hook.flow_id, "seq.effect.move");
-        match &attic.effect.steps[0] {
+        match &attic.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
@@ -7149,7 +7149,7 @@ mod tests {
         }
 
         let cellar = load_ability_json(CELLAR_01114_FORCED_JSON).expect("01114");
-        match &cellar.effect.steps[0] {
+        match &cellar.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
@@ -7178,7 +7178,7 @@ mod tests {
     #[test]
     fn rcore_r3_fight_cancel_revelation_locations_load() {
         let backstab = load_ability_json(BACKSTAB_01551_PLAY_JSON).expect("01551");
-        match &backstab.effect.steps[0] {
+        match &backstab.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
@@ -7210,7 +7210,7 @@ mod tests {
         );
 
         let paranoia = load_ability_json(PARANOIA_01597_REVELATION_JSON).expect("01597");
-        match &paranoia.effect.steps[0] {
+        match &paranoia.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.lose_resources");
                 assert_eq!(env.get("all"), Some(&EnvValue::Str("true".into())));
@@ -7221,7 +7221,7 @@ mod tests {
         let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
         assert_eq!(dodge.hook.flow_id, "seq.enemy.attack");
         assert_eq!(dodge.hook.slot, HookSlot::When);
-        match &dodge.effect.steps[0] {
+        match &dodge.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
             other => panic!("expected cancel, got {other:?}"),
         }
@@ -7241,7 +7241,7 @@ mod tests {
                 ),
             ])
         );
-        match &ward.effect.steps[0] {
+        match &ward.effects.steps[0] {
             EffIr::Then { before, then } => {
                 assert_eq!(before.group.len(), 1);
                 assert_eq!(then.group.len(), 1);
@@ -7258,7 +7258,7 @@ mod tests {
         }
 
         let cunning = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578");
-        match &cunning.effect.steps[0] {
+        match &cunning.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.evade");
                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
@@ -7271,7 +7271,7 @@ mod tests {
         }
 
         let evils = load_ability_json(ANCIENT_EVILS_01166_REVELATION_JSON).expect("01166");
-        match &evils.effect.steps[0] {
+        match &evils.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.place_doom");
                 assert_eq!(
@@ -7284,7 +7284,7 @@ mod tests {
         }
 
         let hands = load_ability_json(GRASPING_HANDS_01162_REVELATION_JSON).expect("01162");
-        match &hands.effect.steps[0] {
+        match &hands.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
@@ -7302,7 +7302,7 @@ mod tests {
         }
 
         let rotting = load_ability_json(ROTTING_REMAINS_01163_REVELATION_JSON).expect("01163");
-        match &rotting.effect.steps[0] {
+        match &rotting.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
@@ -7322,7 +7322,7 @@ mod tests {
                 once_per: LimitPeriod::Turn
             }
         ));
-        match &woods.effect.steps[0] {
+        match &woods.effects.steps[0] {
             EffIr::Ask {
                 candidates_spec, ..
             } => assert_eq!(candidates_spec, "option:damage|option:horror"),
@@ -7358,7 +7358,7 @@ mod tests {
     #[test]
     fn rcore_r4_weapons_allies_signature_load() {
         let auto = load_ability_json(AUTOMATIC_45_01516_ACTION_JSON).expect("01516");
-        match &auto.effect.steps[0] {
+        match &auto.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -7378,7 +7378,7 @@ mod tests {
         );
 
         let knife = load_ability_json(KNIFE_01586_ACTION_JSON).expect("01586a");
-        match &knife.effect.steps[0] {
+        match &knife.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
                 assert!(env.get("damage_bonus").is_none());
@@ -7387,7 +7387,7 @@ mod tests {
         }
         let knife_d = load_ability_json(KNIFE_01586_ACTION_DISCARD_JSON).expect("01586b");
         assert!(knife_d.costs.contains(&CostIr::DiscardSelf));
-        match &knife_d.effect.steps[0] {
+        match &knife_d.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
@@ -7396,7 +7396,7 @@ mod tests {
         }
 
         let light = load_ability_json(FLASHLIGHT_01587_ACTION_JSON).expect("01587");
-        match &light.effect.steps[0] {
+        match &light.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(env.get("shroud_modifier"), Some(&EnvValue::Int(-2)));
@@ -7407,7 +7407,7 @@ mod tests {
         let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
         assert_eq!(cop.ability_kind, AbilityKind::Free);
         assert_eq!(cop.costs, vec![CostIr::DiscardSelf]);
-        match &cop.effect.steps[0] {
+        match &cop.effects.steps[0] {
             EffIr::Ask {
                 candidates_spec, ..
             } => assert_eq!(candidates_spec, "enemy_at:controller_location"),
@@ -7416,7 +7416,7 @@ mod tests {
 
         let cat = load_ability_json(STRAY_CAT_01576_FREE_JSON).expect("01576");
         assert_eq!(cat.costs, vec![CostIr::DiscardSelf]);
-        match &cat.effect.steps[0] {
+        match &cat.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { flow_id, env } => {
                     assert_eq!(flow_id, "seq.effect.evade");
@@ -7447,7 +7447,7 @@ mod tests {
         );
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
-        match &dark.effect.steps[0] {
+        match &dark.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.place_doom");
                 assert_eq!(
@@ -7480,7 +7480,7 @@ mod tests {
         let hot = load_ability_json(HOT_STREAK_01557_PLAY_JSON).expect("01557");
         assert_eq!(hot.ability_kind, AbilityKind::Play);
         assert_eq!(hot.costs, vec![CostIr::Resource { amount: 3 }]);
-        match &hot.effect.steps[0] {
+        match &hot.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(10)));
@@ -7489,7 +7489,7 @@ mod tests {
         }
 
         let cache2 = load_ability_json(EMERGENCY_CACHE_01693_PLAY_JSON).expect("01693");
-        match &cache2.effect.steps[0] {
+        match &cache2.effects.steps[0] {
             EffIr::And { left, right } => {
                 assert_eq!(left.group.len(), 1);
                 assert_eq!(right.group.len(), 1);
@@ -7508,18 +7508,18 @@ mod tests {
             }
             other => panic!("expected and {{ left, right }} SeqGroups, got {other:?}"),
         }
-        // Ability effect is always an array; And sides are bare flow — not {group:[flow]}.
+        // Ability effects is always an array; And sides are bare flow — not {group:[flow]}.
         let cache2_wire: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&cache2).unwrap()).unwrap();
-        assert!(cache2_wire["effect"].is_array());
-        let and = &cache2_wire["effect"][0]["and"];
+        assert!(cache2_wire["effects"].is_array());
+        let and = &cache2_wire["effects"][0]["and"];
         assert!(and["left"].get("flow").is_some(), "left should be bare flow");
         assert!(and["left"].get("group").is_none());
         assert!(and["right"].get("flow").is_some(), "right should be bare flow");
         assert!(and["right"].get("group").is_none());
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
-        match &flame.effect.steps[0] {
+        match &flame.effects.steps[0] {
             EffIr::Then { before, then } => {
                 assert_eq!(before.group.len(), 1);
                 assert_eq!(then.group.len(), 1);
@@ -7539,8 +7539,8 @@ mod tests {
         }
         let flame_wire: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&flame).unwrap()).unwrap();
-        assert!(flame_wire["effect"].is_array());
-        let then = &flame_wire["effect"][0]["then"];
+        assert!(flame_wire["effects"].is_array());
+        let then = &flame_wire["effects"][0]["then"];
         assert!(then["before"].get("flow").is_some());
         assert!(then["before"].get("group").is_none());
         assert!(then["then"].get("flow").is_some());
@@ -7548,7 +7548,7 @@ mod tests {
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
         assert_eq!(hunch.costs, vec![CostIr::Resource { amount: 2 }]);
-        match &hunch.effect.steps[0] {
+        match &hunch.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discover_clue");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
@@ -7565,7 +7565,7 @@ mod tests {
         );
 
         let sneak = load_ability_json(SNEAK_ATTACK_01552_PLAY_JSON).expect("01552");
-        match &sneak.effect.steps[0] {
+        match &sneak.effects.steps[0] {
             EffIr::Ask {
                 kind,
                 candidates_spec,
@@ -7607,7 +7607,7 @@ mod tests {
     #[test]
     fn downpour_12158_revelation_and_st7_load() {
         let spec = load_ability_json(DOWNPOUR_12158_REVELATION_JSON).expect("12158");
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
@@ -7645,7 +7645,7 @@ mod tests {
     #[test]
     fn crossfire_12165_revelation_and_st7_on_fail_load() {
         let spec = load_ability_json(CROSSFIRE_12165_REVELATION_JSON).expect("12165");
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(
@@ -7682,7 +7682,7 @@ mod tests {
                 },
             ]
         );
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -7698,7 +7698,7 @@ mod tests {
     fn raising_suspicions_12160_place_doom_or_surge_loads() {
         let spec = load_ability_json(RAISING_SUSPICIONS_12160_REVELATION_JSON).expect("12160");
         assert_eq!(spec.ability_kind, AbilityKind::Revelation);
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
@@ -7747,7 +7747,7 @@ mod tests {
                 once_per: LimitPeriod::Game
             }
         );
-        match &orne.effect.steps[0] {
+        match &orne.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -7756,7 +7756,7 @@ mod tests {
         }
 
         let dorm = load_ability_json(DORMITORIES_12117_ACTION_JSON).expect("12117");
-        match &dorm.effect.steps[0] {
+        match &dorm.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 for x in xs {
@@ -7786,7 +7786,7 @@ mod tests {
 
         let hall = load_ability_json(SCIENCE_HALL_12118_FORCED_JSON).expect("12118");
         assert_eq!(hall.ability_kind, AbilityKind::Forced);
-        match &hall.effect.steps[0] {
+        match &hall.effects.steps[0] {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "discard_select");
                 match cont.as_ref() {
@@ -7826,7 +7826,7 @@ mod tests {
             }
             other => panic!("expected Any count, got {other:?}"),
         };
-        match &quad.effect.steps[0] {
+        match &quad.effects.steps[0] {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
                 match cont.as_ref() {
@@ -7845,7 +7845,7 @@ mod tests {
 
         let room = load_ability_json(YOUR_FRIENDS_ROOM_12113_ACTION_JSON).expect("12113");
         assert_eq!(room.ability_kind, AbilityKind::Action);
-        match &room.effect.steps[0] {
+        match &room.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[1] {
@@ -7903,7 +7903,7 @@ mod tests {
         let covert = load_ability_json(COVERT_OPS_12008_REACTION_JSON).expect("12008");
         assert_eq!(covert.hook.flow_id, "seq.effect.evade");
         assert_eq!(covert.costs, vec![CostIr::ExhaustSelf]);
-        match &covert.effect.steps[0] {
+        match &covert.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "choose_branch"),
             other => panic!("expected ask, got {other:?}"),
         }
@@ -7911,7 +7911,7 @@ mod tests {
         let b16 = load_ability_json(BODYGUARD_12016_REACTION_JSON).expect("12016");
         let b27 = load_ability_json(BODYGUARD_12027_REACTION_JSON).expect("12027");
         assert_eq!(b16.hook.flow_id, "seq.effect.defeat");
-        match (&b16.effect.steps[0], &b27.effect.steps[0]) {
+        match (&b16.effects.steps[0], &b27.effects.steps[0]) {
             (EffIr::Ask { cont: c1, .. }, EffIr::Ask { cont: c2, .. }) => {
                 match (c1.as_ref(), c2.as_ref()) {
                     (EffIr::Flow { env: e1, .. }, EffIr::Flow { env: e2, .. }) => {
@@ -7930,14 +7930,14 @@ mod tests {
         let decay = load_ability_json(UNNATURAL_DECAY_12191_REVELATION_JSON).expect("12191");
         let st7 = load_eff_json(UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON).expect("st7");
         assert!(matches!(&st7.steps[0], EffIr::Ask { .. }));
-        match &decay.effect.steps[0] {
+        match &decay.effects.steps[0] {
             EffIr::Flow { env, .. } => assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4))),
             other => panic!("expected nest, got {other:?}"),
         }
 
         let chamber = load_ability_json(BLACK_CHAMBER_12009_FORCED_JSON).expect("12009");
         assert_eq!(chamber.hook.flow_id, "seq.effect.evade");
-        match &chamber.effect.steps[0] {
+        match &chamber.effects.steps[0] {
             EffIr::Seq(xs) => match &xs[1] {
                 EffIr::If { then, .. } => match then.as_ref() {
                     EffIr::Seq(inner) => {
@@ -7957,7 +7957,7 @@ mod tests {
         }
 
         let herald = load_ability_json(HERALD_OF_FLAME_12178_FORCED_JSON).expect("12178");
-        match &herald.effect.steps[0] {
+        match &herald.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
@@ -7971,14 +7971,14 @@ mod tests {
         let mark_r = load_ability_json(MARK_OF_ELOKOSS_12137_REVELATION_JSON).expect("rev");
         let mark_a = load_ability_json(MARK_OF_ELOKOSS_12137_ACTION_JSON).expect("act");
         assert_eq!(mark_a.costs, vec![CostIr::Action { amount: 2 }]);
-        match &mark_r.effect.steps[0] {
+        match &mark_r.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.zone.move"),
             other => panic!("expected nest, got {other:?}"),
         }
 
         let det = load_ability_json(DETECTIVES_INTUITION_12005_PLAY_JSON).expect("12005");
         assert_eq!(det.ability_kind, AbilityKind::Play);
-        match &det.effect.steps[0] {
+        match &det.effects.steps[0] {
             EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
             other => panic!("expected seq, got {other:?}"),
         }
@@ -7990,7 +7990,7 @@ mod tests {
                 once_per: LimitPeriod::Game
             }
         );
-        match &uptown.effect.steps[0] {
+        match &uptown.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "assign_amount"),
             other => panic!("expected ask, got {other:?}"),
         }
@@ -8030,7 +8030,7 @@ mod tests {
             }
             other => panic!("expected All, got {other:?}"),
         }
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "discard_select"),
             other => panic!("expected ask, got {other:?}"),
         }
@@ -8040,7 +8040,7 @@ mod tests {
     fn unspeakable_truths_12125_three_units_load() {
         let rev = load_ability_json(UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON).expect("rev");
         assert_eq!(rev.ability_kind, AbilityKind::Revelation);
-        match &rev.effect.steps[0] {
+        match &rev.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
@@ -8059,7 +8059,7 @@ mod tests {
     #[test]
     fn noxious_smoke_12130_and_putrid_vapors_12192_load() {
         let smoke = load_ability_json(NOXIOUS_SMOKE_12130_REVELATION_JSON).expect("12130");
-        match &smoke.effect.steps[0] {
+        match &smoke.effects.steps[0] {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "choose_branch");
                 match cont.as_ref() {
@@ -8079,7 +8079,7 @@ mod tests {
         assert!(matches!(&st7.steps[0], EffIr::Flow { .. }));
 
         let putrid = load_ability_json(PUTRID_VAPORS_12192_REVELATION_JSON).expect("12192");
-        match &putrid.effect.steps[0] {
+        match &putrid.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert_eq!(
@@ -8104,7 +8104,7 @@ mod tests {
     fn downtown_12145_and_olivier_12046_load() {
         let downtown = load_ability_json(DOWNTOWN_12145_REACTION_JSON).expect("12145");
         assert_eq!(downtown.hook.flow_id, "seq.effect.discover_clue");
-        match &downtown.effect.steps[0] {
+        match &downtown.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
             other => panic!("expected gain flow, got {other:?}"),
         }
@@ -8112,7 +8112,7 @@ mod tests {
         let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");
         assert_eq!(olivier.ability_kind, AbilityKind::Free);
         assert_eq!(olivier.costs, vec![CostIr::ExhaustSelf]);
-        match &olivier.effect.steps[0] {
+        match &olivier.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "target_entity"),
             other => panic!("expected ask, got {other:?}"),
         }
@@ -8154,7 +8154,7 @@ mod tests {
         assert_eq!(mutated.hook.flow_id, "seq.enemy.defeat");
 
         let gangster = load_ability_json(ROGUE_GANGSTER_12164_FORCED_JSON).expect("12164");
-        match &gangster.effect.steps[0] {
+        match &gangster.effects.steps[0] {
             EffIr::Seq(xs) => match &xs[1] {
                 EffIr::If { then, .. } => match then.as_ref() {
                     EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.enemy.attack"),
@@ -8179,13 +8179,13 @@ mod tests {
                 Val::entity(EntityRef::Controller),
             )
         );
-        match &lesson.effect.steps[0] {
+        match &lesson.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.discover_clue"),
             other => panic!("expected discover nest, got {other:?}"),
         }
 
         let bp = load_ability_json(BREAKING_POINT_12015_REVELATION_JSON).expect("12015");
-        match &bp.effect.steps[0] {
+        match &bp.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 3);
                 match &xs[1] {
@@ -8227,7 +8227,7 @@ mod tests {
     fn b10_downtown_red_herring_ashen_load() {
         let dt = load_ability_json(DOWNTOWN_12146_REACTION_JSON).expect("12146");
         assert_eq!(dt.hook.flow_id, "seq.effect.discover_clue");
-        match &dt.effect.steps[0] {
+        match &dt.effects.steps[0] {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
                 match cont.as_ref() {
@@ -8242,7 +8242,7 @@ mod tests {
         }
 
         let rh = load_ability_json(RED_HERRING_12161_REVELATION_JSON).expect("12161");
-        match &rh.effect.steps[0] {
+        match &rh.effects.steps[0] {
             EffIr::If { pred, then, else_branch } => {
                 assert_eq!(
                     pred.normalize(),
@@ -8274,7 +8274,7 @@ mod tests {
         assert!(matches!(&st7.steps[0], EffIr::Seq(xs) if xs.len() == 2));
 
         let ar = load_ability_json(ASHEN_REBIRTH_12176_REVELATION_JSON).expect("12176");
-        match &ar.effect.steps[0] {
+        match &ar.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)))
             }
@@ -8288,13 +8288,13 @@ mod tests {
     fn b10_cosmos_bottle_southside_cloak_knight_load() {
         let cosmos = load_ability_json(WILL_OF_THE_COSMOS_12066_PLAY_JSON).expect("12066");
         assert_eq!(cosmos.ability_kind, AbilityKind::Play);
-        match &cosmos.effect.steps[0] {
+        match &cosmos.effects.steps[0] {
             EffIr::Seq(xs) => assert_eq!(xs.len(), 3),
             other => panic!("expected seq, got {other:?}"),
         }
 
         let bottle = load_ability_json(BROKEN_BOTTLE_12086_ACTION_JSON).expect("12086");
-        match &bottle.effect.steps[0] {
+        match &bottle.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -8306,7 +8306,7 @@ mod tests {
 
         let south = load_ability_json(SOUTHSIDE_12153_ACTION_JSON).expect("12153");
         assert_eq!(south.costs, vec![CostIr::Action { amount: 2 }]);
-        match &south.effect.steps[0] {
+        match &south.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "assign_amount"),
             other => panic!("expected ask, got {other:?}"),
         }
@@ -8321,7 +8321,7 @@ mod tests {
 
         let knight = load_ability_json(QUEENS_KNIGHT_12177_FORCED_JSON).expect("12177");
         assert_eq!(knight.hook.flow_id, "seq.effect.take_damage");
-        match &knight.effect.steps[0] {
+        match &knight.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("target"), Some(&EnvValue::Str("elokoss".into())))
@@ -8343,7 +8343,7 @@ mod tests {
     #[test]
     fn b11_gold_bug_mutated_shove_load() {
         let rev = load_ability_json(GOLD_BUG_12098_REVELATION_JSON).expect("12098 rev");
-        match &rev.effect.steps[0] {
+        match &rev.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
@@ -8354,7 +8354,7 @@ mod tests {
             other => panic!("expected nest, got {other:?}"),
         }
         let act = load_ability_json(GOLD_BUG_12098_ACTION_JSON).expect("12098 act");
-        match &act.effect.steps[0] {
+        match &act.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("to"), Some(&EnvValue::Str("controller_deck".into())));
                 assert_eq!(env.get("shuffle"), Some(&EnvValue::Str("true".into())));
@@ -8363,7 +8363,7 @@ mod tests {
         }
 
         let muta = load_ability_json(MUTATED_12131_REVELATION_JSON).expect("12131");
-        match &muta.effect.steps[0] {
+        match &muta.effects.steps[0] {
             EffIr::If { pred, then, else_branch } => {
                 assert_eq!(
                     pred.normalize(),
@@ -8394,7 +8394,7 @@ mod tests {
         ));
 
         let shove = load_ability_json(SHOVE_OFF_12079_PLAY_JSON).expect("12079");
-        match &shove.effect.steps[0] {
+        match &shove.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.action.evade"),
             other => panic!("expected evade flow, got {other:?}"),
         }
@@ -8405,7 +8405,7 @@ mod tests {
     #[test]
     fn b11_flashlight_dissonance_torment_elokoss_load() {
         let light = load_ability_json(HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON).expect("12088");
-        match &light.effect.steps[0] {
+        match &light.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -8416,7 +8416,7 @@ mod tests {
         ));
 
         let diss = load_ability_json(DISSONANCE_12194_REVELATION_JSON).expect("12194");
-        match &diss.effect.steps[0] {
+        match &diss.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
@@ -8437,7 +8437,7 @@ mod tests {
             elo.condition.normalize(),
             Cond::eq(Val::step(StepField::Subject), Val::entity(EntityRef::Source))
         );
-        match &elo.effect.steps[0] {
+        match &elo.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
@@ -8470,7 +8470,7 @@ mod tests {
                 Val::location_of(Val::entity(EntityRef::Controller)),
             )
         );
-        match &ca.effect.steps[0] {
+        match &ca.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
@@ -8484,7 +8484,7 @@ mod tests {
         }
 
         let s0 = load_ability_json(SLEDGEHAMMER_12028_ACTION_JSON).expect("12028a");
-        match &s0.effect.steps[0] {
+        match &s0.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)))
             }
@@ -8496,7 +8496,7 @@ mod tests {
         ));
 
         let ds = load_ability_json(DECISIVE_STRIKE_12055_PLAY_JSON).expect("12055");
-        match &ds.effect.steps[0] {
+        match &ds.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
@@ -8511,25 +8511,25 @@ mod tests {
     fn b12_jumpsuit_french_culvert_aerial_load() {
         let jump = load_ability_json(JUMPSUIT_12075_FREE_JSON).expect("12075");
         assert_eq!(jump.ability_kind, AbilityKind::Free);
-        match &jump.effect.steps[0] {
+        match &jump.effects.steps[0] {
             EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
             other => panic!("expected seq, got {other:?}"),
         }
 
         let fh = load_ability_json(FRENCH_HILL_12154_ACTION_JSON).expect("12154");
-        match &fh.effect.steps[0] {
+        match &fh.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "discard_select"),
             other => panic!("expected ask, got {other:?}"),
         }
 
         let culvert = load_ability_json(SEWER_CULVERT_12182_ACTION_JSON).expect("12182");
-        match &culvert.effect.steps[0] {
+        match &culvert.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.resign"),
             other => panic!("expected resign nest, got {other:?}"),
         }
 
         let aerial = load_ability_json(AERIAL_PURSUIT_12163_REVELATION_JSON).expect("12163");
-        match &aerial.effect.steps[0] {
+        match &aerial.effects.steps[0] {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 3);
                 match &xs[0] {
@@ -8570,7 +8570,7 @@ mod tests {
                 },
             ]
         );
-        match &gun.effect.steps[0] {
+        match &gun.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert_eq!(
@@ -8582,7 +8582,7 @@ mod tests {
         }
 
         let evils = load_ability_json(EMERGENT_EVILS_12135_ACTION_JSON).expect("12135");
-        match &evils.effect.steps[0] {
+        match &evils.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.resign");
                 assert_eq!(
@@ -8594,7 +8594,7 @@ mod tests {
         }
 
         let extra = load_ability_json(EXTRAPLANAR_VISIONS_12127_REVELATION_JSON).expect("12127");
-        match &extra.effect.steps[0] {
+        match &extra.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { env, .. } => assert_eq!(
                     env.get("difficulty_source"),
@@ -8615,7 +8615,7 @@ mod tests {
     #[test]
     fn b13_cracks_sewer_arcane_load() {
         let c37 = load_ability_json(THROUGH_THE_CRACKS_12037_PLAY_JSON).expect("12037");
-        match &c37.effect.steps[0] {
+        match &c37.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.evade");
                 assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(3)));
@@ -8623,7 +8623,7 @@ mod tests {
             other => panic!("expected evade, got {other:?}"),
         }
         let c41 = load_ability_json(THROUGH_THE_CRACKS_12041_PLAY_JSON).expect("12041");
-        match &c41.effect.steps[0] {
+        match &c41.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.action.evade");
                 assert_eq!(env.get("skill_modifier_per_clue"), Some(&EnvValue::Int(2)));
@@ -8642,7 +8642,7 @@ mod tests {
                 Val::location_of(Val::entity(EntityRef::Source)),
             )
         );
-        match &sewer.effect.steps[0] {
+        match &sewer.effects.steps[0] {
             EffIr::Flow { env, .. } => assert_eq!(
                 env.get("mode"),
                 Some(&EnvValue::Str("discard_until_enemy_then_draw".into()))
@@ -8651,12 +8651,12 @@ mod tests {
         }
 
         let lock = load_ability_json(ARCANE_LOCK_12157_REVELATION_JSON).expect("12157 rev");
-        match &lock.effect.steps[0] {
+        match &lock.effects.steps[0] {
             EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
             other => panic!("expected seq, got {other:?}"),
         }
         let lock_a = load_ability_json(ARCANE_LOCK_12157_ACTION_JSON).expect("12157 act");
-        assert!(matches!(&lock_a.effect.steps[0], EffIr::Ask { .. }));
+        assert!(matches!(&lock_a.effects.steps[0], EffIr::Ask { .. }));
         assert!(matches!(&load_eff_json(ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON).unwrap().steps[0], EffIr::Flow { .. }
         ));
 
@@ -8687,7 +8687,7 @@ mod tests {
                 CostIr::Action { amount: 1 },
             ]
         );
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::Ask {
                 ask_id,
                 kind,
@@ -8735,7 +8735,7 @@ mod tests {
     "once_per": "round"
   },
   "trigger": "After you successfully investigate",
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -8766,7 +8766,7 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.draw.investigator",
@@ -8796,7 +8796,7 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": [
+  "effects": [
     {
       "flow": {
         "flow_id": "seq.card.12004",
@@ -8824,7 +8824,7 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": [
+  "effects": [
     {
       "pass": null
     }
@@ -8850,7 +8850,7 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": [
+  "effects": [
     {
       "template": "draw",
       "amount": 1
@@ -8862,24 +8862,32 @@ mod tests {
 
     #[test]
     fn rejects_effect_group_shell_at_ability_root() {
-        // `{ "group": [...] }` is only for And/Then sides — not AbilitySpec.effect.
+        // `{ "group": [...] }` is only for And/Then sides — not AbilitySpec.effectss.
         let bad = r#"{
-          "ability_id": "play:0",
-          "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
-          "condition": { "always": null },
-          "limit": "unlimited",
-          "effect": {
-            "group": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.gain_resource",
-                  "env": { "amount": 1, "investigator": "controller" }
-                }
-              }
-            ]
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "effects": {
+    "group": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
           }
-        }"#;
+        }
+      }
+    ]
+  }
+}"#;
         let err = load_ability_json(bad).expect_err("group shell at effect root");
         let msg = err.to_string();
         assert!(
@@ -8893,18 +8901,26 @@ mod tests {
     fn rejects_bare_flow_object_as_effect() {
         // Single-flow must still be a one-item array — not a bare flow object.
         let bad = r#"{
-          "ability_id": "play:0",
-          "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
-          "condition": { "always": null },
-          "limit": "unlimited",
-          "effect": {
-            "flow": {
-              "flow_id": "seq.effect.gain_resource",
-              "env": { "amount": 1, "investigator": "controller" }
-            }
-          }
-        }"#;
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "effects": {
+    "flow": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
         let err = load_ability_json(bad).expect_err("bare flow object");
         let msg = err.to_string();
         assert!(
@@ -8920,24 +8936,34 @@ mod tests {
     #[test]
     fn effect_body_accepts_steps_array() {
         let ok = r#"{
-          "ability_id": "play:0",
-          "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
-          "condition": { "always": null },
-          "limit": "unlimited",
-          "effect": [
-            { "pass": null },
-            {
-              "flow": {
-                "flow_id": "seq.effect.gain_resource",
-                "env": { "amount": 1, "investigator": "controller" }
-              }
-            }
-          ]
-        }"#;
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "effects": [
+    {
+      "pass": null
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
         let spec = load_ability_json(ok).expect("steps array");
-        assert_eq!(spec.effect.steps.len(), 2);
-        assert!(matches!(spec.effect.steps[0], EffIr::Pass));
+        assert_eq!(spec.effects.steps.len(), 2);
+        assert!(matches!(spec.effects.steps[0], EffIr::Pass));
     }
 
     #[test]
@@ -8945,9 +8971,9 @@ mod tests {
         let spec = load_ability_json(JOE_12004_REACTION_JSON).unwrap();
         let again = serde_json::to_string(&spec).unwrap();
         let wire: serde_json::Value = serde_json::from_str(&again).unwrap();
-        assert!(wire["effect"].is_array(), "effect always array");
-        assert_eq!(wire["effect"].as_array().unwrap().len(), 1);
-        assert!(wire["effect"][0].get("flow").is_some());
+        assert!(wire["effects"].is_array(), "effect always array");
+        assert_eq!(wire["effects"].as_array().unwrap().len(), 1);
+        assert!(wire["effects"][0].get("flow").is_some());
         let spec2 = load_ability_json(&again).unwrap();
         assert_eq!(spec, spec2);
     }
@@ -8962,7 +8988,7 @@ mod tests {
         assert!(spec.hook.slot.to_timing_slot().is_some());
         assert!(spec.costs.is_empty());
 
-        match &spec.effect.steps[0] {
+        match &spec.effects.steps[0] {
             EffIr::If {
                 pred,
                 then,
