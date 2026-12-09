@@ -804,6 +804,195 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
 /// NotZ reprint stub **12089** `duplicate_of` **01088** — same play AbilitySpecIr tree.
 pub const EMERGENCY_CACHE_12089_PLAY_JSON: &str = EMERGENCY_CACHE_01088_PLAY_JSON;
 
+/// Revised Core reprint **01588** `duplicate_of` **01088** — same play AbilitySpecIr tree.
+pub const EMERGENCY_CACHE_01588_PLAY_JSON: &str = EMERGENCY_CACHE_01088_PLAY_JSON;
+
+/// === Revised Core R1 — simplest player plays (rcore ids) ===
+
+/// 01557 Hot Streak — play: gain 10 resources (printed cost 3).
+pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 3 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 10,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01693 Emergency Cache (rcore upgrade / bota 02194) — gain 3 resources and draw 1 card.
+pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 0 } }
+  ],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 3,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 01564 Drawn to the Flame — draw top encounter, then discover 2 clues here.
+pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 0 } }
+  ],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.draw.encounter",
+          "env": {
+            "amount": 1
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "controller",
+            "location": "controller_location"
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 01537 Working a Hunch — Fast play during your turn: discover 1 clue here.
+///
+/// Fast → Play channel charges **no** action; printed resource 2 only in costs.
+/// "Play only during your turn" is Fast player-window eligibility (not a Cond atom).
+pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discover_clue",
+      "env": {
+        "amount": 1,
+        "investigator": "controller",
+        "location": "controller_location"
+      }
+    }
+  }
+}"#;
+
+/// 01522 Evidence! — Fast play after you defeat an enemy: discover 1 clue here.
+pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "AFTER"
+  },
+  "condition": { "performing_is": "controller" },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discover_clue",
+      "env": {
+        "amount": 1,
+        "investigator": "controller",
+        "location": "controller_location"
+      }
+    }
+  }
+}"#;
+
+/// 01552 Sneak Attack — deal 2 damage to an exhausted enemy at your location.
+pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 2 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "01552:exhausted_enemy",
+      "kind": "target_entity",
+      "candidates_spec": "exhausted_enemy_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 2,
+            "enemy": "memory:picked_enemy"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -4551,6 +4740,123 @@ mod tests {
         let b = load_ability_json(EMERGENCY_CACHE_12089_PLAY_JSON).unwrap();
         assert_eq!(a, b);
         assert_eq!(a.ability_kind, AbilityKind::Play);
+    }
+
+    #[test]
+    fn emergency_cache_01588_aliases_01088() {
+        let a = load_ability_json(EMERGENCY_CACHE_01088_PLAY_JSON).unwrap();
+        let b = load_ability_json(EMERGENCY_CACHE_01588_PLAY_JSON).unwrap();
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn rcore_r1_simplest_player_plays_load() {
+        let hot = load_ability_json(HOT_STREAK_01557_PLAY_JSON).expect("01557");
+        assert_eq!(hot.ability_kind, AbilityKind::Play);
+        assert_eq!(hot.costs, vec![CostIr::Resource { amount: 3 }]);
+        match &hot.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.gain_resource");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(10)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let cache2 = load_ability_json(EMERGENCY_CACHE_01693_PLAY_JSON).expect("01693");
+        match &cache2.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 2);
+                match &xs[0] {
+                    EffIr::Nest { flow_id, .. } => {
+                        assert_eq!(flow_id, "seq.effect.gain_resource")
+                    }
+                    other => panic!("expected gain nest, got {other:?}"),
+                }
+                match &xs[1] {
+                    EffIr::Nest { flow_id, .. } => {
+                        assert_eq!(flow_id, "seq.draw.investigator")
+                    }
+                    other => panic!("expected draw nest, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
+        match &flame.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 2);
+                match &xs[0] {
+                    EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.draw.encounter"),
+                    other => panic!("expected encounter draw, got {other:?}"),
+                }
+                match &xs[1] {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.discover_clue");
+                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+                    }
+                    other => panic!("expected discover, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
+        assert_eq!(hunch.costs, vec![CostIr::Resource { amount: 2 }]);
+        match &hunch.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.discover_clue");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let evidence = load_ability_json(EVIDENCE_01522_PLAY_JSON).expect("01522");
+        assert_eq!(evidence.hook.flow_id, "seq.enemy.defeat");
+        assert_eq!(evidence.hook.slot, HookSlot::After);
+        assert_eq!(
+            evidence.condition.normalize(),
+            Cond::Tagged(CondTagged::PerformingIs(EntityRef::Controller))
+        );
+
+        let sneak = load_ability_json(SNEAK_ATTACK_01552_PLAY_JSON).expect("01552");
+        match &sneak.effect {
+            EffIr::Ask {
+                kind,
+                candidates_spec,
+                cont,
+                ..
+            } => {
+                assert_eq!(kind, "target_entity");
+                assert_eq!(candidates_spec, "exhausted_enemy_at:controller_location");
+                match cont.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.take_damage");
+                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+                        assert_eq!(
+                            env.get("enemy"),
+                            Some(&EnvValue::Str("memory:picked_enemy".into()))
+                        );
+                    }
+                    other => panic!("expected damage nest, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        for json in [
+            HOT_STREAK_01557_PLAY_JSON,
+            EMERGENCY_CACHE_01693_PLAY_JSON,
+            DRAWN_TO_THE_FLAME_01564_PLAY_JSON,
+            WORKING_A_HUNCH_01537_PLAY_JSON,
+            EVIDENCE_01522_PLAY_JSON,
+            SNEAK_ATTACK_01552_PLAY_JSON,
+            EMERGENCY_CACHE_01588_PLAY_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
     }
 
     #[test]

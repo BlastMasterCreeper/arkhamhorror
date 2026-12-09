@@ -26,6 +26,20 @@
         "place_doom_on_source": 1,
         "take_damage": 1
       }
+    },
+    "ability_spec_ir_rcore_r1": {
+      "batch": "R1",
+      "codes": [
+        "01522",
+        "01537",
+        "01552",
+        "01557",
+        "01564",
+        "01588",
+        "01693"
+      ],
+      "count_cards": 7,
+      "denominator_with_text": 189
     }
   },
   "01501": {
@@ -995,7 +1009,39 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play after you defeat an enemy.\nDiscover 1 clue at your location.",
-    "duplicate_of": "01022"
+    "duplicate_of": "01022",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.enemy.defeat",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "performing_is": "controller"
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 1,
+              "investigator": "controller",
+              "location": "controller_location"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01523": {
     "definition_id": "01523",
@@ -1544,7 +1590,39 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play only during your turn.\nDiscover 1 clue at your location.",
-    "duplicate_of": "01037"
+    "duplicate_of": "01037",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 2
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 1,
+              "investigator": "controller",
+              "location": "controller_location"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01538": {
     "definition_id": "01538",
@@ -2140,7 +2218,47 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Deal 2 damage to an exhausted enemy at your location.",
-    "duplicate_of": "01052"
+    "duplicate_of": "01052",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 2
+            }
+          }
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01552:exhausted_enemy",
+            "kind": "target_entity",
+            "candidates_spec": "exhausted_enemy_at:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_enemy",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 2,
+                  "enemy": "memory:picked_enemy"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01553": {
     "definition_id": "01553",
@@ -2300,7 +2418,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Gain 10 resources.",
-    "duplicate_of": "01057"
+    "duplicate_of": "01057",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 3
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 10,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01558": {
     "definition_id": "01558",
@@ -2596,7 +2745,51 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Draw the top card of the encounter deck. Then, discover 2 clues at your location.",
-    "duplicate_of": "01064"
+    "duplicate_of": "01064",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 0
+            }
+          }
+        ],
+        "effect": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.draw.encounter",
+                "env": {
+                  "amount": 1
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller",
+                  "location": "controller_location"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01565": {
     "definition_id": "01565",
@@ -3447,7 +3640,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Gain 3 resources.",
-    "duplicate_of": "01088"
+    "duplicate_of": "01088",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 0
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 3,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01589": {
     "definition_id": "01589",
@@ -4524,7 +4748,51 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Gain 3 resources and draw 1 card.",
-    "duplicate_of": "02194"
+    "duplicate_of": "02194",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 0
+            }
+          }
+        ],
+        "effect": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01694": {
     "definition_id": "01694",
