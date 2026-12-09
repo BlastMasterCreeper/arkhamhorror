@@ -823,14 +823,33 @@ pub enum CostIr {
     Resource { amount: u32 },
     #[serde(rename = "action")]
     Action { amount: u32 },
-    #[serde(rename = "exhaust_self")]
-    ExhaustSelf,
-    /// Discard this card as a cost (Beat Cop / Stray Cat / Knife).
-    #[serde(rename = "discard_self")]
-    DiscardSelf,
+    /// Exhaust a card as a cost (冒号 *exhaust X:*). Target is a [`Val`] — usually
+    /// [`EntityRef::Source`] (ability source card). **Not** the sugar string `exhaust_self`.
+    #[serde(rename = "exhaust")]
+    Exhaust { card: Val },
+    /// Discard a card as a cost (冒号 *Discard this card:*). Target is a [`Val`] —
+    /// usually [`EntityRef::Source`]. **Not** the sugar string `discard_self`.
+    #[serde(rename = "discard")]
+    Discard { card: Val },
     /// Spend printed uses / charge / ammo / secret / etc. (12019).
     #[serde(rename = "spend_token")]
     SpendToken { token: String, amount: u32 },
+}
+
+impl CostIr {
+    /// Colon cost: exhaust the ability source card.
+    pub fn exhaust_source() -> Self {
+        Self::Exhaust {
+            card: Val::entity(EntityRef::Source),
+        }
+    }
+
+    /// Colon cost: discard the ability source card.
+    pub fn discard_source() -> Self {
+        Self::Discard {
+            card: Val::entity(EntityRef::Source),
+        }
+    }
 }
 
 /// Re-export initiation [`PlayForm`](crate::initiation::PlayForm) for AbilitySpec IR.
@@ -1684,7 +1703,13 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -1699,20 +1724,31 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01575 Rabbit's Foot — after you fail a skill test: exhaust → draw 1.
+/// 01575 Rabbit's Foot — *After you fail a skill test, exhaust …: Draw 1.*
+///
+/// Fail/success reactions fire at **ST.6 Determine** (not envelope AFTER ≈ ST.8).
+/// "you fail" = performing is controller ∧ success false. Exhaust is structured
+/// [`CostIr::Exhaust`] on source — not `exhaust_self` sugar.
 pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test",
-    "slot": "AFTER"
+    "slot": "ST_6_DETERMINE"
   },
   "condition": {
-    "success": false
+    "success": false,
+    "performing_is": "controller"
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -2502,7 +2538,13 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
         "amount": 1
       }
     },
-    "discard_self"
+    {
+      "discard": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -2573,7 +2615,13 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "discard_self"
+    {
+      "discard": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -2618,7 +2666,13 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "discard_self"
+    {
+      "discard": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -3748,7 +3802,13 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -4872,7 +4932,13 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -6066,7 +6132,13 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
         "amount": 1
       }
     },
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -6424,7 +6496,13 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -6980,7 +7058,7 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
 /// 12048 Sticky Fingers — reaction after successful evasion attempt.
 ///
 /// Same shape as 12004 Joe, with `test_kind=evasion_attempt` and colon cost
-/// [`CostIr::ExhaustSelf`]. Card limit "1 per investigator" is deck/holding, not
+/// [`CostIr::exhaust_source`]. Card limit "1 per investigator" is deck/holding, not
 /// [`LimitIr`]. Twin 12054 shares this reaction tree.
 pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
@@ -6995,7 +7073,13 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -7036,7 +7120,13 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    "exhaust_self"
+    {
+      "exhaust": {
+        "card": {
+          "ref": "source"
+        }
+      }
+    }
   ],
   "effects": [
     {
@@ -7584,7 +7674,7 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
         assert_eq!(spec.hook.flow_id, "seq.skill_test");
         assert_eq!(spec.hook.slot, HookSlot::St6Determine);
-        assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(spec.costs, vec![CostIr::exhaust_source()]);
         let norm = spec.condition.normalize();
         match norm {
             Cond::Tagged(CondTagged::All(xs)) => {
@@ -7624,7 +7714,7 @@ mod tests {
                 Val::entity(EntityRef::Controller)
             )
         );
-        assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(spec.costs, vec![CostIr::exhaust_source()]);
         match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
@@ -7942,15 +8032,19 @@ mod tests {
 
         let pick = load_ability_json(PICKPOCKETING_01546_REACTION_JSON).expect("01546");
         assert_eq!(pick.hook.flow_id, "seq.effect.evade");
-        assert_eq!(pick.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(pick.costs, vec![CostIr::exhaust_source()]);
 
         let foot = load_ability_json(RABBITS_FOOT_01575_REACTION_JSON).expect("01575");
         assert_eq!(foot.hook.flow_id, "seq.skill_test");
-        assert_eq!(foot.hook.slot, HookSlot::After);
+        assert_eq!(foot.hook.slot, HookSlot::St6Determine);
         assert_eq!(
             foot.condition.normalize(),
-            Cond::Tagged(CondTagged::Success(false))
+            Cond::Tagged(CondTagged::All(vec![
+                Cond::Tagged(CondTagged::Success(false)),
+                Cond::Tagged(CondTagged::PerformingIs(EntityRef::Controller)),
+            ]))
         );
+        assert_eq!(foot.costs, vec![CostIr::exhaust_source()]);
 
         let south = load_ability_json(SOUTHSIDE_01126_ACTION_JSON).expect("01126");
         assert!(matches!(south.limit, LimitIr::OncePer { once_per: LimitPeriod::Game }));
@@ -8238,7 +8332,7 @@ mod tests {
             other => panic!("expected nest, got {other:?}"),
         }
         let knife_d = load_ability_json(KNIFE_01586_ACTION_DISCARD_JSON).expect("01586b");
-        assert!(knife_d.costs.contains(&CostIr::DiscardSelf));
+        assert!(knife_d.costs.contains(&CostIr::discard_source()));
         match &knife_d.effects.steps[0] {
             EffIr::Flow { env, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
@@ -8258,7 +8352,7 @@ mod tests {
 
         let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
         assert_eq!(cop.ability_kind, AbilityKind::Free);
-        assert_eq!(cop.costs, vec![CostIr::DiscardSelf]);
+        assert_eq!(cop.costs, vec![CostIr::discard_source()]);
         match &cop.effects.steps[0] {
             EffIr::Ask { candidates, .. } => match candidates {
                 CandidatesIr::Filter(f) => {
@@ -8274,7 +8368,7 @@ mod tests {
         }
 
         let cat = load_ability_json(STRAY_CAT_01576_FREE_JSON).expect("01576");
-        assert_eq!(cat.costs, vec![CostIr::DiscardSelf]);
+        assert_eq!(cat.costs, vec![CostIr::discard_source()]);
         match &cat.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
                 EffIr::Flow { flow_id, env } => {
@@ -8799,7 +8893,7 @@ mod tests {
 
         let covert = load_ability_json(COVERT_OPS_12008_REACTION_JSON).expect("12008");
         assert_eq!(covert.hook.flow_id, "seq.effect.evade");
-        assert_eq!(covert.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(covert.costs, vec![CostIr::exhaust_source()]);
         match &covert.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "choose_branch"),
             other => panic!("expected ask, got {other:?}"),
@@ -9008,7 +9102,7 @@ mod tests {
 
         let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");
         assert_eq!(olivier.ability_kind, AbilityKind::Free);
-        assert_eq!(olivier.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(olivier.costs, vec![CostIr::exhaust_source()]);
         match &olivier.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "target_entity"),
             other => panic!("expected ask, got {other:?}"),
@@ -9210,7 +9304,7 @@ mod tests {
 
         let cloak = load_ability_json(CLOAK_OF_RESONANCE_12058_REACTION_JSON).expect("12058");
         assert_eq!(cloak.hook.slot, HookSlot::When);
-        assert_eq!(cloak.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(cloak.costs, vec![CostIr::exhaust_source()]);
         assert_eq!(
             cloak.condition.normalize(),
             Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source))
@@ -9506,7 +9600,7 @@ mod tests {
 
         let hunt = load_ability_json(HUNTERS_INSTINCT_12074_REACTION_JSON).expect("12074");
         assert_eq!(hunt.hook.flow_id, "seq.engage");
-        assert!(hunt.costs.iter().any(|c| matches!(c, CostIr::ExhaustSelf)));
+        assert!(hunt.costs.iter().any(|c| c == &CostIr::exhaust_source()));
     }
 
     #[test]

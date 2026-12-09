@@ -960,7 +960,13 @@
         },
         "limit": "unlimited",
         "costs": [
-          "discard_self"
+          {
+            "discard": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
         ],
         "effects": [
           {
@@ -2401,7 +2407,13 @@
         },
         "limit": "unlimited",
         "costs": [
-          "exhaust_self"
+          {
+            "exhaust": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
         ],
         "effects": [
           {
@@ -3744,14 +3756,21 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test",
-          "slot": "AFTER"
+          "slot": "ST_6_DETERMINE"
         },
         "condition": {
-          "success": false
+          "success": false,
+          "performing_is": "controller"
         },
         "limit": "unlimited",
         "costs": [
-          "exhaust_self"
+          {
+            "exhaust": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
         ],
         "effects": [
           {
@@ -3821,7 +3840,13 @@
         },
         "limit": "unlimited",
         "costs": [
-          "discard_self"
+          {
+            "discard": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
         ],
         "effects": [
           {
@@ -4348,7 +4373,13 @@
               "amount": 1
             }
           },
-          "discard_self"
+          {
+            "discard": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
         ],
         "effects": [
           {
