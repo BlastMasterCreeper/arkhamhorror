@@ -206,6 +206,8 @@ pub enum CharName {
 #[serde(rename_all = "snake_case")]
 pub enum SetSpec {
     InvestigatorsInGame,
+    /// Enemies at the ability controller's location (12131 Mutated!).
+    EnemiesAtControllerLocation,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -539,6 +541,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.enemy.attack",
     // NotZ B9 — Black Chamber ready after failed place-clue
     "seq.effect.ready",
+    // NotZ B11 — Shove off / Hand-Crank
+    "seq.action.evade",
+    "seq.action.investigate",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2344,6 +2349,376 @@ pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
         "target": "elokoss"
       }
     }
+  }
+}"#;
+
+/// === NotZ B11 — composable Cond volume ===
+
+/// 12098 The Gold Bug — revelation → threat area; action → shuffle into deck.
+///
+/// Constant "-1 health and -1 sanity" is a separate Grant (not this IR).
+pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.zone.move",
+      "env": {
+        "card": "self",
+        "to": "controller_threat_area"
+      }
+    }
+  }
+}"#;
+
+pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
+  "ability_id": "action:1",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.zone.move",
+      "env": {
+        "card": "self",
+        "to": "controller_deck",
+        "shuffle": "true"
+      }
+    }
+  }
+}"#;
+
+/// 12131 Mutated! — willpower (2); +2 difficulty if enemy at your location; fail → Ask.
+pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "if": {
+      "pred": {
+        "cmp": {
+          "left": { "count": { "set": "enemies_at_controller_location" } },
+          "op": "ge",
+          "right": { "lit": 1 }
+        }
+      },
+      "then": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "willpower",
+            "difficulty": 4,
+            "st7_plan": "12131:st7:on_fail"
+          }
+        }
+      },
+      "else": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "willpower",
+            "difficulty": 2,
+            "st7_plan": "12131:st7:on_fail"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12131:fail",
+    "kind": "choose_branch",
+    "candidates_spec": "option:self_damage_2|option:each_horror_1",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "fail_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "fail_choice" } }, { "lit": "self_damage_2" } ] },
+        "then": {
+          "nest": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 2,
+              "investigator": "controller"
+            }
+          }
+        },
+        "else": {
+          "nest": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "each_at_controller_location"
+            }
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12079 "Shove off!" — Evade; on success deal 1 damage to evaded enemy.
+///
+/// Fail → return to hand at end of turn is a turn-end hook gap (deferred).
+pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.evade",
+      "env": {
+        "skill": "agility",
+        "investigator": "controller",
+        "st7_plan": "12079:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "nest": {
+    "flow_id": "seq.effect.take_damage",
+    "env": {
+      "amount": 1,
+      "target": "skill_test_target"
+    }
+  }
+}"#;
+
+/// 12088 Hand-Crank Flashlight — Investigate +1; on success may discard for -1 shroud Register.
+pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.investigate",
+      "env": {
+        "skill": "intellect",
+        "skill_modifier": 1,
+        "investigator": "controller",
+        "st7_plan": "12088:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12088:discard_shroud",
+    "kind": "choose_branch",
+    "candidates_spec": "option:discard|option:keep",
+    "default_spec": "option:keep",
+    "bind_key": "bonus_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "bonus_choice" } }, { "lit": "discard" } ] },
+        "then": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": "self"
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "template": "location_shroud_minus_1_until_end_of_round",
+                  "bearer": "controller_location"
+                }
+              }
+            }
+          ]
+        },
+        "else": { "pass": null }
+      }
+    }
+  }
+}"#;
+
+/// 12194 Dissonance — willpower (3); fail → lose action + choose cardtype → discard matching hand.
+pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "willpower",
+        "difficulty": 3,
+        "st7_plan": "12194:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"{
+  "seq": [
+    {
+      "nest": {
+        "flow_id": "seq.effect.lose_action",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    },
+    {
+      "ask": {
+        "ask_id": "12194:cardtype",
+        "kind": "choose_branch",
+        "candidates_spec": "option:asset|option:event|option:skill",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "named_cardtype",
+        "cont": {
+          "nest": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "mode": "all_matching",
+              "zone": "hand",
+              "investigator": "controller",
+              "cardtype": "memory:named_cardtype",
+              "exclude_weakness": "true"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 12195 Torment — Peril; willpower (3); fail → name cardtype → each investigator discards 1.
+pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "willpower",
+        "difficulty": 3,
+        "st7_plan": "12195:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12195:cardtype",
+    "kind": "choose_branch",
+    "candidates_spec": "option:asset|option:event|option:skill",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "named_cardtype",
+    "cont": {
+      "nest": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "mode": "one_matching_each",
+          "zone": "hand",
+          "investigator": "each_investigator",
+          "cardtype": "memory:named_cardtype"
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12179b Elokoss — after evade this enemy: Ready her.
+///
+/// Hunter / Massive / Retaliate / +5 health = keyword / printed-stat mounts.
+/// "cannot attack you for the remainder of the round" → Register RESTRICTION (deferred detail).
+pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.ready",
+          "env": {
+            "card": "self"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "template": "cannot_attack_evader_until_end_of_round",
+            "bearer": "self",
+            "against": "performing"
+          }
+        }
+      }
+    ]
   }
 }"#;
 
@@ -4211,6 +4586,132 @@ mod tests {
     }
 
     #[test]
+    fn b11_gold_bug_mutated_shove_load() {
+        let rev = load_ability_json(GOLD_BUG_12098_REVELATION_JSON).expect("12098 rev");
+        match &rev.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.zone.move");
+                assert_eq!(
+                    env.get("to"),
+                    Some(&EnvValue::Str("controller_threat_area".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let act = load_ability_json(GOLD_BUG_12098_ACTION_JSON).expect("12098 act");
+        match &act.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("to"), Some(&EnvValue::Str("controller_deck".into())));
+                assert_eq!(env.get("shuffle"), Some(&EnvValue::Str("true".into())));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let muta = load_ability_json(MUTATED_12131_REVELATION_JSON).expect("12131");
+        match &muta.effect {
+            EffIr::If { pred, then, else_branch } => {
+                assert_eq!(
+                    pred.normalize(),
+                    Cond::Tagged(CondTagged::Cmp {
+                        left: Val::Count {
+                            set: SetSpec::EnemiesAtControllerLocation,
+                        },
+                        op: CmpOp::Ge,
+                        right: Val::lit_int(1),
+                    })
+                );
+                match then.as_ref() {
+                    EffIr::Nest { env, .. } => {
+                        assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)))
+                    }
+                    other => panic!("expected nest4, got {other:?}"),
+                }
+                match else_branch.as_ref() {
+                    EffIr::Nest { env, .. } => {
+                        assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(2)))
+                    }
+                    other => panic!("expected nest2, got {other:?}"),
+                }
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(MUTATED_12131_ST7_ON_FAIL_JSON).unwrap(),
+            EffIr::Ask { .. }
+        ));
+
+        let shove = load_ability_json(SHOVE_OFF_12079_PLAY_JSON).expect("12079");
+        match &shove.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.action.evade"),
+            other => panic!("expected evade nest, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Nest { .. }
+        ));
+    }
+
+    #[test]
+    fn b11_flashlight_dissonance_torment_elokoss_load() {
+        let light = load_ability_json(HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON).expect("12088");
+        match &light.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.investigate");
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected investigate nest, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Ask { .. }
+        ));
+
+        let diss = load_ability_json(DISSONANCE_12194_REVELATION_JSON).expect("12194");
+        match &diss.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)))
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let diss_st7 = load_eff_json(DISSONANCE_12194_ST7_ON_FAIL_JSON).unwrap();
+        assert!(matches!(diss_st7, EffIr::Seq(xs) if xs.len() == 2));
+
+        let tor = load_ability_json(TORMENT_12195_REVELATION_JSON).expect("12195");
+        assert_eq!(tor.ability_kind, AbilityKind::Revelation);
+        assert!(matches!(
+            load_eff_json(TORMENT_12195_ST7_ON_FAIL_JSON).unwrap(),
+            EffIr::Ask { .. }
+        ));
+
+        let elo = load_ability_json(ELOKOSS_12179B_FORCED_JSON).expect("12179b");
+        assert_eq!(elo.hook.flow_id, "seq.effect.evade");
+        assert_eq!(
+            elo.condition.normalize(),
+            Cond::eq(Val::step(StepField::Subject), Val::entity(EntityRef::Source))
+        );
+        match &elo.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 2);
+                match &xs[0] {
+                    EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.ready"),
+                    other => panic!("expected ready, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        for json in [
+            GOLD_BUG_12098_REVELATION_JSON,
+            MUTATED_12131_REVELATION_JSON,
+            ELOKOSS_12179B_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+        #[test]
     fn bank_job_10069_play_loads_additional_action_in_costs() {
         let spec = load_ability_json(BANK_JOB_10069_PLAY_JSON).expect("double play");
         assert_eq!(spec.ability_id, "play:0");
