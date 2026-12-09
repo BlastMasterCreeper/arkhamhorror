@@ -37,6 +37,13 @@ static func load_core_2026() -> int:
 	return player + encounter
 
 
+## Revised Core Set / NotZ baseline：`rcore` 玩家（已展开 duplicate_of）+ 经典遭遇。
+static func load_revised_core() -> int:
+	var player := load_imported_file("res://data/arkhamdb/imported/rcore.json")
+	var encounter := load_imported_file("res://data/arkhamdb/imported/core_encounter.json")
+	return player + encounter
+
+
 static func _to_registry_dict(src: Dictionary, definition_id: StringName) -> Dictionary:
 	var keywords: Array = src.get("keywords", [])
 	var kw_out: Array[StringName] = []

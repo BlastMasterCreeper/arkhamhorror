@@ -1,0 +1,4587 @@
+{
+  "_meta": {
+    "source": "data/arkhamdb/pack/core/rcore.json",
+    "pack": "rcore",
+    "count": 116,
+    "skipped": 0,
+    "resolved_duplicates": 116,
+    "resolved_back_links": 0,
+    "ability_compile_summary": {
+      "segment_total": 83,
+      "compiled_total": 17,
+      "by_kind": {
+        "reaction": 15,
+        "action": 30,
+        "fast": 20,
+        "revelation": 9,
+        "forced": 9
+      },
+      "by_template": {
+        "enter_threat_area": 3,
+        "draw": 1,
+        "take_horror": 2,
+        "gain_resources": 1,
+        "discard_source": 6,
+        "seq": 2,
+        "place_doom_on_source": 1,
+        "take_damage": 1
+      }
+    }
+  },
+  "01501": {
+    "definition_id": "01501",
+    "title": "Roland Banks",
+    "card_type": "investigator",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Agency",
+      "Detective"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 3,
+      "intellect": 3,
+      "combat": 4,
+      "agility": 2
+    },
+    "enemy": {
+      "health": 9
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction",
+      "elder_sign"
+    ],
+    "text": "[reaction] After you defeat an enemy: Discover 1 clue at your location. (Limit once per round.)\n[elder_sign] effect: +1 for each clue on your location.\n<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Guardian cards ([guardian]) level 0-5, Seeker cards ([seeker]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Roland's .38 Special, Cover Up, 1 random basic weakness.",
+    "back_text": "<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Guardian cards ([guardian]) level 0-5, Seeker cards ([seeker]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Roland's .38 Special, Cover Up, 1 random basic weakness.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you defeat an enemy: Discover 1 clue at your location. (Limit once per round.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01001"
+  },
+  "01502": {
+    "definition_id": "01502",
+    "title": "Daisy Walker",
+    "card_type": "investigator",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Miskatonic"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 3,
+      "intellect": 5,
+      "combat": 2,
+      "agility": 2
+    },
+    "enemy": {
+      "health": 5
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action",
+      "elder_sign"
+    ],
+    "text": "You may take an additional action during your turn, which can only be used on [[Tome]] [action] abilities.\n[elder_sign] effect: +0. If you succeed, draw 1 card for each [[Tome]] you control.\n<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Seeker cards ([seeker]) level 0-5, Mystic cards ([mystic]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Daisy’s Tote Bag, The Necronomicon <i>(John Dee Translation)</i>, 1 random basic weakness.",
+    "back_text": "<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Seeker cards ([seeker]) level 0-5, Mystic cards ([mystic]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Daisy’s Tote Bag, The Necronomicon <i>(John Dee Translation)</i>, 1 random basic weakness.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "abilities.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01002"
+  },
+  "01503": {
+    "definition_id": "01503",
+    "title": "\"Skids\" O'Toole",
+    "card_type": "investigator",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Criminal"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 2,
+      "intellect": 3,
+      "combat": 3,
+      "agility": 4
+    },
+    "enemy": {
+      "health": 8
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast",
+      "elder_sign"
+    ],
+    "text": "[fast] During your turn, spend 2 resources: You may take an additional action this turn. (Limit once per turn.)\n[elder_sign] effect: +2. If you succeed, gain 2 resources.\n<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Rogue cards ([rogue]) level 0-5, Guardian cards ([guardian]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): On the Lam, Hospital Debts, 1 random basic weakness.",
+    "back_text": "<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Rogue cards ([rogue]) level 0-5, Guardian cards ([guardian]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): On the Lam, Hospital Debts, 1 random basic weakness.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "During your turn, spend 2 resources: You may take an additional action this turn. (Limit once per turn.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01003"
+  },
+  "01504": {
+    "definition_id": "01504",
+    "title": "Agnes Baker",
+    "card_type": "investigator",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Sorcerer"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 5,
+      "intellect": 2,
+      "combat": 2,
+      "agility": 3
+    },
+    "enemy": {
+      "health": 6
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction",
+      "elder_sign"
+    ],
+    "text": "[reaction] After 1 or more horror is placed on Agnes Baker: Deal 1 damage to an enemy at your location. (Limit once per phase.)\n[elder_sign] effect: +1 for each horror on Agnes Baker.\n<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Mystic cards ([mystic]) level 0-5, Survivor cards ([survivor]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Heirloom of Hyperborea, Dark Memory, 1 random basic weakness.",
+    "back_text": "<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Mystic cards ([mystic]) level 0-5, Survivor cards ([survivor]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Heirloom of Hyperborea, Dark Memory, 1 random basic weakness.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After 1 or more horror is placed on Agnes Baker: Deal 1 damage to an enemy at your location. (Limit once per phase.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01004"
+  },
+  "01505": {
+    "definition_id": "01505",
+    "title": "Wendy Adams",
+    "card_type": "investigator",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Drifter"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 4,
+      "intellect": 3,
+      "combat": 1,
+      "agility": 4
+    },
+    "enemy": {
+      "health": 7
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction",
+      "elder_sign"
+    ],
+    "text": "[reaction] When you reveal a chaos token, choose and discard 1 card from your hand: Cancel that chaos token and return it to the bag. Reveal a new chaos token. (Limit once per test/ability.)\n[elder_sign] effect: +0. If Wendy's Amulet is in play, you automatically succeed instead.\n<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Survivor cards ([survivor]) level 0-5, Rogue cards ([rogue]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Wendy's Amulet, Abandoned and Alone, 1 random basic weakness.",
+    "back_text": "<b>Deck Size</b>: 30.\n<b>Deckbuilding Options</b>: Survivor cards ([survivor]) level 0-5, Rogue cards ([rogue]) level 0-2, Neutral cards level 0-5.\n<b>Deckbuilding Requirements</b> (do not count toward deck size): Wendy's Amulet, Abandoned and Alone, 1 random basic weakness.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When you reveal a chaos token, choose and discard 1 card from your hand: Cancel that chaos token and return it to the bag. Reveal a new chaos token. (Limit once per test/ability.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01005"
+  },
+  "01506": {
+    "definition_id": "01506",
+    "title": "Roland's .38 Special",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Firearm"
+    ],
+    "faction_code": "neutral",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Roland Banks deck only.\nUses (4 ammo).\n[action] Spend 1 ammo: <b>Fight.</b> You get +1 [combat] for this attack (if there are 1 or more clues on your location, you get +3 [combat], instead). This attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 ammo: Fight. You get +1 [combat] for this attack (if there are 1 or more clues on your location, you get +3 [combat], instead). This attack deals +1 damage.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "ammo"
+    },
+    "duplicate_of": "01006"
+  },
+  "01507": {
+    "definition_id": "01507",
+    "title": "Cover Up",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "weakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Task"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction",
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Put Cover Up into play in your threat area, with 3 clues on it.\n[reaction] When you would discover 1 or more clues at your location: Discard that many clues from Cover Up instead.\n<b>Forced</b> - When the game ends, if there are any clues on Cover Up: You suffer 1 mental trauma.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put Cover Up into play in your threat area, with 3 clues on it.",
+        "index": 0
+      },
+      {
+        "kind": "reaction",
+        "body": "When you would discover 1 or more clues at your location: Discard that many clues from Cover Up instead.",
+        "index": 1
+      },
+      {
+        "kind": "forced",
+        "body": "You suffer 1 mental trauma.",
+        "trigger": "When the game ends, if there are any clues on Cover Up",
+        "index": 2
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      }
+    ],
+    "duplicate_of": "01007"
+  },
+  "01508": {
+    "definition_id": "01508",
+    "title": "Daisy's Tote Bag",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Daisy Walker deck only.\nYou have 2 additional hand slots, which can only be used to hold [[Tome]] assets.",
+    "duplicate_of": "01008"
+  },
+  "01509": {
+    "definition_id": "01509",
+    "title": "The Necronomicon",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "weakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "neutral",
+    "slot": "Hand",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action",
+      "elder_sign",
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Put The Necronomicon into play in your threat area, with 3 horror on it. It cannot leave play while it has 1 or more horror on it.\nTreat each [elder_sign] you reveal on a chaos token as a [auto_fail].\n[action]: Move 1 horror from The Necronomicon to Daisy Walker. Then, if The Necronomicon has no horror on it, discard it.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put The Necronomicon into play in your threat area, with 3 horror on it. It cannot leave play while it has 1 or more horror on it. Treat each [elder_sign] you reveal on a chaos token as a [auto_fail].",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "Move 1 horror from The Necronomicon to Daisy Walker. Then, if The Necronomicon has no horror on it, discard it.",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      }
+    ],
+    "duplicate_of": "01009"
+  },
+  "01510": {
+    "definition_id": "01510",
+    "title": "On the Lam",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1,
+      "agility": 1,
+      "wild": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "\"Skids\" O'Toole deck only.\nFast. Play after your turn begins.\nUntil the end of the round, non-[[Elite]] enemies cannot attack you.",
+    "duplicate_of": "01010"
+  },
+  "01511": {
+    "definition_id": "01511",
+    "title": "Hospital Debts",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "weakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Task"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast",
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Put Hospital Debts into play in your threat area.\n[fast]: Move 1 resource from your resource pool to Hospital Debts. (Limit twice per round.)\n<b>Forced</b> - When the game ends, if Hospital Debts has fewer than 6 resources on it: You earn 2 fewer experience for this scenario.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put Hospital Debts into play in your threat area.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Move 1 resource from your resource pool to Hospital Debts. (Limit twice per round.)",
+        "index": 1
+      },
+      {
+        "kind": "forced",
+        "body": "You earn 2 fewer experience for this scenario.",
+        "trigger": "When the game ends, if Hospital Debts has fewer than 6 resources on it",
+        "index": 2
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      }
+    ],
+    "duplicate_of": "01011"
+  },
+  "01512": {
+    "definition_id": "01512",
+    "title": "Heirloom of Hyperborea",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Relic"
+    ],
+    "faction_code": "neutral",
+    "slot": "Accessory",
+    "skills_icons": {
+      "willpower": 1,
+      "combat": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "Agnes Baker deck only.\n[reaction] After you play a [[Spell]] card: Draw 1 card.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you play a [[Spell]] card: Draw 1 card.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "reaction",
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "status": "effect_only",
+        "trigger": "After you play a [[Spell]] card",
+        "template": "draw",
+        "amount": 1
+      }
+    ],
+    "duplicate_of": "01012"
+  },
+  "01513": {
+    "definition_id": "01513",
+    "title": "Dark Memory",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": true,
+    "subtype_code": "weakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "Place 1 doom on the current agenda. This effect can cause the current agenda to advance.\n<b>Forced</b> - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.",
+        "trigger": "",
+        "index": 0,
+        "if_kind": "condition"
+      }
+    ],
+    "duplicate_of": "01013"
+  },
+  "01514": {
+    "definition_id": "01514",
+    "title": "Wendy's Amulet",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Relic"
+    ],
+    "faction_code": "neutral",
+    "slot": "Accessory",
+    "skills_icons": {
+      "wild": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "Wendy Adams deck only.\nYou may play the topmost event in your discard pile as if it were in your hand.\n<b>Forced</b> - After you play an event or discard an event from play: Place it on the bottom of your deck instead of in your discard pile.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Place it on the bottom of your deck instead of in your discard pile.",
+        "trigger": "After you play an event or discard an event from play",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01014"
+  },
+  "01515": {
+    "definition_id": "01515",
+    "title": "Abandoned and Alone",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "weakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Madness"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Take 2 direct horror and remove all cards in your discard pile from the game.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Take 2 direct horror and remove all cards in your discard pile from the game.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "take_horror",
+        "amount": 2,
+        "direct": true
+      }
+    ],
+    "duplicate_of": "01015"
+  },
+  "01516": {
+    "definition_id": "01516",
+    "title": ".45 Automatic",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Firearm"
+    ],
+    "faction_code": "guardian",
+    "slot": "Hand",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (4 ammo).\n[action] Spend 1 ammo: <b>Fight.</b> You get +1 [combat] for this attack. This attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 ammo: Fight. You get +1 [combat] for this attack. This attack deals +1 damage.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "ammo"
+    },
+    "duplicate_of": "01016"
+  },
+  "01517": {
+    "definition_id": "01517",
+    "title": "Physical Training",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Spend 1 resource: You get +1 [willpower] for this skill test.\n[fast] Spend 1 resource: You get +1 [combat] for this skill test.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [willpower] for this skill test.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [combat] for this skill test.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01017"
+  },
+  "01518": {
+    "definition_id": "01518",
+    "title": "Beat Cop",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Police"
+    ],
+    "faction_code": "guardian",
+    "slot": "Ally",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {
+      "health": 2
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "You get +1 [combat].\n[fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Discard Beat Cop: Deal 1 damage to an enemy at your location.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01018"
+  },
+  "01519": {
+    "definition_id": "01519",
+    "title": "First Aid",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Talent",
+      "Science"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 supplies). If First Aid has no supplies, discard it.\n[action] Spend 1 supply: Heal 1 damage or horror from an investigator at your location.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 supply: Heal 1 damage or horror from an investigator at your location.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "supplies"
+    },
+    "duplicate_of": "01019"
+  },
+  "01520": {
+    "definition_id": "01520",
+    "title": "Machete",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Melee"
+    ],
+    "faction_code": "guardian",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Fight.</b> You get +1 [combat] for this attack. If the attacked enemy is the only enemy engaged with you, this attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Fight. You get +1 [combat] for this attack. If the attacked enemy is the only enemy engaged with you, this attack deals +1 damage.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01020"
+  },
+  "01521": {
+    "definition_id": "01521",
+    "title": "Guard Dog",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Creature"
+    ],
+    "faction_code": "guardian",
+    "slot": "Ally",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {
+      "health": 3
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] When an enemy attack deals damage to Guard Dog: Deal 1 damage to the attacking enemy.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When an enemy attack deals damage to Guard Dog: Deal 1 damage to the attacking enemy.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01021"
+  },
+  "01522": {
+    "definition_id": "01522",
+    "title": "Evidence!",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play after you defeat an enemy.\nDiscover 1 clue at your location.",
+    "duplicate_of": "01022"
+  },
+  "01523": {
+    "definition_id": "01523",
+    "title": "Dodge",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play when an enemy attacks an investigator at your location.\nCancel that attack.",
+    "duplicate_of": "01023"
+  },
+  "01524": {
+    "definition_id": "01524",
+    "title": "Dynamite Blast",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 5,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Choose either your location or a connecting location. Deal 3 damage to each enemy and to each investigator at the chosen location.",
+    "duplicate_of": "01024"
+  },
+  "01525": {
+    "definition_id": "01525",
+    "title": "Vicious Blow",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Practiced"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "If this skill test is successful during an attack, that attack deals +1 damage.",
+    "duplicate_of": "01025"
+  },
+  "01526": {
+    "definition_id": "01526",
+    "title": "Extra Ammunition",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Supply"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Place 3 ammo tokens on a [[Firearm]] asset controlled by an investigator at your location.",
+    "duplicate_of": "01026"
+  },
+  "01527": {
+    "definition_id": "01527",
+    "title": "Police Badge",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item"
+    ],
+    "faction_code": "guardian",
+    "slot": "Accessory",
+    "skills_icons": {
+      "willpower": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "You get +1 [willpower].\n[fast] While an investigator at your location is taking his or her turn, discard Police Badge: That investigator may take 2 additional actions this turn.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "While an investigator at your location is taking his or her turn, discard Police Badge: That investigator may take 2 additional actions this turn.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01027"
+  },
+  "01528": {
+    "definition_id": "01528",
+    "title": "Beat Cop",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Police"
+    ],
+    "faction_code": "guardian",
+    "slot": "Ally",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {
+      "health": 3
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "You get +1 [combat].\n[fast] Exhaust Beat Cop and deal 1 damage to it: Deal 1 damage to an enemy at your location.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Exhaust Beat Cop and deal 1 damage to it: Deal 1 damage to an enemy at your location.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01028"
+  },
+  "01529": {
+    "definition_id": "01529",
+    "title": "Shotgun",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 5,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Firearm"
+    ],
+    "faction_code": "guardian",
+    "slot": "Hand x2",
+    "skills_icons": {
+      "combat": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (2 ammo).\n[action] Spend 1 ammo: <b>Fight.</b> You get +3 [combat] for this attack. Instead of its standard damage, this attack deals 1 damage for each point you succeed by (to a minimum of 1, to a maximum of 5). If you fail and would damage another investigator, this attack deals 1 damage for each point you fail by (to a minimum of 1, to a maximum of 5).",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 ammo: Fight. You get +3 [combat] for this attack. Instead of its standard damage, this attack deals 1 damage for each point you succeed by (to a minimum of 1, to a maximum of 5). If you fail and would damage another investigator, this attack deals 1 damage for each point you fail by (to a minimum of 1, to a maximum of 5).",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 2,
+      "type": "ammo"
+    },
+    "duplicate_of": "01029"
+  },
+  "01530": {
+    "definition_id": "01530",
+    "title": "Magnifying Glass",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tool"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast.\nYou get +1 [intellect] while investigating.",
+    "duplicate_of": "01030"
+  },
+  "01531": {
+    "definition_id": "01531",
+    "title": "Old Book of Lore",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of his or her deck for a card, draws it, and shuffles the remaining cards into his or her deck.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of his or her deck for a card, draws it, and shuffles the remaining cards into his or her deck.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01031"
+  },
+  "01532": {
+    "definition_id": "01532",
+    "title": "Research Librarian",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Miskatonic"
+    ],
+    "faction_code": "seeker",
+    "slot": "Ally",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] After Research Librarian enters play: Search your deck for a [[Tome]] asset and add it to your hand. Shuffle your deck.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After Research Librarian enters play: Search your deck for a [[Tome]] asset and add it to your hand. Shuffle your deck.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01032"
+  },
+  "01533": {
+    "definition_id": "01533",
+    "title": "Dr. Milan Christopher",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Miskatonic"
+    ],
+    "faction_code": "seeker",
+    "slot": "Ally",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "You get +1 [intellect].\n[reaction] After you successfully investigate: Gain 1 resource.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you successfully investigate: Gain 1 resource.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "reaction",
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "status": "effect_only",
+        "trigger": "After you successfully investigate",
+        "template": "gain_resources",
+        "amount": 1
+      }
+    ],
+    "duplicate_of": "01033"
+  },
+  "01534": {
+    "definition_id": "01534",
+    "title": "Hyperawareness",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Spend 1 resource: You get +1 [intellect] for this skill test.\n[fast] Spend 1 resource: You get +1 [agility] for this skill test.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [intellect] for this skill test.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [agility] for this skill test.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01034"
+  },
+  "01535": {
+    "definition_id": "01535",
+    "title": "Medical Texts",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Choose an investigator at your location and test [intellect] (2). If you succeed, heal 1 damage from that investigator. If you fail, deal 1 damage to that investigator.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Choose an investigator at your location and test [intellect] (2). If you succeed, heal 1 damage from that investigator. If you fail, deal 1 damage to that investigator.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01035"
+  },
+  "01536": {
+    "definition_id": "01536",
+    "title": "Mind over Matter",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play only during your turn.\nUntil the end of the round, you may use your [intellect] in place of your [combat] and [agility].",
+    "duplicate_of": "01036"
+  },
+  "01537": {
+    "definition_id": "01537",
+    "title": "Working a Hunch",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play only during your turn.\nDiscover 1 clue at your location.",
+    "duplicate_of": "01037"
+  },
+  "01538": {
+    "definition_id": "01538",
+    "title": "Barricade",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight",
+      "Tactic"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "Attach to your location.\nNon-[[Elite]] enemies cannot move into attached location.\n<b>Forced</b> - When an investigator leaves attached location: Discard Barricade.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Discard Barricade.",
+        "trigger": "When an investigator leaves attached location",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "When an investigator leaves attached location",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01038"
+  },
+  "01539": {
+    "definition_id": "01539",
+    "title": "Deduction",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Practiced"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "If this skill test is successful while investigating a location, discover 1 additional clue at that location.",
+    "duplicate_of": "01039"
+  },
+  "01540": {
+    "definition_id": "01540",
+    "title": "Magnifying Glass",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tool"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "Fast.\nYou get +1 [intellect] while investigating.\n[fast] If there are no clues on your location: Return Magnifying Glass to your hand.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "If there are no clues on your location: Return Magnifying Glass to your hand.",
+        "index": 0,
+        "if_kind": "condition"
+      }
+    ],
+    "duplicate_of": "01040"
+  },
+  "01541": {
+    "definition_id": "01541",
+    "title": "Disc of Itzamna",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Relic"
+    ],
+    "faction_code": "seeker",
+    "slot": "Accessory",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1,
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna: Discard that enemy.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna: Discard that enemy.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "reaction",
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "status": "effect_only",
+        "trigger": "When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01041"
+  },
+  "01542": {
+    "definition_id": "01542",
+    "title": "Encyclopedia",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] Exhaust Encyclopedia: Choose an investigator at your location. That investigator gets +2 to a skill of your choice until the end of the phase.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Encyclopedia: Choose an investigator at your location. That investigator gets +2 to a skill of your choice until the end of the phase.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01042"
+  },
+  "01543": {
+    "definition_id": "01543",
+    "title": "Cryptic Research",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play only during your turn.\nChoose an investigator at your location. That investigator draws 3 cards.",
+    "duplicate_of": "01043"
+  },
+  "01544": {
+    "definition_id": "01544",
+    "title": "Switchblade",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Melee",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "Hand",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Fast.\n[action]: <b>Fight.</b> If you succeed by 2 or more, this attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Fight. If you succeed by 2 or more, this attack deals +1 damage.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01044"
+  },
+  "01545": {
+    "definition_id": "01545",
+    "title": "Burglary",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] Exhaust Burglary: <b>Investigate.</b> If you succeed, instead of discovering clues, gain 3 resources.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Burglary: Investigate. If you succeed, instead of discovering clues, gain 3 resources.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01045"
+  },
+  "01546": {
+    "definition_id": "01546",
+    "title": "Pickpocketing",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] After you evade an enemy, exhaust Pickpocketing: Draw 1 card.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you evade an enemy, exhaust Pickpocketing: Draw 1 card.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "reaction",
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "status": "full",
+        "trigger": "After you evade an enemy",
+        "template": "seq",
+        "translation": "full_expand",
+        "steps": [
+          {
+            "template": "exhaust_source"
+          },
+          {
+            "template": "draw",
+            "amount": 1
+          }
+        ],
+        "match_kind": "reveal_chaos_token",
+        "phase": "WHEN",
+        "timing": "when_reveal_chaos_token"
+      }
+    ],
+    "duplicate_of": "01046"
+  },
+  "01547": {
+    "definition_id": "01547",
+    "title": ".41 Derringer",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Firearm",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 ammo).\n[action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 2 or more, this attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 ammo: Fight. You get +2 [combat] for this attack. If you succeed by 2 or more, this attack deals +1 damage.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "ammo"
+    },
+    "duplicate_of": "01047"
+  },
+  "01548": {
+    "definition_id": "01548",
+    "title": "Leo De Luca",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 6,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Criminal"
+    ],
+    "faction_code": "rogue",
+    "slot": "Ally",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {
+      "health": 2
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "You may take an additional action during your turn.",
+    "duplicate_of": "01048"
+  },
+  "01549": {
+    "definition_id": "01549",
+    "title": "Hard Knocks",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Spend 1 resource: You get +1 [combat] for this skill test.\n[fast] Spend 1 resource: You get +1 [agility] for this skill test.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [combat] for this skill test.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [agility] for this skill test.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01049"
+  },
+  "01550": {
+    "definition_id": "01550",
+    "title": "Elusive",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play only during your turn.\nDisengage from each enemy engaged with you and move to a revealed location with no enemies.",
+    "duplicate_of": "01050"
+  },
+  "01551": {
+    "definition_id": "01551",
+    "title": "Backstab",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Fight.</b> This attack uses [agility] instead of [combat]. This attack deals +2 damage.",
+    "duplicate_of": "01051"
+  },
+  "01552": {
+    "definition_id": "01552",
+    "title": "Sneak Attack",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1,
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Deal 2 damage to an exhausted enemy at your location.",
+    "duplicate_of": "01052"
+  },
+  "01553": {
+    "definition_id": "01553",
+    "title": "Opportunist",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Commit only to a skill test you are performing.\nIf you succeed by 3 or more, return Opportunist to your hand after this test instead of discarding it.",
+    "duplicate_of": "01053"
+  },
+  "01554": {
+    "definition_id": "01554",
+    "title": "Leo De Luca",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 5,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Criminal"
+    ],
+    "faction_code": "rogue",
+    "slot": "Ally",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {
+      "health": 2
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "You may take an additional action during your turn.",
+    "duplicate_of": "01054"
+  },
+  "01555": {
+    "definition_id": "01555",
+    "title": "Cat Burglar",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Criminal"
+    ],
+    "faction_code": "rogue",
+    "slot": "Ally",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {
+      "health": 2
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "You get +1 [agility].\n[action] Exhaust Cat Burglar: Disengage from each enemy engaged with you and move to a connecting location. This action does not provoke attacks of opportunity.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Cat Burglar: Disengage from each enemy engaged with you and move to a connecting location. This action does not provoke attacks of opportunity.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01055"
+  },
+  "01556": {
+    "definition_id": "01556",
+    "title": "Sure Gamble",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune",
+      "Insight"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play after you reveal a chaos token with a negative modifier.\nSwitch that token's \"-\" to a \"+\".",
+    "duplicate_of": "01056"
+  },
+  "01557": {
+    "definition_id": "01557",
+    "title": "Hot Streak",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune"
+    ],
+    "faction_code": "rogue",
+    "slot": "",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Gain 10 resources.",
+    "duplicate_of": "01057"
+  },
+  "01558": {
+    "definition_id": "01558",
+    "title": "Forbidden Knowledge",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "Uses (4 secrets). If Forbidden Knowledge has no secrets, discard it.\n[fast] Exhaust Forbidden Knowledge and take 1 horror: Move 1 secret from Forbidden Knowledge to your resource pool, as a resource.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Exhaust Forbidden Knowledge and take 1 horror: Move 1 secret from Forbidden Knowledge to your resource pool, as a resource.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "secrets"
+    },
+    "duplicate_of": "01058"
+  },
+  "01559": {
+    "definition_id": "01559",
+    "title": "Holy Rosary",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Charm"
+    ],
+    "faction_code": "mystic",
+    "slot": "Accessory",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "You get +1 [willpower].",
+    "duplicate_of": "01059"
+  },
+  "01560": {
+    "definition_id": "01560",
+    "title": "Shrivelling",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "Arcane",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (4 charges).\n[action] Spend 1 charge: <b>Fight.</b> This attack uses [willpower] instead of [combat] and deals +1 damage. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this attack, take 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 charge: Fight. This attack uses [willpower] instead of [combat] and deals +1 damage. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this attack, take 1 horror.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "charges"
+    },
+    "duplicate_of": "01060"
+  },
+  "01561": {
+    "definition_id": "01561",
+    "title": "Scrying",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "Arcane",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 charges).\n[action] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck or the encounter deck. Return them to the top of that deck in any order.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck or the encounter deck. Return them to the top of that deck in any order.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "charges"
+    },
+    "duplicate_of": "01061"
+  },
+  "01562": {
+    "definition_id": "01562",
+    "title": "Arcane Studies",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Spend 1 resource: You get +1 [willpower] for this skill test.\n[fast] Spend 1 resource: You get +1 [intellect] for this skill test.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [willpower] for this skill test.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [intellect] for this skill test.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01062"
+  },
+  "01563": {
+    "definition_id": "01563",
+    "title": "Arcane Initiate",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Sorcerer"
+    ],
+    "faction_code": "mystic",
+    "slot": "Ally",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast",
+      "forced"
+    ],
+    "text": "<b>Forced</b> - After Arcane Initiate enters play: Place 1 doom on it.\n[fast] Exhaust Arcane Initiate: Search the top 3 cards of your deck for a [[Spell]] card and draw it. Shuffle your deck.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Place 1 doom on it.",
+        "trigger": "After Arcane Initiate enters play",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Exhaust Arcane Initiate: Search the top 3 cards of your deck for a [[Spell]] card and draw it. Shuffle your deck.",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After Arcane Initiate enters play",
+        "template": "place_doom_on_source",
+        "amount": 1
+      }
+    ],
+    "duplicate_of": "01063"
+  },
+  "01564": {
+    "definition_id": "01564",
+    "title": "Drawn to the Flame",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Draw the top card of the encounter deck. Then, discover 2 clues at your location.",
+    "duplicate_of": "01064"
+  },
+  "01565": {
+    "definition_id": "01565",
+    "title": "Ward of Protection",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spell",
+      "Spirit"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play when you draw a non-weakness treachery card.\nCancel that card's revelation effect. Then, take 1 horror.",
+    "duplicate_of": "01065"
+  },
+  "01566": {
+    "definition_id": "01566",
+    "title": "Blinding Light",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 1 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn.",
+    "duplicate_of": "01066"
+  },
+  "01567": {
+    "definition_id": "01567",
+    "title": "Fearless",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "If this skill test is successful, heal 1 horror.",
+    "duplicate_of": "01067"
+  },
+  "01568": {
+    "definition_id": "01568",
+    "title": "Mind Wipe",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play after a phase begins.\nChoose a non-[[Elite]] enemy at your location. Treat the chosen enemy's printed text box as if it were blank (except for [[Traits]]) until the end of the phase.",
+    "duplicate_of": "01068"
+  },
+  "01569": {
+    "definition_id": "01569",
+    "title": "Blinding Light",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 2 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn and take 1 horror.",
+    "duplicate_of": "01069"
+  },
+  "01570": {
+    "definition_id": "01570",
+    "title": "Book of Shadows",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "mystic",
+    "slot": "Hand",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "You have 1 additional arcane slot.\n[action] Exhaust Book of Shadows: Add 1 charge to a [[Spell]] asset you control.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Book of Shadows: Add 1 charge to a [[Spell]] asset you control.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01070"
+  },
+  "01571": {
+    "definition_id": "01571",
+    "title": "Grotesque Statue",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Relic"
+    ],
+    "faction_code": "mystic",
+    "slot": "Hand",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "Uses (4 charges). If Grotesque Statue has no charges, discard it.\n[reaction] When you would reveal a chaos token, spend 1 charge: Reveal 2 chaos tokens instead of 1. Choose 1 of those tokens to resolve, and ignore the other.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When you would reveal a chaos token, spend 1 charge: Reveal 2 chaos tokens instead of 1. Choose 1 of those tokens to resolve, and ignore the other.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "charges"
+    },
+    "duplicate_of": "01071"
+  },
+  "01572": {
+    "definition_id": "01572",
+    "title": "Leather Coat",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Armor"
+    ],
+    "faction_code": "survivor",
+    "slot": "Body",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {
+      "health": 2
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "",
+    "duplicate_of": "01072"
+  },
+  "01573": {
+    "definition_id": "01573",
+    "title": "Scavenging",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] After you successfully investigate by 2 or more, exhaust Scavenging: Choose an [[Item]] card in your discard pile and add it to your hand.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you successfully investigate by 2 or more, exhaust Scavenging: Choose an [[Item]] card in your discard pile and add it to your hand.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01073"
+  },
+  "01574": {
+    "definition_id": "01574",
+    "title": "Baseball Bat",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Melee"
+    ],
+    "faction_code": "survivor",
+    "slot": "Hand x2",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Fight.</b> You get +2 [combat] for this attack. This attack deals +1 damage. If a [skull] or [auto_fail] symbol is revealed during this attack, discard Baseball Bat after the attack resolves.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Fight. You get +2 [combat] for this attack. This attack deals +1 damage. If a [skull] or [auto_fail] symbol is revealed during this attack, discard Baseball Bat after the attack resolves.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01074"
+  },
+  "01575": {
+    "definition_id": "01575",
+    "title": "Rabbit's Foot",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Charm"
+    ],
+    "faction_code": "survivor",
+    "slot": "Accessory",
+    "skills_icons": {
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "reaction",
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "status": "full",
+        "trigger": "After you fail a skill test",
+        "template": "seq",
+        "translation": "full_expand",
+        "steps": [
+          {
+            "template": "exhaust_source"
+          },
+          {
+            "template": "draw",
+            "amount": 1
+          }
+        ],
+        "match_kind": "reveal_chaos_token",
+        "phase": "WHEN",
+        "timing": "when_reveal_chaos_token"
+      }
+    ],
+    "duplicate_of": "01075"
+  },
+  "01576": {
+    "definition_id": "01576",
+    "title": "Stray Cat",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally",
+      "Creature"
+    ],
+    "faction_code": "survivor",
+    "slot": "Ally",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Discard Stray Cat: Automatically evade a non-[[Elite]] enemy at your location.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Discard Stray Cat: Automatically evade a non-[[Elite]] enemy at your location.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01076"
+  },
+  "01577": {
+    "definition_id": "01577",
+    "title": "Dig Deep",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "[fast] Spend 1 resource: You get +1 [willpower] for this skill test.\n[fast] Spend 1 resource: You get +1 [agility] for this skill test.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [willpower] for this skill test.",
+        "index": 0
+      },
+      {
+        "kind": "fast",
+        "body": "Spend 1 resource: You get +1 [agility] for this skill test.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01077"
+  },
+  "01578": {
+    "definition_id": "01578",
+    "title": "Cunning Distraction",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 5,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Tactic"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Evade.</b> Automatically evade all enemies at your location.",
+    "duplicate_of": "01078"
+  },
+  "01579": {
+    "definition_id": "01579",
+    "title": "\"Look what I found!\"",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play after you fail a skill test by 2 or less while investigating.\nDiscover 2 clues in your location.",
+    "duplicate_of": "01079"
+  },
+  "01580": {
+    "definition_id": "01580",
+    "title": "Lucky!",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play when you would fail a skill test.\nGet +2 to your skill value for that test.",
+    "duplicate_of": "01080"
+  },
+  "01581": {
+    "definition_id": "01581",
+    "title": "Survival Instinct",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "If this skill test is successful during an evasion attempt, the evading investigator may immediately disengage from each other enemy engaged with him or her, and may move to a connecting location.",
+    "duplicate_of": "01081"
+  },
+  "01582": {
+    "definition_id": "01582",
+    "title": "Aquinnah",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 5,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally"
+    ],
+    "faction_code": "survivor",
+    "slot": "Ally",
+    "skills_icons": {
+      "willpower": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to another enemy at your location, instead. (You still take horror dealt by the attack.)",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to another enemy at your location, instead. (You still take horror dealt by the attack.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01082"
+  },
+  "01583": {
+    "definition_id": "01583",
+    "title": "Close Call",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play after a non-weakness, non-[[Elite]] enemy at your location is evaded.\nShuffle that enemy into the encounter deck.",
+    "duplicate_of": "01083"
+  },
+  "01584": {
+    "definition_id": "01584",
+    "title": "Lucky!",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play when you would fail a skill test.\nGet +2 to your skill value for that test. Draw 1 card.",
+    "duplicate_of": "01084"
+  },
+  "01585": {
+    "definition_id": "01585",
+    "title": "Will to Survive",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spirit"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "combat": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play only during your turn.\nUntil the end of your turn, do not reveal chaos tokens for any skill tests you perform.",
+    "duplicate_of": "01085"
+  },
+  "01586": {
+    "definition_id": "01586",
+    "title": "Knife",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Melee"
+    ],
+    "faction_code": "neutral",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Fight.</b> You get +1 [combat] for this attack.\n[action] Discard Knife: <b>Fight.</b> You get +2 [combat] for this attack. This attack deals +1 damage.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Fight. You get +1 [combat] for this attack.",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "Discard Knife: Fight. You get +2 [combat] for this attack. This attack deals +1 damage.",
+        "index": 1
+      }
+    ],
+    "duplicate_of": "01086"
+  },
+  "01587": {
+    "definition_id": "01587",
+    "title": "Flashlight",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Tool"
+    ],
+    "faction_code": "neutral",
+    "slot": "Hand",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 supplies).\n[action] Spend 1 supply: <b>Investigate.</b> Your location gets -2 shroud for this investigation.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 supply: Investigate. Your location gets -2 shroud for this investigation.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "supplies"
+    },
+    "duplicate_of": "01087"
+  },
+  "01588": {
+    "definition_id": "01588",
+    "title": "Emergency Cache",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Supply"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Gain 3 resources.",
+    "duplicate_of": "01088"
+  },
+  "01589": {
+    "definition_id": "01589",
+    "title": "Guts",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
+    "duplicate_of": "01089"
+  },
+  "01590": {
+    "definition_id": "01590",
+    "title": "Perception",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Practiced"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
+    "duplicate_of": "01090"
+  },
+  "01591": {
+    "definition_id": "01591",
+    "title": "Overpower",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Practiced"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "combat": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
+    "duplicate_of": "01091"
+  },
+  "01592": {
+    "definition_id": "01592",
+    "title": "Manual Dexterity",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "agility": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
+    "duplicate_of": "01092"
+  },
+  "01593": {
+    "definition_id": "01593",
+    "title": "Unexpected Courage",
+    "card_type": "skill",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Innate"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {
+      "wild": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Max 1 committed per skill test.",
+    "duplicate_of": "01093"
+  },
+  "01594": {
+    "definition_id": "01594",
+    "title": "Bulletproof Vest",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Armor"
+    ],
+    "faction_code": "neutral",
+    "slot": "Body",
+    "skills_icons": {
+      "combat": 1,
+      "wild": 1
+    },
+    "enemy": {
+      "health": 4
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "",
+    "duplicate_of": "01094"
+  },
+  "01595": {
+    "definition_id": "01595",
+    "title": "Elder Sign Amulet",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Item",
+      "Relic"
+    ],
+    "faction_code": "neutral",
+    "slot": "Accessory",
+    "skills_icons": {
+      "willpower": 1,
+      "wild": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "",
+    "duplicate_of": "01095"
+  },
+  "01596": {
+    "definition_id": "01596",
+    "title": "Amnesia",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Madness"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Choose and discard all but 1 card from your hand.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Choose and discard all but 1 card from your hand.",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "01096"
+  },
+  "01597": {
+    "definition_id": "01597",
+    "title": "Paranoia",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Madness"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Discard all your resources.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Discard all your resources.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01097"
+  },
+  "01598": {
+    "definition_id": "01598",
+    "title": "Haunted",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Curse"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action",
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Add Haunted to your threat area.\nYou get -1 to each of your skills.\n[action][action]: Discard Haunted.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Add Haunted to your threat area. You get -1 to each of your skills.",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "[action]: Discard Haunted.",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 1,
+        "register_as": "action",
+        "ability_id": "action:1",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 2,
+        "action_types": [
+          "activate"
+        ],
+        "status": "full",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01098"
+  },
+  "01599": {
+    "definition_id": "01599",
+    "title": "Psychosis",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Madness"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action",
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Add Psychosis to your threat area.\n<b>Forced</b> - After you take 1 or more horror: Take 1 direct damage.\n[action][action]: Discard Psychosis.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Add Psychosis to your threat area.",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Take 1 direct damage.",
+        "trigger": "After you take 1 or more horror",
+        "index": 1
+      },
+      {
+        "kind": "action",
+        "body": "[action]: Discard Psychosis.",
+        "index": 2
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 1,
+        "register_as": "forced",
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "status": "full",
+        "trigger": "After you take 1 or more horror",
+        "template": "take_damage",
+        "amount": 1,
+        "direct": true,
+        "match_kind": "damage",
+        "phase": "AFTER",
+        "timing": "after_damage",
+        "affliction_filter": "horror",
+        "take_self": true
+      },
+      {
+        "segment_index": 2,
+        "register_as": "action",
+        "ability_id": "action:2",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 2,
+        "action_types": [
+          "activate"
+        ],
+        "status": "full",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01099"
+  },
+  "01600": {
+    "definition_id": "01600",
+    "title": "Hypochondria",
+    "card_type": "treachery",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Madness"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action",
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Add Hypochondria to your threat area.\n<b>Forced</b> - After you take 1 or more damage: Take 1 direct horror.\n[action][action]: Discard Hypochondria.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Add Hypochondria to your threat area.",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Take 1 direct horror.",
+        "trigger": "After you take 1 or more damage",
+        "index": 1
+      },
+      {
+        "kind": "action",
+        "body": "[action]: Discard Hypochondria.",
+        "index": 2
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 1,
+        "register_as": "forced",
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "status": "full",
+        "trigger": "After you take 1 or more damage",
+        "template": "take_horror",
+        "amount": 1,
+        "direct": true,
+        "match_kind": "damage",
+        "phase": "AFTER",
+        "timing": "after_damage",
+        "affliction_filter": "damage",
+        "take_self": true
+      },
+      {
+        "segment_index": 2,
+        "register_as": "action",
+        "ability_id": "action:2",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 2,
+        "action_types": [
+          "activate"
+        ],
+        "status": "full",
+        "template": "discard_source"
+      }
+    ],
+    "duplicate_of": "01100"
+  },
+  "01601": {
+    "definition_id": "01601",
+    "title": "Mob Enforcer",
+    "card_type": "enemy",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Humanoid",
+      "Criminal"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 4,
+      "evade": 3,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "<b>Prey</b> - Bearer only.\nHunter.\n[action] Spend 4 resources: <b>Parley.</b> Discard Mob Enforcer.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 4 resources: Parley. Discard Mob Enforcer.",
+        "index": 0
+      }
+    ],
+    "prey_instruction": {
+      "kind": "investigator_only",
+      "investigator_title": "Bearer"
+    },
+    "duplicate_of": "01101"
+  },
+  "01602": {
+    "definition_id": "01602",
+    "title": "Silver Twilight Acolyte",
+    "card_type": "enemy",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Humanoid",
+      "Cultist",
+      "Silver Twilight"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 2,
+      "evade": 3,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Prey</b> - Bearer only.\nHunter.\n<b>Forced</b> - After Silver Twilight Acolyte attacks: Place 1 doom on the current agenda.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Place 1 doom on the current agenda.",
+        "trigger": "After Silver Twilight Acolyte attacks",
+        "index": 0
+      }
+    ],
+    "prey_instruction": {
+      "kind": "investigator_only",
+      "investigator_title": "Bearer"
+    },
+    "duplicate_of": "01102"
+  },
+  "01603": {
+    "definition_id": "01603",
+    "title": "Stubborn Detective",
+    "card_type": "enemy",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": true,
+    "subtype_code": "basicweakness",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Humanoid",
+      "Detective"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 2,
+      "fight": 3,
+      "evade": 2,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Prey</b> - Bearer only.\nHunter.\nWhile Stubborn Detective is at your location, treat your investigator as if his or her printed text box were blank (except for [[Traits]]).",
+    "prey_instruction": {
+      "kind": "investigator_only",
+      "investigator_title": "Bearer"
+    },
+    "duplicate_of": "01103"
+  },
+  "01683": {
+    "definition_id": "01683",
+    "title": "First Aid",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Talent",
+      "Science"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (4 supplies). If First Aid has no supplies, discard it.\n[action] Spend 1 supply: Heal 1 damage and 1 horror from an investigator or [[Ally]] asset in your location.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 supply: Heal 1 damage and 1 horror from an investigator or [[Ally]] asset in your location.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 4,
+      "type": "supplies"
+    },
+    "duplicate_of": "03230"
+  },
+  "01684": {
+    "definition_id": "01684",
+    "title": "\"I've had worse…\"",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Spirit"
+    ],
+    "faction_code": "guardian",
+    "slot": "",
+    "skills_icons": {
+      "willpower": 2,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Fast. Play when you are dealt damage and/or horror.\nCancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.",
+    "duplicate_of": "02261"
+  },
+  "01685": {
+    "definition_id": "01685",
+    "title": "Seeking Answers",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Insight"
+    ],
+    "faction_code": "seeker",
+    "slot": "",
+    "skills_icons": {
+      "intellect": 1,
+      "agility": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "<b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.",
+    "duplicate_of": "60227"
+  },
+  "01686": {
+    "definition_id": "01686",
+    "title": "Old Book of Lore",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Tome"
+    ],
+    "faction_code": "seeker",
+    "slot": "Hand",
+    "skills_icons": {
+      "willpower": 1,
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (2 secrets).\n[action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of their deck for a card, draws it, and shuffles their deck. Then, you may spend 1 secret to have that investigator immediately play that card, reducing its cost by 2.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of their deck for a card, draws it, and shuffles their deck. Then, you may spend 1 secret to have that investigator immediately play that card, reducing its cost by 2.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 2,
+      "type": "secrets"
+    },
+    "duplicate_of": "06279"
+  },
+  "01687": {
+    "definition_id": "01687",
+    "title": "Lockpicks",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Tool",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "Hand",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 supplies). If Lockpicks has no supplies, discard it.\n[action] Exhaust Lockpicks: <b>Investigate.</b> Add your [agility] value to your skill value for this investigation. If you do not succeed by at least 2, remove 1 supply from Lockpicks.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Exhaust Lockpicks: Investigate. Add your [agility] value to your skill value for this investigation. If you do not succeed by at least 2, remove 1 supply from Lockpicks.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "supplies"
+    },
+    "duplicate_of": "03031"
+  },
+  "01688": {
+    "definition_id": "01688",
+    "title": ".41 Derringer",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 3,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Item",
+      "Weapon",
+      "Firearm",
+      "Illicit"
+    ],
+    "faction_code": "rogue",
+    "slot": "Hand",
+    "skills_icons": {
+      "combat": 1,
+      "agility": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 ammo).\n[action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 1 or more, this attack deals +1 damage. Once per turn, if you succeed by 3 or more, you may take an additional action this turn.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 ammo: Fight. You get +2 [combat] for this attack. If you succeed by 1 or more, this attack deals +1 damage. Once per turn, if you succeed by 3 or more, you may take an additional action this turn.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "ammo"
+    },
+    "duplicate_of": "03234"
+  },
+  "01689": {
+    "definition_id": "01689",
+    "title": "Rite of Seeking",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "Arcane",
+    "skills_icons": {
+      "intellect": 1
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "Uses (3 charges).\n[action] Spend 1 charge: <b>Investigate.</b> Investigate using [willpower] instead of [intellect]. You get +2 [willpower] for this test. If you succeed you discover 1 additional clue at this location. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this test, after this test resolves lose all remaining actions and immediately end your turn.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 charge: Investigate. Investigate using [willpower] instead of [intellect]. You get +2 [willpower] for this test. If you succeed you discover 1 additional clue at this location. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this test, after this test resolves lose all remaining actions and immediately end your turn.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "charges"
+    },
+    "duplicate_of": "51007"
+  },
+  "01690": {
+    "definition_id": "01690",
+    "title": "Scrying",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 1,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "uses"
+    ],
+    "traits": [
+      "Spell"
+    ],
+    "faction_code": "mystic",
+    "slot": "Arcane",
+    "skills_icons": {
+      "intellect": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "fast"
+    ],
+    "text": "Uses (3 charges).\n[fast] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck, or the encounter deck. Return them to the top of that deck, in any order. If a [[Terror]] or [[Omen]] card is among the looked-at cards, take 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "fast",
+        "body": "Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck, or the encounter deck. Return them to the top of that deck, in any order. If a [[Terror]] or [[Omen]] card is among the looked-at cards, take 1 horror.",
+        "index": 0
+      }
+    ],
+    "uses": {
+      "count": 3,
+      "type": "charges"
+    },
+    "duplicate_of": "03236"
+  },
+  "01691": {
+    "definition_id": "01691",
+    "title": "Aquinnah",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 4,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally"
+    ],
+    "faction_code": "survivor",
+    "slot": "Ally",
+    "skills_icons": {
+      "willpower": 1,
+      "agility": 1
+    },
+    "enemy": {
+      "health": 1
+    },
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "[reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to any enemy at your location, instead. (You still take horror dealt by the attack.)",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to any enemy at your location, instead. (You still take horror dealt by the attack.)",
+        "index": 0
+      }
+    ],
+    "duplicate_of": "02308"
+  },
+  "01692": {
+    "definition_id": "01692",
+    "title": "Eucatastrophe",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 2,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Fortune",
+      "Blessed"
+    ],
+    "faction_code": "survivor",
+    "slot": "",
+    "skills_icons": {
+      "wild": 2
+    },
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [
+      "elder_sign"
+    ],
+    "text": "Fast. Play when you reveal a chaos token that would reduce your skill value to 0 during a skill test (including the [auto_fail] token).\nCancel that token and treat it as an [elder_sign] token, instead.",
+    "duplicate_of": "05324"
+  },
+  "01693": {
+    "definition_id": "01693",
+    "title": "Emergency Cache",
+    "card_type": "event",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Supply"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Gain 3 resources and draw 1 card.",
+    "duplicate_of": "02194"
+  },
+  "01694": {
+    "definition_id": "01694",
+    "title": "Charisma",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": true,
+    "victory": 0,
+    "keywords": [
+      "permanent"
+    ],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Permanent.\nYou have 1 additional ally slot.",
+    "duplicate_of": "02158"
+  },
+  "01695": {
+    "definition_id": "01695",
+    "title": "Relic Hunter",
+    "card_type": "asset",
+    "pack_code": "rcore",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": true,
+    "victory": 0,
+    "keywords": [
+      "permanent"
+    ],
+    "traits": [
+      "Talent"
+    ],
+    "faction_code": "neutral",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "",
+    "ability_hints": [],
+    "text": "Permanent.\nYou have 1 additional accessory slot.",
+    "duplicate_of": "02157"
+  }
+}
