@@ -669,7 +669,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 2,
                 "investigator": "controller"
@@ -840,7 +840,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_action",
+              "flow_id": "seq.effect.spend_action",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -1229,7 +1229,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -1312,7 +1312,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -1436,7 +1436,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 2,
                 "investigator": "controller"
@@ -1967,7 +1967,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 2,
                 "investigator": "controller"
@@ -2249,7 +2249,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 0,
                 "investigator": "controller"
@@ -2667,7 +2667,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 3,
                 "investigator": "controller"
@@ -2735,7 +2735,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 2,
                 "investigator": "controller"
@@ -2950,7 +2950,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 3,
                 "investigator": "controller"
@@ -3283,7 +3283,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 0,
                 "investigator": "controller"
@@ -3398,7 +3398,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -4036,7 +4036,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 5,
                 "investigator": "controller"
@@ -4143,7 +4143,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 2,
                 "investigator": "controller"
@@ -4413,7 +4413,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_action",
+              "flow_id": "seq.effect.spend_action",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -4448,7 +4448,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_action",
+              "flow_id": "seq.effect.spend_action",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -4542,7 +4542,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_action",
+              "flow_id": "seq.effect.spend_action",
               "env": {
                 "amount": 1,
                 "investigator": "controller"
@@ -4619,7 +4619,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 0,
                 "investigator": "controller"
@@ -5760,7 +5760,7 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.lose_resources",
+              "flow_id": "seq.effect.spend_resources",
               "env": {
                 "amount": 0,
                 "investigator": "controller"
