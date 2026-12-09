@@ -653,7 +653,38 @@
         "if_kind": "condition"
       }
     ],
-    "duplicate_of": "01013"
+    "duplicate_of": "01013",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 2
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda",
+              "may_advance": "true"
+            }
+          }
+        }
+      }
+    ]
   },
   "01514": {
     "definition_id": "01514",
@@ -786,7 +817,45 @@
       "count": 4,
       "type": "ammo"
     },
-    "duplicate_of": "01016"
+    "duplicate_of": "01016",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          },
+          {
+            "spend_token": {
+              "token": "ammo",
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.action.fight",
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 1,
+              "damage_bonus": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01517": {
     "definition_id": "01517",
@@ -871,7 +940,42 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01018"
+    "duplicate_of": "01018",
+    "ability_spec_ir": [
+      {
+        "ability_id": "free:0",
+        "ability_kind": "free",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          "discard_self"
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01518:enemy",
+            "kind": "target_entity",
+            "candidates_spec": "enemy_at:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_enemy",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "enemy": "memory:picked_enemy"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
   },
   "01519": {
     "definition_id": "01519",
@@ -997,7 +1101,38 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01021"
+    "duplicate_of": "01021",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.effect.take_damage",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "target"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "target": "attack_subject"
+            }
+          }
+        }
+      }
+    ]
   },
   "01522": {
     "definition_id": "01522",
@@ -1547,7 +1682,41 @@
         "amount": 1
       }
     ],
-    "duplicate_of": "01033"
+    "duplicate_of": "01033",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.skill_test",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "success": true
+            },
+            {
+              "test_kind": "investigation"
+            },
+            {
+              "performing_is": "controller"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01534": {
     "definition_id": "01534",
@@ -2963,7 +3132,7 @@
           }
         ],
         "effect": {
-          "seq": [
+          "then": [
             {
               "nest": {
                 "flow_id": "seq.draw.encounter",
@@ -3068,7 +3237,7 @@
           }
         ],
         "effect": {
-          "seq": [
+          "then": [
             {
               "nest": {
                 "flow_id": "seq.interrupt.cancel",
@@ -3535,7 +3704,43 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01076"
+    "duplicate_of": "01076",
+    "ability_spec_ir": [
+      {
+        "ability_id": "free:0",
+        "ability_kind": "free",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          "discard_self"
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01576:enemy",
+            "kind": "target_entity",
+            "candidates_spec": "non_elite_enemy_at:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_enemy",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.effect.evade",
+                "env": {
+                  "mode": "automatic",
+                  "target": "memory:picked_enemy",
+                  "investigator": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
   },
   "01577": {
     "definition_id": "01577",
@@ -3960,7 +4165,69 @@
         "index": 1
       }
     ],
-    "duplicate_of": "01086"
+    "duplicate_of": "01086",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.action.fight",
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      },
+      {
+        "ability_id": "action:1",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          },
+          "discard_self"
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.action.fight",
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 2,
+              "damage_bonus": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01587": {
     "definition_id": "01587",
@@ -4005,7 +4272,44 @@
       "count": 3,
       "type": "supplies"
     },
-    "duplicate_of": "01087"
+    "duplicate_of": "01087",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          },
+          {
+            "spend_token": {
+              "token": "supply",
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.action.investigate",
+            "env": {
+              "skill": "intellect",
+              "shroud_modifier": -2,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01588": {
     "definition_id": "01588",

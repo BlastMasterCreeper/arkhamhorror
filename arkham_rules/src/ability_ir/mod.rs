@@ -437,8 +437,13 @@ pub enum EffIr {
         #[serde(default)]
         env: BTreeMap<String, EnvValue>,
     },
+    /// Ordered steps **without** Grimoire Then CREATED gating (e.g. "A and B").
     #[serde(rename = "seq")]
     Seq(Vec<EffIr>),
+    /// Grimoire **Then** — ordered steps; later step runs only if prior CREATED (≥1).
+    /// Wire: `{ "then": [a, b, ...] }` (len ≥ 2). Not a timing slot; not nest.
+    #[serde(rename = "then")]
+    Then(Vec<EffIr>),
     #[serde(rename = "if")]
     If {
         pred: Cond,
@@ -502,6 +507,9 @@ pub enum CostIr {
     Action { amount: u32 },
     #[serde(rename = "exhaust_self")]
     ExhaustSelf,
+    /// Discard this card as a cost (Beat Cop / Stray Cat / Knife).
+    #[serde(rename = "discard_self")]
+    DiscardSelf,
     /// Spend printed uses / charge / ammo / secret / etc. (12019).
     #[serde(rename = "spend_token")]
     SpendToken { token: String, amount: u32 },
@@ -726,7 +734,7 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             }
             Ok(())
         }
-        EffIr::Seq(xs) => {
+        EffIr::Seq(xs) | EffIr::Then(xs) => {
             if xs.len() < 2 {
                 return Err(AbilityIrError::SeqTooShort);
             }
@@ -880,7 +888,9 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
   }
 }"#;
 
-/// 01564 Drawn to the Flame — draw top encounter, then discover 2 clues here.
+/// 01564 Drawn to the Flame — draw top encounter. **Then,** discover 2 clues here.
+///
+/// Printed **Then** → [`EffIr::Then`] (CREATED gate); not bare [`EffIr::Seq`].
 pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -894,7 +904,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 0 } }
   ],
   "effect": {
-    "seq": [
+    "then": [
       {
         "nest": {
           "flow_id": "seq.draw.encounter",
@@ -1424,7 +1434,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 1 } }
   ],
   "effect": {
-    "seq": [
+    "then": [
       {
         "nest": {
           "flow_id": "seq.interrupt.cancel",
@@ -1607,6 +1617,266 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
             }
           }
         }
+      }
+    }
+  }
+}"#;
+
+/// === Revised Core R4 — weapons / allies / signature play leaves ===
+
+/// 01516 .45 Automatic — spend ammo: Fight +1 combat / +1 damage.
+pub const AUTOMATIC_45_01516_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "spend_token": { "token": "ammo", "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 1,
+        "damage_bonus": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01586 Knife — Fight +1 combat.
+pub const KNIFE_01586_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01586 Knife — Discard Knife: Fight +2 combat / +1 damage.
+pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
+  "ability_id": "action:1",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    "discard_self"
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 2,
+        "damage_bonus": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01587 Flashlight — spend supply: Investigate; location −2 shroud.
+pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "spend_token": { "token": "supply", "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.investigate",
+      "env": {
+        "skill": "intellect",
+        "shroud_modifier": -2,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
+///
+/// Constant +1 combat is a Grant mount (not this AbilitySpec).
+pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "discard_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "01518:enemy",
+      "kind": "target_entity",
+      "candidates_spec": "enemy_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "enemy": "memory:picked_enemy"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 01576 Stray Cat — free: discard self → automatically evade a non-Elite enemy here.
+pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "discard_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "01576:enemy",
+      "kind": "target_entity",
+      "candidates_spec": "non_elite_enemy_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.evade",
+          "env": {
+            "mode": "automatic",
+            "target": "memory:picked_enemy",
+            "investigator": "controller"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
+///
+/// Constant +1 intellect is a Grant mount (not this AbilitySpec).
+pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      { "success": true },
+      { "test_kind": "investigation" },
+      { "performing_is": "controller" }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01521 Guard Dog — when an enemy attack deals damage to Guard Dog: 1 damage to attacker.
+pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.take_damage",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      { "step": "target" },
+      { "ref": "source" }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "target": "attack_subject"
+      }
+    }
+  }
+}"#;
+
+/// 01513 Dark Memory — play: place 1 doom on current agenda (may advance).
+///
+/// End-of-turn Forced (hand) is a turn-end hook gap — deferred.
+pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.place_doom",
+      "env": {
+        "amount": 1,
+        "target": "current_agenda",
+        "may_advance": "true"
       }
     }
   }
@@ -5553,7 +5823,7 @@ mod tests {
             ])
         );
         match &ward.effect {
-            EffIr::Seq(xs) => {
+            EffIr::Then(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
@@ -5564,7 +5834,7 @@ mod tests {
                     other => panic!("expected horror, got {other:?}"),
                 }
             }
-            other => panic!("expected seq, got {other:?}"),
+            other => panic!("expected then, got {other:?}"),
         }
 
         let cunning = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578");
@@ -5664,6 +5934,126 @@ mod tests {
     }
 
     #[test]
+    fn rcore_r4_weapons_allies_signature_load() {
+        let auto = load_ability_json(AUTOMATIC_45_01516_ACTION_JSON).expect("01516");
+        match &auto.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.fight");
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
+                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected fight, got {other:?}"),
+        }
+        assert_eq!(
+            auto.costs,
+            vec![
+                CostIr::Action { amount: 1 },
+                CostIr::SpendToken {
+                    token: "ammo".into(),
+                    amount: 1
+                }
+            ]
+        );
+
+        let knife = load_ability_json(KNIFE_01586_ACTION_JSON).expect("01586a");
+        match &knife.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
+                assert!(env.get("damage_bonus").is_none());
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let knife_d = load_ability_json(KNIFE_01586_ACTION_DISCARD_JSON).expect("01586b");
+        assert!(knife_d.costs.contains(&CostIr::DiscardSelf));
+        match &knife_d.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let light = load_ability_json(FLASHLIGHT_01587_ACTION_JSON).expect("01587");
+        match &light.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.investigate");
+                assert_eq!(env.get("shroud_modifier"), Some(&EnvValue::Int(-2)));
+            }
+            other => panic!("expected investigate, got {other:?}"),
+        }
+
+        let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
+        assert_eq!(cop.ability_kind, AbilityKind::Free);
+        assert_eq!(cop.costs, vec![CostIr::DiscardSelf]);
+        match &cop.effect {
+            EffIr::Ask {
+                candidates_spec, ..
+            } => assert_eq!(candidates_spec, "enemy_at:controller_location"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let cat = load_ability_json(STRAY_CAT_01576_FREE_JSON).expect("01576");
+        assert_eq!(cat.costs, vec![CostIr::DiscardSelf]);
+        match &cat.effect {
+            EffIr::Ask { cont, .. } => match cont.as_ref() {
+                EffIr::Nest { flow_id, env } => {
+                    assert_eq!(flow_id, "seq.effect.evade");
+                    assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+                }
+                other => panic!("expected evade, got {other:?}"),
+            },
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let milan = load_ability_json(DR_MILAN_01533_REACTION_JSON).expect("01533");
+        assert_eq!(milan.hook.flow_id, "seq.skill_test");
+        assert_eq!(
+            milan.condition.normalize(),
+            Cond::all(vec![
+                Cond::Tagged(CondTagged::Success(true)),
+                Cond::Tagged(CondTagged::TestKind(TestKind::Investigation)),
+                Cond::Tagged(CondTagged::PerformingIs(EntityRef::Controller)),
+            ])
+        );
+
+        let dog = load_ability_json(GUARD_DOG_01521_REACTION_JSON).expect("01521");
+        assert_eq!(dog.hook.flow_id, "seq.effect.take_damage");
+        assert_eq!(dog.hook.slot, HookSlot::When);
+        assert_eq!(
+            dog.condition.normalize(),
+            Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source))
+        );
+
+        let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
+        match &dark.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.place_doom");
+                assert_eq!(
+                    env.get("target"),
+                    Some(&EnvValue::Str("current_agenda".into()))
+                );
+            }
+            other => panic!("expected place_doom, got {other:?}"),
+        }
+
+        for json in [
+            AUTOMATIC_45_01516_ACTION_JSON,
+            KNIFE_01586_ACTION_JSON,
+            KNIFE_01586_ACTION_DISCARD_JSON,
+            FLASHLIGHT_01587_ACTION_JSON,
+            BEAT_COP_01518_FREE_JSON,
+            STRAY_CAT_01576_FREE_JSON,
+            DR_MILAN_01533_REACTION_JSON,
+            GUARD_DOG_01521_REACTION_JSON,
+            DARK_MEMORY_01513_PLAY_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+    #[test]
     fn rcore_r1_simplest_player_plays_load() {
         let hot = load_ability_json(HOT_STREAK_01557_PLAY_JSON).expect("01557");
         assert_eq!(hot.ability_kind, AbilityKind::Play);
@@ -5698,7 +6088,7 @@ mod tests {
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
         match &flame.effect {
-            EffIr::Seq(xs) => {
+            EffIr::Then(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.draw.encounter"),
@@ -5712,7 +6102,7 @@ mod tests {
                     other => panic!("expected discover, got {other:?}"),
                 }
             }
-            other => panic!("expected seq, got {other:?}"),
+            other => panic!("expected then (Grimoire Then), got {other:?}"),
         }
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
