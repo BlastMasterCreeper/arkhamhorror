@@ -496,14 +496,14 @@ impl<'de> Deserialize<'de> for SeqGroup {
     }
 }
 
-/// Ability / ST.7 effect body — a **composition of flows**.
+/// Ability / ST.7 effect body — a **composition of flows**, always a JSON **array**.
 ///
-/// Wire (default = **list**):
-/// - **multi-step**: JSON array of [`EffIr`] steps (usually `flow` leaves)
-/// - **single-flow**: one [`EffIr`] object (or a one-item list if written uniformly)
+/// Wire: `[ <EffIr>, … ]` with length ≥ 1.
+/// - multi-step: several `flow` (etc.) entries
+/// - **single-flow: still a one-item list** — not a bare `{ "flow": … }` object
 ///
-/// **Rejects** `{ "group": [...] }` at this root — that shell is **not** “wrap every
-/// flow”; it is only for And/Then **sides** that need an explicit group boundary.
+/// **Rejects** a bare Eff object and `{ "group": [...] }` at this root. The `{group}`
+/// shell is only for And/Then **sides** that need an explicit multi-step boundary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectBody {
     pub steps: Vec<EffIr>,
@@ -521,10 +521,7 @@ impl EffectBody {
 
 impl Serialize for EffectBody {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self.steps.as_slice() {
-            [only] => only.serialize(serializer),
-            steps => steps.serialize(serializer),
-        }
+        self.steps.serialize(serializer)
     }
 }
 
@@ -535,7 +532,7 @@ impl<'de> Deserialize<'de> for EffectBody {
             serde_json::Value::Array(items) => {
                 if items.is_empty() {
                     return Err(serde::de::Error::custom(
-                        "effect sequence-group content must be non-empty",
+                        "effect must be a non-empty array of flows",
                     ));
                 }
                 let mut steps = Vec::with_capacity(items.len());
@@ -550,14 +547,15 @@ impl<'de> Deserialize<'de> for EffectBody {
                 if map.len() == 1 && map.contains_key("group") =>
             {
                 Err(serde::de::Error::custom(
-                    "ability effect must not use {\"group\":[...]} shell; write an Eff tree or a steps array (group shell is only for And/Then sides)",
+                    "ability effect must not use {\"group\":[...]} shell; write a flows array (group shell is only for And/Then sides)",
                 ))
             }
-            other => {
-                let step: EffIr =
-                    serde_json::from_value(other).map_err(serde::de::Error::custom)?;
-                Ok(Self::one(step))
-            }
+            serde_json::Value::Object(_) => Err(serde::de::Error::custom(
+                "ability effect must be a JSON array of flows (single-flow = [flow], not a bare flow object)",
+            )),
+            other => Err(serde::de::Error::custom(format!(
+                "ability effect must be a non-empty JSON array of flows, got {other}"
+            ))),
         }
     }
 }
@@ -708,8 +706,8 @@ pub struct AbilitySpecIr {
     pub limit: LimitIr,
     #[serde(default)]
     pub costs: Vec<CostIr>,
-    /// Ability body — sequence-group **content** ([`EffectBody`]): Eff tree or steps array.
-    /// **No** `{ "group": [...] }` shell (that form is only And/Then sides).
+    /// Ability body — always a flows **array** ([`EffectBody`]); single-flow = length 1.
+    /// **No** bare flow object; **no** `{ "group": [...] }` shell (And/Then sides only).
     pub effect: EffectBody,
 }
 
@@ -999,15 +997,17 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01088 Emergency Cache — play AbilitySpecIr (event body only).
@@ -1036,15 +1036,17 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// NotZ reprint stub **12089** `duplicate_of` **01088** — same play AbilitySpecIr tree.
@@ -1074,15 +1076,17 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 10,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 10,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01693 Emergency Cache (rcore upgrade / bota 02194) — gain 3 resources **and** draw 1 card.
@@ -1107,28 +1111,30 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "and": {
-      "left": {
-        "flow": {
-          "flow_id": "seq.effect.gain_resource",
-          "env": {
-            "amount": 3,
-            "investigator": "controller"
+  "effect": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 3,
+              "investigator": "controller"
+            }
           }
-        }
-      },
-      "right": {
-        "flow": {
-          "flow_id": "seq.draw.investigator",
-          "env": {
-            "amount": 1,
-            "investigator": "controller"
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01564 Drawn to the Flame — draw top encounter. **Then,** discover 2 clues here.
@@ -1154,28 +1160,30 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "then": {
-      "before": {
-        "flow": {
-          "flow_id": "seq.draw.encounter",
-          "env": {
-            "amount": 1
-          }
-        }
-      },
+  "effect": [
+    {
       "then": {
-        "flow": {
-          "flow_id": "seq.effect.discover_clue",
-          "env": {
-            "amount": 2,
-            "investigator": "controller",
-            "location": "controller_location"
+        "before": {
+          "flow": {
+            "flow_id": "seq.draw.encounter",
+            "env": {
+              "amount": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 2,
+              "investigator": "controller",
+              "location": "controller_location"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01537 Working a Hunch — Fast play during your turn: discover 1 clue here.
@@ -1200,16 +1208,18 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discover_clue",
-      "env": {
-        "amount": 1,
-        "investigator": "controller",
-        "location": "controller_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "controller",
+          "location": "controller_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01522 Evidence! — Fast play after you defeat an enemy: discover 1 clue here.
@@ -1231,16 +1241,18 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discover_clue",
-      "env": {
-        "amount": 1,
-        "investigator": "controller",
-        "location": "controller_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "controller",
+          "location": "controller_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01552 Sneak Attack — deal 2 damage to an exhausted enemy at your location.
@@ -1262,24 +1274,26 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01552:exhausted_enemy",
-      "kind": "target_entity",
-      "candidates_spec": "exhausted_enemy_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 2,
-            "enemy": "memory:picked_enemy"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01552:exhausted_enemy",
+        "kind": "target_entity",
+        "candidates_spec": "exhausted_enemy_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 2,
+              "enemy": "memory:picked_enemy"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// === Revised Core R2 — easy player + NotZ location leaves ===
@@ -1303,25 +1317,27 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01526:firearm",
-      "kind": "target_entity",
-      "candidates_spec": "firearm_asset_controlled_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_firearm",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.place_token",
-          "env": {
-            "token": "ammo",
-            "amount": 3,
-            "target": "memory:picked_firearm"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01526:firearm",
+        "kind": "target_entity",
+        "candidates_spec": "firearm_asset_controlled_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_firearm",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.place_token",
+            "env": {
+              "token": "ammo",
+              "amount": 3,
+              "target": "memory:picked_firearm"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01543 Cryptic Research — Fast: choose investigator here → draw 3.
@@ -1343,24 +1359,26 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01543:investigator",
-      "kind": "target_entity",
-      "candidates_spec": "investigators_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_investigator",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.draw.investigator",
-          "env": {
-            "amount": 3,
-            "investigator": "memory:picked_investigator"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01543:investigator",
+        "kind": "target_entity",
+        "candidates_spec": "investigators_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_investigator",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 3,
+              "investigator": "memory:picked_investigator"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01546 Pickpocketing — after evade: exhaust → draw 1.
@@ -1378,15 +1396,17 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01575 Rabbit's Foot — after you fail a skill test: exhaust → draw 1.
@@ -1404,15 +1424,17 @@ pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01126 Southside — `[action]` Draw 3 cards (once per game).
@@ -1436,15 +1458,17 @@ pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01128 St. Mary's Hospital — `[action]` Heal 3 damage (once per game).
@@ -1468,16 +1492,18 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.heal",
-      "env": {
-        "kind": "damage",
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01130 Downtown — `[action]` Gain 3 resources (once per game).
@@ -1501,15 +1527,17 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01131 Downtown — `[action]` Heal 3 horror (once per game).
@@ -1533,16 +1561,18 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.heal",
-      "env": {
-        "kind": "horror",
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "horror",
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01113 Attic — Forced after you enter: take 1 horror.
@@ -1567,15 +1597,17 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_horror",
-      "env": {
-        "amount": 1,
-        "investigator": "mover"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "mover"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01114 Cellar — Forced after you enter: take 1 damage.
@@ -1600,15 +1632,17 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_damage",
-      "env": {
-        "amount": 1,
-        "investigator": "mover"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "investigator": "mover"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
@@ -1632,16 +1666,18 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "agility",
-        "damage_bonus": 2,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "agility",
+          "damage_bonus": 2,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
@@ -1695,16 +1731,18 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discover_clue",
-      "env": {
-        "amount": 2,
-        "investigator": "controller",
-        "location": "controller_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 2,
+          "investigator": "controller",
+          "location": "controller_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01597 Paranoia — revelation: discard all resources.
@@ -1720,15 +1758,17 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.lose_resources",
-      "env": {
-        "all": "true",
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.lose_resources",
+        "env": {
+          "all": "true",
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01523 Dodge — Fast when enemy attacks investigator at your location: Cancel.
@@ -1761,15 +1801,17 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.interrupt.cancel",
-      "env": {
-        "target_kind": "sequence",
-        "sequence": "current"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.interrupt.cancel",
+        "env": {
+          "target_kind": "sequence",
+          "sequence": "current"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01565 Ward of Protection — Fast when draw non-weakness treachery: Cancel revelation + horror.
@@ -1822,28 +1864,30 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "then": {
-      "before": {
-        "flow": {
-          "flow_id": "seq.interrupt.cancel",
-          "env": {
-            "target_kind": "revelation",
-            "card": "step_subject"
-          }
-        }
-      },
+  "effect": [
+    {
       "then": {
-        "flow": {
-          "flow_id": "seq.effect.take_horror",
-          "env": {
-            "amount": 1,
-            "investigator": "controller"
+        "before": {
+          "flow": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "revelation",
+              "card": "step_subject"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01578 Cunning Distraction — Evade: automatically evade all enemies at your location.
@@ -1865,16 +1909,18 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.evade",
-      "env": {
-        "mode": "automatic",
-        "target": "each_enemy_at_controller_location",
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.evade",
+        "env": {
+          "mode": "automatic",
+          "target": "each_enemy_at_controller_location",
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01166 Ancient Evils — place 1 doom on current agenda (may advance).
@@ -1890,16 +1936,18 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.place_doom",
-      "env": {
-        "amount": 1,
-        "target": "current_agenda",
-        "may_advance": "true"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": "current_agenda",
+          "may_advance": "true"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01162 Grasping Hands — agility (3); ST.7 fail-by-each: take 1 damage.
@@ -1915,28 +1963,32 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "agility",
-        "difficulty": 3,
-        "st7_plan": "01162:st7:fail_by_each"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "difficulty": 3,
+          "st7_plan": "01162:st7:fail_by_each"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01162 ST.7 `on_fail_by_each` companion.
-pub const GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.take_damage",
-    "env": {
-      "amount": 1,
-      "investigator": "controller"
+pub const GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
     }
   }
-}"#;
+]"#;
 
 /// 01163 Rotting Remains — willpower (3); ST.7 fail-by-each: take 1 horror.
 pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
@@ -1951,28 +2003,32 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 3,
-        "st7_plan": "01163:st7:fail_by_each"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "st7_plan": "01163:st7:fail_by_each"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01163 ST.7 `on_fail_by_each` companion.
-pub const ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.take_horror",
-    "env": {
-      "amount": 1,
-      "investigator": "controller"
+pub const ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
     }
   }
-}"#;
+]"#;
 
 /// 01155 Arkham Woods — action: heal 1 damage **or** 1 horror (once per turn).
 pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
@@ -1995,51 +2051,53 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01155:heal",
-      "kind": "choose_branch",
-      "candidates_spec": "option:damage|option:horror",
-      "default_spec": "first_viable_dry_run",
-      "bind_key": "heal_choice",
-      "cont": {
-        "if": {
-          "pred": {
-            "eq": [
-              {
-                "memory": {
-                  "key": "heal_choice"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01155:heal",
+        "kind": "choose_branch",
+        "candidates_spec": "option:damage|option:horror",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "heal_choice",
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "heal_choice"
+                  }
+                },
+                {
+                  "lit": "damage"
                 }
-              },
-              {
-                "lit": "damage"
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 1,
+                  "investigator": "controller"
+                }
               }
-            ]
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.heal",
-              "env": {
-                "kind": "damage",
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          },
-          "else": {
-            "flow": {
-              "flow_id": "seq.effect.heal",
-              "env": {
-                "kind": "horror",
-                "amount": 1,
-                "investigator": "controller"
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "horror",
+                  "amount": 1,
+                  "investigator": "controller"
+                }
               }
             }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// === Revised Core R4 — weapons / allies / signature play leaves ===
@@ -2069,17 +2127,19 @@ pub const AUTOMATIC_45_01516_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 1,
-        "damage_bonus": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 1,
+          "damage_bonus": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01586 Knife — Fight +1 combat.
@@ -2101,16 +2161,18 @@ pub const KNIFE_01586_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01586 Knife — Discard Knife: Fight +2 combat / +1 damage.
@@ -2133,17 +2195,19 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
     },
     "discard_self"
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 2,
-        "damage_bonus": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 2,
+          "damage_bonus": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01587 Flashlight — spend supply: Investigate; location −2 shroud.
@@ -2171,16 +2235,18 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.investigate",
-      "env": {
-        "skill": "intellect",
-        "shroud_modifier": -2,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.investigate",
+        "env": {
+          "skill": "intellect",
+          "shroud_modifier": -2,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
@@ -2200,24 +2266,26 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   "costs": [
     "discard_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01518:enemy",
-      "kind": "target_entity",
-      "candidates_spec": "enemy_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 1,
-            "enemy": "memory:picked_enemy"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01518:enemy",
+        "kind": "target_entity",
+        "candidates_spec": "enemy_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "enemy": "memory:picked_enemy"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01576 Stray Cat — free: discard self → automatically evade a non-Elite enemy here.
@@ -2235,25 +2303,27 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "costs": [
     "discard_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "01576:enemy",
-      "kind": "target_entity",
-      "candidates_spec": "non_elite_enemy_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.evade",
-          "env": {
-            "mode": "automatic",
-            "target": "memory:picked_enemy",
-            "investigator": "controller"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "01576:enemy",
+        "kind": "target_entity",
+        "candidates_spec": "non_elite_enemy_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.evade",
+            "env": {
+              "mode": "automatic",
+              "target": "memory:picked_enemy",
+              "investigator": "controller"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
@@ -2281,15 +2351,17 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01521 Guard Dog — when an enemy attack deals damage to Guard Dog: 1 damage to attacker.
@@ -2312,15 +2384,17 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_damage",
-      "env": {
-        "amount": 1,
-        "target": "attack_subject"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "target": "attack_subject"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 01513 Dark Memory — play: place 1 doom on current agenda (may advance).
@@ -2344,16 +2418,18 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.place_doom",
-      "env": {
-        "amount": 1,
-        "target": "current_agenda",
-        "may_advance": "true"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": "current_agenda",
+          "may_advance": "true"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
@@ -2369,63 +2445,67 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "agility",
-        "difficulty": 3,
-        "st7_plan": "12158:st7:fail_by_each"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "difficulty": 3,
+          "st7_plan": "12158:st7:fail_by_each"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12158 ST.7 `on_fail_by_each` companion.
-pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12158:fail_by",
-    "kind": "choose_branch",
-    "candidates_spec": "option:action|option:clue",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_by_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_by_choice"
+pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12158:fail_by",
+      "kind": "choose_branch",
+      "candidates_spec": "option:action|option:clue",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_by_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_by_choice"
+                }
+              },
+              {
+                "lit": "action"
               }
-            },
-            {
-              "lit": "action"
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.lose_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
-          ]
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.lose_action",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.place_clue",
-            "env": {
-              "amount": 1,
-              "from": "controller",
-              "to": "controller_location"
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.place_clue",
+              "env": {
+                "amount": 1,
+                "from": "controller",
+                "to": "controller_location"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12165 Crossfire — agility (3); ST.7 on_fail: each at location takes 1 damage.
 pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
@@ -2440,28 +2520,32 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "agility",
-        "difficulty": 3,
-        "st7_plan": "12165:st7:on_fail"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "difficulty": 3,
+          "st7_plan": "12165:st7:on_fail"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12165 ST.7 `on_fail` companion EffectBody.
-pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.take_damage",
-    "env": {
-      "amount": 1,
-      "investigator": "each_at_controller_location"
+pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "each_at_controller_location"
+      }
     }
   }
-}"#;
+]"#;
 
 /// 12019 M1911 — activate: spend 1 action + 1 ammo → Fight with +1 combat / +1 damage.
 ///
@@ -2491,17 +2575,19 @@ pub const M1911_12019_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 1,
-        "damage_bonus": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 1,
+          "damage_bonus": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12160 Raising Suspicions — place doom on nearest undoomed enemy; else surge.
@@ -2519,41 +2605,43 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.place_doom",
-          "env": {
-            "amount": 1,
-            "target": "nearest_enemy_without_doom"
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "created_eq": {
-              "step": "prev",
-              "n": 0
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "nearest_enemy_without_doom"
             }
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "template": "keyword_surge",
-                "bearer": "self"
+          }
+        },
+        {
+          "if": {
+            "pred": {
+              "created_eq": {
+                "step": "prev",
+                "n": 0
               }
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "template": "keyword_surge",
+                  "bearer": "self"
+                }
+              }
+            },
+            "else": {
+              "pass": null
             }
-          },
-          "else": {
-            "pass": null
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12120 Orne Library — `[action][action]` Draw 3 cards (once per game).
@@ -2577,15 +2665,17 @@ pub const ORNE_LIBRARY_12120_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 3,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 3,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12117 Dormitories — `[action]` Heal 1 damage and 1 horror (once per game).
@@ -2609,30 +2699,32 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.heal",
-          "env": {
-            "kind": "damage",
-            "amount": 1,
-            "investigator": "controller"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "damage",
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "horror",
+              "amount": 1,
+              "investigator": "controller"
+            }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.heal",
-          "env": {
-            "kind": "horror",
-            "amount": 1,
-            "investigator": "controller"
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12119 Warren Observatory — reaction after discover at this location → draw 1
@@ -2660,15 +2752,17 @@ pub const WARREN_OBSERVATORY_12119_REACTION_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12118 Science Hall — Forced after discover here → choose discard 1 from hand.
@@ -2693,27 +2787,29 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12118:discard_hand",
-      "kind": "discard_select",
-      "candidates_spec": "hand:controller",
-      "default_spec": "random_n:1",
-      "bind_key": "discarded_card",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.discard_card",
-          "env": {
-            "from": "hand",
-            "amount": 1,
-            "mode": "chosen",
-            "card": "memory:discarded_card",
-            "investigator": "controller"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12118:discard_hand",
+        "kind": "discard_select",
+        "candidates_spec": "hand:controller",
+        "default_spec": "random_n:1",
+        "bind_key": "discarded_card",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "from": "hand",
+              "amount": 1,
+              "mode": "chosen",
+              "card": "memory:discarded_card",
+              "investigator": "controller"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12116 Miskatonic Quad — free during turn (1–2 inv game): move to connecting.
@@ -2761,25 +2857,27 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12116:move_connecting",
-      "kind": "target_entity",
-      "candidates_spec": "location_connecting:source",
-      "default_spec": "first_viable",
-      "bind_key": "picked_location",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "move_kind": "move",
-            "subject": "controller",
-            "destination": "memory:picked_location"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12116:move_connecting",
+        "kind": "target_entity",
+        "candidates_spec": "location_connecting:source",
+        "default_spec": "first_viable",
+        "bind_key": "picked_location",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.move",
+            "env": {
+              "move_kind": "move",
+              "subject": "controller",
+              "destination": "memory:picked_location"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12113 Your Friend's Room — Engage connecting enemy without AOO.
@@ -2803,63 +2901,65 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "skip_aoo",
-            "bearer": "controller",
-            "scope": "this_action"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "skip_aoo",
+              "bearer": "controller",
+              "scope": "this_action"
+            }
+          }
+        },
+        {
+          "ask": {
+            "ask_id": "12113:engage_connecting",
+            "kind": "target_entity",
+            "candidates_spec": "enemy_at_connecting:source",
+            "default_spec": "first_viable",
+            "bind_key": "picked_enemy",
+            "cont": {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "template": "suppress_auto_engage",
+                      "enemy": "memory:picked_enemy",
+                      "scope": "this_action"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.move",
+                    "env": {
+                      "move_kind": "move_to",
+                      "subject": "memory:picked_enemy",
+                      "destination": "source_location"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.engage",
+                    "env": {
+                      "mode": "effect",
+                      "enemy": "memory:picked_enemy",
+                      "investigator": "controller"
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
-      },
-      {
-        "ask": {
-          "ask_id": "12113:engage_connecting",
-          "kind": "target_entity",
-          "candidates_spec": "enemy_at_connecting:source",
-          "default_spec": "first_viable",
-          "bind_key": "picked_enemy",
-          "cont": {
-            "seq": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "template": "suppress_auto_engage",
-                    "enemy": "memory:picked_enemy",
-                    "scope": "this_action"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.move",
-                  "env": {
-                    "move_kind": "move_to",
-                    "subject": "memory:picked_enemy",
-                    "destination": "source_location"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.engage",
-                  "env": {
-                    "mode": "effect",
-                    "enemy": "memory:picked_enemy",
-                    "investigator": "controller"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12122 Hellhound — Forced after phase attack on you → discard 1 controlled asset.
@@ -2909,26 +3009,28 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12122:discard_asset",
-      "kind": "discard_select",
-      "candidates_spec": "controlled_assets:controller",
-      "default_spec": "random_n:1",
-      "bind_key": "discarded_asset",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.discard_card",
-          "env": {
-            "card": "memory:discarded_asset",
-            "amount": 1,
-            "mode": "chosen",
-            "investigator": "controller"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12122:discard_asset",
+        "kind": "discard_select",
+        "candidates_spec": "controlled_assets:controller",
+        "default_spec": "random_n:1",
+        "bind_key": "discarded_asset",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": "memory:discarded_asset",
+              "amount": 1,
+              "mode": "chosen",
+              "investigator": "controller"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12125 Unspeakable Truths — threat-area revelation + discover Forced + action discard.
@@ -2946,15 +3048,17 @@ pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.zone.move",
-      "env": {
-        "card": "self",
-        "to": "controller_threat_area"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "card": "self",
+          "to": "controller_threat_area"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
@@ -2969,15 +3073,17 @@ pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_horror",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
@@ -2998,14 +3104,16 @@ pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discard_card",
-      "env": {
-        "card": "self"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": "self"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12130 Noxious Smoke — revelation: choose willpower/agility (3); fail-by-each damage.
@@ -3021,37 +3129,41 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12130:skill",
-      "kind": "choose_branch",
-      "candidates_spec": "option:willpower|option:agility",
-      "default_spec": "first_viable",
-      "bind_key": "picked_skill",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "memory:picked_skill",
-            "difficulty": 3,
-            "st7_plan": "12130:st7:fail_by_each"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12130:skill",
+        "kind": "choose_branch",
+        "candidates_spec": "option:willpower|option:agility",
+        "default_spec": "first_viable",
+        "bind_key": "picked_skill",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:picked_skill",
+              "difficulty": 3,
+              "st7_plan": "12130:st7:fail_by_each"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12130 ST.7 `on_fail_by_each` companion.
-pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.take_damage",
-    "env": {
-      "amount": 1,
-      "investigator": "controller"
+pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
     }
   }
-}"#;
+]"#;
 
 /// 12192 Putrid Vapors — revelation agility(3); on fail: horror + discard non-story asset.
 pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
@@ -3066,52 +3178,56 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "agility",
-        "difficulty": 3,
-        "st7_plan": "12192:st7:on_fail"
-      }
-    }
-  }
-}"#;
-
-/// 12192 ST.7 `on_fail` companion.
-pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"{
-  "seq": [
+  "effect": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.skill_test",
         "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "ask": {
-        "ask_id": "12192:discard_asset",
-        "kind": "discard_select",
-        "candidates_spec": "controlled_assets:controller:non_story",
-        "default_spec": "random_n:1",
-        "bind_key": "discarded_asset",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "card": "memory:discarded_asset",
-              "amount": 1,
-              "mode": "chosen",
-              "investigator": "controller"
-            }
-          }
+          "skill": "agility",
+          "difficulty": 3,
+          "st7_plan": "12192:st7:on_fail"
         }
       }
     }
   ]
 }"#;
+
+/// 12192 ST.7 `on_fail` companion.
+pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "seq": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "ask": {
+          "ask_id": "12192:discard_asset",
+          "kind": "discard_select",
+          "candidates_spec": "controlled_assets:controller:non_story",
+          "default_spec": "random_n:1",
+          "bind_key": "discarded_asset",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": "memory:discarded_asset",
+                "amount": 1,
+                "mode": "chosen",
+                "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]"#;
 
 /// 12151 Merchant District — same free move tree as 12116 (group limit provisional).
 pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
@@ -3155,25 +3271,27 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12151:move_connecting",
-      "kind": "target_entity",
-      "candidates_spec": "location_connecting:source",
-      "default_spec": "first_viable",
-      "bind_key": "picked_location",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "move_kind": "move",
-            "subject": "controller",
-            "destination": "memory:picked_location"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12151:move_connecting",
+        "kind": "target_entity",
+        "candidates_spec": "location_connecting:source",
+        "default_spec": "first_viable",
+        "bind_key": "picked_location",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.move",
+            "env": {
+              "move_kind": "move",
+              "subject": "controller",
+              "destination": "memory:picked_location"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12008 Covert Ops — after evade: exhaust → draw **or** move connecting.
@@ -3191,50 +3309,52 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12008:draw_or_move",
-      "kind": "choose_branch",
-      "candidates_spec": "option:draw|option:move",
-      "default_spec": "first_viable_dry_run",
-      "bind_key": "covert_choice",
-      "cont": {
-        "if": {
-          "pred": {
-            "eq": [
-              {
-                "memory": {
-                  "key": "covert_choice"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12008:draw_or_move",
+        "kind": "choose_branch",
+        "candidates_spec": "option:draw|option:move",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "covert_choice",
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "covert_choice"
+                  }
+                },
+                {
+                  "lit": "draw"
                 }
-              },
-              {
-                "lit": "draw"
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
               }
-            ]
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.draw.investigator",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          },
-          "else": {
-            "ask": {
-              "ask_id": "12008:move_connecting",
-              "kind": "target_entity",
-              "candidates_spec": "location_connecting:controller",
-              "default_spec": "first_viable",
-              "bind_key": "picked_location",
-              "cont": {
-                "flow": {
-                  "flow_id": "seq.effect.move",
-                  "env": {
-                    "move_kind": "move",
-                    "subject": "controller",
-                    "destination": "memory:picked_location"
+            },
+            "else": {
+              "ask": {
+                "ask_id": "12008:move_connecting",
+                "kind": "target_entity",
+                "candidates_spec": "location_connecting:controller",
+                "default_spec": "first_viable",
+                "bind_key": "picked_location",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.move",
+                    "env": {
+                      "move_kind": "move",
+                      "subject": "controller",
+                      "destination": "memory:picked_location"
+                    }
                   }
                 }
               }
@@ -3243,7 +3363,7 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12016 Bodyguard — when defeated: deal 1 damage to an enemy at your location.
@@ -3268,24 +3388,26 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12016:damage_enemy",
-      "kind": "target_entity",
-      "candidates_spec": "enemy_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 1,
-            "enemy": "memory:picked_enemy"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12016:damage_enemy",
+        "kind": "target_entity",
+        "candidates_spec": "enemy_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "enemy": "memory:picked_enemy"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12027 Bodyguard — same tree as 12016 with 2 damage.
@@ -3308,24 +3430,26 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12027:damage_enemy",
-      "kind": "target_entity",
-      "candidates_spec": "enemy_at:controller_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 2,
-            "enemy": "memory:picked_enemy"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12027:damage_enemy",
+        "kind": "target_entity",
+        "candidates_spec": "enemy_at:controller_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 2,
+              "enemy": "memory:picked_enemy"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12191 Unnatural Decay — willpower(4); on fail: doom on asset **or** take 2 damage.
@@ -3341,70 +3465,74 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 4,
-        "st7_plan": "12191:st7:on_fail"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "st7_plan": "12191:st7:on_fail"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12191:fail",
-    "kind": "choose_branch",
-    "candidates_spec": "option:doom_asset|option:damage",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_choice"
+pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12191:fail",
+      "kind": "choose_branch",
+      "candidates_spec": "option:doom_asset|option:damage",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_choice"
+                }
+              },
+              {
+                "lit": "doom_asset"
               }
-            },
-            {
-              "lit": "doom_asset"
-            }
-          ]
-        },
-        "then": {
-          "ask": {
-            "ask_id": "12191:pick_asset",
-            "kind": "target_entity",
-            "candidates_spec": "controlled_assets:controller",
-            "default_spec": "first_viable",
-            "bind_key": "picked_asset",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.place_doom",
-                "env": {
-                  "amount": 1,
-                  "target": "memory:picked_asset"
+            ]
+          },
+          "then": {
+            "ask": {
+              "ask_id": "12191:pick_asset",
+              "kind": "target_entity",
+              "candidates_spec": "controlled_assets:controller",
+              "default_spec": "first_viable",
+              "bind_key": "picked_asset",
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.place_doom",
+                  "env": {
+                    "amount": 1,
+                    "target": "memory:picked_asset"
+                  }
                 }
               }
             }
-          }
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 2,
-              "investigator": "controller"
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12009 Black Chamber Operative — after evade: place clue or ready→engage→attack.
 ///
@@ -3428,64 +3556,66 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.place_clue",
-          "env": {
-            "amount": 1,
-            "from": "controller",
-            "to": "controller_location"
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "created_eq": {
-              "step": "prev",
-              "n": 0
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.place_clue",
+            "env": {
+              "amount": 1,
+              "from": "controller",
+              "to": "controller_location"
             }
-          },
-          "then": {
-            "seq": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.ready",
-                  "env": {
-                    "card": "self"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.engage",
-                  "env": {
-                    "mode": "effect",
-                    "enemy": "self",
-                    "investigator": "controller"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.enemy.attack",
-                  "env": {
-                    "enemy": "self",
-                    "target": "controller"
-                  }
-                }
+          }
+        },
+        {
+          "if": {
+            "pred": {
+              "created_eq": {
+                "step": "prev",
+                "n": 0
               }
-            ]
-          },
-          "else": {
-            "pass": null
+            },
+            "then": {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.ready",
+                    "env": {
+                      "card": "self"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.engage",
+                    "env": {
+                      "mode": "effect",
+                      "enemy": "self",
+                      "investigator": "controller"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.enemy.attack",
+                    "env": {
+                      "enemy": "self",
+                      "target": "controller"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "pass": null
+            }
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12178 Herald of Flame — after this enemy attacks: heal 1 from each enemy here.
@@ -3508,16 +3638,18 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.heal",
-      "env": {
-        "kind": "damage",
-        "amount": 1,
-        "target": "each_enemy_at_source_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 1,
+          "target": "each_enemy_at_source_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12137 Mark of Elokoss — threat revelation + action discard (turn-end Forced = gap).
@@ -3533,15 +3665,17 @@ pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.zone.move",
-      "env": {
-        "card": "self",
-        "to": "controller_threat_area"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "card": "self",
+          "to": "controller_threat_area"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
@@ -3562,14 +3696,16 @@ pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discard_card",
-      "env": {
-        "card": "self"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": "self"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12005 Detective's Intuition — play: gain 2 resources + heal 1 damage **or** horror.
@@ -3587,64 +3723,66 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.gain_resource",
-          "env": {
-            "amount": 2,
-            "investigator": "controller"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 2,
+              "investigator": "controller"
+            }
           }
-        }
-      },
-      {
-        "ask": {
-          "ask_id": "12005:heal",
-          "kind": "choose_branch",
-          "candidates_spec": "option:damage|option:horror",
-          "default_spec": "first_viable_dry_run",
-          "bind_key": "heal_choice",
-          "cont": {
-            "if": {
-              "pred": {
-                "eq": [
-                  {
-                    "memory": {
-                      "key": "heal_choice"
+        },
+        {
+          "ask": {
+            "ask_id": "12005:heal",
+            "kind": "choose_branch",
+            "candidates_spec": "option:damage|option:horror",
+            "default_spec": "first_viable_dry_run",
+            "bind_key": "heal_choice",
+            "cont": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "memory": {
+                        "key": "heal_choice"
+                      }
+                    },
+                    {
+                      "lit": "damage"
                     }
-                  },
-                  {
-                    "lit": "damage"
+                  ]
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
                   }
-                ]
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.heal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller"
-                  }
-                }
-              },
-              "else": {
-                "flow": {
-                  "flow_id": "seq.effect.heal",
-                  "env": {
-                    "kind": "horror",
-                    "amount": 1,
-                    "investigator": "controller"
+                },
+                "else": {
+                  "flow": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "horror",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
                   }
                 }
               }
             }
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12147 Uptown — action: heal up to 2 damage among investigators/Allies here.
@@ -3668,25 +3806,27 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12147:heal_distribute",
-      "kind": "assign_amount",
-      "candidates_spec": "investigators_or_ally_assets_at:source_location",
-      "default_spec": "all_to_controller",
-      "bind_key": "heal_shares",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.heal",
-          "env": {
-            "kind": "damage",
-            "amount_plan": "memory:heal_shares",
-            "max_total": 2
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12147:heal_distribute",
+        "kind": "assign_amount",
+        "candidates_spec": "investigators_or_ally_assets_at:source_location",
+        "default_spec": "all_to_controller",
+        "bind_key": "heal_shares",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "damage",
+              "amount_plan": "memory:heal_shares",
+              "max_total": 2
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12149 Northside — action spend 5 resources: discover 1 at any revealed Arkham location.
@@ -3715,25 +3855,27 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12149:discover_arkham",
-      "kind": "target_entity",
-      "candidates_spec": "location_revealed_trait:Arkham",
-      "default_spec": "first_viable",
-      "bind_key": "picked_location",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.discover_clue",
-          "env": {
-            "amount": 1,
-            "investigator": "controller",
-            "location": "memory:picked_location"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12149:discover_arkham",
+        "kind": "target_entity",
+        "candidates_spec": "location_revealed_trait:Arkham",
+        "default_spec": "first_viable",
+        "bind_key": "picked_location",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 1,
+              "investigator": "controller",
+              "location": "memory:picked_location"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// === NotZ B10 — composable Cond volume ===
@@ -3760,25 +3902,27 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12146:heal_horror",
-      "kind": "target_entity",
-      "candidates_spec": "investigators_or_ally_assets_at:source_location",
-      "default_spec": "first_viable",
-      "bind_key": "heal_target",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.heal",
-          "env": {
-            "kind": "horror",
-            "amount": 1,
-            "target": "memory:heal_target"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12146:heal_horror",
+        "kind": "target_entity",
+        "candidates_spec": "investigators_or_ally_assets_at:source_location",
+        "default_spec": "first_viable",
+        "bind_key": "heal_target",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "horror",
+              "amount": 1,
+              "target": "memory:heal_target"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12161 Red Herring — intellect test; +2 difficulty if controller clues ≥ 2; fail → horror + place clue.
@@ -3794,71 +3938,75 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "if": {
-      "pred": {
-        "cmp": {
-          "left": {
-            "char": {
-              "of": {
-                "ref": "controller"
-              },
-              "name": "clues"
+  "effect": [
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "controller"
+                },
+                "name": "clues"
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 2
             }
-          },
-          "op": "ge",
-          "right": {
-            "lit": 2
           }
-        }
-      },
-      "then": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "intellect",
-            "difficulty": 4,
-            "st7_plan": "12161:st7:on_fail"
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "difficulty": 4,
+              "st7_plan": "12161:st7:on_fail"
+            }
           }
-        }
-      },
-      "else": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "intellect",
-            "difficulty": 2,
-            "st7_plan": "12161:st7:on_fail"
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "difficulty": 2,
+              "st7_plan": "12161:st7:on_fail"
+            }
           }
-        }
-      }
-    }
-  }
-}"#;
-
-pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"{
-  "seq": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_horror",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.effect.place_clue",
-        "env": {
-          "amount": 1,
-          "from": "controller",
-          "to": "controller_location"
         }
       }
     }
   ]
 }"#;
+
+pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "seq": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_clue",
+          "env": {
+            "amount": 1,
+            "from": "controller",
+            "to": "controller_location"
+          }
+        }
+      }
+    ]
+  }
+]"#;
 
 /// 12176 Ashen Rebirth — willpower (4); fail → must take 2 direct damage or 2 direct horror.
 pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
@@ -3873,63 +4021,67 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 4,
-        "st7_plan": "12176:st7:on_fail"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "st7_plan": "12176:st7:on_fail"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12176:fail",
-    "kind": "choose_branch",
-    "candidates_spec": "option:damage|option:horror;prefer_more_tokens",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_choice"
+pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12176:fail",
+      "kind": "choose_branch",
+      "candidates_spec": "option:damage|option:horror;prefer_more_tokens",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_choice"
+                }
+              },
+              {
+                "lit": "damage"
               }
-            },
-            {
-              "lit": "damage"
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 2,
+                "investigator": "controller",
+                "direct": "true"
+              }
             }
-          ]
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 2,
-              "investigator": "controller",
-              "direct": "true"
-            }
-          }
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.take_horror",
-            "env": {
-              "amount": 2,
-              "investigator": "controller",
-              "direct": "true"
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 2,
+                "investigator": "controller",
+                "direct": "true"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12066 Will of the Cosmos — place doom on controlled player card → discover here + elsewhere.
 pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
@@ -3944,57 +4096,59 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "ask": {
-          "ask_id": "12066:doom_card",
-          "kind": "target_entity",
-          "candidates_spec": "controlled_player_cards:controller",
-          "default_spec": "first_viable",
-          "bind_key": "picked_card",
-          "cont": {
-            "flow": {
-              "flow_id": "seq.effect.place_doom",
-              "env": {
-                "amount": 1,
-                "target": "memory:picked_card"
+  "effect": [
+    {
+      "seq": [
+        {
+          "ask": {
+            "ask_id": "12066:doom_card",
+            "kind": "target_entity",
+            "candidates_spec": "controlled_player_cards:controller",
+            "default_spec": "first_viable",
+            "bind_key": "picked_card",
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.place_doom",
+                "env": {
+                  "amount": 1,
+                  "target": "memory:picked_card"
+                }
+              }
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 1,
+              "investigator": "controller",
+              "location": "controller_location"
+            }
+          }
+        },
+        {
+          "ask": {
+            "ask_id": "12066:other_location",
+            "kind": "target_entity",
+            "candidates_spec": "revealed_location_other_than:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_location",
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": "memory:picked_location"
+                }
               }
             }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.discover_clue",
-          "env": {
-            "amount": 1,
-            "investigator": "controller",
-            "location": "controller_location"
-          }
-        }
-      },
-      {
-        "ask": {
-          "ask_id": "12066:other_location",
-          "kind": "target_entity",
-          "candidates_spec": "revealed_location_other_than:controller_location",
-          "default_spec": "first_viable",
-          "bind_key": "picked_location",
-          "cont": {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 1,
-                "investigator": "controller",
-                "location": "memory:picked_location"
-              }
-            }
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12086 Broken Bottle — Fight +1 combat; on success may discard self for +1 damage.
@@ -4016,68 +4170,72 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 1,
-        "investigator": "controller",
-        "st7_plan": "12086:st7:on_success"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 1,
+          "investigator": "controller",
+          "st7_plan": "12086:st7:on_success"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12086:discard_bonus",
-    "kind": "choose_branch",
-    "candidates_spec": "option:discard|option:keep",
-    "default_spec": "option:keep",
-    "bind_key": "bonus_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "bonus_choice"
+pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12086:discard_bonus",
+      "kind": "choose_branch",
+      "candidates_spec": "option:discard|option:keep",
+      "default_spec": "option:keep",
+      "bind_key": "bonus_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "bonus_choice"
+                }
+              },
+              {
+                "lit": "discard"
               }
-            },
-            {
-              "lit": "discard"
-            }
-          ]
-        },
-        "then": {
-          "seq": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.discard_card",
-                "env": {
-                  "card": "self"
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": "self"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "target": "skill_test_target"
+                  }
                 }
               }
-            },
-            {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": 1,
-                  "target": "skill_test_target"
-                }
-              }
-            }
-          ]
-        },
-        "else": {
-          "pass": null
+            ]
+          },
+          "else": {
+            "pass": null
+          }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12153 Southside — spend 2 actions: assign 3 draws among investigators here.
 ///
@@ -4102,24 +4260,26 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12153:draw_distribute",
-      "kind": "assign_amount",
-      "candidates_spec": "investigators_at:source_location",
-      "default_spec": "all_to_controller",
-      "bind_key": "draw_shares",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.draw.investigator",
-          "env": {
-            "amount_plan": "memory:draw_shares",
-            "max_total": 3
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12153:draw_distribute",
+        "kind": "assign_amount",
+        "candidates_spec": "investigators_at:source_location",
+        "default_spec": "all_to_controller",
+        "bind_key": "draw_shares",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount_plan": "memory:draw_shares",
+              "max_total": 3
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12058 Cloak of Resonance — when horror placed on self, exhaust → damage an enemy here.
@@ -4144,24 +4304,26 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12058:enemy",
-      "kind": "target_entity",
-      "candidates_spec": "enemy_at:source_location",
-      "default_spec": "first_viable",
-      "bind_key": "picked_enemy",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 1,
-            "target": "memory:picked_enemy"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12058:enemy",
+        "kind": "target_entity",
+        "candidates_spec": "enemy_at:source_location",
+        "default_spec": "first_viable",
+        "bind_key": "picked_enemy",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "target": "memory:picked_enemy"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12177 Queen's Knight — Forced when this enemy takes damage → deal 1 damage to Elokoss.
@@ -4186,15 +4348,17 @@ pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_damage",
-      "env": {
-        "amount": 1,
-        "target": "elokoss"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "target": "elokoss"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// === NotZ B11 — composable Cond volume ===
@@ -4214,15 +4378,17 @@ pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.zone.move",
-      "env": {
-        "card": "self",
-        "to": "controller_threat_area"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "card": "self",
+          "to": "controller_threat_area"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
@@ -4243,16 +4409,18 @@ pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.zone.move",
-      "env": {
-        "card": "self",
-        "to": "controller_deck",
-        "shuffle": "true"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "card": "self",
+          "to": "controller_deck",
+          "shuffle": "true"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12131 Mutated! — willpower (2); +2 difficulty if enemy at your location; fail → Ask.
@@ -4268,88 +4436,92 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "if": {
-      "pred": {
-        "cmp": {
-          "left": {
-            "count": {
-              "set": "enemies_at_controller_location"
-            }
-          },
-          "op": "ge",
-          "right": {
-            "lit": 1
-          }
-        }
-      },
-      "then": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "willpower",
-            "difficulty": 4,
-            "st7_plan": "12131:st7:on_fail"
-          }
-        }
-      },
-      "else": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "willpower",
-            "difficulty": 2,
-            "st7_plan": "12131:st7:on_fail"
-          }
-        }
-      }
-    }
-  }
-}"#;
-
-pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12131:fail",
-    "kind": "choose_branch",
-    "candidates_spec": "option:self_damage_2|option:each_horror_1",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_choice",
-    "cont": {
+  "effect": [
+    {
       "if": {
         "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_choice"
+          "cmp": {
+            "left": {
+              "count": {
+                "set": "enemies_at_controller_location"
               }
             },
-            {
-              "lit": "self_damage_2"
+            "op": "ge",
+            "right": {
+              "lit": 1
             }
-          ]
+          }
         },
         "then": {
           "flow": {
-            "flow_id": "seq.effect.take_damage",
+            "flow_id": "seq.skill_test",
             "env": {
-              "amount": 2,
-              "investigator": "controller"
+              "skill": "willpower",
+              "difficulty": 4,
+              "st7_plan": "12131:st7:on_fail"
             }
           }
         },
         "else": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.skill_test",
             "env": {
-              "amount": 1,
-              "investigator": "each_at_controller_location"
+              "skill": "willpower",
+              "difficulty": 2,
+              "st7_plan": "12131:st7:on_fail"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12131:fail",
+      "kind": "choose_branch",
+      "candidates_spec": "option:self_damage_2|option:each_horror_1",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_choice"
+                }
+              },
+              {
+                "lit": "self_damage_2"
+              }
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
+            }
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": "each_at_controller_location"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12079 "Shove off!" — Evade; on success deal 1 damage to evaded enemy.
 ///
@@ -4366,27 +4538,31 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.evade",
+        "env": {
+          "skill": "agility",
+          "investigator": "controller",
+          "st7_plan": "12079:st7:on_success"
+        }
+      }
+    }
+  ]
+}"#;
+
+pub const SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
     "flow": {
-      "flow_id": "seq.action.evade",
+      "flow_id": "seq.effect.take_damage",
       "env": {
-        "skill": "agility",
-        "investigator": "controller",
-        "st7_plan": "12079:st7:on_success"
+        "amount": 1,
+        "target": "skill_test_target"
       }
     }
   }
-}"#;
-
-pub const SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.take_damage",
-    "env": {
-      "amount": 1,
-      "target": "skill_test_target"
-    }
-  }
-}"#;
+]"#;
 
 /// 12088 Hand-Crank Flashlight — Investigate +1; on success may discard for -1 shroud Register.
 pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
@@ -4407,68 +4583,72 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.investigate",
-      "env": {
-        "skill": "intellect",
-        "skill_modifier": 1,
-        "investigator": "controller",
-        "st7_plan": "12088:st7:on_success"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.investigate",
+        "env": {
+          "skill": "intellect",
+          "skill_modifier": 1,
+          "investigator": "controller",
+          "st7_plan": "12088:st7:on_success"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12088:discard_shroud",
-    "kind": "choose_branch",
-    "candidates_spec": "option:discard|option:keep",
-    "default_spec": "option:keep",
-    "bind_key": "bonus_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "bonus_choice"
+pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12088:discard_shroud",
+      "kind": "choose_branch",
+      "candidates_spec": "option:discard|option:keep",
+      "default_spec": "option:keep",
+      "bind_key": "bonus_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "bonus_choice"
+                }
+              },
+              {
+                "lit": "discard"
               }
-            },
-            {
-              "lit": "discard"
-            }
-          ]
-        },
-        "then": {
-          "seq": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.discard_card",
-                "env": {
-                  "card": "self"
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": "self"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "template": "location_shroud_minus_1_until_end_of_round",
+                    "bearer": "controller_location"
+                  }
                 }
               }
-            },
-            {
-              "flow": {
-                "flow_id": "seq.effect.register",
-                "env": {
-                  "template": "location_shroud_minus_1_until_end_of_round",
-                  "bearer": "controller_location"
-                }
-              }
-            }
-          ]
-        },
-        "else": {
-          "pass": null
+            ]
+          },
+          "else": {
+            "pass": null
+          }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12194 Dissonance — willpower (3); fail → lose action + choose cardtype → discard matching hand.
 pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
@@ -4483,52 +4663,56 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 3,
-        "st7_plan": "12194:st7:on_fail"
-      }
-    }
-  }
-}"#;
-
-pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"{
-  "seq": [
+  "effect": [
     {
       "flow": {
-        "flow_id": "seq.effect.lose_action",
+        "flow_id": "seq.skill_test",
         "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "ask": {
-        "ask_id": "12194:cardtype",
-        "kind": "choose_branch",
-        "candidates_spec": "option:asset|option:event|option:skill",
-        "default_spec": "first_viable_dry_run",
-        "bind_key": "named_cardtype",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "mode": "all_matching",
-              "zone": "hand",
-              "investigator": "controller",
-              "cardtype": "memory:named_cardtype",
-              "exclude_weakness": "true"
-            }
-          }
+          "skill": "willpower",
+          "difficulty": 3,
+          "st7_plan": "12194:st7:on_fail"
         }
       }
     }
   ]
 }"#;
+
+pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "seq": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.lose_action",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "ask": {
+          "ask_id": "12194:cardtype",
+          "kind": "choose_branch",
+          "candidates_spec": "option:asset|option:event|option:skill",
+          "default_spec": "first_viable_dry_run",
+          "bind_key": "named_cardtype",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "mode": "all_matching",
+                "zone": "hand",
+                "investigator": "controller",
+                "cardtype": "memory:named_cardtype",
+                "exclude_weakness": "true"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]"#;
 
 /// 12195 Torment — Peril; willpower (3); fail → name cardtype → each investigator discards 1.
 pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
@@ -4543,38 +4727,42 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 3,
-        "st7_plan": "12195:st7:on_fail"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "st7_plan": "12195:st7:on_fail"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12195:cardtype",
-    "kind": "choose_branch",
-    "candidates_spec": "option:asset|option:event|option:skill",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "named_cardtype",
-    "cont": {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "mode": "one_matching_each",
-          "zone": "hand",
-          "investigator": "each_investigator",
-          "cardtype": "memory:named_cardtype"
+pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12195:cardtype",
+      "kind": "choose_branch",
+      "candidates_spec": "option:asset|option:event|option:skill",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "named_cardtype",
+      "cont": {
+        "flow": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "mode": "one_matching_each",
+            "zone": "hand",
+            "investigator": "each_investigator",
+            "cardtype": "memory:named_cardtype"
+          }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12179b Elokoss — after evade this enemy: Ready her.
 ///
@@ -4599,28 +4787,30 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.ready",
-          "env": {
-            "card": "self"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.ready",
+            "env": {
+              "card": "self"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "cannot_attack_evader_until_end_of_round",
+              "bearer": "self",
+              "against": "performing"
+            }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "cannot_attack_evader_until_end_of_round",
-            "bearer": "self",
-            "against": "performing"
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// === NotZ B12 — composable Cond volume ===
@@ -4649,28 +4839,30 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.interrupt.cancel",
-          "env": {
-            "target_kind": "sequence",
-            "sequence": "current"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "sequence",
+              "sequence": "current"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "target": "attack_subject"
+            }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 1,
-            "target": "attack_subject"
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12028 Sledgehammer — Fight +1 damage (1 action).
@@ -4692,16 +4884,18 @@ pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "damage_bonus": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "damage_bonus": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12028 Sledgehammer — 2 actions: Fight +3 combat; may exhaust for +2 damage.
@@ -4723,68 +4917,72 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "combat",
-        "skill_modifier": 3,
-        "investigator": "controller",
-        "st7_plan": "12028:st7:on_success"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 3,
+          "investigator": "controller",
+          "st7_plan": "12028:st7:on_success"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12028:exhaust_bonus",
-    "kind": "choose_branch",
-    "candidates_spec": "option:exhaust|option:keep",
-    "default_spec": "option:keep",
-    "bind_key": "bonus_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "bonus_choice"
+pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12028:exhaust_bonus",
+      "kind": "choose_branch",
+      "candidates_spec": "option:exhaust|option:keep",
+      "default_spec": "option:keep",
+      "bind_key": "bonus_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "bonus_choice"
+                }
+              },
+              {
+                "lit": "exhaust"
               }
-            },
-            {
-              "lit": "exhaust"
-            }
-          ]
-        },
-        "then": {
-          "seq": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.exhaust",
-                "env": {
-                  "card": "self"
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.exhaust",
+                  "env": {
+                    "card": "self"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 2,
+                    "target": "skill_test_target"
+                  }
                 }
               }
-            },
-            {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": 2,
-                  "target": "skill_test_target"
-                }
-              }
-            }
-          ]
-        },
-        "else": {
-          "pass": null
+            ]
+          },
+          "else": {
+            "pass": null
+          }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12055 Decisive Strike — Fight +2 combat / +1 damage; if defeats, gain 5 resources.
 ///
@@ -4801,30 +4999,34 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 2,
+          "damage_bonus": 1,
+          "investigator": "controller",
+          "st7_plan": "12055:st7:on_success"
+        }
+      }
+    }
+  ]
+}"#;
+
+pub const DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
     "flow": {
-      "flow_id": "seq.action.fight",
+      "flow_id": "seq.effect.gain_resource",
       "env": {
-        "skill": "combat",
-        "skill_modifier": 2,
-        "damage_bonus": 1,
+        "amount": 5,
         "investigator": "controller",
-        "st7_plan": "12055:st7:on_success"
+        "gate": "defeated_this_attack"
       }
     }
   }
-}"#;
-
-pub const DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.gain_resource",
-    "env": {
-      "amount": 5,
-      "investigator": "controller",
-      "gate": "defeated_this_attack"
-    }
-  }
-}"#;
+]"#;
 
 /// 12075 Jumpsuit — Fast: discard self → Tool/Weapon from discard to hand.
 pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
@@ -4839,36 +5041,38 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.discard_card",
-          "env": {
-            "card": "self"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": "self"
+            }
           }
-        }
-      },
-      {
-        "ask": {
-          "ask_id": "12075:from_discard",
-          "kind": "target_entity",
-          "candidates_spec": "discard_trait:Tool|Weapon:controller",
-          "default_spec": "first_viable",
-          "bind_key": "picked_card",
-          "cont": {
-            "flow": {
-              "flow_id": "seq.zone.move",
-              "env": {
-                "card": "memory:picked_card",
-                "to": "controller_hand"
+        },
+        {
+          "ask": {
+            "ask_id": "12075:from_discard",
+            "kind": "target_entity",
+            "candidates_spec": "discard_trait:Tool|Weapon:controller",
+            "default_spec": "first_viable",
+            "bind_key": "picked_card",
+            "cont": {
+              "flow": {
+                "flow_id": "seq.zone.move",
+                "env": {
+                  "card": "memory:picked_card",
+                  "to": "controller_hand"
+                }
               }
             }
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12154 French Hill — discard 1 from hand: place 1 charge or secret on controlled asset.
@@ -4892,55 +5096,57 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12154:discard",
-      "kind": "discard_select",
-      "candidates_spec": "hand:controller",
-      "default_spec": "first_viable",
-      "bind_key": "discarded_card",
-      "cont": {
-        "seq": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discard_card",
-              "env": {
-                "card": "memory:discarded_card"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12154:discard",
+        "kind": "discard_select",
+        "candidates_spec": "hand:controller",
+        "default_spec": "first_viable",
+        "bind_key": "discarded_card",
+        "cont": {
+          "seq": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": "memory:discarded_card"
+                }
               }
-            }
-          },
-          {
-            "ask": {
-              "ask_id": "12154:token_kind",
-              "kind": "choose_branch",
-              "candidates_spec": "option:charge|option:secret",
-              "default_spec": "first_viable_dry_run",
-              "bind_key": "token_kind",
-              "cont": {
-                "ask": {
-                  "ask_id": "12154:asset",
-                  "kind": "target_entity",
-                  "candidates_spec": "controlled_assets:controller",
-                  "default_spec": "first_viable",
-                  "bind_key": "picked_asset",
-                  "cont": {
-                    "flow": {
-                      "flow_id": "seq.effect.place_token",
-                      "env": {
-                        "token": "memory:token_kind",
-                        "amount": 1,
-                        "target": "memory:picked_asset"
+            },
+            {
+              "ask": {
+                "ask_id": "12154:token_kind",
+                "kind": "choose_branch",
+                "candidates_spec": "option:charge|option:secret",
+                "default_spec": "first_viable_dry_run",
+                "bind_key": "token_kind",
+                "cont": {
+                  "ask": {
+                    "ask_id": "12154:asset",
+                    "kind": "target_entity",
+                    "candidates_spec": "controlled_assets:controller",
+                    "default_spec": "first_viable",
+                    "bind_key": "picked_asset",
+                    "cont": {
+                      "flow": {
+                        "flow_id": "seq.effect.place_token",
+                        "env": {
+                          "token": "memory:token_kind",
+                          "amount": 1,
+                          "target": "memory:picked_asset"
+                        }
                       }
                     }
                   }
                 }
               }
             }
-          }
-        ]
+          ]
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12182 Sewer Culvert — Resign action.
@@ -4964,14 +5170,16 @@ pub const SEWER_CULVERT_12182_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.resign",
-      "env": {
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12163 Aerial Pursuit — Surge; nearest non-Elite enemy moves toward you, then may attack.
@@ -4987,39 +5195,41 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "keyword_surge",
-            "bearer": "self"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "keyword_surge",
+              "bearer": "self"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.move",
+            "env": {
+              "subject": "nearest_non_elite_enemy",
+              "toward": "controller_location",
+              "steps": 1,
+              "move_kind": "move"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.enemy.attack",
+            "env": {
+              "subject": "moved_enemy",
+              "mode": "if_engaged"
+            }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "subject": "nearest_non_elite_enemy",
-            "toward": "controller_location",
-            "steps": 1,
-            "move_kind": "move"
-          }
-        }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.enemy.attack",
-          "env": {
-            "subject": "moved_enemy",
-            "mode": "if_engaged"
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// === NotZ B13 — composable Cond volume ===
@@ -5051,17 +5261,19 @@ pub const M1903_12045_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.fight",
-      "env": {
-        "skill": "agility",
-        "damage_bonus": 1,
-        "damage_bonus_gate": "target_exhausted",
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "agility",
+          "damage_bonus": 1,
+          "damage_bonus_gate": "target_exhausted",
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12135 Emergent Evils — Resign; each investigator resigns.
@@ -5083,14 +5295,16 @@ pub const EMERGENT_EVILS_12135_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.resign",
-      "env": {
-        "investigator": "each_investigator"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "each_investigator"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12127 Extraplanar Visions — test willpower or intellect (X=hand size); fail → damage + random discard.
@@ -5106,51 +5320,55 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12127:skill",
-      "kind": "choose_branch",
-      "candidates_spec": "option:willpower|option:intellect",
-      "default_spec": "first_viable_dry_run",
-      "bind_key": "picked_skill",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "memory:picked_skill",
-            "difficulty_source": "count:cards_in_controller_hand",
-            "st7_plan": "12127:st7:on_fail"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12127:skill",
+        "kind": "choose_branch",
+        "candidates_spec": "option:willpower|option:intellect",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "picked_skill",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:picked_skill",
+              "difficulty_source": "count:cards_in_controller_hand",
+              "st7_plan": "12127:st7:on_fail"
+            }
           }
-        }
-      }
-    }
-  }
-}"#;
-
-pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"{
-  "seq": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_damage",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "mode": "random",
-          "zone": "hand",
-          "amount": 1,
-          "investigator": "controller"
         }
       }
     }
   ]
 }"#;
+
+pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "seq": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "mode": "random",
+            "zone": "hand",
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]"#;
 
 /// 12074 Hunter's Instinct — after engage: spend supply + exhaust → event from discard to hand.
 pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
@@ -5173,24 +5391,26 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
     },
     "exhaust_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12074:event",
-      "kind": "target_entity",
-      "candidates_spec": "discard_level0_event:controller",
-      "default_spec": "first_viable",
-      "bind_key": "picked_card",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.zone.move",
-          "env": {
-            "card": "memory:picked_card",
-            "to": "controller_hand"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12074:event",
+        "kind": "target_entity",
+        "candidates_spec": "discard_level0_event:controller",
+        "default_spec": "first_viable",
+        "bind_key": "picked_card",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.zone.move",
+            "env": {
+              "card": "memory:picked_card",
+              "to": "controller_hand"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12037 Through the Cracks — Evade; +1 agility per clue (max +3); may disengage+move on success.
@@ -5206,80 +5426,84 @@ pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.evade",
-      "env": {
-        "skill": "agility",
-        "skill_modifier_per_clue": 1,
-        "skill_modifier_max": 3,
-        "investigator": "controller",
-        "st7_plan": "12037:st7:on_success"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.evade",
+        "env": {
+          "skill": "agility",
+          "skill_modifier_per_clue": 1,
+          "skill_modifier_max": 3,
+          "investigator": "controller",
+          "st7_plan": "12037:st7:on_success"
+        }
       }
     }
-  }
+  ]
 }"#;
 
-pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12037:flee",
-    "kind": "choose_branch",
-    "candidates_spec": "option:flee|option:stay",
-    "default_spec": "option:stay",
-    "bind_key": "flee_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "flee_choice"
-              }
-            },
-            {
-              "lit": "flee"
-            }
-          ]
-        },
-        "then": {
-          "seq": [
-            {
-              "flow": {
-                "flow_id": "seq.engage",
-                "env": {
-                  "mode": "disengage_all",
-                  "investigator": "controller"
+pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12037:flee",
+      "kind": "choose_branch",
+      "candidates_spec": "option:flee|option:stay",
+      "default_spec": "option:stay",
+      "bind_key": "flee_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "flee_choice"
                 }
+              },
+              {
+                "lit": "flee"
               }
-            },
-            {
-              "ask": {
-                "ask_id": "12037:destination",
-                "kind": "target_entity",
-                "candidates_spec": "location_connecting_revealed:controller",
-                "default_spec": "first_viable",
-                "bind_key": "picked_location",
-                "cont": {
-                  "flow": {
-                    "flow_id": "seq.effect.move",
-                    "env": {
-                      "move_kind": "move",
-                      "subject": "controller",
-                      "destination": "memory:picked_location"
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "flow": {
+                  "flow_id": "seq.engage",
+                  "env": {
+                    "mode": "disengage_all",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "ask": {
+                  "ask_id": "12037:destination",
+                  "kind": "target_entity",
+                  "candidates_spec": "location_connecting_revealed:controller",
+                  "default_spec": "first_viable",
+                  "bind_key": "picked_location",
+                  "cont": {
+                    "flow": {
+                      "flow_id": "seq.effect.move",
+                      "env": {
+                        "move_kind": "move",
+                        "subject": "controller",
+                        "destination": "memory:picked_location"
+                      }
                     }
                   }
                 }
               }
-            }
-          ]
-        },
-        "else": {
-          "pass": null
+            ]
+          },
+          "else": {
+            "pass": null
+          }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12041 Through the Cracks — same tree; +2 agility per clue (max +6).
 pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
@@ -5294,18 +5518,20 @@ pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.action.evade",
-      "env": {
-        "skill": "agility",
-        "skill_modifier_per_clue": 2,
-        "skill_modifier_max": 6,
-        "investigator": "controller",
-        "st7_plan": "12037:st7:on_success"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.action.evade",
+        "env": {
+          "skill": "agility",
+          "skill_modifier_per_clue": 2,
+          "skill_modifier_max": 6,
+          "investigator": "controller",
+          "st7_plan": "12037:st7:on_success"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12183 Sewer Tunnels — Forced after enter: discard encounter until enemy, then draw it.
@@ -5330,15 +5556,17 @@ pub const SEWER_TUNNELS_12183_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.encounter",
-      "env": {
-        "mode": "discard_until_enemy_then_draw",
-        "investigator": "performing"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.encounter",
+        "env": {
+          "mode": "discard_until_enemy_then_draw",
+          "investigator": "performing"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12157 Arcane Lock — attach to location; action test (4) to discard.
@@ -5356,29 +5584,31 @@ pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.zone.move",
-          "env": {
-            "card": "self",
-            "to": "attach_controller_location",
-            "limit_one_per_location": "true"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.zone.move",
+            "env": {
+              "card": "self",
+              "to": "attach_controller_location",
+              "limit_one_per_location": "true"
+            }
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "additional_action_cost_enter_leave_attached",
+              "bearer": "self"
+            }
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "additional_action_cost_enter_leave_attached",
-            "bearer": "self"
-          }
-        }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
@@ -5399,35 +5629,39 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12157:skill",
-      "kind": "choose_branch",
-      "candidates_spec": "option:willpower|option:intellect",
-      "default_spec": "first_viable_dry_run",
-      "bind_key": "picked_skill",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "memory:picked_skill",
-            "difficulty": 4,
-            "st7_plan": "12157:st7:on_success"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12157:skill",
+        "kind": "choose_branch",
+        "candidates_spec": "option:willpower|option:intellect",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "picked_skill",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:picked_skill",
+              "difficulty": 4,
+              "st7_plan": "12157:st7:on_success"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
-pub const ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "flow": {
-    "flow_id": "seq.effect.discard_card",
-    "env": {
-      "card": "self"
+pub const ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.discard_card",
+      "env": {
+        "card": "self"
+      }
     }
   }
-}"#;
+]"#;
 
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
 pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
@@ -5451,15 +5685,17 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12046 Olivier Bishop — free: exhaust → move to connecting location.
@@ -5479,25 +5715,27 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "12046:move_connecting",
-      "kind": "target_entity",
-      "candidates_spec": "location_connecting:source",
-      "default_spec": "first_viable",
-      "bind_key": "picked_location",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "move_kind": "move",
-            "subject": "controller",
-            "destination": "memory:picked_location"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12046:move_connecting",
+        "kind": "target_entity",
+        "candidates_spec": "location_connecting:source",
+        "default_spec": "first_viable",
+        "bind_key": "picked_location",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.move",
+            "env": {
+              "move_kind": "move",
+              "subject": "controller",
+              "destination": "memory:picked_location"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12184 Sewer Tunnels — Forced after enter this location → lose 1 action.
@@ -5522,15 +5760,17 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.lose_action",
-      "env": {
-        "amount": 1,
-        "investigator": "mover"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.lose_action",
+        "env": {
+          "amount": 1,
+          "investigator": "mover"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12188 Zealot — Forced after this enemy enters play → place 1 doom on it.
@@ -5583,15 +5823,17 @@ pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.place_doom",
-      "env": {
-        "amount": 1,
-        "target": "self"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": "self"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12132 Mutated Experiment — Forced when defeated → each at its location take horror.
@@ -5614,15 +5856,17 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_horror",
-      "env": {
-        "amount": 1,
-        "investigator": "each_at_source_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "each_at_source_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12164 Rogue Gangster — Forced after engages you → lose 1 resource or attack.
@@ -5647,41 +5891,43 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.lose_resources",
-          "env": {
-            "amount": 1,
-            "investigator": "controller"
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "created_eq": {
-              "step": "prev",
-              "n": 0
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.lose_resources",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
             }
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.enemy.attack",
-              "env": {
-                "enemy": "self",
-                "target": "controller"
+          }
+        },
+        {
+          "if": {
+            "pred": {
+              "created_eq": {
+                "step": "prev",
+                "n": 0
               }
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.enemy.attack",
+                "env": {
+                  "enemy": "self",
+                  "target": "controller"
+                }
+              }
+            },
+            "else": {
+              "pass": null
             }
-          },
-          "else": {
-            "pass": null
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 12022 Lesson Learned — Fast play after an enemy attacks you → discover 1 clue.
@@ -5712,16 +5958,18 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discover_clue",
-      "env": {
-        "amount": 1,
-        "investigator": "controller",
-        "location": "controller_location"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "controller",
+          "location": "controller_location"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12015 Breaking Point — revelation chained direct damage by remaining sanity.
@@ -5737,86 +5985,88 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "seq": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.take_damage",
-          "env": {
-            "amount": 1,
-            "investigator": "controller",
-            "direct": "true"
+  "effect": [
+    {
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "investigator": "controller",
+              "direct": "true"
+            }
           }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "cmp": {
-              "left": {
-                "char": {
-                  "of": {
-                    "ref": "controller"
-                  },
-                  "name": "remaining_sanity"
+        },
+        {
+          "if": {
+            "pred": {
+              "cmp": {
+                "left": {
+                  "char": {
+                    "of": {
+                      "ref": "controller"
+                    },
+                    "name": "remaining_sanity"
+                  }
+                },
+                "op": "le",
+                "right": {
+                  "lit": 6
                 }
-              },
-              "op": "le",
-              "right": {
-                "lit": 6
               }
-            }
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.take_damage",
-              "env": {
-                "amount": 1,
-                "investigator": "controller",
-                "direct": "true"
-              }
-            }
-          },
-          "else": {
-            "pass": null
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "cmp": {
-              "left": {
-                "char": {
-                  "of": {
-                    "ref": "controller"
-                  },
-                  "name": "remaining_sanity"
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "direct": "true"
                 }
-              },
-              "op": "le",
-              "right": {
-                "lit": 3
               }
+            },
+            "else": {
+              "pass": null
             }
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.take_damage",
-              "env": {
-                "amount": 1,
-                "investigator": "controller",
-                "direct": "true"
+          }
+        },
+        {
+          "if": {
+            "pred": {
+              "cmp": {
+                "left": {
+                  "char": {
+                    "of": {
+                      "ref": "controller"
+                    },
+                    "name": "remaining_sanity"
+                  }
+                },
+                "op": "le",
+                "right": {
+                  "lit": 3
+                }
               }
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "direct": "true"
+                }
+              }
+            },
+            "else": {
+              "pass": null
             }
-          },
-          "else": {
-            "pass": null
           }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }"#;
 
 /// 10069 Bank Job — Double event play AbilitySpecIr.
@@ -5849,24 +6099,26 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "ask": {
-      "ask_id": "10069:distribute_resources",
-      "kind": "assign_amount",
-      "candidates_spec": "investigators_at:controller_location",
-      "default_spec": "all_to_controller",
-      "bind_key": "resource_shares",
-      "cont": {
-        "flow": {
-          "flow_id": "seq.effect.gain_resource",
-          "env": {
-            "amount": 8,
-            "investigator": "memory:resource_shares"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "10069:distribute_resources",
+        "kind": "assign_amount",
+        "candidates_spec": "investigators_at:controller_location",
+        "default_spec": "all_to_controller",
+        "bind_key": "resource_shares",
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 8,
+              "investigator": "memory:resource_shares"
+            }
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12126 Forbidden Secrets — revelation AbilitySpecIr (hook/condition/effect split).
@@ -5885,93 +6137,97 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "if": {
-      "pred": {
-        "cmp": {
-          "left": {
-            "char": {
-              "of": {
-                "ref": "controller"
-              },
-              "name": "clues"
-            }
-          },
-          "op": "eq",
-          "right": {
-            "lit": 0
-          }
-        }
-      },
-      "then": {
-        "flow": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "keyword_surge",
-            "bearer": "self"
-          }
-        }
-      },
-      "else": {
-        "flow": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "intellect",
-            "difficulty": 3,
-            "st7_plan": "12126:st7:fail_by_each"
-          }
-        }
-      }
-    }
-  }
-}"#;
-
-/// 12126 ST.7 `on_fail_by_each` body — closed [`EffectBody`] fragment (Ask → If → Flow).
-/// Multiplicity × `fail_by` is plan expand semantics, not duplicated Seq here.
-pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12126:fail_by",
-    "kind": "choice_must",
-    "candidates_spec": "option:clue|option:horror",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_by_choice",
-    "cont": {
+  "effect": [
+    {
       "if": {
         "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_by_choice"
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "controller"
+                },
+                "name": "clues"
               }
             },
-            {
-              "lit": "clue"
+            "op": "eq",
+            "right": {
+              "lit": 0
             }
-          ]
+          }
         },
         "then": {
           "flow": {
-            "flow_id": "seq.effect.place_clue",
+            "flow_id": "seq.effect.register",
             "env": {
-              "amount": 1,
-              "from": "controller",
-              "to": "controller_location"
+              "template": "keyword_surge",
+              "bearer": "self"
             }
           }
         },
         "else": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.skill_test",
             "env": {
-              "amount": 1,
-              "investigator": "controller"
+              "skill": "intellect",
+              "difficulty": 3,
+              "st7_plan": "12126:st7:fail_by_each"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 12126 ST.7 `on_fail_by_each` body — closed [`EffectBody`] fragment (Ask → If → Flow).
+/// Multiplicity × `fail_by` is plan expand semantics, not duplicated Seq here.
+pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12126:fail_by",
+      "kind": "choice_must",
+      "candidates_spec": "option:clue|option:horror",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_by_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_by_choice"
+                }
+              },
+              {
+                "lit": "clue"
+              }
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.place_clue",
+              "env": {
+                "amount": 1,
+                "from": "controller",
+                "to": "controller_location"
+              }
+            }
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 /// 12048 Sticky Fingers — reaction after successful evasion attempt.
 ///
@@ -5993,15 +6249,17 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12018 Logan Hastings — reaction after you defeat an enemy.
@@ -6022,15 +6280,17 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   "costs": [
     "exhaust_self"
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.gain_resource",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_resource",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12036 Gather Intel — Fast timed play when an enemy enters your location.
@@ -6085,15 +6345,17 @@ pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 2,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 2,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12102 Pursued — revelation: put into threat area (zone move; enter-play filter).
@@ -6109,15 +6371,17 @@ pub const PURSUED_12102_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.zone.move",
-      "env": {
-        "card": "self",
-        "to": "controller_threat_area"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "card": "self",
+          "to": "controller_threat_area"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12102 Forced — after an enemy enters your location: take 1 horror.
@@ -6163,15 +6427,17 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_horror",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12102 Activate — spend 2 actions: discard this card.
@@ -6195,14 +6461,16 @@ pub const PURSUED_12102_ACTION_JSON: &str = r#"{
       }
     }
   ],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.discard_card",
-      "env": {
-        "card": "self"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": "self"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12103 Syndicate Obligations — Forced after spend ≥1 resource: take 1 damage.
@@ -6222,15 +6490,17 @@ pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_damage",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12104 Wounded — Forced first move each turn: take 1 damage.
@@ -6251,15 +6521,17 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
     "once_per": "turn"
   },
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.effect.take_damage",
-      "env": {
-        "amount": 1,
-        "investigator": "controller"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12124 Cosmic Evils — revelation must-choose (Peril keyword is mount, not this IR).
@@ -6278,74 +6550,76 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "ask": {
-      "ask_id": "12124:revelation",
-      "kind": "choose_branch",
-      "candidates_spec": "option:agenda|option:punish",
-      "default_spec": "first_viable_dry_run",
-      "bind_key": "revelation_choice",
-      "cont": {
-        "if": {
-          "pred": {
-            "eq": [
-              {
-                "memory": {
-                  "key": "revelation_choice"
+  "effect": [
+    {
+      "ask": {
+        "ask_id": "12124:revelation",
+        "kind": "choose_branch",
+        "candidates_spec": "option:agenda|option:punish",
+        "default_spec": "first_viable_dry_run",
+        "bind_key": "revelation_choice",
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "revelation_choice"
+                  }
+                },
+                {
+                  "lit": "agenda"
                 }
-              },
-              {
-                "lit": "agenda"
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.place_doom",
+                "env": {
+                  "amount": 1,
+                  "target": "current_agenda",
+                  "may_advance": "true"
+                }
               }
-            ]
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.place_doom",
-              "env": {
-                "amount": 1,
-                "target": "current_agenda",
-                "may_advance": "true"
-              }
+            },
+            "else": {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "direct": "true"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "direct": "true"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "template": "keyword_surge",
+                      "bearer": "self"
+                    }
+                  }
+                }
+              ]
             }
-          },
-          "else": {
-            "seq": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.take_damage",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "direct": "true"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.take_horror",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "direct": "true"
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "template": "keyword_surge",
-                    "bearer": "self"
-                  }
-                }
-              }
-            ]
           }
         }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12128 Wild Compulsion — revelation skill test; ST.7 fail-by-each Ask companion.
@@ -6361,64 +6635,68 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "flow": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 3,
-        "st7_plan": "12128:st7:fail_by_each"
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "st7_plan": "12128:st7:fail_by_each"
+        }
       }
     }
-  }
+  ]
 }"#;
 
 /// 12128 ST.7 `on_fail_by_each` — Ask discard-random hand card **or** lose 1 resource.
-pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "ask": {
-    "ask_id": "12128:fail_by",
-    "kind": "choose_branch",
-    "candidates_spec": "option:discard|option:resource",
-    "default_spec": "first_viable_dry_run",
-    "bind_key": "fail_by_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "memory": {
-                "key": "fail_by_choice"
+pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "12128:fail_by",
+      "kind": "choose_branch",
+      "candidates_spec": "option:discard|option:resource",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "fail_by_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_by_choice"
+                }
+              },
+              {
+                "lit": "discard"
               }
-            },
-            {
-              "lit": "discard"
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "from": "hand",
+                "amount": 1,
+                "mode": "random",
+                "investigator": "controller"
+              }
             }
-          ]
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "from": "hand",
-              "amount": 1,
-              "mode": "random",
-              "investigator": "controller"
-            }
-          }
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.lose_resources",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         }
       }
     }
   }
-}"#;
+]"#;
 
 #[cfg(test)]
 mod tests {
@@ -6487,9 +6765,11 @@ mod tests {
     "always": null
   },
   "limit": "unlimited",
-  "effect": {
-    "pass": null
-  }
+  "effect": [
+    {
+      "pass": null
+    }
+  ]
 }"#;
         let spec = load_ability_json(ok).expect("free");
         assert_eq!(spec.ability_kind, AbilityKind::Free);
@@ -7228,10 +7508,11 @@ mod tests {
             }
             other => panic!("expected and {{ left, right }} SeqGroups, got {other:?}"),
         }
-        // Single-flow And sides round-trip as bare flow — not {group:[flow]}.
+        // Ability effect is always an array; And sides are bare flow — not {group:[flow]}.
         let cache2_wire: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&cache2).unwrap()).unwrap();
-        let and = &cache2_wire["effect"]["and"];
+        assert!(cache2_wire["effect"].is_array());
+        let and = &cache2_wire["effect"][0]["and"];
         assert!(and["left"].get("flow").is_some(), "left should be bare flow");
         assert!(and["left"].get("group").is_none());
         assert!(and["right"].get("flow").is_some(), "right should be bare flow");
@@ -7258,7 +7539,8 @@ mod tests {
         }
         let flame_wire: serde_json::Value =
             serde_json::from_str(&serde_json::to_string(&flame).unwrap()).unwrap();
-        let then = &flame_wire["effect"]["then"];
+        assert!(flame_wire["effect"].is_array());
+        let then = &flame_wire["effect"][0]["then"];
         assert!(then["before"].get("flow").is_some());
         assert!(then["before"].get("group").is_none());
         assert!(then["then"].get("flow").is_some());
@@ -8453,14 +8735,16 @@ mod tests {
     "once_per": "round"
   },
   "trigger": "After you successfully investigate",
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 1
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1
+        }
       }
     }
-  }
+  ]
 }"#;
         let err = load_ability_json(bad).unwrap_err();
         assert!(matches!(err, AbilityIrError::Serde(_)), "{err}");
@@ -8482,12 +8766,14 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": {
-    "flow": {
-      "flow_id": "seq.draw.investigator",
-      "env": {}
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {}
+      }
     }
-  }
+  ]
 }"#;
         assert_eq!(
             load_ability_json(bad),
@@ -8510,12 +8796,14 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": {
-    "flow": {
-      "flow_id": "seq.card.12004",
-      "env": {}
+  "effect": [
+    {
+      "flow": {
+        "flow_id": "seq.card.12004",
+        "env": {}
+      }
     }
-  }
+  ]
 }"#;
         let err = load_ability_json(bad).unwrap_err();
         assert!(matches!(err, AbilityIrError::NestFlowNotWhitelisted(_)));
@@ -8536,9 +8824,11 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": {
-    "pass": null
-  }
+  "effect": [
+    {
+      "pass": null
+    }
+  ]
 }"#;
         // Flat deny_unknown_fields OR untagged may fail at serde — either way load fails.
         assert!(load_ability_json(bad).is_err());
@@ -8560,10 +8850,12 @@ mod tests {
   "limit": {
     "once_per": "round"
   },
-  "effect": {
-    "template": "draw",
-    "amount": 1
-  }
+  "effect": [
+    {
+      "template": "draw",
+      "amount": 1
+    }
+  ]
 }"#;
         assert!(load_ability_json(bad).is_err());
     }
@@ -8598,6 +8890,34 @@ mod tests {
     }
 
     #[test]
+    fn rejects_bare_flow_object_as_effect() {
+        // Single-flow must still be a one-item array — not a bare flow object.
+        let bad = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effect": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": { "amount": 1, "investigator": "controller" }
+            }
+          }
+        }"#;
+        let err = load_ability_json(bad).expect_err("bare flow object");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("array") && msg.contains("bare"),
+            "expected bare-flow rejection, got {msg}"
+        );
+        assert!(load_eff_json(
+            r#"{ "flow": { "flow_id": "seq.effect.gain_resource", "env": { "amount": 1, "investigator": "controller" } } }"#
+        )
+        .is_err());
+    }
+
+    #[test]
     fn effect_body_accepts_steps_array() {
         let ok = r#"{
           "ability_id": "play:0",
@@ -8624,6 +8944,10 @@ mod tests {
     fn round_trip_joe_json_shape() {
         let spec = load_ability_json(JOE_12004_REACTION_JSON).unwrap();
         let again = serde_json::to_string(&spec).unwrap();
+        let wire: serde_json::Value = serde_json::from_str(&again).unwrap();
+        assert!(wire["effect"].is_array(), "effect always array");
+        assert_eq!(wire["effect"].as_array().unwrap().len(), 1);
+        assert!(wire["effect"][0].get("flow").is_some());
         let spec2 = load_ability_json(&again).unwrap();
         assert_eq!(spec, spec2);
     }
