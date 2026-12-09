@@ -544,6 +544,11 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // NotZ B11 — Shove off / Hand-Crank
     "seq.action.evade",
     "seq.action.investigate",
+    // NotZ B12 — Counterattack / French Hill / Culvert / Aerial
+    "seq.interrupt.cancel",
+    "seq.effect.place_token",
+    "seq.effect.resign",
+    "seq.effect.exhaust",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2722,6 +2727,352 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
   }
 }"#;
 
+/// === NotZ B12 — composable Cond volume ===
+
+/// 12026 Counterattack — Fast play WOULD enemy attack at your location: Cancel + 1 damage.
+pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      { "location_of": { "step": "target" } },
+      { "location_of": { "ref": "controller" } }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": {
+            "target_kind": "sequence",
+            "sequence": "current"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "target": "attack_subject"
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12028 Sledgehammer — Fight +1 damage (1 action).
+pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "damage_bonus": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12028 Sledgehammer — 2 actions: Fight +3 combat; may exhaust for +2 damage.
+pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
+  "ability_id": "action:1",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 3,
+        "investigator": "controller",
+        "st7_plan": "12028:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12028:exhaust_bonus",
+    "kind": "choose_branch",
+    "candidates_spec": "option:exhaust|option:keep",
+    "default_spec": "option:keep",
+    "bind_key": "bonus_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "bonus_choice" } }, { "lit": "exhaust" } ] },
+        "then": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.effect.exhaust",
+                "env": {
+                  "card": "self"
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 2,
+                  "target": "skill_test_target"
+                }
+              }
+            }
+          ]
+        },
+        "else": { "pass": null }
+      }
+    }
+  }
+}"#;
+
+/// 12055 Decisive Strike — Fight +2 combat / +1 damage; if defeats, gain 5 resources.
+///
+/// ST.7 on_success gain is gated by fight-result defeat (runtime: defeated_this_attack).
+pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 2,
+        "damage_bonus": 1,
+        "investigator": "controller",
+        "st7_plan": "12055:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "nest": {
+    "flow_id": "seq.effect.gain_resource",
+    "env": {
+      "amount": 5,
+      "investigator": "controller",
+      "gate": "defeated_this_attack"
+    }
+  }
+}"#;
+
+/// 12075 Jumpsuit — Fast: discard self → Tool/Weapon from discard to hand.
+pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "card": "self"
+          }
+        }
+      },
+      {
+        "ask": {
+          "ask_id": "12075:from_discard",
+          "kind": "target_entity",
+          "candidates_spec": "discard_trait:Tool|Weapon:controller",
+          "default_spec": "first_viable",
+          "bind_key": "picked_card",
+          "cont": {
+            "nest": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "card": "memory:picked_card",
+                "to": "controller_hand"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12154 French Hill — discard 1 from hand: place 1 charge or secret on controlled asset.
+pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "round" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12154:discard",
+      "kind": "discard_select",
+      "candidates_spec": "hand:controller",
+      "default_spec": "first_viable",
+      "bind_key": "discarded_card",
+      "cont": {
+        "seq": [
+          {
+            "nest": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": "memory:discarded_card"
+              }
+            }
+          },
+          {
+            "ask": {
+              "ask_id": "12154:token_kind",
+              "kind": "choose_branch",
+              "candidates_spec": "option:charge|option:secret",
+              "default_spec": "first_viable_dry_run",
+              "bind_key": "token_kind",
+              "cont": {
+                "ask": {
+                  "ask_id": "12154:asset",
+                  "kind": "target_entity",
+                  "candidates_spec": "controlled_assets:controller",
+                  "default_spec": "first_viable",
+                  "bind_key": "picked_asset",
+                  "cont": {
+                    "nest": {
+                      "flow_id": "seq.effect.place_token",
+                      "env": {
+                        "token": "memory:token_kind",
+                        "amount": 1,
+                        "target": "memory:picked_asset"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}"#;
+
+/// 12182 Sewer Culvert — Resign action.
+///
+/// Connectivity to Sewer Tunnels is location topology (not AbilitySpec).
+pub const SEWER_CULVERT_12182_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.resign",
+      "env": {
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12163 Aerial Pursuit — Surge; nearest non-Elite enemy moves toward you, then may attack.
+pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "template": "keyword_surge",
+            "bearer": "self"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "subject": "nearest_non_elite_enemy",
+            "toward": "controller_location",
+            "steps": 1,
+            "move_kind": "move"
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.enemy.attack",
+          "env": {
+            "subject": "moved_enemy",
+            "mode": "if_engaged"
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
 pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
@@ -4704,6 +5055,108 @@ mod tests {
             GOLD_BUG_12098_REVELATION_JSON,
             MUTATED_12131_REVELATION_JSON,
             ELOKOSS_12179B_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+        #[test]
+    fn b12_counterattack_sledge_decisive_load() {
+        let ca = load_ability_json(COUNTERATTACK_12026_PLAY_JSON).expect("12026");
+        assert_eq!(ca.hook.slot, HookSlot::Would);
+        assert_eq!(
+            ca.condition.normalize(),
+            Cond::eq(
+                Val::location_of(Val::step(StepField::Target)),
+                Val::location_of(Val::entity(EntityRef::Controller)),
+            )
+        );
+        match &ca.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 2);
+                match &xs[0] {
+                    EffIr::Nest { flow_id, .. } => {
+                        assert_eq!(flow_id, "seq.interrupt.cancel")
+                    }
+                    other => panic!("expected cancel, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let s0 = load_ability_json(SLEDGEHAMMER_12028_ACTION_JSON).expect("12028a");
+        match &s0.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)))
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let s1 = load_ability_json(SLEDGEHAMMER_12028_ACTION_HEAVY_JSON).expect("12028b");
+        assert_eq!(s1.costs, vec![CostIr::Action { amount: 2 }]);
+        assert!(matches!(
+            load_eff_json(SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Ask { .. }
+        ));
+
+        let ds = load_ability_json(DECISIVE_STRIKE_12055_PLAY_JSON).expect("12055");
+        match &ds.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        assert!(matches!(
+            load_eff_json(DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON).unwrap(),
+            EffIr::Nest { .. }
+        ));
+    }
+
+    #[test]
+    fn b12_jumpsuit_french_culvert_aerial_load() {
+        let jump = load_ability_json(JUMPSUIT_12075_FREE_JSON).expect("12075");
+        assert_eq!(jump.ability_kind, AbilityKind::Free);
+        match &jump.effect {
+            EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let fh = load_ability_json(FRENCH_HILL_12154_ACTION_JSON).expect("12154");
+        match &fh.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "discard_select"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let culvert = load_ability_json(SEWER_CULVERT_12182_ACTION_JSON).expect("12182");
+        match &culvert.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.resign"),
+            other => panic!("expected resign nest, got {other:?}"),
+        }
+
+        let aerial = load_ability_json(AERIAL_PURSUIT_12163_REVELATION_JSON).expect("12163");
+        match &aerial.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 3);
+                match &xs[0] {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.register");
+                        assert_eq!(
+                            env.get("template"),
+                            Some(&EnvValue::Str("keyword_surge".into()))
+                        );
+                    }
+                    other => panic!("expected surge, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        for json in [
+            COUNTERATTACK_12026_PLAY_JSON,
+            JUMPSUIT_12075_FREE_JSON,
+            SEWER_CULVERT_12182_ACTION_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
