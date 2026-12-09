@@ -666,17 +666,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 2,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -838,15 +828,6 @@
         },
         "limit": "unlimited",
         "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_action",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          },
           {
             "flow": {
               "flow_id": "seq.effect.spend_token",
@@ -1226,17 +1207,7 @@
           ]
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -1309,17 +1280,7 @@
           ]
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -1433,17 +1394,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 2,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "ask": {
@@ -1964,17 +1915,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 2,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -2246,17 +2187,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 0,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "ask": {
@@ -2664,17 +2595,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 3,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -2732,17 +2653,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 2,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "ask": {
@@ -2947,17 +2858,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 3,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -3280,17 +3181,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 0,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "then": {
@@ -3395,17 +3286,7 @@
           ]
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "then": {
@@ -4033,17 +3914,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 5,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -4140,17 +4011,7 @@
           ]
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 2,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -4410,17 +4271,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_action",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -4446,15 +4297,6 @@
         },
         "limit": "unlimited",
         "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_action",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          },
           {
             "flow": {
               "flow_id": "seq.effect.discard_card",
@@ -4542,15 +4384,6 @@
         "costs": [
           {
             "flow": {
-              "flow_id": "seq.effect.spend_action",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
-              }
-            }
-          },
-          {
-            "flow": {
               "flow_id": "seq.effect.spend_token",
               "env": {
                 "token": "supply",
@@ -4616,17 +4449,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 0,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -5757,17 +5580,7 @@
           "always": null
         },
         "limit": "unlimited",
-        "costs": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.spend_resources",
-              "env": {
-                "amount": 0,
-                "investigator": "controller"
-              }
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "and": {

@@ -824,9 +824,10 @@ pub use crate::initiation::PlayForm;
 
 /// Pay-segment settle tree — **same `EffIr` composition as [`EffectBody`]**.
 ///
-/// `costs` is only the initiation **Pay** mount (Pay → AOO → Resolve). There is **no**
-/// second cost AST (`CostIr` / `exhaust_self` / bare `resource` objects). Leaves are
-/// ordinary flows: `seq.effect.exhaust`, `seq.effect.spend_resources`, …
+/// `costs` = **perform** Pay mount only (colon additional fees → Pay → AOO → Resolve).
+/// **Not** Play printed resource / Activate `[action]` channel fees (those FoldCost
+/// outside AbilitySpec). No second cost AST. Leaves: exhaust / discard / spend_token /
+/// perform spend_resources / FAQ additional spend_action / …
 ///
 /// Wire: JSON array of [`EffIr`] (may be **empty**). Same shape as `effects`, except
 /// empty is allowed (no Pay leaves).
@@ -1047,7 +1048,31 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
     validate_cond(&spec.condition)?;
     validate_limit(&spec.limit)?;
     validate_pay_body(&spec.costs)?;
+    reject_channel_fees_in_costs(spec)?;
     validate_effect_body(&spec.effects)?;
+    Ok(())
+}
+
+/// Printed Play resource / Activate `[action]` are **channel** FoldCost — not AbilitySpec.costs.
+fn reject_channel_fees_in_costs(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
+    for step in spec.costs.steps() {
+        if let EffIr::Flow { flow_id, .. } = step {
+            if spec.ability_kind == AbilityKind::Play
+                && flow_id == "seq.effect.spend_resources"
+            {
+                return Err(AbilityIrError::Serde(
+                    "play printed resource cost is PLAY_CARD channel FoldCost — not AbilitySpec.costs (perform-colon fees only)".into(),
+                ));
+            }
+            if spec.ability_kind == AbilityKind::Action
+                && flow_id == "seq.effect.spend_action"
+            {
+                return Err(AbilityIrError::Serde(
+                    "activate [action] cost is Activate channel FoldCost — not AbilitySpec.costs (perform-colon fees only)".into(),
+                ));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -1344,9 +1369,9 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
 /// policy** for `ability_kind=play` + event cardtype — not a second IR shape and not
 /// encoded in this JSON.
 ///
-/// Non-fast Play's 1 action is the **Play action channel**, not [`AbilitySpecIr::costs`].
-/// Printed resource **0** may stay as `spend_resources` amount 0 in IR (FoldCost can
-/// raise it); after fold, still-0 ⇒ drop Pay leaf — never settle Spend(0).
+/// Non-fast Play's 1 action + printed resource cost are the **Play channel**
+/// (FoldCost) — **not** [`AbilitySpecIr::costs`]. `costs` holds perform-colon
+/// additional fees only (exhaust / spend uses / discard / FAQ additional action…).
 pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -1358,17 +1383,7 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 0,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1402,17 +1417,7 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 3,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1441,17 +1446,7 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 0,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "and": {
@@ -1494,17 +1489,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 0,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "then": {
@@ -1558,17 +1543,7 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1616,17 +1591,7 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1657,17 +1622,7 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -1713,17 +1668,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -1784,17 +1729,7 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 0,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -1918,17 +1853,7 @@ pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1956,17 +1881,7 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -1995,17 +1910,7 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2033,17 +1938,7 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2142,17 +2037,7 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 3,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2212,17 +2097,7 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2291,17 +2166,7 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2359,17 +2224,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "then": {
@@ -2408,17 +2263,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 5,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2562,17 +2407,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "turn"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -2643,15 +2478,6 @@ pub const AUTOMATIC_45_01516_ACTION_JSON: &str = r#"{
   "costs": [
     {
       "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "flow": {
         "flow_id": "seq.effect.spend_token",
         "env": {
           "token": "ammo",
@@ -2690,17 +2516,7 @@ pub const KNIFE_01586_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -2728,15 +2544,6 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
     {
       "flow": {
         "flow_id": "seq.effect.discard_card",
@@ -2776,15 +2583,6 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
     {
       "flow": {
         "flow_id": "seq.effect.spend_token",
@@ -3009,17 +2807,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -3183,15 +2971,6 @@ pub const M1911_12019_ACTION_JSON: &str = r#"{
   "costs": [
     {
       "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "flow": {
         "flow_id": "seq.effect.spend_token",
         "env": {
           "token": "ammo",
@@ -3286,17 +3065,7 @@ pub const ORNE_LIBRARY_12120_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -3324,17 +3093,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "seq": [
@@ -3562,17 +3321,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "seq": [
@@ -3797,17 +3546,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -4501,17 +4240,7 @@ pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -4619,17 +4348,7 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "game"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -4676,15 +4395,6 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
     "once_per": "round"
   },
   "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
     {
       "flow": {
         "flow_id": "seq.effect.spend_resources",
@@ -5048,17 +4758,7 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -5146,17 +4846,7 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "round"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -5328,17 +5018,7 @@ pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -5524,17 +5204,7 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -5848,17 +5518,7 @@ pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -5885,17 +5545,7 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -6085,17 +5735,7 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
   "limit": {
     "once_per": "round"
   },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -6188,17 +5828,7 @@ pub const SEWER_CULVERT_12182_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -6284,15 +5914,6 @@ pub const M1903_12045_ACTION_JSON: &str = r#"{
   "costs": [
     {
       "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    },
-    {
-      "flow": {
         "flow_id": "seq.effect.spend_token",
         "env": {
           "token": "ammo",
@@ -6331,17 +5952,7 @@ pub const EMERGENT_EVILS_12135_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -6726,17 +6337,7 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "ask": {
@@ -7089,17 +6690,7 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -7234,15 +6825,6 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
   },
   "limit": "unlimited",
   "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    },
     {
       "flow": {
         "flow_id": "seq.effect.spend_action",
@@ -7537,17 +7119,7 @@ pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
     ]
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -7649,7 +7221,7 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
 
 /// 12102 Activate — spend 2 actions: discard this card.
 ///
-/// `[action][action]` printed costs → Pay `seq.effect.spend_action` amount 2 (not a Play channel).
+/// `[action][action]` = Activate **channel** action cost ×2 (not AbilitySpec.costs).
 pub const PURSUED_12102_ACTION_JSON: &str = r#"{
   "ability_id": "action:2",
   "ability_kind": "action",
@@ -7661,17 +7233,7 @@ pub const PURSUED_12102_ACTION_JSON: &str = r#"{
     "always": null
   },
   "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_action",
-        "env": {
-          "amount": 2,
-          "investigator": "controller"
-        }
-      }
-    }
-  ],
+  "costs": [],
   "effects": [
     {
       "flow": {
@@ -8062,7 +7624,7 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Play);
         assert_eq!(spec.hook.flow_id, "seq.ability.resolve");
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
-        assert_eq!(spec.costs, PayBody::one(pay_spend_resources(0)));
+        assert!(spec.costs.steps().is_empty(), "printed resource is Play channel");
         match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
@@ -8208,7 +7770,7 @@ mod tests {
         assert_eq!(spec.play_form, PlayForm::FastTiming);
         assert_eq!(spec.hook.flow_id, "seq.zone.move");
         assert_eq!(spec.hook.slot, HookSlot::When);
-        assert_eq!(spec.costs, PayBody::one(pay_spend_resources(1)));
+        assert!(spec.costs.steps().is_empty(), "printed resource is Play channel");
         let norm = spec.condition.normalize();
         match norm {
             Cond::Tagged(CondTagged::All(xs)) => {
@@ -8264,7 +7826,7 @@ mod tests {
 
         let act = load_ability_json(PURSUED_12102_ACTION_JSON).expect("action");
         assert_eq!(act.ability_kind, AbilityKind::Action);
-        assert_eq!(act.costs, PayBody::one(pay_spend_action(2)));
+        assert!(act.costs.steps().is_empty(), "activate [action]x2 is channel");
         match &act.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discard_card");
@@ -8727,9 +8289,7 @@ mod tests {
         }
         assert_eq!(
             auto.costs,
-            PayBody {
-                steps: vec![pay_spend_action(1), pay_spend_token("ammo", 1)]
-            }
+            PayBody::one(pay_spend_token("ammo", 1))
         );
 
         let knife = load_ability_json(KNIFE_01586_ACTION_JSON).expect("01586a");
@@ -8841,7 +8401,7 @@ mod tests {
     fn rcore_r1_simplest_player_plays_load() {
         let hot = load_ability_json(HOT_STREAK_01557_PLAY_JSON).expect("01557");
         assert_eq!(hot.ability_kind, AbilityKind::Play);
-        assert_eq!(hot.costs, PayBody::one(pay_spend_resources(3)));
+        assert!(hot.costs.steps().is_empty());
         match &hot.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
@@ -8909,7 +8469,7 @@ mod tests {
         assert!(then["then"].get("group").is_none());
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
-        assert_eq!(hunch.costs, PayBody::one(pay_spend_resources(2)));
+        assert!(hunch.costs.steps().is_empty());
         match &hunch.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discover_clue");
@@ -9049,9 +8609,7 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Action);
         assert_eq!(
             spec.costs,
-            PayBody {
-                steps: vec![pay_spend_action(1), pay_spend_token("ammo", 1)]
-            }
+            PayBody::one(pay_spend_token("ammo", 1))
         );
         match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
@@ -9111,7 +8669,7 @@ mod tests {
     #[test]
     fn orne_library_12120_and_dormitories_12117_load() {
         let orne = load_ability_json(ORNE_LIBRARY_12120_ACTION_JSON).expect("12120");
-        assert_eq!(orne.costs, PayBody::one(pay_spend_action(2)));
+        assert!(orne.costs.steps().is_empty());
         assert_eq!(
             orne.limit,
             LimitIr::OncePer {
@@ -9366,7 +8924,7 @@ mod tests {
 
         let mark_r = load_ability_json(MARK_OF_ELOKOSS_12137_REVELATION_JSON).expect("rev");
         let mark_a = load_ability_json(MARK_OF_ELOKOSS_12137_ACTION_JSON).expect("act");
-        assert_eq!(mark_a.costs, PayBody::one(pay_spend_action(2)));
+        assert!(mark_a.costs.steps().is_empty());
         match &mark_r.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.zone.move"),
             other => panic!("expected nest, got {other:?}"),
@@ -9394,9 +8952,7 @@ mod tests {
         let north = load_ability_json(NORTHSIDE_12149_ACTION_JSON).expect("12149");
         assert_eq!(
             north.costs,
-            PayBody {
-                steps: vec![pay_spend_action(1), pay_spend_resources(5)]
-            }
+            PayBody::one(pay_spend_resources(5))
         );
     }
 
@@ -9448,7 +9004,7 @@ mod tests {
         let forced = load_ability_json(UNSPEAKABLE_TRUTHS_12125_FORCED_JSON).expect("forced");
         assert_eq!(forced.hook.flow_id, "seq.effect.discover_clue");
         let act = load_ability_json(UNSPEAKABLE_TRUTHS_12125_ACTION_JSON).expect("action");
-        assert_eq!(act.costs, PayBody::one(pay_spend_action(2)));
+        assert!(act.costs.steps().is_empty(), "activate [action]x2 is channel");
     }
 
     #[test]
@@ -9566,7 +9122,7 @@ mod tests {
         let lesson = load_ability_json(LESSON_LEARNED_12022_PLAY_JSON).expect("12022");
         assert_eq!(lesson.ability_kind, AbilityKind::Play);
         assert_eq!(lesson.hook.flow_id, "seq.enemy.attack");
-        assert_eq!(lesson.costs, PayBody::one(pay_spend_resources(1)));
+        assert!(lesson.costs.steps().is_empty());
         assert_eq!(
             lesson.condition.normalize(),
             Cond::eq(
@@ -9700,7 +9256,7 @@ mod tests {
         assert!(matches!(&b_st7.steps[0], EffIr::Ask { .. }));
 
         let south = load_ability_json(SOUTHSIDE_12153_ACTION_JSON).expect("12153");
-        assert_eq!(south.costs, PayBody::one(pay_spend_action(2)));
+        assert!(south.costs.steps().is_empty());
         match &south.effects.steps[0] {
             EffIr::Ask { kind, .. } => assert_eq!(kind, "assign_amount"),
             other => panic!("expected ask, got {other:?}"),
@@ -9886,7 +9442,7 @@ mod tests {
             other => panic!("expected nest, got {other:?}"),
         }
         let s1 = load_ability_json(SLEDGEHAMMER_12028_ACTION_HEAVY_JSON).expect("12028b");
-        assert_eq!(s1.costs, PayBody::one(pay_spend_action(2)));
+        assert!(s1.costs.steps().is_empty());
         assert!(matches!(&load_eff_json(SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON).unwrap().steps[0], EffIr::Ask { .. }
         ));
 
@@ -9957,9 +9513,7 @@ mod tests {
         let gun = load_ability_json(M1903_12045_ACTION_JSON).expect("12045");
         assert_eq!(
             gun.costs,
-            PayBody {
-                steps: vec![pay_spend_action(1), pay_spend_token("ammo", 1)]
-            }
+            PayBody::one(pay_spend_token("ammo", 1))
         );
         match &gun.effects.steps[0] {
             EffIr::Flow { env, .. } => {
@@ -10073,9 +9627,7 @@ mod tests {
         // Play channel's own 1 action is NOT represented here.
         assert_eq!(
             spec.costs,
-            PayBody {
-                steps: vec![pay_spend_resources(2), pay_spend_action(1)]
-            }
+            PayBody::one(pay_spend_action(1))
         );
         match &spec.effects.steps[0] {
             EffIr::Ask {
@@ -10172,17 +9724,40 @@ mod tests {
                 "legacy / bare-lose cost must not load: {bad}"
             );
         }
-        // amount:0 is legal in compiled IR (FoldCost may raise); Pay expand drops still-0.
-        let zero = load_ability_json(&mk(
-            r#"{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 0, "investigator": "controller" } } }"#,
-        ))
-        .expect("compile-time spend amount 0 ok");
-        assert_eq!(zero.costs, PayBody::one(pay_spend_resources(0)));
+        // Reaction/free may still Pay spend_resources as perform-colon fee.
         let ok = load_ability_json(&mk(
             r#"{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 1, "investigator": "controller" } } }"#,
         ))
-        .expect("pay spend_resources envelope");
+        .expect("perform spend_resources on reaction");
         assert_eq!(ok.costs, PayBody::one(pay_spend_resources(1)));
+
+        // Play printed resource is channel — must not appear in AbilitySpec.costs.
+        let play_res = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 2, "investigator": "controller" } } }],
+  "effects": [{ "flow": { "flow_id": "seq.effect.gain_resource", "env": { "amount": 1, "investigator": "controller" } } }]
+}"#;
+        assert!(
+            load_ability_json(play_res).is_err(),
+            "play printed resource must not be AbilitySpec.costs"
+        );
+        let act_action = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [{ "flow": { "flow_id": "seq.effect.spend_action", "env": { "amount": 1, "investigator": "controller" } } }],
+  "effects": [{ "pass": null }]
+}"#;
+        assert!(
+            load_ability_json(act_action).is_err(),
+            "activate [action] must not be AbilitySpec.costs"
+        );
     }
 
     #[test]
