@@ -3141,22 +3141,30 @@
         "effect": {
           "then": {
             "before": {
-              "nest": {
-                "flow_id": "seq.draw.encounter",
-                "env": {
-                  "amount": 1
+              "group": [
+                {
+                  "nest": {
+                    "flow_id": "seq.draw.encounter",
+                    "env": {
+                      "amount": 1
+                    }
+                  }
                 }
-              }
+              ]
             },
             "then": {
-              "inline": {
-                "flow_id": "seq.effect.discover_clue",
-                "env": {
-                  "amount": 2,
-                  "investigator": "controller",
-                  "location": "controller_location"
+              "group": [
+                {
+                  "inline": {
+                    "flow_id": "seq.effect.discover_clue",
+                    "env": {
+                      "amount": 2,
+                      "investigator": "controller",
+                      "location": "controller_location"
+                    }
+                  }
                 }
-              }
+              ]
             }
           }
         }
@@ -3246,22 +3254,30 @@
         "effect": {
           "then": {
             "before": {
-              "nest": {
-                "flow_id": "seq.interrupt.cancel",
-                "env": {
-                  "target_kind": "revelation",
-                  "card": "step_subject"
+              "group": [
+                {
+                  "nest": {
+                    "flow_id": "seq.interrupt.cancel",
+                    "env": {
+                      "target_kind": "revelation",
+                      "card": "step_subject"
+                    }
+                  }
                 }
-              }
+              ]
             },
             "then": {
-              "inline": {
-                "flow_id": "seq.effect.take_horror",
-                "env": {
-                  "amount": 1,
-                  "investigator": "controller"
+              "group": [
+                {
+                  "inline": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
                 }
-              }
+              ]
             }
           }
         }
@@ -5505,22 +5521,30 @@
         "effect": {
           "and": {
             "left": {
-              "inline": {
-                "flow_id": "seq.effect.gain_resource",
-                "env": {
-                  "amount": 3,
-                  "investigator": "controller"
+              "group": [
+                {
+                  "inline": {
+                    "flow_id": "seq.effect.gain_resource",
+                    "env": {
+                      "amount": 3,
+                      "investigator": "controller"
+                    }
+                  }
                 }
-              }
+              ]
             },
             "right": {
-              "nest": {
-                "flow_id": "seq.draw.investigator",
-                "env": {
-                  "amount": 1,
-                  "investigator": "controller"
+              "group": [
+                {
+                  "nest": {
+                    "flow_id": "seq.draw.investigator",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
                 }
-              }
+              ]
             }
           }
         }

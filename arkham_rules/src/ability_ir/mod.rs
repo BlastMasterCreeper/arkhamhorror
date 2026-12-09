@@ -423,6 +423,25 @@ impl EnvValue {
     }
 }
 
+/// Sequence group（序列组）— container for one side of Grimoire [`EffIr::Then`] / [`EffIr::And`].
+///
+/// Not a single leaf by type: `group` is an ordered list of [`EffIr`] steps (len ≥ 1).
+/// One step = degenerate group; multiple steps = multi-step sequence group.
+///
+/// Wire: `{ "group": [ <EffIr>, … ] }`.
+/// **≠** [`EffIr::Seq`] (Seq is non-connector structural order elsewhere).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeqGroup {
+    pub group: Vec<EffIr>,
+}
+
+impl SeqGroup {
+    pub fn one(step: EffIr) -> Self {
+        Self { group: vec![step] }
+    }
+}
+
 /// Effect IR — closed M2 subset (no free `Do(Intent)`).
 ///
 /// **Grimoire effect connectors** ([`Then`], [`And`]) are first-class — do **not**
@@ -458,41 +477,39 @@ pub enum EffIr {
     },
     /// Structural ordered steps **without** Grimoire connector force.
     ///
-    /// **Not** paper **And** / **Then** — those are [`And`] / [`Then`].
+    /// **Not** paper **And** / **Then** — those are [`And`] / [`Then`] with [`SeqGroup`] sides.
     /// Reserved for compile expansions / non-connector sequencing.
     #[serde(rename = "seq")]
     Seq(Vec<EffIr>),
-    /// Grimoire **Then** — joins two **sequence groups** (前后序列组), not merely two leaves.
+    /// Grimoire **Then** — joins two **sequence groups** (前后序列组), not two leaves.
     ///
-    /// - `before`: front sequence group (may be [`And`], [`Inline`], [`Nest`], …).
-    /// - `then`: subsequent sequence group; runs **only if** `before` successfully resolved
-    ///   (CREATED ≥ 1 for the group as a whole).
-    /// - **After rule**: Afters induced by `before` must **not** nest into / interrupt `before`;
-    ///   the `then` group has timing priority over those Afters (flush after the post-Then group).
+    /// - `before` / `then`: [`SeqGroup`] containers (`{ "group": [...] }`, len ≥ 1).
+    /// - Post-group runs **only if** the front group successfully resolved (CREATED ≥ 1).
+    /// - **After rule**: Afters from `before` must **not** nest into / interrupt `before`;
+    ///   the `then` group has timing priority over those Afters.
     ///
-    /// Wire: `{ "then": { "before": <EffIr>, "then": <EffIr> } }`.
+    /// Wire: `{ "then": { "before": { "group": [...] }, "then": { "group": [...] } } }`.
     /// Not a timing slot; not nest; ≠ [`If`]'s `then` branch (under `"if"`).
     /// Multi-step paper Then chains right-assoc nest this form.
     #[serde(rename = "then")]
     Then {
-        before: Box<EffIr>,
+        before: SeqGroup,
         #[serde(rename = "then")]
-        then: Box<EffIr>,
+        then: SeqGroup,
     },
-    /// Grimoire **And** — joins **effect aspects** / sequence groups (Effects entry).
+    /// Grimoire **And** — joins two **sequence groups** / effect aspects (Effects entry).
     ///
     /// Example paper: "Gain 3 resources and draw 1 card."
-    /// - Resolve **each** aspect as much as able (no CREATED gate between aspects — ≠ [`Then`]).
-    /// - **All** aspects have timing priority over Afters arising from **any** aspect
-    ///   (flush Afters only after the whole And group).
-    /// - Each side is a sequence group (`Inline` / `Nest` / …; single leaf = degenerate).
+    /// - Each side is a [`SeqGroup`] (not a bare leaf type).
+    /// - Resolve **each** group as much as able (no CREATED gate between sides — ≠ [`Then`]).
+    /// - **All** sides have timing priority over Afters from **any** side.
     ///
-    /// Wire: `{ "and": { "left": <EffIr>, "right": <EffIr> } }` (right-assoc for A and B and C).
+    /// Wire: `{ "and": { "left": { "group": [...] }, "right": { "group": [...] } } }`.
     /// **Not** [`Seq`].
     #[serde(rename = "and")]
     And {
-        left: Box<EffIr>,
-        right: Box<EffIr>,
+        left: SeqGroup,
+        right: SeqGroup,
     },
     #[serde(rename = "if")]
     If {
@@ -633,6 +650,8 @@ pub enum AbilityIrError {
     NestEnvBadRef(String),
     NestEnvEmptyMemoryKey,
     SeqTooShort,
+    /// Then/And side [`SeqGroup`] must contain ≥ 1 step.
+    SeqGroupEmpty,
     AskEmptyBind,
     LimitNZero,
     LimitUnlimitedFalse,
@@ -655,6 +674,7 @@ impl std::fmt::Display for AbilityIrError {
             Self::NestEnvBadRef(s) => write!(f, "nest/inline env ref not closed: {s}"),
             Self::NestEnvEmptyMemoryKey => write!(f, "memory: ref missing key"),
             Self::SeqTooShort => write!(f, "seq needs at least 2 children"),
+            Self::SeqGroupEmpty => write!(f, "sequence group needs at least 1 step"),
             Self::AskEmptyBind => write!(f, "ask.bind_key empty"),
             Self::LimitNZero => write!(f, "limit n must be >= 1"),
             Self::LimitUnlimitedFalse => write!(f, "unlimited: false is invalid"),
@@ -783,6 +803,16 @@ fn validate_cast_flow_env(
     Ok(())
 }
 
+fn validate_seq_group(g: &SeqGroup) -> Result<(), AbilityIrError> {
+    if g.group.is_empty() {
+        return Err(AbilityIrError::SeqGroupEmpty);
+    }
+    for step in &g.group {
+        validate_eff(step)?;
+    }
+    Ok(())
+}
+
 fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
     match eff {
         EffIr::Empty | EffIr::Pass => Ok(()),
@@ -799,12 +829,12 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             Ok(())
         }
         EffIr::Then { before, then } => {
-            validate_eff(before)?;
-            validate_eff(then)
+            validate_seq_group(before)?;
+            validate_seq_group(then)
         }
         EffIr::And { left, right } => {
-            validate_eff(left)?;
-            validate_eff(right)
+            validate_seq_group(left)?;
+            validate_seq_group(right)
         }
         EffIr::If {
             pred,
@@ -916,84 +946,116 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
 
 /// 01693 Emergency Cache (rcore upgrade / bota 02194) — gain 3 resources **and** draw 1 card.
 ///
-/// Paper **And** → [`EffIr::And`] (Effects multi-aspect After priority; no Then CREATED gate).
-/// Gain = [`EffIr::Inline`]; draw = [`EffIr::Nest`] (draw opens timing).
-pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
+/// Paper **And** → [`EffIr::And`] joining two [`SeqGroup`]s (Effects multi-aspect After priority).
+/// Left group: gain [`EffIr::Inline`]; right group: draw [`EffIr::Nest`] (opens timing).
+pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"
+{
   "ability_id": "play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
   },
-  "condition": { "always": null },
+  "condition": {
+    "always": null
+  },
   "limit": "unlimited",
   "costs": [
-    { "resource": { "amount": 0 } }
+    {
+      "resource": {
+        "amount": 0
+      }
+    }
   ],
   "effect": {
     "and": {
       "left": {
-        "inline": {
-          "flow_id": "seq.effect.gain_resource",
-          "env": {
-            "amount": 3,
-            "investigator": "controller"
+        "group": [
+          {
+            "inline": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount": 3,
+                "investigator": "controller"
+              }
+            }
           }
-        }
+        ]
       },
       "right": {
-        "nest": {
-          "flow_id": "seq.draw.investigator",
-          "env": {
-            "amount": 1,
-            "investigator": "controller"
+        "group": [
+          {
+            "nest": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
           }
-        }
+        ]
       }
     }
   }
-}"#;
+}
+"#;
 
 /// 01564 Drawn to the Flame — draw top encounter. **Then,** discover 2 clues here.
 ///
-/// Printed **Then** → [`EffIr::Then`] joining two sequence groups (`before` / `then`).
-/// Draw = [`EffIr::Nest`] (opens encounter-draw timing); discover = [`EffIr::Inline`]
-/// (§4.0.5 — no new TC). Afters from draw wait until after the discover group.
-pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
+/// Printed **Then** → [`EffIr::Then`] joining two [`SeqGroup`]s (`before` / `then`).
+/// Front group: draw [`EffIr::Nest`]; post group: discover [`EffIr::Inline`] (§4.0.5).
+/// Afters from draw wait until after the discover group.
+pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"
+{
   "ability_id": "play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
   },
-  "condition": { "always": null },
+  "condition": {
+    "always": null
+  },
   "limit": "unlimited",
   "costs": [
-    { "resource": { "amount": 0 } }
+    {
+      "resource": {
+        "amount": 0
+      }
+    }
   ],
   "effect": {
     "then": {
       "before": {
-        "nest": {
-          "flow_id": "seq.draw.encounter",
-          "env": {
-            "amount": 1
+        "group": [
+          {
+            "nest": {
+              "flow_id": "seq.draw.encounter",
+              "env": {
+                "amount": 1
+              }
+            }
           }
-        }
+        ]
       },
       "then": {
-        "inline": {
-          "flow_id": "seq.effect.discover_clue",
-          "env": {
-            "amount": 2,
-            "investigator": "controller",
-            "location": "controller_location"
+        "group": [
+          {
+            "inline": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "controller",
+                "location": "controller_location"
+              }
+            }
           }
-        }
+        ]
       }
     }
   }
-}"#;
+}
+"#;
 
 /// 01537 Working a Hunch — Fast play during your turn: discover 1 clue here.
 ///
@@ -1474,7 +1536,8 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
 }"#;
 
 /// 01565 Ward of Protection — Fast when draw non-weakness treachery: Cancel revelation + horror.
-pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
+pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"
+{
   "ability_id": "play:0",
   "ability_kind": "play",
   "hook": {
@@ -1485,45 +1548,76 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
     "all": [
       {
         "eq": [
-          { "proj": { "of": { "step": "subject" }, "field": "card_type" } },
-          { "lit": "treachery" }
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "treachery"
+          }
         ]
       },
       {
         "eq": [
-          { "proj": { "of": { "step": "subject" }, "field": "is_weakness" } },
-          { "lit": false }
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "is_weakness"
+            }
+          },
+          {
+            "lit": false
+          }
         ]
       }
     ]
   },
   "limit": "unlimited",
   "costs": [
-    { "resource": { "amount": 1 } }
+    {
+      "resource": {
+        "amount": 1
+      }
+    }
   ],
   "effect": {
     "then": {
       "before": {
-        "nest": {
-          "flow_id": "seq.interrupt.cancel",
-          "env": {
-            "target_kind": "revelation",
-            "card": "step_subject"
+        "group": [
+          {
+            "nest": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "revelation",
+                "card": "step_subject"
+              }
+            }
           }
-        }
+        ]
       },
       "then": {
-        "inline": {
-          "flow_id": "seq.effect.take_horror",
-          "env": {
-            "amount": 1,
-            "investigator": "controller"
+        "group": [
+          {
+            "inline": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
           }
-        }
+        ]
       }
     }
   }
-}"#;
+}
+"#;
 
 /// 01578 Cunning Distraction — Evade: automatically evade all enemies at your location.
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
@@ -5895,16 +5989,18 @@ mod tests {
         );
         match &ward.effect {
             EffIr::Then { before, then } => {
-                match before.as_ref() {
+                assert_eq!(before.group.len(), 1);
+                assert_eq!(then.group.len(), 1);
+                match &before.group[0] {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
-                    other => panic!("expected cancel group, got {other:?}"),
+                    other => panic!("expected cancel step in before group, got {other:?}"),
                 }
-                match then.as_ref() {
+                match &then.group[0] {
                     EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
-                    other => panic!("expected horror inline group, got {other:?}"),
+                    other => panic!("expected horror step in then group, got {other:?}"),
                 }
             }
-            other => panic!("expected then, got {other:?}"),
+            other => panic!("expected then SeqGroups, got {other:?}"),
         }
 
         let cunning = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578");
@@ -6141,38 +6237,42 @@ mod tests {
         let cache2 = load_ability_json(EMERGENCY_CACHE_01693_PLAY_JSON).expect("01693");
         match &cache2.effect {
             EffIr::And { left, right } => {
-                match left.as_ref() {
+                assert_eq!(left.group.len(), 1);
+                assert_eq!(right.group.len(), 1);
+                match &left.group[0] {
                     EffIr::Inline { flow_id, .. } => {
                         assert_eq!(flow_id, "seq.effect.gain_resource")
                     }
-                    other => panic!("expected gain inline, got {other:?}"),
+                    other => panic!("expected gain inline in left group, got {other:?}"),
                 }
-                match right.as_ref() {
+                match &right.group[0] {
                     EffIr::Nest { flow_id, .. } => {
                         assert_eq!(flow_id, "seq.draw.investigator")
                     }
-                    other => panic!("expected draw nest, got {other:?}"),
+                    other => panic!("expected draw nest in right group, got {other:?}"),
                 }
             }
-            other => panic!("expected and {{ left, right }}, got {other:?}"),
+            other => panic!("expected and {{ left, right }} SeqGroups, got {other:?}"),
         }
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
         match &flame.effect {
             EffIr::Then { before, then } => {
-                match before.as_ref() {
+                assert_eq!(before.group.len(), 1);
+                assert_eq!(then.group.len(), 1);
+                match &before.group[0] {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.draw.encounter"),
-                    other => panic!("expected draw sequence group, got {other:?}"),
+                    other => panic!("expected draw step in before group, got {other:?}"),
                 }
-                match then.as_ref() {
+                match &then.group[0] {
                     EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.discover_clue");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                     }
-                    other => panic!("expected discover inline group, got {other:?}"),
+                    other => panic!("expected discover step in then group, got {other:?}"),
                 }
             }
-            other => panic!("expected then {{ before, then }} sequence groups, got {other:?}"),
+            other => panic!("expected then {{ before, then }} SeqGroups, got {other:?}"),
         }
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
