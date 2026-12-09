@@ -6,6 +6,8 @@ enum AbilityKind {
 	REACTION,
 	FREE_TRIGGERED,
 	ACTION,
+	## Play asset/event (`PLAY_CARD`); FP Ability IR treats play as a kind symmetric with triggered.
+	PLAY,
 }
 
 var id: StringName = &""
@@ -42,6 +44,7 @@ func is_player_initiated() -> bool:
 		ability_kind == AbilityKind.REACTION
 		or ability_kind == AbilityKind.FREE_TRIGGERED
 		or ability_kind == AbilityKind.ACTION
+		or ability_kind == AbilityKind.PLAY
 	)
 
 
@@ -204,6 +207,8 @@ static func _parse_kind(raw: Variant) -> AbilityKind:
 			return AbilityKind.FREE_TRIGGERED
 		"action":
 			return AbilityKind.ACTION
+		"play":
+			return AbilityKind.PLAY
 		_:
 			return AbilityKind.FORCED
 

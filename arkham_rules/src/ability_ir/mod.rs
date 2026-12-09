@@ -15,6 +15,12 @@ pub type FlowId = String;
 pub type AbilityId = String;
 
 /// Ability shape — closed.
+///
+/// All card descriptive text is an ability (including play text). [`AbilityKind`]
+/// is initiation/window routing among equal kinds; play is not a non-ability
+/// channel. Prefer rules terms for kind literals; invent short stable English
+/// snake_case names only when rules text has none (document in schema §2.0).
+/// Event limbo shell is kind-driven policy, not a second IR shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AbilityKind {
@@ -23,6 +29,8 @@ pub enum AbilityKind {
     /// `[free]` (ArkhamDB text often marks `[fast]`); aligns with reaction/action short names.
     Free,
     Action,
+    /// Play-text ability (`PLAY_CARD` initiation); one kind among equals.
+    Play,
     Constant,
     Revelation,
 }
@@ -587,6 +595,35 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
   }
 }"#;
 
+/// 01088 Emergency Cache — play AbilitySpecIr (event body only).
+///
+/// Event Resolve shell (limbo → effect → `finalize_limbo_discard`) is **kind-driven
+/// policy** for `ability_kind=play` + event cardtype — not a second IR shape and not
+/// encoded in this JSON.
+pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "resource": { "amount": 0 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 3,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
 /// 12126 Forbidden Secrets — revelation AbilitySpecIr (hook/condition/effect split).
 ///
 /// ST.7 fail-by Ask body is **not** inlined here (would violate ST.7-in-plan rule if
@@ -735,6 +772,37 @@ mod tests {
             load_ability_json(&bad).is_err(),
             "legacy free_triggered must fail"
         );
+    }
+
+    #[test]
+    fn emergency_cache_01088_play_loads_and_round_trips() {
+        let spec = load_ability_json(EMERGENCY_CACHE_01088_PLAY_JSON).expect("play");
+        assert_eq!(spec.ability_id, "play:0");
+        assert_eq!(spec.ability_kind, AbilityKind::Play);
+        assert_eq!(spec.hook.flow_id, "seq.ability.resolve");
+        assert_eq!(spec.hook.slot, HookSlot::Resolve);
+        assert_eq!(
+            spec.costs,
+            vec![
+                CostIr::Action { amount: 1 },
+                CostIr::Resource { amount: 0 },
+            ]
+        );
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.gain_resource");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+                assert_eq!(
+                    env.get("investigator"),
+                    Some(&EnvValue::Str("controller".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let again = serde_json::to_string(&spec).unwrap();
+        let spec2 = load_ability_json(&again).unwrap();
+        assert_eq!(spec, spec2);
     }
 
     #[test]
