@@ -440,15 +440,20 @@ pub enum EffIr {
     /// Ordered steps **without** Grimoire Then CREATED gating (e.g. "A and B").
     #[serde(rename = "seq")]
     Seq(Vec<EffIr>),
-    /// Grimoire **Then** — binary, like M2 `Seq(a,b)` but with CREATED gate:
-    /// `then` runs only if `first` successfully resolved (CREATED ≥ 1).
+    /// Grimoire **Then** — joins two **sequence groups** (前后序列组), not merely two leaves.
     ///
-    /// Wire: `{ "then": { "first": <EffIr>, "then": <EffIr> } }`.
-    /// Not a timing slot; not nest; not [`If`]'s `then` branch (that lives under `"if"`).
-    /// Multi-step paper Then chains nest this binary form (right-assoc).
+    /// - `before`: front sequence group (may be [`Seq`], [`Nest`], …; a single leaf = degenerate group).
+    /// - `then`: subsequent sequence group; runs **only if** `before` successfully resolved
+    ///   (CREATED ≥ 1 for the group as a whole).
+    /// - **After rule**: Afters induced by `before` must **not** nest into / interrupt `before`;
+    ///   the `then` group has timing priority over those Afters (flush after the post-Then group).
+    ///
+    /// Wire: `{ "then": { "before": <EffIr>, "then": <EffIr> } }`.
+    /// Not a timing slot; not nest; ≠ [`If`]'s `then` branch (under `"if"`).
+    /// Multi-step paper Then chains right-assoc nest this form.
     #[serde(rename = "then")]
     Then {
-        first: Box<EffIr>,
+        before: Box<EffIr>,
         #[serde(rename = "then")]
         then: Box<EffIr>,
     },
@@ -751,8 +756,8 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             }
             Ok(())
         }
-        EffIr::Then { first, then } => {
-            validate_eff(first)?;
+        EffIr::Then { before, then } => {
+            validate_eff(before)?;
             validate_eff(then)
         }
         EffIr::If {
@@ -902,7 +907,9 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
 
 /// 01564 Drawn to the Flame — draw top encounter. **Then,** discover 2 clues here.
 ///
-/// Printed **Then** → [`EffIr::Then`] (CREATED gate); not bare [`EffIr::Seq`].
+/// Printed **Then** → [`EffIr::Then`] joining two sequence groups (`before` / `then`).
+/// Each side here is a one-step group ([`EffIr::Nest`]); Afters from draw wait until
+/// after the discover group (Grimoire Then priority).
 pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -917,7 +924,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   ],
   "effect": {
     "then": {
-      "first": {
+      "before": {
         "nest": {
           "flow_id": "seq.draw.encounter",
           "env": {
@@ -1447,7 +1454,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   ],
   "effect": {
     "then": {
-      "first": {
+      "before": {
         "nest": {
           "flow_id": "seq.interrupt.cancel",
           "env": {
@@ -5835,14 +5842,14 @@ mod tests {
             ])
         );
         match &ward.effect {
-            EffIr::Then { first, then } => {
-                match first.as_ref() {
+            EffIr::Then { before, then } => {
+                match before.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
-                    other => panic!("expected cancel, got {other:?}"),
+                    other => panic!("expected cancel group, got {other:?}"),
                 }
                 match then.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
-                    other => panic!("expected horror, got {other:?}"),
+                    other => panic!("expected horror group, got {other:?}"),
                 }
             }
             other => panic!("expected then, got {other:?}"),
@@ -6099,20 +6106,20 @@ mod tests {
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
         match &flame.effect {
-            EffIr::Then { first, then } => {
-                match first.as_ref() {
+            EffIr::Then { before, then } => {
+                match before.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.draw.encounter"),
-                    other => panic!("expected encounter draw, got {other:?}"),
+                    other => panic!("expected draw sequence group, got {other:?}"),
                 }
                 match then.as_ref() {
                     EffIr::Nest { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.discover_clue");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                     }
-                    other => panic!("expected discover, got {other:?}"),
+                    other => panic!("expected discover sequence group, got {other:?}"),
                 }
             }
-            other => panic!("expected then {{ first, then }} (Grimoire Then), got {other:?}"),
+            other => panic!("expected then {{ before, then }} sequence groups, got {other:?}"),
         }
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
