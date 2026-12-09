@@ -9742,6 +9742,36 @@ mod tests {
     }
 
     #[test]
+    fn rejects_exhaust_self_and_discard_self_cost_sugar() {
+        let mk = |cost: &str| {
+            format!(
+                r#"{{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {{ "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" }},
+  "condition": {{ "success": false, "performing_is": "controller" }},
+  "limit": "unlimited",
+  "costs": [ {cost} ],
+  "effects": [ {{ "flow": {{ "flow_id": "seq.draw.investigator", "env": {{ "amount": 1, "investigator": "controller" }} }} }} ]
+}}"#
+            )
+        };
+        assert!(
+            load_ability_json(&mk(r#""exhaust_self""#)).is_err(),
+            "exhaust_self sugar must not load"
+        );
+        assert!(
+            load_ability_json(&mk(r#""discard_self""#)).is_err(),
+            "discard_self sugar must not load"
+        );
+        let ok = load_ability_json(&mk(
+            r#"{ "exhaust": { "card": { "ref": "source" } } }"#,
+        ))
+        .expect("structured exhaust");
+        assert_eq!(ok.costs, vec![CostIr::exhaust_source()]);
+    }
+
+    #[test]
     fn rejects_legacy_st6_resolve_slot_name() {
         let bad = r#"{
   "ability_id": "reaction:0",
