@@ -160,6 +160,12 @@ pub struct CondFlat {
     /// Bound PI / RulesMemory key equals literal (Ask cont branch).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_eq: Option<MemoryEqAtom>,
+    /// Zone-move subject cardtype is enemy (12036 / 12102 enter-location filter).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_card_is_enemy: Option<bool>,
+    /// Zone-move destination is the ability controller's location.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination_is_controller_location: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,6 +204,10 @@ pub enum CondTagged {
     InvestigatorHasNoClues(bool),
     #[serde(rename = "memory_eq")]
     MemoryEq(MemoryEqAtom),
+    #[serde(rename = "moved_card_is_enemy")]
+    MovedCardIsEnemy(bool),
+    #[serde(rename = "destination_is_controller_location")]
+    DestinationIsControllerLocation(bool),
 }
 
 impl Cond {
@@ -228,6 +238,14 @@ impl Cond {
                 if let Some(m) = flat.memory_eq.clone() {
                     atoms.push(Cond::Tagged(CondTagged::MemoryEq(m)));
                 }
+                if let Some(v) = flat.moved_card_is_enemy {
+                    atoms.push(Cond::Tagged(CondTagged::MovedCardIsEnemy(v)));
+                }
+                if let Some(v) = flat.destination_is_controller_location {
+                    atoms.push(Cond::Tagged(CondTagged::DestinationIsControllerLocation(
+                        v,
+                    )));
+                }
                 match atoms.len() {
                     0 => Cond::always(),
                     1 => atoms.pop().unwrap(),
@@ -257,6 +275,8 @@ impl Cond {
                 performing_is: None,
                 investigator_has_no_clues: None,
                 memory_eq: None,
+                moved_card_is_enemy: None,
+                destination_is_controller_location: None,
             })
         )
     }
@@ -343,6 +363,8 @@ pub enum LimitPeriod {
     Round,
     Phase,
     Game,
+    /// Investigator turn (12104 "first time … each turn").
+    Turn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -387,6 +409,10 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.skill_test",
     "seq.effect.place_clue",
     "seq.effect.take_horror",
+    // NotZ B2/B3 — weakness + timed play leaves
+    "seq.zone.move",
+    "seq.effect.discard_card",
+    "seq.effect.take_damage",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -800,6 +826,163 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   }
 }"#;
 
+/// 12036 Gather Intel — Fast timed play when an enemy enters your location.
+///
+/// `ability_kind` stays `play`. Fast → Play channel charges **no** action (do not
+/// invent action in `costs`). Printed resource 1 is the only cost here.
+/// Hook = zone-move step (spawn/move both settle placement via `seq.zone.move`);
+/// printed *when* → `WHEN`. Filter enemy→controller location is condition.
+pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "moved_card_is_enemy": true,
+    "destination_is_controller_location": true
+  },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 2,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12102 Pursued — revelation: put into threat area (zone move; enter-play filter).
+pub const PURSUED_12102_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.enter_hand",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.zone.move",
+      "env": {
+        "card": "self",
+        "to": "controller_threat_area"
+      }
+    }
+  }
+}"#;
+
+/// 12102 Forced — after an enemy enters your location: take 1 horror.
+///
+/// Printed *After* → `AFTER` (contrast 12036 Fast play *when* → `WHEN` on same step).
+pub const PURSUED_12102_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "moved_card_is_enemy": true,
+    "destination_is_controller_location": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12102 Activate — spend 2 actions: discard this card.
+///
+/// `[action][action]` printed costs → [`CostIr::Action`] amount 2 (not a Play channel).
+pub const PURSUED_12102_ACTION_JSON: &str = r#"{
+  "ability_id": "action:2",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discard_card",
+      "env": {
+        "card": "self"
+      }
+    }
+  }
+}"#;
+
+/// 12103 Syndicate Obligations — Forced after spend ≥1 resource: take 1 damage.
+///
+/// Spend/Pay hearability is still thin in Catalog; IR mints hook on
+/// `seq.effect.lose_resources` as the closest closed spend-settlement leaf until a
+/// dedicated pay-spend timing id is cast. Amount ≥1 is runtime filter (not Cond yet).
+pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.lose_resources",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12104 Wounded — Forced first move each turn: take 1 damage.
+///
+/// Subject=controller filter is a runtime/Cond gap (do not misuse `performing_is`,
+/// which is skill-test-scoped). Limit carries the "first … each turn" quota.
+pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "turn" },
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -949,6 +1132,93 @@ mod tests {
         }
         let again = serde_json::to_string(&spec).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), spec);
+    }
+
+    #[test]
+    fn gather_intel_12036_fast_timed_play_loads() {
+        let spec = load_ability_json(GATHER_INTEL_12036_PLAY_JSON).expect("12036");
+        assert_eq!(spec.ability_kind, AbilityKind::Play);
+        assert_eq!(spec.hook.flow_id, "seq.zone.move");
+        assert_eq!(spec.hook.slot, HookSlot::When);
+        assert_eq!(spec.costs, vec![CostIr::Resource { amount: 1 }]);
+        let norm = spec.condition.normalize();
+        match norm {
+            Cond::Tagged(CondTagged::All(xs)) => {
+                assert_eq!(xs.len(), 2);
+                assert!(matches!(
+                    &xs[0],
+                    Cond::Tagged(CondTagged::MovedCardIsEnemy(true))
+                ));
+                assert!(matches!(
+                    &xs[1],
+                    Cond::Tagged(CondTagged::DestinationIsControllerLocation(true))
+                ));
+            }
+            other => panic!("expected All filter, got {other:?}"),
+        }
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.draw.investigator");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let again = serde_json::to_string(&spec).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), spec);
+    }
+
+    #[test]
+    fn pursued_12102_three_units_load() {
+        let rev = load_ability_json(PURSUED_12102_REVELATION_JSON).expect("rev");
+        assert_eq!(rev.ability_kind, AbilityKind::Revelation);
+        assert_eq!(rev.hook.flow_id, "seq.enter_hand");
+        match &rev.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.zone.move");
+                assert_eq!(env.get("to"), Some(&EnvValue::Str("controller_threat_area".into())));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let forced = load_ability_json(PURSUED_12102_FORCED_JSON).expect("forced");
+        assert_eq!(forced.ability_kind, AbilityKind::Forced);
+        assert_eq!(forced.hook.slot, HookSlot::After);
+        match &forced.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let act = load_ability_json(PURSUED_12102_ACTION_JSON).expect("action");
+        assert_eq!(act.ability_kind, AbilityKind::Action);
+        assert_eq!(act.costs, vec![CostIr::Action { amount: 2 }]);
+        match &act.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.discard_card");
+                assert_eq!(env.get("card"), Some(&EnvValue::Str("self".into())));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn weakness_12103_12104_forced_load() {
+        let s = load_ability_json(SYNDICATE_12103_FORCED_JSON).expect("12103");
+        assert_eq!(s.hook.flow_id, "seq.effect.lose_resources");
+        match &s.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let w = load_ability_json(WOUNDED_12104_FORCED_JSON).expect("12104");
+        assert_eq!(w.hook.flow_id, "seq.effect.move");
+        assert_eq!(
+            w.limit,
+            LimitIr::OncePer {
+                once_per: LimitPeriod::Turn
+            }
+        );
+        let again = serde_json::to_string(&w).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), w);
     }
 
     #[test]
