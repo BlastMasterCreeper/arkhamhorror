@@ -336,7 +336,41 @@
         "amount": 1,
         "direct": false
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "destination"
+            },
+            {
+              "location_of": {
+                "ref": "source"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "mover"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01114": {
     "definition_id": "01114",
@@ -386,7 +420,41 @@
         "amount": 1,
         "direct": false
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "destination"
+            },
+            {
+              "location_of": {
+                "ref": "source"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "investigator": "mover"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01115": {
     "definition_id": "01115",
@@ -984,7 +1052,40 @@
         "template": "draw",
         "amount": 3
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 3,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01127": {
     "definition_id": "01127",
@@ -1060,7 +1161,41 @@
         "body": "Heal 3 damage. (Limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "damage",
+              "amount": 3,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01129": {
     "definition_id": "01129",
@@ -1152,7 +1287,40 @@
         "template": "gain_resources",
         "amount": 3
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 3,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01131": {
     "definition_id": "01131",
@@ -1190,7 +1358,41 @@
         "body": "Heal 3 horror. (Limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.heal",
+            "env": {
+              "kind": "horror",
+              "amount": 3,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01132": {
     "definition_id": "01132",

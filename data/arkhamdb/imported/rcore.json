@@ -40,6 +40,23 @@
       ],
       "count_cards": 7,
       "denominator_with_text": 189
+    },
+    "ability_spec_ir_rcore_r2": {
+      "batch": "R2",
+      "codes": [
+        "01113",
+        "01114",
+        "01126",
+        "01128",
+        "01130",
+        "01131",
+        "01526",
+        "01543",
+        "01546",
+        "01575"
+      ],
+      "count_cards": 10,
+      "denominator_with_text": 189
     }
   },
   "01501": {
@@ -1158,7 +1175,48 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Place 3 ammo tokens on a [[Firearm]] asset controlled by an investigator at your location.",
-    "duplicate_of": "01026"
+    "duplicate_of": "01026",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 2
+            }
+          }
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01526:firearm",
+            "kind": "target_entity",
+            "candidates_spec": "firearm_asset_controlled_at:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_firearm",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.effect.place_token",
+                "env": {
+                  "token": "ammo",
+                  "amount": 3,
+                  "target": "memory:picked_firearm"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01527": {
     "definition_id": "01527",
@@ -1862,7 +1920,47 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play only during your turn.\nChoose an investigator at your location. That investigator draws 3 cards.",
-    "duplicate_of": "01043"
+    "duplicate_of": "01043",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 0
+            }
+          }
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01543:investigator",
+            "kind": "target_entity",
+            "candidates_spec": "investigators_at:controller_location",
+            "default_spec": "first_viable",
+            "bind_key": "picked_investigator",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.draw.investigator",
+                "env": {
+                  "amount": 3,
+                  "investigator": "memory:picked_investigator"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01544": {
     "definition_id": "01544",
@@ -2005,7 +2103,34 @@
         "timing": "when_reveal_chaos_token"
       }
     ],
-    "duplicate_of": "01046"
+    "duplicate_of": "01046",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.effect.evade",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          "exhaust_self"
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01547": {
     "definition_id": "01547",
@@ -3196,7 +3321,34 @@
         "timing": "when_reveal_chaos_token"
       }
     ],
-    "duplicate_of": "01075"
+    "duplicate_of": "01075",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.skill_test",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "success": false
+        },
+        "limit": "unlimited",
+        "costs": [
+          "exhaust_self"
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01576": {
     "definition_id": "01576",

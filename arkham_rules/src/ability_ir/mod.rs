@@ -993,6 +993,275 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
   }
 }"#;
 
+/// === Revised Core R2 — easy player + NotZ location leaves ===
+
+/// 01526 Extra Ammunition — place 3 ammo on a Firearm asset at your location.
+pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 2 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "01526:firearm",
+      "kind": "target_entity",
+      "candidates_spec": "firearm_asset_controlled_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_firearm",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 3,
+            "target": "memory:picked_firearm"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 01543 Cryptic Research — Fast: choose investigator here → draw 3.
+pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 0 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "01543:investigator",
+      "kind": "target_entity",
+      "candidates_spec": "investigators_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_investigator",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 3,
+            "investigator": "memory:picked_investigator"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 01546 Pickpocketing — after evade: exhaust → draw 1.
+pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01575 Rabbit's Foot — after you fail a skill test: exhaust → draw 1.
+pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "AFTER"
+  },
+  "condition": { "success": false },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01126 Southside — `[action]` Draw 3 cards (once per game).
+pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "game" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 3,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01128 St. Mary's Hospital — `[action]` Heal 3 damage (once per game).
+pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "game" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.heal",
+      "env": {
+        "kind": "damage",
+        "amount": 3,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01130 Downtown — `[action]` Gain 3 resources (once per game).
+pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "game" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 3,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01131 Downtown — `[action]` Heal 3 horror (once per game).
+pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "game" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.heal",
+      "env": {
+        "kind": "horror",
+        "amount": 3,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 01113 Attic — Forced after you enter: take 1 horror.
+pub const ATTIC_01113_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      { "step": "destination" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "mover"
+      }
+    }
+  }
+}"#;
+
+/// 01114 Cellar — Forced after you enter: take 1 damage.
+pub const CELLAR_01114_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      { "step": "destination" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "mover"
+      }
+    }
+  }
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -4747,6 +5016,124 @@ mod tests {
         let a = load_ability_json(EMERGENCY_CACHE_01088_PLAY_JSON).unwrap();
         let b = load_ability_json(EMERGENCY_CACHE_01588_PLAY_JSON).unwrap();
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn rcore_r2_player_and_locations_load() {
+        let ammo = load_ability_json(EXTRA_AMMUNITION_01526_PLAY_JSON).expect("01526");
+        match &ammo.effect {
+            EffIr::Ask {
+                candidates_spec,
+                cont,
+                ..
+            } => {
+                assert_eq!(
+                    candidates_spec,
+                    "firearm_asset_controlled_at:controller_location"
+                );
+                match cont.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.place_token");
+                        assert_eq!(env.get("token"), Some(&EnvValue::Str("ammo".into())));
+                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+                    }
+                    other => panic!("expected place_token, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let cryptic = load_ability_json(CRYPTIC_RESEARCH_01543_PLAY_JSON).expect("01543");
+        match &cryptic.effect {
+            EffIr::Ask { cont, .. } => match cont.as_ref() {
+                EffIr::Nest { flow_id, env } => {
+                    assert_eq!(flow_id, "seq.draw.investigator");
+                    assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+                }
+                other => panic!("expected draw nest, got {other:?}"),
+            },
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let pick = load_ability_json(PICKPOCKETING_01546_REACTION_JSON).expect("01546");
+        assert_eq!(pick.hook.flow_id, "seq.effect.evade");
+        assert_eq!(pick.costs, vec![CostIr::ExhaustSelf]);
+
+        let foot = load_ability_json(RABBITS_FOOT_01575_REACTION_JSON).expect("01575");
+        assert_eq!(foot.hook.flow_id, "seq.skill_test");
+        assert_eq!(foot.hook.slot, HookSlot::After);
+        assert_eq!(
+            foot.condition.normalize(),
+            Cond::Tagged(CondTagged::Success(false))
+        );
+
+        let south = load_ability_json(SOUTHSIDE_01126_ACTION_JSON).expect("01126");
+        assert!(matches!(south.limit, LimitIr::OncePer { once_per: LimitPeriod::Game }));
+        match &south.effect {
+            EffIr::Nest { env, .. } => assert_eq!(env.get("amount"), Some(&EnvValue::Int(3))),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let mary = load_ability_json(ST_MARYS_01128_ACTION_JSON).expect("01128");
+        match &mary.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.heal");
+                assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+            }
+            other => panic!("expected heal, got {other:?}"),
+        }
+
+        let dt_res = load_ability_json(DOWNTOWN_01130_ACTION_JSON).expect("01130");
+        match &dt_res.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
+            other => panic!("expected gain, got {other:?}"),
+        }
+
+        let dt_hor = load_ability_json(DOWNTOWN_01131_ACTION_JSON).expect("01131");
+        match &dt_hor.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+            }
+            other => panic!("expected heal horror, got {other:?}"),
+        }
+
+        let attic = load_ability_json(ATTIC_01113_FORCED_JSON).expect("01113");
+        assert_eq!(attic.hook.flow_id, "seq.effect.move");
+        match &attic.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.take_horror");
+                assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
+            }
+            other => panic!("expected horror, got {other:?}"),
+        }
+
+        let cellar = load_ability_json(CELLAR_01114_FORCED_JSON).expect("01114");
+        match &cellar.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.take_damage");
+                assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
+            }
+            other => panic!("expected damage, got {other:?}"),
+        }
+
+        for json in [
+            EXTRA_AMMUNITION_01526_PLAY_JSON,
+            CRYPTIC_RESEARCH_01543_PLAY_JSON,
+            PICKPOCKETING_01546_REACTION_JSON,
+            RABBITS_FOOT_01575_REACTION_JSON,
+            SOUTHSIDE_01126_ACTION_JSON,
+            ST_MARYS_01128_ACTION_JSON,
+            DOWNTOWN_01130_ACTION_JSON,
+            DOWNTOWN_01131_ACTION_JSON,
+            ATTIC_01113_FORCED_JSON,
+            CELLAR_01114_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
     }
 
     #[test]
