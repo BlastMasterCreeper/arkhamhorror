@@ -188,7 +188,10 @@ static func _damage_legs(
 ) -> Dictionary:
 	## 已定主体腿：PreImpact WOULD→WHEN→Apply（与承伤对称）。
 	var scope: StringName = inv_id if inv_id != &"" else &"deal_out"
-	var pre := DealPreImpact.apply_legs(game_ctx, kind, legs, scope)
+	var cause_source: StringName = params.get(
+		"cause_source", params.get("source", params.get("card_id", &""))
+	) as StringName
+	var pre := DealPreImpact.apply_legs(game_ctx, kind, legs, scope, cause_source)
 	var applied := int(pre.get("amount", 0))
 	var final_legs: Array = pre.get("legs", []) as Array
 	var subjects: Array[StringName] = []
@@ -206,7 +209,8 @@ static func _damage_legs(
 			"amount": applied,
 			"multi": true,
 			"subjects": subjects,
-			"source": params.get("source", params.get("card_id", &"")),
+			"source": cause_source,
+			"cause_source": cause_source,
 			"direct": is_direct,
 			"preimpact": true,
 		}

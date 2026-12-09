@@ -112,13 +112,19 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(ATTACK_DAMAGE) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
+	## 基本战无宿主卡：cause_source = 调查员 id（controller_of 视身份自控）。
+	var fight_cause_source: StringName = extra.get("source_card_id", inv_id) as StringName
+	if fight_cause_source == &"":
+		fight_cause_source = inv_copy
 	test.enqueue_st7_success(
 		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
 		func(_ctx: SkillTestContext) -> void:
 			var plan := AmountPlan.attack_damage_single(enemy_id_copy, 1)
 			if game_ctx != null and game_ctx.modifiers != null:
 				plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
-			ModifierEngine.settle_amount_plan(game_ctx, plan),
+			ModifierEngine.settle_amount_plan(
+				game_ctx, plan, {"cause_source": fight_cause_source, "inv_id": inv_copy}
+			),
 		&"fight.damage"
 	)
 	test.enqueue_st7_fail(

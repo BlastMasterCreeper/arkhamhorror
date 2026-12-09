@@ -186,6 +186,8 @@ pub enum StepField {
     Location,
     /// Absolute fail-by margin on the hooked skill-test frame (ST.6+).
     FailBy,
+    /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
+    CauseSource,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -256,6 +258,9 @@ pub enum Val {
     },
     #[serde(rename = "location_of")]
     LocationOf(Box<Val>),
+    /// Controller (investigator) of a card Val — e.g. `controller_of(step:cause_source)`.
+    #[serde(rename = "controller_of")]
+    ControllerOf(Box<Val>),
     /// Locations connected to a hub (entity → its location, or a location Val).
     #[serde(rename = "connecting_to")]
     ConnectingTo(Box<Val>),
@@ -406,6 +411,10 @@ impl Val {
 
     pub fn location_of(of: Val) -> Self {
         Self::LocationOf(Box::new(of))
+    }
+
+    pub fn controller_of(of: Val) -> Self {
+        Self::ControllerOf(Box::new(of))
     }
 
     pub fn connecting_to(of: Val) -> Self {
@@ -1009,6 +1018,7 @@ fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
         Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
         Val::Proj { of, .. }
         | Val::LocationOf(of)
+        | Val::ControllerOf(of)
         | Val::ConnectingTo(of)
         | Val::ZoneOf(of)
         | Val::Char { of, .. }
@@ -1404,10 +1414,10 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
 
 /// 01522 Evidence! — Fast play after you defeat an enemy: discover 1 clue here.
 ///
-/// `seq.enemy.defeat` env/TC = `enemy_id` / `location_id` / `definition_id` / `cause`
-/// (subject enemy). **No** `performing` step field — `performing_is` is skill-test-scoped.
-/// Paper "you defeat" attribution is a Cond/runtime gap (same honesty as 12018 / 12104);
-/// do not misuse `performing_is` here.
+/// "You defeat" = controller of the **card that caused** the damage/effect leading to
+/// defeat == ability controller. Defeat frame exposes `cause_source` (card); Cond is
+/// `Eq(controller_of(step:cause_source), ref:controller)`. **Not** `performing_is`
+/// (skill-test-scoped) and **not** `always`.
 pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -1416,7 +1426,16 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "controller_of": {
+          "step": "cause_source"
+        }
+      },
+      {
+        "ref": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -6911,8 +6930,7 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
 ///
 /// Constant "+1 combat" is a separate ability unit (not this JSON).
 /// Hook on defeat named flow AFTER; exhaust is ability cost.
-/// `seq.enemy.defeat` does **not** expose `performing` — "you defeat" filter is a
-/// Cond/runtime gap (`always` for now; do not misuse `performing_is`).
+/// Same "you defeat" Cond as 01522: `controller_of(cause_source) == controller`.
 pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -6921,7 +6939,16 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "controller_of": {
+          "step": "cause_source"
+        }
+      },
+      {
+        "ref": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -7505,6 +7532,13 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
         assert_eq!(spec.hook.flow_id, "seq.enemy.defeat");
         assert_eq!(spec.hook.slot, HookSlot::After);
+        assert_eq!(
+            spec.condition.normalize(),
+            Cond::eq(
+                Val::controller_of(Val::step(StepField::CauseSource)),
+                Val::entity(EntityRef::Controller)
+            )
+        );
         assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
         match &spec.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
@@ -8237,7 +8271,10 @@ mod tests {
         assert_eq!(evidence.hook.slot, HookSlot::After);
         assert_eq!(
             evidence.condition.normalize(),
-            Cond::Tagged(CondTagged::Always)
+            Cond::eq(
+                Val::controller_of(Val::step(StepField::CauseSource)),
+                Val::entity(EntityRef::Controller)
+            )
         );
 
         let sneak = load_ability_json(SNEAK_ATTACK_01552_PLAY_JSON).expect("01552");

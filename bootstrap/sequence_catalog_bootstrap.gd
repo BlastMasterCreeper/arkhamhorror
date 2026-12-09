@@ -426,7 +426,9 @@ static func _register_enemy_flows(catalog: SequenceCatalog) -> void:
 			return TriggeringCondition.enemy_defeated(
 				p.get("enemy_id", &"") as StringName,
 				p.get("location_id", &"") as StringName,
-				p.get("definition_id", &"") as StringName
+				p.get("definition_id", &"") as StringName,
+				&"after_enemy_defeated",
+				p.get("cause_source", &"") as StringName
 			),
 		defeat_resolve
 	)

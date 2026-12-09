@@ -14,11 +14,13 @@ const PENDING_HORROR_LEGS := &"pending_deal_out_horror_legs"
 
 
 ## 单 kind 已定腿：WOULD→WHEN→Apply。
+## `cause_source` = 伤害来源卡（敌人过线时写入 defeat 帧）。
 static func apply_legs(
 	game_ctx: GameContext,
 	kind: StringName,
 	legs: Array,
-	scope_id: StringName
+	scope_id: StringName,
+	cause_source: StringName = &""
 ) -> Dictionary:
 	if game_ctx == null or game_ctx.mutator == null:
 		return {"ok": false, "amount": 0, "legs": []}
@@ -34,7 +36,7 @@ static func apply_legs(
 	_clear_pending(game_ctx, sid)
 	if final_amt <= 0:
 		return {"ok": false, "amount": 0, "kind": kind, "prevented": true, "legs": []}
-	var applied := _apply(game_ctx, kind, final_legs)
+	var applied := _apply(game_ctx, kind, final_legs, cause_source)
 	if kind == &"horror":
 		DealAfflictionReport.patch_current(game_ctx, 0, applied)
 	else:
@@ -53,7 +55,8 @@ static func apply_bundle(
 	game_ctx: GameContext,
 	damage_legs: Array,
 	horror_legs: Array,
-	scope_id: StringName
+	scope_id: StringName,
+	cause_source: StringName = &""
 ) -> Dictionary:
 	if game_ctx == null or game_ctx.mutator == null:
 		return {"ok": false, "amount": 0, "damage": 0, "horror": 0}
@@ -80,9 +83,9 @@ static func apply_bundle(
 	var applied_d := 0
 	var applied_h := 0
 	if final_d > 0:
-		applied_d = _apply(game_ctx, &"damage", final_d_legs)
+		applied_d = _apply(game_ctx, &"damage", final_d_legs, cause_source)
 	if final_h > 0:
-		applied_h = _apply(game_ctx, &"horror", final_h_legs)
+		applied_h = _apply(game_ctx, &"horror", final_h_legs, cause_source)
 	DealAfflictionReport.patch_current(game_ctx, applied_d, applied_h)
 	return {
 		"ok": applied_d > 0 or applied_h > 0,
@@ -192,7 +195,12 @@ static func _clear_pending(game_ctx: GameContext, scope_id: StringName) -> void:
 	game_ctx.memory.set_referent(scope_id, PENDING_HORROR_LEGS, [])
 
 
-static func _apply(game_ctx: GameContext, kind: StringName, legs: Array) -> int:
+static func _apply(
+	game_ctx: GameContext,
+	kind: StringName,
+	legs: Array,
+	cause_source: StringName = &""
+) -> int:
 	var applied := 0
 	for raw in legs:
 		if not (raw is Dictionary):
@@ -201,7 +209,7 @@ static func _apply(game_ctx: GameContext, kind: StringName, legs: Array) -> int:
 		var amt := int((raw as Dictionary).get("amount", 0))
 		if sid == &"" or amt <= 0:
 			continue
-		applied += DealSubject.apply(game_ctx, kind, sid, amt)
+		applied += DealSubject.apply(game_ctx, kind, sid, amt, cause_source)
 	return applied
 
 

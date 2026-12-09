@@ -54,15 +54,20 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 
 
 ## 伤害后常态检测：damage ≥ health → 击败（cause=damage_cap）。
-static func check_enemy_damage_cap(game_ctx: GameContext, enemy_id: StringName) -> Dictionary:
-	return nest_or_run(
-		game_ctx,
-		{
-			"subject": SUBJECT_ENEMY,
-			"enemy_id": enemy_id,
-			"cause": CAUSE_DAMAGE_CAP,
-		}
-	)
+## `cause_source` = 导致本击过线的来源卡（「you defeat」Cond 读 step:cause_source）。
+static func check_enemy_damage_cap(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName = &""
+) -> Dictionary:
+	var params := {
+		"subject": SUBJECT_ENEMY,
+		"enemy_id": enemy_id,
+		"cause": CAUSE_DAMAGE_CAP,
+	}
+	if cause_source != &"":
+		params["cause_source"] = cause_source
+	return nest_or_run(game_ctx, params)
 
 
 ## 调查员伤/恐常态检测。
@@ -167,15 +172,19 @@ static func deal_horror_to_asset(
 	return check
 
 
-static func defeat_enemy_effect(game_ctx: GameContext, enemy_id: StringName) -> Dictionary:
-	return nest_or_run(
-		game_ctx,
-		{
-			"subject": SUBJECT_ENEMY,
-			"enemy_id": enemy_id,
-			"cause": CAUSE_EFFECT,
-		}
-	)
+static func defeat_enemy_effect(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName = &""
+) -> Dictionary:
+	var params := {
+		"subject": SUBJECT_ENEMY,
+		"enemy_id": enemy_id,
+		"cause": CAUSE_EFFECT,
+	}
+	if cause_source != &"":
+		params["cause_source"] = cause_source
+	return nest_or_run(game_ctx, params)
 
 
 static func defeat_investigator_effect(game_ctx: GameContext, inv_id: StringName) -> Dictionary:
@@ -316,6 +325,11 @@ static func _normalize_params(game_ctx: GameContext, params: Dictionary) -> Dict
 		p["definition_id"] = p.get("definition_id", _enemy_definition_id(game_ctx, enemy_id))
 		if not p.has("cause"):
 			p["cause"] = CAUSE_DAMAGE_CAP
+		## 保留 cause_source（导致击败的来源卡）；空串也保留键以便 TC/Cond 读 step。
+		if not p.has("cause_source"):
+			p["cause_source"] = &""
+		else:
+			p["cause_source"] = p.get("cause_source", &"") as StringName
 	elif subject == SUBJECT_INVESTIGATOR:
 		var inv_id: StringName = p.get(
 			"investigator_id", p.get("inv_id", &"")

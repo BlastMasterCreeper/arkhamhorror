@@ -1007,14 +1007,18 @@ func _execute_deal_damage_enemy(node: CompositionNode) -> bool:
 	if enemy_id == &"":
 		return false
 	var amount := maxi(node.marker_delta, 1)
-	var result := EnemyDefeatResolver.deal_damage(_game_ctx, enemy_id, amount)
+	## 能力宿主卡 = 击败 cause_source（「you defeat」）。
+	var cause_source: StringName = node.card_id
+	var result := EnemyDefeatResolver.deal_damage(
+		_game_ctx, enemy_id, amount, cause_source
+	)
 	var ok := bool(result.get("ok", false))
 	if ok:
 		_last_step_enemy_id = enemy_id
 		_log.log(
 			AhcEnums.LogCategory.CARD,
 			"composition:deal_damage_enemy",
-			{"enemy": enemy_id, "amount": amount}
+			{"enemy": enemy_id, "amount": amount, "cause_source": cause_source}
 		)
 	return ok
 

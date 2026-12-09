@@ -1191,7 +1191,16 @@
           "slot": "AFTER"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "controller_of": {
+                "step": "cause_source"
+              }
+            },
+            {
+              "ref": "controller"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [

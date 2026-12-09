@@ -690,11 +690,13 @@ static func enemy_attack(
 
 
 ## 敌人被击败（defeat）· WHEN/AFTER 在离场前收集（06 §3.2.4）。
+## `cause_source` = 导致击败的来源卡（「you defeat」Cond 读 step:cause_source）。
 static func enemy_defeated(
 	enemy_id: StringName,
 	location_id: StringName = &"",
 	definition_id: StringName = &"",
-	after_timing: StringName = &"after_enemy_defeated"
+	after_timing: StringName = &"after_enemy_defeated",
+	cause_source: StringName = &""
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
 	t.id = StringName("enemy_defeated_%s_%d" % [enemy_id, Time.get_ticks_msec()])
@@ -705,6 +707,7 @@ static func enemy_defeated(
 		"enemy_id": enemy_id,
 		"location_id": location_id,
 		"definition_id": definition_id,
+		"cause_source": cause_source,
 	}
 	return t
 
@@ -721,7 +724,8 @@ static func defeat(
 			enemy_id,
 			params.get("location_id", &"") as StringName,
 			params.get("definition_id", &"") as StringName,
-			after_timing
+			after_timing,
+			params.get("cause_source", &"") as StringName
 		)
 	var inv_id: StringName = params.get(
 		"investigator_id", params.get("inv_id", &"")
