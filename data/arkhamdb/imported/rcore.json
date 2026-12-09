@@ -1191,7 +1191,7 @@
           "slot": "AFTER"
         },
         "condition": {
-          "performing_is": "controller"
+          "always": null
         },
         "limit": "unlimited",
         "costs": [

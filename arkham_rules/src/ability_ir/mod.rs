@@ -1403,6 +1403,11 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
 }"#;
 
 /// 01522 Evidence! — Fast play after you defeat an enemy: discover 1 clue here.
+///
+/// `seq.enemy.defeat` env/TC = `enemy_id` / `location_id` / `definition_id` / `cause`
+/// (subject enemy). **No** `performing` step field — `performing_is` is skill-test-scoped.
+/// Paper "you defeat" attribution is a Cond/runtime gap (same honesty as 12018 / 12104);
+/// do not misuse `performing_is` here.
 pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -1411,7 +1416,7 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "performing_is": "controller"
+    "always": null
   },
   "limit": "unlimited",
   "costs": [
@@ -6906,6 +6911,8 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
 ///
 /// Constant "+1 combat" is a separate ability unit (not this JSON).
 /// Hook on defeat named flow AFTER; exhaust is ability cost.
+/// `seq.enemy.defeat` does **not** expose `performing` — "you defeat" filter is a
+/// Cond/runtime gap (`always` for now; do not misuse `performing_is`).
 pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -8230,7 +8237,7 @@ mod tests {
         assert_eq!(evidence.hook.slot, HookSlot::After);
         assert_eq!(
             evidence.condition.normalize(),
-            Cond::Tagged(CondTagged::PerformingIs(EntityRef::Controller))
+            Cond::Tagged(CondTagged::Always)
         );
 
         let sneak = load_ability_json(SNEAK_ATTACK_01552_PLAY_JSON).expect("01552");
