@@ -21,8 +21,10 @@
 data/arkhamdb/
   schema/           # card_schema.json 等
   index/            # types, packs, factions, cycles, encounters, subtypes
-  pack/core/        # core_2026.json, core_2026_encounter.json（已同步）
+  pack/core/        # rcore / core / core_encounter（NotZ 基线）+ core_2026*
+  pack/{dwl,ptc,…}/ # rcore 替牌 duplicate_of 原包（解析用）
   translations/zh-cn/pack/core/   # 中文卡名/文本（可选）
+  imported/         # arkhamdb_import.py 引擎归一化；rcore 已展开 duplicate_of
   reports/          # 分析脚本输出
   SOURCE.txt        # upstream 路径记录
 tools/
@@ -31,10 +33,13 @@ tools/
   analyze_arkhamdb_cards.py   # 同上（跨平台，需 Python 3）
 ```
 
+**NotZ / Revised Core 基线**（2026-12-09）：`pack/core/rcore.json` + `core_encounter.json`；导入 `imported/rcore.json`（116，桩已解析）+ `imported/core_encounter.json`（80）。Godot：`ArkhamDbCardLoader.load_revised_core()`。
+
 同步更多扩展：
 
 ```powershell
-.\tools\sync_arkhamdb_data.ps1 -PackCodes dwl,tmm,tece -IncludeZhCn
+.\tools\sync_arkhamdb_data.ps1 -PackCodes rcore,core,core_encounter -IncludeZhCn
+python tools/arkhamdb_import.py rcore core_encounter
 python tools/analyze_arkhamdb_cards.py
 ```
 
@@ -191,7 +196,8 @@ Gained characteristics 统计：[`core_2026_gained_characteristics.md`](../data/
 
 ### Phase 5 — 扩展包（P2+）
 
-- [ ] `rcore` / `dwl` / … 按 cycle 同步
+- [x] `rcore` + 经典 `core` / `core_encounter` 同步；`import` 展开 `duplicate_of` / `back_link`（2026-12-09）
+- [ ] 其余 cycle（`dwl` 全量等）按需同步
 - [ ] Taboo / parallel / promo 单独策略
 - [ ] CI：`analyze_arkhamdb_cards.ps1` 回归报告 diff
 

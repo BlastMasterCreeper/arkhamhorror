@@ -335,6 +335,68 @@ def _merge_encounter_back(out: dict[str, Any], linked: dict[str, Any]) -> None:
         out["prey_instruction"] = prey
 
 
+def build_pack_card_index() -> dict[str, dict[str, Any]]:
+    """Index every pack card by `code` (later files override earlier on collision)."""
+    index: dict[str, dict[str, Any]] = {}
+    if not PACK_DIR.exists():
+        return index
+    for path in sorted(PACK_DIR.rglob("*.json")):
+        try:
+            cards = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(cards, list):
+            continue
+        for card in cards:
+            code = card.get("code")
+            if isinstance(code, str) and code:
+                index[code] = card
+    return index
+
+
+def resolve_card_source(
+    card: dict[str, Any], index: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Expand `duplicate_of` stubs and `back_link` into a convertible card.
+
+    Revised Core (`rcore`) entries are reprint stubs: keep the rcore `code` /
+    `pack_code` / quantity overrides, pull rules text and type from the source.
+    Encounter agendas may use `back_link` instead of an embedded `linked_card`.
+    """
+    resolved = dict(card)
+    dup = resolved.get("duplicate_of")
+    if isinstance(dup, str) and dup and not resolved.get("type_code"):
+        source = index.get(dup)
+        if source is None:
+            return resolved
+        merged = dict(source)
+        # Stub identity / product fields win.
+        for key in (
+            "code",
+            "pack_code",
+            "position",
+            "quantity",
+            "illustrator",
+            "duplicate_of",
+            "alternate_of",
+        ):
+            if key in resolved and resolved[key] is not None:
+                merged[key] = resolved[key]
+        resolved = merged
+
+    back_link = resolved.get("back_link")
+    if (
+        isinstance(back_link, str)
+        and back_link
+        and not isinstance(resolved.get("linked_card"), dict)
+    ):
+        linked = index.get(back_link)
+        if linked is not None:
+            resolved = dict(resolved)
+            resolved["linked_card"] = linked
+    return resolved
+
+
 def convert_card(card: dict[str, Any]) -> dict[str, Any] | None:
     type_code = card.get("type_code")
     if not type_code:
@@ -406,7 +468,9 @@ def convert_card(card: dict[str, Any]) -> dict[str, Any] | None:
     return out
 
 
-def import_pack(pack_name: str) -> dict[str, Any]:
+def import_pack(
+    pack_name: str, index: dict[str, dict[str, Any]] | None = None
+) -> dict[str, Any]:
     path = PACK_DIR / "core" / f"{pack_name}.json"
     if not path.exists():
         # search all pack subdirs
@@ -415,20 +479,34 @@ def import_pack(pack_name: str) -> dict[str, Any]:
             raise FileNotFoundError(path)
         path = matches[0]
     cards = json.loads(path.read_text(encoding="utf-8"))
+    card_index = index if index is not None else build_pack_card_index()
     out: dict[str, Any] = {
         "_meta": {
             "source": str(path.relative_to(ROOT)).replace("\\", "/"),
             "pack": pack_name,
             "count": 0,
             "skipped": 0,
+            "resolved_duplicates": 0,
+            "resolved_back_links": 0,
         }
     }
     for card in cards:
-        converted = convert_card(card)
+        raw_has_type = bool(card.get("type_code"))
+        raw_has_linked = isinstance(card.get("linked_card"), dict)
+        resolved = resolve_card_source(card, card_index)
+        if not raw_has_type and resolved.get("type_code") and card.get("duplicate_of"):
+            out["_meta"]["resolved_duplicates"] += 1
+        if (
+            not raw_has_linked
+            and isinstance(resolved.get("linked_card"), dict)
+            and card.get("back_link")
+        ):
+            out["_meta"]["resolved_back_links"] += 1
+        converted = convert_card(resolved)
         if converted is None:
             out["_meta"]["skipped"] += 1
             continue
-        out[card["code"]] = converted
+        out[resolved["code"]] = converted
         out["_meta"]["count"] += 1
     out["_meta"]["ability_compile_summary"] = summarize_compile(out)
     return out
@@ -440,16 +518,22 @@ def main() -> None:
         "packs",
         nargs="*",
         default=["core_2026", "core_2026_encounter"],
-        help="Pack file stems (e.g. core_2026)",
+        help="Pack file stems (e.g. core_2026, rcore, core_encounter)",
     )
     args = parser.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    card_index = build_pack_card_index()
     for pack in args.packs:
-        data = import_pack(pack)
+        data = import_pack(pack, index=card_index)
         out_path = OUT_DIR / f"{pack}.json"
         out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         meta = data["_meta"]
-        print(f"Wrote {out_path.relative_to(ROOT)} ({meta['count']} cards, skipped {meta['skipped']})")
+        print(
+            f"Wrote {out_path.relative_to(ROOT)} "
+            f"({meta['count']} cards, skipped {meta['skipped']}, "
+            f"resolved_duplicates {meta['resolved_duplicates']}, "
+            f"resolved_back_links {meta['resolved_back_links']})"
+        )
 
 
 if __name__ == "__main__":

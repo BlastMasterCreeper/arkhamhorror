@@ -1,0 +1,3281 @@
+{
+  "_meta": {
+    "source": "data/arkhamdb/pack/core/core_encounter.json",
+    "pack": "core_encounter",
+    "count": 80,
+    "skipped": 0,
+    "resolved_duplicates": 0,
+    "resolved_back_links": 1,
+    "ability_compile_summary": {
+      "segment_total": 60,
+      "compiled_total": 18,
+      "by_kind": {
+        "forced": 22,
+        "action": 21,
+        "reaction": 1,
+        "revelation": 16
+      },
+      "by_template": {
+        "take_horror": 3,
+        "take_damage": 1,
+        "seq": 4,
+        "draw": 1,
+        "gain_resources": 1,
+        "enter_threat_area": 3,
+        "skill_test": 2,
+        "discard_source": 2,
+        "place_doom_on_source": 1
+      }
+    }
+  },
+  "01104": {
+    "definition_id": "01104",
+    "title": "The Gathering",
+    "card_type": "scenario",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "Easy / Standard\n[skull]: -X. X is the number of [[Ghoul]] enemies at your location.\n[cultist]: -1. If you fail, take 1 horror.\n[tablet]: -2. If there is a [[Ghoul]] enemy at your location, take 1 damage.\nHard / Expert\n[skull]: -2. If you fail, after this skill test, search the encounter deck and discard pile for a [[Ghoul]] enemy, and draw it. Shuffle the encounter deck.\n[cultist]: Reveal another token. If you fail, take 2 horror.\n[tablet]: -4. If there is a [[Ghoul]] enemy at your location, take 1 damage and 1 horror.",
+    "back_text": "Hard / Expert\n[skull]: -2. If you fail, after this skill test, search the encounter deck and discard pile for a [[Ghoul]] enemy, and draw it. Shuffle the encounter deck.\n[cultist]: Reveal another token. If you fail, take 2 horror.\n[tablet]: -4. If there is a [[Ghoul]] enemy at your location, take 1 damage and 1 horror."
+  },
+  "01105": {
+    "definition_id": "01105",
+    "title": "What's Going On?!",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.",
+    "doom": 3,
+    "back_text": "The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.",
+    "back_name": "A Lapse in Time"
+  },
+  "01106": {
+    "definition_id": "01106",
+    "title": "Rise of the Ghouls",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.",
+    "doom": 7,
+    "back_text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.",
+    "back_name": "The Tunnels Below"
+  },
+  "01107": {
+    "definition_id": "01107",
+    "title": "They're Getting Out!",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - At the end of the enemy phase: Each unengaged [[Ghoul]] enemy moves 1 location towards the Parlor.\n<b>Forced</b> - At the end of the round: Place 1 doom on this agenda for each [[Ghoul]] enemy in the Hallway or Parlor.\n- If the investigators are at Act 1 or 2, they are trapped inside the house as the ghouls tear them apart. <b>(→R3)</b>\n- If the investigators are at Act 3, they barely escape with their lives, allowing the ghouls to run rampant. Each investigator who has not resigned is defeated and suffers 1 physical trauma.",
+    "doom": 10,
+    "back_text": "- If the investigators are at Act 1 or 2, they are trapped inside the house as the ghouls tear them apart. <b>(→R3)</b>\n- If the investigators are at Act 3, they barely escape with their lives, allowing the ghouls to run rampant. Each investigator who has not resigned is defeated and suffers 1 physical trauma.",
+    "back_name": "The Ghouls Break Free",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Each unengaged [[Ghoul]] enemy moves 1 location towards the Parlor.",
+        "trigger": "At the end of the enemy phase",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Place 1 doom on this agenda for each [[Ghoul]] enemy in the Hallway or Parlor.",
+        "trigger": "At the end of the round",
+        "index": 1
+      }
+    ]
+  },
+  "01108": {
+    "definition_id": "01108",
+    "title": "Trapped",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": 2
+    },
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "Put into play the set-aside Hallway, Cellar, Attic, and Parlor.\nDiscard each enemy in the Study.\nPlace each investigator in the Hallway.\nRemove the Study from the game.",
+    "back_text": "Put into play the set-aside Hallway, Cellar, Attic, and Parlor.\nDiscard each enemy in the Study.\nPlace each investigator in the Hallway.\nRemove the Study from the game.",
+    "back_name": "The Door on the Floor"
+  },
+  "01109": {
+    "definition_id": "01109",
+    "title": "The Barrier",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": 3
+    },
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "<b>Objective</b> - When the round ends, investigators in the hallway may, as a group, spend the requisite number of clues to advance.\nThe barrier blocking passage into the parlor has vanished. Reveal the Parlor.\nPut the set-aside Lita Chantler into play in the Parlor.\nSpawn the set-aside Ghoul Priest in the Hallway.",
+    "back_text": "The barrier blocking passage into the parlor has vanished. Reveal the Parlor.\nPut the set-aside Lita Chantler into play in the Parlor.\nSpawn the set-aside Ghoul Priest in the Hallway.",
+    "back_name": "Breaking the Barrier"
+  },
+  "01110": {
+    "definition_id": "01110",
+    "title": "What Have You Done?",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": "dash"
+    },
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "<b>Objective</b> - If the Ghoul Priest is Defeated, advance.\nThe lead investigator must decide (choose one):\n- It was never much of a home. Burn it down! <b>(→R1)</b>\n- This hell-pit is my home! No way are we burning it! <b>(→R2)</b>",
+    "back_text": "The lead investigator must decide (choose one):\n- It was never much of a home. Burn it down! <b>(→R1)</b>\n- This hell-pit is my home! No way are we burning it! <b>(→R2)</b>",
+    "back_name": "Defending the Home"
+  },
+  "01111": {
+    "definition_id": "01111",
+    "title": "Study",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 2
+    },
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": ""
+  },
+  "01112": {
+    "definition_id": "01112",
+    "title": "Hallway",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 1,
+      "clues": 0
+    },
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": ""
+  },
+  "01113": {
+    "definition_id": "01113",
+    "title": "Attic",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 1,
+      "clues": 2
+    },
+    "encounter_code": "torch",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - After you enter the Attic: Take 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Take 1 horror.",
+        "trigger": "After you enter the Attic",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After you enter the Attic",
+        "template": "take_horror",
+        "amount": 1,
+        "direct": false
+      }
+    ]
+  },
+  "01114": {
+    "definition_id": "01114",
+    "title": "Cellar",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 4,
+      "clues": 2
+    },
+    "encounter_code": "torch",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - After you enter the Cellar: Take 1 damage.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Take 1 damage.",
+        "trigger": "After you enter the Cellar",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After you enter the Cellar",
+        "template": "take_damage",
+        "amount": 1,
+        "direct": false
+      }
+    ]
+  },
+  "01115": {
+    "definition_id": "01115",
+    "title": "Parlor",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 0
+    },
+    "encounter_code": "torch",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Resign.</b> \"This is too much for me!\" You run out the front door, fleeing in panic.\nWhile Lita Chantler is not controlled by a player, she gains: \"[action]: <b>Parley.</b> Test [intellect] (4). If you succeed, take control of Lita Chantler.\"\nThe entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.",
+    "back_text": "The entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Resign. \"This is too much for me!\" You run out the front door, fleeing in panic. While Lita Chantler is not controlled by a player, she gains: \"[action]: Parley. Test [intellect] (4). If you succeed, take control of Lita Chantler.\"",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate",
+          "resign"
+        ],
+        "status": "full",
+        "template": "seq",
+        "steps": [
+          {
+            "template": "nest_resign",
+            "flow_id": "seq.effect.resign"
+          }
+        ],
+        "translation": "full_expand"
+      }
+    ]
+  },
+  "01116": {
+    "definition_id": "01116",
+    "title": "Ghoul Priest",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 2,
+    "keywords": [
+      "hunter",
+      "retaliate"
+    ],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Ghoul",
+      "Elite"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 5,
+      "health_per_investigator": true,
+      "fight": 4,
+      "evade": 4,
+      "damage": 2,
+      "horror": 2
+    },
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "<b>Prey</b> - Highest [combat].\nHunter. Retaliate.",
+    "prey_instruction": {
+      "kind": "skill",
+      "metric": "skill",
+      "compare": "highest",
+      "skill": "combat"
+    }
+  },
+  "01117": {
+    "definition_id": "01117",
+    "title": "Lita Chantler",
+    "card_type": "asset",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "none",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Ally"
+    ],
+    "faction_code": "neutral",
+    "slot": "Ally",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3
+    },
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [
+      "reaction"
+    ],
+    "text": "While you control Lita Chantler, she gains:\n\"Each investigator at your location gets +1 [combat].\n[reaction] When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage.\"",
+    "ability_segments": [
+      {
+        "kind": "reaction",
+        "body": "When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage.\"",
+        "index": 0
+      }
+    ]
+  },
+  "01118": {
+    "definition_id": "01118",
+    "title": "Flesh-Eater",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Ghoul"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 4,
+      "evade": 1,
+      "damage": 1,
+      "horror": 2
+    },
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "<b>Spawn</b> - Attic.",
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Attic"
+    }
+  },
+  "01119": {
+    "definition_id": "01119",
+    "title": "Icy Ghoul",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Ghoul"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 3,
+      "evade": 4,
+      "damage": 2,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "torch",
+    "ability_hints": [],
+    "text": "<b>Spawn</b> - Cellar.",
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Cellar"
+    }
+  },
+  "01120": {
+    "definition_id": "01120",
+    "title": "The Midnight Masks",
+    "card_type": "scenario",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [],
+    "text": "Easy / Standard\n[skull]: -X. X is the highest number of doom on a [[Cultist]] enemy in play.\n[cultist]: -2. Place 1 doom on the nearest [[Cultist]] enemy.\n[tablet]: -3. If you fail, place 1 of your clues on your location.\nHard / Expert\n[skull]: -X. X is the total number of doom in play.\n[cultist]: -2. Place 1 doom on each [[Cultist]] enemy in play. If there are no [[Cultist]] enemies in play, reveal another token.\n[tablet]: -4. If you fail, place all your clues on your location.",
+    "back_text": "Hard / Expert\n[skull]: -X. X is the total number of doom in play.\n[cultist]: -2. Place 1 doom on each [[Cultist]] enemy in play. If there are no [[Cultist]] enemies in play, reveal another token.\n[tablet]: -4. If you fail, place all your clues on your location."
+  },
+  "01121a": {
+    "definition_id": "01121a",
+    "title": "Predator or Prey?",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 2,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 4,
+      "evade": 2,
+      "damage": 2,
+      "horror": 1,
+      "health_bonus_per_investigator": 2
+    },
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.",
+    "doom": 6,
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Resign. You don't want to risk taking too long, so you head to safety with the information you've gathered.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate",
+          "resign"
+        ],
+        "status": "full",
+        "template": "seq",
+        "steps": [
+          {
+            "template": "nest_resign",
+            "flow_id": "seq.effect.resign"
+          }
+        ],
+        "translation": "full_expand"
+      }
+    ],
+    "back_card_type": "enemy",
+    "back_definition_id": "01121b",
+    "back_name": "The Masked Hunter",
+    "back_text": "<b>Spawn</b> - Engaged with Prey.\n<b>Prey</b> - Most clues.\nHunter.\nThe Masked Hunter gets +2 health per investigator.\nWhile you are engaged with The Masked Hunter, you cannot discover or spend clues.",
+    "back_traits": [
+      "Humanoid",
+      "Cultist",
+      "Elite"
+    ],
+    "forbid_clues_while_engaged": true,
+    "spawn_instruction": {
+      "selector": "engaged_with_prey"
+    },
+    "prey_instruction": {
+      "kind": "clues",
+      "metric": "clues",
+      "compare": "highest"
+    }
+  },
+  "01121b": {
+    "definition_id": "01121b",
+    "title": "The Masked Hunter",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 2,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Humanoid",
+      "Cultist",
+      "Elite"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 4,
+      "evade": 2,
+      "damage": 2,
+      "horror": 1,
+      "health_bonus_per_investigator": 2
+    },
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [],
+    "text": "<b>Spawn</b> - Engaged with Prey.\n<b>Prey</b> - Most clues.\nHunter.\nThe Masked Hunter gets +2 health per investigator.\nWhile you are engaged with The Masked Hunter, you cannot discover or spend clues.",
+    "spawn_instruction": {
+      "selector": "engaged_with_prey"
+    },
+    "prey_instruction": {
+      "kind": "clues",
+      "metric": "clues",
+      "compare": "highest"
+    },
+    "forbid_clues_while_engaged": true
+  },
+  "01122": {
+    "definition_id": "01122",
+    "title": "Time Is Running Short",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.\n<b>(→R2)</b>",
+    "doom": 8,
+    "back_text": "<b>(→R2)</b>",
+    "back_name": "The Clock Strikes Midnight",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Resign. You don't want to risk taking too long, so you head to safety with the information you've gathered.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate",
+          "resign"
+        ],
+        "status": "full",
+        "template": "seq",
+        "steps": [
+          {
+            "template": "nest_resign",
+            "flow_id": "seq.effect.resign"
+          }
+        ],
+        "translation": "full_expand"
+      }
+    ]
+  },
+  "01123": {
+    "definition_id": "01123",
+    "title": "Uncovering the Conspiracy",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": "dash"
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] The investigators spend 2 clues per investigator, as a group: Draw the top card of the Cultist deck.\n<b>Objective</b> - Find as many unique [[Cultist]] enemies as you can and add them to the victory display. If there are 6 unique [[Cultist]] enemies in the victory display, advance. (Note: Not all 6 of them are in the Cultist deck.)\n<b>(→R1)</b>",
+    "back_text": "<b>(→R1)</b>",
+    "back_name": "Secrets Unveiled",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "The investigators spend 2 clues per investigator, as a group: Draw the top card of the Cultist deck.",
+        "index": 0
+      }
+    ]
+  },
+  "01124": {
+    "definition_id": "01124",
+    "title": "Your House",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action",
+      "forced"
+    ],
+    "text": "<b>Forced</b> - When the Ghoul Priest spawns: Spawn it here instead of at its normal location.\n[action]: Draw 1 card and gain 1 resource. (Limit once per turn.)",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Spawn it here instead of at its normal location.",
+        "trigger": "When the Ghoul Priest spawns",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "Draw 1 card and gain 1 resource. (Limit once per turn.)",
+        "index": 1
+      }
+    ]
+  },
+  "01125": {
+    "definition_id": "01125",
+    "title": "Rivertown",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham",
+      "Central"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 1,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [],
+    "text": ""
+  },
+  "01126": {
+    "definition_id": "01126",
+    "title": "Southside",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 3,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Draw 3 cards. (Limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Draw 3 cards. (Limit once per game.)",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate"
+        ],
+        "status": "partial",
+        "template": "draw",
+        "amount": 3
+      }
+    ]
+  },
+  "01127": {
+    "definition_id": "01127",
+    "title": "Southside",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)",
+        "index": 0
+      }
+    ]
+  },
+  "01128": {
+    "definition_id": "01128",
+    "title": "St. Mary's Hospital",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Heal 3 damage. (Limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Heal 3 damage. (Limit once per game.)",
+        "index": 0
+      }
+    ]
+  },
+  "01129": {
+    "definition_id": "01129",
+    "title": "Miskatonic University",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 4,
+      "clues": 2
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.",
+        "index": 0
+      }
+    ]
+  },
+  "01130": {
+    "definition_id": "01130",
+    "title": "Downtown",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 3,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Gain 3 resources. (Limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Gain 3 resources. (Limit once per game.)",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate"
+        ],
+        "status": "partial",
+        "template": "gain_resources",
+        "amount": 3
+      }
+    ]
+  },
+  "01131": {
+    "definition_id": "01131",
+    "title": "Downtown",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 4,
+      "clues": 2
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Heal 3 horror. (Limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Heal 3 horror. (Limit once per game.)",
+        "index": 0
+      }
+    ]
+  },
+  "01132": {
+    "definition_id": "01132",
+    "title": "Easttown",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [],
+    "text": "While you are in Easttown, reduce the cost of each [[Ally]] asset you play by 2."
+  },
+  "01133": {
+    "definition_id": "01133",
+    "title": "Graveyard",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 1,
+      "clues": 2
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - After you enter the Graveyard: Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.",
+        "trigger": "After you enter the Graveyard",
+        "index": 0
+      }
+    ]
+  },
+  "01134": {
+    "definition_id": "01134",
+    "title": "Northside",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Arkham"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 3,
+      "clues": 2
+    },
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)",
+        "index": 0
+      }
+    ]
+  },
+  "01135": {
+    "definition_id": "01135",
+    "title": "Hunting Shadow",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "peril"
+    ],
+    "traits": [
+      "Curse"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "Peril.\n<b>Revelation</b> - You must either (choose one): Spend 1 clue or take 2 damage.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "You must either (choose one): Spend 1 clue or take 2 damage.",
+        "index": 0
+      }
+    ]
+  },
+  "01136": {
+    "definition_id": "01136",
+    "title": "False Lead",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "surge"
+    ],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "arkham",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.",
+        "index": 0,
+        "if_kind": "condition"
+      }
+    ]
+  },
+  "01137": {
+    "definition_id": "01137",
+    "title": "\"Wolf-Man\" Drew",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 4,
+      "evade": 2,
+      "damage": 2
+    },
+    "location": {},
+    "encounter_code": "cultists",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Spawn</b> - Downtown.\n<b>Forced</b> - When \"Wolf-Man\" Drew attacks: Heal 1 damage from him.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Heal 1 damage from him.",
+        "trigger": "When \"Wolf-Man\" Drew attacks",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Downtown"
+    }
+  },
+  "01138": {
+    "definition_id": "01138",
+    "title": "Herman Collins",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 3,
+      "evade": 4,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "cultists",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "<b>Spawn</b> - Graveyard.\n[action] Choose and discard 4 cards from your hand: <b>Parley.</b> Add Herman Collins to the victory display.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Choose and discard 4 cards from your hand: Parley. Add Herman Collins to the victory display.",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Graveyard"
+    }
+  },
+  "01139": {
+    "definition_id": "01139",
+    "title": "Peter Warren",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist",
+      "Miskatonic"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 2,
+      "evade": 3,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "cultists",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "<b>Spawn</b> - Miskatonic University.\n[action] Spend 2 clues: <b>Parley.</b> Add Peter Warren to the victory display.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 2 clues: Parley. Add Peter Warren to the victory display.",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Miskatonic University"
+    }
+  },
+  "01140": {
+    "definition_id": "01140",
+    "title": "Victoria Devereux",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 3,
+      "evade": 2,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "cultists",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "<b>Spawn</b> - Northside.\n[action] Spend 5 resources: <b>Parley.</b> Add Victoria Devereux to the victory display.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 5 resources: Parley. Add Victoria Devereux to the victory display.",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Northside"
+    }
+  },
+  "01141": {
+    "definition_id": "01141",
+    "title": "Ruth Turner",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 2,
+      "evade": 5,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "cultists",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Spawn</b> - St. Mary's Hospital.\n<b>Forced</b> - After Ruth Turner is evaded: Add her to the victory display.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Add her to the victory display.",
+        "trigger": "After Ruth Turner is evaded",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "St. Mary's Hospital"
+    }
+  },
+  "01142": {
+    "definition_id": "01142",
+    "title": "The Devourer Below",
+    "card_type": "scenario",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "Easy / Standard\n[skull]: -X. X is the number of [[Monster]] enemies in play.\n[cultist]: -2. Place 1 doom on the nearest enemy.\n[tablet]: -3. If there is a [[Monster]] enemy at your location, take 1 damage.\n[elder_thing]: -5. If there is an [[Ancient One]] enemy in play, reveal another token.\nHard / Expert\n[skull]: -3. If you fail, after this skill test, search the encounter deck and discard pile for a [[Monster]] enemy, and draw it. Shuffle the encounter deck.\n[cultist]: -4. Place 2 doom on the nearest enemy.\n[tablet]: -5. If there is a [[Monster]] enemy at your location, take 1 damage and 1 horror.\n[elder_thing]: -7. If there is an [[Ancient One]] enemy in play, reveal another token.",
+    "back_text": "Hard / Expert\n[skull]: -3. If you fail, after this skill test, search the encounter deck and discard pile for a [[Monster]] enemy, and draw it. Shuffle the encounter deck.\n[cultist]: -4. Place 2 doom on the nearest enemy.\n[tablet]: -5. If there is a [[Monster]] enemy at your location, take 1 damage and 1 horror.\n[elder_thing]: -7. If there is an [[Ancient One]] enemy in play, reveal another token."
+  },
+  "01143": {
+    "definition_id": "01143",
+    "title": "The Arkham Woods",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.",
+    "doom": 4,
+    "back_text": "Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.",
+    "back_name": "Death to the Intruders"
+  },
+  "01144": {
+    "definition_id": "01144",
+    "title": "The Ritual Begins",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "Each enemy gets +1 fight and +1 evade.\nIn player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.",
+    "doom": 5,
+    "back_text": "In player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.",
+    "back_name": "The Will of Umôrdhoth"
+  },
+  "01145": {
+    "definition_id": "01145",
+    "title": "Vengeance Awaits",
+    "card_type": "agenda",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Forced</b> - When this agenda advances:\n- If the investigators are at Act 1, put the set-aside Ritual Site into play and spawn the set-aside Umôrdhoth there.\n- If the investigators are at Act 2 or 3, discard all enemies at the Ritual Site and spawn the set-aside Umôrdhoth there.\n<b>Revelation</b> - Replace the current Act and Agenda with The Devourer Below. This card is both the current Act and the current Agenda.\n<b>Objective</b> - If Umôrdhoth is defeated, <b>(→R2)</b>",
+    "doom": 5,
+    "back_text": "<b>Revelation</b> - Replace the current Act and Agenda with The Devourer Below. This card is both the current Act and the current Agenda.\n<b>Objective</b> - If Umôrdhoth is defeated, <b>(→R2)</b>",
+    "back_name": "The Devourer Below",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "- If the investigators are at Act 1, put the set-aside Ritual Site into play and spawn the set-aside Umôrdhoth there. - If the investigators are at Act 2 or 3, discard all enemies at the Ritual Site and spawn the set-aside Umôrdhoth there.",
+        "trigger": "When this agenda advances",
+        "index": 0
+      }
+    ]
+  },
+  "01146": {
+    "definition_id": "01146",
+    "title": "Investigating the Trail",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": 3
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "Put the set-aside Ritual Site into play if it is not already in play.\nSearch the collection for each enemy recorded in your Campaign Log under \"Cultists Who Got Away,\" and spawn those enemies at the Main Path.",
+    "back_text": "Put the set-aside Ritual Site into play if it is not already in play.\nSearch the collection for each enemy recorded in your Campaign Log under \"Cultists Who Got Away,\" and spawn those enemies at the Main Path.",
+    "back_name": "Unveiling the Plan"
+  },
+  "01147": {
+    "definition_id": "01147",
+    "title": "Into the Darkness",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": "dash"
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "<b>Objective</b> - If an investigator enters the Ritual Site, advance.\nShuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.",
+    "back_text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.",
+    "back_name": "Last Rites"
+  },
+  "01148": {
+    "definition_id": "01148",
+    "title": "Disrupting the Ritual",
+    "card_type": "act",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "clues": "dash"
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action] Spend 1 clue: Test [willpower] (3) or [agility] (3). If you succeed, place 1 clue on this Act.\n<b>Objective</b> - If there are 2 clues per investigator on this Act, advance.\n<b>(→R1)</b>",
+    "back_text": "<b>(→R1)</b>",
+    "back_name": "The Ritual Is Broken",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Spend 1 clue: Test [willpower] (3) or [agility] (3). If you succeed, place 1 clue on this Act.",
+        "index": 0
+      }
+    ]
+  },
+  "01149": {
+    "definition_id": "01149",
+    "title": "Main Path",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 0
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "The Main Path is connected to each other [[Woods]] location.\n[action]: <b>Resign.</b> \"There's nothing we can do to stop them!\" You flee from the woods, leaving Arkham to its grisly fate.",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Resign. \"There's nothing we can do to stop them!\" You flee from the woods, leaving Arkham to its grisly fate.",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "action",
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate",
+          "resign"
+        ],
+        "status": "full",
+        "template": "seq",
+        "steps": [
+          {
+            "template": "nest_resign",
+            "flow_id": "seq.effect.resign"
+          }
+        ],
+        "translation": "full_expand"
+      }
+    ]
+  },
+  "01150": {
+    "definition_id": "01150",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 4,
+      "clues": 1
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - After you enter this location: Test [willpower] (4). If you fail, take 1 damage and 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Test [willpower] (4). If you fail, take 1 damage and 1 horror.",
+        "trigger": "After you enter this location",
+        "index": 0
+      }
+    ]
+  },
+  "01151": {
+    "definition_id": "01151",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 3,
+      "clues": 1
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - When you move out of this location: Test [intellect] (3). If you fail, cancel the effects of the move.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Test [intellect] (3). If you fail, cancel the effects of the move.",
+        "trigger": "When you move out of this location",
+        "index": 0
+      }
+    ]
+  },
+  "01152": {
+    "definition_id": "01152",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "This location is investigated using [willpower] instead of the skill indicated by the investigation attempt."
+  },
+  "01153": {
+    "definition_id": "01153",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "This location is investigated using [agility] instead of the skill indicated by the investigation attempt."
+  },
+  "01154": {
+    "definition_id": "01154",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 2,
+      "clues": 1
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [],
+    "text": "This location is investigated using [combat] instead of the skill indicated by the investigation attempt."
+  },
+  "01155": {
+    "definition_id": "01155",
+    "title": "Arkham Woods",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Woods"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 1,
+      "clues": 0
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "action"
+    ],
+    "text": "[action]: Heal 1 damage or heal 1 horror. (Limit once per turn.)",
+    "ability_segments": [
+      {
+        "kind": "action",
+        "body": "Heal 1 damage or heal 1 horror. (Limit once per turn.)",
+        "index": 0
+      }
+    ]
+  },
+  "01156": {
+    "definition_id": "01156",
+    "title": "Ritual Site",
+    "card_type": "location",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Cave"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {
+      "shroud": 3,
+      "clues": 2
+    },
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Forced</b> - At the end of the round, if there are fewer than 2 clues per investigator on Ritual Site: Add clues to it until it has 2 clues per investigator on it.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Add clues to it until it has 2 clues per investigator on it.",
+        "trigger": "At the end of the round, if there are fewer than 2 clues per investigator on Ritual Site",
+        "index": 0
+      }
+    ]
+  },
+  "01157": {
+    "definition_id": "01157",
+    "title": "Umôrdhoth",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter",
+      "massive"
+    ],
+    "traits": [
+      "Ancient One",
+      "Elite"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 6,
+      "fight": 5,
+      "evade": 6,
+      "damage": 3,
+      "horror": 3,
+      "health_bonus_per_investigator": 4
+    },
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "action",
+      "forced"
+    ],
+    "text": "Hunter. Massive.\nUmôrdhoth gets +4 health per investigator.\n<b>Forced</b> - At the end of each investigator's turn: Ready Umôrdhoth.\n[action] If you control Lita Chantler: \"It's only after her!\" You throw Lita to Umôrdhoth in order to spare your lives. <b>(→R3)</b>",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Ready Umôrdhoth.",
+        "trigger": "At the end of each investigator's turn",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "If you control Lita Chantler: \"It's only after her!\" You throw Lita to Umôrdhoth in order to spare your lives. (→R3)",
+        "index": 1,
+        "if_kind": "condition"
+      }
+    ]
+  },
+  "01158": {
+    "definition_id": "01158",
+    "title": "Umôrdhoth's Wrath",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Curse"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "tentacles",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [willpower] (5). For each point you fail by, you must either (choose one): Choose and discard a card from your hand, or take 1 damage and 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [willpower] (5). For each point you fail by, you must either (choose one): Choose and discard a card from your hand, or take 1 damage and 1 horror.",
+        "index": 0
+      }
+    ]
+  },
+  "01159": {
+    "definition_id": "01159",
+    "title": "Swarm of Rats",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Creature"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 1,
+      "fight": 1,
+      "evade": 3,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "rats",
+    "ability_hints": [],
+    "text": "Hunter."
+  },
+  "01160": {
+    "definition_id": "01160",
+    "title": "Ghoul Minion",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Ghoul"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 2,
+      "fight": 2,
+      "evade": 2,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "ghouls",
+    "ability_hints": [],
+    "text": ""
+  },
+  "01161": {
+    "definition_id": "01161",
+    "title": "Ravenous Ghoul",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Ghoul"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 3,
+      "evade": 3,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "ghouls",
+    "ability_hints": [],
+    "text": "<b>Prey</b> - Lowest remaining health.",
+    "prey_instruction": {
+      "kind": "skill",
+      "metric": "skill",
+      "compare": "lowest",
+      "skill": "willpower"
+    }
+  },
+  "01162": {
+    "definition_id": "01162",
+    "title": "Grasping Hands",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Hazard"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "ghouls",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [agility] (3). For each point you fail by, take 1 damage.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [agility] (3). For each point you fail by, take 1 damage.",
+        "index": 0
+      }
+    ]
+  },
+  "01163": {
+    "definition_id": "01163",
+    "title": "Rotting Remains",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Terror"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "striking_fear",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [willpower] (3). For each point you fail by, take 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [willpower] (3). For each point you fail by, take 1 horror.",
+        "index": 0
+      }
+    ]
+  },
+  "01164": {
+    "definition_id": "01164",
+    "title": "Frozen in Fear",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Terror"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "striking_fear",
+    "ability_hints": [
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Put Frozen in Fear into play in your threat area.\nThe first time you perform one of the following actions (move, fight, or evade) each round, it costs 1 additional action.\n<b>Forced</b> - At the end of your turn: Test [willpower] (3). If you succeed, discard Frozen in Fear.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put Frozen in Fear into play in your threat area. The first time you perform one of the following actions (move, fight, or evade) each round, it costs 1 additional action.",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Test [willpower] (3). If you succeed, discard Frozen in Fear.",
+        "trigger": "At the end of your turn",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      },
+      {
+        "segment_index": 1,
+        "register_as": "forced",
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "At the end of your turn",
+        "template": "skill_test",
+        "skill": "willpower",
+        "difficulty": 3,
+        "st7": {
+          "on_success": {
+            "template": "discard_source"
+          }
+        }
+      }
+    ]
+  },
+  "01165": {
+    "definition_id": "01165",
+    "title": "Dissonant Voices",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Terror"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "striking_fear",
+    "ability_hints": [
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Put Dissonant Voices into play in your threat area.\nYou cannot play assets or events.\n<b>Forced</b> - At the end of the round: Discard Dissonant Voices.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put Dissonant Voices into play in your threat area. You cannot play assets or events.",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Discard Dissonant Voices.",
+        "trigger": "At the end of the round",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      },
+      {
+        "segment_index": 1,
+        "register_as": "forced",
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "At the end of the round",
+        "template": "discard_source"
+      }
+    ]
+  },
+  "01166": {
+    "definition_id": "01166",
+    "title": "Ancient Evils",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Omen"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "ancient_evils",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Place 1 doom on the current agenda. This effect can cause the current agenda to advance.",
+        "index": 0
+      }
+    ]
+  },
+  "01167": {
+    "definition_id": "01167",
+    "title": "Crypt Chill",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Hazard"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "chilling_cold",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [willpower] (4). If you fail, choose and discard 1 asset you control (if you cannot, take 2 damage instead).",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [willpower] (4). If you fail, choose and discard 1 asset you control (if you cannot, take 2 damage instead).",
+        "index": 0
+      }
+    ]
+  },
+  "01168": {
+    "definition_id": "01168",
+    "title": "Obscuring Fog",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Hazard"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "chilling_cold",
+    "ability_hints": [
+      "revelation",
+      "forced"
+    ],
+    "text": "<b>Revelation</b> - Attach to your location. Limit 1 per location.\nAttached location gets +2 shroud.\n<b>Forced</b> - After attached location is successfully investigated: Discard Obscuring Fog.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Attach to your location. Limit 1 per location. Attached location gets +2 shroud.",
+        "index": 0
+      },
+      {
+        "kind": "forced",
+        "body": "Discard Obscuring Fog.",
+        "trigger": "After attached location is successfully investigated",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 1,
+        "register_as": "forced",
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After attached location is successfully investigated",
+        "template": "discard_source"
+      }
+    ]
+  },
+  "01169": {
+    "definition_id": "01169",
+    "title": "Acolyte",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 1,
+      "fight": 3,
+      "evade": 2,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "pentagram",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Spawn</b> - Any empty location.\n<b>Forced</b> - After Acolyte enters play: Place 1 doom on it.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Place 1 doom on it.",
+        "trigger": "After Acolyte enters play",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After Acolyte enters play",
+        "template": "place_doom_on_source",
+        "amount": 1
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Any empty location"
+    }
+  },
+  "01170": {
+    "definition_id": "01170",
+    "title": "Wizard of the Order",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "retaliate"
+    ],
+    "traits": [
+      "Humanoid",
+      "Cultist"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 2,
+      "fight": 4,
+      "evade": 2,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "pentagram",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Spawn</b> - Any empty location.\nRetaliate.\n<b>Forced</b> - At the end of the mythos phase: Place 1 doom on Wizard of the Order.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Place 1 doom on Wizard of the Order.",
+        "trigger": "At the end of the mythos phase",
+        "index": 0
+      }
+    ],
+    "spawn_instruction": {
+      "selector": "named_location",
+      "location_title": "Any empty location"
+    }
+  },
+  "01171": {
+    "definition_id": "01171",
+    "title": "Mysterious Chanting",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Hex"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "pentagram",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Place 2 doom on the nearest [[Cultist]] enemy. If there are no [[Cultist]] enemies in play, search the encounter deck and discard pile for a [[Cultist]] enemy and draw it. Shuffle the encounter deck.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Place 2 doom on the nearest [[Cultist]] enemy. If there are no [[Cultist]] enemies in play, search the encounter deck and discard pile for a [[Cultist]] enemy and draw it. Shuffle the encounter deck.",
+        "index": 0
+      }
+    ]
+  },
+  "01172": {
+    "definition_id": "01172",
+    "title": "Hunting Nightgaunt",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Monster",
+      "Nightgaunt"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 3,
+      "evade": 1,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "nightgaunts",
+    "ability_hints": [],
+    "text": "Hunter.\nWhile attempting to evade Hunting Nightgaunt, double the negative modifier of each revealed chaos token."
+  },
+  "01173": {
+    "definition_id": "01173",
+    "title": "On Wings of Darkness",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "nightgaunts",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [agility] (4). If you fail, take 1 damage and 1 horror. Then, disengage from each non-[[Nightgaunt]] enemy engaged with you and move to a [[Central]] location.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [agility] (4). If you fail, take 1 damage and 1 horror. Then, disengage from each non-[[Nightgaunt]] enemy engaged with you and move to a [[Central]] location.",
+        "index": 0
+      }
+    ]
+  },
+  "01174": {
+    "definition_id": "01174",
+    "title": "Locked Door",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Obstacle"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "locked_doors",
+    "ability_hints": [
+      "action",
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Attach to the location with the most clues, and without a Locked Door attached.\nThe attached location cannot be investigated.\n[action]: Test [combat] (4) to break down the door or [agility] (4) to pick the locks. If you succeed, discard Locked Door.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Attach to the location with the most clues, and without a Locked Door attached. The attached location cannot be investigated.",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "Test [combat] (4) to break down the door or [agility] (4) to pick the locks. If you succeed, discard Locked Door.",
+        "index": 1
+      }
+    ]
+  },
+  "01175": {
+    "definition_id": "01175",
+    "title": "Screeching Byakhee",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Monster",
+      "Byakhee"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 3,
+      "evade": 3,
+      "damage": 1,
+      "horror": 2
+    },
+    "location": {},
+    "encounter_code": "agents_of_hastur",
+    "ability_hints": [],
+    "text": "<b>Prey</b> - Lowest remaining sanity.\nHunter.\nWhile engaged with an investigator with remaining sanity 4 or fewer, Screeching Byakhee gets +1 fight and +1 evade.",
+    "prey_instruction": {
+      "kind": "skill",
+      "metric": "skill",
+      "compare": "lowest",
+      "skill": "willpower"
+    }
+  },
+  "01176": {
+    "definition_id": "01176",
+    "title": "The Yellow Sign",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Omen"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "agents_of_hastur",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Test [willpower] (4). If you fail, take 2 horror and search your deck for a [[Madness]] weakness. Draw that card and shuffle your deck.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Test [willpower] (4). If you fail, take 2 horror and search your deck for a [[Madness]] weakness. Draw that card and shuffle your deck.",
+        "index": 0
+      }
+    ]
+  },
+  "01177": {
+    "definition_id": "01177",
+    "title": "Yithian Observer",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Monster",
+      "Yithian"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 4,
+      "fight": 4,
+      "evade": 3,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "agents_of_yog",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Prey</b> - Fewest cards in hand.\n<b>Forced</b> - When Yithian Observer attacks you: Discard 1 card at random from your hand. If you cannot, Yithian Observer deals +1 damage and +1 horror for this attack.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Discard 1 card at random from your hand. If you cannot, Yithian Observer deals +1 damage and +1 horror for this attack.",
+        "trigger": "When Yithian Observer attacks you",
+        "index": 0
+      }
+    ]
+  },
+  "01178": {
+    "definition_id": "01178",
+    "title": "Offer of Power",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "peril"
+    ],
+    "traits": [
+      "Pact"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "agents_of_yog",
+    "ability_hints": [
+      "revelation"
+    ],
+    "text": "Peril.\n<b>Revelation</b> - You must either (choose one): draw 2 cards and place 2 doom on the current agenda (this effect can cause the current agenda to advance), or take 2 horror.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "You must either (choose one): draw 2 cards and place 2 doom on the current agenda (this effect can cause the current agenda to advance), or take 2 horror.",
+        "index": 0
+      }
+    ]
+  },
+  "01179": {
+    "definition_id": "01179",
+    "title": "Relentless Dark Young",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 1,
+    "keywords": [],
+    "traits": [
+      "Monster",
+      "Dark Young"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 5,
+      "fight": 4,
+      "evade": 2,
+      "damage": 2,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "agents_of_shub",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Prey</b> - Lowest [agility].\n<b>Forced</b> - At the end of the round: Heal 2 damage from Relentless Dark Young.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Heal 2 damage from Relentless Dark Young.",
+        "trigger": "At the end of the round",
+        "index": 0
+      }
+    ],
+    "prey_instruction": {
+      "kind": "skill",
+      "metric": "skill",
+      "compare": "lowest",
+      "skill": "agility"
+    }
+  },
+  "01180": {
+    "definition_id": "01180",
+    "title": "Goat Spawn",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter",
+      "retaliate"
+    ],
+    "traits": [
+      "Humanoid",
+      "Monster"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 3,
+      "evade": 2,
+      "damage": 1
+    },
+    "location": {},
+    "encounter_code": "agents_of_shub",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "Hunter. Retaliate.\n<b>Forced</b> - When Goat Spawn is defeated: Each investigator at this location takes 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Each investigator at this location takes 1 horror.",
+        "trigger": "When Goat Spawn is defeated",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "When Goat Spawn is defeated",
+        "template": "take_horror",
+        "amount": 1,
+        "direct": false,
+        "target": "each_at_source_location"
+      }
+    ]
+  },
+  "01181": {
+    "definition_id": "01181",
+    "title": "Young Deep One",
+    "card_type": "enemy",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [
+      "hunter"
+    ],
+    "traits": [
+      "Humanoid",
+      "Monster",
+      "Deep One"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {
+      "health": 3,
+      "fight": 3,
+      "evade": 3,
+      "damage": 1,
+      "horror": 1
+    },
+    "location": {},
+    "encounter_code": "agents_of_cthulhu",
+    "ability_hints": [
+      "forced"
+    ],
+    "text": "<b>Prey</b> - Lowest [combat].\nHunter.\n<b>Forced</b> - After Young Deep One engages you: Take 1 horror.",
+    "ability_segments": [
+      {
+        "kind": "forced",
+        "body": "Take 1 horror.",
+        "trigger": "After Young Deep One engages you",
+        "index": 0
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "forced",
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "status": "effect_only",
+        "trigger": "After Young Deep One engages you",
+        "template": "take_horror",
+        "amount": 1,
+        "direct": false
+      }
+    ],
+    "prey_instruction": {
+      "kind": "skill",
+      "metric": "skill",
+      "compare": "lowest",
+      "skill": "combat"
+    }
+  },
+  "01182": {
+    "definition_id": "01182",
+    "title": "Dreams of R'lyeh",
+    "card_type": "treachery",
+    "pack_code": "core",
+    "resource_cost": 0,
+    "resource_cost_sentinel": "dash",
+    "is_weakness": false,
+    "subtype_code": "",
+    "hidden": false,
+    "aloof": false,
+    "permanent": false,
+    "victory": 0,
+    "keywords": [],
+    "traits": [
+      "Omen"
+    ],
+    "faction_code": "mythos",
+    "slot": "",
+    "skills_icons": {},
+    "enemy": {},
+    "location": {},
+    "encounter_code": "agents_of_cthulhu",
+    "ability_hints": [
+      "action",
+      "revelation"
+    ],
+    "text": "<b>Revelation</b> - Put Dreams of R'lyeh into play in your threat area.\nYou get -1 [willpower] and -1 sanity.\n[action]: Test [willpower] (3). If you succeed, Discard Dreams of R'lyeh.",
+    "ability_segments": [
+      {
+        "kind": "revelation",
+        "body": "Put Dreams of R'lyeh into play in your threat area. You get -1 [willpower] and -1 sanity.",
+        "index": 0
+      },
+      {
+        "kind": "action",
+        "body": "Test [willpower] (3). If you succeed, Discard Dreams of R'lyeh.",
+        "index": 1
+      }
+    ],
+    "compiled_abilities": [
+      {
+        "segment_index": 0,
+        "register_as": "revelation",
+        "ability_id": "revelation:0",
+        "status": "partial",
+        "template": "enter_threat_area"
+      },
+      {
+        "segment_index": 1,
+        "register_as": "action",
+        "ability_id": "action:1",
+        "ability_kind": "action",
+        "window": "during_your_turn",
+        "action_cost": 1,
+        "action_types": [
+          "activate"
+        ],
+        "status": "partial",
+        "template": "skill_test",
+        "skill": "willpower",
+        "difficulty": 3,
+        "st7": {
+          "on_success": {
+            "template": "discard_source"
+          }
+        }
+      }
+    ]
+  }
+}

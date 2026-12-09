@@ -220,6 +220,7 @@ func _initialize() -> void:
 	_run_test("ADB-70 pick_multi min unsatisfied fizzles", _test_adb_pick_multi_min_fizzle)
 	_run_test("ADB-71 pick_multi compiler sugar", _test_adb_pick_multi_compiler)
 	_run_test("ADB-01 import core 2026 packs", _test_adb_import_counts)
+	_run_test("ADB-01b import revised core NotZ baseline", _test_adb_import_revised_core)
 	_run_test("ADB-02 import asset cost and skills", _test_adb_asset_local_map)
 	_run_test("ADB-03 import weakness subtype", _test_adb_weakness_in_harms_way)
 	_run_test("ADB-04 import treachery keywords", _test_adb_treachery_surge)
@@ -5711,6 +5712,34 @@ func _test_seq_eff_deal_damage_attached() -> bool:
 func _test_adb_import_counts() -> bool:
 	var n := ArkhamDbCardLoader.load_core_2026()
 	return n >= 166
+
+
+func _test_adb_import_revised_core() -> bool:
+	## Revised Core / NotZ：rcore 116（duplicate_of 已展开）+ core_encounter 80。
+	var n := ArkhamDbCardLoader.load_revised_core()
+	if n < 196:
+		return false
+	## Roland Banks reprint keeps rcore code; rules text from classic 01001.
+	if CardRegistry.title(&"01501") != "Roland Banks":
+		return false
+	if CardRegistry.card_type(&"01501") != &"investigator":
+		return false
+	## Lockpicks is an rcore replacement pointing at Path to Carcosa 03031.
+	if CardRegistry.title(&"01687") != "Lockpicks":
+		return false
+	## Classic NotZ encounter (Gathering study + Masked Hunter agenda back).
+	if CardRegistry.title(&"01111") != "Study":
+		return false
+	if CardRegistry.title(&"01121b") != "The Masked Hunter":
+		return false
+	if not CardRegistry.has_keyword(&"01121b", &"hunter"):
+		return false
+	## Emergency Cache exists both as classic reprint and rcore upgrade.
+	if CardRegistry.title(&"01588") != "Emergency Cache":
+		return false
+	if CardRegistry.title(&"01693") != "Emergency Cache":
+		return false
+	return true
 
 
 func _test_adb_asset_local_map() -> bool:
