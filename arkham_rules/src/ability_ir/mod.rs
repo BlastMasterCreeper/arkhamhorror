@@ -1068,7 +1068,7 @@ fn reject_channel_fees_in_costs(spec: &AbilitySpecIr) -> Result<(), AbilityIrErr
                 && flow_id == "seq.effect.spend_action"
             {
                 return Err(AbilityIrError::Serde(
-                    "activate [action] cost is Activate channel FoldCost — not AbilitySpec.costs (perform-colon fees only)".into(),
+                    "activate printed N-action cost ([action]/[action][action]/…) is Activate channel FoldCost — not AbilitySpec.costs (perform-colon fees only)".into(),
                 ));
             }
         }
@@ -1522,7 +1522,8 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
 
 /// 01537 Working a Hunch — Fast play during your turn: discover 1 clue here.
 ///
-/// Fast → Play channel charges **no** action; printed resource 2 only in costs.
+/// Fast → Play channel charges **no** action; printed resource is channel FoldCost
+/// (not AbilitySpec.costs).
 /// *Play only during your turn* → `Eq(controller, active_investigator)` (not `always`).
 pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
@@ -2956,7 +2957,8 @@ pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"[
 /// 12019 M1911 — activate: spend 1 action + 1 ammo → Fight with +1 combat / +1 damage.
 ///
 /// Printed `Uses (4 ammo)` is definition uses, **not** this AbilitySpec.
-/// Activate channel: printed `[action]` → Pay spend_action; ammo → Pay spend_token.
+/// Activate channel: printed `[action]`/N actions → channel FoldCost (not costs);
+/// ammo colon fee → perform `spend_token` in costs.
 pub const M1911_12019_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
