@@ -2274,6 +2274,74 @@
         "body": "Heal 1 damage or heal 1 horror. (Limit once per turn.)",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "turn"
+        },
+        "costs": [
+          {
+            "action": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "ask": {
+            "ask_id": "01155:heal",
+            "kind": "choose_branch",
+            "candidates_spec": "option:damage|option:horror",
+            "default_spec": "first_viable_dry_run",
+            "bind_key": "heal_choice",
+            "cont": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "memory": {
+                        "key": "heal_choice"
+                      }
+                    },
+                    {
+                      "lit": "damage"
+                    }
+                  ]
+                },
+                "then": {
+                  "nest": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                },
+                "else": {
+                  "nest": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "horror",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     ]
   },
   "01156": {
@@ -2544,6 +2612,31 @@
         "body": "Test [agility] (3). For each point you fail by, take 1 damage.",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "agility",
+              "difficulty": 3,
+              "st7_plan": "01162:st7:fail_by_each"
+            }
+          }
+        }
+      }
     ]
   },
   "01163": {
@@ -2578,6 +2671,31 @@
         "kind": "revelation",
         "body": "Test [willpower] (3). For each point you fail by, take 1 horror.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "difficulty": 3,
+              "st7_plan": "01163:st7:fail_by_each"
+            }
+          }
+        }
       }
     ]
   },
@@ -2740,6 +2858,31 @@
         "kind": "revelation",
         "body": "Place 1 doom on the current agenda. This effect can cause the current agenda to advance.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda",
+              "may_advance": "true"
+            }
+          }
+        }
       }
     ]
   },

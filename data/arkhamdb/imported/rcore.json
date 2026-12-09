@@ -1088,7 +1088,48 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play when an enemy attacks an investigator at your location.\nCancel that attack.",
-    "duplicate_of": "01023"
+    "duplicate_of": "01023",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.enemy.attack",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "location_of": {
+                "step": "target"
+              }
+            },
+            {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "sequence",
+              "sequence": "current"
+            }
+          }
+        }
+      }
+    ]
   },
   "01524": {
     "definition_id": "01524",
@@ -2313,7 +2354,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "<b>Fight.</b> This attack uses [agility] instead of [combat]. This attack deals +2 damage.",
-    "duplicate_of": "01051"
+    "duplicate_of": "01051",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 3
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.action.fight",
+            "env": {
+              "skill": "agility",
+              "damage_bonus": 2,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01552": {
     "definition_id": "01552",
@@ -2944,7 +3016,81 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play when you draw a non-weakness treachery card.\nCancel that card's revelation effect. Then, take 1 horror.",
-    "duplicate_of": "01065"
+    "duplicate_of": "01065",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.draw.encounter",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "treachery"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "is_weakness"
+                  }
+                },
+                {
+                  "lit": false
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 1
+            }
+          }
+        ],
+        "effect": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "revelation",
+                  "card": "step_subject"
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   "01566": {
     "definition_id": "01566",
@@ -3463,7 +3609,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "<b>Evade.</b> Automatically evade all enemies at your location.",
-    "duplicate_of": "01078"
+    "duplicate_of": "01078",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 5
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.evade",
+            "env": {
+              "mode": "automatic",
+              "target": "each_enemy_at_controller_location",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01579": {
     "definition_id": "01579",
@@ -3492,7 +3669,70 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play after you fail a skill test by 2 or less while investigating.\nDiscover 2 clues in your location.",
-    "duplicate_of": "01079"
+    "duplicate_of": "01079",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.skill_test",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "success": false
+            },
+            {
+              "test_kind": "investigation"
+            },
+            {
+              "performing_is": "controller"
+            },
+            {
+              "cmp": {
+                "left": {
+                  "step": "fail_by"
+                },
+                "op": "le",
+                "right": {
+                  "lit": 2
+                }
+              }
+            },
+            {
+              "cmp": {
+                "left": {
+                  "step": "fail_by"
+                },
+                "op": "ge",
+                "right": {
+                  "lit": 1
+                }
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "resource": {
+              "amount": 2
+            }
+          }
+        ],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.discover_clue",
+            "env": {
+              "amount": 2,
+              "investigator": "controller",
+              "location": "controller_location"
+            }
+          }
+        }
+      }
+    ]
   },
   "01580": {
     "definition_id": "01580",
@@ -4113,7 +4353,31 @@
         "template": "discard_source"
       }
     ],
-    "duplicate_of": "01097"
+    "duplicate_of": "01097",
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effect": {
+          "nest": {
+            "flow_id": "seq.effect.lose_resources",
+            "env": {
+              "all": "true",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    ]
   },
   "01598": {
     "definition_id": "01598",
