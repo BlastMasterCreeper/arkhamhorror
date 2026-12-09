@@ -674,7 +674,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.place_doom",
             "env": {
               "amount": 1,
@@ -845,7 +845,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.action.fight",
             "env": {
               "skill": "combat",
@@ -966,7 +966,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
-              "inline": {
+              "flow": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 1,
@@ -1126,7 +1126,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
@@ -1186,7 +1186,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 1,
@@ -1259,7 +1259,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.interrupt.cancel",
             "env": {
               "target_kind": "sequence",
@@ -1384,7 +1384,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_firearm",
             "cont": {
-              "inline": {
+              "flow": {
                 "flow_id": "seq.effect.place_token",
                 "env": {
                   "token": "ammo",
@@ -1712,7 +1712,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 1,
@@ -1885,7 +1885,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 1,
@@ -2164,7 +2164,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_investigator",
             "cont": {
-              "nest": {
+              "flow": {
                 "flow_id": "seq.draw.investigator",
                 "env": {
                   "amount": 3,
@@ -2336,7 +2336,7 @@
           "exhaust_self"
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.draw.investigator",
             "env": {
               "amount": 1,
@@ -2550,7 +2550,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.action.fight",
             "env": {
               "skill": "agility",
@@ -2619,7 +2619,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
-              "inline": {
+              "flow": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 2,
@@ -2812,7 +2812,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 10,
@@ -3143,7 +3143,7 @@
             "before": {
               "group": [
                 {
-                  "nest": {
+                  "flow": {
                     "flow_id": "seq.draw.encounter",
                     "env": {
                       "amount": 1
@@ -3155,7 +3155,7 @@
             "then": {
               "group": [
                 {
-                  "inline": {
+                  "flow": {
                     "flow_id": "seq.effect.discover_clue",
                     "env": {
                       "amount": 2,
@@ -3256,7 +3256,7 @@
             "before": {
               "group": [
                 {
-                  "nest": {
+                  "flow": {
                     "flow_id": "seq.interrupt.cancel",
                     "env": {
                       "target_kind": "revelation",
@@ -3269,7 +3269,7 @@
             "then": {
               "group": [
                 {
-                  "inline": {
+                  "flow": {
                     "flow_id": "seq.effect.take_horror",
                     "env": {
                       "amount": 1,
@@ -3677,7 +3677,7 @@
           "exhaust_self"
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.draw.investigator",
             "env": {
               "amount": 1,
@@ -3752,7 +3752,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
-              "nest": {
+              "flow": {
                 "flow_id": "seq.effect.evade",
                 "env": {
                   "mode": "automatic",
@@ -3860,7 +3860,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.effect.evade",
             "env": {
               "mode": "automatic",
@@ -3953,7 +3953,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 2,
@@ -4213,7 +4213,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.action.fight",
             "env": {
               "skill": "combat",
@@ -4243,7 +4243,7 @@
           "discard_self"
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.action.fight",
             "env": {
               "skill": "combat",
@@ -4327,7 +4327,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.action.investigate",
             "env": {
               "skill": "intellect",
@@ -4386,7 +4386,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 3,
@@ -4701,7 +4701,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.lose_resources",
             "env": {
               "all": "true",
@@ -5523,7 +5523,7 @@
             "left": {
               "group": [
                 {
-                  "inline": {
+                  "flow": {
                     "flow_id": "seq.effect.gain_resource",
                     "env": {
                       "amount": 3,
@@ -5536,7 +5536,7 @@
             "right": {
               "group": [
                 {
-                  "nest": {
+                  "flow": {
                     "flow_id": "seq.draw.investigator",
                     "env": {
                       "amount": 1,

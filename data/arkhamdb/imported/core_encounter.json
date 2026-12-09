@@ -360,7 +360,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
@@ -444,7 +444,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
@@ -1075,7 +1075,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.draw.investigator",
             "env": {
               "amount": 3,
@@ -1184,7 +1184,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.heal",
             "env": {
               "kind": "damage",
@@ -1310,7 +1310,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 3,
@@ -1381,7 +1381,7 @@
           }
         ],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.heal",
             "env": {
               "kind": "horror",
@@ -2318,7 +2318,7 @@
                   ]
                 },
                 "then": {
-                  "inline": {
+                  "flow": {
                     "flow_id": "seq.effect.heal",
                     "env": {
                       "kind": "damage",
@@ -2328,7 +2328,7 @@
                   }
                 },
                 "else": {
-                  "inline": {
+                  "flow": {
                     "flow_id": "seq.effect.heal",
                     "env": {
                       "kind": "horror",
@@ -2628,7 +2628,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "agility",
@@ -2688,7 +2688,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
@@ -2875,7 +2875,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "inline": {
+          "flow": {
             "flow_id": "seq.effect.place_doom",
             "env": {
               "amount": 1,
