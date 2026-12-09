@@ -175,6 +175,21 @@ pub struct CondFlat {
     /// Exactly 1 or 2 investigators in the game (12116 Miskatonic Quad).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub investigators_in_game_1_or_2: Option<bool>,
+    /// Move destination equals ability source location (12184 enter this location).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination_is_source_location: Option<bool>,
+    /// Flow subject card equals ability source (enemy self Forced).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject_is_source: Option<bool>,
+    /// Zone-move result is out-of-play → in-play (enter play filter; 12188).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enter_play: Option<bool>,
+    /// Enemy attack target is the ability controller (12022).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_target_is_controller: Option<bool>,
+    /// Investigator remaining sanity ≤ N (12015 Breaking Point).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining_sanity_at_most: Option<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,6 +238,16 @@ pub enum CondTagged {
     AtSourceLocation(bool),
     #[serde(rename = "investigators_in_game_1_or_2")]
     InvestigatorsInGame1Or2(bool),
+    #[serde(rename = "destination_is_source_location")]
+    DestinationIsSourceLocation(bool),
+    #[serde(rename = "subject_is_source")]
+    SubjectIsSource(bool),
+    #[serde(rename = "enter_play")]
+    EnterPlay(bool),
+    #[serde(rename = "attack_target_is_controller")]
+    AttackTargetIsController(bool),
+    #[serde(rename = "remaining_sanity_at_most")]
+    RemainingSanityAtMost(i32),
 }
 
 impl Cond {
@@ -270,6 +295,21 @@ impl Cond {
                 if let Some(v) = flat.investigators_in_game_1_or_2 {
                     atoms.push(Cond::Tagged(CondTagged::InvestigatorsInGame1Or2(v)));
                 }
+                if let Some(v) = flat.destination_is_source_location {
+                    atoms.push(Cond::Tagged(CondTagged::DestinationIsSourceLocation(v)));
+                }
+                if let Some(v) = flat.subject_is_source {
+                    atoms.push(Cond::Tagged(CondTagged::SubjectIsSource(v)));
+                }
+                if let Some(v) = flat.enter_play {
+                    atoms.push(Cond::Tagged(CondTagged::EnterPlay(v)));
+                }
+                if let Some(v) = flat.attack_target_is_controller {
+                    atoms.push(Cond::Tagged(CondTagged::AttackTargetIsController(v)));
+                }
+                if let Some(n) = flat.remaining_sanity_at_most {
+                    atoms.push(Cond::Tagged(CondTagged::RemainingSanityAtMost(n)));
+                }
                 match atoms.len() {
                     0 => Cond::always(),
                     1 => atoms.pop().unwrap(),
@@ -304,6 +344,11 @@ impl Cond {
                 previous_step_not_created: None,
                 at_source_location: None,
                 investigators_in_game_1_or_2: None,
+                destination_is_source_location: None,
+                subject_is_source: None,
+                enter_play: None,
+                attack_target_is_controller: None,
+                remaining_sanity_at_most: None,
             })
         )
     }
@@ -453,6 +498,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.heal",
     "seq.effect.move",
     "seq.engage",
+    // NotZ B7 — easy player/encounter leaves
+    "seq.effect.discover_clue",
+    "seq.enemy.attack",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -546,6 +594,13 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
                     ));
                 }
             }
+            if let Some(n) = flat.remaining_sanity_at_most {
+                if n < 0 {
+                    return Err(AbilityIrError::Serde(
+                        "remaining_sanity_at_most must be >= 0".into(),
+                    ));
+                }
+            }
             if let Some(m) = &flat.memory_eq {
                 if m.key.is_empty() {
                     return Err(AbilityIrError::MemoryEqEmptyKey);
@@ -563,6 +618,9 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
         Cond::Tagged(CondTagged::FailByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
             "fail_by_at_least must be >= 1".into(),
         )),
+        Cond::Tagged(CondTagged::RemainingSanityAtMost(n)) if *n < 0 => Err(
+            AbilityIrError::Serde("remaining_sanity_at_most must be >= 0".into()),
+        ),
         Cond::Tagged(CondTagged::MemoryEq(m)) if m.key.is_empty() => {
             Err(AbilityIrError::MemoryEqEmptyKey)
         }
@@ -1083,6 +1141,264 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
               }
             ]
           }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12145 Downtown — reaction after discover here → gain 1 resource.
+pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.discover_clue",
+    "slot": "AFTER"
+  },
+  "condition": { "at_source_location": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12046 Olivier Bishop — free: exhaust → move to connecting location.
+///
+/// Constant "+1 agility" is a separate Grant unit (schema gap / not this IR).
+pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12046:move_connecting",
+      "kind": "target_entity",
+      "candidates_spec": "location_connecting:source",
+      "default_spec": "first_viable",
+      "bind_key": "picked_location",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "move_kind": "move",
+            "subject": "controller",
+            "destination": "memory:picked_location"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12184 Sewer Tunnels — Forced after enter this location → lose 1 action.
+pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": { "destination_is_source_location": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.lose_action",
+      "env": {
+        "amount": 1,
+        "investigator": "mover"
+      }
+    }
+  }
+}"#;
+
+/// 12188 Zealot — Forced after this enemy enters play → place 1 doom on it.
+///
+/// Aloof keyword = mount, not this AbilitySpec.
+pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "subject_is_source": true,
+    "enter_play": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.place_doom",
+      "env": {
+        "amount": 1,
+        "target": "self"
+      }
+    }
+  }
+}"#;
+
+/// 12132 Mutated Experiment — Forced when defeated → each at its location take horror.
+pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "WHEN"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "each_at_source_location"
+      }
+    }
+  }
+}"#;
+
+/// 12164 Rogue Gangster — Forced after engages you → lose 1 resource or attack.
+///
+/// Hunter / Prey / Retaliate = keyword mounts, not this AbilitySpec.
+pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.engage",
+    "slot": "AFTER"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.lose_resources",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": { "previous_step_not_created": true },
+          "then": {
+            "nest": {
+              "flow_id": "seq.enemy.attack",
+              "env": {
+                "enemy": "self",
+                "target": "controller"
+              }
+            }
+          },
+          "else": { "pass": null }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12022 Lesson Learned — Fast play after an enemy attacks you → discover 1 clue.
+///
+/// Fast → Play channel charges **no** action; printed resource 1 only in costs.
+pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "AFTER"
+  },
+  "condition": { "attack_target_is_controller": true },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discover_clue",
+      "env": {
+        "amount": 1,
+        "investigator": "controller",
+        "location": "controller_location"
+      }
+    }
+  }
+}"#;
+
+/// 12015 Breaking Point — revelation chained direct damage by remaining sanity.
+pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "direct": "true"
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": { "remaining_sanity_at_most": 6 },
+          "then": {
+            "nest": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "direct": "true"
+              }
+            }
+          },
+          "else": { "pass": null }
+        }
+      },
+      {
+        "if": {
+          "pred": { "remaining_sanity_at_most": 3 },
+          "then": {
+            "nest": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "direct": "true"
+              }
+            }
+          },
+          "else": { "pass": null }
         }
       }
     ]
@@ -2136,6 +2452,103 @@ mod tests {
         }
         let again = serde_json::to_string(&room).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), room);
+    }
+
+    #[test]
+    fn downtown_12145_and_olivier_12046_load() {
+        let downtown = load_ability_json(DOWNTOWN_12145_REACTION_JSON).expect("12145");
+        assert_eq!(downtown.hook.flow_id, "seq.effect.discover_clue");
+        match &downtown.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
+            other => panic!("expected gain nest, got {other:?}"),
+        }
+
+        let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");
+        assert_eq!(olivier.ability_kind, AbilityKind::Free);
+        assert_eq!(olivier.costs, vec![CostIr::ExhaustSelf]);
+        match &olivier.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "target_entity"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn sewer_zealot_mutated_gangster_load() {
+        let sewer = load_ability_json(SEWER_TUNNELS_12184_FORCED_JSON).expect("12184");
+        assert_eq!(
+            sewer.condition.normalize(),
+            Cond::Tagged(CondTagged::DestinationIsSourceLocation(true))
+        );
+
+        let zealot = load_ability_json(ZEALOT_12188_FORCED_JSON).expect("12188");
+        match zealot.condition.normalize() {
+            Cond::Tagged(CondTagged::All(xs)) => {
+                assert!(xs.iter().any(|c| matches!(
+                    c,
+                    Cond::Tagged(CondTagged::SubjectIsSource(true))
+                )));
+                assert!(xs
+                    .iter()
+                    .any(|c| matches!(c, Cond::Tagged(CondTagged::EnterPlay(true)))));
+            }
+            other => panic!("expected All, got {other:?}"),
+        }
+
+        let mutated = load_ability_json(MUTATED_EXPERIMENT_12132_FORCED_JSON).expect("12132");
+        assert_eq!(mutated.hook.slot, HookSlot::When);
+        assert_eq!(mutated.hook.flow_id, "seq.enemy.defeat");
+
+        let gangster = load_ability_json(ROGUE_GANGSTER_12164_FORCED_JSON).expect("12164");
+        match &gangster.effect {
+            EffIr::Seq(xs) => match &xs[1] {
+                EffIr::If { then, .. } => match then.as_ref() {
+                    EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.enemy.attack"),
+                    other => panic!("expected attack nest, got {other:?}"),
+                },
+                other => panic!("expected if, got {other:?}"),
+            },
+            other => panic!("expected seq, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn lesson_learned_12022_and_breaking_point_12015_load() {
+        let lesson = load_ability_json(LESSON_LEARNED_12022_PLAY_JSON).expect("12022");
+        assert_eq!(lesson.ability_kind, AbilityKind::Play);
+        assert_eq!(lesson.hook.flow_id, "seq.enemy.attack");
+        assert_eq!(lesson.costs, vec![CostIr::Resource { amount: 1 }]);
+        assert_eq!(
+            lesson.condition.normalize(),
+            Cond::Tagged(CondTagged::AttackTargetIsController(true))
+        );
+        match &lesson.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.discover_clue"),
+            other => panic!("expected discover nest, got {other:?}"),
+        }
+
+        let bp = load_ability_json(BREAKING_POINT_12015_REVELATION_JSON).expect("12015");
+        match &bp.effect {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 3);
+                match &xs[1] {
+                    EffIr::If { pred, .. } => assert_eq!(
+                        pred.normalize(),
+                        Cond::Tagged(CondTagged::RemainingSanityAtMost(6))
+                    ),
+                    other => panic!("expected if@6, got {other:?}"),
+                }
+                match &xs[2] {
+                    EffIr::If { pred, .. } => assert_eq!(
+                        pred.normalize(),
+                        Cond::Tagged(CondTagged::RemainingSanityAtMost(3))
+                    ),
+                    other => panic!("expected if@3, got {other:?}"),
+                }
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
+        let again = serde_json::to_string(&bp).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), bp);
     }
 
     #[test]
