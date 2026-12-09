@@ -424,6 +424,10 @@ impl EnvValue {
 }
 
 /// Effect IR — closed M2 subset (no free `Do(Intent)`).
+///
+/// **Grimoire effect connectors** ([`Then`], [`And`]) are first-class — do **not**
+/// substitute [`Seq`]. **§4.0.5**: [`Nest`] only when the prior step opens
+/// Would/When/After for this step; else [`Inline`] the cast flow body in-frame.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum EffIr {
@@ -431,18 +435,36 @@ pub enum EffIr {
     Empty,
     #[serde(rename = "pass")]
     Pass,
+    /// Push an independent settle frame for a Catalog / cast `seq.*` (§4.0.5 **yes**).
+    ///
+    /// Wire: `{ "nest": { "flow_id", "env" } }`. **Not** for every Catalog id —
+    /// prefer [`Inline`] when no new timing anchor.
     #[serde(rename = "nest")]
     Nest {
         flow_id: FlowId,
         #[serde(default)]
         env: BTreeMap<String, EnvValue>,
     },
-    /// Ordered steps **without** Grimoire Then CREATED gating (e.g. "A and B").
+    /// Interpret a cast `seq.*` **body in the current frame** (§4.0.5 **no** new TC).
+    ///
+    /// Same `flow_id`/`env` shape as [`Nest`], but does **not** push a child frame.
+    /// Typical card leaves: `seq.effect.gain_resource` / `take_horror` / `discover_clue`…
+    /// Wire: `{ "inline": { "flow_id", "env" } }`.
+    #[serde(rename = "inline")]
+    Inline {
+        flow_id: FlowId,
+        #[serde(default)]
+        env: BTreeMap<String, EnvValue>,
+    },
+    /// Structural ordered steps **without** Grimoire connector force.
+    ///
+    /// **Not** paper **And** / **Then** — those are [`And`] / [`Then`].
+    /// Reserved for compile expansions / non-connector sequencing.
     #[serde(rename = "seq")]
     Seq(Vec<EffIr>),
     /// Grimoire **Then** — joins two **sequence groups** (前后序列组), not merely two leaves.
     ///
-    /// - `before`: front sequence group (may be [`Seq`], [`Nest`], …; a single leaf = degenerate group).
+    /// - `before`: front sequence group (may be [`And`], [`Inline`], [`Nest`], …).
     /// - `then`: subsequent sequence group; runs **only if** `before` successfully resolved
     ///   (CREATED ≥ 1 for the group as a whole).
     /// - **After rule**: Afters induced by `before` must **not** nest into / interrupt `before`;
@@ -456,6 +478,21 @@ pub enum EffIr {
         before: Box<EffIr>,
         #[serde(rename = "then")]
         then: Box<EffIr>,
+    },
+    /// Grimoire **And** — joins **effect aspects** / sequence groups (Effects entry).
+    ///
+    /// Example paper: "Gain 3 resources and draw 1 card."
+    /// - Resolve **each** aspect as much as able (no CREATED gate between aspects — ≠ [`Then`]).
+    /// - **All** aspects have timing priority over Afters arising from **any** aspect
+    ///   (flush Afters only after the whole And group).
+    /// - Each side is a sequence group (`Inline` / `Nest` / …; single leaf = degenerate).
+    ///
+    /// Wire: `{ "and": { "left": <EffIr>, "right": <EffIr> } }` (right-assoc for A and B and C).
+    /// **Not** [`Seq`].
+    #[serde(rename = "and")]
+    And {
+        left: Box<EffIr>,
+        right: Box<EffIr>,
     },
     #[serde(rename = "if")]
     If {
@@ -542,7 +579,9 @@ pub struct AbilitySpecIr {
     pub effect: EffIr,
 }
 
-/// Nest flow_ids accepted by this IR cut (Catalog must still register them).
+/// Cast / Catalog `flow_id`s accepted on [`EffIr::Nest`] **or** [`EffIr::Inline`].
+///
+/// Whitelist membership ≠ must Nest — pick Nest vs Inline by [15 §4.0.5](super).
 pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.draw.investigator",
     "seq.draw.encounter",
@@ -611,9 +650,9 @@ impl std::fmt::Display for AbilityIrError {
                 write!(f, "condition flat object has no atoms")
             }
             Self::NestFlowNotWhitelisted(id) => {
-                write!(f, "nest flow_id not whitelisted: {id}")
+                write!(f, "nest/inline flow_id not whitelisted: {id}")
             }
-            Self::NestEnvBadRef(s) => write!(f, "nest env ref not closed: {s}"),
+            Self::NestEnvBadRef(s) => write!(f, "nest/inline env ref not closed: {s}"),
             Self::NestEnvEmptyMemoryKey => write!(f, "memory: ref missing key"),
             Self::SeqTooShort => write!(f, "seq needs at least 2 children"),
             Self::AskEmptyBind => write!(f, "ask.bind_key empty"),
@@ -718,34 +757,37 @@ fn validate_limit(limit: &LimitIr) -> Result<(), AbilityIrError> {
     }
 }
 
+fn validate_cast_flow_env(
+    flow_id: &FlowId,
+    env: &BTreeMap<String, EnvValue>,
+) -> Result<(), AbilityIrError> {
+    if flow_id.is_empty() {
+        return Err(AbilityIrError::EmptyFlowId);
+    }
+    if !NEST_FLOW_WHITELIST.contains(&flow_id.as_str()) {
+        return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
+    }
+    for v in env.values() {
+        if let Some(s) = v.as_ref_name() {
+            if EnvValue::is_allowed_ref(s) {
+                if let Some(rest) = s.strip_prefix("memory:") {
+                    if rest.is_empty() {
+                        return Err(AbilityIrError::NestEnvEmptyMemoryKey);
+                    }
+                }
+            } else if s.is_empty() {
+                return Err(AbilityIrError::NestEnvBadRef(s.into()));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
     match eff {
         EffIr::Empty | EffIr::Pass => Ok(()),
-        EffIr::Nest { flow_id, env } => {
-            if flow_id.is_empty() {
-                return Err(AbilityIrError::EmptyFlowId);
-            }
-            if !NEST_FLOW_WHITELIST.contains(&flow_id.as_str()) {
-                return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
-            }
-            for v in env.values() {
-                if let Some(s) = v.as_ref_name() {
-                    if EnvValue::is_allowed_ref(s) {
-                        if let Some(rest) = s.strip_prefix("memory:") {
-                            if rest.is_empty() {
-                                return Err(AbilityIrError::NestEnvEmptyMemoryKey);
-                            }
-                        }
-                    } else {
-                        // Non-ref strings are plain literals for this cut.
-                        // Still reject empty.
-                        if s.is_empty() {
-                            return Err(AbilityIrError::NestEnvBadRef(s.into()));
-                        }
-                    }
-                }
-            }
-            Ok(())
+        EffIr::Nest { flow_id, env } | EffIr::Inline { flow_id, env } => {
+            validate_cast_flow_env(flow_id, env)
         }
         EffIr::Seq(xs) => {
             if xs.len() < 2 {
@@ -759,6 +801,10 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
         EffIr::Then { before, then } => {
             validate_eff(before)?;
             validate_eff(then)
+        }
+        EffIr::And { left, right } => {
+            validate_eff(left)?;
+            validate_eff(right)
         }
         EffIr::If {
             pred,
@@ -826,7 +872,7 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 0 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 3,
@@ -858,7 +904,7 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 3 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 10,
@@ -868,7 +914,10 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
   }
 }"#;
 
-/// 01693 Emergency Cache (rcore upgrade / bota 02194) — gain 3 resources and draw 1 card.
+/// 01693 Emergency Cache (rcore upgrade / bota 02194) — gain 3 resources **and** draw 1 card.
+///
+/// Paper **And** → [`EffIr::And`] (Effects multi-aspect After priority; no Then CREATED gate).
+/// Gain = [`EffIr::Inline`]; draw = [`EffIr::Nest`] (draw opens timing).
 pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -882,9 +931,9 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 0 } }
   ],
   "effect": {
-    "seq": [
-      {
-        "nest": {
+    "and": {
+      "left": {
+        "inline": {
           "flow_id": "seq.effect.gain_resource",
           "env": {
             "amount": 3,
@@ -892,7 +941,7 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
           }
         }
       },
-      {
+      "right": {
         "nest": {
           "flow_id": "seq.draw.investigator",
           "env": {
@@ -901,15 +950,15 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
           }
         }
       }
-    ]
+    }
   }
 }"#;
 
 /// 01564 Drawn to the Flame — draw top encounter. **Then,** discover 2 clues here.
 ///
 /// Printed **Then** → [`EffIr::Then`] joining two sequence groups (`before` / `then`).
-/// Each side here is a one-step group ([`EffIr::Nest`]); Afters from draw wait until
-/// after the discover group (Grimoire Then priority).
+/// Draw = [`EffIr::Nest`] (opens encounter-draw timing); discover = [`EffIr::Inline`]
+/// (§4.0.5 — no new TC). Afters from draw wait until after the discover group.
 pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -933,7 +982,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
         }
       },
       "then": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discover_clue",
           "env": {
             "amount": 2,
@@ -963,7 +1012,7 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discover_clue",
       "env": {
         "amount": 1,
@@ -988,7 +1037,7 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 1 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discover_clue",
       "env": {
         "amount": 1,
@@ -1020,7 +1069,7 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_enemy",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 2,
@@ -1055,7 +1104,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_firearm",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.place_token",
           "env": {
             "token": "ammo",
@@ -1187,7 +1236,7 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
     { "action": { "amount": 1 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.heal",
       "env": {
         "kind": "damage",
@@ -1212,7 +1261,7 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
     { "action": { "amount": 1 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 3,
@@ -1236,7 +1285,7 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
     { "action": { "amount": 1 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.heal",
       "env": {
         "kind": "horror",
@@ -1264,7 +1313,7 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_horror",
       "env": {
         "amount": 1,
@@ -1291,7 +1340,7 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
@@ -1362,7 +1411,7 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discover_clue",
       "env": {
         "amount": 2,
@@ -1385,7 +1434,7 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.lose_resources",
       "env": {
         "all": "true",
@@ -1464,7 +1513,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
         }
       },
       "then": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
@@ -1513,7 +1562,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.place_doom",
       "env": {
         "amount": 1,
@@ -1549,7 +1598,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
 
 /// 01162 ST.7 `on_fail_by_each` companion.
 pub const GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.take_damage",
     "env": {
       "amount": 1,
@@ -1583,7 +1632,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
 
 /// 01163 ST.7 `on_fail_by_each` companion.
 pub const ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.take_horror",
     "env": {
       "amount": 1,
@@ -1616,7 +1665,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
         "if": {
           "pred": { "eq": [ { "memory": { "key": "heal_choice" } }, { "lit": "damage" } ] },
           "then": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.heal",
               "env": {
                 "kind": "damage",
@@ -1626,7 +1675,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
             }
           },
           "else": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.heal",
               "env": {
                 "kind": "horror",
@@ -1771,7 +1820,7 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_enemy",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
@@ -1837,7 +1886,7 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 1,
@@ -1864,7 +1913,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
@@ -1890,7 +1939,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.place_doom",
       "env": {
         "amount": 1,
@@ -1936,7 +1985,7 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"{
       "if": {
         "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "action" } ] },
         "then": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.lose_action",
             "env": {
               "amount": 1,
@@ -1945,7 +1994,7 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.place_clue",
             "env": {
               "amount": 1,
@@ -1984,7 +2033,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
 
 /// 12165 ST.7 `on_fail` companion EffIr.
 pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.take_damage",
     "env": {
       "amount": 1,
@@ -2039,7 +2088,7 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.place_doom",
           "env": {
             "amount": 1,
@@ -2106,7 +2155,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.heal",
           "env": {
             "kind": "damage",
@@ -2116,7 +2165,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
         }
       },
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.heal",
           "env": {
             "kind": "horror",
@@ -2181,7 +2230,7 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
       "default_spec": "random_n:1",
       "bind_key": "discarded_card",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discard_card",
           "env": {
             "from": "hand",
@@ -2365,7 +2414,7 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
       "default_spec": "random_n:1",
       "bind_key": "discarded_asset",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discard_card",
           "env": {
             "card": "memory:discarded_asset",
@@ -2414,7 +2463,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_horror",
       "env": {
         "amount": 1,
@@ -2437,7 +2486,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
     { "action": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discard_card",
       "env": {
         "card": "self"
@@ -2480,7 +2529,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
 
 /// 12130 ST.7 `on_fail_by_each` companion.
 pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.take_damage",
     "env": {
       "amount": 1,
@@ -2516,7 +2565,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
 pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"{
   "seq": [
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
@@ -2532,7 +2581,7 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"{
         "default_spec": "random_n:1",
         "bind_key": "discarded_asset",
         "cont": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discard_card",
             "env": {
               "card": "memory:discarded_asset",
@@ -2679,7 +2728,7 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_enemy",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
@@ -2715,7 +2764,7 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_enemy",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 2,
@@ -2768,7 +2817,7 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"{
             "default_spec": "first_viable",
             "bind_key": "picked_asset",
             "cont": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.place_doom",
                 "env": {
                   "amount": 1,
@@ -2779,7 +2828,7 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
@@ -2813,7 +2862,7 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.place_clue",
           "env": {
             "amount": 1,
@@ -2828,7 +2877,7 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
           "then": {
             "seq": [
               {
-                "nest": {
+                "inline": {
                   "flow_id": "seq.effect.ready",
                   "env": { "card": "self" }
                 }
@@ -2878,7 +2927,7 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.heal",
       "env": {
         "kind": "damage",
@@ -2924,7 +2973,7 @@ pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
     { "action": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discard_card",
       "env": { "card": "self" }
     }
@@ -2947,7 +2996,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.gain_resource",
           "env": {
             "amount": 2,
@@ -2966,7 +3015,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
             "if": {
               "pred": { "eq": [ { "memory": { "key": "heal_choice" } }, { "lit": "damage" } ] },
               "then": {
-                "nest": {
+                "inline": {
                   "flow_id": "seq.effect.heal",
                   "env": {
                     "kind": "damage",
@@ -2976,7 +3025,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
                 }
               },
               "else": {
-                "nest": {
+                "inline": {
                   "flow_id": "seq.effect.heal",
                   "env": {
                     "kind": "horror",
@@ -3014,7 +3063,7 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
       "default_spec": "all_to_controller",
       "bind_key": "heal_shares",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.heal",
           "env": {
             "kind": "damage",
@@ -3049,7 +3098,7 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_location",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discover_clue",
           "env": {
             "amount": 1,
@@ -3088,7 +3137,7 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "heal_target",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.heal",
           "env": {
             "kind": "horror",
@@ -3148,7 +3197,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
 pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"{
   "seq": [
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
@@ -3157,7 +3206,7 @@ pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"{
       }
     },
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.place_clue",
         "env": {
           "amount": 1,
@@ -3203,7 +3252,7 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"{
       "if": {
         "pred": { "eq": [ { "memory": { "key": "fail_choice" } }, { "lit": "damage" } ] },
         "then": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
@@ -3213,7 +3262,7 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 2,
@@ -3248,7 +3297,7 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
           "default_spec": "first_viable",
           "bind_key": "picked_card",
           "cont": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.place_doom",
               "env": {
                 "amount": 1,
@@ -3259,7 +3308,7 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
         }
       },
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discover_clue",
           "env": {
             "amount": 1,
@@ -3276,7 +3325,7 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
           "default_spec": "first_viable",
           "bind_key": "picked_location",
           "cont": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.discover_clue",
               "env": {
                 "amount": 1,
@@ -3330,7 +3379,7 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"{
         "then": {
           "seq": [
             {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.discard_card",
                 "env": {
                   "card": "self"
@@ -3338,7 +3387,7 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"{
               }
             },
             {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 1,
@@ -3415,7 +3464,7 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
       "default_spec": "first_viable",
       "bind_key": "picked_enemy",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
@@ -3446,7 +3495,7 @@ pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
@@ -3561,7 +3610,7 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"{
       "if": {
         "pred": { "eq": [ { "memory": { "key": "fail_choice" } }, { "lit": "self_damage_2" } ] },
         "then": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
@@ -3570,7 +3619,7 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
@@ -3609,7 +3658,7 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
 }"#;
 
 pub const SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.take_damage",
     "env": {
       "amount": 1,
@@ -3657,7 +3706,7 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"{
         "then": {
           "seq": [
             {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.discard_card",
                 "env": {
                   "card": "self"
@@ -3707,7 +3756,7 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
 pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"{
   "seq": [
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.lose_action",
         "env": {
           "amount": 1,
@@ -3723,7 +3772,7 @@ pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"{
         "default_spec": "first_viable_dry_run",
         "bind_key": "named_cardtype",
         "cont": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discard_card",
             "env": {
               "mode": "all_matching",
@@ -3770,7 +3819,7 @@ pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"{
     "default_spec": "first_viable_dry_run",
     "bind_key": "named_cardtype",
     "cont": {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.discard_card",
         "env": {
           "mode": "one_matching_each",
@@ -3805,7 +3854,7 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.ready",
           "env": {
             "card": "self"
@@ -3856,7 +3905,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
         }
       },
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
@@ -3932,7 +3981,7 @@ pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"{
         "then": {
           "seq": [
             {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.exhaust",
                 "env": {
                   "card": "self"
@@ -3940,7 +3989,7 @@ pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"{
               }
             },
             {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 2,
@@ -3984,7 +4033,7 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
 }"#;
 
 pub const DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.gain_resource",
     "env": {
       "amount": 5,
@@ -4008,7 +4057,7 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.discard_card",
           "env": {
             "card": "self"
@@ -4060,7 +4109,7 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
       "cont": {
         "seq": [
           {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.discard_card",
               "env": {
                 "card": "memory:discarded_card"
@@ -4082,7 +4131,7 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
                   "default_spec": "first_viable",
                   "bind_key": "picked_asset",
                   "cont": {
-                    "nest": {
+                    "inline": {
                       "flow_id": "seq.effect.place_token",
                       "env": {
                         "token": "memory:token_kind",
@@ -4261,7 +4310,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
 pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"{
   "seq": [
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
@@ -4270,7 +4319,7 @@ pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"{
       }
     },
     {
-      "nest": {
+      "inline": {
         "flow_id": "seq.effect.discard_card",
         "env": {
           "mode": "random",
@@ -4514,7 +4563,7 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
 }"#;
 
 pub const ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON: &str = r#"{
-  "nest": {
+  "inline": {
     "flow_id": "seq.effect.discard_card",
     "env": {
       "card": "self"
@@ -4539,7 +4588,7 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 1,
@@ -4602,7 +4651,7 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.lose_action",
       "env": {
         "amount": 1,
@@ -4647,7 +4696,7 @@ pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.place_doom",
       "env": {
         "amount": 1,
@@ -4674,7 +4723,7 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_horror",
       "env": {
         "amount": 1,
@@ -4705,7 +4754,7 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.lose_resources",
           "env": {
             "amount": 1,
@@ -4753,7 +4802,7 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 1 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discover_clue",
       "env": {
         "amount": 1,
@@ -4778,7 +4827,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
   "effect": {
     "seq": [
       {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
@@ -4791,7 +4840,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
         "if": {
           "pred": { "cmp": { "left": { "char": { "of": { "ref": "controller" }, "name": "remaining_sanity" } }, "op": "le", "right": { "lit": 6 } } },
           "then": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
@@ -4807,7 +4856,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
         "if": {
           "pred": { "cmp": { "left": { "char": { "of": { "ref": "controller" }, "name": "remaining_sanity" } }, "op": "le", "right": { "lit": 3 } } },
           "then": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
@@ -4851,7 +4900,7 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
       "default_spec": "all_to_controller",
       "bind_key": "resource_shares",
       "cont": {
-        "nest": {
+        "inline": {
           "flow_id": "seq.effect.gain_resource",
           "env": {
             "amount": 8,
@@ -4916,7 +4965,7 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
       "if": {
         "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "clue" } ] },
         "then": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.place_clue",
             "env": {
               "amount": 1,
@@ -4926,7 +4975,7 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
@@ -4960,7 +5009,7 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
     "exhaust_self"
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 1,
@@ -4987,7 +5036,7 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
     "exhaust_self"
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.gain_resource",
       "env": {
         "amount": 1,
@@ -5092,7 +5141,7 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_horror",
       "env": {
         "amount": 1,
@@ -5118,7 +5167,7 @@ pub const PURSUED_12102_ACTION_JSON: &str = r#"{
     { "action": { "amount": 2 } }
   ],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.discard_card",
       "env": {
         "card": "self"
@@ -5143,7 +5192,7 @@ pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
   "limit": "unlimited",
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
@@ -5168,7 +5217,7 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
   "limit": { "once_per": "turn" },
   "costs": [],
   "effect": {
-    "nest": {
+    "inline": {
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
@@ -5203,7 +5252,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
         "if": {
           "pred": { "eq": [ { "memory": { "key": "revelation_choice" } }, { "lit": "agenda" } ] },
           "then": {
-            "nest": {
+            "inline": {
               "flow_id": "seq.effect.place_doom",
               "env": {
                 "amount": 1,
@@ -5215,7 +5264,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
           "else": {
             "seq": [
               {
-                "nest": {
+                "inline": {
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
@@ -5225,7 +5274,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                 }
               },
               {
-                "nest": {
+                "inline": {
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
@@ -5286,7 +5335,7 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"{
       "if": {
         "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "discard" } ] },
         "then": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discard_card",
             "env": {
               "from": "hand",
@@ -5297,7 +5346,7 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"{
           }
         },
         "else": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.lose_resources",
             "env": {
               "amount": 1,
@@ -5393,7 +5442,7 @@ mod tests {
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
         assert_eq!(spec.costs, vec![CostIr::Resource { amount: 0 }]);
         match &spec.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
                 assert_eq!(
@@ -5433,7 +5482,7 @@ mod tests {
             other => panic!("expected All, got {other:?}"),
         }
         match &spec.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -5451,7 +5500,7 @@ mod tests {
         assert_eq!(spec.hook.slot, HookSlot::After);
         assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
         match &spec.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -5517,7 +5566,7 @@ mod tests {
         assert_eq!(forced.ability_kind, AbilityKind::Forced);
         assert_eq!(forced.hook.slot, HookSlot::After);
         match &forced.effect {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
             other => panic!("expected nest, got {other:?}"),
         }
 
@@ -5525,7 +5574,7 @@ mod tests {
         assert_eq!(act.ability_kind, AbilityKind::Action);
         assert_eq!(act.costs, vec![CostIr::Action { amount: 2 }]);
         match &act.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discard_card");
                 assert_eq!(env.get("card"), Some(&EnvValue::Str("self".into())));
             }
@@ -5538,7 +5587,7 @@ mod tests {
         let s = load_ability_json(SYNDICATE_12103_FORCED_JSON).expect("12103");
         assert_eq!(s.hook.flow_id, "seq.effect.lose_resources");
         match &s.effect {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
             other => panic!("expected nest, got {other:?}"),
         }
 
@@ -5571,7 +5620,7 @@ mod tests {
                         then, else_branch, ..
                     } => {
                         match then.as_ref() {
-                            EffIr::Nest { flow_id, env } => {
+                            EffIr::Inline { flow_id, env } => {
                                 assert_eq!(flow_id, "seq.effect.place_doom");
                                 assert_eq!(
                                     env.get("target"),
@@ -5622,14 +5671,14 @@ mod tests {
                         then, else_branch, ..
                     } => {
                         match then.as_ref() {
-                            EffIr::Nest { flow_id, env } => {
+                            EffIr::Inline { flow_id, env } => {
                                 assert_eq!(flow_id, "seq.effect.discard_card");
                                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("random".into())));
                             }
                             other => panic!("expected discard nest, got {other:?}"),
                         }
                         match else_branch.as_ref() {
-                            EffIr::Nest { flow_id, .. } => {
+                            EffIr::Inline { flow_id, .. } => {
                                 assert_eq!(flow_id, "seq.effect.lose_resources")
                             }
                             other => panic!("expected lose nest, got {other:?}"),
@@ -5671,7 +5720,7 @@ mod tests {
                     "firearm_asset_controlled_at:controller_location"
                 );
                 match cont.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.place_token");
                         assert_eq!(env.get("token"), Some(&EnvValue::Str("ammo".into())));
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -5709,13 +5758,16 @@ mod tests {
         let south = load_ability_json(SOUTHSIDE_01126_ACTION_JSON).expect("01126");
         assert!(matches!(south.limit, LimitIr::OncePer { once_per: LimitPeriod::Game }));
         match &south.effect {
-            EffIr::Nest { env, .. } => assert_eq!(env.get("amount"), Some(&EnvValue::Int(3))),
-            other => panic!("expected nest, got {other:?}"),
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.draw.investigator");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
+            }
+            other => panic!("expected draw nest, got {other:?}"),
         }
 
         let mary = load_ability_json(ST_MARYS_01128_ACTION_JSON).expect("01128");
         match &mary.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -5725,13 +5777,13 @@ mod tests {
 
         let dt_res = load_ability_json(DOWNTOWN_01130_ACTION_JSON).expect("01130");
         match &dt_res.effect {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
             other => panic!("expected gain, got {other:?}"),
         }
 
         let dt_hor = load_ability_json(DOWNTOWN_01131_ACTION_JSON).expect("01131");
         match &dt_hor.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Inline { env, .. } => {
                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
             }
@@ -5741,7 +5793,7 @@ mod tests {
         let attic = load_ability_json(ATTIC_01113_FORCED_JSON).expect("01113");
         assert_eq!(attic.hook.flow_id, "seq.effect.move");
         match &attic.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
             }
@@ -5750,7 +5802,7 @@ mod tests {
 
         let cellar = load_ability_json(CELLAR_01114_FORCED_JSON).expect("01114");
         match &cellar.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
             }
@@ -5811,7 +5863,7 @@ mod tests {
 
         let paranoia = load_ability_json(PARANOIA_01597_REVELATION_JSON).expect("01597");
         match &paranoia.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.lose_resources");
                 assert_eq!(env.get("all"), Some(&EnvValue::Str("true".into())));
             }
@@ -5848,8 +5900,8 @@ mod tests {
                     other => panic!("expected cancel group, got {other:?}"),
                 }
                 match then.as_ref() {
-                    EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
-                    other => panic!("expected horror group, got {other:?}"),
+                    EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+                    other => panic!("expected horror inline group, got {other:?}"),
                 }
             }
             other => panic!("expected then, got {other:?}"),
@@ -5870,7 +5922,7 @@ mod tests {
 
         let evils = load_ability_json(ANCIENT_EVILS_01166_REVELATION_JSON).expect("01166");
         match &evils.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.place_doom");
                 assert_eq!(
                     env.get("target"),
@@ -5883,32 +5935,34 @@ mod tests {
 
         let hands = load_ability_json(GRASPING_HANDS_01162_REVELATION_JSON).expect("01162");
         match &hands.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert_eq!(
                     env.get("st7_plan"),
                     Some(&EnvValue::Str("01162:st7:fail_by_each".into()))
                 );
             }
-            other => panic!("expected skill_test, got {other:?}"),
+            other => panic!("expected skill_test nest, got {other:?}"),
         }
         let hands_st7 = load_eff_json(GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON).expect("st7");
         match hands_st7 {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
-            other => panic!("expected damage nest, got {other:?}"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+            other => panic!("expected damage inline, got {other:?}"),
         }
 
         let rotting = load_ability_json(ROTTING_REMAINS_01163_REVELATION_JSON).expect("01163");
         match &rotting.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
             }
-            other => panic!("expected skill_test, got {other:?}"),
+            other => panic!("expected skill_test nest, got {other:?}"),
         }
         let rotting_st7 = load_eff_json(ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON).expect("st7");
         match rotting_st7 {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
-            other => panic!("expected horror nest, got {other:?}"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+            other => panic!("expected horror inline, got {other:?}"),
         }
 
         let woods = load_ability_json(ARKHAM_WOODS_01155_ACTION_JSON).expect("01155");
@@ -6044,7 +6098,7 @@ mod tests {
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
         match &dark.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.place_doom");
                 assert_eq!(
                     env.get("target"),
@@ -6077,7 +6131,7 @@ mod tests {
         assert_eq!(hot.ability_kind, AbilityKind::Play);
         assert_eq!(hot.costs, vec![CostIr::Resource { amount: 3 }]);
         match &hot.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(10)));
             }
@@ -6086,22 +6140,21 @@ mod tests {
 
         let cache2 = load_ability_json(EMERGENCY_CACHE_01693_PLAY_JSON).expect("01693");
         match &cache2.effect {
-            EffIr::Seq(xs) => {
-                assert_eq!(xs.len(), 2);
-                match &xs[0] {
-                    EffIr::Nest { flow_id, .. } => {
+            EffIr::And { left, right } => {
+                match left.as_ref() {
+                    EffIr::Inline { flow_id, .. } => {
                         assert_eq!(flow_id, "seq.effect.gain_resource")
                     }
-                    other => panic!("expected gain nest, got {other:?}"),
+                    other => panic!("expected gain inline, got {other:?}"),
                 }
-                match &xs[1] {
+                match right.as_ref() {
                     EffIr::Nest { flow_id, .. } => {
                         assert_eq!(flow_id, "seq.draw.investigator")
                     }
                     other => panic!("expected draw nest, got {other:?}"),
                 }
             }
-            other => panic!("expected seq, got {other:?}"),
+            other => panic!("expected and {{ left, right }}, got {other:?}"),
         }
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
@@ -6112,11 +6165,11 @@ mod tests {
                     other => panic!("expected draw sequence group, got {other:?}"),
                 }
                 match then.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.discover_clue");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                     }
-                    other => panic!("expected discover sequence group, got {other:?}"),
+                    other => panic!("expected discover inline group, got {other:?}"),
                 }
             }
             other => panic!("expected then {{ before, then }} sequence groups, got {other:?}"),
@@ -6125,7 +6178,7 @@ mod tests {
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
         assert_eq!(hunch.costs, vec![CostIr::Resource { amount: 2 }]);
         match &hunch.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.discover_clue");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -6151,7 +6204,7 @@ mod tests {
                 assert_eq!(kind, "target_entity");
                 assert_eq!(candidates_spec, "exhausted_enemy_at:controller_location");
                 match cont.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.take_damage");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                         assert_eq!(
@@ -6199,13 +6252,13 @@ mod tests {
                         then, else_branch, ..
                     } => {
                         match then.as_ref() {
-                            EffIr::Nest { flow_id, .. } => {
+                            EffIr::Inline { flow_id, .. } => {
                                 assert_eq!(flow_id, "seq.effect.lose_action")
                             }
                             other => panic!("expected lose_action, got {other:?}"),
                         }
                         match else_branch.as_ref() {
-                            EffIr::Nest { flow_id, .. } => {
+                            EffIr::Inline { flow_id, .. } => {
                                 assert_eq!(flow_id, "seq.effect.place_clue")
                             }
                             other => panic!("expected place_clue, got {other:?}"),
@@ -6222,17 +6275,18 @@ mod tests {
     fn crossfire_12165_revelation_and_st7_on_fail_load() {
         let spec = load_ability_json(CROSSFIRE_12165_REVELATION_JSON).expect("12165");
         match &spec.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(
                     env.get("st7_plan"),
                     Some(&EnvValue::Str("12165:st7:on_fail".into()))
                 );
             }
-            other => panic!("expected nest, got {other:?}"),
+            other => panic!("expected skill_test nest, got {other:?}"),
         }
         let eff = load_eff_json(CROSSFIRE_12165_ST7_ON_FAIL_JSON).expect("on_fail");
         match eff {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("investigator"),
@@ -6277,7 +6331,7 @@ mod tests {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.place_doom");
                         assert_eq!(
                             env.get("target"),
@@ -6336,7 +6390,7 @@ mod tests {
                 assert_eq!(xs.len(), 2);
                 for x in xs {
                     match x {
-                        EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.heal"),
+                        EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.heal"),
                         other => panic!("expected heal nest, got {other:?}"),
                     }
                 }
@@ -6365,7 +6419,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "discard_select");
                 match cont.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.discard_card");
                         assert_eq!(
                             env.get("card"),
@@ -6489,11 +6543,11 @@ mod tests {
         match (&b16.effect, &b27.effect) {
             (EffIr::Ask { cont: c1, .. }, EffIr::Ask { cont: c2, .. }) => {
                 match (c1.as_ref(), c2.as_ref()) {
-                    (EffIr::Nest { env: e1, .. }, EffIr::Nest { env: e2, .. }) => {
+                    (EffIr::Inline { env: e1, .. }, EffIr::Inline { env: e2, .. }) => {
                         assert_eq!(e1.get("amount"), Some(&EnvValue::Int(1)));
                         assert_eq!(e2.get("amount"), Some(&EnvValue::Int(2)));
                     }
-                    other => panic!("expected damage nests, got {other:?}"),
+                    other => panic!("expected damage inlines, got {other:?}"),
                 }
             }
             other => panic!("expected asks, got {other:?}"),
@@ -6518,7 +6572,7 @@ mod tests {
                     EffIr::Seq(inner) => {
                         assert_eq!(inner.len(), 3);
                         match &inner[0] {
-                            EffIr::Nest { flow_id, .. } => {
+                            EffIr::Inline { flow_id, .. } => {
                                 assert_eq!(flow_id, "seq.effect.ready")
                             }
                             other => panic!("expected ready, got {other:?}"),
@@ -6533,7 +6587,7 @@ mod tests {
 
         let herald = load_ability_json(HERALD_OF_FLAME_12178_FORCED_JSON).expect("12178");
         match &herald.effect {
-            EffIr::Nest { flow_id, env } => {
+            EffIr::Inline { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
                     env.get("target"),
@@ -6651,7 +6705,7 @@ mod tests {
             other => panic!("expected ask, got {other:?}"),
         }
         let st7 = load_eff_json(NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON).expect("st7");
-        assert!(matches!(st7, EffIr::Nest { .. }));
+        assert!(matches!(st7, EffIr::Inline { .. }));
 
         let putrid = load_ability_json(PUTRID_VAPORS_12192_REVELATION_JSON).expect("12192");
         match &putrid.effect {
@@ -6668,7 +6722,7 @@ mod tests {
         match on_fail {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
-                assert!(matches!(xs[0], EffIr::Nest { .. }));
+                assert!(matches!(xs[0], EffIr::Inline { .. }));
                 assert!(matches!(xs[1], EffIr::Ask { .. }));
             }
             other => panic!("expected seq, got {other:?}"),
@@ -6680,8 +6734,8 @@ mod tests {
         let downtown = load_ability_json(DOWNTOWN_12145_REACTION_JSON).expect("12145");
         assert_eq!(downtown.hook.flow_id, "seq.effect.discover_clue");
         match &downtown.effect {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
-            other => panic!("expected gain nest, got {other:?}"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
+            other => panic!("expected gain inline, got {other:?}"),
         }
 
         let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");
@@ -6755,7 +6809,7 @@ mod tests {
             )
         );
         match &lesson.effect {
-            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.discover_clue"),
+            EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.discover_clue"),
             other => panic!("expected discover nest, got {other:?}"),
         }
 
@@ -6807,7 +6861,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
                 match cont.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.heal");
                         assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
                     }
@@ -6898,10 +6952,11 @@ mod tests {
         let knight = load_ability_json(QUEENS_KNIGHT_12177_FORCED_JSON).expect("12177");
         assert_eq!(knight.hook.flow_id, "seq.effect.take_damage");
         match &knight.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Inline { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("target"), Some(&EnvValue::Str("elokoss".into())))
             }
-            other => panic!("expected nest, got {other:?}"),
+            other => panic!("expected take_damage inline, got {other:?}"),
         }
 
         for json in [
@@ -6977,7 +7032,7 @@ mod tests {
         }
         assert!(matches!(
             load_eff_json(SHOVE_OFF_12079_ST7_ON_SUCCESS_JSON).unwrap(),
-            EffIr::Nest { .. }
+            EffIr::Inline { .. }
         ));
     }
 
@@ -6998,10 +7053,11 @@ mod tests {
 
         let diss = load_ability_json(DISSONANCE_12194_REVELATION_JSON).expect("12194");
         match &diss.effect {
-            EffIr::Nest { env, .. } => {
-                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)))
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
+                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
             }
-            other => panic!("expected nest, got {other:?}"),
+            other => panic!("expected skill_test nest, got {other:?}"),
         }
         let diss_st7 = load_eff_json(DISSONANCE_12194_ST7_ON_FAIL_JSON).unwrap();
         assert!(matches!(diss_st7, EffIr::Seq(xs) if xs.len() == 2));
@@ -7023,8 +7079,8 @@ mod tests {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
-                    EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.ready"),
-                    other => panic!("expected ready, got {other:?}"),
+                    EffIr::Inline { flow_id, .. } => assert_eq!(flow_id, "seq.effect.ready"),
+                    other => panic!("expected ready inline, got {other:?}"),
                 }
             }
             other => panic!("expected seq, got {other:?}"),
@@ -7089,7 +7145,7 @@ mod tests {
         }
         assert!(matches!(
             load_eff_json(DECISIVE_STRIKE_12055_ST7_ON_SUCCESS_JSON).unwrap(),
-            EffIr::Nest { .. }
+            EffIr::Inline { .. }
         ));
     }
 
@@ -7212,11 +7268,12 @@ mod tests {
         }
         let c41 = load_ability_json(THROUGH_THE_CRACKS_12041_PLAY_JSON).expect("12041");
         match &c41.effect {
-            EffIr::Nest { env, .. } => {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.evade");
                 assert_eq!(env.get("skill_modifier_per_clue"), Some(&EnvValue::Int(2)));
                 assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(6)));
             }
-            other => panic!("expected nest, got {other:?}"),
+            other => panic!("expected evade nest, got {other:?}"),
         }
         assert!(matches!(
             load_eff_json(THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON).unwrap(),
@@ -7248,7 +7305,7 @@ mod tests {
         assert!(matches!(lock_a.effect, EffIr::Ask { .. }));
         assert!(matches!(
             load_eff_json(ARCANE_LOCK_12157_ST7_ON_SUCCESS_JSON).unwrap(),
-            EffIr::Nest { .. }
+            EffIr::Inline { .. }
         ));
 
         for json in [
@@ -7262,7 +7319,7 @@ mod tests {
         }
     }
 
-        #[test]
+    #[test]
     fn bank_job_10069_play_loads_additional_action_in_costs() {
         let spec = load_ability_json(BANK_JOB_10069_PLAY_JSON).expect("double play");
         assert_eq!(spec.ability_id, "play:0");
@@ -7290,7 +7347,7 @@ mod tests {
                 assert_eq!(kind, "assign_amount");
                 assert_eq!(bind_key, "resource_shares");
                 match cont.as_ref() {
-                    EffIr::Nest { flow_id, env } => {
+                    EffIr::Inline { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.gain_resource");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(8)));
                         assert_eq!(
@@ -7348,7 +7405,7 @@ mod tests {
           "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" },
           "condition": { "success": true },
           "limit": { "once_per": "round" },
-          "effect": { "nest": { "flow_id": "seq.card.12004", "env": {} } }
+          "effect": { "inline": { "flow_id": "seq.card.12004", "env": {} } }
         }"#;
         let err = load_ability_json(bad).unwrap_err();
         assert!(matches!(err, AbilityIrError::NestFlowNotWhitelisted(_)));
@@ -7472,14 +7529,14 @@ mod tests {
                         );
                         assert!(matches!(
                             then.as_ref(),
-                            EffIr::Nest {
+                            EffIr::Inline {
                                 flow_id,
                                 ..
                             } if flow_id == "seq.effect.place_clue"
                         ));
                         assert!(matches!(
                             else_branch.as_ref(),
-                            EffIr::Nest {
+                            EffIr::Inline {
                                 flow_id,
                                 ..
                             } if flow_id == "seq.effect.take_horror"

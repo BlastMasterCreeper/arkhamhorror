@@ -674,7 +674,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.place_doom",
             "env": {
               "amount": 1,
@@ -684,7 +684,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01514": {
     "definition_id": "01514",
@@ -855,7 +856,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01517": {
     "definition_id": "01517",
@@ -964,7 +966,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 1,
@@ -975,7 +977,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01519": {
     "definition_id": "01519",
@@ -1123,7 +1126,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
@@ -1132,7 +1135,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01522": {
     "definition_id": "01522",
@@ -1182,7 +1186,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 1,
@@ -1264,7 +1268,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01524": {
     "definition_id": "01524",
@@ -1379,7 +1384,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_firearm",
             "cont": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.place_token",
                 "env": {
                   "token": "ammo",
@@ -1707,7 +1712,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 1,
@@ -1716,7 +1721,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01534": {
     "definition_id": "01534",
@@ -1879,7 +1885,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 1,
@@ -2554,7 +2560,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01552": {
     "definition_id": "01552",
@@ -2612,7 +2619,7 @@
             "default_spec": "first_viable",
             "bind_key": "picked_enemy",
             "cont": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 2,
@@ -2805,7 +2812,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 10,
@@ -3142,7 +3149,7 @@
               }
             },
             "then": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.discover_clue",
                 "env": {
                   "amount": 2,
@@ -3248,7 +3255,7 @@
               }
             },
             "then": {
-              "nest": {
+              "inline": {
                 "flow_id": "seq.effect.take_horror",
                 "env": {
                   "amount": 1,
@@ -3259,7 +3266,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01566": {
     "definition_id": "01566",
@@ -3740,7 +3748,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01577": {
     "definition_id": "01577",
@@ -3845,7 +3854,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01579": {
     "definition_id": "01579",
@@ -3927,7 +3937,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 2,
@@ -3937,7 +3947,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01580": {
     "definition_id": "01580",
@@ -4227,7 +4238,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01587": {
     "definition_id": "01587",
@@ -4309,7 +4321,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01588": {
     "definition_id": "01588",
@@ -4357,7 +4370,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 3,
@@ -4672,7 +4685,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.lose_resources",
             "env": {
               "all": "true",
@@ -4681,7 +4694,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01598": {
     "definition_id": "01598",
@@ -5489,9 +5503,9 @@
           }
         ],
         "effect": {
-          "seq": [
-            {
-              "nest": {
+          "and": {
+            "left": {
+              "inline": {
                 "flow_id": "seq.effect.gain_resource",
                 "env": {
                   "amount": 3,
@@ -5499,7 +5513,7 @@
                 }
               }
             },
-            {
+            "right": {
               "nest": {
                 "flow_id": "seq.draw.investigator",
                 "env": {
@@ -5508,7 +5522,7 @@
                 }
               }
             }
-          ]
+          }
         }
       }
     ],
