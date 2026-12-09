@@ -190,6 +190,9 @@ pub struct CondFlat {
     /// Investigator remaining sanity ≤ N (12015 Breaking Point).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remaining_sanity_at_most: Option<i32>,
+    /// Enemy attack kind is enemy-phase / PHASE (12122 Hellhound).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_kind_is_phase: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -248,6 +251,8 @@ pub enum CondTagged {
     AttackTargetIsController(bool),
     #[serde(rename = "remaining_sanity_at_most")]
     RemainingSanityAtMost(i32),
+    #[serde(rename = "attack_kind_is_phase")]
+    AttackKindIsPhase(bool),
 }
 
 impl Cond {
@@ -310,6 +315,9 @@ impl Cond {
                 if let Some(n) = flat.remaining_sanity_at_most {
                     atoms.push(Cond::Tagged(CondTagged::RemainingSanityAtMost(n)));
                 }
+                if let Some(v) = flat.attack_kind_is_phase {
+                    atoms.push(Cond::Tagged(CondTagged::AttackKindIsPhase(v)));
+                }
                 match atoms.len() {
                     0 => Cond::always(),
                     1 => atoms.pop().unwrap(),
@@ -349,6 +357,7 @@ impl Cond {
                 enter_play: None,
                 attack_target_is_controller: None,
                 remaining_sanity_at_most: None,
+                attack_kind_is_phase: None,
             })
         )
     }
@@ -1145,6 +1154,214 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
       }
     ]
   }
+}"#;
+
+/// 12122 Hellhound — Forced after phase attack on you → discard 1 controlled asset.
+///
+/// Hunter = keyword mount. Cond `attack_kind_is_phase` forced by printed
+/// "during the enemy phase".
+pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "subject_is_source": true,
+    "attack_target_is_controller": true,
+    "attack_kind_is_phase": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12122:discard_asset",
+      "kind": "discard_select",
+      "candidates_spec": "controlled_assets:controller",
+      "default_spec": "random_n:1",
+      "bind_key": "discarded_asset",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "card": "memory:discarded_asset",
+            "amount": 1,
+            "mode": "chosen",
+            "investigator": "controller"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12125 Unspeakable Truths — threat-area revelation + discover Forced + action discard.
+///
+/// "Limit 1 per investigator" is holding/deck limit, not AbilitySpec LimitIr.
+pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.zone.move",
+      "env": {
+        "card": "self",
+        "to": "controller_threat_area"
+      }
+    }
+  }
+}"#;
+
+pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.discover_clue",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
+  "ability_id": "action:2",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discard_card",
+      "env": {
+        "card": "self"
+      }
+    }
+  }
+}"#;
+
+/// 12130 Noxious Smoke — revelation: choose willpower/agility (3); fail-by-each damage.
+pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12130:skill",
+      "kind": "choose_branch",
+      "candidates_spec": "option:willpower|option:agility",
+      "default_spec": "first_viable",
+      "bind_key": "picked_skill",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "memory:picked_skill",
+            "difficulty": 3,
+            "st7_plan": "12130:st7:fail_by_each"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12130 ST.7 `on_fail_by_each` companion.
+pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"{
+  "nest": {
+    "flow_id": "seq.effect.take_damage",
+    "env": {
+      "amount": 1,
+      "investigator": "controller"
+    }
+  }
+}"#;
+
+/// 12192 Putrid Vapors — revelation agility(3); on fail: horror + discard non-story asset.
+pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "agility",
+        "difficulty": 3,
+        "st7_plan": "12192:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+/// 12192 ST.7 `on_fail` companion.
+pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"{
+  "seq": [
+    {
+      "nest": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    },
+    {
+      "ask": {
+        "ask_id": "12192:discard_asset",
+        "kind": "discard_select",
+        "candidates_spec": "controlled_assets:controller:non_story",
+        "default_spec": "random_n:1",
+        "bind_key": "discarded_asset",
+        "cont": {
+          "nest": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": "memory:discarded_asset",
+              "amount": 1,
+              "mode": "chosen",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
 }"#;
 
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
@@ -2452,6 +2669,93 @@ mod tests {
         }
         let again = serde_json::to_string(&room).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), room);
+    }
+
+    #[test]
+    fn hellhound_12122_phase_attack_discard_loads() {
+        let spec = load_ability_json(HELLHOUND_12122_FORCED_JSON).expect("12122");
+        assert_eq!(spec.hook.flow_id, "seq.enemy.attack");
+        match spec.condition.normalize() {
+            Cond::Tagged(CondTagged::All(xs)) => {
+                assert!(xs.iter().any(|c| matches!(
+                    c,
+                    Cond::Tagged(CondTagged::AttackKindIsPhase(true))
+                )));
+                assert!(xs.iter().any(|c| matches!(
+                    c,
+                    Cond::Tagged(CondTagged::SubjectIsSource(true))
+                )));
+            }
+            other => panic!("expected All, got {other:?}"),
+        }
+        match &spec.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "discard_select"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unspeakable_truths_12125_three_units_load() {
+        let rev = load_ability_json(UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON).expect("rev");
+        assert_eq!(rev.ability_kind, AbilityKind::Revelation);
+        match &rev.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.zone.move");
+                assert_eq!(
+                    env.get("to"),
+                    Some(&EnvValue::Str("controller_threat_area".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let forced = load_ability_json(UNSPEAKABLE_TRUTHS_12125_FORCED_JSON).expect("forced");
+        assert_eq!(forced.hook.flow_id, "seq.effect.discover_clue");
+        let act = load_ability_json(UNSPEAKABLE_TRUTHS_12125_ACTION_JSON).expect("action");
+        assert_eq!(act.costs, vec![CostIr::Action { amount: 2 }]);
+    }
+
+    #[test]
+    fn noxious_smoke_12130_and_putrid_vapors_12192_load() {
+        let smoke = load_ability_json(NOXIOUS_SMOKE_12130_REVELATION_JSON).expect("12130");
+        match &smoke.effect {
+            EffIr::Ask { kind, cont, .. } => {
+                assert_eq!(kind, "choose_branch");
+                match cont.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.skill_test");
+                        assert_eq!(
+                            env.get("skill"),
+                            Some(&EnvValue::Str("memory:picked_skill".into()))
+                        );
+                    }
+                    other => panic!("expected nest, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+        let st7 = load_eff_json(NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON).expect("st7");
+        assert!(matches!(st7, EffIr::Nest { .. }));
+
+        let putrid = load_ability_json(PUTRID_VAPORS_12192_REVELATION_JSON).expect("12192");
+        match &putrid.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
+                assert_eq!(
+                    env.get("st7_plan"),
+                    Some(&EnvValue::Str("12192:st7:on_fail".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let on_fail = load_eff_json(PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON).expect("on_fail");
+        match on_fail {
+            EffIr::Seq(xs) => {
+                assert_eq!(xs.len(), 2);
+                assert!(matches!(xs[0], EffIr::Nest { .. }));
+                assert!(matches!(xs[1], EffIr::Ask { .. }));
+            }
+            other => panic!("expected seq, got {other:?}"),
+        }
     }
 
     #[test]
