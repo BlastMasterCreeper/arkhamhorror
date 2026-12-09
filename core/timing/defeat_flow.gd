@@ -14,6 +14,13 @@ const CAUSE_DAMAGE_CAP := &"damage_cap"
 const CAUSE_HORROR_CAP := &"horror_cap"
 const CAUSE_EFFECT := &"effect"
 
+## 阈值过线触发轴（damage_cap / horror_cap 共用；effect 不用）。
+## 伤变 = 标记升高；血变 = effective health/sanity 降低后 recheck。
+const CAP_TRIGGER_DAMAGE_WRITE := &"damage_write"
+const CAP_TRIGGER_HEALTH_CHANGE := &"health_change"
+const CAP_TRIGGER_HORROR_WRITE := &"horror_write"
+const CAP_TRIGGER_SANITY_CHANGE := &"sanity_change"
+
 const FLOW_DEFEAT := &"seq.effect.defeat"
 const FLOW_ENEMY_DEFEAT := &"seq.enemy.defeat"
 const FLOW_LEAVE := &"seq.defeat.leave_play"
@@ -53,17 +60,42 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	return resolve(game_ctx, p)
 
 
-## 伤害后常态检测：damage ≥ health → 击败（cause=damage_cap）。
-## `cause_source` = 导致本击过线的来源卡（「you defeat」Cond 读 step:cause_source）。
+## 伤变路径常态检测：damage ≥ health → 击败（cause=damage_cap, cap_trigger=damage_write）。
+## `cause_source` = **本次写入伤害**、把量推过线的来源卡（「you defeat」读 step:cause_source）。
 static func check_enemy_damage_cap(
 	game_ctx: GameContext,
 	enemy_id: StringName,
 	cause_source: StringName = &""
 ) -> Dictionary:
+	return _enemy_damage_cap(
+		game_ctx, enemy_id, cause_source, CAP_TRIGGER_DAMAGE_WRITE
+	)
+
+
+## 血变路径：effective health 变更后 recheck（对齐 Rust `recheck_after_stat_change`）。
+## `cause_source` = **造成本次 health 变更**的来源卡（FoldStat 宿主 / 改血效果卡）—
+## 不是先前堆伤的那张卡。cap_trigger=health_change。
+static func recheck_enemy_after_stat_change(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName = &""
+) -> Dictionary:
+	return _enemy_damage_cap(
+		game_ctx, enemy_id, cause_source, CAP_TRIGGER_HEALTH_CHANGE
+	)
+
+
+static func _enemy_damage_cap(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName,
+	cap_trigger: StringName
+) -> Dictionary:
 	var params := {
 		"subject": SUBJECT_ENEMY,
 		"enemy_id": enemy_id,
 		"cause": CAUSE_DAMAGE_CAP,
+		"cap_trigger": cap_trigger,
 	}
 	if cause_source != &"":
 		params["cause_source"] = cause_source
@@ -325,11 +357,24 @@ static func _normalize_params(game_ctx: GameContext, params: Dictionary) -> Dict
 		p["definition_id"] = p.get("definition_id", _enemy_definition_id(game_ctx, enemy_id))
 		if not p.has("cause"):
 			p["cause"] = CAUSE_DAMAGE_CAP
-		## 保留 cause_source（导致击败的来源卡）；空串也保留键以便 TC/Cond 读 step。
+		## 保留 cause_source（本次过线归因卡）；空串也保留键以便 TC/Cond 读 step。
 		if not p.has("cause_source"):
 			p["cause_source"] = &""
 		else:
 			p["cause_source"] = p.get("cause_source", &"") as StringName
+		## 阈值类：伤变 vs 血变（缺省伤变，兼容旧调用）。
+		var cause: StringName = p.get("cause", CAUSE_DAMAGE_CAP) as StringName
+		if cause == CAUSE_DAMAGE_CAP or cause == CAUSE_HORROR_CAP:
+			if not p.has("cap_trigger") or (p.get("cap_trigger", &"") as StringName) == &"":
+				p["cap_trigger"] = (
+					CAP_TRIGGER_DAMAGE_WRITE
+					if cause == CAUSE_DAMAGE_CAP
+					else CAP_TRIGGER_HORROR_WRITE
+				)
+			else:
+				p["cap_trigger"] = p.get("cap_trigger", &"") as StringName
+		elif p.has("cap_trigger"):
+			p.erase("cap_trigger")
 	elif subject == SUBJECT_INVESTIGATOR:
 		var inv_id: StringName = p.get(
 			"investigator_id", p.get("inv_id", &"")

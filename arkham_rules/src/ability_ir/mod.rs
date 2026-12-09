@@ -1414,10 +1414,12 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
 
 /// 01522 Evidence! — Fast play after you defeat an enemy: discover 1 clue here.
 ///
-/// "You defeat" = controller of the **card that caused** the damage/effect leading to
-/// defeat == ability controller. Defeat frame exposes `cause_source` (card); Cond is
+/// "You defeat" = controller of the **card that caused this threshold crossing**
+/// == ability controller. `damage_cap` has two paths: damage_write vs health_change;
+/// `cause_source` is the damage-writer **or** the health-changer for that crossing
+/// (not merely prior damage). Cond =
 /// `Eq(controller_of(step:cause_source), ref:controller)`. **Not** `performing_is`
-/// (skill-test-scoped) and **not** `always`.
+/// / `always`.
 pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",

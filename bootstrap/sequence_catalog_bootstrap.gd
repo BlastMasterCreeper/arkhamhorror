@@ -428,7 +428,8 @@ static func _register_enemy_flows(catalog: SequenceCatalog) -> void:
 				p.get("location_id", &"") as StringName,
 				p.get("definition_id", &"") as StringName,
 				&"after_enemy_defeated",
-				p.get("cause_source", &"") as StringName
+				p.get("cause_source", &"") as StringName,
+				p.get("cap_trigger", &"") as StringName
 			),
 		defeat_resolve
 	)

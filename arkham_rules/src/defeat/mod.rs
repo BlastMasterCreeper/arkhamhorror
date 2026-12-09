@@ -4,9 +4,14 @@
 //! Do **not** hang Victory/Vengeance routing on a single damage-only call path.
 //!
 //! ## Entries (all call [`aftermath_after_defeat`])
-//! 1. [`check_threshold`] — damage/horror ≥ effective health/sanity
-//! 2. [`recheck_after_stat_change`] — after health/sanity FoldStat, re-run (1)
+//! 1. [`check_threshold`] — damage/horror **writes** push over effective health/sanity
+//! 2. [`recheck_after_stat_change`] — after health/sanity **FoldStat / stat change**, re-run (1)
 //! 3. [`defeat_by_effect`] — card-text defeat (no threshold)
+//!
+//! `damage_cap` therefore has **two** threshold-crossing paths: (1) damage rises,
+//! (2) effective health falls. "You defeat" attribution (`cause_source`) follows the
+//! card that caused **this** crossing — the damage-writer vs the health-changer —
+//! not merely the last damage ever dealt.
 //!
 //! ## Typed aftermath (by `CardType`)
 //! | Subject | Path |
@@ -207,6 +212,11 @@ pub fn check_threshold(
 }
 
 /// Entry 2 — after health/sanity modifiers change: fold printed caps, then same aftermath.
+///
+/// Callers that stamp a defeat frame / TC for "you defeat" must set
+/// `cause_source` to the **card that changed health/sanity** (FoldStat host /
+/// effect source) and `cap_trigger=health_change` (or `sanity_change`) — not the
+/// earlier damage-writing card.
 pub fn recheck_after_stat_change(
     snap: Snapshot,
     defs: &DefinitionTable,
