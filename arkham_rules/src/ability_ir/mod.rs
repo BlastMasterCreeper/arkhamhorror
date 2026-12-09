@@ -4832,8 +4832,9 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"[
   }
 ]"#;
 
-/// 12153 Southside — spend 2 actions: assign 3 draws among investigators here.
+/// 12153 Southside — `[action][action]` assign 3 draws among investigators here.
 ///
+/// Printed N=2 actions = Activate channel FoldCost → `costs: []`.
 /// Group limit → personal `once_per: round` (same interim as 12116).
 pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
@@ -5535,7 +5536,9 @@ pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 12028 Sledgehammer — 2 actions: Fight +3 combat; may exhaust for +2 damage.
+/// 12028 Sledgehammer — `[action][action]` Fight +3 combat; may exhaust for +2 damage.
+///
+/// Printed N=2 actions = Activate channel FoldCost → `costs: []` (not perform).
 pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
   "ability_id": "action:1",
   "ability_kind": "action",
@@ -7221,9 +7224,9 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
   ]
 }"#;
 
-/// 12102 Activate — spend 2 actions: discard this card.
+/// 12102 Activate — `[action][action]` discard this card.
 ///
-/// `[action][action]` = Activate **channel** action cost ×2 (not AbilitySpec.costs).
+/// Printed N=2 actions = Activate channel FoldCost → `costs: []` (not perform).
 pub const PURSUED_12102_ACTION_JSON: &str = r#"{
   "ability_id": "action:2",
   "ability_kind": "action",
