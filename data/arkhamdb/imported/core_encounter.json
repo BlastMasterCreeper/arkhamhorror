@@ -360,7 +360,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
@@ -444,7 +444,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
@@ -1184,7 +1184,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.heal",
             "env": {
               "kind": "damage",
@@ -1310,7 +1310,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
               "amount": 3,
@@ -1381,7 +1381,7 @@
           }
         ],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.heal",
             "env": {
               "kind": "horror",
@@ -2318,7 +2318,7 @@
                   ]
                 },
                 "then": {
-                  "nest": {
+                  "inline": {
                     "flow_id": "seq.effect.heal",
                     "env": {
                       "kind": "damage",
@@ -2328,7 +2328,7 @@
                   }
                 },
                 "else": {
-                  "nest": {
+                  "inline": {
                     "flow_id": "seq.effect.heal",
                     "env": {
                       "kind": "horror",
@@ -2342,7 +2342,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01156": {
     "definition_id": "01156",
@@ -2874,7 +2875,7 @@
         "limit": "unlimited",
         "costs": [],
         "effect": {
-          "nest": {
+          "inline": {
             "flow_id": "seq.effect.place_doom",
             "env": {
               "amount": 1,
@@ -2884,7 +2885,8 @@
           }
         }
       }
-    ]
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01167": {
     "definition_id": "01167",
