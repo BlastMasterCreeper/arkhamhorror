@@ -256,6 +256,9 @@ pub enum Val {
     },
     #[serde(rename = "location_of")]
     LocationOf(Box<Val>),
+    /// Locations connected to a hub (entity → its location, or a location Val).
+    #[serde(rename = "connecting_to")]
+    ConnectingTo(Box<Val>),
     /// Coarse play class via [`crate::zone::place_is_in_play`] — lit `in_play` / `out_of_play`.
     #[serde(rename = "zone_of")]
     ZoneOf(Box<Val>),
@@ -403,6 +406,10 @@ impl Val {
 
     pub fn location_of(of: Val) -> Self {
         Self::LocationOf(Box::new(of))
+    }
+
+    pub fn connecting_to(of: Val) -> Self {
+        Self::ConnectingTo(Box::new(of))
     }
 
     pub fn zone_of(of: Val) -> Self {
@@ -682,18 +689,80 @@ pub enum EffIr {
         #[serde(rename = "else")]
         else_branch: Box<EffIr>,
     },
-    /// Player Interaction ask — translation stamps **what** to choose, not **how**
-    /// Gate defaults overdue choices (`first_viable`, …). Those strategies live in
-    /// the PI / Gate layer, **not** in AbilitySpec IR.
+    /// Player Interaction ask — translation stamps **what** to choose, not **how**.
+    ///
+    /// - [`CandidatesIr`]: structured filter / options — **no** phrase `candidates_spec` DSL
+    /// - Gate owns overdue defaults (`first_viable`, …) — **no** `default_spec` here
     #[serde(rename = "ask")]
     Ask {
         ask_id: String,
         kind: String,
-        #[serde(default)]
-        candidates_spec: String,
+        candidates: CandidatesIr,
         bind_key: String,
         cont: Box<EffIr>,
     },
+}
+
+/// Ask candidate universe — structured [`CandidateFilter`] or option ids.
+///
+/// **Rejects** phrase DSL strings (`exhausted_enemy_at:controller_location`, …).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum CandidatesIr {
+    #[serde(rename = "filter")]
+    Filter(CandidateFilter),
+    #[serde(rename = "options")]
+    Options(Vec<String>),
+}
+
+/// Entity class for [`CandidateFilter`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterEntity {
+    Enemy,
+    Investigator,
+    Location,
+    Card,
+    /// Investigators **or** ally assets at a place (union universe).
+    InvestigatorOrAllyAsset,
+}
+
+/// Structural candidate filter (design/21) — composable fields + [`Val`] seats.
+///
+/// First-pass translation writes these fields explicitly; **no** preset phrase sugars.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateFilter {
+    pub entity: FilterEntity,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exhausted: Option<bool>,
+    /// `Some(false)` = non-Elite only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elite: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owned_by: Option<Val>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card_types: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub traits: Vec<String>,
+    /// Match any of these traits (OR).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub traits_any: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revealed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_than: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_level: Option<u32>,
+    /// `Some(false)` = exclude story assets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firearm: Option<bool>,
 }
 
 /// Limit rule — closed. Runtime remaining count is not stored here.
@@ -940,6 +1009,7 @@ fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
         Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
         Val::Proj { of, .. }
         | Val::LocationOf(of)
+        | Val::ConnectingTo(of)
         | Val::ZoneOf(of)
         | Val::Char { of, .. }
         | Val::ThreatAreaOf(of) => validate_val(of),
@@ -1044,12 +1114,41 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             validate_eff(else_branch)
         }
         EffIr::Ask {
-            bind_key, cont, ..
+            bind_key,
+            candidates,
+            cont,
+            ..
         } => {
             if bind_key.is_empty() {
                 return Err(AbilityIrError::AskEmptyBind);
             }
+            validate_candidates(candidates)?;
             validate_eff(cont)
+        }
+    }
+}
+
+fn validate_candidates(c: &CandidatesIr) -> Result<(), AbilityIrError> {
+    match c {
+        CandidatesIr::Options(opts) => {
+            if opts.is_empty() || opts.iter().any(|o| o.is_empty()) {
+                return Err(AbilityIrError::Serde(
+                    "ask candidates.options must be non-empty ids".into(),
+                ));
+            }
+            Ok(())
+        }
+        CandidatesIr::Filter(f) => {
+            if let Some(at) = &f.at {
+                validate_val(at)?;
+            }
+            if let Some(ob) = &f.owned_by {
+                validate_val(ob)?;
+            }
+            if let Some(ot) = &f.other_than {
+                validate_val(ot)?;
+            }
+            Ok(())
         }
     }
 }
@@ -1364,7 +1463,6 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
       "ask": {
         "ask_id": "01552:exhausted_enemy",
         "kind": "target_entity",
-        "candidates_spec": "exhausted_enemy_at:controller_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -1373,6 +1471,17 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
               "amount": 2,
               "enemy": "memory:picked_enemy"
             }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "exhausted": true
           }
         }
       }
@@ -1406,7 +1515,6 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
       "ask": {
         "ask_id": "01526:firearm",
         "kind": "target_entity",
-        "candidates_spec": "firearm_asset_controlled_at:controller_location",
         "bind_key": "picked_firearm",
         "cont": {
           "flow": {
@@ -1415,6 +1523,23 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
               "token": "ammo",
               "amount": 3,
               "target": "memory:picked_firearm"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "card_types": [
+              "asset"
+            ],
+            "firearm": true,
+            "owned_by": {
+              "ref": "controller"
+            },
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -1447,7 +1572,6 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
       "ask": {
         "ask_id": "01543:investigator",
         "kind": "target_entity",
-        "candidates_spec": "investigators_at:controller_location",
         "bind_key": "picked_investigator",
         "cont": {
           "flow": {
@@ -1455,6 +1579,16 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 3,
               "investigator": "memory:picked_investigator"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -2150,7 +2284,6 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "01155:heal",
         "kind": "choose_branch",
-        "candidates_spec": "option:damage|option:horror",
         "bind_key": "heal_choice",
         "cont": {
           "if": {
@@ -2187,6 +2320,12 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
               }
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "damage",
+            "horror"
+          ]
         }
       }
     }
@@ -2364,7 +2503,6 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
       "ask": {
         "ask_id": "01518:enemy",
         "kind": "target_entity",
-        "candidates_spec": "enemy_at:controller_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -2372,6 +2510,16 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "enemy": "memory:picked_enemy"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -2400,7 +2548,6 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
       "ask": {
         "ask_id": "01576:enemy",
         "kind": "target_entity",
-        "candidates_spec": "non_elite_enemy_at:controller_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -2410,6 +2557,17 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
               "target": "memory:picked_enemy",
               "investigator": "controller"
             }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "elite": false
           }
         }
       }
@@ -2556,7 +2714,6 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"[
     "ask": {
       "ask_id": "12158:fail_by",
       "kind": "choose_branch",
-      "candidates_spec": "option:action|option:clue",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {
@@ -2596,6 +2753,12 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "action",
+          "clue"
+        ]
       }
     }
   }
@@ -2894,7 +3057,6 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
       "ask": {
         "ask_id": "12118:discard_hand",
         "kind": "discard_select",
-        "candidates_spec": "hand:controller",
         "bind_key": "discarded_card",
         "cont": {
           "flow": {
@@ -2905,6 +3067,17 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
               "mode": "chosen",
               "card": "memory:discarded_card",
               "investigator": "controller"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "zones": [
+              "hand"
+            ],
+            "owned_by": {
+              "ref": "controller"
             }
           }
         }
@@ -2963,7 +3136,6 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
       "ask": {
         "ask_id": "12116:move_connecting",
         "kind": "target_entity",
-        "candidates_spec": "location_connecting:source",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -2972,6 +3144,16 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
               "move_kind": "move",
               "subject": "controller",
               "destination": "memory:picked_location"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "connecting_to": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -3018,7 +3200,6 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
           "ask": {
             "ask_id": "12113:engage_connecting",
             "kind": "target_entity",
-            "candidates_spec": "enemy_at_connecting:source",
             "bind_key": "picked_enemy",
             "cont": {
               "seq": [
@@ -3057,6 +3238,16 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
                   }
                 }
               ]
+            },
+            "candidates": {
+              "filter": {
+                "entity": "enemy",
+                "at": {
+                  "connecting_to": {
+                    "ref": "source"
+                  }
+                }
+              }
             }
           }
         }
@@ -3117,7 +3308,6 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
       "ask": {
         "ask_id": "12122:discard_asset",
         "kind": "discard_select",
-        "candidates_spec": "controlled_assets:controller",
         "bind_key": "discarded_asset",
         "cont": {
           "flow": {
@@ -3127,6 +3317,20 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
               "amount": 1,
               "mode": "chosen",
               "investigator": "controller"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "card_types": [
+              "asset"
+            ],
+            "zones": [
+              "play"
+            ],
+            "owned_by": {
+              "ref": "controller"
             }
           }
         }
@@ -3240,7 +3444,6 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12130:skill",
         "kind": "choose_branch",
-        "candidates_spec": "option:willpower|option:agility",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -3251,6 +3454,12 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
               "st7_plan": "12130:st7:fail_by_each"
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "willpower",
+            "agility"
+          ]
         }
       }
     }
@@ -3314,7 +3523,6 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
         "ask": {
           "ask_id": "12192:discard_asset",
           "kind": "discard_select",
-          "candidates_spec": "controlled_assets:controller:non_story",
           "bind_key": "discarded_asset",
           "cont": {
             "flow": {
@@ -3325,6 +3533,21 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
                 "mode": "chosen",
                 "investigator": "controller"
               }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "card",
+              "card_types": [
+                "asset"
+              ],
+              "zones": [
+                "play"
+              ],
+              "owned_by": {
+                "ref": "controller"
+              },
+              "story": false
             }
           }
         }
@@ -3380,7 +3603,6 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
       "ask": {
         "ask_id": "12151:move_connecting",
         "kind": "target_entity",
-        "candidates_spec": "location_connecting:source",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -3389,6 +3611,16 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
               "move_kind": "move",
               "subject": "controller",
               "destination": "memory:picked_location"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "connecting_to": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -3417,7 +3649,6 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12008:draw_or_move",
         "kind": "choose_branch",
-        "candidates_spec": "option:draw|option:move",
         "bind_key": "covert_choice",
         "cont": {
           "if": {
@@ -3446,7 +3677,6 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
               "ask": {
                 "ask_id": "12008:move_connecting",
                 "kind": "target_entity",
-                "candidates_spec": "location_connecting:controller",
                 "bind_key": "picked_location",
                 "cont": {
                   "flow": {
@@ -3457,10 +3687,26 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
                       "destination": "memory:picked_location"
                     }
                   }
+                },
+                "candidates": {
+                  "filter": {
+                    "entity": "location",
+                    "at": {
+                      "connecting_to": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
                 }
               }
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "draw",
+            "move"
+          ]
         }
       }
     }
@@ -3494,7 +3740,6 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12016:damage_enemy",
         "kind": "target_entity",
-        "candidates_spec": "enemy_at:controller_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -3502,6 +3747,16 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "enemy": "memory:picked_enemy"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -3535,7 +3790,6 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12027:damage_enemy",
         "kind": "target_entity",
-        "candidates_spec": "enemy_at:controller_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -3543,6 +3797,16 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
             "env": {
               "amount": 2,
               "enemy": "memory:picked_enemy"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -3583,7 +3847,6 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
     "ask": {
       "ask_id": "12191:fail",
       "kind": "choose_branch",
-      "candidates_spec": "option:doom_asset|option:damage",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -3603,7 +3866,6 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
             "ask": {
               "ask_id": "12191:pick_asset",
               "kind": "target_entity",
-              "candidates_spec": "controlled_assets:controller",
               "bind_key": "picked_asset",
               "cont": {
                 "flow": {
@@ -3611,6 +3873,20 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
                   "env": {
                     "amount": 1,
                     "target": "memory:picked_asset"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "card_types": [
+                    "asset"
+                  ],
+                  "zones": [
+                    "play"
+                  ],
+                  "owned_by": {
+                    "ref": "controller"
                   }
                 }
               }
@@ -3626,6 +3902,12 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "doom_asset",
+          "damage"
+        ]
       }
     }
   }
@@ -3852,7 +4134,6 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
           "ask": {
             "ask_id": "12005:heal",
             "kind": "choose_branch",
-            "candidates_spec": "option:damage|option:horror",
             "bind_key": "heal_choice",
             "cont": {
               "if": {
@@ -3889,6 +4170,12 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
                   }
                 }
               }
+            },
+            "candidates": {
+              "options": [
+                "damage",
+                "horror"
+              ]
             }
           }
         }
@@ -3923,7 +4210,6 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12147:heal_distribute",
         "kind": "assign_amount",
-        "candidates_spec": "investigators_or_ally_assets_at:source_location",
         "bind_key": "heal_shares",
         "cont": {
           "flow": {
@@ -3932,6 +4218,16 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
               "kind": "damage",
               "amount_plan": "memory:heal_shares",
               "max_total": 2
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator_or_ally_asset",
+            "at": {
+              "location_of": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -3971,7 +4267,6 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12149:discover_arkham",
         "kind": "target_entity",
-        "candidates_spec": "location_revealed_trait:Arkham",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -3981,6 +4276,15 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
               "investigator": "controller",
               "location": "memory:picked_location"
             }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "revealed": true,
+            "traits": [
+              "Arkham"
+            ]
           }
         }
       }
@@ -4017,7 +4321,6 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12146:heal_horror",
         "kind": "target_entity",
-        "candidates_spec": "investigators_or_ally_assets_at:source_location",
         "bind_key": "heal_target",
         "cont": {
           "flow": {
@@ -4026,6 +4329,16 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
               "kind": "horror",
               "amount": 1,
               "target": "memory:heal_target"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator_or_ally_asset",
+            "at": {
+              "location_of": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -4153,7 +4466,6 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
     "ask": {
       "ask_id": "12176:fail",
       "kind": "choose_branch",
-      "candidates_spec": "option:damage|option:horror;prefer_more_tokens",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -4190,6 +4502,12 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "damage",
+          "horror"
+        ]
       }
     }
   }
@@ -4215,7 +4533,6 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
           "ask": {
             "ask_id": "12066:doom_card",
             "kind": "target_entity",
-            "candidates_spec": "controlled_player_cards:controller",
             "bind_key": "picked_card",
             "cont": {
               "flow": {
@@ -4223,6 +4540,17 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
                 "env": {
                   "amount": 1,
                   "target": "memory:picked_card"
+                }
+              }
+            },
+            "candidates": {
+              "filter": {
+                "entity": "card",
+                "zones": [
+                  "play"
+                ],
+                "owned_by": {
+                  "ref": "controller"
                 }
               }
             }
@@ -4246,7 +4574,6 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
           "ask": {
             "ask_id": "12066:other_location",
             "kind": "target_entity",
-            "candidates_spec": "revealed_location_other_than:controller_location",
             "bind_key": "picked_location",
             "cont": {
               "flow": {
@@ -4255,6 +4582,17 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
                   "amount": 1,
                   "investigator": "controller",
                   "location": "memory:picked_location"
+                }
+              }
+            },
+            "candidates": {
+              "filter": {
+                "entity": "location",
+                "revealed": true,
+                "other_than": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
                 }
               }
             }
@@ -4304,7 +4642,6 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"[
     "ask": {
       "ask_id": "12086:discard_bonus",
       "kind": "choose_branch",
-      "candidates_spec": "option:discard|option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -4345,6 +4682,12 @@ pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"[
             "pass": null
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "discard",
+          "keep"
+        ]
       }
     }
   }
@@ -4378,7 +4721,6 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12153:draw_distribute",
         "kind": "assign_amount",
-        "candidates_spec": "investigators_at:source_location",
         "bind_key": "draw_shares",
         "cont": {
           "flow": {
@@ -4386,6 +4728,16 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
             "env": {
               "amount_plan": "memory:draw_shares",
               "max_total": 3
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -4421,7 +4773,6 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12058:enemy",
         "kind": "target_entity",
-        "candidates_spec": "enemy_at:source_location",
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
@@ -4429,6 +4780,16 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "target": "memory:picked_enemy"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -4603,7 +4964,6 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
     "ask": {
       "ask_id": "12131:fail",
       "kind": "choose_branch",
-      "candidates_spec": "option:self_damage_2|option:each_horror_1",
       "bind_key": "fail_choice",
       "cont": {
         "if": {
@@ -4646,6 +5006,12 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "self_damage_2",
+          "each_horror_1"
+        ]
       }
     }
   }
@@ -4731,7 +5097,6 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"[
     "ask": {
       "ask_id": "12088:discard_shroud",
       "kind": "choose_branch",
-      "candidates_spec": "option:discard|option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -4776,6 +5141,12 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ST7_ON_SUCCESS_JSON: &str = r#"[
             "pass": null
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "discard",
+          "keep"
+        ]
       }
     }
   }
@@ -4824,7 +5195,6 @@ pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"[
         "ask": {
           "ask_id": "12194:cardtype",
           "kind": "choose_branch",
-          "candidates_spec": "option:asset|option:event|option:skill",
           "bind_key": "named_cardtype",
           "cont": {
             "flow": {
@@ -4837,6 +5207,13 @@ pub const DISSONANCE_12194_ST7_ON_FAIL_JSON: &str = r#"[
                 "exclude_weakness": "true"
               }
             }
+          },
+          "candidates": {
+            "options": [
+              "asset",
+              "event",
+              "skill"
+            ]
           }
         }
       }
@@ -4876,7 +5253,6 @@ pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"[
     "ask": {
       "ask_id": "12195:cardtype",
       "kind": "choose_branch",
-      "candidates_spec": "option:asset|option:event|option:skill",
       "bind_key": "named_cardtype",
       "cont": {
         "flow": {
@@ -4888,6 +5264,13 @@ pub const TORMENT_12195_ST7_ON_FAIL_JSON: &str = r#"[
             "cardtype": "memory:named_cardtype"
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "asset",
+          "event",
+          "skill"
+        ]
       }
     }
   }
@@ -5066,7 +5449,6 @@ pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"[
     "ask": {
       "ask_id": "12028:exhaust_bonus",
       "kind": "choose_branch",
-      "candidates_spec": "option:exhaust|option:keep",
       "bind_key": "bonus_choice",
       "cont": {
         "if": {
@@ -5107,6 +5489,12 @@ pub const SLEDGEHAMMER_12028_ST7_ON_SUCCESS_JSON: &str = r#"[
             "pass": null
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "exhaust",
+          "keep"
+        ]
       }
     }
   }
@@ -5184,7 +5572,6 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
           "ask": {
             "ask_id": "12075:from_discard",
             "kind": "target_entity",
-            "candidates_spec": "discard_trait:Tool|Weapon:controller",
             "bind_key": "picked_card",
             "cont": {
               "flow": {
@@ -5192,6 +5579,21 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
                 "env": {
                   "card": "memory:picked_card",
                   "to": "controller_hand"
+                }
+              }
+            },
+            "candidates": {
+              "filter": {
+                "entity": "card",
+                "zones": [
+                  "discard"
+                ],
+                "traits_any": [
+                  "Tool",
+                  "Weapon"
+                ],
+                "owned_by": {
+                  "ref": "controller"
                 }
               }
             }
@@ -5228,7 +5630,6 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12154:discard",
         "kind": "discard_select",
-        "candidates_spec": "hand:controller",
         "bind_key": "discarded_card",
         "cont": {
           "seq": [
@@ -5244,13 +5645,11 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
               "ask": {
                 "ask_id": "12154:token_kind",
                 "kind": "choose_branch",
-                "candidates_spec": "option:charge|option:secret",
                 "bind_key": "token_kind",
                 "cont": {
                   "ask": {
                     "ask_id": "12154:asset",
                     "kind": "target_entity",
-                    "candidates_spec": "controlled_assets:controller",
                     "bind_key": "picked_asset",
                     "cont": {
                       "flow": {
@@ -5261,12 +5660,43 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
                           "target": "memory:picked_asset"
                         }
                       }
+                    },
+                    "candidates": {
+                      "filter": {
+                        "entity": "card",
+                        "card_types": [
+                          "asset"
+                        ],
+                        "zones": [
+                          "play"
+                        ],
+                        "owned_by": {
+                          "ref": "controller"
+                        }
+                      }
                     }
                   }
+                },
+                "candidates": {
+                  "options": [
+                    "charge",
+                    "secret"
+                  ]
                 }
               }
             }
           ]
+        },
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "zones": [
+              "hand"
+            ],
+            "owned_by": {
+              "ref": "controller"
+            }
+          }
         }
       }
     }
@@ -5453,7 +5883,6 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12127:skill",
         "kind": "choose_branch",
-        "candidates_spec": "option:willpower|option:intellect",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -5472,6 +5901,12 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
               "st7_plan": "12127:st7:on_fail"
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "willpower",
+            "intellect"
+          ]
         }
       }
     }
@@ -5531,7 +5966,6 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12074:event",
         "kind": "target_entity",
-        "candidates_spec": "discard_level0_event:controller",
         "bind_key": "picked_card",
         "cont": {
           "flow": {
@@ -5539,6 +5973,21 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
             "env": {
               "card": "memory:picked_card",
               "to": "controller_hand"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "card_types": [
+              "event"
+            ],
+            "zones": [
+              "discard"
+            ],
+            "max_level": 0,
+            "owned_by": {
+              "ref": "controller"
             }
           }
         }
@@ -5581,7 +6030,6 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
     "ask": {
       "ask_id": "12037:flee",
       "kind": "choose_branch",
-      "candidates_spec": "option:flee|option:stay",
       "bind_key": "flee_choice",
       "cont": {
         "if": {
@@ -5612,7 +6060,6 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
                 "ask": {
                   "ask_id": "12037:destination",
                   "kind": "target_entity",
-                  "candidates_spec": "location_connecting_revealed:controller",
                   "bind_key": "picked_location",
                   "cont": {
                     "flow": {
@@ -5623,6 +6070,17 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
                         "destination": "memory:picked_location"
                       }
                     }
+                  },
+                  "candidates": {
+                    "filter": {
+                      "entity": "location",
+                      "at": {
+                        "connecting_to": {
+                          "ref": "controller"
+                        }
+                      },
+                      "revealed": true
+                    }
                   }
                 }
               }
@@ -5632,6 +6090,12 @@ pub const THROUGH_THE_CRACKS_12037_ST7_ON_SUCCESS_JSON: &str = r#"[
             "pass": null
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "flee",
+          "stay"
+        ]
       }
     }
   }
@@ -5770,7 +6234,6 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12157:skill",
         "kind": "choose_branch",
-        "candidates_spec": "option:willpower|option:intellect",
         "bind_key": "picked_skill",
         "cont": {
           "flow": {
@@ -5781,6 +6244,12 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
               "st7_plan": "12157:st7:on_success"
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "willpower",
+            "intellect"
+          ]
         }
       }
     }
@@ -5855,7 +6324,6 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
       "ask": {
         "ask_id": "12046:move_connecting",
         "kind": "target_entity",
-        "candidates_spec": "location_connecting:source",
         "bind_key": "picked_location",
         "cont": {
           "flow": {
@@ -5864,6 +6332,16 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
               "move_kind": "move",
               "subject": "controller",
               "destination": "memory:picked_location"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "connecting_to": {
+                "ref": "source"
+              }
             }
           }
         }
@@ -6250,7 +6728,6 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
       "ask": {
         "ask_id": "10069:distribute_resources",
         "kind": "assign_amount",
-        "candidates_spec": "investigators_at:controller_location",
         "bind_key": "resource_shares",
         "cont": {
           "flow": {
@@ -6258,6 +6735,16 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 8,
               "investigator": "memory:resource_shares"
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
             }
           }
         }
@@ -6332,7 +6819,6 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
     "ask": {
       "ask_id": "12126:fail_by",
       "kind": "choice_must",
-      "candidates_spec": "option:clue|option:horror",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {
@@ -6372,6 +6858,12 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "clue",
+          "horror"
+        ]
       }
     }
   }
@@ -6707,7 +7199,6 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
       "ask": {
         "ask_id": "12124:revelation",
         "kind": "choose_branch",
-        "candidates_spec": "option:agenda|option:punish",
         "bind_key": "revelation_choice",
         "cont": {
           "if": {
@@ -6767,6 +7258,12 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
               ]
             }
           }
+        },
+        "candidates": {
+          "options": [
+            "agenda",
+            "punish"
+          ]
         }
       }
     }
@@ -6806,7 +7303,6 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"[
     "ask": {
       "ask_id": "12128:fail_by",
       "kind": "choose_branch",
-      "candidates_spec": "option:discard|option:resource",
       "bind_key": "fail_by_choice",
       "cont": {
         "if": {
@@ -6843,6 +7339,12 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"[
             }
           }
         }
+      },
+      "candidates": {
+        "options": [
+          "discard",
+          "resource"
+        ]
       }
     }
   }
@@ -7209,14 +7711,21 @@ mod tests {
         let ammo = load_ability_json(EXTRA_AMMUNITION_01526_PLAY_JSON).expect("01526");
         match &ammo.effects.steps[0] {
             EffIr::Ask {
-                candidates_spec,
+                candidates,
                 cont,
                 ..
             } => {
-                assert_eq!(
-                    candidates_spec,
-                    "firearm_asset_controlled_at:controller_location"
-                );
+                match candidates {
+                    CandidatesIr::Filter(f) => {
+                        assert_eq!(f.entity, FilterEntity::Card);
+                        assert_eq!(f.firearm, Some(true));
+                        assert_eq!(
+                            f.at.as_ref(),
+                            Some(&Val::location_of(Val::entity(EntityRef::Controller)))
+                        );
+                    }
+                    other => panic!("expected filter, got {other:?}"),
+                }
                 match cont.as_ref() {
                     EffIr::Flow { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.place_token");
@@ -7473,9 +7982,12 @@ mod tests {
             }
         ));
         match &woods.effects.steps[0] {
-            EffIr::Ask {
-                candidates_spec, ..
-            } => assert_eq!(candidates_spec, "option:damage|option:horror"),
+            EffIr::Ask { candidates, .. } => match candidates {
+                CandidatesIr::Options(opts) => {
+                    assert_eq!(opts, &["damage".to_string(), "horror".to_string()])
+                }
+                other => panic!("expected options, got {other:?}"),
+            },
             other => panic!("expected ask, got {other:?}"),
         }
 
@@ -7558,9 +8070,16 @@ mod tests {
         assert_eq!(cop.ability_kind, AbilityKind::Free);
         assert_eq!(cop.costs, vec![CostIr::DiscardSelf]);
         match &cop.effects.steps[0] {
-            EffIr::Ask {
-                candidates_spec, ..
-            } => assert_eq!(candidates_spec, "enemy_at:controller_location"),
+            EffIr::Ask { candidates, .. } => match candidates {
+                CandidatesIr::Filter(f) => {
+                    assert_eq!(f.entity, FilterEntity::Enemy);
+                    assert_eq!(
+                        f.at.as_ref(),
+                        Some(&Val::location_of(Val::entity(EntityRef::Controller)))
+                    );
+                }
+                other => panic!("expected filter, got {other:?}"),
+            },
             other => panic!("expected ask, got {other:?}"),
         }
 
@@ -7718,12 +8237,22 @@ mod tests {
         match &sneak.effects.steps[0] {
             EffIr::Ask {
                 kind,
-                candidates_spec,
+                candidates,
                 cont,
                 ..
             } => {
                 assert_eq!(kind, "target_entity");
-                assert_eq!(candidates_spec, "exhausted_enemy_at:controller_location");
+                match candidates {
+                    CandidatesIr::Filter(f) => {
+                        assert_eq!(f.entity, FilterEntity::Enemy);
+                        assert_eq!(f.exhausted, Some(true));
+                        assert_eq!(
+                            f.at.as_ref(),
+                            Some(&Val::location_of(Val::entity(EntityRef::Controller)))
+                        );
+                    }
+                    other => panic!("expected filter, got {other:?}"),
+                }
                 match cont.as_ref() {
                     EffIr::Flow { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.take_damage");
@@ -9132,6 +9661,58 @@ mod tests {
         load_ability_json(ok).expect("location_of Val ok");
     }
 
+
+    #[test]
+    fn rejects_candidates_spec_phrase_dsl() {
+        let bad = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effects": [
+            {
+              "ask": {
+                "ask_id": "x:enemy",
+                "kind": "target_entity",
+                "candidates_spec": "enemy_at:controller_location",
+                "bind_key": "picked",
+                "cont": { "pass": null }
+              }
+            }
+          ]
+        }"#;
+        assert!(
+            load_ability_json(bad).is_err(),
+            "phrase candidates_spec must be rejected"
+        );
+        let ok = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effects": [
+            {
+              "ask": {
+                "ask_id": "x:enemy",
+                "kind": "target_entity",
+                "candidates": {
+                  "filter": {
+                    "entity": "enemy",
+                    "at": { "location_of": { "ref": "controller" } }
+                  }
+                },
+                "bind_key": "picked",
+                "cont": { "pass": null }
+              }
+            }
+          ]
+        }"#;
+        load_ability_json(ok).expect("structured candidates ok");
+    }
+
+    #[test]
     fn effect_body_accepts_steps_array() {
         let ok = r#"{
   "ability_id": "play:0",

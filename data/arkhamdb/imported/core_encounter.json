@@ -2313,7 +2313,6 @@
             "ask": {
               "ask_id": "01155:heal",
               "kind": "choose_branch",
-              "candidates_spec": "option:damage|option:horror",
               "bind_key": "heal_choice",
               "cont": {
                 "if": {
@@ -2350,6 +2349,12 @@
                     }
                   }
                 }
+              },
+              "candidates": {
+                "options": [
+                  "damage",
+                  "horror"
+                ]
               }
             }
           }

@@ -967,7 +967,6 @@
             "ask": {
               "ask_id": "01518:enemy",
               "kind": "target_entity",
-              "candidates_spec": "enemy_at:controller_location",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
@@ -975,6 +974,16 @@
                   "env": {
                     "amount": 1,
                     "enemy": "memory:picked_enemy"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -1396,7 +1405,6 @@
             "ask": {
               "ask_id": "01526:firearm",
               "kind": "target_entity",
-              "candidates_spec": "firearm_asset_controlled_at:controller_location",
               "bind_key": "picked_firearm",
               "cont": {
                 "flow": {
@@ -1405,6 +1413,23 @@
                     "token": "ammo",
                     "amount": 3,
                     "target": "memory:picked_firearm"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "card_types": [
+                    "asset"
+                  ],
+                  "firearm": true,
+                  "owned_by": {
+                    "ref": "controller"
+                  },
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -2185,7 +2210,6 @@
             "ask": {
               "ask_id": "01543:investigator",
               "kind": "target_entity",
-              "candidates_spec": "investigators_at:controller_location",
               "bind_key": "picked_investigator",
               "cont": {
                 "flow": {
@@ -2193,6 +2217,16 @@
                   "env": {
                     "amount": 3,
                     "investigator": "memory:picked_investigator"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -2645,7 +2679,6 @@
             "ask": {
               "ask_id": "01552:exhausted_enemy",
               "kind": "target_entity",
-              "candidates_spec": "exhausted_enemy_at:controller_location",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
@@ -2654,6 +2687,17 @@
                     "amount": 2,
                     "enemy": "memory:picked_enemy"
                   }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "exhausted": true
                 }
               }
             }
@@ -3775,7 +3819,6 @@
             "ask": {
               "ask_id": "01576:enemy",
               "kind": "target_entity",
-              "candidates_spec": "non_elite_enemy_at:controller_location",
               "bind_key": "picked_enemy",
               "cont": {
                 "flow": {
@@ -3785,6 +3828,17 @@
                     "target": "memory:picked_enemy",
                     "investigator": "controller"
                   }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "elite": false
                 }
               }
             }
