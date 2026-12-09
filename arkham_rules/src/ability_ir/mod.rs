@@ -742,6 +742,64 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
   }
 }"#;
 
+/// 12048 Sticky Fingers — reaction after successful evasion attempt.
+///
+/// Same shape as 12004 Joe, with `test_kind=evasion_attempt` and colon cost
+/// [`CostIr::ExhaustSelf`]. Card limit "1 per investigator" is deck/holding, not
+/// [`LimitIr`]. Twin 12054 shares this reaction tree.
+pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "ST_6_DETERMINE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "evasion_attempt"
+  },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12018 Logan Hastings — reaction after you defeat an enemy.
+///
+/// Constant "+1 combat" is a separate ability unit (not this JSON).
+/// Hook on defeat named flow AFTER; exhaust is ability cost.
+pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.gain_resource",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -839,6 +897,58 @@ mod tests {
         let again = serde_json::to_string(&spec).unwrap();
         let spec2 = load_ability_json(&again).unwrap();
         assert_eq!(spec, spec2);
+    }
+
+    #[test]
+    fn sticky_fingers_12048_reaction_loads_and_round_trips() {
+        let spec = load_ability_json(STICKY_FINGERS_12048_REACTION_JSON).expect("12048");
+        assert_eq!(spec.ability_id, "reaction:0");
+        assert_eq!(spec.ability_kind, AbilityKind::Reaction);
+        assert_eq!(spec.hook.flow_id, "seq.skill_test");
+        assert_eq!(spec.hook.slot, HookSlot::St6Determine);
+        assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
+        let norm = spec.condition.normalize();
+        match norm {
+            Cond::Tagged(CondTagged::All(xs)) => {
+                assert_eq!(xs.len(), 2);
+                assert!(matches!(
+                    &xs[0],
+                    Cond::Tagged(CondTagged::Success(true))
+                ));
+                assert!(matches!(
+                    &xs[1],
+                    Cond::Tagged(CondTagged::TestKind(TestKind::EvasionAttempt))
+                ));
+            }
+            other => panic!("expected All, got {other:?}"),
+        }
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.gain_resource");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let again = serde_json::to_string(&spec).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), spec);
+    }
+
+    #[test]
+    fn logan_hastings_12018_reaction_loads_and_round_trips() {
+        let spec = load_ability_json(LOGAN_HASTINGS_12018_REACTION_JSON).expect("12018");
+        assert_eq!(spec.ability_kind, AbilityKind::Reaction);
+        assert_eq!(spec.hook.flow_id, "seq.enemy.defeat");
+        assert_eq!(spec.hook.slot, HookSlot::After);
+        assert_eq!(spec.costs, vec![CostIr::ExhaustSelf]);
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.gain_resource");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let again = serde_json::to_string(&spec).unwrap();
+        assert_eq!(load_ability_json(&again).unwrap(), spec);
     }
 
     #[test]
