@@ -165,13 +165,15 @@ pub struct CondFlat {
     pub performing_is: Option<EntityRef>,
 }
 
-/// Ability / test role referent (world seat / source card / performer).
+/// Ability / test role referent (world seat / source card / performer / turn owner).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityRef {
     Controller,
     Source,
     Performing,
+    /// Framework turn owner (`active_investigator_id`) — *during your turn*.
+    ActiveInvestigator,
 }
 
 /// Fields on the current hooked named-seq / effect frame.
@@ -477,6 +479,7 @@ impl EnvValue {
                 EntityRef::Controller => "controller",
                 EntityRef::Source => "source",
                 EntityRef::Performing => "performing",
+                EntityRef::ActiveInvestigator => "active_investigator",
             }),
             Self::Val(Val::Memory { .. }) => None, // handled via validate_val
             Self::Int(_) | Self::Val(_) => None,
@@ -484,7 +487,10 @@ impl EnvValue {
     }
 
     pub fn is_allowed_ref(s: &str) -> bool {
-        matches!(s, "controller" | "performing" | "source") || s.starts_with("memory:")
+        matches!(
+            s,
+            "controller" | "performing" | "source" | "active_investigator"
+        ) || s.starts_with("memory:")
     }
 
     pub fn is_banned_sugar(s: &str) -> bool {
@@ -1398,7 +1404,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
 /// 01537 Working a Hunch — Fast play during your turn: discover 1 clue here.
 ///
 /// Fast → Play channel charges **no** action; printed resource 2 only in costs.
-/// "Play only during your turn" is Fast player-window eligibility (not a Cond atom).
+/// *Play only during your turn* → `Eq(controller, active_investigator)` (not `always`).
 pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -1408,7 +1414,14 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -1599,7 +1612,9 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01543 Cryptic Research — Fast: choose investigator here → draw 3.
+/// 01543 Cryptic Research — Fast during your turn: choose investigator here → draw 3.
+///
+/// *Play only during your turn* → `Eq(controller, active_investigator)` (not `always`).
 pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -1609,7 +1624,14 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -3141,8 +3163,9 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
   ]
 }"#;
 
-/// 12116 Miskatonic Quad — free during turn (1–2 inv game): move to connecting.
+/// 12116 Miskatonic Quad — free during your turn (1–2 inv game): move to connecting.
 ///
+/// *During your turn* → `Eq(controller, active_investigator)` And inv-count Any.
 /// Group limit once per round is **not** in LimitIr yet → `once_per: round`
 /// (individual) as provisional; group scope is a schema gap.
 pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
@@ -3153,32 +3176,46 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "any": [
+    "all": [
       {
-        "cmp": {
-          "left": {
-            "count": {
-              "set": "investigators_in_game"
-            }
+        "eq": [
+          {
+            "ref": "controller"
           },
-          "op": "eq",
-          "right": {
-            "lit": 1
+          {
+            "ref": "active_investigator"
           }
-        }
+        ]
       },
       {
-        "cmp": {
-          "left": {
-            "count": {
-              "set": "investigators_in_game"
+        "any": [
+          {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 1
+              }
             }
           },
-          "op": "eq",
-          "right": {
-            "lit": 2
+          {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 2
+              }
+            }
           }
-        }
+        ]
       }
     ]
   },
@@ -3611,7 +3648,7 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
   }
 ]"#;
 
-/// 12151 Merchant District — same free move tree as 12116 (group limit provisional).
+/// 12151 Merchant District — same free move tree as 12116 (*during your turn*).
 pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3620,32 +3657,46 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "any": [
+    "all": [
       {
-        "cmp": {
-          "left": {
-            "count": {
-              "set": "investigators_in_game"
-            }
+        "eq": [
+          {
+            "ref": "controller"
           },
-          "op": "eq",
-          "right": {
-            "lit": 1
+          {
+            "ref": "active_investigator"
           }
-        }
+        ]
       },
       {
-        "cmp": {
-          "left": {
-            "count": {
-              "set": "investigators_in_game"
+        "any": [
+          {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 1
+              }
             }
           },
-          "op": "eq",
-          "right": {
-            "lit": 2
+          {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 2
+              }
+            }
           }
-        }
+        ]
       }
     ]
   },
@@ -7594,9 +7645,23 @@ mod tests {
         let cryptic = load_ability_json(CRYPTIC_RESEARCH_01543_PLAY_JSON).expect("01543");
         assert_eq!(cryptic.play_form, PlayForm::FastWindow);
         assert!(cryptic.play_form.waives_play_action());
+        assert_eq!(
+            cryptic.condition.normalize(),
+            Cond::eq(
+                Val::entity(EntityRef::Controller),
+                Val::entity(EntityRef::ActiveInvestigator)
+            )
+        );
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
         assert_eq!(hunch.play_form, PlayForm::FastWindow);
+        assert_eq!(
+            hunch.condition.normalize(),
+            Cond::eq(
+                Val::entity(EntityRef::Controller),
+                Val::entity(EntityRef::ActiveInvestigator)
+            )
+        );
 
         for json in [
             EVIDENCE_01522_PLAY_JSON,
@@ -8616,22 +8681,35 @@ mod tests {
         let quad = load_ability_json(MISKATONIC_QUAD_12116_FREE_JSON).expect("12116");
         assert_eq!(quad.ability_kind, AbilityKind::Free);
         match quad.condition.normalize() {
-            Cond::Tagged(CondTagged::Any(xs)) => {
-                assert_eq!(xs.len(), 2);
-                for (i, n) in [1, 2].into_iter().enumerate() {
-                    assert_eq!(
-                        xs[i],
-                        Cond::Tagged(CondTagged::Cmp {
-                            left: Val::Count {
-                                set: SetSpec::InvestigatorsInGame,
-                            },
-                            op: CmpOp::Eq,
-                            right: Val::lit_int(n),
-                        })
-                    );
+            Cond::Tagged(CondTagged::All(parts)) => {
+                assert_eq!(parts.len(), 2);
+                assert_eq!(
+                    parts[0],
+                    Cond::eq(
+                        Val::entity(EntityRef::Controller),
+                        Val::entity(EntityRef::ActiveInvestigator)
+                    )
+                );
+                match &parts[1] {
+                    Cond::Tagged(CondTagged::Any(xs)) => {
+                        assert_eq!(xs.len(), 2);
+                        for (i, n) in [1, 2].into_iter().enumerate() {
+                            assert_eq!(
+                                xs[i],
+                                Cond::Tagged(CondTagged::Cmp {
+                                    left: Val::Count {
+                                        set: SetSpec::InvestigatorsInGame,
+                                    },
+                                    op: CmpOp::Eq,
+                                    right: Val::lit_int(n),
+                                })
+                            );
+                        }
+                    }
+                    other => panic!("expected Any count, got {other:?}"),
                 }
             }
-            other => panic!("expected Any count, got {other:?}"),
+            other => panic!("expected All(turn, Any count), got {other:?}"),
         };
         match &quad.effects.steps[0] {
             EffIr::Ask { kind, cont, .. } => {
@@ -8689,22 +8767,34 @@ mod tests {
         let m = load_ability_json(MERCHANT_DISTRICT_12151_FREE_JSON).expect("12151");
         assert_eq!(m.ability_kind, AbilityKind::Free);
         match m.condition.normalize() {
-            Cond::Tagged(CondTagged::Any(xs)) => {
-                assert_eq!(xs.len(), 2);
-                for (i, n) in [1, 2].into_iter().enumerate() {
-                    assert_eq!(
-                        xs[i],
-                        Cond::Tagged(CondTagged::Cmp {
-                            left: Val::Count {
-                                set: SetSpec::InvestigatorsInGame,
-                            },
-                            op: CmpOp::Eq,
-                            right: Val::lit_int(n),
-                        })
-                    );
+            Cond::Tagged(CondTagged::All(parts)) => {
+                assert_eq!(
+                    parts[0],
+                    Cond::eq(
+                        Val::entity(EntityRef::Controller),
+                        Val::entity(EntityRef::ActiveInvestigator)
+                    )
+                );
+                match &parts[1] {
+                    Cond::Tagged(CondTagged::Any(xs)) => {
+                        assert_eq!(xs.len(), 2);
+                        for (i, n) in [1, 2].into_iter().enumerate() {
+                            assert_eq!(
+                                xs[i],
+                                Cond::Tagged(CondTagged::Cmp {
+                                    left: Val::Count {
+                                        set: SetSpec::InvestigatorsInGame,
+                                    },
+                                    op: CmpOp::Eq,
+                                    right: Val::lit_int(n),
+                                })
+                            );
+                        }
+                    }
+                    other => panic!("expected Any count, got {other:?}"),
                 }
             }
-            other => panic!("expected Any count, got {other:?}"),
+            other => panic!("expected All(turn, Any count), got {other:?}"),
         };
 
         let covert = load_ability_json(COVERT_OPS_12008_REACTION_JSON).expect("12008");
