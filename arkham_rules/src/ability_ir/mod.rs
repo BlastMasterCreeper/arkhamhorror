@@ -133,16 +133,25 @@ pub enum TestKind {
     EvasionAttempt,
 }
 
-/// Closed condition tree (L3). Flat multi-atom objects deserialize as `All`.
+/// Closed condition tree (L3).
+///
+/// **Layering** (aligned with world + named-seq frames):
+/// - [`Cond`] / [`CondTagged`]: combinators + **relation** atoms (`eq` / `cmp` / …)
+/// - [`Val`]: read-heads / projections only (`step` / `ref` / `proj` / `location_of` / …)
+///
+/// Do **not** add English-phrase bools (`destination_is_controller_location`, …).
+/// Cardtype / clues / zones are [`Val`] projections compared via [`CondTagged::Eq`]
+/// / [`CondTagged::Cmp`] — never peer “CardType” Cond atoms.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Cond {
-    /// Explicit combinators / single tagged atoms.
+    /// Explicit combinators / relation atoms / skill-test tags.
     Tagged(CondTagged),
-    /// Flat `{ "success": true, "test_kind": "investigation" }` → All of atoms.
+    /// Flat skill-test sugar only: `{ "success": true, "test_kind": "investigation" }`.
     Flat(CondFlat),
 }
 
+/// Skill-test flat sugar — **only** these fields. Phrase filters belong in tagged `eq`/`cmp`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CondFlat {
@@ -153,59 +162,103 @@ pub struct CondFlat {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fail_by_at_least: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub performing_is: Option<PerformingRef>,
-    /// Investigator card clue tokens == 0 (12126 / design 07 §3.3).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub investigator_has_no_clues: Option<bool>,
-    /// Bound PI / RulesMemory key equals literal (Ask cont branch).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub memory_eq: Option<MemoryEqAtom>,
-    /// Zone-move subject cardtype is enemy (12036 / 12102 enter-location filter).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moved_card_is_enemy: Option<bool>,
-    /// Zone-move destination is the ability controller's location.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub destination_is_controller_location: Option<bool>,
-    /// Prior Seq sibling settled with zero CREATED (12160 place-doom → surge).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub previous_step_not_created: Option<bool>,
-    /// Discover / effect location equals ability source card location (12118/12119).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_source_location: Option<bool>,
-    /// Exactly 1 or 2 investigators in the game (12116 Miskatonic Quad).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub investigators_in_game_1_or_2: Option<bool>,
-    /// Move destination equals ability source location (12184 enter this location).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub destination_is_source_location: Option<bool>,
-    /// Flow subject card equals ability source (enemy self Forced).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub subject_is_source: Option<bool>,
-    /// Zone-move result is out-of-play → in-play (enter play filter; 12188).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enter_play: Option<bool>,
-    /// Enemy attack target is the ability controller (12022).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attack_target_is_controller: Option<bool>,
-    /// Investigator remaining sanity ≤ N (12015 Breaking Point).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub remaining_sanity_at_most: Option<i32>,
-    /// Enemy attack kind is enemy-phase / PHASE (12122 Hellhound).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attack_kind_is_phase: Option<bool>,
+    pub performing_is: Option<EntityRef>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MemoryEqAtom {
-    pub key: String,
-    pub value: String,
+/// Ability / test role referent (world seat / source card / performer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntityRef {
+    Controller,
+    Source,
+    Performing,
+}
+
+/// Fields on the current hooked named-seq / effect frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepField {
+    Subject,
+    Destination,
+    Origin,
+    Target,
+    AttackKind,
+    Location,
+}
+
+/// Structural / token projections off a [`Val`] (world `CardType`, etc.).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjField {
+    /// [`crate::world::CardType`] on a card entity.
+    CardType,
+}
+
+/// Quantity / characteristic names read from the world (not phrase Cond atoms).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharName {
+    Clues,
+    RemainingSanity,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum PerformingRef {
-    Controller,
+pub enum SetSpec {
+    InvestigatorsInGame,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CmpOp {
+    Eq,
+    Le,
+    Ge,
+    Lt,
+    Gt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreatedStep {
+    Prev,
+    SelfStep,
+}
+
+/// Closed value / read-head language for [`CondTagged::Eq`] / [`CondTagged::Cmp`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum Val {
+    #[serde(rename = "lit")]
+    Lit(ValLit),
+    #[serde(rename = "ref")]
+    Ref(EntityRef),
+    #[serde(rename = "step")]
+    Step(StepField),
+    #[serde(rename = "proj")]
+    Proj {
+        of: Box<Val>,
+        field: ProjField,
+    },
+    #[serde(rename = "location_of")]
+    LocationOf(Box<Val>),
+    /// Coarse play class via [`crate::zone::place_is_in_play`] — lit `in_play` / `out_of_play`.
+    #[serde(rename = "zone_of")]
+    ZoneOf(Box<Val>),
+    #[serde(rename = "char")]
+    Char { of: Box<Val>, name: CharName },
+    #[serde(rename = "count")]
+    Count { set: SetSpec },
+    #[serde(rename = "memory")]
+    Memory { key: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ValLit {
+    Bool(bool),
+    Int(i32),
+    Str(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,6 +272,15 @@ pub enum CondTagged {
     Any(Vec<Cond>),
     #[serde(rename = "not")]
     Not(Box<Cond>),
+    /// Relation: `{"eq": [left, right]}`.
+    #[serde(rename = "eq")]
+    Eq(Val, Val),
+    #[serde(rename = "cmp")]
+    Cmp { left: Val, op: CmpOp, right: Val },
+    /// Prior / current settle CREATED count (effect-frame fact).
+    #[serde(rename = "created_eq")]
+    CreatedEq { step: CreatedStep, n: u32 },
+    // Skill-test tags (also available via CondFlat sugar).
     #[serde(rename = "success")]
     Success(bool),
     #[serde(rename = "test_kind")]
@@ -226,33 +288,7 @@ pub enum CondTagged {
     #[serde(rename = "fail_by_at_least")]
     FailByAtLeast(i32),
     #[serde(rename = "performing_is")]
-    PerformingIs(PerformingRef),
-    #[serde(rename = "investigator_has_no_clues")]
-    InvestigatorHasNoClues(bool),
-    #[serde(rename = "memory_eq")]
-    MemoryEq(MemoryEqAtom),
-    #[serde(rename = "moved_card_is_enemy")]
-    MovedCardIsEnemy(bool),
-    #[serde(rename = "destination_is_controller_location")]
-    DestinationIsControllerLocation(bool),
-    #[serde(rename = "previous_step_not_created")]
-    PreviousStepNotCreated(bool),
-    #[serde(rename = "at_source_location")]
-    AtSourceLocation(bool),
-    #[serde(rename = "investigators_in_game_1_or_2")]
-    InvestigatorsInGame1Or2(bool),
-    #[serde(rename = "destination_is_source_location")]
-    DestinationIsSourceLocation(bool),
-    #[serde(rename = "subject_is_source")]
-    SubjectIsSource(bool),
-    #[serde(rename = "enter_play")]
-    EnterPlay(bool),
-    #[serde(rename = "attack_target_is_controller")]
-    AttackTargetIsController(bool),
-    #[serde(rename = "remaining_sanity_at_most")]
-    RemainingSanityAtMost(i32),
-    #[serde(rename = "attack_kind_is_phase")]
-    AttackKindIsPhase(bool),
+    PerformingIs(EntityRef),
 }
 
 impl Cond {
@@ -260,7 +296,15 @@ impl Cond {
         Self::Tagged(CondTagged::Always)
     }
 
-    /// Normalize flat atoms into an explicit tree (for equality / eval prep).
+    pub fn eq(left: Val, right: Val) -> Self {
+        Self::Tagged(CondTagged::Eq(left, right))
+    }
+
+    pub fn all(xs: Vec<Cond>) -> Self {
+        Self::Tagged(CondTagged::All(xs))
+    }
+
+    /// Normalize flat skill-test sugar into an explicit tree.
     pub fn normalize(&self) -> Cond {
         match self {
             Self::Flat(flat) => {
@@ -276,47 +320,6 @@ impl Cond {
                 }
                 if let Some(p) = flat.performing_is {
                     atoms.push(Cond::Tagged(CondTagged::PerformingIs(p)));
-                }
-                if let Some(v) = flat.investigator_has_no_clues {
-                    atoms.push(Cond::Tagged(CondTagged::InvestigatorHasNoClues(v)));
-                }
-                if let Some(m) = flat.memory_eq.clone() {
-                    atoms.push(Cond::Tagged(CondTagged::MemoryEq(m)));
-                }
-                if let Some(v) = flat.moved_card_is_enemy {
-                    atoms.push(Cond::Tagged(CondTagged::MovedCardIsEnemy(v)));
-                }
-                if let Some(v) = flat.destination_is_controller_location {
-                    atoms.push(Cond::Tagged(CondTagged::DestinationIsControllerLocation(
-                        v,
-                    )));
-                }
-                if let Some(v) = flat.previous_step_not_created {
-                    atoms.push(Cond::Tagged(CondTagged::PreviousStepNotCreated(v)));
-                }
-                if let Some(v) = flat.at_source_location {
-                    atoms.push(Cond::Tagged(CondTagged::AtSourceLocation(v)));
-                }
-                if let Some(v) = flat.investigators_in_game_1_or_2 {
-                    atoms.push(Cond::Tagged(CondTagged::InvestigatorsInGame1Or2(v)));
-                }
-                if let Some(v) = flat.destination_is_source_location {
-                    atoms.push(Cond::Tagged(CondTagged::DestinationIsSourceLocation(v)));
-                }
-                if let Some(v) = flat.subject_is_source {
-                    atoms.push(Cond::Tagged(CondTagged::SubjectIsSource(v)));
-                }
-                if let Some(v) = flat.enter_play {
-                    atoms.push(Cond::Tagged(CondTagged::EnterPlay(v)));
-                }
-                if let Some(v) = flat.attack_target_is_controller {
-                    atoms.push(Cond::Tagged(CondTagged::AttackTargetIsController(v)));
-                }
-                if let Some(n) = flat.remaining_sanity_at_most {
-                    atoms.push(Cond::Tagged(CondTagged::RemainingSanityAtMost(n)));
-                }
-                if let Some(v) = flat.attack_kind_is_phase {
-                    atoms.push(Cond::Tagged(CondTagged::AttackKindIsPhase(v)));
                 }
                 match atoms.len() {
                     0 => Cond::always(),
@@ -345,21 +348,45 @@ impl Cond {
                 test_kind: None,
                 fail_by_at_least: None,
                 performing_is: None,
-                investigator_has_no_clues: None,
-                memory_eq: None,
-                moved_card_is_enemy: None,
-                destination_is_controller_location: None,
-                previous_step_not_created: None,
-                at_source_location: None,
-                investigators_in_game_1_or_2: None,
-                destination_is_source_location: None,
-                subject_is_source: None,
-                enter_play: None,
-                attack_target_is_controller: None,
-                remaining_sanity_at_most: None,
-                attack_kind_is_phase: None,
             })
         )
+    }
+}
+
+impl Val {
+    pub fn lit_str(s: impl Into<String>) -> Self {
+        Self::Lit(ValLit::Str(s.into()))
+    }
+
+    pub fn lit_int(n: i32) -> Self {
+        Self::Lit(ValLit::Int(n))
+    }
+
+    pub fn entity(r: EntityRef) -> Self {
+        Self::Ref(r)
+    }
+
+    pub fn step(f: StepField) -> Self {
+        Self::Step(f)
+    }
+
+    pub fn proj(of: Val, field: ProjField) -> Self {
+        Self::Proj {
+            of: Box::new(of),
+            field,
+        }
+    }
+
+    pub fn location_of(of: Val) -> Self {
+        Self::LocationOf(Box::new(of))
+    }
+
+    pub fn zone_of(of: Val) -> Self {
+        Self::ZoneOf(Box::new(of))
+    }
+
+    pub fn memory(key: impl Into<String>) -> Self {
+        Self::Memory { key: key.into() }
     }
 }
 
@@ -605,18 +632,6 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
                     ));
                 }
             }
-            if let Some(n) = flat.remaining_sanity_at_most {
-                if n < 0 {
-                    return Err(AbilityIrError::Serde(
-                        "remaining_sanity_at_most must be >= 0".into(),
-                    ));
-                }
-            }
-            if let Some(m) = &flat.memory_eq {
-                if m.key.is_empty() {
-                    return Err(AbilityIrError::MemoryEqEmptyKey);
-                }
-            }
             Ok(())
         }
         Cond::Tagged(CondTagged::All(xs)) | Cond::Tagged(CondTagged::Any(xs)) => {
@@ -629,13 +644,26 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
         Cond::Tagged(CondTagged::FailByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
             "fail_by_at_least must be >= 1".into(),
         )),
-        Cond::Tagged(CondTagged::RemainingSanityAtMost(n)) if *n < 0 => Err(
-            AbilityIrError::Serde("remaining_sanity_at_most must be >= 0".into()),
-        ),
-        Cond::Tagged(CondTagged::MemoryEq(m)) if m.key.is_empty() => {
-            Err(AbilityIrError::MemoryEqEmptyKey)
+        Cond::Tagged(CondTagged::Eq(l, r)) => {
+            validate_val(l)?;
+            validate_val(r)
+        }
+        Cond::Tagged(CondTagged::Cmp { left, right, .. }) => {
+            validate_val(left)?;
+            validate_val(right)
         }
         Cond::Tagged(_) => Ok(()),
+    }
+}
+
+fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
+    match v {
+        Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
+        Val::Proj { of, .. }
+        | Val::LocationOf(of)
+        | Val::ZoneOf(of)
+        | Val::Char { of, .. } => validate_val(of),
+        Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Count { .. } | Val::Memory { .. } => Ok(()),
     }
 }
 
@@ -797,7 +825,7 @@ pub const DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON: &str = r#"{
     "bind_key": "fail_by_choice",
     "cont": {
       "if": {
-        "pred": { "memory_eq": { "key": "fail_by_choice", "value": "action" } },
+        "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "action" } ] },
         "then": {
           "nest": {
             "flow_id": "seq.effect.lose_action",
@@ -888,7 +916,7 @@ pub const M1911_12019_ACTION_JSON: &str = r#"{
 
 /// 12160 Raising Suspicions — place doom on nearest undoomed enemy; else surge.
 ///
-/// Seq: Nest place_doom → If `previous_step_not_created` then register surge.
+/// Seq: Nest place_doom → If `created_eq{prev,0}` then register surge.
 pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
@@ -912,7 +940,7 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
       },
       {
         "if": {
-          "pred": { "previous_step_not_created": true },
+          "pred": { "created_eq": { "step": "prev", "n": 0 } },
           "then": {
             "nest": {
               "flow_id": "seq.effect.register",
@@ -1001,7 +1029,12 @@ pub const WARREN_OBSERVATORY_12119_REACTION_JSON: &str = r#"{
     "flow_id": "seq.effect.discover_clue",
     "slot": "AFTER"
   },
-  "condition": { "at_source_location": true },
+  "condition": {
+    "eq": [
+      { "step": "location" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
   "limit": { "once_per": "round" },
   "costs": [],
   "effect": {
@@ -1023,7 +1056,12 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
     "flow_id": "seq.effect.discover_clue",
     "slot": "AFTER"
   },
-  "condition": { "at_source_location": true },
+  "condition": {
+    "eq": [
+      { "step": "location" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1060,7 +1098,24 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
   },
-  "condition": { "investigators_in_game_1_or_2": true },
+  "condition": {
+    "any": [
+      {
+        "cmp": {
+          "left": { "count": { "set": "investigators_in_game" } },
+          "op": "eq",
+          "right": { "lit": 1 }
+        }
+      },
+      {
+        "cmp": {
+          "left": { "count": { "set": "investigators_in_game" } },
+          "op": "eq",
+          "right": { "lit": 2 }
+        }
+      }
+    ]
+  },
   "limit": { "once_per": "round" },
   "costs": [],
   "effect": {
@@ -1160,7 +1215,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
 
 /// 12122 Hellhound — Forced after phase attack on you → discard 1 controlled asset.
 ///
-/// Hunter = keyword mount. Cond `attack_kind_is_phase` forced by printed
+/// Hunter = keyword mount. Cond `eq(step.attack_kind, lit phase)` forced by printed
 /// "during the enemy phase".
 pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
@@ -1170,9 +1225,26 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "subject_is_source": true,
-    "attack_target_is_controller": true,
-    "attack_kind_is_phase": true
+    "all": [
+      {
+        "eq": [
+          { "step": "subject" },
+          { "ref": "source" }
+        ]
+      },
+      {
+        "eq": [
+          { "step": "target" },
+          { "ref": "controller" }
+        ]
+      },
+      {
+        "eq": [
+          { "step": "attack_kind" },
+          { "lit": "phase" }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -1374,7 +1446,24 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
   },
-  "condition": { "investigators_in_game_1_or_2": true },
+  "condition": {
+    "any": [
+      {
+        "cmp": {
+          "left": { "count": { "set": "investigators_in_game" } },
+          "op": "eq",
+          "right": { "lit": 1 }
+        }
+      },
+      {
+        "cmp": {
+          "left": { "count": { "set": "investigators_in_game" } },
+          "op": "eq",
+          "right": { "lit": 2 }
+        }
+      }
+    ]
+  },
   "limit": { "once_per": "round" },
   "costs": [],
   "effect": {
@@ -1420,7 +1509,7 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
       "bind_key": "covert_choice",
       "cont": {
         "if": {
-          "pred": { "memory_eq": { "key": "covert_choice", "value": "draw" } },
+          "pred": { "eq": [ { "memory": { "key": "covert_choice" } }, { "lit": "draw" } ] },
           "then": {
             "nest": {
               "flow_id": "seq.draw.investigator",
@@ -1465,7 +1554,12 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
     "flow_id": "seq.effect.defeat",
     "slot": "WHEN"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1496,7 +1590,12 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
     "flow_id": "seq.effect.defeat",
     "slot": "WHEN"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1551,7 +1650,7 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"{
     "bind_key": "fail_choice",
     "cont": {
       "if": {
-        "pred": { "memory_eq": { "key": "fail_choice", "value": "doom_asset" } },
+        "pred": { "eq": [ { "memory": { "key": "fail_choice" } }, { "lit": "doom_asset" } ] },
         "then": {
           "ask": {
             "ask_id": "12191:pick_asset",
@@ -1594,7 +1693,12 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
     "flow_id": "seq.effect.evade",
     "slot": "AFTER"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1611,7 +1715,7 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
       },
       {
         "if": {
-          "pred": { "previous_step_not_created": true },
+          "pred": { "created_eq": { "step": "prev", "n": 0 } },
           "then": {
             "seq": [
               {
@@ -1656,7 +1760,12 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
     "flow_id": "seq.enemy.attack",
     "slot": "AFTER"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1746,7 +1855,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
           "bind_key": "heal_choice",
           "cont": {
             "if": {
-              "pred": { "memory_eq": { "key": "heal_choice", "value": "damage" } },
+              "pred": { "eq": [ { "memory": { "key": "heal_choice" } }, { "lit": "damage" } ] },
               "then": {
                 "nest": {
                   "flow_id": "seq.effect.heal",
@@ -1852,7 +1961,12 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
     "flow_id": "seq.effect.discover_clue",
     "slot": "AFTER"
   },
-  "condition": { "at_source_location": true },
+  "condition": {
+    "eq": [
+      { "step": "location" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1910,7 +2024,12 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
     "flow_id": "seq.effect.move",
     "slot": "AFTER"
   },
-  "condition": { "destination_is_source_location": true },
+  "condition": {
+    "eq": [
+      { "step": "destination" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1935,8 +2054,26 @@ pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "subject_is_source": true,
-    "enter_play": true
+    "all": [
+      {
+        "eq": [
+          { "step": "subject" },
+          { "ref": "source" }
+        ]
+      },
+      {
+        "eq": [
+          { "zone_of": { "step": "origin" } },
+          { "lit": "out_of_play" }
+        ]
+      },
+      {
+        "eq": [
+          { "zone_of": { "step": "destination" } },
+          { "lit": "in_play" }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -1959,7 +2096,12 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
     "flow_id": "seq.enemy.defeat",
     "slot": "WHEN"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1983,7 +2125,12 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
     "flow_id": "seq.engage",
     "slot": "AFTER"
   },
-  "condition": { "subject_is_source": true },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [],
   "effect": {
@@ -1999,7 +2146,7 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
       },
       {
         "if": {
-          "pred": { "previous_step_not_created": true },
+          "pred": { "created_eq": { "step": "prev", "n": 0 } },
           "then": {
             "nest": {
               "flow_id": "seq.enemy.attack",
@@ -2026,7 +2173,12 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
     "flow_id": "seq.enemy.attack",
     "slot": "AFTER"
   },
-  "condition": { "attack_target_is_controller": true },
+  "condition": {
+    "eq": [
+      { "step": "target" },
+      { "ref": "controller" }
+    ]
+  },
   "limit": "unlimited",
   "costs": [
     { "resource": { "amount": 1 } }
@@ -2068,7 +2220,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
       },
       {
         "if": {
-          "pred": { "remaining_sanity_at_most": 6 },
+          "pred": { "cmp": { "left": { "char": { "of": { "ref": "controller" }, "name": "remaining_sanity" } }, "op": "le", "right": { "lit": 6 } } },
           "then": {
             "nest": {
               "flow_id": "seq.effect.take_damage",
@@ -2084,7 +2236,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
       },
       {
         "if": {
-          "pred": { "remaining_sanity_at_most": 3 },
+          "pred": { "cmp": { "left": { "char": { "of": { "ref": "controller" }, "name": "remaining_sanity" } }, "op": "le", "right": { "lit": 3 } } },
           "then": {
             "nest": {
               "flow_id": "seq.effect.take_damage",
@@ -2158,7 +2310,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
   "costs": [],
   "effect": {
     "if": {
-      "pred": { "investigator_has_no_clues": true },
+      "pred": { "cmp": { "left": { "char": { "of": { "ref": "controller" }, "name": "clues" } }, "op": "eq", "right": { "lit": 0 } } },
       "then": {
         "nest": {
           "flow_id": "seq.effect.register",
@@ -2193,7 +2345,7 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
     "bind_key": "fail_by_choice",
     "cont": {
       "if": {
-        "pred": { "memory_eq": { "key": "fail_by_choice", "value": "clue" } },
+        "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "clue" } ] },
         "then": {
           "nest": {
             "flow_id": "seq.effect.place_clue",
@@ -2290,8 +2442,20 @@ pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "moved_card_is_enemy": true,
-    "destination_is_controller_location": true
+    "all": [
+      {
+        "eq": [
+          { "proj": { "of": { "step": "subject" }, "field": "card_type" } },
+          { "lit": "enemy" }
+        ]
+      },
+      {
+        "eq": [
+          { "step": "destination" },
+          { "location_of": { "ref": "controller" } }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -2341,8 +2505,20 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "moved_card_is_enemy": true,
-    "destination_is_controller_location": true
+    "all": [
+      {
+        "eq": [
+          { "proj": { "of": { "step": "subject" }, "field": "card_type" } },
+          { "lit": "enemy" }
+        ]
+      },
+      {
+        "eq": [
+          { "step": "destination" },
+          { "location_of": { "ref": "controller" } }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -2456,7 +2632,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
       "bind_key": "revelation_choice",
       "cont": {
         "if": {
-          "pred": { "memory_eq": { "key": "revelation_choice", "value": "agenda" } },
+          "pred": { "eq": [ { "memory": { "key": "revelation_choice" } }, { "lit": "agenda" } ] },
           "then": {
             "nest": {
               "flow_id": "seq.effect.place_doom",
@@ -2539,7 +2715,7 @@ pub const WILD_COMPULSION_12128_ST7_FAIL_BY_EACH_JSON: &str = r#"{
     "bind_key": "fail_by_choice",
     "cont": {
       "if": {
-        "pred": { "memory_eq": { "key": "fail_by_choice", "value": "discard" } },
+        "pred": { "eq": [ { "memory": { "key": "fail_by_choice" } }, { "lit": "discard" } ] },
         "then": {
           "nest": {
             "flow_id": "seq.effect.discard_card",
@@ -2727,14 +2903,20 @@ mod tests {
         match norm {
             Cond::Tagged(CondTagged::All(xs)) => {
                 assert_eq!(xs.len(), 2);
-                assert!(matches!(
-                    &xs[0],
-                    Cond::Tagged(CondTagged::MovedCardIsEnemy(true))
-                ));
-                assert!(matches!(
-                    &xs[1],
-                    Cond::Tagged(CondTagged::DestinationIsControllerLocation(true))
-                ));
+                assert_eq!(
+                    xs[0],
+                    Cond::eq(
+                        Val::proj(Val::step(StepField::Subject), ProjField::CardType),
+                        Val::lit_str("enemy"),
+                    )
+                );
+                assert_eq!(
+                    xs[1],
+                    Cond::eq(
+                        Val::step(StepField::Destination),
+                        Val::location_of(Val::entity(EntityRef::Controller)),
+                    )
+                );
             }
             other => panic!("expected All filter, got {other:?}"),
         }
@@ -3009,7 +3191,10 @@ mod tests {
                     EffIr::If { pred, then, else_branch } => {
                         assert_eq!(
                             pred.normalize(),
-                            Cond::Tagged(CondTagged::PreviousStepNotCreated(true))
+                            Cond::Tagged(CondTagged::CreatedEq {
+                                step: CreatedStep::Prev,
+                                n: 0,
+                            })
                         );
                         match then.as_ref() {
                             EffIr::Nest { flow_id, .. } => {
@@ -3069,7 +3254,10 @@ mod tests {
         assert_eq!(warren.hook.slot, HookSlot::After);
         assert_eq!(
             warren.condition.normalize(),
-            Cond::Tagged(CondTagged::AtSourceLocation(true))
+            Cond::eq(
+                Val::step(StepField::Location),
+                Val::location_of(Val::entity(EntityRef::Source)),
+            )
         );
 
         let hall = load_ability_json(SCIENCE_HALL_12118_FORCED_JSON).expect("12118");
@@ -3096,10 +3284,24 @@ mod tests {
     fn miskatonic_quad_12116_and_friends_room_12113_load() {
         let quad = load_ability_json(MISKATONIC_QUAD_12116_FREE_JSON).expect("12116");
         assert_eq!(quad.ability_kind, AbilityKind::Free);
-        assert_eq!(
-            quad.condition.normalize(),
-            Cond::Tagged(CondTagged::InvestigatorsInGame1Or2(true))
-        );
+        match quad.condition.normalize() {
+            Cond::Tagged(CondTagged::Any(xs)) => {
+                assert_eq!(xs.len(), 2);
+                for (i, n) in [1, 2].into_iter().enumerate() {
+                    assert_eq!(
+                        xs[i],
+                        Cond::Tagged(CondTagged::Cmp {
+                            left: Val::Count {
+                                set: SetSpec::InvestigatorsInGame,
+                            },
+                            op: CmpOp::Eq,
+                            right: Val::lit_int(n),
+                        })
+                    );
+                }
+            }
+            other => panic!("expected Any count, got {other:?}"),
+        };
         match &quad.effect {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
@@ -3155,10 +3357,24 @@ mod tests {
     fn b9_volume_merchant_covert_bodyguards_load() {
         let m = load_ability_json(MERCHANT_DISTRICT_12151_FREE_JSON).expect("12151");
         assert_eq!(m.ability_kind, AbilityKind::Free);
-        assert_eq!(
-            m.condition.normalize(),
-            Cond::Tagged(CondTagged::InvestigatorsInGame1Or2(true))
-        );
+        match m.condition.normalize() {
+            Cond::Tagged(CondTagged::Any(xs)) => {
+                assert_eq!(xs.len(), 2);
+                for (i, n) in [1, 2].into_iter().enumerate() {
+                    assert_eq!(
+                        xs[i],
+                        Cond::Tagged(CondTagged::Cmp {
+                            left: Val::Count {
+                                set: SetSpec::InvestigatorsInGame,
+                            },
+                            op: CmpOp::Eq,
+                            right: Val::lit_int(n),
+                        })
+                    );
+                }
+            }
+            other => panic!("expected Any count, got {other:?}"),
+        };
 
         let covert = load_ability_json(COVERT_OPS_12008_REACTION_JSON).expect("12008");
         assert_eq!(covert.hook.flow_id, "seq.effect.evade");
@@ -3271,14 +3487,22 @@ mod tests {
         assert_eq!(spec.hook.flow_id, "seq.enemy.attack");
         match spec.condition.normalize() {
             Cond::Tagged(CondTagged::All(xs)) => {
-                assert!(xs.iter().any(|c| matches!(
-                    c,
-                    Cond::Tagged(CondTagged::AttackKindIsPhase(true))
-                )));
-                assert!(xs.iter().any(|c| matches!(
-                    c,
-                    Cond::Tagged(CondTagged::SubjectIsSource(true))
-                )));
+                assert_eq!(xs.len(), 3);
+                assert_eq!(
+                    xs[0],
+                    Cond::eq(Val::step(StepField::Subject), Val::entity(EntityRef::Source))
+                );
+                assert_eq!(
+                    xs[1],
+                    Cond::eq(
+                        Val::step(StepField::Target),
+                        Val::entity(EntityRef::Controller),
+                    )
+                );
+                assert_eq!(
+                    xs[2],
+                    Cond::eq(Val::step(StepField::AttackKind), Val::lit_str("phase"))
+                );
             }
             other => panic!("expected All, got {other:?}"),
         }
@@ -3375,19 +3599,28 @@ mod tests {
         let sewer = load_ability_json(SEWER_TUNNELS_12184_FORCED_JSON).expect("12184");
         assert_eq!(
             sewer.condition.normalize(),
-            Cond::Tagged(CondTagged::DestinationIsSourceLocation(true))
+            Cond::eq(
+                Val::step(StepField::Destination),
+                Val::location_of(Val::entity(EntityRef::Source)),
+            )
         );
 
         let zealot = load_ability_json(ZEALOT_12188_FORCED_JSON).expect("12188");
         match zealot.condition.normalize() {
             Cond::Tagged(CondTagged::All(xs)) => {
-                assert!(xs.iter().any(|c| matches!(
-                    c,
-                    Cond::Tagged(CondTagged::SubjectIsSource(true))
-                )));
-                assert!(xs
-                    .iter()
-                    .any(|c| matches!(c, Cond::Tagged(CondTagged::EnterPlay(true)))));
+                assert_eq!(xs.len(), 3);
+                assert_eq!(
+                    xs[0],
+                    Cond::eq(Val::step(StepField::Subject), Val::entity(EntityRef::Source))
+                );
+                assert_eq!(
+                    xs[1],
+                    Cond::eq(Val::zone_of(Val::step(StepField::Origin)), Val::lit_str("out_of_play"))
+                );
+                assert_eq!(
+                    xs[2],
+                    Cond::eq(Val::zone_of(Val::step(StepField::Destination)), Val::lit_str("in_play"))
+                );
             }
             other => panic!("expected All, got {other:?}"),
         }
@@ -3417,7 +3650,10 @@ mod tests {
         assert_eq!(lesson.costs, vec![CostIr::Resource { amount: 1 }]);
         assert_eq!(
             lesson.condition.normalize(),
-            Cond::Tagged(CondTagged::AttackTargetIsController(true))
+            Cond::eq(
+                Val::step(StepField::Target),
+                Val::entity(EntityRef::Controller),
+            )
         );
         match &lesson.effect {
             EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.discover_clue"),
@@ -3431,14 +3667,28 @@ mod tests {
                 match &xs[1] {
                     EffIr::If { pred, .. } => assert_eq!(
                         pred.normalize(),
-                        Cond::Tagged(CondTagged::RemainingSanityAtMost(6))
+                        Cond::Tagged(CondTagged::Cmp {
+                            left: Val::Char {
+                                of: Box::new(Val::entity(EntityRef::Controller)),
+                                name: CharName::RemainingSanity,
+                            },
+                            op: CmpOp::Le,
+                            right: Val::lit_int(6),
+                        })
                     ),
                     other => panic!("expected if@6, got {other:?}"),
                 }
                 match &xs[2] {
                     EffIr::If { pred, .. } => assert_eq!(
                         pred.normalize(),
-                        Cond::Tagged(CondTagged::RemainingSanityAtMost(3))
+                        Cond::Tagged(CondTagged::Cmp {
+                            left: Val::Char {
+                                of: Box::new(Val::entity(EntityRef::Controller)),
+                                name: CharName::RemainingSanity,
+                            },
+                            op: CmpOp::Le,
+                            right: Val::lit_int(3),
+                        })
                     ),
                     other => panic!("expected if@3, got {other:?}"),
                 }
@@ -3593,10 +3843,17 @@ mod tests {
                 else_branch,
             } => {
                 let norm = pred.normalize();
-                assert!(matches!(
+                assert_eq!(
                     norm,
-                    Cond::Tagged(CondTagged::InvestigatorHasNoClues(true))
-                ));
+                    Cond::Tagged(CondTagged::Cmp {
+                        left: Val::Char {
+                            of: Box::new(Val::entity(EntityRef::Controller)),
+                            name: CharName::Clues,
+                        },
+                        op: CmpOp::Eq,
+                        right: Val::lit_int(0),
+                    })
+                );
                 match then.as_ref() {
                     EffIr::Nest { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.register");
@@ -3641,13 +3898,15 @@ mod tests {
                 match cont.as_ref() {
                     EffIr::If { pred, then, else_branch } => {
                         let norm = pred.normalize();
-                        match norm {
-                            Cond::Tagged(CondTagged::MemoryEq(m)) => {
-                                assert_eq!(m.key, "fail_by_choice");
-                                assert_eq!(m.value, "clue");
-                            }
-                            other => panic!("expected memory_eq, got {other:?}"),
-                        }
+                        assert_eq!(
+                            norm,
+                            Cond::eq(
+                                Val::Memory {
+                                    key: "fail_by_choice".into(),
+                                },
+                                Val::lit_str("clue"),
+                            )
+                        );
                         assert!(matches!(
                             then.as_ref(),
                             EffIr::Nest {
