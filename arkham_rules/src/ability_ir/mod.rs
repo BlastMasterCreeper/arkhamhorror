@@ -510,6 +510,8 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // NotZ B7 — easy player/encounter leaves
     "seq.effect.discover_clue",
     "seq.enemy.attack",
+    // NotZ B9 — Black Chamber ready after failed place-clue
+    "seq.effect.ready",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1362,6 +1364,484 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"{
       }
     }
   ]
+}"#;
+
+/// 12151 Merchant District — same free move tree as 12116 (group limit provisional).
+pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "investigators_in_game_1_or_2": true },
+  "limit": { "once_per": "round" },
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12151:move_connecting",
+      "kind": "target_entity",
+      "candidates_spec": "location_connecting:source",
+      "default_spec": "first_viable",
+      "bind_key": "picked_location",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "move_kind": "move",
+            "subject": "controller",
+            "destination": "memory:picked_location"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12008 Covert Ops — after evade: exhaust → draw **or** move connecting.
+pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12008:draw_or_move",
+      "kind": "choose_branch",
+      "candidates_spec": "option:draw|option:move",
+      "default_spec": "first_viable_dry_run",
+      "bind_key": "covert_choice",
+      "cont": {
+        "if": {
+          "pred": { "memory_eq": { "key": "covert_choice", "value": "draw" } },
+          "then": {
+            "nest": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          },
+          "else": {
+            "ask": {
+              "ask_id": "12008:move_connecting",
+              "kind": "target_entity",
+              "candidates_spec": "location_connecting:controller",
+              "default_spec": "first_viable",
+              "bind_key": "picked_location",
+              "cont": {
+                "nest": {
+                  "flow_id": "seq.effect.move",
+                  "env": {
+                    "move_kind": "move",
+                    "subject": "controller",
+                    "destination": "memory:picked_location"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12016 Bodyguard — when defeated: deal 1 damage to an enemy at your location.
+///
+/// "May be assigned damage…" Constant/assign mount is **not** this AbilitySpec.
+pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.defeat",
+    "slot": "WHEN"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12016:damage_enemy",
+      "kind": "target_entity",
+      "candidates_spec": "enemy_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "enemy": "memory:picked_enemy"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12027 Bodyguard — same tree as 12016 with 2 damage.
+pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.defeat",
+    "slot": "WHEN"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12027:damage_enemy",
+      "kind": "target_entity",
+      "candidates_spec": "enemy_at:controller_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 2,
+            "enemy": "memory:picked_enemy"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12191 Unnatural Decay — willpower(4); on fail: doom on asset **or** take 2 damage.
+pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "willpower",
+        "difficulty": 4,
+        "st7_plan": "12191:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12191:fail",
+    "kind": "choose_branch",
+    "candidates_spec": "option:doom_asset|option:damage",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "fail_choice",
+    "cont": {
+      "if": {
+        "pred": { "memory_eq": { "key": "fail_choice", "value": "doom_asset" } },
+        "then": {
+          "ask": {
+            "ask_id": "12191:pick_asset",
+            "kind": "target_entity",
+            "candidates_spec": "controlled_assets:controller",
+            "default_spec": "first_viable",
+            "bind_key": "picked_asset",
+            "cont": {
+              "nest": {
+                "flow_id": "seq.effect.place_doom",
+                "env": {
+                  "amount": 1,
+                  "target": "memory:picked_asset"
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "nest": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 2,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12009 Black Chamber Operative — after evade: place clue or ready→engage→attack.
+///
+/// Hunter / Prey = keyword mounts.
+pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.place_clue",
+          "env": {
+            "amount": 1,
+            "from": "controller",
+            "to": "controller_location"
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": { "previous_step_not_created": true },
+          "then": {
+            "seq": [
+              {
+                "nest": {
+                  "flow_id": "seq.effect.ready",
+                  "env": { "card": "self" }
+                }
+              },
+              {
+                "nest": {
+                  "flow_id": "seq.engage",
+                  "env": {
+                    "mode": "effect",
+                    "enemy": "self",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "nest": {
+                  "flow_id": "seq.enemy.attack",
+                  "env": {
+                    "enemy": "self",
+                    "target": "controller"
+                  }
+                }
+              }
+            ]
+          },
+          "else": { "pass": null }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12178 Herald of Flame — after this enemy attacks: heal 1 from each enemy here.
+pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "AFTER"
+  },
+  "condition": { "subject_is_source": true },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.heal",
+      "env": {
+        "kind": "damage",
+        "amount": 1,
+        "target": "each_enemy_at_source_location"
+      }
+    }
+  }
+}"#;
+
+/// 12137 Mark of Elokoss — threat revelation + action discard (turn-end Forced = gap).
+pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.zone.move",
+      "env": {
+        "card": "self",
+        "to": "controller_threat_area"
+      }
+    }
+  }
+}"#;
+
+pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
+  "ability_id": "action:2",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 2 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.discard_card",
+      "env": { "card": "self" }
+    }
+  }
+}"#;
+
+/// 12005 Detective's Intuition — play: gain 2 resources + heal 1 damage **or** horror.
+///
+/// Draw-from-deck reaction companion is a separate unit (not this JSON).
+pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "nest": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 2,
+            "investigator": "controller"
+          }
+        }
+      },
+      {
+        "ask": {
+          "ask_id": "12005:heal",
+          "kind": "choose_branch",
+          "candidates_spec": "option:damage|option:horror",
+          "default_spec": "first_viable_dry_run",
+          "bind_key": "heal_choice",
+          "cont": {
+            "if": {
+              "pred": { "memory_eq": { "key": "heal_choice", "value": "damage" } },
+              "then": {
+                "nest": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller"
+                  }
+                }
+              },
+              "else": {
+                "nest": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 1,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12147 Uptown — action: heal up to 2 damage among investigators/Allies here.
+pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "game" },
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12147:heal_distribute",
+      "kind": "assign_amount",
+      "candidates_spec": "investigators_or_ally_assets_at:source_location",
+      "default_spec": "all_to_controller",
+      "bind_key": "heal_shares",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "damage",
+            "amount_plan": "memory:heal_shares",
+            "max_total": 2
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12149 Northside — action spend 5 resources: discover 1 at any revealed Arkham location.
+pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "round" },
+  "costs": [
+    { "action": { "amount": 1 } },
+    { "resource": { "amount": 5 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12149:discover_arkham",
+      "kind": "target_entity",
+      "candidates_spec": "location_revealed_trait:Arkham",
+      "default_spec": "first_viable",
+      "bind_key": "picked_location",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "location": "memory:picked_location"
+          }
+        }
+      }
+    }
+  }
 }"#;
 
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
@@ -2669,6 +3149,120 @@ mod tests {
         }
         let again = serde_json::to_string(&room).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), room);
+    }
+
+    #[test]
+    fn b9_volume_merchant_covert_bodyguards_load() {
+        let m = load_ability_json(MERCHANT_DISTRICT_12151_FREE_JSON).expect("12151");
+        assert_eq!(m.ability_kind, AbilityKind::Free);
+        assert_eq!(
+            m.condition.normalize(),
+            Cond::Tagged(CondTagged::InvestigatorsInGame1Or2(true))
+        );
+
+        let covert = load_ability_json(COVERT_OPS_12008_REACTION_JSON).expect("12008");
+        assert_eq!(covert.hook.flow_id, "seq.effect.evade");
+        assert_eq!(covert.costs, vec![CostIr::ExhaustSelf]);
+        match &covert.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "choose_branch"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let b16 = load_ability_json(BODYGUARD_12016_REACTION_JSON).expect("12016");
+        let b27 = load_ability_json(BODYGUARD_12027_REACTION_JSON).expect("12027");
+        assert_eq!(b16.hook.flow_id, "seq.effect.defeat");
+        match (&b16.effect, &b27.effect) {
+            (EffIr::Ask { cont: c1, .. }, EffIr::Ask { cont: c2, .. }) => {
+                match (c1.as_ref(), c2.as_ref()) {
+                    (EffIr::Nest { env: e1, .. }, EffIr::Nest { env: e2, .. }) => {
+                        assert_eq!(e1.get("amount"), Some(&EnvValue::Int(1)));
+                        assert_eq!(e2.get("amount"), Some(&EnvValue::Int(2)));
+                    }
+                    other => panic!("expected damage nests, got {other:?}"),
+                }
+            }
+            other => panic!("expected asks, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn b9_decay_chamber_herald_mark_detective_locations_load() {
+        let decay = load_ability_json(UNNATURAL_DECAY_12191_REVELATION_JSON).expect("12191");
+        let st7 = load_eff_json(UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON).expect("st7");
+        assert!(matches!(st7, EffIr::Ask { .. }));
+        match &decay.effect {
+            EffIr::Nest { env, .. } => assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4))),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let chamber = load_ability_json(BLACK_CHAMBER_12009_FORCED_JSON).expect("12009");
+        assert_eq!(chamber.hook.flow_id, "seq.effect.evade");
+        match &chamber.effect {
+            EffIr::Seq(xs) => match &xs[1] {
+                EffIr::If { then, .. } => match then.as_ref() {
+                    EffIr::Seq(inner) => {
+                        assert_eq!(inner.len(), 3);
+                        match &inner[0] {
+                            EffIr::Nest { flow_id, .. } => {
+                                assert_eq!(flow_id, "seq.effect.ready")
+                            }
+                            other => panic!("expected ready, got {other:?}"),
+                        }
+                    }
+                    other => panic!("expected seq, got {other:?}"),
+                },
+                other => panic!("expected if, got {other:?}"),
+            },
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let herald = load_ability_json(HERALD_OF_FLAME_12178_FORCED_JSON).expect("12178");
+        match &herald.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.heal");
+                assert_eq!(
+                    env.get("target"),
+                    Some(&EnvValue::Str("each_enemy_at_source_location".into()))
+                );
+            }
+            other => panic!("expected heal nest, got {other:?}"),
+        }
+
+        let mark_r = load_ability_json(MARK_OF_ELOKOSS_12137_REVELATION_JSON).expect("rev");
+        let mark_a = load_ability_json(MARK_OF_ELOKOSS_12137_ACTION_JSON).expect("act");
+        assert_eq!(mark_a.costs, vec![CostIr::Action { amount: 2 }]);
+        match &mark_r.effect {
+            EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.zone.move"),
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        let det = load_ability_json(DETECTIVES_INTUITION_12005_PLAY_JSON).expect("12005");
+        assert_eq!(det.ability_kind, AbilityKind::Play);
+        match &det.effect {
+            EffIr::Seq(xs) => assert_eq!(xs.len(), 2),
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let uptown = load_ability_json(UPTOWN_12147_ACTION_JSON).expect("12147");
+        assert_eq!(
+            uptown.limit,
+            LimitIr::OncePer {
+                once_per: LimitPeriod::Game
+            }
+        );
+        match &uptown.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "assign_amount"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let north = load_ability_json(NORTHSIDE_12149_ACTION_JSON).expect("12149");
+        assert_eq!(
+            north.costs,
+            vec![
+                CostIr::Action { amount: 1 },
+                CostIr::Resource { amount: 5 }
+            ]
+        );
     }
 
     #[test]
