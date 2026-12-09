@@ -112,10 +112,10 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(ATTACK_DAMAGE) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
-	## 基本战无宿主卡：cause_source = 调查员 id（controller_of 视身份自控）。
-	var fight_cause_source: StringName = extra.get("source_card_id", inv_id) as StringName
-	if fight_cause_source == &"":
-		fight_cause_source = inv_copy
+	## 归因：有武器/事件卡用卡；基本 Fight 无卡 → inv id（§0.1；非虚拟卡）。
+	var fight_cause_source: StringName = DefeatFlow.cause_source_for_actor(
+		inv_copy, extra.get("source_card_id", &"") as StringName
+	)
 	test.enqueue_st7_success(
 		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
 		func(_ctx: SkillTestContext) -> void:

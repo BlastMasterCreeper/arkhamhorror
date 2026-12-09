@@ -258,7 +258,9 @@ pub enum Val {
     },
     #[serde(rename = "location_of")]
     LocationOf(Box<Val>),
-    /// Controller (investigator) of a card Val — e.g. `controller_of(step:cause_source)`.
+    /// Controller of a card **or** investigator Val.
+    /// Card → that card's controller; investigator id → **self** (basic-action ownership;
+    /// no virtual default card). Used by "you defeat": `controller_of(cause_source)`.
     #[serde(rename = "controller_of")]
     ControllerOf(Box<Val>),
     /// Locations connected to a hub (entity → its location, or a location Val).

@@ -26,6 +26,17 @@ const FLOW_ENEMY_DEFEAT := &"seq.enemy.defeat"
 const FLOW_LEAVE := &"seq.defeat.leave_play"
 
 
+## 基本行动 / 有宿主卡的归因：有卡用卡，无卡用调查员 id（ownership）。
+## 禁止铸造虚拟默认卡；`controller_of(inv)` → inv 自身。
+static func cause_source_for_actor(
+	investigator_id: StringName,
+	source_card_id: StringName = &""
+) -> StringName:
+	if source_card_id != &"":
+		return source_card_id
+	return investigator_id
+
+
 static func nest_or_run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var p := _normalize_params(game_ctx, params)
 	if p.is_empty():
