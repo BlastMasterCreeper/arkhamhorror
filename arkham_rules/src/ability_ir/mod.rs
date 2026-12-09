@@ -1953,6 +1953,400 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
   }
 }"#;
 
+/// === NotZ B10 — composable Cond volume ===
+
+/// 12146 Downtown — reaction after discover here → heal 1 horror (Ask target).
+pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.discover_clue",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      { "step": "location" },
+      { "location_of": { "ref": "source" } }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "ask": {
+      "ask_id": "12146:heal_horror",
+      "kind": "target_entity",
+      "candidates_spec": "investigators_or_ally_assets_at:source_location",
+      "default_spec": "first_viable",
+      "bind_key": "heal_target",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "horror",
+            "amount": 1,
+            "target": "memory:heal_target"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12161 Red Herring — intellect test; +2 difficulty if controller clues ≥ 2; fail → horror + place clue.
+pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "if": {
+      "pred": {
+        "cmp": {
+          "left": { "char": { "of": { "ref": "controller" }, "name": "clues" } },
+          "op": "ge",
+          "right": { "lit": 2 }
+        }
+      },
+      "then": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "intellect",
+            "difficulty": 4,
+            "st7_plan": "12161:st7:on_fail"
+          }
+        }
+      },
+      "else": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "intellect",
+            "difficulty": 2,
+            "st7_plan": "12161:st7:on_fail"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"{
+  "seq": [
+    {
+      "nest": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    },
+    {
+      "nest": {
+        "flow_id": "seq.effect.place_clue",
+        "env": {
+          "amount": 1,
+          "from": "controller",
+          "to": "controller_location"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 12176 Ashen Rebirth — willpower (4); fail → must take 2 direct damage or 2 direct horror.
+pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "willpower",
+        "difficulty": 4,
+        "st7_plan": "12176:st7:on_fail"
+      }
+    }
+  }
+}"#;
+
+pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12176:fail",
+    "kind": "choose_branch",
+    "candidates_spec": "option:damage|option:horror;prefer_more_tokens",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "fail_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "fail_choice" } }, { "lit": "damage" } ] },
+        "then": {
+          "nest": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 2,
+              "investigator": "controller",
+              "direct": "true"
+            }
+          }
+        },
+        "else": {
+          "nest": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 2,
+              "investigator": "controller",
+              "direct": "true"
+            }
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12066 Will of the Cosmos — place doom on controlled player card → discover here + elsewhere.
+pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "seq": [
+      {
+        "ask": {
+          "ask_id": "12066:doom_card",
+          "kind": "target_entity",
+          "candidates_spec": "controlled_player_cards:controller",
+          "default_spec": "first_viable",
+          "bind_key": "picked_card",
+          "cont": {
+            "nest": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": "memory:picked_card"
+              }
+            }
+          }
+        }
+      },
+      {
+        "nest": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "location": "controller_location"
+          }
+        }
+      },
+      {
+        "ask": {
+          "ask_id": "12066:other_location",
+          "kind": "target_entity",
+          "candidates_spec": "revealed_location_other_than:controller_location",
+          "default_spec": "first_viable",
+          "bind_key": "picked_location",
+          "cont": {
+            "nest": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": "memory:picked_location"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}"#;
+
+/// 12086 Broken Bottle — Fight +1 combat; on success may discard self for +1 damage.
+pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.action.fight",
+      "env": {
+        "skill": "combat",
+        "skill_modifier": 1,
+        "investigator": "controller",
+        "st7_plan": "12086:st7:on_success"
+      }
+    }
+  }
+}"#;
+
+pub const BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12086:discard_bonus",
+    "kind": "choose_branch",
+    "candidates_spec": "option:discard|option:keep",
+    "default_spec": "option:keep",
+    "bind_key": "bonus_choice",
+    "cont": {
+      "if": {
+        "pred": { "eq": [ { "memory": { "key": "bonus_choice" } }, { "lit": "discard" } ] },
+        "then": {
+          "seq": [
+            {
+              "nest": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": "self"
+                }
+              }
+            },
+            {
+              "nest": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "target": "skill_test_target"
+                }
+              }
+            }
+          ]
+        },
+        "else": { "pass": null }
+      }
+    }
+  }
+}"#;
+
+/// 12153 Southside — spend 2 actions: assign 3 draws among investigators here.
+///
+/// Group limit → personal `once_per: round` (same interim as 12116).
+pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": { "once_per": "round" },
+  "costs": [
+    { "action": { "amount": 2 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12153:draw_distribute",
+      "kind": "assign_amount",
+      "candidates_spec": "investigators_at:source_location",
+      "default_spec": "all_to_controller",
+      "bind_key": "draw_shares",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount_plan": "memory:draw_shares",
+            "max_total": 3
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12058 Cloak of Resonance — when horror placed on self, exhaust → damage an enemy here.
+pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.take_horror",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      { "step": "target" },
+      { "ref": "source" }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    "exhaust_self"
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "12058:enemy",
+      "kind": "target_entity",
+      "candidates_spec": "enemy_at:source_location",
+      "default_spec": "first_viable",
+      "bind_key": "picked_enemy",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "target": "memory:picked_enemy"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12177 Queen's Knight — Forced when this enemy takes damage → deal 1 damage to Elokoss.
+///
+/// Hunter = keyword mount.
+pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.take_damage",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      { "step": "subject" },
+      { "ref": "source" }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "target": "elokoss"
+      }
+    }
+  }
+}"#;
+
 /// 12145 Downtown — reaction after discover here → gain 1 resource.
 pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
@@ -3697,6 +4091,123 @@ mod tests {
         }
         let again = serde_json::to_string(&bp).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), bp);
+    }
+
+    #[test]
+    #[test]
+    fn b10_downtown_red_herring_ashen_load() {
+        let dt = load_ability_json(DOWNTOWN_12146_REACTION_JSON).expect("12146");
+        assert_eq!(dt.hook.flow_id, "seq.effect.discover_clue");
+        match &dt.effect {
+            EffIr::Ask { kind, cont, .. } => {
+                assert_eq!(kind, "target_entity");
+                match cont.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.heal");
+                        assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
+                    }
+                    other => panic!("expected heal nest, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let rh = load_ability_json(RED_HERRING_12161_REVELATION_JSON).expect("12161");
+        match &rh.effect {
+            EffIr::If { pred, then, else_branch } => {
+                assert_eq!(
+                    pred.normalize(),
+                    Cond::Tagged(CondTagged::Cmp {
+                        left: Val::Char {
+                            of: Box::new(Val::entity(EntityRef::Controller)),
+                            name: CharName::Clues,
+                        },
+                        op: CmpOp::Ge,
+                        right: Val::lit_int(2),
+                    })
+                );
+                match then.as_ref() {
+                    EffIr::Nest { env, .. } => {
+                        assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)))
+                    }
+                    other => panic!("expected nest4, got {other:?}"),
+                }
+                match else_branch.as_ref() {
+                    EffIr::Nest { env, .. } => {
+                        assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(2)))
+                    }
+                    other => panic!("expected nest2, got {other:?}"),
+                }
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+        let st7 = load_eff_json(RED_HERRING_12161_ST7_ON_FAIL_JSON).expect("st7");
+        assert!(matches!(st7, EffIr::Seq(xs) if xs.len() == 2));
+
+        let ar = load_ability_json(ASHEN_REBIRTH_12176_REVELATION_JSON).expect("12176");
+        match &ar.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)))
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+        let ar_st7 = load_eff_json(ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON).expect("ar st7");
+        assert!(matches!(ar_st7, EffIr::Ask { .. }));
+    }
+
+    #[test]
+    fn b10_cosmos_bottle_southside_cloak_knight_load() {
+        let cosmos = load_ability_json(WILL_OF_THE_COSMOS_12066_PLAY_JSON).expect("12066");
+        assert_eq!(cosmos.ability_kind, AbilityKind::Play);
+        match &cosmos.effect {
+            EffIr::Seq(xs) => assert_eq!(xs.len(), 3),
+            other => panic!("expected seq, got {other:?}"),
+        }
+
+        let bottle = load_ability_json(BROKEN_BOTTLE_12086_ACTION_JSON).expect("12086");
+        match &bottle.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.fight");
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
+            }
+            other => panic!("expected fight nest, got {other:?}"),
+        }
+        let b_st7 = load_eff_json(BROKEN_BOTTLE_12086_ST7_ON_SUCCESS_JSON).expect("bottle st7");
+        assert!(matches!(b_st7, EffIr::Ask { .. }));
+
+        let south = load_ability_json(SOUTHSIDE_12153_ACTION_JSON).expect("12153");
+        assert_eq!(south.costs, vec![CostIr::Action { amount: 2 }]);
+        match &south.effect {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "assign_amount"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let cloak = load_ability_json(CLOAK_OF_RESONANCE_12058_REACTION_JSON).expect("12058");
+        assert_eq!(cloak.hook.slot, HookSlot::When);
+        assert_eq!(cloak.costs, vec![CostIr::ExhaustSelf]);
+        assert_eq!(
+            cloak.condition.normalize(),
+            Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source))
+        );
+
+        let knight = load_ability_json(QUEENS_KNIGHT_12177_FORCED_JSON).expect("12177");
+        assert_eq!(knight.hook.flow_id, "seq.effect.take_damage");
+        match &knight.effect {
+            EffIr::Nest { env, .. } => {
+                assert_eq!(env.get("target"), Some(&EnvValue::Str("elokoss".into())))
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+
+        for json in [
+            DOWNTOWN_12146_REACTION_JSON,
+            WILL_OF_THE_COSMOS_12066_PLAY_JSON,
+            CLOAK_OF_RESONANCE_12058_REACTION_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
     }
 
     #[test]
