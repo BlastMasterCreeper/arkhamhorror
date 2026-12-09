@@ -914,7 +914,7 @@ pub enum AbilityIrError {
     LimitUnlimitedFalse,
     LegacySt6ResolveName,
     MemoryEqEmptyKey,
-    /// `play_form: fast` is only legal on `ability_kind: play`.
+    /// `play_form: fast_window|fast_timing` is only legal on `ability_kind: play`.
     PlayFormOnNonPlay,
 }
 
