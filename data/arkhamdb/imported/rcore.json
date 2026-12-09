@@ -668,8 +668,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 2
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -835,14 +839,24 @@
         "limit": "unlimited",
         "costs": [
           {
-            "action": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           },
           {
-            "spend_token": {
-              "token": "ammo",
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "ammo",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
             }
           }
         ],
@@ -961,9 +975,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "discard": {
-              "card": {
-                "ref": "source"
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
               }
             }
           }
@@ -1211,8 +1228,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -1290,8 +1311,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -1410,8 +1435,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 2
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -1937,8 +1966,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 2
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -2215,8 +2248,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 0
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 0,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -2408,9 +2445,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "exhaust": {
-              "card": {
-                "ref": "source"
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
               }
             }
           }
@@ -2626,8 +2666,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 3
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 3,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -2690,8 +2734,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 2
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -2901,8 +2949,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 3
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 3,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -3230,8 +3282,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 0
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 0,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -3341,8 +3397,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -3765,9 +3825,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "exhaust": {
-              "card": {
-                "ref": "source"
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
               }
             }
           }
@@ -3841,9 +3904,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "discard": {
-              "card": {
-                "ref": "source"
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
               }
             }
           }
@@ -3969,8 +4035,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 5
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 5,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -4072,8 +4142,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 2
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -4338,8 +4412,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "action": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -4369,14 +4447,21 @@
         "limit": "unlimited",
         "costs": [
           {
-            "action": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           },
           {
-            "discard": {
-              "card": {
-                "ref": "source"
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
               }
             }
           }
@@ -4456,14 +4541,24 @@
         "limit": "unlimited",
         "costs": [
           {
-            "action": {
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.lose_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
             }
           },
           {
-            "spend_token": {
-              "token": "supply",
-              "amount": 1
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "supply",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
             }
           }
         ],
@@ -4523,8 +4618,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 0
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 0,
+                "investigator": "controller"
+              }
             }
           }
         ],
@@ -5660,8 +5759,12 @@
         "limit": "unlimited",
         "costs": [
           {
-            "resource": {
-              "amount": 0
+            "flow": {
+              "flow_id": "seq.effect.lose_resources",
+              "env": {
+                "amount": 0,
+                "investigator": "controller"
+              }
             }
           }
         ],

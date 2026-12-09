@@ -49,7 +49,7 @@ pub mod zone;
 
 pub use ability_ir::{
     load_ability_json, load_eff_json, validate as validate_ability_ir, AbilityHookIr,
-    AbilityIrError, AbilityKind, AbilitySpecIr, Cond, CostIr, EffIr, HookSlot, LimitIr, TestKind,
+    AbilityIrError, AbilityKind, AbilitySpecIr, Cond, EffIr, HookSlot, LimitIr, PayBody, TestKind,
     BANK_JOB_10069_PLAY_JSON, EMERGENCY_CACHE_01088_PLAY_JSON,
     FORBIDDEN_SECRETS_12126_REVELATION_JSON, FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON,
     JOE_12004_REACTION_JSON, NEST_FLOW_WHITELIST,
