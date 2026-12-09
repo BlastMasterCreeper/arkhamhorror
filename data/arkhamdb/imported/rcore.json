@@ -3132,8 +3132,8 @@
           }
         ],
         "effect": {
-          "then": [
-            {
+          "then": {
+            "first": {
               "nest": {
                 "flow_id": "seq.draw.encounter",
                 "env": {
@@ -3141,7 +3141,7 @@
                 }
               }
             },
-            {
+            "then": {
               "nest": {
                 "flow_id": "seq.effect.discover_clue",
                 "env": {
@@ -3151,7 +3151,7 @@
                 }
               }
             }
-          ]
+          }
         }
       }
     ],
@@ -3237,8 +3237,8 @@
           }
         ],
         "effect": {
-          "then": [
-            {
+          "then": {
+            "first": {
               "nest": {
                 "flow_id": "seq.interrupt.cancel",
                 "env": {
@@ -3247,7 +3247,7 @@
                 }
               }
             },
-            {
+            "then": {
               "nest": {
                 "flow_id": "seq.effect.take_horror",
                 "env": {
@@ -3256,7 +3256,7 @@
                 }
               }
             }
-          ]
+          }
         }
       }
     ]

@@ -440,10 +440,18 @@ pub enum EffIr {
     /// Ordered steps **without** Grimoire Then CREATED gating (e.g. "A and B").
     #[serde(rename = "seq")]
     Seq(Vec<EffIr>),
-    /// Grimoire **Then** — ordered steps; later step runs only if prior CREATED (≥1).
-    /// Wire: `{ "then": [a, b, ...] }` (len ≥ 2). Not a timing slot; not nest.
+    /// Grimoire **Then** — binary, like M2 `Seq(a,b)` but with CREATED gate:
+    /// `then` runs only if `first` successfully resolved (CREATED ≥ 1).
+    ///
+    /// Wire: `{ "then": { "first": <EffIr>, "then": <EffIr> } }`.
+    /// Not a timing slot; not nest; not [`If`]'s `then` branch (that lives under `"if"`).
+    /// Multi-step paper Then chains nest this binary form (right-assoc).
     #[serde(rename = "then")]
-    Then(Vec<EffIr>),
+    Then {
+        first: Box<EffIr>,
+        #[serde(rename = "then")]
+        then: Box<EffIr>,
+    },
     #[serde(rename = "if")]
     If {
         pred: Cond,
@@ -734,7 +742,7 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             }
             Ok(())
         }
-        EffIr::Seq(xs) | EffIr::Then(xs) => {
+        EffIr::Seq(xs) => {
             if xs.len() < 2 {
                 return Err(AbilityIrError::SeqTooShort);
             }
@@ -742,6 +750,10 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 validate_eff(x)?;
             }
             Ok(())
+        }
+        EffIr::Then { first, then } => {
+            validate_eff(first)?;
+            validate_eff(then)
         }
         EffIr::If {
             pred,
@@ -904,8 +916,8 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 0 } }
   ],
   "effect": {
-    "then": [
-      {
+    "then": {
+      "first": {
         "nest": {
           "flow_id": "seq.draw.encounter",
           "env": {
@@ -913,7 +925,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
           }
         }
       },
-      {
+      "then": {
         "nest": {
           "flow_id": "seq.effect.discover_clue",
           "env": {
@@ -923,7 +935,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
           }
         }
       }
-    ]
+    }
   }
 }"#;
 
@@ -1434,8 +1446,8 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
     { "resource": { "amount": 1 } }
   ],
   "effect": {
-    "then": [
-      {
+    "then": {
+      "first": {
         "nest": {
           "flow_id": "seq.interrupt.cancel",
           "env": {
@@ -1444,7 +1456,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
           }
         }
       },
-      {
+      "then": {
         "nest": {
           "flow_id": "seq.effect.take_horror",
           "env": {
@@ -1453,7 +1465,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
           }
         }
       }
-    ]
+    }
   }
 }"#;
 
@@ -5823,13 +5835,12 @@ mod tests {
             ])
         );
         match &ward.effect {
-            EffIr::Then(xs) => {
-                assert_eq!(xs.len(), 2);
-                match &xs[0] {
+            EffIr::Then { first, then } => {
+                match first.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
                     other => panic!("expected cancel, got {other:?}"),
                 }
-                match &xs[1] {
+                match then.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
                     other => panic!("expected horror, got {other:?}"),
                 }
@@ -6088,13 +6099,12 @@ mod tests {
 
         let flame = load_ability_json(DRAWN_TO_THE_FLAME_01564_PLAY_JSON).expect("01564");
         match &flame.effect {
-            EffIr::Then(xs) => {
-                assert_eq!(xs.len(), 2);
-                match &xs[0] {
+            EffIr::Then { first, then } => {
+                match first.as_ref() {
                     EffIr::Nest { flow_id, .. } => assert_eq!(flow_id, "seq.draw.encounter"),
                     other => panic!("expected encounter draw, got {other:?}"),
                 }
-                match &xs[1] {
+                match then.as_ref() {
                     EffIr::Nest { flow_id, env } => {
                         assert_eq!(flow_id, "seq.effect.discover_clue");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
@@ -6102,7 +6112,7 @@ mod tests {
                     other => panic!("expected discover, got {other:?}"),
                 }
             }
-            other => panic!("expected then (Grimoire Then), got {other:?}"),
+            other => panic!("expected then {{ first, then }} (Grimoire Then), got {other:?}"),
         }
 
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
