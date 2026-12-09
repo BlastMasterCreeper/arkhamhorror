@@ -626,6 +626,46 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   }
 }"#;
 
+/// 10069 Bank Job — Double event play AbilitySpecIr.
+///
+/// *As an additional cost to play …, spend an action* is FAQ 1.6 settle cost →
+/// [`CostIr::Action`] in `costs`. Non-fast Play channel still charges **its own**
+/// 1 action outside `costs` (do not merge into the channel).
+///
+/// Effect: Ask (distribute shares) then Nest `seq.effect.gain_resource`.
+pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 2 } },
+    { "action": { "amount": 1 } }
+  ],
+  "effect": {
+    "ask": {
+      "ask_id": "10069:distribute_resources",
+      "kind": "assign_amount",
+      "candidates_spec": "investigators_at:controller_location",
+      "default_spec": "all_to_controller",
+      "bind_key": "resource_shares",
+      "cont": {
+        "nest": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 8,
+            "investigator": "memory:resource_shares"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
 /// 12126 Forbidden Secrets — revelation AbilitySpecIr (hook/condition/effect split).
 ///
 /// ST.7 fail-by Ask body is **not** inlined here (would violate ST.7-in-plan rule if
@@ -794,6 +834,53 @@ mod tests {
                 );
             }
             other => panic!("expected nest, got {other:?}"),
+        }
+
+        let again = serde_json::to_string(&spec).unwrap();
+        let spec2 = load_ability_json(&again).unwrap();
+        assert_eq!(spec, spec2);
+    }
+
+    #[test]
+    fn bank_job_10069_play_loads_additional_action_in_costs() {
+        let spec = load_ability_json(BANK_JOB_10069_PLAY_JSON).expect("double play");
+        assert_eq!(spec.ability_id, "play:0");
+        assert_eq!(spec.ability_kind, AbilityKind::Play);
+        assert_eq!(spec.hook.flow_id, "seq.ability.resolve");
+        assert_eq!(spec.hook.slot, HookSlot::Resolve);
+        // Printed resource 2 + FAQ 1.6 additional-to-play action 1.
+        // Play channel's own 1 action is NOT represented here.
+        assert_eq!(
+            spec.costs,
+            vec![
+                CostIr::Resource { amount: 2 },
+                CostIr::Action { amount: 1 },
+            ]
+        );
+        match &spec.effect {
+            EffIr::Ask {
+                ask_id,
+                kind,
+                bind_key,
+                cont,
+                ..
+            } => {
+                assert_eq!(ask_id, "10069:distribute_resources");
+                assert_eq!(kind, "assign_amount");
+                assert_eq!(bind_key, "resource_shares");
+                match cont.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.gain_resource");
+                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(8)));
+                        assert_eq!(
+                            env.get("investigator"),
+                            Some(&EnvValue::Str("memory:resource_shares".into()))
+                        );
+                    }
+                    other => panic!("expected nest cont, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
         }
 
         let again = serde_json::to_string(&spec).unwrap();
