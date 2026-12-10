@@ -3973,7 +3973,7 @@
         "ability_kind": "play",
         "hook": {
           "flow_id": "seq.skill_test",
-          "slot": "AFTER"
+          "slot": "ST_6_DETERMINE"
         },
         "condition": {
           "all": [
@@ -4027,10 +4027,11 @@
               }
             }
           }
-        ]
+        ],
+        "play_form": "fast_timing"
       }
     ],
-    "ability_spec_ir_source": "arkham_rules::ability_ir"
+    "ability_spec_ir_source": "LOOK_WHAT_I_FOUND_01579_PLAY_JSON"
   },
   "01580": {
     "definition_id": "01580",

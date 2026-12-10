@@ -347,3 +347,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-09 | 卡面 IR 去掉 nest/inline；仅 Flow 叶；nest=相对父帧运行时 |
 | 2026-12-10 | **R5**：替牌 8 IR + 2 grant + 2 deferred；`SucceedBy`；累计 **43**/189 剩 **146** |
 | 2026-12-10 | **R6**：NotZ 遭遇续 10 IR + 3 grant；累计 **53**/189 剩 **136** |
+| 2026-12-10 | **fix 01579**：失败类 timed Fast hook `AFTER` → `ST_6_DETERMINE` |

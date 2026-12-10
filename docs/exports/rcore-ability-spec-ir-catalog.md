@@ -1055,7 +1055,7 @@
 
 ## 01579 · "Look what I found!"
 
-原码 `01079` · source `arkham_rules::ability_ir` · pack `rcore`
+原码 `01079` · source `LOOK_WHAT_I_FOUND_01579_PLAY_JSON` · pack `rcore`
 
 **EN**
 
@@ -1069,7 +1069,7 @@
     "ability_kind": "play",
     "hook": {
       "flow_id": "seq.skill_test",
-      "slot": "AFTER"
+      "slot": "ST_6_DETERMINE"
     },
     "condition": {
       "all": [
@@ -1123,7 +1123,8 @@
           }
         }
       }
-    ]
+    ],
+    "play_form": "fast_timing"
   }
 ]
 ```

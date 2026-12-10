@@ -885,6 +885,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01579 "Look what I found!" · `play`
 
+Hook = `(seq.skill_test, ST_6_DETERMINE)`（失败类 timed Fast，非信封 AFTER）。
+
 **EN**
 
 > Fast. Play after you fail a skill test by 2 or less while investigating.
@@ -897,7 +899,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test",
-    "slot": "AFTER"
+    "slot": "ST_6_DETERMINE"
   },
   "condition": {
     "all": [
@@ -2749,3 +2751,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | 地点 *you* = `triggerer`；01126/128/130/131/155 等禁 controller |
 | 2026-12-10 | **R5** 十三替牌：8 IR（01683/684/685/687/688/689/691/692）+ 2 grant（694/695）+ 2 deferred（686/690）；`SucceedBy`/`succeed_by_at_least`；累计 **43**/189 剩 **146** |
 | 2026-12-10 | **R6** NotZ 遭遇续（torch/arkham/tentacles）：10 IR + 3 grant；累计 **53**/189 剩 **136** |
+| 2026-12-10 | **fix 01579**：hook `AFTER` → `ST_6_DETERMINE`（失败类 timed Fast） |
