@@ -1042,6 +1042,8 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
 
 ### 01565 Ward of Protection · `play` · **Then**
 
+Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `seq.draw.encounter`）。
+
 **EN**
 
 > Fast. Play when you draw a non-weakness treachery card.
@@ -1053,8 +1055,8 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw.encounter",
-    "slot": "WHEN"
+    "flow_id": "seq.draw.encounter.g1_draw",
+    "slot": "WOULD"
   },
   "condition": {
     "all": [
@@ -2765,3 +2767,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
+| 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |

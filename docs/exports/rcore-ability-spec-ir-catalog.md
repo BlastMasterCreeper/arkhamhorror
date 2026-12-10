@@ -824,8 +824,8 @@
     "ability_id": "play:0",
     "ability_kind": "play",
     "hook": {
-      "flow_id": "seq.draw.encounter",
-      "slot": "WHEN"
+      "flow_id": "seq.draw.encounter.g1_draw",
+      "slot": "WOULD"
     },
     "condition": {
       "all": [

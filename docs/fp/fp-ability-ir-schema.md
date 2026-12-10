@@ -442,7 +442,9 @@ EnvValue =
 | `flow_id` | 用途 |
 |---|---|
 | `seq.draw.investigator` | 抽玩家牌 |
+| `seq.draw.investigator.d1_collect` … `d3_enter_hand` | 可拆调查员抽取步信封 |
 | `seq.draw.encounter` | 抽遭遇 |
+| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Buff/关键词 Register（12126） |
@@ -715,3 +717,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-09 | 费用轴 0：编译可有 amount 0；Pay 展开后仍 0 则丢弃、不 settle；validate 不拒载 |
 | 2026-12-09 | **通道 vs perform**：印刷资源 / Activate N action ∉ costs；AbilitySpec 只编冒号附加费+效果 |
 | 2026-12-10 | `EntityRef::triggerer`：地点/无控制者卡 *you*；禁 controller；禁笼统 active_investigator 顶替 |
+| 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, WOULD)` |

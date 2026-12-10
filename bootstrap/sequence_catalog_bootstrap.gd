@@ -37,7 +37,72 @@ static func _register_flows(
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var drawer_id: StringName = params.get("drawer_id", &"")
 			return DrawEncounterFlow.run(game_ctx, drawer_id),
-		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
+		true ## SPLIT：外层信封 WOULD；可拆 G1 另有 WOULD（01565）
+	)
+	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。
+	catalog.register_run(
+		&"seq.draw.encounter.g1_draw",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g1", drawer_id, [&"draw_encounter", &"g1_draw"]
+			),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return DrawEncounterFlow.resolve_g1_draw_step(game_ctx, params),
+		false,
+		true ## no_envelope_slot：砖边界 offer WOULD/WHEN（已知 subject）
+	)
+	catalog.register_run(
+		&"seq.draw.encounter.g2_peril",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g2", drawer_id, [&"draw_encounter", &"g2_peril"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.encounter.g4_resolve",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g4", drawer_id, [&"draw_encounter", &"g4_resolve"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d1_collect",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d1", inv_id, [&"draw_investigator", &"d1_collect"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true},
+		false,
+		true
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d2_reveal",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d2", inv_id, [&"draw_investigator", &"d2_reveal"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d3_enter_hand",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d3", inv_id, [&"draw_investigator", &"d3_enter_hand"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
 	)
 	## 已持有实例 → 遭遇侧能力体系（与抽库后卡面结算同体；非来源重定向）。
 	## `as_drawn=false`：Act/Agenda 遭遇类型背面等 — 进场/显现，不触发 when-drawn。

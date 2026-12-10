@@ -135,7 +135,11 @@ pub use initiation_pool::{
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
-    empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
+    empty_piles_defeated, run_encounter_steps_in_seq, run_investigator_steps_in_seq, DrawError,
+    DrawInvestigatorSpec, DrawReport, DRAW_ENCOUNTER_FLOW, DRAW_ENCOUNTER_G1_DRAW,
+    DRAW_ENCOUNTER_G2_PERIL, DRAW_ENCOUNTER_G4_RESOLVE, DRAW_ENCOUNTER_STEP_FLOWS,
+    DRAW_INVESTIGATOR_D1_COLLECT, DRAW_INVESTIGATOR_D2_REVEAL, DRAW_INVESTIGATOR_D3_ENTER_HAND,
+    DRAW_INVESTIGATOR_FLOW, DRAW_INVESTIGATOR_STEP_FLOWS,
 };
 pub use eliminate::{
     after_eliminate_hooks, eliminate, eliminate_body, EliminateError, EliminateReport,

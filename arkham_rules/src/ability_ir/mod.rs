@@ -932,7 +932,13 @@ pub struct AbilitySpecIr {
 /// Whitelist membership ≠ runtime nest — nest vs in-frame is judged vs parent (§4.0.5).
 pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.draw.investigator",
+    "seq.draw.investigator.d1_collect",
+    "seq.draw.investigator.d2_reveal",
+    "seq.draw.investigator.d3_enter_hand",
     "seq.draw.encounter",
+    "seq.draw.encounter.g1_draw",
+    "seq.draw.encounter.g2_peril",
+    "seq.draw.encounter.g4_resolve",
     "seq.effect.gain_resource",
     "seq.ability.resolve",
     // 12126 Forbidden Secrets (complex sample)
@@ -2230,14 +2236,17 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01565 Ward of Protection — Fast when draw non-weakness treachery: Cancel revelation + horror.
+/// 01565 Ward of Protection — Fast on detachable G1 draw WOULD: Cancel revelation + horror.
+///
+/// Not the whole `seq.draw.encounter` envelope — unpack like skill-test and mount
+/// **`(seq.draw.encounter.g1_draw, WOULD)`** (PreImpact of G1 collect).
 pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw.encounter",
-    "slot": "WHEN"
+    "flow_id": "seq.draw.encounter.g1_draw",
+    "slot": "WOULD"
   },
   "condition": {
     "all": [
@@ -9218,7 +9227,8 @@ mod tests {
         }
 
         let ward = load_ability_json(WARD_OF_PROTECTION_01565_PLAY_JSON).expect("01565");
-        assert_eq!(ward.hook.flow_id, "seq.draw.encounter");
+        assert_eq!(ward.hook.flow_id, "seq.draw.encounter.g1_draw");
+        assert_eq!(ward.hook.slot, HookSlot::Would);
         assert_eq!(
             ward.condition.normalize(),
             Cond::all(vec![

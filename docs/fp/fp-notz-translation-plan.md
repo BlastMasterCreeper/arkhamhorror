@@ -247,7 +247,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
 | **01597** Paranoia | lose_resources `all:true` |
 | **01523** Dodge | attack **WOULD** + 同地点 → Cancel（对齐 Counterattack） |
-| **01565** Ward of Protection | draw.encounter WHEN；treachery ∧ ¬weakness → Cancel revelation + horror |
+| **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | nest `seq.effect.evade` mode=automatic 各地点敌人 |
 | **01166** Ancient Evils | place_doom@current_agenda may_advance |
 | **01162** Grasping Hands | agility(3)；ST.7 fail_by_each take_damage |
@@ -354,3 +354,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
 | 2026-12-10 | **Crystal**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（取消攻击 PreImpact） |
+| 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, WOULD)`；可拆 draw 步 + nest |
