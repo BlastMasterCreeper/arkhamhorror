@@ -336,7 +336,7 @@
     "ability_kind": "play",
     "hook": {
       "flow_id": "seq.enemy.attack",
-      "slot": "WHEN"
+      "slot": "WOULD"
     },
     "condition": {
       "eq": [

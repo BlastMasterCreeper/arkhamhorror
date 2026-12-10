@@ -63,6 +63,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
   - **禁止** `(seq.skill_test, ST_6_DETERMINE)` 砖槽顶替可拆信封（成功/失败 *After* 类）。  
   - **内核**：`seq.skill_test.st_{1_begin…8_end}`（`SKILL_TEST_STEP_FLOWS` + nest 白名单）；`run_linear_in_seq` 逐步 nest。
+- **取消攻击（Crystal 个人版）**：*Cancel that attack*（Dodge / Counterattack 等）→ hook **`(seq.enemy.attack, WOULD)`**（PreImpact）；禁止 WHEN。印刷 *when … attacks* 仅对照。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

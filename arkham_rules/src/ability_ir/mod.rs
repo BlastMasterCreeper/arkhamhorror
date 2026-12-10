@@ -2189,14 +2189,17 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01523 Dodge — Fast when enemy attacks investigator at your location: Cancel.
+/// 01523 Dodge — Fast when enemy **would** attack investigator at your location: Cancel.
+///
+/// Crystal 个人版 / Cancel 锚：取消攻击挂 **`(seq.enemy.attack, WOULD)`**（PreImpact），
+/// 同形 **12026** Counterattack；禁止 WHEN（发起 impact 后已晚）。
 pub const DODGE_01523_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
+    "slot": "WOULD"
   },
   "condition": {
     "eq": [
@@ -9208,7 +9211,7 @@ mod tests {
 
         let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
         assert_eq!(dodge.hook.flow_id, "seq.enemy.attack");
-        assert_eq!(dodge.hook.slot, HookSlot::When);
+        assert_eq!(dodge.hook.slot, HookSlot::Would);
         match &dodge.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
             other => panic!("expected cancel, got {other:?}"),

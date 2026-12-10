@@ -246,7 +246,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01551** Backstab | Fight agility + damage_bonus 2 |
 | **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
 | **01597** Paranoia | lose_resources `all:true` |
-| **01523** Dodge | attack WHEN + 同地点 → Cancel |
+| **01523** Dodge | attack **WOULD** + 同地点 → Cancel（个人版；对齐 Counterattack） |
 | **01565** Ward of Protection | draw.encounter WHEN；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | nest `seq.effect.evade` mode=automatic 各地点敌人 |
 | **01166** Ancient Evils | place_doom@current_agenda may_advance |
@@ -353,3 +353,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
 | 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
 | 2026-12-10 | **Crystal**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（个人版取消攻击） |
