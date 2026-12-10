@@ -46,6 +46,7 @@
 ## 卡池数据（离线）
 
 - [`data/arkhamdb/`](../../data/arkhamdb/) — schema + Core 2026 镜像 + 分析报告
+- **已编译能力原文对照**（转译成果）：[`exports/core-2026-translation-catalog.md`](exports/core-2026-translation-catalog.md)（`python3 tools/gen_translation_catalog.py` 再生）
 - 本地工具（Python 手动安装 · 杀毒软件注意）：[`setup-local-tools.md`](setup-local-tools.md)
 
 ## 规则疑点
