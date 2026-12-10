@@ -43,8 +43,8 @@
 
 | 元 | 值 |
 |---|---|
-| flow_id | `seq.skill_test` |
-| slot | `ST_6_DETERMINE` |
+| flow_id | `seq.skill_test.st_6_determine` |
+| slot | `AFTER` |
 | condition | success + `test_kind: evasion_attempt` |
 | costs | Pay `seq.effect.exhaust` @ source（与 effects 同构） |
 | effect | Nest `seq.effect.gain_resource` amount=1 |
@@ -60,8 +60,8 @@
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": true,

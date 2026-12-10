@@ -576,7 +576,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 > [reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.
 
-Hook = `(seq.skill_test, ST_6_DETERMINE)`（失败类 reaction，非信封 AFTER）。  
+Hook = `(seq.skill_test.st_6_determine, AFTER)`（失败类 *After*；可拆 ST.6 信封）。  
 Cond = `success:false` ∧ `performing_is:controller`（*you* fail）。  
 Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立 CostIr）。
 
@@ -585,8 +585,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": false,
@@ -885,8 +885,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01579 "Look what I found!" · `play`
 
-Hook = `(seq.skill_test.st_determine, AFTER)` + `play_form: fast_timing`。  
-**Crystal**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
+Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。  
+**Crystal**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
 
 **EN**
 
@@ -899,7 +899,7 @@ Hook = `(seq.skill_test.st_determine, AFTER)` + `play_form: fast_timing`。
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.skill_test.st_determine",
+    "flow_id": "seq.skill_test.st_6_determine",
     "slot": "AFTER"
   },
   "condition": {
@@ -1645,6 +1645,8 @@ Hook = `(seq.skill_test.st_determine, AFTER)` + `play_form: fast_timing`。
 
 ### 01533 Dr. Milan Christopher · `reaction`
 
+Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 ST.6）。
+
 **EN**
 
 > You get +1 [intellect].
@@ -1655,7 +1657,7 @@ Hook = `(seq.skill_test.st_determine, AFTER)` + `play_form: fast_timing`。
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
+    "flow_id": "seq.skill_test.st_6_determine",
     "slot": "AFTER"
   },
   "condition": {
@@ -2756,5 +2758,6 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
 | 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
 | 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_determine, AFTER)`（bug=flow_id） |
-| 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
+| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
+| 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |

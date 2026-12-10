@@ -36,7 +36,7 @@
 | # | 点 | 12004 | 12126 |
 |---|---|---|---|
 | 1 | **AbilityKind** | `reaction` | `revelation` |
-| 2 | **Hook** | `(seq.skill_test, ST_6_DETERMINE)` | `(seq.encounter.revelation, RESOLVE)` — 时点由显现入口给，**不是**正文 If |
+| 2 | **Hook** | `(seq.skill_test.st_6_determine, AFTER)` | `(seq.encounter.revelation, RESOLVE)` — 时点由显现入口给，**不是**正文 If |
 | 3 | **Ability.condition vs effect If** | 成功∧investigation 在 **L3 condition** | Ability.condition=`Always`；正文 If = **effect 内 Cond**（`investigator_has_no_clues`） |
 | 4 | **If / 互斥支** | 无 | then register surge · else nest 检定 |
 | 5 | **Nest** | 单抽牌 | `seq.effect.register` + `seq.skill_test` +（ST.7）`place_clue` / `take_horror` |
@@ -54,7 +54,7 @@
 | **条件（effect If）** | `investigator_has_no_clues` @ **at_entry**（G3 开步快照） | 不订 `seq.skill_test` / 不冒充 ST.6 |
 | **检定种类** | else 支 nest 的是通用 `seq.skill_test`（env `skill=intellect`）；**无** `test_kind` 场合谓词（本卡不是「成功调查后」类反应） | 不绑 `seq.action.investigate` |
 
-Joe 类「成功调查」仍是：hook=`ST_6_DETERMINE` + condition=`success ∧ test_kind=investigation`。本卡 **没有** 那种 reaction。
+Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`success ∧ test_kind=investigation`。本卡 **没有** 那种 reaction。
 
 ---
 

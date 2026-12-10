@@ -446,7 +446,7 @@
     "ability_id": "reaction:0",
     "ability_kind": "reaction",
     "hook": {
-      "flow_id": "seq.skill_test",
+      "flow_id": "seq.skill_test.st_6_determine",
       "slot": "AFTER"
     },
     "condition": {
@@ -905,8 +905,8 @@
     "ability_id": "reaction:0",
     "ability_kind": "reaction",
     "hook": {
-      "flow_id": "seq.skill_test",
-      "slot": "ST_6_DETERMINE"
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "AFTER"
     },
     "condition": {
       "success": false,
@@ -1068,7 +1068,7 @@
     "ability_id": "play:0",
     "ability_kind": "play",
     "hook": {
-      "flow_id": "seq.skill_test.st_determine",
+      "flow_id": "seq.skill_test.st_6_determine",
       "slot": "AFTER"
     },
     "condition": {

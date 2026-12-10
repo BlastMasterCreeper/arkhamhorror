@@ -168,9 +168,9 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 | `ST_7_APPLY` | Apply results | `ST_7_APPLY` | |
 | `ST_8_END` | End | `ST_8_END` | |
 
-**Joe / FAQ 1.7**：成功/失败类 reaction·Forced 订 **`(seq.skill_test, ST_6_DETERMINE)`**（ST 砖槽），不是整段信封 `AFTER`（≈ST.8），也不是 `ST_7_APPLY`。
+**Joe / FAQ 1.7 / Crystal**：成功/失败类 *After*（reaction·Forced·timed Fast）订 **`(seq.skill_test.st_6_determine, AFTER)`** — 可拆 ST.6 信封 + 信封槽 AFTER；不是整段 `(seq.skill_test, AFTER)`（≈ST.8），也不是砖槽 `ST_6_DETERMINE` / `ST_7_APPLY`。
 
-**可拆检定信封（Crystal · 01579）**：纸面 *After … skill test…* 钉 **检定第六步** 时，可挂 **`(seq.skill_test.st_determine, AFTER)`** — 槽仍是信封 `AFTER`，`flow_id` 钉 ST.6 子手续。内核常量：`SKILL_TEST_ST_*` / `SKILL_TEST_STEP_FLOWS`；`run_linear_in_seq` 对每步 nest 子信封 emit WHEN/AFTER。**禁止** `(seq.skill_test, AFTER)` 冒充第六步。
+**可拆检定信封**：`flow_id` 用**编号**步名 `st_1_begin` … `st_8_end`（常量 `SKILL_TEST_ST_N_*` / `SKILL_TEST_STEP_FLOWS`）；`run_linear_in_seq` 逐步 nest emit WHEN/AFTER。
 
 本版 **不**开放任意字符串 brick id；新砖须先扩本枚举。
 
@@ -447,7 +447,7 @@ EnvValue =
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Buff/关键词 Register（12126） |
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
-| `seq.skill_test.st_begin` … `st_end` | 可拆 ST.1–ST.8 步信封（含 `st_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
+| `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
 | `seq.effect.take_horror` | 承受恐惧 |
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
@@ -601,8 +601,8 @@ Pay 叶例（perform only）：
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": true,
@@ -628,7 +628,7 @@ Pay 叶例（perform only）：
 
 | 检查 | 结果 |
 |---|---|
-| hook 无糖 trigger | ✅ `(seq.skill_test, ST_6_DETERMINE)` |
+| hook 无糖 trigger | ✅ `(seq.skill_test.st_6_determine, AFTER)` |
 | 成功在 condition | ✅ `success: true` |
 | 调查 = test_kind 非行动 | ✅ `investigation`；未订 `seq.action.investigate` |
 | ST.6 槽名 Determine | ✅ `ST_6_DETERMINE`；非 RESOLVE/APPLY |
@@ -641,7 +641,7 @@ Pay 叶例（perform only）：
 ```text
 reaction:0
 ├─ kind:      reaction
-├─ hook:      (seq.skill_test, ST_6_DETERMINE)
+├─ hook:      (seq.skill_test.st_6_determine, AFTER)
 ├─ condition: success ∧ test_kind=investigation
 ├─ limit:     once_per round
 ├─ costs:     []

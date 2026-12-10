@@ -939,14 +939,14 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.register",
     "seq.skill_test",
     // Detachable ST.1–ST.8 envelopes (skill_test::SKILL_TEST_STEP_FLOWS)
-    "seq.skill_test.st_begin",
-    "seq.skill_test.st_commit",
-    "seq.skill_test.st_reveal",
-    "seq.skill_test.st_symbol",
-    "seq.skill_test.st_calculate",
-    "seq.skill_test.st_determine",
-    "seq.skill_test.st_apply",
-    "seq.skill_test.st_end",
+    "seq.skill_test.st_1_begin",
+    "seq.skill_test.st_2_commit",
+    "seq.skill_test.st_3_reveal",
+    "seq.skill_test.st_4_symbol",
+    "seq.skill_test.st_5_calculate",
+    "seq.skill_test.st_6_determine",
+    "seq.skill_test.st_7_apply",
+    "seq.skill_test.st_8_end",
     "seq.effect.place_clue",
     "seq.effect.take_horror",
     // NotZ B2/B3 — weakness + timed play leaves
@@ -1377,8 +1377,8 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": true,
@@ -1838,15 +1838,16 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
 
 /// 01575 Rabbit's Foot — *After you fail a skill test, exhaust …: Draw 1.*
 ///
-/// Fail/success reactions fire at **ST.6 Determine** (not envelope AFTER ≈ ST.8).
+/// Crystal：失败 *After* → **`(seq.skill_test.st_6_determine, AFTER)`**（可拆 ST.6；
+/// 勿整段 `seq.skill_test` AFTER ≈ ST.8，勿 `ST_6_DETERMINE` 砖槽）。
 /// "you fail" = performing is controller ∧ success false. Exhaust is structured
 /// Pay flow `seq.effect.exhaust` @ source — not a separate CostIr AST.
 pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": false,
@@ -2096,15 +2097,15 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 /// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
 ///
 /// Crystal：纸面 *After* = **检定第六步**。检定信封可拆：hook =
-/// **`(seq.skill_test.st_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉
-/// [`crate::skill_test::SKILL_TEST_ST_DETERMINE`]。**禁止** `(seq.skill_test, AFTER)`
+/// **`(seq.skill_test.st_6_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉
+/// [`crate::skill_test::SKILL_TEST_ST_6_DETERMINE`]。**禁止** `(seq.skill_test, AFTER)`
 ///（整段收尾 ≈ ST.8）；勿用 `HookSlot::ST_6_DETERMINE` 砖槽顶替可拆 flow。
 pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.skill_test.st_determine",
+    "flow_id": "seq.skill_test.st_6_determine",
     "slot": "AFTER"
   },
   "condition": {
@@ -2775,7 +2776,7 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
+    "flow_id": "seq.skill_test.st_6_determine",
     "slot": "AFTER"
   },
   "condition": {
@@ -8053,8 +8054,8 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": true,
@@ -8606,13 +8607,13 @@ mod tests {
         let spec = load_ability_json(JOE_12004_REACTION_JSON).expect("load");
         assert_eq!(spec.ability_id, "reaction:0");
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
-        assert_eq!(spec.hook.flow_id, "seq.skill_test");
-        assert_eq!(spec.hook.slot, HookSlot::St6Determine);
+        assert_eq!(spec.hook.flow_id, "seq.skill_test.st_6_determine");
+        assert_eq!(spec.hook.slot, HookSlot::After);
+        assert_eq!(spec.hook.slot.to_st_step_runtime_str(), None);
         assert_eq!(
-            spec.hook.slot.to_st_step_runtime_str(),
-            Some("ST_6_RESOLVE_RESULT")
+            spec.hook.slot.to_timing_slot(),
+            Some(crate::seq::TimingSlot::After)
         );
-        assert!(spec.hook.slot.to_timing_slot().is_none());
 
         let norm = spec.condition.normalize();
         match norm {
@@ -8710,8 +8711,8 @@ mod tests {
         let spec = load_ability_json(STICKY_FINGERS_12048_REACTION_JSON).expect("12048");
         assert_eq!(spec.ability_id, "reaction:0");
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
-        assert_eq!(spec.hook.flow_id, "seq.skill_test");
-        assert_eq!(spec.hook.slot, HookSlot::St6Determine);
+        assert_eq!(spec.hook.flow_id, "seq.skill_test.st_6_determine");
+        assert_eq!(spec.hook.slot, HookSlot::After);
         assert_eq!(spec.costs, PayBody::one(pay_exhaust_source()));
         let norm = spec.condition.normalize();
         match norm {
@@ -9073,8 +9074,8 @@ mod tests {
         assert_eq!(pick.costs, PayBody::one(pay_exhaust_source()));
 
         let foot = load_ability_json(RABBITS_FOOT_01575_REACTION_JSON).expect("01575");
-        assert_eq!(foot.hook.flow_id, "seq.skill_test");
-        assert_eq!(foot.hook.slot, HookSlot::St6Determine);
+        assert_eq!(foot.hook.flow_id, "seq.skill_test.st_6_determine");
+        assert_eq!(foot.hook.slot, HookSlot::After);
         assert_eq!(
             foot.condition.normalize(),
             Cond::Tagged(CondTagged::All(vec![
@@ -9175,7 +9176,7 @@ mod tests {
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
-        assert_eq!(look.hook.flow_id, "seq.skill_test.st_determine");
+        assert_eq!(look.hook.flow_id, "seq.skill_test.st_6_determine");
         assert_eq!(look.hook.slot, HookSlot::After);
         assert_eq!(
             look.condition.normalize(),
@@ -9419,7 +9420,8 @@ mod tests {
         }
 
         let milan = load_ability_json(DR_MILAN_01533_REACTION_JSON).expect("01533");
-        assert_eq!(milan.hook.flow_id, "seq.skill_test");
+        assert_eq!(milan.hook.flow_id, "seq.skill_test.st_6_determine");
+        assert_eq!(milan.hook.slot, HookSlot::After);
         assert_eq!(
             milan.condition.normalize(),
             Cond::all(vec![

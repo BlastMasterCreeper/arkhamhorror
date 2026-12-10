@@ -280,9 +280,9 @@ pub use skill_test::{
     st_step_envelope_flow, step as skill_test_step,
     waiting_player_window as skill_test_waiting_player_window, SkillTestError, SkillTestRequest,
     St7FireBody, StStep, PW_SKILL_TEST_AFTER_COMMIT, PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW,
-    SKILL_TEST_STEP_FLOWS, SKILL_TEST_ST_APPLY, SKILL_TEST_ST_BEGIN, SKILL_TEST_ST_CALCULATE,
-    SKILL_TEST_ST_COMMIT, SKILL_TEST_ST_DETERMINE, SKILL_TEST_ST_END, SKILL_TEST_ST_REVEAL,
-    SKILL_TEST_ST_SYMBOL, SKILL_VALUE_STAT,
+    SKILL_TEST_STEP_FLOWS, SKILL_TEST_ST_1_BEGIN, SKILL_TEST_ST_2_COMMIT, SKILL_TEST_ST_3_REVEAL,
+    SKILL_TEST_ST_4_SYMBOL, SKILL_TEST_ST_5_CALCULATE, SKILL_TEST_ST_6_DETERMINE,
+    SKILL_TEST_ST_7_APPLY, SKILL_TEST_ST_8_END, SKILL_VALUE_STAT,
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,

@@ -229,7 +229,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01526** Extra Ammunition | Ask Firearm → place_token ammo×3 |
 | **01543** Cryptic Research | Fast；Ask 调查员 → draw 3 |
 | **01546** Pickpocketing | evade AFTER + exhaust → draw 1 |
-| **01575** Rabbit's Foot | `(seq.skill_test, ST_6_DETERMINE)` + fail∧performing=controller + exhaust source → draw 1 |
+| **01575** Rabbit's Foot | `(seq.skill_test.st_6_determine, AFTER)` + fail∧performing=controller + exhaust source → draw 1 |
 | **01126** Southside | action draw 3；once/game |
 | **01128** St. Mary's | action heal damage 3；once/game |
 | **01130** Downtown | action gain 3；once/game |
@@ -244,7 +244,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | 卡 | 要点 |
 |---|---|
 | **01551** Backstab | Fight agility + damage_bonus 2 |
-| **01579** Look what I found! | Fast；`(seq.skill_test.st_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
+| **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
 | **01597** Paranoia | lose_resources `all:true` |
 | **01523** Dodge | attack WHEN + 同地点 → Cancel |
 | **01565** Ward of Protection | draw.encounter WHEN；treachery ∧ ¬weakness → Cancel revelation + horror |
@@ -351,4 +351,5 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
 | 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
 | 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **Crystal**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |

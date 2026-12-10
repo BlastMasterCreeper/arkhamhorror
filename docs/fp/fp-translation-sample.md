@@ -63,8 +63,8 @@
 
 | 元 | 值 |
 |---|---|
-| **flow_id** | `seq.skill_test` |
-| **slot** | `ST_6_DETERMINE` |
+| **flow_id** | `seq.skill_test.st_6_determine` |
+| **slot** | `AFTER` |
 | **condition** | `{ "success": true, "test_kind": "investigation" }` |
 
 信封 TimingSlot `AFTER`（≈ST.8）与行动 `AFTER` 均 **过晚**，不用于本卡。
@@ -80,8 +80,8 @@
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "success": true,
@@ -108,7 +108,7 @@ Ability.effect =
   Nest("seq.draw.investigator", { amount: 1, investigator: controller })
 
 reaction:0
-├─ hook:      (seq.skill_test, ST_6_DETERMINE)
+├─ hook:      (seq.skill_test.st_6_determine, AFTER)
 ├─ condition: success ∧ test_kind=investigation
 ├─ limit:     once/round
 └─ effect:    Nest seq.draw.investigator (amount=1, investigator=controller)
@@ -118,7 +118,7 @@ reaction:0
 
 ## 7. 与旧编译差异（一句）
 
-旧 JSON 用糖 trigger「After you successfully investigate」+ `"template": "draw"`；FP 样例改为 **`(seq.skill_test, ST_6_DETERMINE)` + `{ success, test_kind: investigation }`**，效果 Nest `seq.draw.investigator`。
+旧 JSON 用糖 trigger「After you successfully investigate」+ `"template": "draw"`；FP 样例改为 **`(seq.skill_test.st_6_determine, AFTER)` + `{ success, test_kind: investigation }`**，效果 Nest `seq.draw.investigator`。
 
 ---
 
