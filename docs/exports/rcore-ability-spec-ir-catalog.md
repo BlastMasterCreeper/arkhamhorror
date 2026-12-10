@@ -1032,7 +1032,7 @@
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.evade",
+          "flow_id": "seq.action.evade",
           "env": {
             "mode": "automatic",
             "target": {
