@@ -61,7 +61,8 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **Crystal（硬 · 01579）**：纸面 ***After*** = **检定第六步**。检定信封**可拆**：timed Fast *Play after you fail a skill test…* → hook **`(seq.skill_test.st_determine, AFTER)`**。  
   - **保留** 信封槽 **`AFTER`**；**改的是 `flow_id`**（钉第六步子手续，不是整段 `seq.skill_test`）。  
   - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
-  - **禁止** 用去掉 `AFTER`、改塞 `ST_6_DETERMINE` 砖槽来「修」本卡（bug 在 flow_id）。
+  - **禁止** 用去掉 `AFTER`、改塞 `ST_6_DETERMINE` 砖槽来「修」本卡（bug 在 flow_id）。  
+  - **内核**：`seq.skill_test.st_{begin,commit,reveal,symbol,calculate,determine,apply,end}` 已登记（`SKILL_TEST_STEP_FLOWS` + nest 白名单）；`run_linear_in_seq` 逐步 nest。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

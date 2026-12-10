@@ -938,6 +938,15 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // 12126 Forbidden Secrets (complex sample)
     "seq.effect.register",
     "seq.skill_test",
+    // Detachable ST.1–ST.8 envelopes (skill_test::SKILL_TEST_STEP_FLOWS)
+    "seq.skill_test.st_begin",
+    "seq.skill_test.st_commit",
+    "seq.skill_test.st_reveal",
+    "seq.skill_test.st_symbol",
+    "seq.skill_test.st_calculate",
+    "seq.skill_test.st_determine",
+    "seq.skill_test.st_apply",
+    "seq.skill_test.st_end",
     "seq.effect.place_clue",
     "seq.effect.take_horror",
     // NotZ B2/B3 — weakness + timed play leaves
@@ -2087,9 +2096,9 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 /// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
 ///
 /// Crystal：纸面 *After* = **检定第六步**。检定信封可拆：hook =
-/// **`(seq.skill_test.st_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉 ST.6 子手续。
-/// **禁止** `(seq.skill_test, AFTER)`（整段 ST.1–8 收尾 ≈ ST.8）；也勿把第六步塞进
-/// `HookSlot::ST_6_DETERMINE` 顶替可拆 flow（本卡 bug 在 flow_id，不在去掉 AFTER）。
+/// **`(seq.skill_test.st_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉
+/// [`crate::skill_test::SKILL_TEST_ST_DETERMINE`]。**禁止** `(seq.skill_test, AFTER)`
+///（整段收尾 ≈ ST.8）；勿用 `HookSlot::ST_6_DETERMINE` 砖槽顶替可拆 flow。
 pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",

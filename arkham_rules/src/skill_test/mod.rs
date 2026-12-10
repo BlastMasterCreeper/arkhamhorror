@@ -40,7 +40,40 @@ pub enum St7FireBody {
 }
 
 /// Named flow for the whole skill-test envelope (WHEN / AFTER ResponseWindow).
+///
+/// Outer ST.1–ST.8 wrapper. Each step is also a **detachable** child envelope
+/// ([`SKILL_TEST_STEP_FLOWS`]) so hooks can mount `(seq.skill_test.st_*, WHEN|AFTER)`
+/// without inventing brick-only timing on the parent.
 pub const SKILL_TEST_FLOW: &str = "seq.skill_test";
+
+/// Detachable ST.1 Begin envelope.
+pub const SKILL_TEST_ST_BEGIN: &str = "seq.skill_test.st_begin";
+/// Detachable ST.2 Commit envelope (design/export `st_commit`).
+pub const SKILL_TEST_ST_COMMIT: &str = "seq.skill_test.st_commit";
+/// Detachable ST.3 Reveal envelope (design/export `st_reveal`).
+pub const SKILL_TEST_ST_REVEAL: &str = "seq.skill_test.st_reveal";
+/// Detachable ST.4 Resolve chaos symbols envelope.
+pub const SKILL_TEST_ST_SYMBOL: &str = "seq.skill_test.st_symbol";
+/// Detachable ST.5 Calculate envelope.
+pub const SKILL_TEST_ST_CALCULATE: &str = "seq.skill_test.st_calculate";
+/// Detachable ST.6 Determine success/failure envelope (Grimoire *Determine*).
+pub const SKILL_TEST_ST_DETERMINE: &str = "seq.skill_test.st_determine";
+/// Detachable ST.7 Apply results envelope.
+pub const SKILL_TEST_ST_APPLY: &str = "seq.skill_test.st_apply";
+/// Detachable ST.8 End envelope.
+pub const SKILL_TEST_ST_END: &str = "seq.skill_test.st_end";
+
+/// All detachable ST.1–ST.8 step envelope flow ids (stable order).
+pub const SKILL_TEST_STEP_FLOWS: &[&str] = &[
+    SKILL_TEST_ST_BEGIN,
+    SKILL_TEST_ST_COMMIT,
+    SKILL_TEST_ST_REVEAL,
+    SKILL_TEST_ST_SYMBOL,
+    SKILL_TEST_ST_CALCULATE,
+    SKILL_TEST_ST_DETERMINE,
+    SKILL_TEST_ST_APPLY,
+    SKILL_TEST_ST_END,
+];
 
 /// Player Window after ST.2 Commit (design/00 · 04 OQ-04-01).
 pub const PW_SKILL_TEST_AFTER_COMMIT: &str = "PW_SKILL_TEST_AFTER_COMMIT";
@@ -59,6 +92,20 @@ pub enum StStep {
     St6ResolveResult,
     St7Apply,
     St8End,
+}
+
+/// Map an ST brick to its detachable envelope `flow_id`.
+pub fn st_step_envelope_flow(step: StStep) -> &'static str {
+    match step {
+        StStep::St1Begin => SKILL_TEST_ST_BEGIN,
+        StStep::St2Commit => SKILL_TEST_ST_COMMIT,
+        StStep::St3Reveal => SKILL_TEST_ST_REVEAL,
+        StStep::St4Symbol => SKILL_TEST_ST_SYMBOL,
+        StStep::St5Calculate => SKILL_TEST_ST_CALCULATE,
+        StStep::St6ResolveResult => SKILL_TEST_ST_DETERMINE,
+        StStep::St7Apply => SKILL_TEST_ST_APPLY,
+        StStep::St8End => SKILL_TEST_ST_END,
+    }
 }
 
 impl StStep {
@@ -418,6 +465,11 @@ pub fn run_linear(snap: &mut Snapshot, req: SkillTestRequest) -> Result<&SkillTe
 
 /// Nest [`SKILL_TEST_FLOW`] envelope (WHEN/AFTER ResponseWindow) and drive ST
 /// Player Windows via [`initiation_pool::drive_player_window`] at boundaries.
+///
+/// Each ST.1–ST.8 brick also nests its detachable step envelope
+/// ([`st_step_envelope_flow`]) so subscribers can mount e.g.
+/// `(seq.skill_test.st_determine, AFTER)` without collapsing into the outer
+/// `seq.skill_test` AFTER (≈ ST.8).
 pub fn run_linear_in_seq(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -430,20 +482,44 @@ pub fn run_linear_in_seq(
         |snap, rt| {
             begin(snap, req.clone());
             loop {
-                let arrived = step(snap).map_err(|e| match e {
-                    SkillTestError::Seq(se) => se,
-                    other => SeqError::Halt(format!("skill_test:{other:?}")),
-                })?;
-                if waiting_player_window(snap) {
-                    initiation_pool::drive_player_window(snap, rt)?;
-                    // Empty registry / closed pulse → drive closes; ensure clear.
-                    if waiting_player_window(snap) {
-                        close_player_window(snap);
-                    }
-                }
-                if arrived == StStep::St8End {
+                let cur = {
+                    let st = current(snap).map_err(|e| {
+                        SeqError::Halt(format!("skill_test:{e:?}"))
+                    })?;
+                    StStep::parse(&st.st_step).ok_or_else(|| {
+                        SeqError::Halt(format!("skill_test:UnknownStep({})", st.st_step))
+                    })?
+                };
+                if cur == StStep::St8End {
+                    // Empty ST.8 envelope — WHEN/AFTER available for End subscribers.
+                    rt.nest(
+                        snap,
+                        Trigger::new(SKILL_TEST_ST_END),
+                        RunOpts::default(),
+                        |_snap, _rt| Ok(()),
+                    )?;
                     break;
                 }
+                let step_flow = st_step_envelope_flow(cur);
+                rt.nest(
+                    snap,
+                    Trigger::new(step_flow),
+                    RunOpts::default(),
+                    |snap, rt| {
+                        let arrived = step(snap).map_err(|e| match e {
+                            SkillTestError::Seq(se) => se,
+                            other => SeqError::Halt(format!("skill_test:{other:?}")),
+                        })?;
+                        if waiting_player_window(snap) {
+                            initiation_pool::drive_player_window(snap, rt)?;
+                            // Empty registry / closed pulse → drive closes; ensure clear.
+                            if waiting_player_window(snap) {
+                                close_player_window(snap);
+                            }
+                        }
+                        Ok(arrived)
+                    },
+                )?;
             }
             Ok(())
         },
@@ -680,6 +756,60 @@ mod tests {
         let st = pop_ended(&mut snap).unwrap();
         assert_eq!(st.success, Some(true));
         assert!(!st.waiting_player_window);
+    }
+
+    #[test]
+    fn detachable_st_determine_after_fires() {
+        let mut snap = Snapshot::default();
+        snap.data.seats.insert("inv1".into(), Seat::fresh(3));
+        snap.data.framework.active_investigator_id = "inv1".into();
+        snap.data.framework.lead_investigator_id = "inv1".into();
+
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        // 01579-shaped mount: AFTER on detachable ST.6 envelope, not outer seq.skill_test.
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction(
+                "look_what",
+                SKILL_TEST_ST_DETERMINE,
+                TimingSlot::After,
+                "inv1",
+                "",
+            ),
+            ResponseFireBody::Trace,
+        ));
+
+        run_linear_in_seq(&mut snap, &mut rt, req(5, 1)).unwrap();
+        assert!(rt.fire_log.iter().any(|id| id == "look_what"));
+        assert!(rt.bus.events.iter().any(|e| {
+            e.sequence_id == SKILL_TEST_ST_DETERMINE && e.slot == TimingSlot::When
+        }));
+        assert!(rt.bus.events.iter().any(|e| {
+            e.sequence_id == SKILL_TEST_ST_DETERMINE && e.slot == TimingSlot::After
+        }));
+        // Every detachable step envelope emits WHEN+AFTER.
+        for flow in SKILL_TEST_STEP_FLOWS {
+            assert!(
+                rt.bus
+                    .events
+                    .iter()
+                    .any(|e| e.sequence_id == *flow && e.slot == TimingSlot::After),
+                "missing AFTER for {flow}"
+            );
+        }
+        let st = pop_ended(&mut snap).unwrap();
+        assert_eq!(st.success, Some(true));
+    }
+
+    #[test]
+    fn st_step_envelope_flow_ids_match_constants() {
+        assert_eq!(st_step_envelope_flow(StStep::St6ResolveResult), SKILL_TEST_ST_DETERMINE);
+        assert_eq!(SKILL_TEST_STEP_FLOWS.len(), 8);
+        assert_eq!(SKILL_TEST_STEP_FLOWS[5], "seq.skill_test.st_determine");
     }
 
     #[test]

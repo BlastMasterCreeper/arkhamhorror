@@ -170,7 +170,7 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 
 **Joe / FAQ 1.7**：成功/失败类 reaction·Forced 订 **`(seq.skill_test, ST_6_DETERMINE)`**（ST 砖槽），不是整段信封 `AFTER`（≈ST.8），也不是 `ST_7_APPLY`。
 
-**可拆检定信封（Crystal · 01579）**：纸面 *After … skill test…* 钉 **检定第六步** 时，可挂 **`(seq.skill_test.st_determine, AFTER)`** — 槽仍是信封 `AFTER`，`flow_id` 钉 ST.6 子手续（并列骨架：`st_commit` / `st_reveal` / …）。**禁止** `(seq.skill_test, AFTER)` 冒充第六步。
+**可拆检定信封（Crystal · 01579）**：纸面 *After … skill test…* 钉 **检定第六步** 时，可挂 **`(seq.skill_test.st_determine, AFTER)`** — 槽仍是信封 `AFTER`，`flow_id` 钉 ST.6 子手续。内核常量：`SKILL_TEST_ST_*` / `SKILL_TEST_STEP_FLOWS`；`run_linear_in_seq` 对每步 nest 子信封 emit WHEN/AFTER。**禁止** `(seq.skill_test, AFTER)` 冒充第六步。
 
 本版 **不**开放任意字符串 brick id；新砖须先扩本枚举。
 
@@ -446,7 +446,8 @@ EnvValue =
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Buff/关键词 Register（12126） |
-| `seq.skill_test` | 检定 nest |
+| `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
+| `seq.skill_test.st_begin` … `st_end` | 可拆 ST.1–ST.8 步信封（含 `st_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
 | `seq.effect.take_horror` | 承受恐惧 |
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |

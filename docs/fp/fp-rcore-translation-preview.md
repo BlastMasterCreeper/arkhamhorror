@@ -2757,3 +2757,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
 | 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
 | 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
