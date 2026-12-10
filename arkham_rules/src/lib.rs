@@ -5,6 +5,7 @@
 //! Initiation paths: Constant additional-cost → alternate `PLAY_CARD`
 //! (generic grants; Chuck Fast / −2 resources / +2 untyped skill_value).
 
+pub mod ability_ir;
 pub mod act_agenda;
 pub mod action;
 pub mod amount;
@@ -46,6 +47,11 @@ pub mod slot;
 pub mod world;
 pub mod zone;
 
+pub use ability_ir::{
+    load_ability_json, validate as validate_ability_ir, AbilityHookIr, AbilityIrError,
+    AbilityKind, AbilitySpecIr, Cond, CostIr, EffIr, HookSlot, LimitIr, TestKind,
+    JOE_12004_REACTION_JSON, NEST_FLOW_WHITELIST,
+};
 pub use act_agenda::{
     advance as act_agenda_advance, clear_all_doom, doom_in_play, flip_and_settle,
     mythos_doom_threshold_met, settle_flip_body, ActAgendaError, ActAgendaKind, ActAgendaPlaces,

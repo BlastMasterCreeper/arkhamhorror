@@ -1,0 +1,695 @@
+//! Loadable AbilitySpec IR (AHLP-105).
+//!
+//! Closed serde surface for card abilities: hook `(flow_id, slot)`, condition
+//! predicates, Eff leaves, limits. Rejects sugar triggers and unknown fields.
+//! See Project docs `fp-ability-ir-schema.md`.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+/// Catalog flow id (non-empty after validate).
+pub type FlowId = String;
+
+/// Stable ability id on a definition (e.g. `reaction:0`).
+pub type AbilityId = String;
+
+/// Ability shape — closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AbilityKind {
+    Reaction,
+    Forced,
+    /// `[free]` (ArkhamDB text often marks `[fast]`); aligns with reaction/action short names.
+    Free,
+    Action,
+    Constant,
+    Revelation,
+}
+
+/// L0 subscription slot — envelope TimingSlot **or** skill-test brick.
+///
+/// ST.6 uses Grimoire *Determine* (`ST_6_DETERMINE`). Legacy runtime string
+/// `ST_6_RESOLVE_RESULT` is **not** accepted here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HookSlot {
+    #[serde(rename = "WOULD")]
+    Would,
+    #[serde(rename = "WHEN")]
+    When,
+    #[serde(rename = "RESOLVE")]
+    Resolve,
+    #[serde(rename = "AFTER")]
+    After,
+    #[serde(rename = "ST_1_BEGIN")]
+    St1Begin,
+    #[serde(rename = "ST_2_COMMIT")]
+    St2Commit,
+    #[serde(rename = "ST_3_REVEAL")]
+    St3Reveal,
+    #[serde(rename = "ST_4_SYMBOL")]
+    St4Symbol,
+    #[serde(rename = "ST_5_CALCULATE")]
+    St5Calculate,
+    #[serde(rename = "ST_6_DETERMINE")]
+    St6Determine,
+    #[serde(rename = "ST_7_APPLY")]
+    St7Apply,
+    #[serde(rename = "ST_8_END")]
+    St8End,
+}
+
+impl HookSlot {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Would => "WOULD",
+            Self::When => "WHEN",
+            Self::Resolve => "RESOLVE",
+            Self::After => "AFTER",
+            Self::St1Begin => "ST_1_BEGIN",
+            Self::St2Commit => "ST_2_COMMIT",
+            Self::St3Reveal => "ST_3_REVEAL",
+            Self::St4Symbol => "ST_4_SYMBOL",
+            Self::St5Calculate => "ST_5_CALCULATE",
+            Self::St6Determine => "ST_6_DETERMINE",
+            Self::St7Apply => "ST_7_APPLY",
+            Self::St8End => "ST_8_END",
+        }
+    }
+
+    /// Map to current `skill_test::StStep` wire name when this is an ST brick.
+    ///
+    /// Note: ST.6 IR `ST_6_DETERMINE` maps to legacy runtime `ST_6_RESOLVE_RESULT`
+    /// until the engine renames the step.
+    pub fn to_st_step_runtime_str(self) -> Option<&'static str> {
+        use crate::skill_test::StStep;
+        let step = match self {
+            Self::St1Begin => StStep::St1Begin,
+            Self::St2Commit => StStep::St2Commit,
+            Self::St3Reveal => StStep::St3Reveal,
+            Self::St4Symbol => StStep::St4Symbol,
+            Self::St5Calculate => StStep::St5Calculate,
+            Self::St6Determine => StStep::St6ResolveResult,
+            Self::St7Apply => StStep::St7Apply,
+            Self::St8End => StStep::St8End,
+            _ => return None,
+        };
+        Some(step.as_str())
+    }
+
+    pub fn to_timing_slot(self) -> Option<crate::seq::TimingSlot> {
+        use crate::seq::TimingSlot;
+        Some(match self {
+            Self::Would => TimingSlot::Would,
+            Self::When => TimingSlot::When,
+            Self::Resolve => TimingSlot::Resolve,
+            Self::After => TimingSlot::After,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityHookIr {
+    pub flow_id: FlowId,
+    pub slot: HookSlot,
+}
+
+/// Skill-test kind for occasion predicates — not an action shell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TestKind {
+    Investigation,
+    Attack,
+    EvasionAttempt,
+}
+
+/// Closed condition tree (L3). Flat multi-atom objects deserialize as `All`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Cond {
+    /// Explicit combinators / single tagged atoms.
+    Tagged(CondTagged),
+    /// Flat `{ "success": true, "test_kind": "investigation" }` → All of atoms.
+    Flat(CondFlat),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CondFlat {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_kind: Option<TestKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fail_by_at_least: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performing_is: Option<PerformingRef>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PerformingRef {
+    Controller,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum CondTagged {
+    #[serde(rename = "always")]
+    Always,
+    #[serde(rename = "all")]
+    All(Vec<Cond>),
+    #[serde(rename = "any")]
+    Any(Vec<Cond>),
+    #[serde(rename = "not")]
+    Not(Box<Cond>),
+    #[serde(rename = "success")]
+    Success(bool),
+    #[serde(rename = "test_kind")]
+    TestKind(TestKind),
+    #[serde(rename = "fail_by_at_least")]
+    FailByAtLeast(i32),
+    #[serde(rename = "performing_is")]
+    PerformingIs(PerformingRef),
+}
+
+impl Cond {
+    pub fn always() -> Self {
+        Self::Tagged(CondTagged::Always)
+    }
+
+    /// Normalize flat atoms into an explicit tree (for equality / eval prep).
+    pub fn normalize(&self) -> Cond {
+        match self {
+            Self::Flat(flat) => {
+                let mut atoms = Vec::new();
+                if let Some(s) = flat.success {
+                    atoms.push(Cond::Tagged(CondTagged::Success(s)));
+                }
+                if let Some(k) = flat.test_kind {
+                    atoms.push(Cond::Tagged(CondTagged::TestKind(k)));
+                }
+                if let Some(n) = flat.fail_by_at_least {
+                    atoms.push(Cond::Tagged(CondTagged::FailByAtLeast(n)));
+                }
+                if let Some(p) = flat.performing_is {
+                    atoms.push(Cond::Tagged(CondTagged::PerformingIs(p)));
+                }
+                match atoms.len() {
+                    0 => Cond::always(),
+                    1 => atoms.pop().unwrap(),
+                    _ => Cond::Tagged(CondTagged::All(atoms)),
+                }
+            }
+            Self::Tagged(CondTagged::All(xs)) => {
+                Cond::Tagged(CondTagged::All(xs.iter().map(|c| c.normalize()).collect()))
+            }
+            Self::Tagged(CondTagged::Any(xs)) => {
+                Cond::Tagged(CondTagged::Any(xs.iter().map(|c| c.normalize()).collect()))
+            }
+            Self::Tagged(CondTagged::Not(c)) => {
+                Cond::Tagged(CondTagged::Not(Box::new(c.normalize())))
+            }
+            other => other.clone(),
+        }
+    }
+
+    pub fn is_structurally_empty_flat(&self) -> bool {
+        matches!(
+            self,
+            Self::Flat(CondFlat {
+                success: None,
+                test_kind: None,
+                fail_by_at_least: None,
+                performing_is: None,
+            })
+        )
+    }
+}
+
+/// Nest env value: int, literal string, or closed referent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum EnvValue {
+    Int(i32),
+    Str(String),
+}
+
+impl EnvValue {
+    pub fn as_ref_name(&self) -> Option<&str> {
+        match self {
+            Self::Str(s) => Some(s.as_str()),
+            Self::Int(_) => None,
+        }
+    }
+
+    pub fn is_allowed_ref(s: &str) -> bool {
+        matches!(s, "controller" | "performing") || s.starts_with("memory:")
+    }
+}
+
+/// Effect IR — closed M2 subset (no free `Do(Intent)`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum EffIr {
+    #[serde(rename = "empty")]
+    Empty,
+    #[serde(rename = "pass")]
+    Pass,
+    #[serde(rename = "nest")]
+    Nest {
+        flow_id: FlowId,
+        #[serde(default)]
+        env: BTreeMap<String, EnvValue>,
+    },
+    #[serde(rename = "seq")]
+    Seq(Vec<EffIr>),
+    #[serde(rename = "if")]
+    If {
+        pred: Cond,
+        then: Box<EffIr>,
+        #[serde(rename = "else")]
+        else_branch: Box<EffIr>,
+    },
+    #[serde(rename = "ask")]
+    Ask {
+        ask_id: String,
+        kind: String,
+        #[serde(default)]
+        candidates_spec: String,
+        #[serde(default)]
+        default_spec: String,
+        bind_key: String,
+        cont: Box<EffIr>,
+    },
+}
+
+/// Limit rule — closed. Runtime remaining count is not stored here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, untagged)]
+pub enum LimitIr {
+    OncePer {
+        once_per: LimitPeriod,
+    },
+    NPer {
+        per: LimitPeriod,
+        n: u32,
+    },
+    Unlimited {
+        unlimited: bool,
+    },
+    /// Bare `"unlimited"` string.
+    UnlimitedStr(UnlimitedToken),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LimitPeriod {
+    Round,
+    Phase,
+    Game,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnlimitedToken {
+    Unlimited,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum CostIr {
+    #[serde(rename = "resource")]
+    Resource { amount: u32 },
+    #[serde(rename = "action")]
+    Action { amount: u32 },
+    #[serde(rename = "exhaust_self")]
+    ExhaustSelf,
+}
+
+/// Full loadable ability spec.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilitySpecIr {
+    pub ability_id: AbilityId,
+    pub ability_kind: AbilityKind,
+    pub hook: AbilityHookIr,
+    pub condition: Cond,
+    pub limit: LimitIr,
+    #[serde(default)]
+    pub costs: Vec<CostIr>,
+    pub effect: EffIr,
+}
+
+/// Nest flow_ids accepted by this IR cut (Catalog must still register them).
+pub const NEST_FLOW_WHITELIST: &[&str] = &[
+    "seq.draw.investigator",
+    "seq.draw.encounter",
+    "seq.effect.gain_resource",
+    "seq.ability.resolve",
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AbilityIrError {
+    Serde(String),
+    EmptyAbilityId,
+    EmptyFlowId,
+    EmptyFlatCondition,
+    NestFlowNotWhitelisted(String),
+    NestEnvBadRef(String),
+    NestEnvEmptyMemoryKey,
+    SeqTooShort,
+    AskEmptyBind,
+    LimitNZero,
+    LimitUnlimitedFalse,
+    LegacySt6ResolveName,
+}
+
+impl std::fmt::Display for AbilityIrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Serde(e) => write!(f, "serde: {e}"),
+            Self::EmptyAbilityId => write!(f, "ability_id empty"),
+            Self::EmptyFlowId => write!(f, "hook.flow_id empty"),
+            Self::EmptyFlatCondition => {
+                write!(f, "condition flat object has no atoms")
+            }
+            Self::NestFlowNotWhitelisted(id) => {
+                write!(f, "nest flow_id not whitelisted: {id}")
+            }
+            Self::NestEnvBadRef(s) => write!(f, "nest env ref not closed: {s}"),
+            Self::NestEnvEmptyMemoryKey => write!(f, "memory: ref missing key"),
+            Self::SeqTooShort => write!(f, "seq needs at least 2 children"),
+            Self::AskEmptyBind => write!(f, "ask.bind_key empty"),
+            Self::LimitNZero => write!(f, "limit n must be >= 1"),
+            Self::LimitUnlimitedFalse => write!(f, "unlimited: false is invalid"),
+            Self::LegacySt6ResolveName => {
+                write!(f, "use ST_6_DETERMINE; ST_6_RESOLVE_RESULT rejected")
+            }
+        }
+    }
+}
+
+impl std::error::Error for AbilityIrError {}
+
+/// Deserialize JSON into [`AbilitySpecIr`] then [`validate`].
+pub fn load_ability_json(json: &str) -> Result<AbilitySpecIr, AbilityIrError> {
+    // Hard-reject legacy wrong ST.6 wire name even before enum parse messages.
+    if json.contains("ST_6_RESOLVE_RESULT") {
+        return Err(AbilityIrError::LegacySt6ResolveName);
+    }
+    let spec: AbilitySpecIr =
+        serde_json::from_str(json).map_err(|e| AbilityIrError::Serde(e.to_string()))?;
+    validate(&spec)?;
+    Ok(spec)
+}
+
+pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
+    if spec.ability_id.is_empty() {
+        return Err(AbilityIrError::EmptyAbilityId);
+    }
+    if spec.hook.flow_id.is_empty() {
+        return Err(AbilityIrError::EmptyFlowId);
+    }
+    validate_cond(&spec.condition)?;
+    validate_limit(&spec.limit)?;
+    validate_eff(&spec.effect)?;
+    Ok(())
+}
+
+fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
+    match c {
+        Cond::Flat(_) if c.is_structurally_empty_flat() => {
+            Err(AbilityIrError::EmptyFlatCondition)
+        }
+        Cond::Flat(flat) => {
+            if let Some(n) = flat.fail_by_at_least {
+                if n < 1 {
+                    return Err(AbilityIrError::Serde(
+                        "fail_by_at_least must be >= 1".into(),
+                    ));
+                }
+            }
+            Ok(())
+        }
+        Cond::Tagged(CondTagged::All(xs)) | Cond::Tagged(CondTagged::Any(xs)) => {
+            for x in xs {
+                validate_cond(x)?;
+            }
+            Ok(())
+        }
+        Cond::Tagged(CondTagged::Not(inner)) => validate_cond(inner),
+        Cond::Tagged(CondTagged::FailByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
+            "fail_by_at_least must be >= 1".into(),
+        )),
+        Cond::Tagged(_) => Ok(()),
+    }
+}
+
+fn validate_limit(limit: &LimitIr) -> Result<(), AbilityIrError> {
+    match limit {
+        LimitIr::NPer { n, .. } if *n == 0 => Err(AbilityIrError::LimitNZero),
+        LimitIr::Unlimited { unlimited: false } => Err(AbilityIrError::LimitUnlimitedFalse),
+        _ => Ok(()),
+    }
+}
+
+fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
+    match eff {
+        EffIr::Empty | EffIr::Pass => Ok(()),
+        EffIr::Nest { flow_id, env } => {
+            if flow_id.is_empty() {
+                return Err(AbilityIrError::EmptyFlowId);
+            }
+            if !NEST_FLOW_WHITELIST.contains(&flow_id.as_str()) {
+                return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
+            }
+            for v in env.values() {
+                if let Some(s) = v.as_ref_name() {
+                    if EnvValue::is_allowed_ref(s) {
+                        if let Some(rest) = s.strip_prefix("memory:") {
+                            if rest.is_empty() {
+                                return Err(AbilityIrError::NestEnvEmptyMemoryKey);
+                            }
+                        }
+                    } else {
+                        // Non-ref strings are plain literals for this cut.
+                        // Still reject empty.
+                        if s.is_empty() {
+                            return Err(AbilityIrError::NestEnvBadRef(s.into()));
+                        }
+                    }
+                }
+            }
+            Ok(())
+        }
+        EffIr::Seq(xs) => {
+            if xs.len() < 2 {
+                return Err(AbilityIrError::SeqTooShort);
+            }
+            for x in xs {
+                validate_eff(x)?;
+            }
+            Ok(())
+        }
+        EffIr::If {
+            pred,
+            then,
+            else_branch,
+        } => {
+            validate_cond(pred)?;
+            validate_eff(then)?;
+            validate_eff(else_branch)
+        }
+        EffIr::Ask {
+            bind_key, cont, ..
+        } => {
+            if bind_key.is_empty() {
+                return Err(AbilityIrError::AskEmptyBind);
+            }
+            validate_eff(cont)
+        }
+    }
+}
+
+/// Canonical 12004 Joe Diamond reaction IR (schema §9).
+pub const JOE_12004_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "ST_6_DETERMINE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "investigation"
+  },
+  "limit": { "once_per": "round" },
+  "costs": [],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joe_12004_loads_and_is_coherent() {
+        let spec = load_ability_json(JOE_12004_REACTION_JSON).expect("load");
+        assert_eq!(spec.ability_id, "reaction:0");
+        assert_eq!(spec.ability_kind, AbilityKind::Reaction);
+        assert_eq!(spec.hook.flow_id, "seq.skill_test");
+        assert_eq!(spec.hook.slot, HookSlot::St6Determine);
+        assert_eq!(
+            spec.hook.slot.to_st_step_runtime_str(),
+            Some("ST_6_RESOLVE_RESULT")
+        );
+        assert!(spec.hook.slot.to_timing_slot().is_none());
+
+        let norm = spec.condition.normalize();
+        match norm {
+            Cond::Tagged(CondTagged::All(xs)) => {
+                assert_eq!(xs.len(), 2);
+                assert!(matches!(
+                    &xs[0],
+                    Cond::Tagged(CondTagged::Success(true))
+                ));
+                assert!(matches!(
+                    &xs[1],
+                    Cond::Tagged(CondTagged::TestKind(TestKind::Investigation))
+                ));
+            }
+            other => panic!("expected All, got {other:?}"),
+        }
+
+        assert_eq!(
+            spec.limit,
+            LimitIr::OncePer {
+                once_per: LimitPeriod::Round
+            }
+        );
+        assert!(spec.costs.is_empty());
+
+        match &spec.effect {
+            EffIr::Nest { flow_id, env } => {
+                assert_eq!(flow_id, "seq.draw.investigator");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
+                assert_eq!(
+                    env.get("investigator"),
+                    Some(&EnvValue::Str("controller".into()))
+                );
+            }
+            other => panic!("expected nest, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ability_kind_free_loads_rejects_free_triggered() {
+        let ok = r#"{
+          "ability_id": "free:0",
+          "ability_kind": "free",
+          "hook": { "flow_id": "seq.draw.investigator", "slot": "WHEN" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "effect": { "pass": null }
+        }"#;
+        let spec = load_ability_json(ok).expect("free");
+        assert_eq!(spec.ability_kind, AbilityKind::Free);
+
+        let bad = ok.replace("\"free\"", "\"free_triggered\"");
+        assert!(
+            load_ability_json(&bad).is_err(),
+            "legacy free_triggered must fail"
+        );
+    }
+
+    #[test]
+    fn rejects_sugar_trigger_field() {
+        let bad = r#"{
+          "ability_id": "reaction:0",
+          "ability_kind": "reaction",
+          "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" },
+          "condition": { "success": true, "test_kind": "investigation" },
+          "limit": { "once_per": "round" },
+          "trigger": "After you successfully investigate",
+          "effect": { "nest": { "flow_id": "seq.draw.investigator", "env": { "amount": 1 } } }
+        }"#;
+        let err = load_ability_json(bad).unwrap_err();
+        assert!(matches!(err, AbilityIrError::Serde(_)), "{err}");
+    }
+
+    #[test]
+    fn rejects_legacy_st6_resolve_slot_name() {
+        let bad = r#"{
+          "ability_id": "reaction:0",
+          "ability_kind": "reaction",
+          "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_RESOLVE_RESULT" },
+          "condition": { "success": true, "test_kind": "investigation" },
+          "limit": { "once_per": "round" },
+          "effect": { "nest": { "flow_id": "seq.draw.investigator", "env": {} } }
+        }"#;
+        assert_eq!(
+            load_ability_json(bad),
+            Err(AbilityIrError::LegacySt6ResolveName)
+        );
+    }
+
+    #[test]
+    fn rejects_card_local_nest_flow() {
+        let bad = r#"{
+          "ability_id": "reaction:0",
+          "ability_kind": "reaction",
+          "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" },
+          "condition": { "success": true },
+          "limit": { "once_per": "round" },
+          "effect": { "nest": { "flow_id": "seq.card.12004", "env": {} } }
+        }"#;
+        let err = load_ability_json(bad).unwrap_err();
+        assert!(matches!(err, AbilityIrError::NestFlowNotWhitelisted(_)));
+    }
+
+    #[test]
+    fn rejects_from_action_condition_atom() {
+        let bad = r#"{
+          "ability_id": "reaction:0",
+          "ability_kind": "reaction",
+          "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" },
+          "condition": { "from_action": "investigate" },
+          "limit": { "once_per": "round" },
+          "effect": { "pass": null }
+        }"#;
+        // Flat deny_unknown_fields OR untagged may fail at serde — either way load fails.
+        assert!(load_ability_json(bad).is_err());
+    }
+
+    #[test]
+    fn rejects_draw_template_sugar_effect() {
+        let bad = r#"{
+          "ability_id": "reaction:0",
+          "ability_kind": "reaction",
+          "hook": { "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" },
+          "condition": { "success": true, "test_kind": "investigation" },
+          "limit": { "once_per": "round" },
+          "effect": { "template": "draw", "amount": 1 }
+        }"#;
+        assert!(load_ability_json(bad).is_err());
+    }
+
+    #[test]
+    fn round_trip_joe_json_shape() {
+        let spec = load_ability_json(JOE_12004_REACTION_JSON).unwrap();
+        let again = serde_json::to_string(&spec).unwrap();
+        let spec2 = load_ability_json(&again).unwrap();
+        assert_eq!(spec, spec2);
+    }
+}
