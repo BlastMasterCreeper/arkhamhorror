@@ -146,6 +146,19 @@ pub struct CondFlat {
     pub fail_by_at_least: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performing_is: Option<PerformingRef>,
+    /// Investigator card clue tokens == 0 (12126 / design 07 §3.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub investigator_has_no_clues: Option<bool>,
+    /// Bound PI / RulesMemory key equals literal (Ask cont branch).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_eq: Option<MemoryEqAtom>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryEqAtom {
+    pub key: String,
+    pub value: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +186,10 @@ pub enum CondTagged {
     FailByAtLeast(i32),
     #[serde(rename = "performing_is")]
     PerformingIs(PerformingRef),
+    #[serde(rename = "investigator_has_no_clues")]
+    InvestigatorHasNoClues(bool),
+    #[serde(rename = "memory_eq")]
+    MemoryEq(MemoryEqAtom),
 }
 
 impl Cond {
@@ -196,6 +213,12 @@ impl Cond {
                 }
                 if let Some(p) = flat.performing_is {
                     atoms.push(Cond::Tagged(CondTagged::PerformingIs(p)));
+                }
+                if let Some(v) = flat.investigator_has_no_clues {
+                    atoms.push(Cond::Tagged(CondTagged::InvestigatorHasNoClues(v)));
+                }
+                if let Some(m) = flat.memory_eq.clone() {
+                    atoms.push(Cond::Tagged(CondTagged::MemoryEq(m)));
                 }
                 match atoms.len() {
                     0 => Cond::always(),
@@ -224,6 +247,8 @@ impl Cond {
                 test_kind: None,
                 fail_by_at_least: None,
                 performing_is: None,
+                investigator_has_no_clues: None,
+                memory_eq: None,
             })
         )
     }
@@ -349,6 +374,11 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.draw.encounter",
     "seq.effect.gain_resource",
     "seq.ability.resolve",
+    // 12126 Forbidden Secrets (complex sample)
+    "seq.effect.register",
+    "seq.skill_test",
+    "seq.effect.place_clue",
+    "seq.effect.take_horror",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -365,6 +395,7 @@ pub enum AbilityIrError {
     LimitNZero,
     LimitUnlimitedFalse,
     LegacySt6ResolveName,
+    MemoryEqEmptyKey,
 }
 
 impl std::fmt::Display for AbilityIrError {
@@ -388,6 +419,7 @@ impl std::fmt::Display for AbilityIrError {
             Self::LegacySt6ResolveName => {
                 write!(f, "use ST_6_DETERMINE; ST_6_RESOLVE_RESULT rejected")
             }
+            Self::MemoryEqEmptyKey => write!(f, "memory_eq.key empty"),
         }
     }
 }
@@ -404,6 +436,14 @@ pub fn load_ability_json(json: &str) -> Result<AbilitySpecIr, AbilityIrError> {
         serde_json::from_str(json).map_err(|e| AbilityIrError::Serde(e.to_string()))?;
     validate(&spec)?;
     Ok(spec)
+}
+
+/// Deserialize a closed [`EffIr`] fragment (e.g. ST.7 plan body) then validate.
+pub fn load_eff_json(json: &str) -> Result<EffIr, AbilityIrError> {
+    let eff: EffIr =
+        serde_json::from_str(json).map_err(|e| AbilityIrError::Serde(e.to_string()))?;
+    validate_eff(&eff)?;
+    Ok(eff)
 }
 
 pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
@@ -432,6 +472,11 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
                     ));
                 }
             }
+            if let Some(m) = &flat.memory_eq {
+                if m.key.is_empty() {
+                    return Err(AbilityIrError::MemoryEqEmptyKey);
+                }
+            }
             Ok(())
         }
         Cond::Tagged(CondTagged::All(xs)) | Cond::Tagged(CondTagged::Any(xs)) => {
@@ -444,6 +489,9 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
         Cond::Tagged(CondTagged::FailByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
             "fail_by_at_least must be >= 1".into(),
         )),
+        Cond::Tagged(CondTagged::MemoryEq(m)) if m.key.is_empty() => {
+            Err(AbilityIrError::MemoryEqEmptyKey)
+        }
         Cond::Tagged(_) => Ok(()),
     }
 }
@@ -534,6 +582,82 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
       "env": {
         "amount": 1,
         "investigator": "controller"
+      }
+    }
+  }
+}"#;
+
+/// 12126 Forbidden Secrets — revelation AbilitySpecIr (hook/condition/effect split).
+///
+/// ST.7 fail-by Ask body is **not** inlined here (would violate ST.7-in-plan rule if
+/// placed after Nest pop). See [`FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON`].
+pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effect": {
+    "if": {
+      "pred": { "investigator_has_no_clues": true },
+      "then": {
+        "nest": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "template": "keyword_surge",
+            "bearer": "self"
+          }
+        }
+      },
+      "else": {
+        "nest": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "intellect",
+            "difficulty": 3,
+            "st7_plan": "12126:st7:fail_by_each"
+          }
+        }
+      }
+    }
+  }
+}"#;
+
+/// 12126 ST.7 `on_fail_by_each` body — closed [`EffIr`] fragment (Ask → If → Nest).
+/// Multiplicity × `fail_by` is plan expand semantics, not duplicated Seq here.
+pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"{
+  "ask": {
+    "ask_id": "12126:fail_by",
+    "kind": "choice_must",
+    "candidates_spec": "option:clue|option:horror",
+    "default_spec": "first_viable_dry_run",
+    "bind_key": "fail_by_choice",
+    "cont": {
+      "if": {
+        "pred": { "memory_eq": { "key": "fail_by_choice", "value": "clue" } },
+        "then": {
+          "nest": {
+            "flow_id": "seq.effect.place_clue",
+            "env": {
+              "amount": 1,
+              "from": "controller",
+              "to": "controller_location"
+            }
+          }
+        },
+        "else": {
+          "nest": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
       }
     }
   }
@@ -691,5 +815,112 @@ mod tests {
         let again = serde_json::to_string(&spec).unwrap();
         let spec2 = load_ability_json(&again).unwrap();
         assert_eq!(spec, spec2);
+    }
+
+    #[test]
+    fn forbidden_secrets_12126_revelation_loads() {
+        let spec = load_ability_json(FORBIDDEN_SECRETS_12126_REVELATION_JSON).expect("load");
+        assert_eq!(spec.ability_id, "revelation:0");
+        assert_eq!(spec.ability_kind, AbilityKind::Revelation);
+        assert_eq!(spec.hook.flow_id, "seq.encounter.revelation");
+        assert_eq!(spec.hook.slot, HookSlot::Resolve);
+        assert!(spec.hook.slot.to_timing_slot().is_some());
+        assert!(spec.costs.is_empty());
+
+        match &spec.effect {
+            EffIr::If {
+                pred,
+                then,
+                else_branch,
+            } => {
+                let norm = pred.normalize();
+                assert!(matches!(
+                    norm,
+                    Cond::Tagged(CondTagged::InvestigatorHasNoClues(true))
+                ));
+                match then.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.register");
+                        assert_eq!(
+                            env.get("template"),
+                            Some(&EnvValue::Str("keyword_surge".into()))
+                        );
+                    }
+                    other => panic!("then nest register, got {other:?}"),
+                }
+                match else_branch.as_ref() {
+                    EffIr::Nest { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.skill_test");
+                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("intellect".into())));
+                        assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
+                        assert_eq!(
+                            env.get("st7_plan"),
+                            Some(&EnvValue::Str("12126:st7:fail_by_each".into()))
+                        );
+                    }
+                    other => panic!("else nest skill_test, got {other:?}"),
+                }
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn forbidden_secrets_12126_st7_ask_loads() {
+        let eff = load_eff_json(FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON).expect("eff");
+        match eff {
+            EffIr::Ask {
+                ask_id,
+                kind,
+                bind_key,
+                cont,
+                ..
+            } => {
+                assert_eq!(ask_id, "12126:fail_by");
+                assert_eq!(kind, "choice_must");
+                assert_eq!(bind_key, "fail_by_choice");
+                match cont.as_ref() {
+                    EffIr::If { pred, then, else_branch } => {
+                        let norm = pred.normalize();
+                        match norm {
+                            Cond::Tagged(CondTagged::MemoryEq(m)) => {
+                                assert_eq!(m.key, "fail_by_choice");
+                                assert_eq!(m.value, "clue");
+                            }
+                            other => panic!("expected memory_eq, got {other:?}"),
+                        }
+                        assert!(matches!(
+                            then.as_ref(),
+                            EffIr::Nest {
+                                flow_id,
+                                ..
+                            } if flow_id == "seq.effect.place_clue"
+                        ));
+                        assert!(matches!(
+                            else_branch.as_ref(),
+                            EffIr::Nest {
+                                flow_id,
+                                ..
+                            } if flow_id == "seq.effect.take_horror"
+                        ));
+                    }
+                    other => panic!("ask cont if, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn round_trip_12126_revelation_and_st7_eff() {
+        let spec = load_ability_json(FORBIDDEN_SECRETS_12126_REVELATION_JSON).unwrap();
+        let again = serde_json::to_string(&spec).unwrap();
+        let spec2 = load_ability_json(&again).unwrap();
+        assert_eq!(spec, spec2);
+
+        let eff = load_eff_json(FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON).unwrap();
+        let again_eff = serde_json::to_string(&eff).unwrap();
+        let eff2 = load_eff_json(&again_eff).unwrap();
+        assert_eq!(eff, eff2);
     }
 }

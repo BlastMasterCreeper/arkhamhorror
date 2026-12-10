@@ -48,8 +48,9 @@ pub mod world;
 pub mod zone;
 
 pub use ability_ir::{
-    load_ability_json, validate as validate_ability_ir, AbilityHookIr, AbilityIrError,
-    AbilityKind, AbilitySpecIr, Cond, CostIr, EffIr, HookSlot, LimitIr, TestKind,
+    load_ability_json, load_eff_json, validate as validate_ability_ir, AbilityHookIr,
+    AbilityIrError, AbilityKind, AbilitySpecIr, Cond, CostIr, EffIr, HookSlot, LimitIr, TestKind,
+    FORBIDDEN_SECRETS_12126_REVELATION_JSON, FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON,
     JOE_12004_REACTION_JSON, NEST_FLOW_WHITELIST,
 };
 pub use act_agenda::{
