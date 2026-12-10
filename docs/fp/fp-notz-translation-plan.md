@@ -348,3 +348,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **R5**：替牌 8 IR + 2 grant + 2 deferred；`SucceedBy`；累计 **43**/189 剩 **146** |
 | 2026-12-10 | **R6**：NotZ 遭遇续 10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：失败类 timed Fast hook `AFTER` → `ST_6_DETERMINE` |
+| 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
