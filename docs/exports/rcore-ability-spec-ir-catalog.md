@@ -1068,8 +1068,8 @@
     "ability_id": "play:0",
     "ability_kind": "play",
     "hook": {
-      "flow_id": "seq.skill_test",
-      "slot": "ST_6_DETERMINE"
+      "flow_id": "seq.skill_test.st_determine",
+      "slot": "AFTER"
     },
     "condition": {
       "all": [

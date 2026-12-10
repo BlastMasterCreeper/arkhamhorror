@@ -244,7 +244,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | 卡 | 要点 |
 |---|---|
 | **01551** Backstab | Fight agility + damage_bonus 2 |
-| **01579** Look what I found! | Fast；skill_test AFTER；fail_by 1..2 + investigation → Discover 2 |
+| **01579** Look what I found! | Fast；`(seq.skill_test.st_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
 | **01597** Paranoia | lose_resources `all:true` |
 | **01523** Dodge | attack WHEN + 同地点 → Cancel |
 | **01565** Ward of Protection | draw.encounter WHEN；treachery ∧ ¬weakness → Cancel revelation + horror |
@@ -351,3 +351,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
 | 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
 | 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
+| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_determine, AFTER)`（bug=flow_id） |

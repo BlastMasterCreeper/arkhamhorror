@@ -168,7 +168,9 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 | `ST_7_APPLY` | Apply results | `ST_7_APPLY` | |
 | `ST_8_END` | End | `ST_8_END` | |
 
-**Joe / FAQ 1.7**：成功/失败类 reaction·Forced 订 **`(seq.skill_test, ST_6_DETERMINE)`**，不是信封 `AFTER`（≈ST.8），也不是 `ST_7_APPLY`。
+**Joe / FAQ 1.7**：成功/失败类 reaction·Forced 订 **`(seq.skill_test, ST_6_DETERMINE)`**（ST 砖槽），不是整段信封 `AFTER`（≈ST.8），也不是 `ST_7_APPLY`。
+
+**可拆检定信封（Crystal · 01579）**：纸面 *After … skill test…* 钉 **检定第六步** 时，可挂 **`(seq.skill_test.st_determine, AFTER)`** — 槽仍是信封 `AFTER`，`flow_id` 钉 ST.6 子手续（并列骨架：`st_commit` / `st_reveal` / …）。**禁止** `(seq.skill_test, AFTER)` 冒充第六步。
 
 本版 **不**开放任意字符串 brick id；新砖须先扩本枚举。
 

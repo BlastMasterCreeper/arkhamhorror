@@ -57,8 +57,11 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
 - *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）
 - **地点 / 无控制者冒险卡（硬）**：卡本身 **无** controller。地点指称用 **`source`** / `location_of(source)`。正文 *you* = **`triggerer`**（触发该能力的调查员：Activate / 反应 / Forced / 免费等同理）——**禁止** `controller`；**禁止**笼统写 `active_investigator` 顶替 *you*（仅当 Cond 需要「在你的回合」才与 triggerer 并列，如 `Eq(triggerer, active_investigator)`）。进场 Forced 等可用更具体步指称（如 `mover`）。
-- 成功/失败类（检定成败）→ hook **`(seq.skill_test, ST_6_DETERMINE)`**。含 reaction·Forced，以及 timed Fast *Play after you fail|succeed a skill test…*（**01579** 等）。
-- **Crystal（硬）**：纸面英文 ***After***（*after you fail/succeed a skill test*）= **检定第六步** → IR 槽 **`ST_6_DETERMINE`**。**不是** 信封 `HookSlot::AFTER`（整段手续收尾 ≈ ST.8）。*you fail/succeed* → `performing_is:controller` + `success`（玩家牌）。
+- 成功/失败类 **reaction·Forced**（Joe / 01575 等）→ hook **`(seq.skill_test, ST_6_DETERMINE)`**（ST 砖槽）；*you fail/succeed* → `performing_is:controller` + `success`。
+- **Crystal（硬 · 01579）**：纸面 ***After*** = **检定第六步**。检定信封**可拆**：timed Fast *Play after you fail a skill test…* → hook **`(seq.skill_test.st_determine, AFTER)`**。  
+  - **保留** 信封槽 **`AFTER`**；**改的是 `flow_id`**（钉第六步子手续，不是整段 `seq.skill_test`）。  
+  - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
+  - **禁止** 用去掉 `AFTER`、改塞 `ST_6_DETERMINE` 砖槽来「修」本卡（bug 在 flow_id）。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

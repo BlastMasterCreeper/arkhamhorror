@@ -2086,15 +2086,17 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 
 /// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
 ///
-/// Crystal：纸面 *After* = **检定第六步** → hook **`ST_6_DETERMINE`**（**不是**信封
-/// `HookSlot::AFTER`）。与 01575 Rabbit's Foot 同座。
+/// Crystal：纸面 *After* = **检定第六步**。检定信封可拆：hook =
+/// **`(seq.skill_test.st_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉 ST.6 子手续。
+/// **禁止** `(seq.skill_test, AFTER)`（整段 ST.1–8 收尾 ≈ ST.8）；也勿把第六步塞进
+/// `HookSlot::ST_6_DETERMINE` 顶替可拆 flow（本卡 bug 在 flow_id，不在去掉 AFTER）。
 pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "flow_id": "seq.skill_test.st_determine",
+    "slot": "AFTER"
   },
   "condition": {
     "all": [
@@ -9164,8 +9166,8 @@ mod tests {
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
-        assert_eq!(look.hook.flow_id, "seq.skill_test");
-        assert_eq!(look.hook.slot, HookSlot::St6Determine);
+        assert_eq!(look.hook.flow_id, "seq.skill_test.st_determine");
+        assert_eq!(look.hook.slot, HookSlot::After);
         assert_eq!(
             look.condition.normalize(),
             Cond::all(vec![
