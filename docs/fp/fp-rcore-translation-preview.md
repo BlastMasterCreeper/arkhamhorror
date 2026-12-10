@@ -885,7 +885,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01579 "Look what I found!" · `play`
 
-Hook = `(seq.skill_test, AFTER)` + `play_form: fast_timing`（Crystal：timed Fast *Play after you fail…* 用信封 **AFTER**；非 ST_6_DETERMINE。01575 reaction 仍为 ST_6）。
+Hook = `(seq.skill_test, ST_6_DETERMINE)` + `play_form: fast_timing`。  
+**Crystal**：纸面 *After* = **检定第六步** → `ST_6_DETERMINE`；**不是** 信封 `HookSlot::AFTER`。同座：**01575** Rabbit's Foot。
 
 **EN**
 
@@ -899,7 +900,7 @@ Hook = `(seq.skill_test, AFTER)` + `play_form: fast_timing`（Crystal：timed Fa
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test",
-    "slot": "AFTER"
+    "slot": "ST_6_DETERMINE"
   },
   "condition": {
     "all": [
@@ -2754,3 +2755,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **fix 01579**：hook `AFTER` → `ST_6_DETERMINE`（失败类 timed Fast） |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
 | 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
+| 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
