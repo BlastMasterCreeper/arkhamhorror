@@ -6,7 +6,7 @@
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
 > 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
 
-**已镜像卡数**：43（rcore 33 + encounter 10）
+**已镜像卡数**：53（rcore 33 + encounter 20）
 
 ## 索引
 
@@ -47,10 +47,20 @@
 | rcore | **01693** | Emergency Cache | 02194 | 1 |
 | core_encounter | **01113** | Attic | — | 1 |
 | core_encounter | **01114** | Cellar | — | 1 |
+| core_encounter | **01115** | Parlor | — | 1 |
+| core_encounter | **01121a** | Predator or Prey? | — | 1 |
+| core_encounter | **01122** | Time Is Running Short | — | 1 |
+| core_encounter | **01124** | Your House | — | 1 |
 | core_encounter | **01126** | Southside | — | 1 |
 | core_encounter | **01128** | St. Mary's Hospital | — | 1 |
 | core_encounter | **01130** | Downtown | — | 1 |
 | core_encounter | **01131** | Downtown | — | 1 |
+| core_encounter | **01133** | Graveyard | — | 1 |
+| core_encounter | **01134** | Northside | — | 1 |
+| core_encounter | **01135** | Hunting Shadow | — | 1 |
+| core_encounter | **01136** | False Lead | — | 1 |
+| core_encounter | **01149** | Main Path | — | 1 |
+| core_encounter | **01150** | Arkham Woods | — | 1 |
 | core_encounter | **01155** | Arkham Woods | — | 1 |
 | core_encounter | **01162** | Grasping Hands | — | 1 |
 | core_encounter | **01163** | Rotting Remains | — | 1 |
@@ -1939,6 +1949,170 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
 ]
 ```
 
+## 01115 · Parlor
+
+source `PARLOR_01115_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> "This is too much for me!" You run out the front door, fleeing in panic.
+> While Lita Chantler is not controlled by a player, she gains: "[action]: <b>Parley.</b> Test [intellect] (4). If you succeed, take control of Lita Chantler."
+> The entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01121a · Predator or Prey?
+
+source `PREDATOR_OR_PREY_01121A_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01122 · Time Is Running Short
+
+source `TIME_IS_RUNNING_SHORT_01122_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+> <b>(→R2)</b>
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01124 · Your House
+
+source `YOUR_HOUSE_01124_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - When the Ghoul Priest spawns: Spawn it here instead of at its normal location.
+> [action]: Draw 1 card and gain 1 resource. (Limit once per turn.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "turn"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "triggerer"
+              }
+            }
+          },
+          "right": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount": 1,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01126 · Southside
 
 source `arkham_rules::ability_ir` · pack `core_encounter`
@@ -2089,6 +2263,337 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
             "kind": "horror",
             "amount": 3,
             "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01133 · Graveyard
+
+source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter the Graveyard: Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "willpower",
+            "difficulty": 3,
+            "investigator": "mover",
+            "st7_plan": "01133:st7:on_fail"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01134 · Northside
+
+source `NORTHSIDE_01134_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action] Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_resources",
+          "env": {
+            "amount": 5,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "triggerer",
+            "source": "token_pool"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01135 · Hunting Shadow
+
+source `HUNTING_SHADOW_01135_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> Peril.
+> <b>Revelation</b> - You must either (choose one): Spend 1 clue or take 2 damage.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01135:revelation",
+          "kind": "choose_branch",
+          "bind_key": "revelation_choice",
+          "cont": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "memory": {
+                      "key": "revelation_choice"
+                    }
+                  },
+                  {
+                    "lit": "spend_clue"
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.place_clue",
+                  "env": {
+                    "amount": 1,
+                    "from": "controller",
+                    "to": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            }
+          },
+          "candidates": {
+            "options": [
+              "spend_clue",
+              "take_damage"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01136 · False Lead
+
+source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Revelation</b> - If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "char": {
+                  "of": {
+                    "ref": "controller"
+                  },
+                  "name": "clues"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 0
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "template": "keyword_surge",
+                "bearer": "self"
+              }
+            }
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "difficulty": 4,
+                "st7_plan": "01136:st7:fail_by_each"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01149 · Main Path
+
+source `MAIN_PATH_01149_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> The Main Path is connected to each other [[Woods]] location.
+> [action]: <b>Resign.</b> "There's nothing we can do to stop them!" You flee from the woods, leaving Arkham to its grisly fate.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01150 · Arkham Woods
+
+source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter this location: Test [willpower] (4). If you fail, take 1 damage and 1 horror.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "willpower",
+            "difficulty": 4,
+            "investigator": "mover",
+            "st7_plan": "01150:st7:on_fail"
           }
         }
       }

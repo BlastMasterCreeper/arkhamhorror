@@ -3375,6 +3375,495 @@ pub const EUCATASTROPHE_01692_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
+/// === Revised Core R6 — NotZ encounter continuation (torch → arkham → tentacles) ===
+
+/// 01115 Parlor — `[action]` Resign.
+///
+/// Lita Parley / barrier Constant are separate mounts (not this AbilitySpec).
+pub const PARLOR_01115_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01121a Predator or Prey? — `[action]` Resign.
+pub const PREDATOR_OR_PREY_01121A_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01122 Time Is Running Short — `[action]` Resign.
+///
+/// Agenda advance →R2 is scenario framework (not this AbilitySpec).
+pub const TIME_IS_RUNNING_SHORT_01122_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01149 Main Path — `[action]` Resign.
+///
+/// Woods connectivity is location topology (not AbilitySpec).
+pub const MAIN_PATH_01149_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01124 Your House — `[action]` Draw 1 and gain 1 resource (once per turn).
+///
+/// Forced "when Ghoul Priest spawns, spawn here instead" is Replace/spawn redirect — deferred.
+pub const YOUR_HOUSE_01124_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "turn"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 1,
+              "investigator": "triggerer"
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 1,
+              "investigator": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01134 Northside — spend 5 resources: gain 2 clues from the token pool (group once per game).
+///
+/// Group limit → personal `once_per: game` (LimitIr interim).
+pub const NORTHSIDE_01134_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "game"
+  },
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 5,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 2,
+          "investigator": "triggerer",
+          "source": "token_pool"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01135 Hunting Shadow — revelation: spend 1 clue **or** take 2 damage.
+///
+/// Peril keyword is a mount (not this AbilitySpec).
+pub const HUNTING_SHADOW_01135_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01135:revelation",
+        "kind": "choose_branch",
+        "bind_key": "revelation_choice",
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "revelation_choice"
+                  }
+                },
+                {
+                  "lit": "spend_clue"
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.place_clue",
+                "env": {
+                  "amount": 1,
+                  "from": "controller",
+                  "to": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller"
+                }
+              }
+            }
+          }
+        },
+        "candidates": {
+          "options": [
+            "spend_clue",
+            "take_damage"
+          ]
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01136 False Lead — no clues → Surge; else intellect (4); fail-by-each: place 1 of your clues here.
+pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "controller"
+                },
+                "name": "clues"
+              }
+            },
+            "op": "eq",
+            "right": {
+              "lit": 0
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "keyword_surge",
+              "bearer": "self"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "difficulty": 4,
+              "st7_plan": "01136:st7:fail_by_each"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01136 ST.7 fail-by-each — place 1 of your clues on your location.
+pub const FALSE_LEAD_01136_ST7_FAIL_BY_EACH_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.place_clue",
+      "env": {
+        "amount": 1,
+        "from": "controller",
+        "to": {
+          "location_of": {
+            "ref": "controller"
+          }
+        }
+      }
+    }
+  }
+]"#;
+
+/// 01150 Arkham Woods — Forced after enter: willpower (4); fail → 1 damage and 1 horror.
+pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "destination"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "mover",
+          "st7_plan": "01150:st7:on_fail"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01150 ST.7 on_fail — take 1 damage and 1 horror.
+pub const ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "and": {
+      "left": {
+        "flow": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "investigator": "mover"
+          }
+        }
+      },
+      "right": {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": "mover"
+          }
+        }
+      }
+    }
+  }
+]"#;
+
+/// 01133 Graveyard — Forced after enter: willpower (3); fail → take 2 horror **or** move to Rivertown.
+pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "destination"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "mover",
+          "st7_plan": "01133:st7:on_fail"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01133 ST.7 on_fail — choose take 2 horror **or** move to Rivertown (01125).
+pub const GRAVEYARD_01133_ST7_ON_FAIL_JSON: &str = r#"[
+  {
+    "ask": {
+      "ask_id": "01133:fail",
+      "kind": "choose_branch",
+      "bind_key": "fail_choice",
+      "cont": {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "memory": {
+                  "key": "fail_choice"
+                }
+              },
+              {
+                "lit": "horror"
+              }
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 2,
+                "investigator": "mover"
+              }
+            }
+          },
+          "else": {
+            "flow": {
+              "flow_id": "seq.effect.move",
+              "env": {
+                "move_kind": "move",
+                "subject": "mover",
+                "destination": "01125"
+              }
+            }
+          }
+        }
+      },
+      "candidates": {
+        "options": [
+          "horror",
+          "rivertown"
+        ]
+      }
+    }
+  }
+]"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -9139,6 +9628,143 @@ mod tests {
             RITE_OF_SEEKING_01689_ACTION_JSON,
             AQUINNAH_01691_REACTION_JSON,
             EUCATASTROPHE_01692_PLAY_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+    #[test]
+    fn rcore_r6_notz_encounter_continuation_load() {
+        for (json, id) in [
+            (PARLOR_01115_ACTION_JSON, "01115"),
+            (PREDATOR_OR_PREY_01121A_ACTION_JSON, "01121a"),
+            (TIME_IS_RUNNING_SHORT_01122_ACTION_JSON, "01122"),
+            (MAIN_PATH_01149_ACTION_JSON, "01149"),
+        ] {
+            let spec = load_ability_json(json).unwrap_or_else(|e| panic!("{id}: {e}"));
+            match &spec.effects.steps[0] {
+                EffIr::Flow { flow_id, env } => {
+                    assert_eq!(flow_id, "seq.effect.resign");
+                    assert_eq!(
+                        env.get("investigator"),
+                        Some(&EnvValue::Str("triggerer".into()))
+                    );
+                }
+                other => panic!("{id}: expected resign, got {other:?}"),
+            }
+        }
+
+        let house = load_ability_json(YOUR_HOUSE_01124_ACTION_JSON).expect("01124");
+        assert!(matches!(
+            house.limit,
+            LimitIr::OncePer {
+                once_per: LimitPeriod::Turn
+            }
+        ));
+        match &house.effects.steps[0] {
+            EffIr::And { left, right } => {
+                assert!(matches!(
+                    &left.group[0],
+                    EffIr::Flow { flow_id, .. } if flow_id == "seq.draw.investigator"
+                ));
+                assert!(matches!(
+                    &right.group[0],
+                    EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.gain_resource"
+                ));
+            }
+            other => panic!("expected and, got {other:?}"),
+        }
+
+        let north = load_ability_json(NORTHSIDE_01134_ACTION_JSON).expect("01134");
+        assert_eq!(
+            north.costs,
+            PayBody::one({
+                let mut env = BTreeMap::new();
+                env.insert("amount".into(), EnvValue::Int(5));
+                env.insert(
+                    "investigator".into(),
+                    EnvValue::Str("triggerer".into()),
+                );
+                EffIr::Flow {
+                    flow_id: "seq.effect.spend_resources".into(),
+                    env,
+                }
+            })
+        );
+        match &north.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.discover_clue");
+                assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+            }
+            other => panic!("expected discover, got {other:?}"),
+        }
+
+        let hunt = load_ability_json(HUNTING_SHADOW_01135_REVELATION_JSON).expect("01135");
+        match &hunt.effects.steps[0] {
+            EffIr::Ask { kind, .. } => assert_eq!(kind, "choose_branch"),
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let false_lead = load_ability_json(FALSE_LEAD_01136_REVELATION_JSON).expect("01136");
+        match &false_lead.effects.steps[0] {
+            EffIr::If { then, else_branch, .. } => {
+                assert!(matches!(
+                    then.as_ref(),
+                    EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.register"
+                ));
+                match else_branch.as_ref() {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.skill_test");
+                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("intellect".into())));
+                    }
+                    other => panic!("expected skill_test, got {other:?}"),
+                }
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+        assert!(matches!(
+            &load_eff_json(FALSE_LEAD_01136_ST7_FAIL_BY_EACH_JSON)
+                .unwrap()
+                .steps[0],
+            EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.place_clue"
+        ));
+
+        let woods = load_ability_json(ARKHAM_WOODS_01150_FORCED_JSON).expect("01150");
+        assert_eq!(woods.hook.flow_id, "seq.effect.move");
+        match &woods.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.skill_test");
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
+                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)));
+            }
+            other => panic!("expected skill_test, got {other:?}"),
+        }
+        let woods_st7 = load_eff_json(ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON).expect("01150 st7");
+        assert!(matches!(&woods_st7.steps[0], EffIr::And { .. }));
+
+        let grave = load_ability_json(GRAVEYARD_01133_FORCED_JSON).expect("01133");
+        match &grave.effects.steps[0] {
+            EffIr::Flow { env, .. } => {
+                assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
+            }
+            other => panic!("expected skill_test, got {other:?}"),
+        }
+        let grave_st7 = load_eff_json(GRAVEYARD_01133_ST7_ON_FAIL_JSON).expect("01133 st7");
+        assert!(matches!(&grave_st7.steps[0], EffIr::Ask { .. }));
+
+        for json in [
+            PARLOR_01115_ACTION_JSON,
+            PREDATOR_OR_PREY_01121A_ACTION_JSON,
+            TIME_IS_RUNNING_SHORT_01122_ACTION_JSON,
+            MAIN_PATH_01149_ACTION_JSON,
+            YOUR_HOUSE_01124_ACTION_JSON,
+            NORTHSIDE_01134_ACTION_JSON,
+            HUNTING_SHADOW_01135_REVELATION_JSON,
+            FALSE_LEAD_01136_REVELATION_JSON,
+            ARKHAM_WOODS_01150_FORCED_JSON,
+            GRAVEYARD_01133_FORCED_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();

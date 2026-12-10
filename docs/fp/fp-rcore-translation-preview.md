@@ -13,9 +13,9 @@
 | 口径 | 数 |
 |---|---:|
 | 分母（有正文） | **189** |
-| 已交付卡（≥1 条 AbilitySpecIr） | **43** |
-| 仍未完成 | **146** |
-| 最新批次 | **R5** ✅（8 IR · 2 grant · 2 deferred） |
+| 已交付卡（≥1 条 AbilitySpecIr） | **53** |
+| 仍未完成 | **136** |
+| 最新批次 | **R6** ✅（10 IR · 3 grant） |
 
 **状态图例**：`done` = fixture + `imported/*/ability_spec_ir` · `alias` = 与既有树同构 · `grant` = Permanent/Constant 挂载（无 AbilitySpec） · `deferred` = schema 缺口本批跳过
 
@@ -74,6 +74,19 @@
 | R5 | **01693** | Emergency Cache↑ | 02194 | event | `play` | done | （已在 R1） |
 | R5 | **01694** | Charisma | 02158 | asset | `constant` | grant | additional ally slot（Grant） |
 | R5 | **01695** | Relic Hunter | 02157 | asset | `constant` | grant | additional accessory slot（Grant） |
+| R6 | **01115** | Parlor | — | location | `action` | done | `PARLOR_01115_ACTION_JSON` |
+| R6 | **01121a** | Predator or Prey? | — | agenda | `action` | done | `PREDATOR_OR_PREY_01121A_ACTION_JSON` |
+| R6 | **01122** | Time Is Running Short | — | agenda | `action` | done | `TIME_IS_RUNNING_SHORT_01122_ACTION_JSON` |
+| R6 | **01124** | Your House | — | location | `action` | done | `YOUR_HOUSE_01124_ACTION_JSON` |
+| R6 | **01133** | Graveyard | — | location | `forced` | done | `GRAVEYARD_01133_FORCED_JSON` |
+| R6 | **01134** | Northside | — | location | `action` | done | `NORTHSIDE_01134_ACTION_JSON` |
+| R6 | **01135** | Hunting Shadow | — | treachery | `revelation` | done | `HUNTING_SHADOW_01135_REVELATION_JSON` |
+| R6 | **01136** | False Lead | — | treachery | `revelation` | done | `FALSE_LEAD_01136_REVELATION_JSON` |
+| R6 | **01149** | Main Path | — | location | `action` | done | `MAIN_PATH_01149_ACTION_JSON` |
+| R6 | **01150** | Arkham Woods | — | location | `forced` | done | `ARKHAM_WOODS_01150_FORCED_JSON` |
+| R6 | **01116** | Ghoul Priest | — | enemy | — | grant | Hunter / Retaliate / Prey |
+| R6 | **01118** | Flesh-Eater | — | enemy | — | grant | Spawn Attic |
+| R6 | **01119** | Icy Ghoul | — | enemy | — | grant | Spawn Cellar |
 
 R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.md)
 
@@ -2232,6 +2245,468 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 > Permanent 额外 accessory slot = Grant mount；**无** AbilitySpecIr。
 
+
+## R6 · 原文 + 短 IR
+
+### 01115 Parlor · `action` · torch
+
+**EN**
+
+> [action]: <b>Resign.</b> "This is too much for me!" You run out the front door, fleeing in panic.
+> While Lita Chantler is not controlled by a player, she gains: "[action]: <b>Parley.</b> Test [intellect] (4). If you succeed, take control of Lita Chantler."
+> The entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01121a Predator or Prey? · `action` · arkham
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01122 Time Is Running Short · `action` · arkham
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+> <b>(→R2)</b>
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01124 Your House · `action` · arkham
+
+**EN**
+
+> <b>Forced</b> - When the Ghoul Priest spawns: Spawn it here instead of at its normal location.
+> [action]: Draw 1 card and gain 1 resource. (Limit once per turn.)
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "turn"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.draw.investigator",
+            "env": {
+              "amount": 1,
+              "investigator": "triggerer"
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 1,
+              "investigator": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01133 Graveyard · `forced` · arkham
+
+**EN**
+
+> <b>Forced</b> - After you enter the Graveyard: Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "destination"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "mover",
+          "st7_plan": "01133:st7:on_fail"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01134 Northside · `action` · arkham
+
+**EN**
+
+> [action] Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "game"
+  },
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 5,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 2,
+          "investigator": "triggerer",
+          "source": "token_pool"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01135 Hunting Shadow · `revelation` · arkham
+
+**EN**
+
+> Peril.
+> <b>Revelation</b> - You must either (choose one): Spend 1 clue or take 2 damage.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01135:revelation",
+        "kind": "choose_branch",
+        "bind_key": "revelation_choice",
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "revelation_choice"
+                  }
+                },
+                {
+                  "lit": "spend_clue"
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.place_clue",
+                "env": {
+                  "amount": 1,
+                  "from": "controller",
+                  "to": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller"
+                }
+              }
+            }
+          }
+        },
+        "candidates": {
+          "options": [
+            "spend_clue",
+            "take_damage"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01136 False Lead · `revelation` · arkham
+
+**EN**
+
+> <b>Revelation</b> - If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "controller"
+                },
+                "name": "clues"
+              }
+            },
+            "op": "eq",
+            "right": {
+              "lit": 0
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "keyword_surge",
+              "bearer": "self"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "difficulty": 4,
+              "st7_plan": "01136:st7:fail_by_each"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01149 Main Path · `action` · tentacles
+
+**EN**
+
+> The Main Path is connected to each other [[Woods]] location.
+> [action]: <b>Resign.</b> "There's nothing we can do to stop them!" You flee from the woods, leaving Arkham to its grisly fate.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.resign",
+        "env": {
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01150 Arkham Woods · `forced` · tentacles
+
+**EN**
+
+> <b>Forced</b> - After you enter this location: Test [willpower] (4). If you fail, take 1 damage and 1 horror.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "destination"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "mover",
+          "st7_plan": "01150:st7:on_fail"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01116 / 01118 / 01119 · grant
+
+Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn 挂载。**无** AbilitySpecIr。
+
 ## 维护约定
 
 1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。  
@@ -2273,3 +2748,4 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 | 2026-12-09 | **通道 vs perform**：印刷资源 / Activate N-action ∉ `costs`；维护约定 §5 |
 | 2026-12-10 | 地点 *you* = `triggerer`；01126/128/130/131/155 等禁 controller |
 | 2026-12-10 | **R5** 十三替牌：8 IR（01683/684/685/687/688/689/691/692）+ 2 grant（694/695）+ 2 deferred（686/690）；`SucceedBy`/`succeed_by_at_least`；累计 **43**/189 剩 **146** |
+| 2026-12-10 | **R6** NotZ 遭遇续（torch/arkham/tentacles）：10 IR + 3 grant；累计 **53**/189 剩 **136** |

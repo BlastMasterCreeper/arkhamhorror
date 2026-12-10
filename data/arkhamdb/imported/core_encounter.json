@@ -518,7 +518,33 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "PARLOR_01115_ACTION_JSON"
   },
   "01116": {
     "definition_id": "01116",
@@ -785,7 +811,33 @@
       "kind": "clues",
       "metric": "clues",
       "compare": "highest"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "PREDATOR_OR_PREY_01121A_ACTION_JSON"
   },
   "01121b": {
     "definition_id": "01121b",
@@ -890,7 +942,33 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "TIME_IS_RUNNING_SHORT_01122_ACTION_JSON"
   },
   "01123": {
     "definition_id": "01123",
@@ -972,7 +1050,49 @@
         "body": "Draw 1 card and gain 1 resource. (Limit once per turn.)",
         "index": 1
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "turn"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.draw.investigator",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.gain_resource",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "YOUR_HOUSE_01124_ACTION_JSON"
   },
   "01125": {
     "definition_id": "01125",
@@ -1448,7 +1568,45 @@
         "trigger": "After you enter the Graveyard",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "destination"
+            },
+            {
+              "location_of": {
+                "ref": "source"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 3,
+                "investigator": "mover",
+                "st7_plan": "01133:st7:on_fail"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "GRAVEYARD_01133_FORCED_JSON"
   },
   "01134": {
     "definition_id": "01134",
@@ -1486,7 +1644,47 @@
         "body": "Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_resources",
+              "env": {
+                "amount": 5,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "triggerer",
+                "source": "token_pool"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "NORTHSIDE_01134_ACTION_JSON"
   },
   "01135": {
     "definition_id": "01135",
@@ -1523,7 +1721,77 @@
         "body": "You must either (choose one): Spend 1 clue or take 2 damage.",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01135:revelation",
+              "kind": "choose_branch",
+              "bind_key": "revelation_choice",
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "revelation_choice"
+                        }
+                      },
+                      {
+                        "lit": "spend_clue"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.place_clue",
+                      "env": {
+                        "amount": 1,
+                        "from": "controller",
+                        "to": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 2,
+                        "investigator": "controller"
+                      }
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "options": [
+                  "spend_clue",
+                  "take_damage"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "HUNTING_SHADOW_01135_REVELATION_JSON"
   },
   "01136": {
     "definition_id": "01136",
@@ -1559,7 +1827,64 @@
         "index": 0,
         "if_kind": "condition"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "ref": "controller"
+                      },
+                      "name": "clues"
+                    }
+                  },
+                  "op": "eq",
+                  "right": {
+                    "lit": 0
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "template": "keyword_surge",
+                    "bearer": "self"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "intellect",
+                    "difficulty": 4,
+                    "st7_plan": "01136:st7:fail_by_each"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "FALSE_LEAD_01136_REVELATION_JSON"
   },
   "01137": {
     "definition_id": "01137",
@@ -2059,7 +2384,33 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "MAIN_PATH_01149_ACTION_JSON"
   },
   "01150": {
     "definition_id": "01150",
@@ -2098,7 +2449,45 @@
         "trigger": "After you enter this location",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "destination"
+            },
+            {
+              "location_of": {
+                "ref": "source"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 4,
+                "investigator": "mover",
+                "st7_plan": "01150:st7:on_fail"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "ARKHAM_WOODS_01150_FORCED_JSON"
   },
   "01151": {
     "definition_id": "01151",

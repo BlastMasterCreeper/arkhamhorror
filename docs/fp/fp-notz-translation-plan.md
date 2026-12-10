@@ -146,7 +146,7 @@
 | **R3** ✅ | 经典通用 + NotZ 显现 | **01551**/579/597/523/565/578 · **01166**/162/163/155 | Fight agility / fail-by≤2 / Cancel / 自动躲避 / place_doom / fail-by-each / heal Ask |
 | **R4** ✅ | 武器 / 盟友 / 签名打出 | **01516**/586/587/518/576/533/521/513 | Fight ammo / DiscardSelf / 自动躲避 / investigate shroud / Milan / Guard Dog / Dark Memory |
 | **R5** ✅ | 十三替牌 | **01683**/684/685/687/688/689/691/692 + grant 694/695；deferred 686/690 | SucceedBy；First Aid And heal；Lockpicks/Derringer；Aquinnah divert |
-| **R6** | NotZ 遭遇续 | torch → arkham → tentacles | 显现 / 地点 / 密谋场景 |
+| **R6** ✅ | NotZ 遭遇续 | **01115**/121a/122/124/133/134/135/136/149/150 + grant 116/118/119 | Resign / Your House And / Hunting Shadow Ask / False Lead / Woods·Graveyard Forced |
 | **R7** | 关键词-only | Aloof/Hunter/… | 挂载登记，不造空 AbilitySpec |
 
 **关键词-only**：正文仅关键词 → 不造空 `AbilitySpecIr`；进度标「挂载，非卡面 IR」。
@@ -201,10 +201,10 @@
 | 口径 | 数 |
 |---|---:|
 | 有能力正文（分母） | **189** |
-| **已交付（R1–R5 AbilitySpecIr）** | **43** |
-| 关键词/Grant 挂载（rcore） | **2**（01694/01695） |
+| **已交付（R1–R6 AbilitySpecIr）** | **53** |
+| 关键词/Grant 挂载 | **5**（01694/01695 · 01116/118/119） |
 | R5 deferred（正文缺口） | **2**（01686/01690） |
-| **仍未完成（正文卡）** | **146** |
+| **仍未完成（正文卡）** | **136** |
 | 错误包上已有 12xxx fixture（不计分母） | ~85（B1–B13 + 样例） |
 | 活预览 | [fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) |
 
@@ -295,6 +295,24 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 
 Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `rcore_r5_replacement_cards_load`。
 
+### R6 ✅ · NotZ 遭遇续 torch→arkham→tentacles（2026-12-10）
+
+| 卡 | 要点 |
+|---|---|
+| **01115** Parlor | Resign（Lita/barrier 另案） |
+| **01121a** Predator or Prey? | Resign |
+| **01122** Time Is Running Short | Resign |
+| **01149** Main Path | Resign |
+| **01124** Your House | once/turn And draw+gain（Priest spawn redirect 缺口） |
+| **01134** Northside | spend 5 → discover 2 from token pool |
+| **01135** Hunting Shadow | Ask spend clue **or** take 2 damage |
+| **01136** False Lead | clues=0 → Surge；else intellect(4) fail-by place clue |
+| **01150** Arkham Woods | Forced enter willpower(4)；fail → damage+horror |
+| **01133** Graveyard | Forced enter willpower(3)；fail → horror **or** move Rivertown |
+| **01116**/118/119 | **grant** Hunter/Retaliate/Prey · Spawn |
+
+测 `rcore_r6_notz_encounter_continuation_load`。
+
 ---
 
 ## 6. 每卡 DoD（FP IR）
@@ -328,3 +346,4 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-09 | **全量对账**：35 卡（rcore+core_encounter）Then/And/Nest§4.0.5；预览从 fixture 重生；core_encounter 镜像同步 |
 | 2026-12-09 | 卡面 IR 去掉 nest/inline；仅 Flow 叶；nest=相对父帧运行时 |
 | 2026-12-10 | **R5**：替牌 8 IR + 2 grant + 2 deferred；`SucceedBy`；累计 **43**/189 剩 **146** |
+| 2026-12-10 | **R6**：NotZ 遭遇续 10 IR + 3 grant；累计 **53**/189 剩 **136** |
