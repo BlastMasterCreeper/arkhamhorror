@@ -2191,8 +2191,8 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
 
 /// 01523 Dodge — Fast when enemy **would** attack investigator at your location: Cancel.
 ///
-/// Crystal 个人版 / Cancel 锚：取消攻击挂 **`(seq.enemy.attack, WOULD)`**（PreImpact），
-/// 同形 **12026** Counterattack；禁止 WHEN（发起 impact 后已晚）。
+/// Cancel-attack mounts **`(seq.enemy.attack, WOULD)`** (PreImpact), same as
+/// **12026** Counterattack; WHEN is too late (after initiate impact).
 pub const DODGE_01523_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",

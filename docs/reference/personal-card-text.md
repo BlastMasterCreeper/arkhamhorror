@@ -373,7 +373,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 印刷 *when an enemy attacks* 未区分 PreImpact / 发起后。**Cancel that attack** 只能在攻击尚未成功发起时生效；挂 WHEN（发起 impact 后）已晚。同模 **12026** Counterattack 官方用 *before resolving that attack* 钉死结算前。
 
-### 个人版改写
+### 改写
 
 **EN**
 
@@ -385,14 +385,14 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 > 快速。在一名敌人**将要攻击**与你同地点的一名调查员时打出。
 > 取消该次攻击。
 
-### 引擎映射（个人版）
+### 引擎映射
 
 | 句 | 译法 |
 |---|---|
 | Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, WOULD)`** + Cond 目标与控制者同地点 |
 | Cancel that attack | Nest `seq.interrupt.cancel` @ current sequence |
 
-（对齐 **12026** Counterattack 的 Cancel 锚；官方印刷仅对照。）
+（对齐 **12026** Counterattack 的 Cancel 锚。）
 
 ---
 
@@ -400,7 +400,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-10 | 01023 / 01523 Dodge | 个人版 *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
+| 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
 | 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
 | 2026-12-01 | 05319 / 08016 | 无改写；打出他人牌控制权 + 08016 共付对照 |

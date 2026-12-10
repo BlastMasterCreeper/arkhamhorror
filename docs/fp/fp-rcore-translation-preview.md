@@ -993,17 +993,12 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
 
 ### 01523 Dodge · `play`
 
-Hook = `(seq.enemy.attack, WOULD)`（Crystal 个人版：取消攻击 = PreImpact Cancel 锚；同 **12026** Counterattack）。  
-官方印刷 *Play when…*；个人版钉 **would attack** / 结算前取消 → **勿** WHEN。
+Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Counterattack）。  
+印刷 *Play when… attacks* 转译为 **would attack** 窗口 → **勿** WHEN。
 
-**EN**（个人版）
+**EN**
 
 > Fast. Play when an enemy would attack an investigator at your location.
-> Cancel that attack.
-
-**EN**（官方对照）
-
-> Fast. Play when an enemy attacks an investigator at your location.
 > Cancel that attack.
 
 ```json
@@ -2769,4 +2764,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
 | 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
-| 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（个人版取消攻击 PreImpact；对齐 Counterattack） |
+| 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
