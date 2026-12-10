@@ -165,7 +165,7 @@ pub struct CondFlat {
     pub performing_is: Option<EntityRef>,
 }
 
-/// Ability / test role referent (world seat / source card / performer / turn owner).
+/// Ability / test role referent (world seat / source card / performer / turn owner / triggerer).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityRef {
@@ -174,6 +174,10 @@ pub enum EntityRef {
     Performing,
     /// Framework turn owner (`active_investigator_id`) — *during your turn*.
     ActiveInvestigator,
+    /// Investigator who **triggered** this ability (Activate / reaction / Forced / free / …).
+    /// Location / scenario-card *you* — **not** [`Self::Controller`] (no controller) and **not**
+    /// generically [`Self::ActiveInvestigator`] (only when they coincide).
+    Triggerer,
 }
 
 /// Fields on the current hooked named-seq / effect frame.
@@ -480,6 +484,7 @@ impl EnvValue {
                 EntityRef::Source => "source",
                 EntityRef::Performing => "performing",
                 EntityRef::ActiveInvestigator => "active_investigator",
+                EntityRef::Triggerer => "triggerer",
             }),
             Self::Val(Val::Memory { .. }) => None, // handled via validate_val
             Self::Int(_) | Self::Val(_) => None,
@@ -489,7 +494,11 @@ impl EnvValue {
     pub fn is_allowed_ref(s: &str) -> bool {
         matches!(
             s,
-            "controller" | "performing" | "source" | "active_investigator"
+            "controller"
+                | "performing"
+                | "source"
+                | "active_investigator"
+                | "triggerer"
         ) || s.starts_with("memory:")
     }
 
@@ -1861,7 +1870,7 @@ pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
         "flow_id": "seq.draw.investigator",
         "env": {
           "amount": 3,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -1890,7 +1899,7 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
         "env": {
           "kind": "damage",
           "amount": 3,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -1898,6 +1907,8 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
 }"#;
 
 /// 01130 Downtown — `[action]` Gain 3 resources (once per game).
+///
+/// Location has no controller; *you* = `triggerer` (ability fire initiator).
 pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
@@ -1918,7 +1929,7 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
         "flow_id": "seq.effect.gain_resource",
         "env": {
           "amount": 3,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -1947,7 +1958,7 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
         "env": {
           "kind": "horror",
           "amount": 3,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -2435,7 +2446,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
                 "env": {
                   "kind": "damage",
                   "amount": 1,
-                  "investigator": "controller"
+                  "investigator": "triggerer"
                 }
               }
             },
@@ -2445,7 +2456,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
                 "env": {
                   "kind": "horror",
                   "amount": 1,
-                  "investigator": "controller"
+                  "investigator": "triggerer"
                 }
               }
             }
@@ -3074,7 +3085,7 @@ pub const ORNE_LIBRARY_12120_ACTION_JSON: &str = r#"{
         "flow_id": "seq.draw.investigator",
         "env": {
           "amount": 3,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -3105,7 +3116,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
             "env": {
               "kind": "damage",
               "amount": 1,
-              "investigator": "controller"
+              "investigator": "triggerer"
             }
           }
         },
@@ -3115,7 +3126,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
             "env": {
               "kind": "horror",
               "amount": 1,
-              "investigator": "controller"
+              "investigator": "triggerer"
             }
           }
         }
@@ -3155,7 +3166,7 @@ pub const WARREN_OBSERVATORY_12119_REACTION_JSON: &str = r#"{
         "flow_id": "seq.draw.investigator",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -3198,7 +3209,7 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
               "amount": 1,
               "mode": "chosen",
               "card": "memory:discarded_card",
-              "investigator": "controller"
+              "investigator": "triggerer"
             }
           }
         },
@@ -3209,7 +3220,7 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
               "hand"
             ],
             "owned_by": {
-              "ref": "controller"
+              "ref": "triggerer"
             }
           }
         }
@@ -3220,7 +3231,8 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
 
 /// 12116 Miskatonic Quad — free during your turn (1–2 inv game): move to connecting.
 ///
-/// *During your turn* → `Eq(controller, active_investigator)` And inv-count Any.
+/// *During your turn* → `Eq(triggerer, active_investigator)` And inv-count Any.
+/// Location has no controller; *you* = triggerer.
 /// Group limit once per round is **not** in LimitIr yet → `once_per: round`
 /// (individual) as provisional; group scope is a schema gap.
 pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
@@ -3235,7 +3247,7 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
       {
         "eq": [
           {
-            "ref": "controller"
+            "ref": "triggerer"
           },
           {
             "ref": "active_investigator"
@@ -3289,7 +3301,7 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.move",
             "env": {
               "move_kind": "move",
-              "subject": "controller",
+              "subject": "triggerer",
               "destination": "memory:picked_location"
             }
           }
@@ -3332,7 +3344,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
             "flow_id": "seq.effect.register",
             "env": {
               "template": "skip_aoo",
-              "bearer": "controller",
+              "bearer": "triggerer",
               "scope": "this_action"
             }
           }
@@ -3374,7 +3386,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
                     "env": {
                       "mode": "effect",
                       "enemy": "memory:picked_enemy",
-                      "investigator": "controller"
+                      "investigator": "triggerer"
                     }
                   }
                 }
@@ -3692,6 +3704,8 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
 ]"#;
 
 /// 12151 Merchant District — same free move tree as 12116 (*during your turn*).
+///
+/// Location *you* = `triggerer` (not controller).
 pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3704,7 +3718,7 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
       {
         "eq": [
           {
-            "ref": "controller"
+            "ref": "triggerer"
           },
           {
             "ref": "active_investigator"
@@ -3758,7 +3772,7 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.move",
             "env": {
               "move_kind": "move",
-              "subject": "controller",
+              "subject": "triggerer",
               "destination": "memory:picked_location"
             }
           }
@@ -4402,7 +4416,7 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
         "flow_id": "seq.effect.spend_resources",
         "env": {
           "amount": 5,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -4418,7 +4432,7 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
             "flow_id": "seq.effect.discover_clue",
             "env": {
               "amount": 1,
-              "investigator": "controller",
+              "investigator": "triggerer",
               "location": "memory:picked_location"
             }
           }
@@ -6409,7 +6423,7 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
         "flow_id": "seq.effect.gain_resource",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "investigator": "triggerer"
         }
       }
     }
@@ -8048,7 +8062,13 @@ mod tests {
 
         let dt_res = load_ability_json(DOWNTOWN_01130_ACTION_JSON).expect("01130");
         match &dt_res.effects.steps[0] {
-            EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.gain_resource");
+                assert_eq!(
+                    env.get("investigator"),
+                    Some(&EnvValue::Str("triggerer".into()))
+                );
+            }
             other => panic!("expected gain, got {other:?}"),
         }
 
@@ -8748,7 +8768,7 @@ mod tests {
                 assert_eq!(
                     parts[0],
                     Cond::eq(
-                        Val::entity(EntityRef::Controller),
+                        Val::entity(EntityRef::Triggerer),
                         Val::entity(EntityRef::ActiveInvestigator)
                     )
                 );
@@ -8833,7 +8853,7 @@ mod tests {
                 assert_eq!(
                     parts[0],
                     Cond::eq(
-                        Val::entity(EntityRef::Controller),
+                        Val::entity(EntityRef::Triggerer),
                         Val::entity(EntityRef::ActiveInvestigator)
                     )
                 );
@@ -8955,9 +8975,12 @@ mod tests {
         }
 
         let north = load_ability_json(NORTHSIDE_12149_ACTION_JSON).expect("12149");
+        let mut spend_env = BTreeMap::new();
+        spend_env.insert("amount".into(), EnvValue::Int(5));
+        spend_env.insert("investigator".into(), EnvValue::Str("triggerer".into()));
         assert_eq!(
             north.costs,
-            PayBody::one(pay_spend_resources(5))
+            PayBody::one(pay_flow("seq.effect.spend_resources", spend_env))
         );
     }
 

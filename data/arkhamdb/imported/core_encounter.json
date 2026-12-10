@@ -1071,20 +1071,14 @@
         "limit": {
           "once_per": "game"
         },
-        "costs": [
-          {
-            "action": {
-              "amount": 1
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
               "flow_id": "seq.draw.investigator",
               "env": {
                 "amount": 3,
-                "investigator": "controller"
+                "investigator": "triggerer"
               }
             }
           }
@@ -1182,13 +1176,7 @@
         "limit": {
           "once_per": "game"
         },
-        "costs": [
-          {
-            "action": {
-              "amount": 1
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -1196,7 +1184,7 @@
               "env": {
                 "kind": "damage",
                 "amount": 3,
-                "investigator": "controller"
+                "investigator": "triggerer"
               }
             }
           }
@@ -1310,20 +1298,14 @@
         "limit": {
           "once_per": "game"
         },
-        "costs": [
-          {
-            "action": {
-              "amount": 1
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
               "flow_id": "seq.effect.gain_resource",
               "env": {
                 "amount": 3,
-                "investigator": "controller"
+                "investigator": "triggerer"
               }
             }
           }
@@ -1383,13 +1365,7 @@
         "limit": {
           "once_per": "game"
         },
-        "costs": [
-          {
-            "action": {
-              "amount": 1
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "flow": {
@@ -1397,7 +1373,7 @@
               "env": {
                 "kind": "horror",
                 "amount": 3,
-                "investigator": "controller"
+                "investigator": "triggerer"
               }
             }
           }
@@ -2301,13 +2277,7 @@
         "limit": {
           "once_per": "turn"
         },
-        "costs": [
-          {
-            "action": {
-              "amount": 1
-            }
-          }
-        ],
+        "costs": [],
         "effects": [
           {
             "ask": {
@@ -2334,7 +2304,7 @@
                       "env": {
                         "kind": "damage",
                         "amount": 1,
-                        "investigator": "controller"
+                        "investigator": "triggerer"
                       }
                     }
                   },
@@ -2344,7 +2314,7 @@
                       "env": {
                         "kind": "horror",
                         "amount": 1,
-                        "investigator": "controller"
+                        "investigator": "triggerer"
                       }
                     }
                   }
