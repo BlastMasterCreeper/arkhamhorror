@@ -2086,15 +2086,15 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 
 /// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
 ///
-/// Fail/success timed Fast plays hook **`(seq.skill_test, ST_6_DETERMINE)`** (not envelope
-/// `AFTER` ≈ ST.8) — same seat as Rabbit's Foot / hard-rules Joe·FAQ 1.7.
+/// Crystal：timed Fast *Play after you fail…* → envelope **`AFTER`**（非 ST_6_DETERMINE）。
+/// 01575 Rabbit's Foot 仍为 reaction @ ST_6_DETERMINE（不同 kind / 裁定）。
 pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "slot": "AFTER"
   },
   "condition": {
     "all": [
@@ -9165,7 +9165,7 @@ mod tests {
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
         assert_eq!(look.hook.flow_id, "seq.skill_test");
-        assert_eq!(look.hook.slot, HookSlot::St6Determine);
+        assert_eq!(look.hook.slot, HookSlot::After);
         assert_eq!(
             look.condition.normalize(),
             Cond::all(vec![

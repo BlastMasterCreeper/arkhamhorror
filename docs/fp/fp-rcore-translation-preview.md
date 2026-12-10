@@ -885,8 +885,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01579 "Look what I found!" · `play`
 
-Hook = `(seq.skill_test, ST_6_DETERMINE)`。  
-纸面 *Play **after** you fail…* 的英文 *after* **不是** 信封槽 `AFTER`（≈ST.8）：与 **01575** 纸面 *After you fail…* 同映射 → **ST.6 Determine**（FAQ 1.7 / 硬规则）。AbilitySpec **只有一个** `hook.slot`，不能 `AFTER` 与 `ST_6_DETERMINE` 并存；`fail_by` 在 ST.6 落定。`play_form: fast_timing` 仍标有时点 Fast。
+Hook = `(seq.skill_test, AFTER)` + `play_form: fast_timing`（Crystal：timed Fast *Play after you fail…* 用信封 **AFTER**；非 ST_6_DETERMINE。01575 reaction 仍为 ST_6）。
 
 **EN**
 
@@ -900,7 +899,7 @@ Hook = `(seq.skill_test, ST_6_DETERMINE)`。
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test",
-    "slot": "ST_6_DETERMINE"
+    "slot": "AFTER"
   },
   "condition": {
     "all": [
@@ -2754,3 +2753,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **R6** NotZ 遭遇续（torch/arkham/tentacles）：10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：hook `AFTER` → `ST_6_DETERMINE`（失败类 timed Fast） |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
+| 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
