@@ -1,0 +1,80 @@
+# FP 卡面转译样例 · 12036 Gather Intel（NotZ B2）
+
+> **任务**：AHLP-109 · NotZ 续译  
+> **对照**：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) · [fp-translation-sample-event.md](fp-translation-sample-event.md) · [fp-notz-translation-plan.md](fp-notz-translation-plan.md)  
+> **硬要求**：kind=`play`（Fast 不改 kind）；通道不收行动、勿发明 action cost；时点 hook ≠ 糖 trigger；Ask 不涉及本卡
+
+---
+
+## 1. 选卡
+
+| | |
+|---|---|
+| **卡号** | **12036** Gather Intel（收集情报） |
+| **包** | `core_2026`（NotZ 基础游戏） |
+| **为何** | 最简 **Fast 时点打出**：窗在「敌人进入你的地点」，正文单 Nest 抽 2 |
+
+---
+
+## 2. 原文
+
+**EN**
+
+> Fast. Play when an enemy enters your location.  
+> Draw 2 cards.
+
+**ZH**
+
+> 快速。在一个敌人进入你的地点时打出。  
+> 抽取2张卡牌。
+
+印刷资源费 **1**。
+
+---
+
+## 3. 钉死
+
+| 钉 | 本卡 |
+|---|---|
+| kind | **`play`**（Fast 只改通道/窗，不改 kind） |
+| Play 通道 | Fast → **不收** 1 action；**禁止**写入 `costs` |
+| `costs` | 仅 `{ resource: 1 }` |
+| hook | `(seq.zone.move, WHEN)` — 生成/移动均经区划安置；印刷 *when* → **WHEN** |
+| condition | `moved_card_is_enemy ∧ destination_is_controller_location` |
+| effect | Nest `seq.draw.investigator` amount=2 |
+
+与弱点 12102 Forced 同一步（敌人进入地点），但 Forced 印刷 *After* → 槽 **AFTER**（见 [fp-translation-sample-pursued.md](fp-translation-sample-pursued.md)）。
+
+---
+
+## 4. AbilitySpecIr
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "moved_card_is_enemy": true,
+    "destination_is_controller_location": true
+  },
+  "limit": "unlimited",
+  "costs": [
+    { "resource": { "amount": 1 } }
+  ],
+  "effect": {
+    "nest": {
+      "flow_id": "seq.draw.investigator",
+      "env": {
+        "amount": 2,
+        "investigator": "controller"
+      }
+    }
+  }
+}
+```
+
+常量：`GATHER_INTEL_12036_PLAY_JSON`。

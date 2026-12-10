@@ -1,0 +1,82 @@
+# FP 卡面转译硬规则（用户已钉 · 须遵守）
+
+翻译 / 审 IR 前自检；**任一违反 = 未完成**。  
+形与细则镜像：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) §5.0 / §5.0.1。
+
+## 0. 初版禁糖（硬）
+
+**第一遍转译不要写糖。** 能拆成 Val / CandidateFilter / 显式字段的，一律展尽。
+
+| 禁（糖） | 要（展尽） |
+|---|---|
+| `controller_location` 等 env 短语 | `location_of` / `each_in` / `threat_area_of` Val |
+| `candidates_spec: "enemy_at:…"` 短语 DSL | `candidates: { filter: { entity, at: Val, … } }` 或 `{ options: […] }` |
+| Ask `default_spec` / first_viable | **删**；Gate/PI 管逾期默认 |
+| `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
+| preset / 宏原子吞多步 | 逐步 PI + flow / nest |
+| 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
+
+编译期若仍见短语 DSL → **装载失败**，不算译完。
+
+## 1. Grimoire 连接词是一等 IR
+
+| 纸面 | IR | 禁止 |
+|---|---|---|
+| **Then,** | `Then { before: SeqGroup, then: SeqGroup }` | 用 `Seq` / 数组 / `If created` 冒充；单步侧再套 `{group:[flow]}` |
+| **And** | `And { left: SeqGroup, right: SeqGroup }` | 用裸 `Seq` 顶替；单步侧再套 `{group:[flow]}` |
+
+**effects 形**：效果是 **flow 的组合**，**一律 JSON 数组**——单 flow 也是 `[{ "flow": … }]`。禁止裸单个 flow 对象当 `effects`；禁止再用 `{ "group": […] }` 包每个 flow。`group` 只在 And/Then 某一侧需要显式序列组边界时用。
+
+**Then 细则**
+
+1. `before`/`then` 各是序列组：与 effect 同形，**一律列表**（单步 len=1）。
+2. **前面的侧无法被 After 嵌套**：before 闭合；其 After 不得嵌进/打断 before；后侧相对那些 After 优先。
+3. 仅 `before` **成功结算**（CREATED≥1）才跑 `then`。
+
+多段 Then 右结合嵌套，勿用数组冒充 Then。
+
+**And 细则**
+
+1. `left`/`right` 各是序列组（一律列表，含单步）。
+2. 各侧尽量结算（无侧间 CREATED 门闩）；两侧跑完再 flush After。
+
+## 2. 卡面叶只写 `flow`；nest 不进 AbilitySpec
+
+单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
+
+| 卡面叶 | `{ "flow": { "flow_id", "env" } }` |
+| 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
+
+Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
+`Seq` 仅非连接词结构序，**不是** And/Then 替身。
+
+## 3. 其它已钉（摘要）
+
+- 卡面正文一律能力；`play` ∈ AbilityKind。
+- 非 Fast 的 1 action ∉ costs（属 Play 通道）。
+- 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
+- *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）
+- **地点 / 无控制者冒险卡（硬）**：卡本身 **无** controller。地点指称用 **`source`** / `location_of(source)`。正文 *you* = **`triggerer`**（触发该能力的调查员：Activate / 反应 / Forced / 免费等同理）——**禁止** `controller`；**禁止**笼统写 `active_investigator` 顶替 *you*（仅当 Cond 需要「在你的回合」才与 triggerer 并列，如 `Eq(triggerer, active_investigator)`）。进场 Forced 等可用更具体步指称（如 `mover`）。
+- 成功/失败类 reaction·Forced → hook **`(seq.skill_test, ST_6_DETERMINE)`**，不是信封 `AFTER`；*you fail/succeed* → `performing_is:controller` + `success`（玩家牌）。
+- Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
+- Env/指称禁糖字面 → 可组合 Val。
+- **通道费 vs perform（硬）**：
+  - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。
+  - **激活印刷行动费**（`[action]` / `[action][action]` / N actions）= Activate 通道固定费 FoldCost → **不进** AbilitySpec（与单行动同列）。
+  - AbilitySpec 只编 **perform**（能力文本冒号后）：冒号附加费（exhaust / spend uses / discard self / FAQ *additional cost to play* action / 能力正文 spend N resources…）+ 效果体。
+  - `costs` **禁止**塞印刷 `spend_resources`（play）或通道 `spend_action`×N（action，含 2+）。
+  - 免费触发/反应的冒号前/冒号费用（exhaust 等）→ 进 `costs`。
+- **费用 = 效果同构 settle**：无独立 `CostIr` AST。`costs` = perform **Pay** 挂载（Pay→AOO→Resolve），载荷与 `effects` 同形。
+- **信封包装（Spend）≠ 物理核（Lose）**：
+  - **信封** = 具名 `seq.effect.spend_*`（perform 花费身份 / 时点）。
+  - **核** = 下层 settle（`lose_resources` / 扣标记 / …）；按 §4.0.5 内联或 nest。
+  - 卡面效果「失去资源」→ effects 直写 **`lose_resources`**。
+  - **禁止** `costs` 直写 `lose_resources` / `lose_action` 顶替 spend 信封。
+  - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
+  - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
+- Ask：`kind` + **结构化** `candidates`（filter/options）+ bind/cont；**无** `candidates_spec` / `default_spec`。
+- 基线：Revised Core（rcore + core_encounter），非 core_2026。
+
+## 4. 工作方式
+
+转译前读本文件 + schema §5；**每批前审计已译 IR**（纸面 Then/And ↔ IR；叶只有 `flow`；Ask 无短语 DSL）。不确定先查 Grimoire/FAQ。

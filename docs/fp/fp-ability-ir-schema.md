@@ -1,0 +1,712 @@
+# FP AbilitySpec 可装载 IR（封闭 schema）
+
+> **任务**：AHLP-105 / AHLP-107  
+> **对照**：prefs（时点≠条件 · 调查=test_kind · ST.6=Determine · **卡面描述文本一律是能力** · play ∈ AbilityKind · **additional cost to play**）· [fp-translation-sample.md](fp-translation-sample.md) · [fp-translation-sample-event.md](fp-translation-sample-event.md) · [fp-translation-sample-double.md](fp-translation-sample-double.md) · design/06 AbilitySpec · design/07 Composition · design/25 Eff · design/04 ST · design/43 Initiation · FAQ 1.6 / 1.7  
+> **硬要求**：核可反序列化 + 未知字段/未知变体拒绝；**禁止**糖 trigger（如 `successfully_investigate`）；hook=`(flow_id, slot)`；成功与检定种类属 **condition**  
+> **范围**：静态装载规格（Capability 挂载前）。场面答案、PI 会话、运行时 limit 计数 **不进** IR。
+
+---
+
+## 0. 裁决钉死（本 schema 必须服从）
+
+| # | 裁决 | IR 后果 |
+|---|---|---|
+| 1 | **时点 ≠ 条件** | `hook` 只订 `(flow_id, slot)`；成功/失败、检定种类等一律进 `condition` |
+| 2 | **禁糖 trigger** | 无 `trigger` 字符串字段；无 `successfully_investigate` / `after_fight` 等合并键 |
+| 3 | **调查场合 = `test_kind: investigation`** | 不绑 `seq.action.investigate`；行动只是衍生入口之一 |
+| 4 | **ST.6 = Determine success/failure** | 槽名 **`ST_6_DETERMINE`**；禁止 `ST_6_RESOLVE_RESULT` / 把 ST.6 叫成 resolve/apply |
+| 5 | **ST.7 = Apply results** | 槽名 `ST_7_APPLY`；卡面 *If you succeed* 后果属 ST.7 内联 plan，**不是** ST.6 reaction hook |
+| 6 | **卡面描述文本一律是能力** | 含打出正文；Ability = **Composition 包装** + **转译单元**；`play` 只是 AbilityKind 之一 |
+| 7 | **切分不跟印刷换行** | 按机械发起 / 窗口 / 效果边界拆单元；印刷段落仅参考 |
+
+---
+
+## 1. 顶层：`AbilitySpecIr`
+
+**能力（Ability）** 是卡面可执行描述的统一包装：静态、可装载、可校验的一棵规格 = 转译单元。打出正文、反应、显现、Constant… 都落在同一形上，仅 `ability_kind`（及 hook 等字段取值）不同。
+
+对应 design/06 `AbilitySpec` 的 FP 核（hook / condition / limit / effect）；费用（`costs`）本版可空数组，竖切后置。
+
+```text
+AbilitySpecIr {
+  ability_id:     AbilityId          // 非空稳定 id，如 "reaction:0" / "play:0"
+  ability_kind:   AbilityKind        // 封闭枚举（含 play；同级）
+  play_form:      PlayForm           // 默认 play_action；仅 play 可 fast_*（省略 = play_action）
+  hook:           AbilityHookIr      // L0 订阅键
+  condition:      Cond               // L3；可 Always
+  limit:          LimitIr            // L5；可 Unlimited
+  costs:          PayBody (= EffIr[]) // Pay 挂载；与 effects 同构；可空
+  effects:        EffectBody         // 一律 flows 数组（单 flow = [{flow}]；无裸对象 / 无 {group}）
+}
+```
+
+### 1.1 `PlayForm`（打出发起形式 · 对齐 `initiation::PlayForm`）
+
+印刷 **Fast.** 关键词 = **PlayForm**，**不是** AbilityKind、**不是** Cond、**不是** costs 里发明的 action。与引擎发起路径同一枚举。
+
+| 字面 | 含义 | 通道 | 窗 |
+|---|---|---|---|
+| `play_action`（默认；可省略） | 非 Fast 打出 | Play 行动通道收 **1 action**（∉ costs） | 行动窗 |
+| `fast_window` | 无时点 Fast | **不收** 行动 | 玩家窗；*during your turn* 另写 Cond（§4.2） |
+| `fast_timing` | 有时点 Fast（*Play when/after…*） | **不收** 行动 | hook 已订 WHEN/AFTER/WOULD |
+
+| 规则 | |
+|---|---|
+| kind 仍是 `play` | Fast 不改 AbilityKind |
+| Fast 打出 **必须** 写 `fast_window` 或 `fast_timing` | 禁止只写在 markdown 标题 |
+| 非 play + `fast_*` | **拒绝**（`PlayFormOnNonPlay`） |
+| ArkhamDB 文本 `[fast]`（免费触发） | → `ability_kind: free`；**不是**本字段 |
+
+装载拒绝追加：`play_form` ∈ {`fast_window`,`fast_timing`} 且 `ability_kind ≠ play`。
+
+**切分**：一张卡可有多条 AbilitySpecIr。拆分依据是机械边界（不同发起路径、不同时点窗、独立 Forced/显现体等），**不要求**跟随印刷换行 / 段落排版。
+
+**装载拒绝（硬）**
+
+- JSON 出现未声明字段（`deny_unknown_fields`）
+- 枚举字符串不在封闭集
+- `ability_id` 空
+- `hook.flow_id` 空
+- `effect` 含禁糖构造（见 §5）
+- `hook.slot = ST_6_RESOLVE_RESULT`（旧错名）
+
+**不进 IR**
+
+| 禁止 | 理由 |
+|---|---|
+| `trigger: "After you successfully investigate"` | 糖；拆入 hook+condition |
+| `from_action: investigate` 当唯一场合 | 调查≠行动 |
+| 实例 id / 场面答案 | 运行时 |
+| `template: "draw"` 无 `flow_id` | 糖叶；须 `Nest` 已有 seq |
+| 事件 limbo / `finalize_limbo_discard` 外壳字段 | **kind 驱动策略**，不是第二套 IR 形（见 §2.1） |
+
+---
+
+## 2. `AbilityKind`（封闭）
+
+**语义**：`AbilityKind` = 该能力单元的 **发起 / 窗口路由**（哪类 Initiation、哪类窗、引擎是否直执）。全体 kind **同级**：都是能力；打出不是「非能力通道」。
+
+### 2.0 字面命名策略（封闭集增长）
+
+| 规则 | 说明 |
+|---|---|
+| **优先规则用语** | 规则书 / 卡面已有名称 → IR 用短稳定英文蛇形字面：`play` · `reaction` · `forced` · `free` · `action` · `constant` · `revelation` |
+| **可铸造** | 规则正文 **未** 给出独立种名、但仍须进封闭 `AbilityKind` 时，允许 **发明** 短稳定英文字面（snake_case；一经列入本表即封闭） |
+| **文档义务** | 凡铸造字面，须在本表新增一行：字面 · 含义 · 为何规则无名 · 路由对照；并记入 §12 变更 |
+| **禁止** | 同义多名（如再加 `free_triggered`）；运行时长名冒充 IR；自然语言种名 |
+
+本版封闭集 **全部** 已有规则用语，**无** 铸造字面。下表「铸造?」列预留扩表时标注。
+
+| 字面 | 铸造? | 含义 | 路由对照 |
+|---|---|---|---|
+| `reaction` | 否（规则） | `[reaction]` | 响应窗 / `ResponseAbilityKind::Reaction` |
+| `forced` | 否（规则） | `Forced –` | 引擎直执 Forced |
+| `free` | 否（规则；IR 短名） | `[free]`（ArkhamDB 文本常标 `[fast]`） | 装载映射 `FreeTriggered`（runtime 长名；IR 只认 `free`） |
+| `action` | 否（规则） | 激活触发 `[action]` | Activate / 行动窗 |
+| **`play`** | 否（规则） | **打出正文**（asset/event；Initiation=`PLAY_CARD`） | 卡面打出描述即本能力；Fast 只改窗/花费，**kind 仍是 `play`** |
+| `constant` | 否（规则） | Constant | 无 timing 窗时 hook 可另规；本版保留枚举 |
+| `revelation` | 否（规则） | 显现（Revelation） | 入口 nest 体；hook 常订显现 RESOLVE |
+
+**禁止** IR 字面 `free_triggered`（旧稿）；只认 `free`。
+
+**废止**：旧句「打出（Play）不是 AbilityKind / 不是能力」。仓库 design/06 §4.2 历史措辞以本 FP IR 为准重读：Initiation 种类名仍是 `PLAY_CARD`，但打出正文 **就是** AbilitySpecIr（kind=`play`），与触发正文同为转译单元。
+
+### 2.1 事件 Resolve 外壳 = kind 驱动策略（不是第二 IR 形）
+
+`ability_kind: play` + 正面 cardtype=**event** 时，运行时对 **同一棵** 打出能力套事件 Resolve 外壳：
+
+```text
+悬置（limbo） → 解释 effect（Composition / EmptySettle） → finalize_limbo_discard
+```
+
+| | |
+|---|---|
+| **是** | 按 kind（+ cardtype）选的框架策略；内联于 Play Resolve（design/43 §3.2.1） |
+| **不是** | 另一套 `EventPlayIr` / JSON 里再嵌 `limbo_shell` / 「打出非能力通道」 |
+| **支援 play** | 同 kind；默认效果=入所有者玩家区（可改写）— 仍是策略，不是第二形 |
+
+多路径打出（如 Chuck 09072 Fast vs −2 资源）：**发起前**路径 PI；每条路径仍发起 **同一类** 打出能力（`ability_kind: play`）。选路径 ≠ nest、≠ 把打出降成非能力。见 [fp-translation-sample-event.md](fp-translation-sample-event.md)。
+
+---
+
+## 3. Hook：`(flow_id, slot)`
+
+```text
+AbilityHookIr {
+  flow_id: FlowId     // Catalog 命名流程 id；非空
+  slot:    HookSlot   // 封闭
+}
+```
+
+JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。反序列化 **只认** `flow_id`；`sequence_id` 视为未知字段 → 拒绝（逼迁移）。
+
+无时点的普通打出：效果体挂在装载帧 — 典型 hook=`(seq.ability.resolve, RESOLVE)`（与触发能力共用外壳）。有时点的 Fast 打出（*Play after…*）则 hook 订该时点槽；kind 仍是 `play`。
+
+### 3.1 `HookSlot`（封闭）
+
+两类槽位共处同一枚举——**都是 L0 订阅身份**，不是 condition。
+
+#### A. 信封槽（design/15 · `seq::TimingSlot`）
+
+| IR 字面 | `TimingSlot` | 用途 |
+|---|---|---|
+| `WOULD` | `Would` | PreImpact / Cancel 锚 |
+| `WHEN` | `When` | 步骤完成态窗 |
+| `RESOLVE` | `Resolve` | 框架/显现/打出效果体砖（非「成功判定」） |
+| `AFTER` | `After` | 整段手续收尾 |
+
+#### B. 检定砖槽（Grimoire IV · design/04 API 名）
+
+| IR 字面 | Grimoire | 对照现状 `StStep::as_str` | 备注 |
+|---|---|---|---|
+| `ST_1_BEGIN` | Begin | `ST_1_BEGIN` | |
+| `ST_2_COMMIT` | Commit | `ST_2_COMMIT` | |
+| `ST_3_REVEAL` | Reveal | `ST_3_REVEAL` | |
+| `ST_4_SYMBOL` | Resolve chaos symbols | `ST_4_SYMBOL` | |
+| `ST_5_CALCULATE` | Calculate | `ST_5_CALCULATE` | |
+| **`ST_6_DETERMINE`** | **Determine success/failure** | 现状误名 `ST_6_RESOLVE_RESULT` | **IR 只认 DETERMINE**；runtime 映射见 §7 |
+| `ST_7_APPLY` | Apply results | `ST_7_APPLY` | |
+| `ST_8_END` | End | `ST_8_END` | |
+
+**Joe / FAQ 1.7**：成功/失败类 reaction·Forced 订 **`(seq.skill_test, ST_6_DETERMINE)`**，不是信封 `AFTER`（≈ST.8），也不是 `ST_7_APPLY`。
+
+本版 **不**开放任意字符串 brick id；新砖须先扩本枚举。
+
+### 3.2 与 `ResponseSpec` 的差距（诚实对照）
+
+| | IR `AbilityHookIr` | 现状 `response::ResponseSpec` |
+|---|---|---|
+| flow | `flow_id` | `sequence_id` |
+| slot | `HookSlot`（信封 **或** ST 砖） | 仅 `TimingSlot`（WOULD/WHEN/AFTER） |
+| condition | 独立 `Cond` | 薄 `required_tags: Vec<String>` |
+
+装载路径（目标）：IR → Mount/Registry 行时，ST 砖 hook 不得压扁成信封 `AFTER`；tags 不得冒充 `test_kind` / `success`（那是 condition）。
+
+---
+
+## 4. `Cond`：可组合条件（L3）
+
+**分层**（对齐世界 + 命名流程帧）：
+
+| 层 | 职责 | 例 |
+|---|---|---|
+| **Cond / CondTagged** | 组合子 + **关系**原子 | `all` · `any` · `not` · `eq` · `cmp` · `created_eq` |
+| **Val** | **读头 / 投影**（不是谓词） | `step` · `ref` · `proj` · `location_of` · `connecting_to` · `zone_of` · `char` · `count` · `each_in` · `threat_area_of` · `memory` |
+
+**禁止**：英文短语级 flat bool（`destination_is_controller_location`、`moved_card_is_enemy`、…）。  
+**禁止**：把 cardtype / clues / 进场过滤提升为与 `eq` 并列的 Cond 原子——一律 `Val` 投影 + `eq`/`cmp`。
+
+```text
+Cond =
+  | Tagged CondTagged
+  | Flat CondFlat          # 仅检定糖（见 §4.3）
+
+CondTagged =
+  | Always | All [Cond] | Any [Cond] | Not Cond
+  | Eq (Val, Val)
+  | Cmp { left: Val, op, right: Val }
+  | CreatedEq { step: prev|self_step, n: u32 }
+  | Success bool | TestKind | FailByAtLeast n | PerformingIs EntityRef
+
+Val =
+  | Lit (bool|int|string)
+  | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
+  | Step StepField           # … | cause_source（defeat 来源卡）| …
+  | Proj { of: Val, field }  # field: card_type（world::CardType）
+  | LocationOf Val
+  | ControllerOf Val         # 卡的控制器；you defeat 用
+  | ZoneOf Val               # lit in_play | out_of_play（place_is_in_play）
+  | Char { of: Val, name }   # clues | remaining_sanity
+  | Count { set }            # investigators_in_game
+  | Memory { key }
+```
+
+### 4.1 关系原子（并列的只有关系）
+
+| 变体 | JSON 形 | 读什么 |
+|---|---|---|
+| `eq` | `{ "eq": [Val, Val] }` | 两读头相等 |
+| `cmp` | `{ "cmp": { "left", "op", "right" } }` | `op` ∈ `eq\|le\|ge\|lt\|gt` |
+| `created_eq` | `{ "created_eq": { "step": "prev"\|"self_step", "n" } }` | 效应帧 CREATED 计数 |
+| `success` / `test_kind` / `fail_by_at_least` / `performing_is` | 单键标签 | 检定事实（亦可 Flat 糖） |
+
+`All` / `Any` 空数组：`All []` = true；`Any []` = false。
+
+### 4.2 短语 → 组合对照（已迁 fixture）
+
+| 旧短语 flat（已删） | 组合 |
+|---|---|
+| `moved_card_is_enemy` | `Eq(Proj(Step(subject), card_type), Lit(enemy))` |
+| `destination_is_controller_location` | `Eq(Step(destination), LocationOf(Ref(controller)))` |
+| `destination_is_source_location` | `Eq(Step(destination), LocationOf(Ref(source)))` |
+| `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
+| `subject_is_source` | `Eq(Step(subject), Ref(source))` |
+| *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
+| *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
+| `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
+| `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
+| `enter_play` | `All[ Eq(ZoneOf(origin), out_of_play), Eq(ZoneOf(destination), in_play) ]`（可另加 subject=source） |
+| `investigators_in_game_1_or_2` | `Any[ Cmp(Count(investigators),eq,1), Cmp(...,eq,2) ]` |
+| `remaining_sanity_at_most: n` | `Cmp(Char{controller, remaining_sanity}, le, Lit(n))` |
+| `investigator_has_no_clues` | `Cmp(Char{controller, clues}, eq, 0)` |
+| `previous_step_not_created` | `CreatedEq { prev, 0 }` |
+| `memory_eq` | `Eq(Memory{key}, Lit(value))` |
+
+锚例 **12102 Forced / 12036**：
+
+```json
+"condition": {
+  "all": [
+    {
+      "eq": [
+        { "proj": { "of": { "step": "subject" }, "field": "card_type" } },
+        { "lit": "enemy" }
+      ]
+    },
+    {
+      "eq": [
+        { "step": "destination" },
+        { "location_of": { "ref": "controller" } }
+      ]
+    }
+  ]
+}
+```
+
+### 4.3 `CondFlat`（仅检定糖）
+
+扁平多键 **只允许**检定字段；normalize → `All` of tagged：
+
+| 字段 | 含义 |
+|---|---|
+| `success` | 当前检定成败 |
+| `test_kind` | 检定种类（见 §4.4） |
+| `fail_by_at_least` | `fail_by >= n`（n≥1） |
+| `performing_is` | 执行者参照 |
+
+新区划 / 攻击 / 神智 / memory **不得**再进 Flat。
+
+### 4.4 `TestKind`（封闭）
+
+| 字面 | 含义 | 典型衍生入口（非 hook） |
+|---|---|---|
+| `investigation` | 调查检定 | Investigate 行动等 |
+| `attack` | 攻击检定 | Fight 行动等 |
+| `evasion_attempt` | 躲避尝试 | Evade 行动等 |
+
+**禁止**把行动 flow（`seq.action.investigate`）当作本场合的唯一 hook。卡面「successfully investigate」= `success ∧ test_kind=investigation`。
+
+### 4.5 运行时缺口（schema 已要求，世界尚未齐）
+
+| IR 需要 | `arkham_rules` 现状 |
+|---|---|
+| `test_kind` | `SkillTest` **无**该字段；须在 begin 检定时写入（行动/效果入口打标） |
+| `success` | ✅ `SkillTest.success: Option<bool>`（ST.6 后 `Some`） |
+| `fail_by` | ✅ `SkillTest.fail_by` |
+| `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
+| 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
+
+评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
+
+---
+
+## 5. `EffIr`：效果组合封闭构造（对齐 M2 `eff::Eff`）
+
+卡面正文 = 待解释树；**只能**在已压栈 `seq.*` 的 RESOLVE 里跑（禁真空）。
+
+> **硬规则清单（权威自检）**：[fp-translation-hard-rules.md](fp-translation-hard-rules.md) — Then/And 一等；卡面叶只写 `flow`；禁止用 Seq 顶替连接词。
+
+```text
+EffectBody = [EffIr; ≥1]           // 能力体：一律 flows 数组；单 flow = 长度 1
+SeqGroup   = EffIr | { group: [EffIr; ≥1] }
+  // And/Then 侧：单步 = 裸 Eff（通常 flow）；多步才用 {group:[…]} 边界
+
+EffIr =
+  | Empty
+  | Pass
+  | Flow { flow_id: FlowId, env: EnvMap }     // Catalog/铸造引用；不标 nest/inline
+  | Seq [EffIr]                               // 结构序；**不是**纸面 And/Then
+  | Then { before: SeqGroup, then: SeqGroup } // Grimoire **Then**
+  | And { left: SeqGroup, right: SeqGroup }   // Grimoire **And**
+  | If { pred: Cond, then: EffIr, else: EffIr }
+  | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
+CandidatesIr = Filter(CandidateFilter) | Options [String]
+CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val, … }
+```
+
+| 构造 | 对照 `eff::Eff` | 说明 |
+|---|---|---|
+| `Empty` | `Empty` | 框架完备空结算（CREATED 语义另议） |
+| `Pass` | `Pass` | 无 CREATED |
+| `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env" } }`；**单能力体无内禀 nest** |
+| `Seq` | 右结合结构序 | **禁止**顶替纸面 **And** / **Then** |
+| `EffectBody` | 能力体根 | **一律数组** `[flow, …]`；单 flow = `[{flow}]`；**禁止**裸 flow / `{group}` |
+| `SeqGroup` | Then/And 侧 | 单步裸 Eff；**仅**多步需要边界时用 `{ "group": […] }` |
+| `Then` | 前后侧 + CREATED 门闩 | 例：`{ "then": { "before": {flow}, "then": {flow} } }`；**≠** `If.then` |
+| `And` | 两侧 + After 整组优先 | 例：`{ "and": { "left": {flow}, "right": {flow} } }` |
+| `If` | `If { pred, then, else }` | pred 用 `Cond`；求值只读世界 |
+| `Ask` | `Ask { … }` | 结构化 `candidates`；**无**短语 `candidates_spec`；**无** `default_spec` |
+
+### 5.0 §Then / §And（Grimoire 连接词 · 一等）
+
+对齐 [硬规则 §1](fp-translation-hard-rules.md)。
+
+**EffectBody（能力体 = flows 数组）**
+
+单 flow 也是数组：
+
+```json
+[ { "flow": { "flow_id": "seq.draw.investigator", "env": { "amount": 1 } } } ]
+```
+
+多步：
+
+```json
+[ { "flow": { … } }, { "flow": { … } } ]
+```
+
+**禁止**裸 `{ "flow": … }` 对象；**禁止** `{ "group": [flow] }`。ST.7 companion 同形。
+
+**SeqGroup（And/Then 侧）**
+
+- 单步：直接写 Eff（通常一个 `flow`）
+- 多步才需要边界：`{ "group": [ /* steps */ ] }`
+
+**Then**
+
+1. `before` / `then` 均为 **SeqGroup**（单步 = 裸 flow，不是 `{group:[flow]}`）。
+2. **前面的侧无法被 After 嵌套**：before 闭合；其 After 不得嵌进/打断 before；后侧相对那些 After 优先。
+3. 仅 `before` **成功结算**（CREATED≥1）才跑 `then`；成功则 `then` 必须 settle。
+
+多段 Then 右结合嵌套；**禁止**数组 / `Seq` / `If created_eq` 冒充 Then。
+
+**And**（Effects：「Gain 3 resources and draw 3 cards」）
+
+1. `left` / `right` 均为 **SeqGroup**（单步裸 flow）。
+2. 各侧尽量结算（无侧间 CREATED 门闩）。
+3. 两侧都跑完再 flush After；纸面 **and** → `And`；**禁止**裸 `Seq`。
+
+其它带规则效力的连接/替换（摘要）：`Instead` → Replace / 运行时 nest `seq.replace.instead`；`may`/choose → Ask（PI）。不是 Seq。
+
+### 5.0.1 Nest 不是 AbilitySpec 字段（§4.0.5）
+
+**卡面 `effect` 树不写 `nest` / `inline`。** 单条能力本身没有 nest；nest 是相对**父帧 / 时点**的运行时关系。
+
+- 卡面叶只留 **`flow`**（`flow_id` + `env`）。
+- 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释 `Flow.body`。
+- Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
+
+**本版不收录**
+
+| 排除 | 理由 |
+|---|---|
+| 卡面 `nest` / `inline` 构造 | nest 属运行时相对父帧；叶只用 `flow` |
+| 自由 `Do(Intent)` | Intent 面过大；卡面叶用 `flow` + 铸造 `flow_id` |
+| 糖 `template: "draw"` | 须 `{ "flow": { "flow_id": "seq.draw.investigator", … } }` |
+| `Par` / `ForEach` | M2 后置；需要时扩枚举 |
+
+### 5.1 `EnvMap`（封闭键值形）
+
+```text
+EnvMap = { <env_key>: EnvValue }
+EnvValue =
+  | Int i32
+  | Val …               // 可组合读头（location_of / each_in / threat_area_of / ref / …）
+  | Str string          // 仅 Catalog 参数字面（skill / mode / …）；**不是**地点/each 糖
+```
+
+**禁止 env 糖字面**（须写成 Val）：`controller_location` · `source_location` · `each_at_controller_location` · `each_enemy_at_*` · `*_threat_area` · `attach_controller_location` · `count:cards_in_controller_hand` …
+
+| 糖（禁） | 可组合 Val |
+|---|---|
+| `"controller_location"` | `{ "location_of": { "ref": "controller" } }` |
+| `"source_location"` | `{ "location_of": { "ref": "source" } }` |
+| `"each_at_controller_location"` | `{ "each_in": { "investigators_at": { "location_of": { "ref": "controller" } } } }` |
+| `"each_enemy_at_controller_location"` | `{ "each_in": { "enemies_at": { "location_of": { "ref": "controller" } } } }` |
+| `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
+| `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
+
+简单座位仍可用短字面：`controller` · `performing` · `source` · `active_investigator` · `triggerer` · `memory:<key>`（非空）。  
+**12004**：`amount: Int(1)` + `investigator: "controller"`。糖字面 / 空 memory key → 装载失败。
+
+**地点 / 无控制者卡**：`source` = 本品；*you* = **`triggerer`**（触发该能力的调查员，含 Activate / 反应 / Forced / 免费）——禁止 `controller`；禁止用 `active_investigator` 冒充 *you*（「在你的回合」Cond 另写 `Eq(triggerer, active_investigator)`）。
+
+### 5.2 `Flow` `flow_id` 最小白名单（本版校验用）
+
+装载器对 [`Flow`] 的 `flow_id` 做 **闭集检查**（可随 Catalog 增长扩表；未列 id → 拒绝）。**在白名单 ≠ 运行时 nest** — nest 相对父帧按 §5.0.1 / §4.0.5 判定：
+
+| `flow_id` | 用途 |
+|---|---|
+| `seq.draw.investigator` | 抽玩家牌 |
+| `seq.draw.encounter` | 抽遭遇 |
+| `seq.effect.gain_resource` | 得资源（铸造） |
+| `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
+| `seq.effect.register` | Buff/关键词 Register（12126） |
+| `seq.skill_test` | 检定 nest |
+| `seq.effect.place_clue` | 放线索 |
+| `seq.effect.take_horror` | 承受恐惧 |
+| `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
+| `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
+| `seq.effect.take_damage` | 承受伤害 |
+| `seq.effect.place_doom` | 放毁灭（密谋等；12124） |
+| `seq.effect.lose_resources` | 失去资源（效果叶；12128 fail-by） |
+| `seq.effect.spend_resources` | **花费**资源信封（Pay / 「spend」；核仍 lose_resources） |
+| `seq.effect.lose_action` | 失去行动（效果叶；12158） |
+| `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
+| `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
+| `seq.action.fight` | Fight 行动核（12019） |
+| `seq.effect.heal` | 治疗伤/恐（12117） |
+| `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
+| `seq.engage` | 交战核（12113 mode=effect） |
+| `seq.effect.discover_clue` | 发现线索（12022） |
+| `seq.enemy.attack` | 敌人攻击（12164 不能失去资源时） |
+| `seq.effect.ready` | 重整（12009 不能放线索时） |
+
+12004 / 01088 分别用 draw / gain_resource；NotZ B2–B9 续扩白名单。
+
+---
+
+## 6. `LimitIr` / Pay `costs`
+
+### 6.1 `LimitIr`（封闭）
+
+| 变体 | JSON | L5 |
+|---|---|---|
+| `unlimited` | `"unlimited"` 或 `{ "unlimited": true }` | `limit_remaining = -1` |
+| `once_per_round` | `{ "once_per": "round" }` | 每轮 1 |
+| `once_per_phase` | `{ "once_per": "phase" }` | |
+| `once_per_game` | `{ "once_per": "game" }` | |
+| `once_per_turn` | `{ "once_per": "turn" }` | 每调查员回合 1（12104） |
+| `n_per_round` | `{ "per": "round", "n": k }` | k≥1 |
+
+运行时计数在 Registration/Mount，**不**序列化进 IR。
+
+### 6.2 `costs` = perform Pay（与 `effects` 同构）
+
+**通道费 vs perform（已钉）**
+
+| 费用 | 归属 | AbilitySpec？ |
+|---|---|---|
+| 打出**印刷资源费** | `PLAY_CARD` 通道 FoldCost | ❌ |
+| 激活印刷行动费（`[action]` / N actions） | Activate 通道 FoldCost | ❌ |
+| 冒号附加费（exhaust / spend uses / discard / FAQ additional action / 能力正文 spend N…） | **perform** Pay | ✅ `costs` |
+| 效果体 | Resolve | ✅ `effects` |
+
+**裁决**：perform 费用与效果 **同一套** settle AST（`EffIr`）。**禁止**第二套 `CostIr`；**禁止**把通道印刷资源/`[action]` 塞进 `costs`。
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| `costs` | `PayBody` = `EffIr[]`（可空） | perform Pay 挂载（Pay → AOO → Resolve） |
+| `effects` | `EffectBody` = `EffIr[]`（非空） | Resolve 体 |
+
+**信封 vs 核**：perform `spend_*` 信封 → 核 `lose_*`/扣标记。卡面「失去」在 **effects** 直写 `lose_resources`。
+
+Pay 叶例（perform only）：
+
+```json
+{ "flow": { "flow_id": "seq.effect.exhaust", "env": { "card": { "ref": "source" } } } }
+{ "flow": { "flow_id": "seq.effect.discard_card", "env": { "card": { "ref": "source" } } } }
+{ "flow": { "flow_id": "seq.effect.spend_token", "env": { "token": "ammo", "amount": 1, "card": { "ref": "source" } } } }
+{ "flow": { "flow_id": "seq.effect.spend_action", "env": { "amount": 1, "investigator": "controller" } } }
+```
+
+（末例 = FAQ 1.6 *additional cost to play*；**不是** Play 通道 1 action。Northside 能力正文 spend 5 → perform `spend_resources`，≠ 打出印刷费。）
+
+01088 / Hot Streak：`costs: []`（印刷资源在通道）。  
+10069：`costs` 仅 additional `spend_action ×1`；印刷资源 2 + 通道 1 action 均在通道。  
+12019：`costs` 仅 `spend_token` ammo；`[action]` 在 Activate 通道。  
+12102 / 12028 / Orne：`[action][action]`（N=2）全在 Activate 通道；`costs: []`（或仅有冒号附加费）。
+
+---
+
+## 7. 与 `arkham_rules` 类型对照表
+
+| IR | Rust 现状 | 装载/映射注意 |
+|---|---|---|
+| `AbilitySpecIr` | `ability_ir::AbilitySpecIr` | `deny_unknown_fields` |
+| `AbilityKind` | `ability_ir::AbilityKind`（含 **`Play`**） | IR `free` ↔ runtime `FreeTriggered`；`play` ↔ `PLAY_CARD` Initiation |
+| `hook.flow_id` | `ResponseSpec.sequence_id` | 同义；IR 字段名统一 `flow_id` |
+| `hook.slot` 信封 | `TimingSlot` | 直接映射 |
+| `hook.slot` ST 砖 | `StStep` | **`ST_6_DETERMINE` ↔ 现状 `St6ResolveResult` / `"ST_6_RESOLVE_RESULT"`**（错名待改；IR 不跟错） |
+| `Cond` | 无完整评估器；tags 糖不够 | 评估器后置；须读 `SkillTest` + 未来 `test_kind` |
+| `EffIr` | `eff::Eff` | Nest/Seq/If/Empty/Pass/Ask 同构；Env Ref 解析在装载→解释边界 |
+| `LimitIr` | `limit_remaining: i32` | IR 描述配额规则；剩余次数运行时 |
+| `effect` Nest draw | `eff::draw_one_eff` / Catalog `seq.draw.investigator` | env `investigator=controller` 解析为具体 id |
+
+---
+
+## 8. JSON Schema 形（核可装载约定）
+
+实现约定（Rust serde）：
+
+1. 所有 struct：`#[serde(deny_unknown_fields)]`
+2. 枚举：`#[serde(rename_all = "snake_case")]`；`HookSlot` 用 **已列字面**（`ST_6_DETERMINE` 等保持大写蛇形）
+3. `Cond` / `EffIr` / `LimitIr`：**外部标签**或扁平 atom 二选一，见下（实现已钉）
+
+### 8.1 已钉编码（与样例 / 竖切一致）
+
+**Cond**
+
+- 检定 Flat 糖（仅 `success` / `test_kind` / `fail_by_at_least` / `performing_is`）：
+
+```json
+{ "success": true, "test_kind": "investigation" }
+```
+
+语义 ≡ `All [success(true), test_kind(investigation)]`。
+
+- 关系 / 组合一律 tagged（`eq` / `cmp` / `all` / …）；见 §4.2。
+
+**禁止**同层再写 `trigger`；**禁止**短语级 flat bool。
+
+**Eff Flow**（装入 `SeqGroup.group`）
+
+```json
+{
+  "flow": {
+    "flow_id": "seq.draw.investigator",
+    "env": {
+      "amount": 1,
+      "investigator": "controller"
+    }
+  }
+}
+```
+
+`env` 整数 → `Int`；字符串若 ∈ EnvRef 封闭集 → `Ref`，否则当字面 `Str`（且 Flow 白名单校验可再收紧）。
+
+**Limit**
+
+```json
+{ "once_per": "round" }
+```
+
+---
+
+## 9. 完整实例：12004 Joe Diamond 反应
+
+### 9.1 原文
+
+> \[reaction\] After you successfully investigate: Draw 1 card. (Limit once per round.)
+
+### 9.2 可装载 JSON（封闭）
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "ST_6_DETERMINE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "investigation"
+  },
+  "limit": { "once_per": "round" },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 9.3 自洽检查
+
+| 检查 | 结果 |
+|---|---|
+| hook 无糖 trigger | ✅ `(seq.skill_test, ST_6_DETERMINE)` |
+| 成功在 condition | ✅ `success: true` |
+| 调查 = test_kind 非行动 | ✅ `investigation`；未订 `seq.action.investigate` |
+| ST.6 槽名 Determine | ✅ `ST_6_DETERMINE`；非 RESOLVE/APPLY |
+| effects 为 flows 数组（单步 `[{flow}]`）；叶 Flow 已有 seq | ✅ `seq.draw.investigator` ∈ 白名单 |
+| limit once/round | ✅ |
+| 与旧印 Elder Sign | 正交：旧印成功抽牌+资源属 **ST.7** plan，不进本反应 IR |
+
+### 9.4 树视图
+
+```text
+reaction:0
+├─ kind:      reaction
+├─ hook:      (seq.skill_test, ST_6_DETERMINE)
+├─ condition: success ∧ test_kind=investigation
+├─ limit:     once_per round
+├─ costs:     []
+└─ effect:    Nest seq.draw.investigator
+              env: amount=1, investigator=controller
+```
+
+事件打出完整实例见 [fp-translation-sample-event.md](fp-translation-sample-event.md)（01088 · `ability_kind: play`）。  
+Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-translation-sample-double.md)（10069 · costs 含 action 1 ≠ 通道）。
+
+---
+
+## 10. 反例（必须装载失败）
+
+| JSON 片段 | 拒绝原因 |
+|---|---|
+| `"trigger": "After you successfully investigate"` | 未知字段 / 糖 |
+| `"slot": "ST_6_RESOLVE_RESULT"` | 非封闭 HookSlot |
+| `"slot": "AFTER"` + 无 condition 冒充成功调查 | 合法槽但 **语义错**（过晚）；样例规范不用。结构上 AFTER 可装载，**审卡**用 §0 否决 |
+| `"condition": { "from_action": "investigate" }` | 未知 atom |
+| `"effects": { "template": "draw", "amount": 1 }` | 未知构造；非 Nest |
+| `"effects": { "nest": { "flow_id": "seq.card.12004" } }` | 禁卡面 seq；且不在白名单 |
+| `"test_kind": "investigate_action"` | 非封闭 TestKind |
+| `"limbo_shell": true` 旁路事件外壳 | 未知字段；外壳是 kind 策略 |
+| 缺 `ability_kind` 却另开 `play_card_ir` 形 | 禁止第二套 IR |
+
+---
+
+## 11. 竖切实现
+
+仓库模块：`arkham_rules::ability_ir`  
+- 类型 + `serde` 反序列化（`deny_unknown_fields`）  
+- `validate(&AbilitySpecIr) -> Result<(), AbilityIrError>`（白名单 Nest、ST_6 错名、空 id）  
+- 测：12004 / 12126 / **01088 play** / **10069 Double play** round-trip；糖 trigger / 错槽名应失败  
+- GD：`TriggeredAbilityDescriptor.AbilityKind.PLAY` + `_parse_kind("play")`
+
+---
+
+## 12. 变更
+
+| 日期 | 说明 |
+|---|---|
+| 2026-12-08 | AHLP-105 初版：封闭 AbilitySpecIr；12004 完整实例；对照 Eff/ResponseSpec/StStep |
+| 2026-12-08 | AbilityKind：`free_triggered` → `free`（与 reaction/action 短名对齐） |
+| 2026-12-09 | AHLP-107：`play` 进入封闭 AbilityKind；卡面描述文本一律是能力；切分按机械边界；事件 limbo 外壳 = kind 策略 |
+| 2026-12-09 | AbilityKind 命名：优先规则用语；规则无名可铸造短稳定英文字面，须入表文档化（§2.0） |
+| 2026-12-09 | play：通道 1 action ∉ `costs`；`costs` 仅印刷/冒号/额外费用（§6.2） |
+| 2026-12-09 | AHLP-108：§6.2 钉 *additional cost to play* action ∈ costs（FAQ 1.6 settle）；样例 10069 |
+| 2026-12-09 | Cond 可组合：`Val` 读头 + `eq`/`cmp`/`created_eq`；删短语 flat；Flat 仅检定糖；锚 12102/12036 |
+| 2026-12-09 | `EffIr::Then` 显式（纸面 Then, ≠ Seq）；`CostIr::DiscardSelf`；锚 01564/01565 / Beat Cop |
+| 2026-12-09 | Then 形钉二元 `{ first, then }`（废数组）；语义 = 前段 CREATED≥1 才跑后段 |
+| 2026-12-09 | Then 精化：接合**前后序列组**；字段 `before`/`then`；前组不可被 After 嵌套；成功门闩保 |
+| 2026-12-09 | 镜像硬规则：`EffIr::And` / `Inline`；§5.0 Then/And；§5.0.1 Nest vs Inline；禁 Seq 顶替 |
+| 2026-12-09 | 全量对账 35 已译卡；§5.2 白名单说明 Nest/Inline 共用且 ≠ 必须 Nest |
+| 2026-12-09 | Then/And 两侧钉 **SeqGroup** `{ group: [...] }` 容器（非叶特化）；锚 01564/01565/01693 |
+| 2026-12-09 | §5.0.1 短注：nest/inline 仅标 §4.0.5 时点边界；不收成 flow-only+运行时再判 |
+| 2026-12-09 | **裁决**：卡面 IR **去掉** nest/inline；仅 `Flow` 叶；nest 在装载/执行相对父帧判定；§5.0.1/§5.2 重写 |
+| 2026-12-09 | **AbilitySpec.effects: SeqGroup**（能力体根一律序列组；ST.7 companion 同形） |
+| 2026-12-09 | **撤销** effects 根 `{group}` 包壳：`EffectBody` = Eff 树或 steps 数组；`SeqGroup` 仅 And/Then 两侧 |
+| 2026-12-09 | And/Then 单步侧 = 裸 flow；`{group}` 仅多步边界；effect 默认 flow 列表 |
+| 2026-12-09 | **effects 一律数组**：单 flow = `[{flow}]`；禁止裸 flow 对象 |
+| 2026-12-09 | 字段 **`effect` → `effects`**（flows 数组） |
+| 2026-12-09 | env 禁 `controller_location` 等糖 → `location_of` / `each_in` / `threat_area_of`；SetSpec 可组合 |
+| 2026-12-09 | Ask 去掉 `default_spec`；选择策略（first_viable 等）属 Gate/PI |
+| 2026-12-09 | Ask `candidates` = filter/options；禁 `candidates_spec` 短语 DSL；硬规则 §0 初版禁糖 |
+| 2026-12-09 | §4.5 / Val：`cause_source` + `controller_of`；01522「you defeat」Cond |
+| 2026-12-09 | §1.1 **`play_form`**：对齐 `initiation::PlayForm`（`play_action`/`fast_window`/`fast_timing`）；印刷 Fast. 必须进 IR |
+| 2026-12-09 | `EntityRef::active_investigator`；*during your turn* = `Eq(controller, active_investigator)`（禁 always） |
+| 2026-12-09 | **废 `CostIr`**：`costs` = Pay 挂载，`EffIr[]` 与 effects 同构；exhaust→`seq.effect.exhaust` 等；锚 01546/01575/Beat Cop/M1911 |
+| 2026-12-09 | Spend 信封：`spend_resources` / `spend_action` / `spend_token`；核仍 `lose_*`/扣标记；卡面「失去」直写 `lose_resources`；禁 costs 直接 lose |
+| 2026-12-09 | 费用轴 0：编译可有 amount 0；Pay 展开后仍 0 则丢弃、不 settle；validate 不拒载 |
+| 2026-12-09 | **通道 vs perform**：印刷资源 / Activate N action ∉ costs；AbilitySpec 只编冒号附加费+效果 |
+| 2026-12-10 | `EntityRef::triggerer`：地点/无控制者卡 *you*；禁 controller；禁笼统 active_investigator 顶替 |
