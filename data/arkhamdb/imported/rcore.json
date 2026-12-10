@@ -5179,7 +5179,79 @@
       "count": 4,
       "type": "supplies"
     },
-    "duplicate_of": "03230"
+    "duplicate_of": "03230",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "supply",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01683:heal_target",
+              "kind": "target_entity",
+              "bind_key": "heal_target",
+              "cont": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.heal",
+                      "env": {
+                        "kind": "damage",
+                        "amount": 1,
+                        "target": "memory:heal_target"
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.heal",
+                      "env": {
+                        "kind": "horror",
+                        "amount": 1,
+                        "target": "memory:heal_target"
+                      }
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "investigator_or_ally_asset",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "FIRST_AID_01683_ACTION_JSON"
   },
   "01684": {
     "definition_id": "01684",
@@ -5209,7 +5281,57 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play when you are dealt damage and/or horror.\nCancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.",
-    "duplicate_of": "02261"
+    "duplicate_of": "02261",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "play_form": "fast_timing",
+        "hook": {
+          "flow_id": "seq.effect.take_damage",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "target"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "then": {
+              "before": {
+                "flow": {
+                  "flow_id": "seq.interrupt.cancel",
+                  "env": {
+                    "target_kind": "damage_and_horror",
+                    "max_amount": 5,
+                    "target": "controller",
+                    "bind_cancelled": "cancelled_amount"
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.gain_resource",
+                  "env": {
+                    "amount_plan": "memory:cancelled_amount",
+                    "investigator": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "IVE_HAD_WORSE_01684_PLAY_JSON"
   },
   "01685": {
     "definition_id": "01685",
@@ -5239,7 +5361,35 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "<b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.",
-    "duplicate_of": "60227"
+    "duplicate_of": "60227",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.action.investigate",
+              "env": {
+                "skill": "intellect",
+                "investigator": "controller",
+                "st7_plan": "01685:st7:on_success"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "SEEKING_ANSWERS_01685_PLAY_JSON"
   },
   "01686": {
     "definition_id": "01686",
@@ -5331,7 +5481,47 @@
       "count": 3,
       "type": "supplies"
     },
-    "duplicate_of": "03031"
+    "duplicate_of": "03031",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.action.investigate",
+              "env": {
+                "skill": "intellect",
+                "skill_add_characteristic": "agility",
+                "investigator": "controller",
+                "st7_plan": "01687:st7:after"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "LOCKPICKS_01687_ACTION_JSON"
   },
   "01688": {
     "definition_id": "01688",
@@ -5379,7 +5569,51 @@
       "count": 3,
       "type": "ammo"
     },
-    "duplicate_of": "03234"
+    "duplicate_of": "03234",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "ammo",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.action.fight",
+              "env": {
+                "skill": "combat",
+                "skill_modifier": 2,
+                "damage_bonus": 1,
+                "damage_bonus_gate": "succeed_by_at_least:1",
+                "investigator": "controller",
+                "st7_plan": "01688:st7:on_success"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "DERRINGER_41_01688_ACTION_JSON"
   },
   "01689": {
     "definition_id": "01689",
@@ -5423,7 +5657,49 @@
       "count": 3,
       "type": "charges"
     },
-    "duplicate_of": "51007"
+    "duplicate_of": "51007",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "charge",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.action.investigate",
+              "env": {
+                "skill": "willpower",
+                "skill_modifier": 2,
+                "investigator": "controller",
+                "st7_plan": "01689:st7:on_success"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "RITE_OF_SEEKING_01689_ACTION_JSON"
   },
   "01690": {
     "definition_id": "01690",
@@ -5508,7 +5784,93 @@
         "index": 0
       }
     ],
-    "duplicate_of": "02308"
+    "duplicate_of": "02308",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.enemy.attack",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "target"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "then": {
+              "before": {
+                "flow": {
+                  "flow_id": "seq.interrupt.cancel",
+                  "env": {
+                    "target_kind": "attack_damage",
+                    "sequence": "current"
+                  }
+                }
+              },
+              "then": {
+                "ask": {
+                  "ask_id": "01691:enemy",
+                  "kind": "target_entity",
+                  "bind_key": "divert_enemy",
+                  "cont": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": "attack_damage",
+                        "enemy": "memory:divert_enemy"
+                      }
+                    }
+                  },
+                  "candidates": {
+                    "filter": {
+                      "entity": "enemy",
+                      "at": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "AQUINNAH_01691_REACTION_JSON"
   },
   "01692": {
     "definition_id": "01692",
@@ -5540,7 +5902,36 @@
       "elder_sign"
     ],
     "text": "Fast. Play when you reveal a chaos token that would reduce your skill value to 0 during a skill test (including the [auto_fail] token).\nCancel that token and treat it as an [elder_sign] token, instead.",
-    "duplicate_of": "05324"
+    "duplicate_of": "05324",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "play_form": "fast_timing",
+        "hook": {
+          "flow_id": "seq.skill_test",
+          "slot": "ST_3_REVEAL"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "chaos_token",
+                "token": "step_subject",
+                "treat_as": "elder_sign"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "EUCATASTROPHE_01692_PLAY_JSON"
   },
   "01693": {
     "definition_id": "01693",

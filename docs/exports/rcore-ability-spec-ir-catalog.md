@@ -6,7 +6,7 @@
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
 > 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
 
-**已镜像卡数**：35（rcore 25 + encounter 10）
+**已镜像卡数**：43（rcore 33 + encounter 10）
 
 ## 索引
 
@@ -36,6 +36,14 @@
 | rcore | **01587** | Flashlight | 01087 | 1 |
 | rcore | **01588** | Emergency Cache | 01088 | 1 |
 | rcore | **01597** | Paranoia | 01097 | 1 |
+| rcore | **01683** | First Aid | 03230 | 1 |
+| rcore | **01684** | "I've had worse…" | 02261 | 1 |
+| rcore | **01685** | Seeking Answers | 60227 | 1 |
+| rcore | **01687** | Lockpicks | 03031 | 1 |
+| rcore | **01688** | .41 Derringer | 03234 | 1 |
+| rcore | **01689** | Rite of Seeking | 51007 | 1 |
+| rcore | **01691** | Aquinnah | 02308 | 1 |
+| rcore | **01692** | Eucatastrophe | 05324 | 1 |
 | rcore | **01693** | Emergency Cache | 02194 | 1 |
 | core_encounter | **01113** | Attic | — | 1 |
 | core_encounter | **01114** | Cellar | — | 1 |
@@ -1304,6 +1312,483 @@
           "env": {
             "all": "true",
             "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01683 · First Aid
+
+原码 `03230` · source `FIRST_AID_01683_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (4 supplies). If First Aid has no supplies, discard it.
+> [action] Spend 1 supply: Heal 1 damage and 1 horror from an investigator or [[Ally]] asset in your location.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "supply",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01683:heal_target",
+          "kind": "target_entity",
+          "bind_key": "heal_target",
+          "cont": {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "target": "memory:heal_target"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 1,
+                    "target": "memory:heal_target"
+                  }
+                }
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "investigator_or_ally_asset",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01684 · "I've had worse…"
+
+原码 `02261` · source `IVE_HAD_WORSE_01684_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you are dealt damage and/or horror.
+> Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.effect.take_damage",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "target"
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "damage_and_horror",
+                "max_amount": 5,
+                "target": "controller",
+                "bind_cancelled": "cancelled_amount"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount_plan": "memory:cancelled_amount",
+                "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01685 · Seeking Answers
+
+原码 `60227` · source `SEEKING_ANSWERS_01685_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> <b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.investigate",
+          "env": {
+            "skill": "intellect",
+            "investigator": "controller",
+            "st7_plan": "01685:st7:on_success"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01687 · Lockpicks
+
+原码 `03031` · source `LOCKPICKS_01687_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 supplies). If Lockpicks has no supplies, discard it.
+> [action] Exhaust Lockpicks: <b>Investigate.</b> Add your [agility] value to your skill value for this investigation. If you do not succeed by at least 2, remove 1 supply from Lockpicks.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.investigate",
+          "env": {
+            "skill": "intellect",
+            "skill_add_characteristic": "agility",
+            "investigator": "controller",
+            "st7_plan": "01687:st7:after"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01688 · .41 Derringer
+
+原码 `03234` · source `DERRINGER_41_01688_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 ammo).
+> [action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 1 or more, this attack deals +1 damage. Once per turn, if you succeed by 3 or more, you may take an additional action this turn.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "ammo",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.fight",
+          "env": {
+            "skill": "combat",
+            "skill_modifier": 2,
+            "damage_bonus": 1,
+            "damage_bonus_gate": "succeed_by_at_least:1",
+            "investigator": "controller",
+            "st7_plan": "01688:st7:on_success"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01689 · Rite of Seeking
+
+原码 `51007` · source `RITE_OF_SEEKING_01689_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 charges).
+> [action] Spend 1 charge: <b>Investigate.</b> Investigate using [willpower] instead of [intellect]. You get +2 [willpower] for this test. If you succeed you discover 1 additional clue at this location. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this test, after this test resolves lose all remaining actions and immediately end your turn.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "charge",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.investigate",
+          "env": {
+            "skill": "willpower",
+            "skill_modifier": 2,
+            "investigator": "controller",
+            "st7_plan": "01689:st7:on_success"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01691 · Aquinnah
+
+原码 `02308` · source `AQUINNAH_01691_REACTION_JSON` · pack `rcore`
+
+**EN**
+
+> [reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to any enemy at your location, instead. (You still take horror dealt by the attack.)
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.enemy.attack",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "target"
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "attack_damage",
+                "sequence": "current"
+              }
+            }
+          },
+          "then": {
+            "ask": {
+              "ask_id": "01691:enemy",
+              "kind": "target_entity",
+              "bind_key": "divert_enemy",
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": "attack_damage",
+                    "enemy": "memory:divert_enemy"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01692 · Eucatastrophe
+
+原码 `05324` · source `EUCATASTROPHE_01692_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you reveal a chaos token that would reduce your skill value to 0 during a skill test (including the [auto_fail] token).
+> Cancel that token and treat it as an [elder_sign] token, instead.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.skill_test",
+      "slot": "ST_3_REVEAL"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": {
+            "target_kind": "chaos_token",
+            "token": "step_subject",
+            "treat_as": "elder_sign"
           }
         }
       }

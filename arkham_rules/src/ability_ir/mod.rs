@@ -162,6 +162,8 @@ pub struct CondFlat {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fail_by_at_least: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub succeed_by_at_least: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performing_is: Option<EntityRef>,
 }
 
@@ -192,6 +194,8 @@ pub enum StepField {
     Location,
     /// Absolute fail-by margin on the hooked skill-test frame (ST.6+).
     FailBy,
+    /// Absolute succeed-by margin on the hooked skill-test frame (ST.6+).
+    SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
     CauseSource,
 }
@@ -323,6 +327,8 @@ pub enum CondTagged {
     TestKind(TestKind),
     #[serde(rename = "fail_by_at_least")]
     FailByAtLeast(i32),
+    #[serde(rename = "succeed_by_at_least")]
+    SucceedByAtLeast(i32),
     #[serde(rename = "performing_is")]
     PerformingIs(EntityRef),
 }
@@ -354,6 +360,9 @@ impl Cond {
                 if let Some(n) = flat.fail_by_at_least {
                     atoms.push(Cond::Tagged(CondTagged::FailByAtLeast(n)));
                 }
+                if let Some(n) = flat.succeed_by_at_least {
+                    atoms.push(Cond::Tagged(CondTagged::SucceedByAtLeast(n)));
+                }
                 if let Some(p) = flat.performing_is {
                     atoms.push(Cond::Tagged(CondTagged::PerformingIs(p)));
                 }
@@ -383,6 +392,7 @@ impl Cond {
                 success: None,
                 test_kind: None,
                 fail_by_at_least: None,
+                succeed_by_at_least: None,
                 performing_is: None,
             })
         )
@@ -1161,6 +1171,13 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
                     ));
                 }
             }
+            if let Some(n) = flat.succeed_by_at_least {
+                if n < 1 {
+                    return Err(AbilityIrError::Serde(
+                        "succeed_by_at_least must be >= 1".into(),
+                    ));
+                }
+            }
             Ok(())
         }
         Cond::Tagged(CondTagged::All(xs)) | Cond::Tagged(CondTagged::Any(xs)) => {
@@ -1172,6 +1189,9 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
         Cond::Tagged(CondTagged::Not(inner)) => validate_cond(inner),
         Cond::Tagged(CondTagged::FailByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
             "fail_by_at_least must be >= 1".into(),
+        )),
+        Cond::Tagged(CondTagged::SucceedByAtLeast(n)) if *n < 1 => Err(AbilityIrError::Serde(
+            "succeed_by_at_least must be >= 1".into(),
         )),
         Cond::Tagged(CondTagged::Eq(l, r)) => {
             validate_val(l)?;
@@ -2828,6 +2848,527 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
           "amount": 1,
           "target": "current_agenda",
           "may_advance": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// === Revised Core R5 — thirteen replacement cards (01683–01695; 01693 in R1) ===
+
+/// 01683 First Aid — spend supply: heal 1 damage **and** 1 horror from investigator/Ally here.
+///
+/// Empty-supplies discard is Uses definition / kernel (not this AbilitySpec).
+pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "supply",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01683:heal_target",
+        "kind": "target_entity",
+        "bind_key": "heal_target",
+        "cont": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 1,
+                  "target": "memory:heal_target"
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.heal",
+                "env": {
+                  "kind": "horror",
+                  "amount": 1,
+                  "target": "memory:heal_target"
+                }
+              }
+            }
+          }
+        },
+        "candidates": {
+          "filter": {
+            "entity": "investigator_or_ally_asset",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01684 "I've had worse…" — Fast when dealt damage/horror: cancel ≤5, Then gain that many resources.
+///
+/// Hook uses `take_damage` as the dealt packet seat; horror co-dealt is the same initiation packet
+/// at runtime (not a second AbilitySpec).
+pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.effect.take_damage",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "target"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "damage_and_horror",
+              "max_amount": 5,
+              "target": "controller",
+              "bind_cancelled": "cancelled_amount"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount_plan": "memory:cancelled_amount",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01685 Seeking Answers — Investigate; on success instead discover 2 among here + connecting.
+pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.action.investigate",
+        "env": {
+          "skill": "intellect",
+          "investigator": "controller",
+          "st7_plan": "01685:st7:on_success"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01685 ST.7 — replace default discover with 2 clues among location + connecting.
+pub const SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.discover_clue",
+      "env": {
+        "amount": 2,
+        "investigator": "controller",
+        "location_pool": "here_and_connecting",
+        "replace_default_discover": "true"
+      }
+    }
+  }
+]"#;
+
+/// 01687 Lockpicks — exhaust: Investigate; add agility to skill value; if not succeed-by≥2 remove supply.
+///
+/// Empty-supplies discard is Uses definition / kernel (not this AbilitySpec).
+pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.action.investigate",
+        "env": {
+          "skill": "intellect",
+          "skill_add_characteristic": "agility",
+          "investigator": "controller",
+          "st7_plan": "01687:st7:after"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01687 ST.7 — if not succeed by ≥2, remove 1 supply (effect spend_token, not Pay).
+pub const LOCKPICKS_01687_ST7_AFTER_JSON: &str = r#"[
+  {
+    "if": {
+      "pred": {
+        "not": {
+          "succeed_by_at_least": 2
+        }
+      },
+      "then": {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "supply",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            },
+            "mode": "remove"
+          }
+        }
+      },
+      "else": {
+        "pass": null
+      }
+    }
+  }
+]"#;
+
+/// 01688 .41 Derringer — spend ammo: Fight +2 combat; succeed-by≥1 → +1 damage.
+///
+/// Once-per-turn succeed-by≥3 additional action is a separate ST.7 may-Ask (companion below).
+pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.action.fight",
+        "env": {
+          "skill": "combat",
+          "skill_modifier": 2,
+          "damage_bonus": 1,
+          "damage_bonus_gate": "succeed_by_at_least:1",
+          "investigator": "controller",
+          "st7_plan": "01688:st7:on_success"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01688 ST.7 — once per turn, if succeed-by≥3, may gain 1 additional action this turn.
+pub const DERRINGER_41_01688_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "if": {
+      "pred": {
+        "succeed_by_at_least": 3
+      },
+      "then": {
+        "ask": {
+          "ask_id": "01688:extra_action",
+          "kind": "choose_branch",
+          "bind_key": "extra_action_choice",
+          "cont": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "memory": {
+                      "key": "extra_action_choice"
+                    }
+                  },
+                  {
+                    "lit": "take"
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.spend_action",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller",
+                    "mode": "gain_additional"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          },
+          "candidates": {
+            "options": [
+              "take",
+              "skip"
+            ]
+          }
+        }
+      },
+      "else": {
+        "pass": null
+      }
+    }
+  }
+]"#;
+
+/// 01689 Rite of Seeking — spend charge: Investigate with willpower +2; success → +1 clue.
+///
+/// Skull/cultist/tablet/elder_thing/auto_fail → lose remaining actions / end turn is deferred
+/// (end_turn hook gap).
+pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.action.investigate",
+        "env": {
+          "skill": "willpower",
+          "skill_modifier": 2,
+          "investigator": "controller",
+          "st7_plan": "01689:st7:on_success"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01689 ST.7 — discover 1 additional clue at this location.
+pub const RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON: &str = r#"[
+  {
+    "flow": {
+      "flow_id": "seq.effect.discover_clue",
+      "env": {
+        "amount": 1,
+        "investigator": "controller",
+        "location": {
+          "location_of": {
+            "ref": "controller"
+          }
+        },
+        "mode": "additional"
+      }
+    }
+  }
+]"#;
+
+/// 01691 Aquinnah — when enemy attacks you: exhaust + 1 horror → deal that attack's damage to an enemy here instead.
+///
+/// Horror from the attack still applies (printed). Divert is cancel damage packet + deal equal damage.
+pub const AQUINNAH_01691_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "target"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "attack_damage",
+              "sequence": "current"
+            }
+          }
+        },
+        "then": {
+          "ask": {
+            "ask_id": "01691:enemy",
+            "kind": "target_entity",
+            "bind_key": "divert_enemy",
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": "attack_damage",
+                  "enemy": "memory:divert_enemy"
+                }
+              }
+            },
+            "candidates": {
+              "filter": {
+                "entity": "enemy",
+                "at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01692 Eucatastrophe — Fast when a revealed chaos token would reduce skill value to 0: cancel → elder sign.
+///
+/// Printed "would reduce skill value to 0 (including auto_fail)" is a runtime gate on the
+/// revealed token; IR keeps hook at ST.3 Reveal with open condition (no skill_value proj yet).
+pub const EUCATASTROPHE_01692_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "slot": "ST_3_REVEAL"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.interrupt.cancel",
+        "env": {
+          "target_kind": "chaos_token",
+          "token": "step_subject",
+          "treat_as": "elder_sign"
         }
       }
     }
@@ -8415,6 +8956,189 @@ mod tests {
             DR_MILAN_01533_REACTION_JSON,
             GUARD_DOG_01521_REACTION_JSON,
             DARK_MEMORY_01513_PLAY_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+    #[test]
+    fn rcore_r5_replacement_cards_load() {
+        let first = load_ability_json(FIRST_AID_01683_ACTION_JSON).expect("01683");
+        assert_eq!(
+            first.costs,
+            PayBody::one(pay_spend_token("supply", 1))
+        );
+        match &first.effects.steps[0] {
+            EffIr::Ask { cont, candidates, .. } => {
+                match candidates {
+                    CandidatesIr::Filter(f) => {
+                        assert_eq!(f.entity, FilterEntity::InvestigatorOrAllyAsset);
+                    }
+                    other => panic!("expected filter, got {other:?}"),
+                }
+                match cont.as_ref() {
+                    EffIr::And { left, right } => {
+                        match &left.group[0] {
+                            EffIr::Flow { flow_id, env } => {
+                                assert_eq!(flow_id, "seq.effect.heal");
+                                assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
+                            }
+                            other => panic!("expected heal damage, got {other:?}"),
+                        }
+                        match &right.group[0] {
+                            EffIr::Flow { flow_id, env } => {
+                                assert_eq!(flow_id, "seq.effect.heal");
+                                assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
+                            }
+                            other => panic!("expected heal horror, got {other:?}"),
+                        }
+                    }
+                    other => panic!("expected and heals, got {other:?}"),
+                }
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let worse = load_ability_json(IVE_HAD_WORSE_01684_PLAY_JSON).expect("01684");
+        assert_eq!(worse.play_form, PlayForm::FastTiming);
+        assert_eq!(worse.hook.flow_id, "seq.effect.take_damage");
+        match &worse.effects.steps[0] {
+            EffIr::Then { before, then } => {
+                match &before.group[0] {
+                    EffIr::Flow { flow_id, .. } => {
+                        assert_eq!(flow_id, "seq.interrupt.cancel")
+                    }
+                    other => panic!("expected cancel, got {other:?}"),
+                }
+                match &then.group[0] {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.gain_resource");
+                        assert_eq!(
+                            env.get("amount_plan"),
+                            Some(&EnvValue::Str("memory:cancelled_amount".into()))
+                        );
+                    }
+                    other => panic!("expected gain, got {other:?}"),
+                }
+            }
+            other => panic!("expected then, got {other:?}"),
+        }
+
+        let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
+        match &seek.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.investigate");
+                assert_eq!(
+                    env.get("st7_plan"),
+                    Some(&EnvValue::Str("01685:st7:on_success".into()))
+                );
+            }
+            other => panic!("expected investigate, got {other:?}"),
+        }
+        let seek_st7 =
+            load_eff_json(SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON).expect("01685 st7");
+        assert!(matches!(&seek_st7.steps[0], EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.discover_clue"));
+
+        let picks = load_ability_json(LOCKPICKS_01687_ACTION_JSON).expect("01687");
+        assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
+        match &picks.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.investigate");
+                assert_eq!(
+                    env.get("skill_add_characteristic"),
+                    Some(&EnvValue::Str("agility".into()))
+                );
+            }
+            other => panic!("expected investigate, got {other:?}"),
+        }
+        let picks_st7 = load_eff_json(LOCKPICKS_01687_ST7_AFTER_JSON).expect("01687 st7");
+        match &picks_st7.steps[0] {
+            EffIr::If { pred, then, .. } => {
+                assert_eq!(
+                    pred.normalize(),
+                    Cond::Tagged(CondTagged::Not(Box::new(Cond::Tagged(
+                        CondTagged::SucceedByAtLeast(2)
+                    ))))
+                );
+                match then.as_ref() {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.spend_token");
+                        assert_eq!(env.get("mode"), Some(&EnvValue::Str("remove".into())));
+                    }
+                    other => panic!("expected remove supply, got {other:?}"),
+                }
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+
+        let derringer = load_ability_json(DERRINGER_41_01688_ACTION_JSON).expect("01688");
+        assert_eq!(
+            derringer.costs,
+            PayBody::one(pay_spend_token("ammo", 1))
+        );
+        match &derringer.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.fight");
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+                assert_eq!(
+                    env.get("damage_bonus_gate"),
+                    Some(&EnvValue::Str("succeed_by_at_least:1".into()))
+                );
+            }
+            other => panic!("expected fight, got {other:?}"),
+        }
+        let d_st7 =
+            load_eff_json(DERRINGER_41_01688_ST7_ON_SUCCESS_JSON).expect("01688 st7");
+        assert!(matches!(&d_st7.steps[0], EffIr::If { .. }));
+
+        let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
+        match &rite.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.action.investigate");
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
+                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+            }
+            other => panic!("expected investigate, got {other:?}"),
+        }
+        assert!(matches!(
+            &load_eff_json(RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON)
+                .unwrap()
+                .steps[0],
+            EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.discover_clue"
+        ));
+
+        let aquinnah = load_ability_json(AQUINNAH_01691_REACTION_JSON).expect("01691");
+        assert_eq!(aquinnah.hook.flow_id, "seq.enemy.attack");
+        assert!(aquinnah.costs.steps().iter().any(|c| c == &pay_exhaust_source()));
+        match &aquinnah.effects.steps[0] {
+            EffIr::Then { .. } => {}
+            other => panic!("expected then divert, got {other:?}"),
+        }
+
+        let euca = load_ability_json(EUCATASTROPHE_01692_PLAY_JSON).expect("01692");
+        assert_eq!(euca.hook.slot, HookSlot::St3Reveal);
+        match &euca.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.interrupt.cancel");
+                assert_eq!(
+                    env.get("treat_as"),
+                    Some(&EnvValue::Str("elder_sign".into()))
+                );
+            }
+            other => panic!("expected cancel token, got {other:?}"),
+        }
+
+        for json in [
+            FIRST_AID_01683_ACTION_JSON,
+            IVE_HAD_WORSE_01684_PLAY_JSON,
+            SEEKING_ANSWERS_01685_PLAY_JSON,
+            LOCKPICKS_01687_ACTION_JSON,
+            DERRINGER_41_01688_ACTION_JSON,
+            RITE_OF_SEEKING_01689_ACTION_JSON,
+            AQUINNAH_01691_REACTION_JSON,
+            EUCATASTROPHE_01692_PLAY_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();

@@ -145,7 +145,7 @@
 | **R2** ✅ | 玩家反应 + NotZ 地点 | **01526**/543/546/575 · **01126**/128/130/131/113/114 | place_token / Ask 抽 / evade·fail 反应 / 地点 action·Forced |
 | **R3** ✅ | 经典通用 + NotZ 显现 | **01551**/579/597/523/565/578 · **01166**/162/163/155 | Fight agility / fail-by≤2 / Cancel / 自动躲避 / place_doom / fail-by-each / heal Ask |
 | **R4** ✅ | 武器 / 盟友 / 签名打出 | **01516**/586/587/518/576/533/521/513 | Fight ammo / DiscardSelf / 自动躲避 / investigate shroud / Milan / Guard Dog / Dark Memory |
-| **R5** | 十三替牌 | Lockpicks / Aquinnah / … | 正文在扩展包 |
+| **R5** ✅ | 十三替牌 | **01683**/684/685/687/688/689/691/692 + grant 694/695；deferred 686/690 | SucceedBy；First Aid And heal；Lockpicks/Derringer；Aquinnah divert |
 | **R6** | NotZ 遭遇续 | torch → arkham → tentacles | 显现 / 地点 / 密谋场景 |
 | **R7** | 关键词-only | Aloof/Hunter/… | 挂载登记，不造空 AbilitySpec |
 
@@ -192,7 +192,7 @@
 |---|---|
 | **CondTagged** | `all`/`any`/`not` + `eq`/`cmp`/`created_eq` + 检定标签 |
 | **Val** | `lit`/`ref`/`step`/`proj`/`location_of`/`zone_of`/`char`/`count`/`memory` |
-| **CondFlat** | **仅**检定糖（`success`/`test_kind`/`fail_by_at_least`/`performing_is`） |
+| **CondFlat** | **仅**检定糖（`success`/`test_kind`/`fail_by_at_least`/`succeed_by_at_least`/`performing_is`） |
 
 详见 schema §4 · `internal/cond-composable-redesign-12102.md`。
 
@@ -201,9 +201,10 @@
 | 口径 | 数 |
 |---|---:|
 | 有能力正文（分母） | **189** |
-| **已交付（R1–R4）** | **35** |
-| 关键词挂载（rcore） | **0** |
-| **仍未完成（正文卡）** | **154** |
+| **已交付（R1–R5 AbilitySpecIr）** | **43** |
+| 关键词/Grant 挂载（rcore） | **2**（01694/01695） |
+| R5 deferred（正文缺口） | **2**（01686/01690） |
+| **仍未完成（正文卡）** | **146** |
 | 错误包上已有 12xxx fixture（不计分母） | ~85（B1–B13 + 样例） |
 | 活预览 | [fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) |
 
@@ -274,6 +275,26 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 
+### R5 ✅ · 十三替牌（2026-12-10）
+
+| 卡 | 要点 |
+|---|---|
+| **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
+| **01684** I've had worse | Fast take_damage WHEN；cancel≤5 Then gain `amount_plan` |
+| **01685** Seeking Answers | Investigate + ST.7 replace discover 2 among connecting |
+| **01686** Old Book of Lore | **deferred**（search / immediate play） |
+| **01687** Lockpicks | exhaust Investigate；`skill_add_characteristic:agility`；ST.7 not succeed-by≥2 → remove supply |
+| **01688** .41 Derringer | ammo Fight +2；`damage_bonus_gate:succeed_by_at_least:1`；ST.7 succeed-by≥3 may additional action |
+| **01689** Rite of Seeking | charge Investigate willpower +2；ST.7 +1 clue（符号 end_turn 缺口） |
+| **01690** Scrying | **deferred**（look-at） |
+| **01691** Aquinnah | enemy.attack WHEN；exhaust+horror → cancel attack_damage + Ask divert |
+| **01692** Eucatastrophe | Fast ST.3 Reveal；cancel token `treat_as:elder_sign` |
+| **01693** | （R1 已译） |
+| **01694** Charisma | **grant** 额外 ally slot |
+| **01695** Relic Hunter | **grant** 额外 accessory slot |
+
+Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `rcore_r5_replacement_cards_load`。
+
 ---
 
 ## 6. 每卡 DoD（FP IR）
@@ -306,3 +327,4 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | 2026-12-09 | 硬规则清单：And/Inline；审计已译 IR；01693 And；假 Nest 降级 |
 | 2026-12-09 | **全量对账**：35 卡（rcore+core_encounter）Then/And/Nest§4.0.5；预览从 fixture 重生；core_encounter 镜像同步 |
 | 2026-12-09 | 卡面 IR 去掉 nest/inline；仅 Flow 叶；nest=相对父帧运行时 |
+| 2026-12-10 | **R5**：替牌 8 IR + 2 grant + 2 deferred；`SucceedBy`；累计 **43**/189 剩 **146** |

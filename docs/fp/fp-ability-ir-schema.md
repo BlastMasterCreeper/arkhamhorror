@@ -206,12 +206,12 @@ CondTagged =
   | Eq (Val, Val)
   | Cmp { left: Val, op, right: Val }
   | CreatedEq { step: prev|self_step, n: u32 }
-  | Success bool | TestKind | FailByAtLeast n | PerformingIs EntityRef
+  | Success bool | TestKind | FailByAtLeast n | SucceedByAtLeast n | PerformingIs EntityRef
 
 Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
-  | Step StepField           # … | cause_source（defeat 来源卡）| …
+  | Step StepField           # … | fail_by | succeed_by | cause_source（defeat 来源卡）| …
   | Proj { of: Val, field }  # field: card_type（world::CardType）
   | LocationOf Val
   | ControllerOf Val         # 卡的控制器；you defeat 用
@@ -282,6 +282,7 @@ Val =
 | `success` | 当前检定成败 |
 | `test_kind` | 检定种类（见 §4.4） |
 | `fail_by_at_least` | `fail_by >= n`（n≥1） |
+| `succeed_by_at_least` | `succeed_by >= n`（n≥1） |
 | `performing_is` | 执行者参照 |
 
 新区划 / 攻击 / 神智 / memory **不得**再进 Flat。
@@ -303,6 +304,7 @@ Val =
 | `test_kind` | `SkillTest` **无**该字段；须在 begin 检定时写入（行动/效果入口打标） |
 | `success` | ✅ `SkillTest.success: Option<bool>`（ST.6 后 `Some`） |
 | `fail_by` | ✅ `SkillTest.fail_by` |
+| `succeed_by` | schema `StepField::SucceedBy`；世界字段对齐后置 |
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 
