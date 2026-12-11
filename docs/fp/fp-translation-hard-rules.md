@@ -14,6 +14,7 @@
 | Ask `default_spec` / first_viable | **删**；Gate/PI 管逾期默认 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
+| `env.st7_plan: "id:st7:…"` 字符串挂键 | `flow.st7.on_success` / `on_fail` / `on_fail_by_each` / `after` 内联 EffectBody |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 
 编译期若仍见短语 DSL → **装载失败**，不算译完。
@@ -44,8 +45,9 @@
 
 单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
 
-| 卡面叶 | `{ "flow": { "flow_id", "env" } }` |
+| 卡面叶 | `{ "flow": { "flow_id", "env", "st7"? } }` |
 | 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
+| ST.7 | 检定/行动叶 **内联** `st7.on_*` EffectBody；**禁** `env.st7_plan` 指针外壳 |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。

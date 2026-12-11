@@ -1598,8 +1598,59 @@
               "env": {
                 "skill": "willpower",
                 "difficulty": 3,
-                "investigator": "mover",
-                "st7_plan": "01133:st7:on_fail"
+                "investigator": "mover"
+              },
+              "st7": {
+                "on_fail": [
+                  {
+                    "ask": {
+                      "ask_id": "01133:fail",
+                      "kind": "choose_branch",
+                      "bind_key": "fail_choice",
+                      "cont": {
+                        "if": {
+                          "pred": {
+                            "eq": [
+                              {
+                                "memory": {
+                                  "key": "fail_choice"
+                                }
+                              },
+                              {
+                                "lit": "horror"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "flow": {
+                              "flow_id": "seq.effect.take_horror",
+                              "env": {
+                                "amount": 2,
+                                "investigator": "mover"
+                              }
+                            }
+                          },
+                          "else": {
+                            "flow": {
+                              "flow_id": "seq.effect.move",
+                              "env": {
+                                "move_kind": "move",
+                                "subject": "mover",
+                                "destination": "01125"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "candidates": {
+                        "options": [
+                          "horror",
+                          "rivertown"
+                        ]
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -1874,8 +1925,25 @@
                   "flow_id": "seq.skill_test",
                   "env": {
                     "skill": "intellect",
-                    "difficulty": 4,
-                    "st7_plan": "01136:st7:fail_by_each"
+                    "difficulty": 4
+                  },
+                  "st7": {
+                    "on_fail_by_each": [
+                      {
+                        "flow": {
+                          "flow_id": "seq.effect.place_clue",
+                          "env": {
+                            "amount": 1,
+                            "from": "controller",
+                            "to": {
+                              "location_of": {
+                                "ref": "controller"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
                   }
                 }
               }
@@ -2479,8 +2547,33 @@
               "env": {
                 "skill": "willpower",
                 "difficulty": 4,
-                "investigator": "mover",
-                "st7_plan": "01150:st7:on_fail"
+                "investigator": "mover"
+              },
+              "st7": {
+                "on_fail": [
+                  {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_damage",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "mover"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "mover"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -3010,28 +3103,27 @@
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "agility",
-                "difficulty": 3,
-                "st7_plan": "01162:st7:fail_by_each"
+                "difficulty": 3
+              },
+              "st7": {
+                "on_fail_by_each": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
         ]
       }
     ],
-    "ability_spec_ir_st7": {
-      "01162:st7:fail_by_each": [
-        {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        }
-      ]
-    },
-    "ability_spec_ir_source": "GRASPING_HANDS_01162_REVELATION_JSON · GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON"
+    "ability_spec_ir_source": "GRASPING_HANDS_01162_REVELATION_JSON"
   },
   "01163": {
     "definition_id": "01163",
@@ -3086,28 +3178,27 @@
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
-                "difficulty": 3,
-                "st7_plan": "01163:st7:fail_by_each"
+                "difficulty": 3
+              },
+              "st7": {
+                "on_fail_by_each": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
         ]
       }
     ],
-    "ability_spec_ir_st7": {
-      "01163:st7:fail_by_each": [
-        {
-          "flow": {
-            "flow_id": "seq.effect.take_horror",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        }
-      ]
-    },
-    "ability_spec_ir_source": "ROTTING_REMAINS_01163_REVELATION_JSON · ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON"
+    "ability_spec_ir_source": "ROTTING_REMAINS_01163_REVELATION_JSON"
   },
   "01164": {
     "definition_id": "01164",

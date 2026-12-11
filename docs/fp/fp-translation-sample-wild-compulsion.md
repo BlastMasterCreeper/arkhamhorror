@@ -18,9 +18,9 @@
 
 ### AbilitySpecIr
 
-hook `(seq.encounter.revelation, RESOLVE)` → Nest `seq.skill_test`（willpower / 3 / `st7_plan`）
+hook `(seq.encounter.revelation, RESOLVE)` → `seq.skill_test`（willpower / 3 / 内联 `st7.on_fail_by_each`）
 
-### ST.7 companion EffIr（`on_fail_by_each`）
+### ST.7（已内联于上截 `flow.st7.on_fail_by_each`）
 
 Ask `choose_branch`：`discard`（Nest discard_card hand random）| `resource`（Nest lose_resources ×1）
 
@@ -36,20 +36,79 @@ Ask `choose_branch`：`discard`（Nest discard_card hand random）| `resource`�
 {
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
-  "hook": { "flow_id": "seq.encounter.revelation", "slot": "RESOLVE" },
-  "condition": { "always": null },
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "nest": {
-      "flow_id": "seq.skill_test",
-      "env": {
-        "skill": "willpower",
-        "difficulty": 3,
-        "st7_plan": "12128:st7:fail_by_each"
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail_by_each": [
+            {
+              "ask": {
+                "ask_id": "12128:fail_by",
+                "kind": "choose_branch",
+                "bind_key": "fail_by_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_by_choice"
+                          }
+                        },
+                        {
+                          "lit": "discard"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "from": "hand",
+                          "amount": 1,
+                          "mode": "random",
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.lose_resources",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "discard",
+                    "resource"
+                  ]
+                }
+              }
+            }
+          ]
+        }
       }
     }
-  }
+  ]
 }
 ```
 

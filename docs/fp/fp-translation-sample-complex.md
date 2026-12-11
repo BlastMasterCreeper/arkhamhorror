@@ -63,7 +63,7 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
 | 步 | 本卡 | 说明 |
 |---|---|---|
 | **ST.6 Determine** | 框架判成败 / `fail_by` | **无**卡面 AbilitySpec 订在此开火 |
-| **ST.7 Apply** | `on_fail_by_each` → Ask(must) | 内联 plan；装载侧用 `st7_plan` 字面挂到 Nest env，**不是** `hook.slot=ST_7_APPLY` 的第二份 AbilitySpec |
+| **ST.7 Apply** | `on_fail_by_each` → Ask(must) | **内联** `flow.st7.on_fail_by_each` EffectBody；**不是** `hook.slot=ST_7_APPLY` 的第二份 AbilitySpec；**禁** `env.st7_plan` |
 
 ---
 
@@ -100,58 +100,73 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
           "env": {
             "skill": "intellect",
             "difficulty": 3,
-            "st7_plan": "12126:st7:fail_by_each"
+          },
+          "st7": {
+            "on_fail_by_each": [
+              {
+                "ask": {
+                  "ask_id": "12126:fail_by",
+                  "kind": "choice_must",
+                  "bind_key": "fail_by_choice",
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "fail_by_choice"
+                            }
+                          },
+                          {
+                            "lit": "clue"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.place_clue",
+                          "env": {
+                            "amount": 1,
+                            "from": "controller",
+                            "to": {
+                              "location_of": {
+                                "ref": "controller"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "candidates": {
+                    "options": [
+                      "clue",
+                      "horror"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       }
     }
-  }
+  ]
 }
 ```
 
-### 6.2 ST.7 plan 体（封闭 EffIr 片段 · 非第二 AbilitySpec）
+### 6.2 ST.7 已内联
 
-槽：`on_fail_by_each`（× `fail_by` 由 plan 展开，不在此 Seq 复制）。
-
-```json
-{
-  "ask": {
-    "ask_id": "12126:fail_by",
-    "kind": "choice_must",
-    "candidates": { "options": ["clue", "horror"] },
-    "bind_key": "fail_by_choice",
-    "cont": {
-      "if": {
-        "pred": {
-          "eq": [
-            { "memory": "fail_by_choice" },
-            { "lit": "clue" }
-          ]
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.place_clue",
-            "env": {
-              "amount": 1,
-              "from": "controller",
-              "to": { "location_of": { "ref": "controller" } }
-            }
-          }
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.take_horror",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        }
-      }
-    }
-  }
-}
-```
+槽：`on_fail_by_each`（× `fail_by` 由 plan 展开，不在父 Seq 复制）。见上截 `flow.st7`。
 
 Ask 用结构化 `candidates`（filter/options）；**禁** `candidates_spec` 短语 DSL；逾期默认属 Gate/PI（**无** `default_spec`）。答案本身不进 IR。
 
@@ -171,14 +186,12 @@ revelation:0
               ├─ then: Nest seq.effect.register
               │         env: template=keyword_surge, bearer=self
               └─ else: Nest seq.skill_test
-                        env: skill=intellect, difficulty=3,
-                             st7_plan=12126:st7:fail_by_each
-                             │
-                             └─ [ST.7 plan · on_fail_by_each]  (companion EffIr)
+                        env: skill=intellect, difficulty=3
+                        st7.on_fail_by_each:
                                   Ask choice_must → bind fail_by_choice
                                   └─ If memory_eq(fail_by_choice, clue)
-                                     ├─ then: Nest seq.effect.place_clue
-                                     └─ else: Nest seq.effect.take_horror
+                                     ├─ then: flow seq.effect.place_clue
+                                     └─ else: flow seq.effect.take_horror
 ```
 
 ---
@@ -186,7 +199,7 @@ revelation:0
 ## 8. 与旧 compiled_abilities 对照（一句）
 
 旧 JSON：`template: if_else` + `skill_test` + `choice_must` 糖树。  
-FP IR：显现 hook 真拆；If=effect Cond；叶全是 **Nest 已有/已铸造 seq** 或 **Ask**；ST.7 体单独 EffIr，经 `st7_plan` 字面附着，禁止父 Seq 后缀。
+FP IR：显现 hook 真拆；If=effect Cond；叶全是 **flow** 或 **Ask**；ST.7 体 **内联** 在 `flow.st7`，禁止父 Seq 后缀 / `st7_plan` 指针。
 
 ---
 
@@ -227,7 +240,7 @@ load_eff_json(st7 ask)        → validate_eff → serde → load 再相等
 | hook 无糖 trigger | ✅ `(seq.encounter.revelation, RESOLVE)` |
 | 时点≠条件 | ✅ If 在 effect；Ability.condition=Always |
 | 无 ST.6 错名 | ✅ 本卡不订 ST.6；全局仍禁 `ST_6_RESOLVE_RESULT` |
-| ST.7 不进父 Seq | ✅ companion EffIr + `st7_plan` 字面 |
+| ST.7 不进父 Seq | ✅ `flow.st7.on_fail_by_each` 内联 EffectBody |
 | PI=Ask 非 nest | ✅ `choice_must` |
 | Nest ∈ 白名单 | ✅ register / skill_test / place_clue / take_horror |
 | 与 Joe 正交 | ✅ Joe=ST.6 reaction+test_kind；本卡=revelation+ST.7 plan |

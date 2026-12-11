@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | hook | `(seq.encounter.revelation, RESOLVE)` |
-| effect | Nest `seq.skill_test` agility/3 + `st7_plan` |
+| effect | `seq.skill_test` agility/3 + 内联 `st7.on_fail_by_each` |
 | ST.7 | Ask `choose_branch` → lose_action **或** place_clue |
 
 常量：`DOWNPOUR_12158_REVELATION_JSON` · `DOWNPOUR_12158_ST7_FAIL_BY_EACH_JSON`。

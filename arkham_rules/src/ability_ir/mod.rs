@@ -668,6 +668,33 @@ impl<'de> Deserialize<'de> for EffectBody {
     }
 }
 
+/// ST.7 Apply-results plan — **inline** on the skill-test / action [`EffIr::Flow`].
+///
+/// Slot bodies are ordinary [`EffectBody`] arrays (same shape as ability `effects`).
+/// **Not** a second AbilitySpec; **not** a `st7_plan` string pointer in `env`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct St7PlanIr {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_success: Option<EffectBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_fail: Option<EffectBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_fail_by_each: Option<EffectBody>,
+    /// Post-apply / “after this test” card plan (not ST.6 After hook).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<EffectBody>,
+}
+
+impl St7PlanIr {
+    pub fn is_empty(&self) -> bool {
+        self.on_success.is_none()
+            && self.on_fail.is_none()
+            && self.on_fail_by_each.is_none()
+            && self.after.is_none()
+    }
+}
+
 /// Effect IR — closed M2 subset (no free `Do(Intent)`).
 ///
 /// **Grimoire effect connectors** ([`Then`], [`And`]) are first-class — do **not**
@@ -681,16 +708,20 @@ pub enum EffIr {
     Empty,
     #[serde(rename = "pass")]
     Pass,
-    /// Catalog / cast `seq.*` reference (`flow_id` + `env`).
+    /// Catalog / cast `seq.*` reference (`flow_id` + `env` + optional inline [`st7`](St7PlanIr)).
     ///
-    /// Wire: `{ "flow": { "flow_id", "env" } }`.
+    /// Wire: `{ "flow": { "flow_id", "env", "st7"? } }`.
     /// **Does not** encode nest vs inline — that is judged vs the parent timing frame
     /// at load/execute ([15 §4.0.5](super)). A single ability body has no intrinsic nest.
+    /// ST.7 card consequences nest under `st7` — **ban** `env.st7_plan` string pointers.
     #[serde(rename = "flow")]
     Flow {
         flow_id: FlowId,
         #[serde(default)]
         env: BTreeMap<String, EnvValue>,
+        /// Inline ST.7 plan (success / fail / fail-by-each / after).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        st7: Option<St7PlanIr>,
     },
     /// Structural ordered steps **without** Grimoire connector force.
     ///
@@ -1282,6 +1313,10 @@ fn validate_cast_flow_env(
     if !NEST_FLOW_WHITELIST.contains(&flow_id.as_str()) {
         return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
     }
+    if env.contains_key("st7_plan") {
+        // Crystal: ST.7 body nests under flow.st7 — no string pointer shell.
+        return Err(AbilityIrError::NestEnvBadRef("st7_plan".into()));
+    }
     for v in env.values() {
         match v {
             EnvValue::Int(_) => {}
@@ -1304,6 +1339,27 @@ fn validate_cast_flow_env(
                 }
             }
         }
+    }
+    Ok(())
+}
+
+fn validate_st7_plan(plan: &St7PlanIr) -> Result<(), AbilityIrError> {
+    if plan.is_empty() {
+        return Err(AbilityIrError::Serde(
+            "flow.st7 must set at least one of on_success / on_fail / on_fail_by_each / after"
+                .into(),
+        ));
+    }
+    for body in [
+        plan.on_success.as_ref(),
+        plan.on_fail.as_ref(),
+        plan.on_fail_by_each.as_ref(),
+        plan.after.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        validate_effect_body(body)?;
     }
     Ok(())
 }
@@ -1331,7 +1387,13 @@ fn validate_seq_group(g: &SeqGroup) -> Result<(), AbilityIrError> {
 fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
     match eff {
         EffIr::Empty | EffIr::Pass => Ok(()),
-        EffIr::Flow { flow_id, env } => validate_cast_flow_env(flow_id, env),
+        EffIr::Flow { flow_id, env, st7 } => {
+            validate_cast_flow_env(flow_id, env)?;
+            if let Some(plan) = st7 {
+                validate_st7_plan(plan)?;
+            }
+            Ok(())
+        }
         EffIr::Seq(xs) => {
             if xs.len() < 2 {
                 return Err(AbilityIrError::SeqTooShort);
@@ -2424,8 +2486,20 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "difficulty": 3,
-          "st7_plan": "01162:st7:fail_by_each"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail_by_each": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -2464,8 +2538,20 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 3,
-          "st7_plan": "01163:st7:fail_by_each"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail_by_each": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3068,8 +3154,22 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
         "flow_id": "seq.action.investigate",
         "env": {
           "skill": "intellect",
-          "investigator": "controller",
-          "st7_plan": "01685:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller",
+                  "location_pool": "here_and_connecting",
+                  "replace_default_discover": "true"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3124,8 +3224,36 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
         "env": {
           "skill": "intellect",
           "skill_add_characteristic": "agility",
-          "investigator": "controller",
-          "st7_plan": "01687:st7:after"
+          "investigator": "controller"
+        },
+        "st7": {
+          "after": [
+            {
+              "if": {
+                "pred": {
+                  "not": {
+                    "succeed_by_at_least": 2
+                  }
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.spend_token",
+                    "env": {
+                      "token": "supply",
+                      "amount": 1,
+                      "card": {
+                        "ref": "source"
+                      },
+                      "mode": "remove"
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3198,8 +3326,63 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
           "skill_modifier": 2,
           "damage_bonus": 1,
           "damage_bonus_gate": "succeed_by_at_least:1",
-          "investigator": "controller",
-          "st7_plan": "01688:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "if": {
+                "pred": {
+                  "succeed_by_at_least": 3
+                },
+                "then": {
+                  "ask": {
+                    "ask_id": "01688:extra_action",
+                    "kind": "choose_branch",
+                    "bind_key": "extra_action_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "extra_action_choice"
+                              }
+                            },
+                            {
+                              "lit": "take"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.spend_action",
+                            "env": {
+                              "amount": 1,
+                              "investigator": "controller",
+                              "mode": "gain_additional"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "take",
+                        "skip"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3298,8 +3481,26 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
         "env": {
           "skill": "willpower",
           "skill_modifier": 2,
-          "investigator": "controller",
-          "st7_plan": "01689:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "mode": "additional"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3752,8 +3953,25 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
-              "difficulty": 4,
-              "st7_plan": "01136:st7:fail_by_each"
+              "difficulty": 4
+            },
+            "st7": {
+              "on_fail_by_each": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.place_clue",
+                    "env": {
+                      "amount": 1,
+                      "from": "controller",
+                      "to": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -3809,8 +4027,33 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
         "env": {
           "skill": "willpower",
           "difficulty": 4,
-          "investigator": "mover",
-          "st7_plan": "01150:st7:on_fail"
+          "investigator": "mover"
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "and": {
+                "left": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
+                    }
+                  }
+                },
+                "right": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3872,8 +4115,59 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
         "env": {
           "skill": "willpower",
           "difficulty": 3,
-          "investigator": "mover",
-          "st7_plan": "01133:st7:on_fail"
+          "investigator": "mover"
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "01133:fail",
+                "kind": "choose_branch",
+                "bind_key": "fail_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_choice"
+                          }
+                        },
+                        {
+                          "lit": "horror"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "mover"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.move",
+                        "env": {
+                          "move_kind": "move",
+                          "subject": "mover",
+                          "destination": "01125"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "horror",
+                    "rivertown"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3951,8 +4245,63 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "difficulty": 3,
-          "st7_plan": "12158:st7:fail_by_each"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail_by_each": [
+            {
+              "ask": {
+                "ask_id": "12158:fail_by",
+                "kind": "choose_branch",
+                "bind_key": "fail_by_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_by_choice"
+                          }
+                        },
+                        {
+                          "lit": "action"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.lose_action",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.place_clue",
+                        "env": {
+                          "amount": 1,
+                          "from": "controller",
+                          "to": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "action",
+                    "clue"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -4034,8 +4383,28 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "difficulty": 3,
-          "st7_plan": "12165:st7:on_fail"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "investigator": {
+                    "each_in": {
+                      "investigators_at": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -4695,8 +5064,20 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
-              "difficulty": 3,
-              "st7_plan": "12130:st7:fail_by_each"
+              "difficulty": 3
+            },
+            "st7": {
+              "on_fail_by_each": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -4743,8 +5124,57 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "difficulty": 3,
-          "st7_plan": "12192:st7:on_fail"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                },
+                {
+                  "ask": {
+                    "ask_id": "12192:discard_asset",
+                    "kind": "discard_select",
+                    "bind_key": "discarded_asset",
+                    "cont": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "card": "memory:discarded_asset",
+                          "amount": 1,
+                          "mode": "chosen",
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "filter": {
+                        "entity": "card",
+                        "card_types": [
+                          "asset"
+                        ],
+                        "zones": [
+                          "play"
+                        ],
+                        "owned_by": {
+                          "ref": "controller"
+                        },
+                        "story": false
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
         }
       }
     }
@@ -5104,8 +5534,79 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 4,
-          "st7_plan": "12191:st7:on_fail"
+          "difficulty": 4
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "12191:fail",
+                "kind": "choose_branch",
+                "bind_key": "fail_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_choice"
+                          }
+                        },
+                        {
+                          "lit": "doom_asset"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "ask": {
+                        "ask_id": "12191:pick_asset",
+                        "kind": "target_entity",
+                        "bind_key": "picked_asset",
+                        "cont": {
+                          "flow": {
+                            "flow_id": "seq.effect.place_doom",
+                            "env": {
+                              "amount": 1,
+                              "target": "memory:picked_asset"
+                            }
+                          }
+                        },
+                        "candidates": {
+                          "filter": {
+                            "entity": "card",
+                            "card_types": [
+                              "asset"
+                            ],
+                            "zones": [
+                              "play"
+                            ],
+                            "owned_by": {
+                              "ref": "controller"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_damage",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "controller"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "doom_asset",
+                    "damage"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -5641,8 +6142,38 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
-              "difficulty": 4,
-              "st7_plan": "12161:st7:on_fail"
+              "difficulty": 4
+            },
+            "st7": {
+              "on_fail": [
+                {
+                  "seq": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.place_clue",
+                        "env": {
+                          "amount": 1,
+                          "from": "controller",
+                          "to": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           }
         },
@@ -5651,8 +6182,38 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
-              "difficulty": 2,
-              "st7_plan": "12161:st7:on_fail"
+              "difficulty": 2
+            },
+            "st7": {
+              "on_fail": [
+                {
+                  "seq": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.place_clue",
+                        "env": {
+                          "amount": 1,
+                          "from": "controller",
+                          "to": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           }
         }
@@ -5710,8 +6271,60 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 4,
-          "st7_plan": "12176:st7:on_fail"
+          "difficulty": 4
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "12176:fail",
+                "kind": "choose_branch",
+                "bind_key": "fail_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_choice"
+                          }
+                        },
+                        {
+                          "lit": "damage"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_damage",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "controller",
+                          "direct": "true"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "controller",
+                          "direct": "true"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "damage",
+                    "horror"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -5880,8 +6493,64 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
         "env": {
           "skill": "combat",
           "skill_modifier": 1,
-          "investigator": "controller",
-          "st7_plan": "12086:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "ask": {
+                "ask_id": "12086:discard_bonus",
+                "kind": "choose_branch",
+                "bind_key": "bonus_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "bonus_choice"
+                          }
+                        },
+                        {
+                          "lit": "discard"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "seq": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.discard_card",
+                            "env": {
+                              "card": "self"
+                            }
+                          }
+                        },
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.take_damage",
+                            "env": {
+                              "amount": 1,
+                              "target": "skill_test_target"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "discard",
+                    "keep"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -6188,8 +6857,66 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
-              "difficulty": 4,
-              "st7_plan": "12131:st7:on_fail"
+              "difficulty": 4
+            },
+            "st7": {
+              "on_fail": [
+                {
+                  "ask": {
+                    "ask_id": "12131:fail",
+                    "kind": "choose_branch",
+                    "bind_key": "fail_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "fail_choice"
+                              }
+                            },
+                            {
+                              "lit": "self_damage_2"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_damage",
+                            "env": {
+                              "amount": 2,
+                              "investigator": "controller"
+                            }
+                          }
+                        },
+                        "else": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_horror",
+                            "env": {
+                              "amount": 1,
+                              "investigator": {
+                                "each_in": {
+                                  "investigators_at": {
+                                    "location_of": {
+                                      "ref": "controller"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "self_damage_2",
+                        "each_horror_1"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -6198,8 +6925,66 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
-              "difficulty": 2,
-              "st7_plan": "12131:st7:on_fail"
+              "difficulty": 2
+            },
+            "st7": {
+              "on_fail": [
+                {
+                  "ask": {
+                    "ask_id": "12131:fail",
+                    "kind": "choose_branch",
+                    "bind_key": "fail_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "fail_choice"
+                              }
+                            },
+                            {
+                              "lit": "self_damage_2"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_damage",
+                            "env": {
+                              "amount": 2,
+                              "investigator": "controller"
+                            }
+                          }
+                        },
+                        "else": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_horror",
+                            "env": {
+                              "amount": 1,
+                              "investigator": {
+                                "each_in": {
+                                  "investigators_at": {
+                                    "location_of": {
+                                      "ref": "controller"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "self_damage_2",
+                        "each_horror_1"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -6287,8 +7072,20 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
         "flow_id": "seq.action.evade",
         "env": {
           "skill": "agility",
-          "investigator": "controller",
-          "st7_plan": "12079:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 1,
+                  "target": "skill_test_target"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -6327,8 +7124,68 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
         "env": {
           "skill": "intellect",
           "skill_modifier": 1,
-          "investigator": "controller",
-          "st7_plan": "12088:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "ask": {
+                "ask_id": "12088:discard_shroud",
+                "kind": "choose_branch",
+                "bind_key": "bonus_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "bonus_choice"
+                          }
+                        },
+                        {
+                          "lit": "discard"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "seq": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.discard_card",
+                            "env": {
+                              "card": "self"
+                            }
+                          }
+                        },
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.register",
+                            "env": {
+                              "template": "location_shroud_minus_1_until_end_of_round",
+                              "bearer": {
+                                "location_of": {
+                                  "ref": "controller"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "discard",
+                    "keep"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -6414,8 +7271,50 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 3,
-          "st7_plan": "12194:st7:on_fail"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.lose_action",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                },
+                {
+                  "ask": {
+                    "ask_id": "12194:cardtype",
+                    "kind": "choose_branch",
+                    "bind_key": "named_cardtype",
+                    "cont": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "mode": "all_matching",
+                          "zone": "hand",
+                          "investigator": "controller",
+                          "cardtype": "memory:named_cardtype",
+                          "exclude_weakness": "true"
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "asset",
+                        "event",
+                        "skill"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
         }
       }
     }
@@ -6483,8 +7382,36 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 3,
-          "st7_plan": "12195:st7:on_fail"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "12195:cardtype",
+                "kind": "choose_branch",
+                "bind_key": "named_cardtype",
+                "cont": {
+                  "flow": {
+                    "flow_id": "seq.effect.discard_card",
+                    "env": {
+                      "mode": "one_matching_each",
+                      "zone": "hand",
+                      "investigator": "each_investigator",
+                      "cardtype": "memory:named_cardtype"
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "asset",
+                    "event",
+                    "skill"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -6670,8 +7597,64 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
         "env": {
           "skill": "combat",
           "skill_modifier": 3,
-          "investigator": "controller",
-          "st7_plan": "12028:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "ask": {
+                "ask_id": "12028:exhaust_bonus",
+                "kind": "choose_branch",
+                "bind_key": "bonus_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "bonus_choice"
+                          }
+                        },
+                        {
+                          "lit": "exhaust"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "seq": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.exhaust",
+                            "env": {
+                              "card": "self"
+                            }
+                          }
+                        },
+                        {
+                          "flow": {
+                            "flow_id": "seq.effect.take_damage",
+                            "env": {
+                              "amount": 2,
+                              "target": "skill_test_target"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "exhaust",
+                    "keep"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -6757,8 +7740,21 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
           "skill": "combat",
           "skill_modifier": 2,
           "damage_bonus": 1,
-          "investigator": "controller",
-          "st7_plan": "12055:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.gain_resource",
+                "env": {
+                  "amount": 5,
+                  "investigator": "controller",
+                  "gate": "defeated_this_attack"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -7114,8 +8110,35 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
                     }
                   }
                 }
-              },
-              "st7_plan": "12127:st7:on_fail"
+              }
+            },
+            "st7": {
+              "on_fail": [
+                {
+                  "seq": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.take_damage",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "mode": "random",
+                          "zone": "hand",
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           }
         },
@@ -7249,8 +8272,84 @@ pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
           "skill": "agility",
           "skill_modifier_per_clue": 1,
           "skill_modifier_max": 3,
-          "investigator": "controller",
-          "st7_plan": "12037:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "ask": {
+                "ask_id": "12037:flee",
+                "kind": "choose_branch",
+                "bind_key": "flee_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "flee_choice"
+                          }
+                        },
+                        {
+                          "lit": "flee"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "seq": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.engage",
+                            "env": {
+                              "mode": "disengage_all",
+                              "investigator": "controller"
+                            }
+                          }
+                        },
+                        {
+                          "ask": {
+                            "ask_id": "12037:destination",
+                            "kind": "target_entity",
+                            "bind_key": "picked_location",
+                            "cont": {
+                              "flow": {
+                                "flow_id": "seq.effect.move",
+                                "env": {
+                                  "move_kind": "move",
+                                  "subject": "controller",
+                                  "destination": "memory:picked_location"
+                                }
+                              }
+                            },
+                            "candidates": {
+                              "filter": {
+                                "entity": "location",
+                                "at": {
+                                  "connecting_to": {
+                                    "ref": "controller"
+                                  }
+                                },
+                                "revealed": true
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "flee",
+                    "stay"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -7354,8 +8453,84 @@ pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
           "skill": "agility",
           "skill_modifier_per_clue": 2,
           "skill_modifier_max": 6,
-          "investigator": "controller",
-          "st7_plan": "12037:st7:on_success"
+          "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "ask": {
+                "ask_id": "12037:flee",
+                "kind": "choose_branch",
+                "bind_key": "flee_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "flee_choice"
+                          }
+                        },
+                        {
+                          "lit": "flee"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "seq": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.engage",
+                            "env": {
+                              "mode": "disengage_all",
+                              "investigator": "controller"
+                            }
+                          }
+                        },
+                        {
+                          "ask": {
+                            "ask_id": "12037:destination",
+                            "kind": "target_entity",
+                            "bind_key": "picked_location",
+                            "cont": {
+                              "flow": {
+                                "flow_id": "seq.effect.move",
+                                "env": {
+                                  "move_kind": "move",
+                                  "subject": "controller",
+                                  "destination": "memory:picked_location"
+                                }
+                              }
+                            },
+                            "candidates": {
+                              "filter": {
+                                "entity": "location",
+                                "at": {
+                                  "connecting_to": {
+                                    "ref": "controller"
+                                  }
+                                },
+                                "revealed": true
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "flee",
+                    "stay"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -7466,8 +8641,19 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
-              "difficulty": 4,
-              "st7_plan": "12157:st7:on_success"
+              "difficulty": 4
+            },
+            "st7": {
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discard_card",
+                    "env": {
+                      "card": "self"
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -8031,8 +9217,63 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
-              "difficulty": 3,
-              "st7_plan": "12126:st7:fail_by_each"
+              "difficulty": 3
+            },
+            "st7": {
+              "on_fail_by_each": [
+                {
+                  "ask": {
+                    "ask_id": "12126:fail_by",
+                    "kind": "choice_must",
+                    "bind_key": "fail_by_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "fail_by_choice"
+                              }
+                            },
+                            {
+                              "lit": "clue"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.place_clue",
+                            "env": {
+                              "amount": 1,
+                              "from": "controller",
+                              "to": {
+                                "location_of": {
+                                  "ref": "controller"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_horror",
+                            "env": {
+                              "amount": 1,
+                              "investigator": "controller"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "clue",
+                        "horror"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -8543,8 +9784,60 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
-          "difficulty": 3,
-          "st7_plan": "12128:st7:fail_by_each"
+          "difficulty": 3
+        },
+        "st7": {
+          "on_fail_by_each": [
+            {
+              "ask": {
+                "ask_id": "12128:fail_by",
+                "kind": "choose_branch",
+                "bind_key": "fail_by_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_by_choice"
+                          }
+                        },
+                        {
+                          "lit": "discard"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "from": "hand",
+                          "amount": 1,
+                          "mode": "random",
+                          "investigator": "controller"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.lose_resources",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "discard",
+                    "resource"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -8612,6 +9905,7 @@ mod tests {
         EffIr::Flow {
             flow_id: flow_id.into(),
             env,
+            st7: None,
         }
     }
 
@@ -8702,7 +9996,7 @@ mod tests {
         assert!(spec.costs.steps().is_empty());
 
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
                 assert_eq!(
@@ -8752,7 +10046,7 @@ mod tests {
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
         assert!(spec.costs.steps().is_empty(), "printed resource is Play channel");
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
                 assert_eq!(
@@ -8792,7 +10086,7 @@ mod tests {
             other => panic!("expected All, got {other:?}"),
         }
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -8817,7 +10111,7 @@ mod tests {
         );
         assert_eq!(spec.costs, PayBody::one(pay_exhaust_source()));
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -8919,7 +10213,7 @@ mod tests {
             other => panic!("expected All filter, got {other:?}"),
         }
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
             }
@@ -8935,7 +10229,7 @@ mod tests {
         assert_eq!(rev.ability_kind, AbilityKind::Revelation);
         assert_eq!(rev.hook.flow_id, "seq.enter_hand");
         match &rev.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(env.get("to"), Some(&EnvValue::Val(Val::threat_area_of(Val::entity(EntityRef::Controller)))));
             }
@@ -8954,7 +10248,7 @@ mod tests {
         assert_eq!(act.ability_kind, AbilityKind::Action);
         assert!(act.costs.steps().is_empty(), "activate [action]x2 is channel");
         match &act.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.discard_card");
                 assert_eq!(env.get("card"), Some(&EnvValue::Str("self".into())));
             }
@@ -9002,7 +10296,7 @@ mod tests {
                         match then.as_ref() {
                             EffIr::Then { before, then: after } => {
                                 match before.group.as_slice() {
-                                    [EffIr::Flow { flow_id, env }] => {
+                                    [EffIr::Flow { flow_id, env, .. }] => {
                                         assert_eq!(flow_id, "seq.effect.place_doom");
                                         assert_eq!(
                                             env.get("target"),
@@ -9013,7 +10307,7 @@ mod tests {
                                     other => panic!("expected place_doom before, got {other:?}"),
                                 }
                                 match after.group.as_slice() {
-                                    [EffIr::Flow { flow_id, env }] => {
+                                    [EffIr::Flow { flow_id, env, .. }] => {
                                         assert_eq!(flow_id, "seq.agenda.advance");
                                         assert!(env.is_empty(), "agenda.advance IR needs no env");
                                     }
@@ -9048,7 +10342,7 @@ mod tests {
     fn wild_compulsion_12128_revelation_and_st7_load() {
         let spec = load_ability_json(WILD_COMPULSION_12128_REVELATION_JSON).expect("12128");
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
@@ -9064,7 +10358,7 @@ mod tests {
                         then, else_branch, ..
                     } => {
                         match then.as_ref() {
-                            EffIr::Flow { flow_id, env } => {
+                            EffIr::Flow { flow_id, env, .. } => {
                                 assert_eq!(flow_id, "seq.effect.discard_card");
                                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("random".into())));
                             }
@@ -9120,7 +10414,7 @@ mod tests {
                     other => panic!("expected filter, got {other:?}"),
                 }
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.place_token");
                         assert_eq!(env.get("token"), Some(&EnvValue::Str("ammo".into())));
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -9135,7 +10429,7 @@ mod tests {
         assert_eq!(cryptic.play_form, PlayForm::FastWindow);
         match &cryptic.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
-                EffIr::Flow { flow_id, env } => {
+                EffIr::Flow { flow_id, env, .. } => {
                     assert_eq!(flow_id, "seq.draw.investigator");
                     assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
                 }
@@ -9163,7 +10457,7 @@ mod tests {
         let south = load_ability_json(SOUTHSIDE_01126_ACTION_JSON).expect("01126");
         assert!(matches!(south.limit, LimitIr::OncePer { once_per: LimitPeriod::Game }));
         match &south.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
             }
@@ -9172,7 +10466,7 @@ mod tests {
 
         let mary = load_ability_json(ST_MARYS_01128_ACTION_JSON).expect("01128");
         match &mary.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
@@ -9182,7 +10476,7 @@ mod tests {
 
         let dt_res = load_ability_json(DOWNTOWN_01130_ACTION_JSON).expect("01130");
         match &dt_res.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(
                     env.get("investigator"),
@@ -9204,7 +10498,7 @@ mod tests {
         let attic = load_ability_json(ATTIC_01113_FORCED_JSON).expect("01113");
         assert_eq!(attic.hook.flow_id, "seq.effect.move");
         match &attic.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
             }
@@ -9213,7 +10507,7 @@ mod tests {
 
         let cellar = load_ability_json(CELLAR_01114_FORCED_JSON).expect("01114");
         match &cellar.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
             }
@@ -9242,7 +10536,7 @@ mod tests {
     fn rcore_r3_fight_cancel_revelation_locations_load() {
         let backstab = load_ability_json(BACKSTAB_01551_PLAY_JSON).expect("01551");
         match &backstab.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(2)));
@@ -9274,7 +10568,7 @@ mod tests {
 
         let paranoia = load_ability_json(PARANOIA_01597_REVELATION_JSON).expect("01597");
         match &paranoia.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.lose_resources");
                 assert_eq!(env.get("all"), Some(&EnvValue::Str("true".into())));
             }
@@ -9331,7 +10625,7 @@ mod tests {
             "01578 must not nest default evasion attempt"
         );
         match &cunning.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.evade");
                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
                 assert_eq!(
@@ -9347,7 +10641,7 @@ mod tests {
         match &evils.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match before.group.as_slice() {
-                    [EffIr::Flow { flow_id, env }] => {
+                    [EffIr::Flow { flow_id, env, .. }] => {
                         assert_eq!(flow_id, "seq.effect.place_doom");
                         assert_eq!(
                             env.get("target"),
@@ -9361,7 +10655,7 @@ mod tests {
                     other => panic!("expected place_doom before, got {other:?}"),
                 }
                 match then.group.as_slice() {
-                    [EffIr::Flow { flow_id, env }] => {
+                    [EffIr::Flow { flow_id, env, .. }] => {
                         assert_eq!(flow_id, "seq.agenda.advance");
                         assert!(env.is_empty(), "agenda.advance IR needs no env");
                     }
@@ -9373,13 +10667,16 @@ mod tests {
 
         let hands = load_ability_json(GRASPING_HANDS_01162_REVELATION_JSON).expect("01162");
         match &hands.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, st7 } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                assert_eq!(
-                    env.get("st7_plan"),
-                    Some(&EnvValue::Str("01162:st7:fail_by_each".into()))
-                );
+                assert!(!env.contains_key("st7_plan"));
+                let plan = st7.as_ref().expect("inline st7");
+                let body = plan.on_fail_by_each.as_ref().expect("on_fail_by_each");
+                match &body.steps[0] {
+                    EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+                    other => panic!("expected damage flow, got {other:?}"),
+                }
             }
             other => panic!("expected skill_test flow, got {other:?}"),
         }
@@ -9391,9 +10688,16 @@ mod tests {
 
         let rotting = load_ability_json(ROTTING_REMAINS_01163_REVELATION_JSON).expect("01163");
         match &rotting.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, st7 } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
+                assert!(!env.contains_key("st7_plan"));
+                let plan = st7.as_ref().expect("inline st7");
+                let body = plan.on_fail_by_each.as_ref().expect("on_fail_by_each");
+                match &body.steps[0] {
+                    EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+                    other => panic!("expected horror flow, got {other:?}"),
+                }
             }
             other => panic!("expected skill_test flow, got {other:?}"),
         }
@@ -9450,7 +10754,7 @@ mod tests {
     fn rcore_r4_weapons_allies_signature_load() {
         let auto = load_ability_json(AUTOMATIC_45_01516_ACTION_JSON).expect("01516");
         match &auto.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
@@ -9482,7 +10786,7 @@ mod tests {
 
         let light = load_ability_json(FLASHLIGHT_01587_ACTION_JSON).expect("01587");
         match &light.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(env.get("shroud_modifier"), Some(&EnvValue::Int(-2)));
             }
@@ -9510,7 +10814,7 @@ mod tests {
         assert_eq!(cat.costs, PayBody::one(pay_discard_source()));
         match &cat.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
-                EffIr::Flow { flow_id, env } => {
+                EffIr::Flow { flow_id, env, .. } => {
                     assert_eq!(flow_id, "seq.effect.evade");
                     assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
                 }
@@ -9543,7 +10847,7 @@ mod tests {
         match &dark.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match before.group.as_slice() {
-                    [EffIr::Flow { flow_id, env }] => {
+                    [EffIr::Flow { flow_id, env, .. }] => {
                         assert_eq!(flow_id, "seq.effect.place_doom");
                         assert_eq!(
                             env.get("target"),
@@ -9553,7 +10857,7 @@ mod tests {
                     other => panic!("expected place_doom before, got {other:?}"),
                 }
                 match then.group.as_slice() {
-                    [EffIr::Flow { flow_id, env }] => {
+                    [EffIr::Flow { flow_id, env, .. }] => {
                         assert_eq!(flow_id, "seq.agenda.advance");
                         assert!(env.is_empty());
                     }
@@ -9598,14 +10902,14 @@ mod tests {
                 match cont.as_ref() {
                     EffIr::And { left, right } => {
                         match &left.group[0] {
-                            EffIr::Flow { flow_id, env } => {
+                            EffIr::Flow { flow_id, env, .. } => {
                                 assert_eq!(flow_id, "seq.effect.heal");
                                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("damage".into())));
                             }
                             other => panic!("expected heal damage, got {other:?}"),
                         }
                         match &right.group[0] {
-                            EffIr::Flow { flow_id, env } => {
+                            EffIr::Flow { flow_id, env, .. } => {
                                 assert_eq!(flow_id, "seq.effect.heal");
                                 assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
                             }
@@ -9630,7 +10934,7 @@ mod tests {
                     other => panic!("expected cancel, got {other:?}"),
                 }
                 match &then.group[0] {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.gain_resource");
                         assert_eq!(
                             env.get("amount_plan"),
@@ -9645,12 +10949,10 @@ mod tests {
 
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
         match &seek.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, st7 } => {
                 assert_eq!(flow_id, "seq.action.investigate");
-                assert_eq!(
-                    env.get("st7_plan"),
-                    Some(&EnvValue::Str("01685:st7:on_success".into()))
-                );
+                assert!(!env.contains_key("st7_plan"));
+                assert!(st7.as_ref().and_then(|p| p.on_success.as_ref()).is_some());
             }
             other => panic!("expected investigate, got {other:?}"),
         }
@@ -9661,7 +10963,7 @@ mod tests {
         let picks = load_ability_json(LOCKPICKS_01687_ACTION_JSON).expect("01687");
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(
                     env.get("skill_add_characteristic"),
@@ -9680,7 +10982,7 @@ mod tests {
                     ))))
                 );
                 match then.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.spend_token");
                         assert_eq!(env.get("mode"), Some(&EnvValue::Str("remove".into())));
                     }
@@ -9696,7 +10998,7 @@ mod tests {
             PayBody::one(pay_spend_token("ammo", 1))
         );
         match &derringer.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
                 assert_eq!(
@@ -9712,7 +11014,7 @@ mod tests {
 
         let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
         match &rite.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
@@ -9737,7 +11039,7 @@ mod tests {
         let euca = load_ability_json(EUCATASTROPHE_01692_PLAY_JSON).expect("01692");
         assert_eq!(euca.hook.slot, HookSlot::St3Reveal);
         match &euca.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.interrupt.cancel");
                 assert_eq!(
                     env.get("treat_as"),
@@ -9773,7 +11075,7 @@ mod tests {
         ] {
             let spec = load_ability_json(json).unwrap_or_else(|e| panic!("{id}: {e}"));
             match &spec.effects.steps[0] {
-                EffIr::Flow { flow_id, env } => {
+                EffIr::Flow { flow_id, env, .. } => {
                     assert_eq!(flow_id, "seq.effect.resign");
                     assert_eq!(
                         env.get("investigator"),
@@ -9818,11 +11120,12 @@ mod tests {
                 EffIr::Flow {
                     flow_id: "seq.effect.spend_resources".into(),
                     env,
+                    st7: None,
                 }
             })
         );
         match &north.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.discover_clue");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
             }
@@ -9843,7 +11146,7 @@ mod tests {
                     EffIr::Flow { flow_id, .. } if flow_id == "seq.effect.register"
                 ));
                 match else_branch.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.skill_test");
                         assert_eq!(env.get("skill"), Some(&EnvValue::Str("intellect".into())));
                     }
@@ -9862,7 +11165,7 @@ mod tests {
         let woods = load_ability_json(ARKHAM_WOODS_01150_FORCED_JSON).expect("01150");
         assert_eq!(woods.hook.flow_id, "seq.effect.move");
         match &woods.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)));
@@ -9906,7 +11209,7 @@ mod tests {
         assert_eq!(hot.ability_kind, AbilityKind::Play);
         assert!(hot.costs.steps().is_empty());
         match &hot.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.gain_resource");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(10)));
             }
@@ -9953,7 +11256,7 @@ mod tests {
                     other => panic!("expected draw flow in before group, got {other:?}"),
                 }
                 match &then.group[0] {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.discover_clue");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                     }
@@ -9974,7 +11277,7 @@ mod tests {
         let hunch = load_ability_json(WORKING_A_HUNCH_01537_PLAY_JSON).expect("01537");
         assert!(hunch.costs.steps().is_empty());
         match &hunch.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.discover_clue");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(1)));
             }
@@ -10013,7 +11316,7 @@ mod tests {
                     other => panic!("expected filter, got {other:?}"),
                 }
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.take_damage");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                         assert_eq!(
@@ -10046,7 +11349,7 @@ mod tests {
     fn downpour_12158_revelation_and_st7_load() {
         let spec = load_ability_json(DOWNPOUR_12158_REVELATION_JSON).expect("12158");
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
             }
@@ -10084,18 +11387,16 @@ mod tests {
     fn crossfire_12165_revelation_and_st7_on_fail_load() {
         let spec = load_ability_json(CROSSFIRE_12165_REVELATION_JSON).expect("12165");
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, st7 } => {
                 assert_eq!(flow_id, "seq.skill_test");
-                assert_eq!(
-                    env.get("st7_plan"),
-                    Some(&EnvValue::Str("12165:st7:on_fail".into()))
-                );
+                assert!(!env.contains_key("st7_plan"));
+                assert!(st7.as_ref().and_then(|p| p.on_fail.as_ref()).is_some());
             }
             other => panic!("expected skill_test flow, got {other:?}"),
         }
         let eff = load_eff_json(CROSSFIRE_12165_ST7_ON_FAIL_JSON).expect("on_fail");
         match &eff.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("investigator"),
@@ -10115,7 +11416,7 @@ mod tests {
             PayBody::one(pay_spend_token("ammo", 1))
         );
         match &spec.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
@@ -10134,7 +11435,7 @@ mod tests {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 2);
                 match &xs[0] {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.place_doom");
                         assert_eq!(
                             env.get("target"),
@@ -10180,7 +11481,7 @@ mod tests {
             }
         );
         match &orne.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.draw.investigator");
                 assert_eq!(env.get("amount"), Some(&EnvValue::Int(3)));
             }
@@ -10222,7 +11523,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "discard_select");
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.discard_card");
                         assert_eq!(
                             env.get("card"),
@@ -10275,7 +11576,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.move");
                         assert_eq!(
                             env.get("destination"),
@@ -10300,7 +11601,7 @@ mod tests {
                             EffIr::Seq(inner) => {
                                 assert_eq!(inner.len(), 3);
                                 match &inner[2] {
-                                    EffIr::Flow { flow_id, env } => {
+                                    EffIr::Flow { flow_id, env, .. } => {
                                         assert_eq!(flow_id, "seq.engage");
                                         assert_eq!(
                                             env.get("mode"),
@@ -10415,7 +11716,7 @@ mod tests {
 
         let herald = load_ability_json(HERALD_OF_FLAME_12178_FORCED_JSON).expect("12178");
         match &herald.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
                     env.get("target"),
@@ -10498,7 +11799,7 @@ mod tests {
         let rev = load_ability_json(UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON).expect("rev");
         assert_eq!(rev.ability_kind, AbilityKind::Revelation);
         match &rev.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
                     env.get("to"),
@@ -10520,7 +11821,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "choose_branch");
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.skill_test");
                         assert_eq!(
                             env.get("skill"),
@@ -10537,12 +11838,10 @@ mod tests {
 
         let putrid = load_ability_json(PUTRID_VAPORS_12192_REVELATION_JSON).expect("12192");
         match &putrid.effects.steps[0] {
-            EffIr::Flow { env, .. } => {
+            EffIr::Flow { env, st7, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                assert_eq!(
-                    env.get("st7_plan"),
-                    Some(&EnvValue::Str("12192:st7:on_fail".into()))
-                );
+                assert!(!env.contains_key("st7_plan"));
+                assert!(st7.as_ref().and_then(|p| p.on_fail.as_ref()).is_some());
             }
             other => panic!("expected nest, got {other:?}"),
         }
@@ -10688,7 +11987,7 @@ mod tests {
             EffIr::Ask { kind, cont, .. } => {
                 assert_eq!(kind, "target_entity");
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.heal");
                         assert_eq!(env.get("kind"), Some(&EnvValue::Str("horror".into())));
                     }
@@ -10752,7 +12051,7 @@ mod tests {
 
         let bottle = load_ability_json(BROKEN_BOTTLE_12086_ACTION_JSON).expect("12086");
         match &bottle.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
             }
@@ -10779,7 +12078,7 @@ mod tests {
         let knight = load_ability_json(QUEENS_KNIGHT_12177_FORCED_JSON).expect("12177");
         assert_eq!(knight.hook.flow_id, "seq.effect.take_damage");
         match &knight.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("target"), Some(&EnvValue::Str("elokoss".into())))
             }
@@ -10801,7 +12100,7 @@ mod tests {
     fn b11_gold_bug_mutated_shove_load() {
         let rev = load_ability_json(GOLD_BUG_12098_REVELATION_JSON).expect("12098 rev");
         match &rev.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.zone.move");
                 assert_eq!(
                     env.get("to"),
@@ -10863,7 +12162,7 @@ mod tests {
     fn b11_flashlight_dissonance_torment_elokoss_load() {
         let light = load_ability_json(HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON).expect("12088");
         match &light.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.investigate");
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
             }
@@ -10874,7 +12173,7 @@ mod tests {
 
         let diss = load_ability_json(DISSONANCE_12194_REVELATION_JSON).expect("12194");
         match &diss.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
             }
@@ -10990,7 +12289,7 @@ mod tests {
             EffIr::Seq(xs) => {
                 assert_eq!(xs.len(), 3);
                 match &xs[0] {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.register");
                         assert_eq!(
                             env.get("template"),
@@ -11034,7 +12333,7 @@ mod tests {
 
         let evils = load_ability_json(EMERGENT_EVILS_12135_ACTION_JSON).expect("12135");
         match &evils.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.resign");
                 assert_eq!(
                     env.get("investigator"),
@@ -11067,7 +12366,7 @@ mod tests {
     fn b13_cracks_sewer_arcane_load() {
         let c37 = load_ability_json(THROUGH_THE_CRACKS_12037_PLAY_JSON).expect("12037");
         match &c37.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.evade");
                 assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(3)));
             }
@@ -11075,7 +12374,7 @@ mod tests {
         }
         let c41 = load_ability_json(THROUGH_THE_CRACKS_12041_PLAY_JSON).expect("12041");
         match &c41.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
+            EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.evade");
                 assert_eq!(env.get("skill_modifier_per_clue"), Some(&EnvValue::Int(2)));
                 assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(6)));
@@ -11147,7 +12446,7 @@ mod tests {
                 assert_eq!(kind, "assign_amount");
                 assert_eq!(bind_key, "resource_shares");
                 match cont.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.gain_resource");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(8)));
                         assert_eq!(
@@ -11623,7 +12922,7 @@ mod tests {
                     })
                 );
                 match then.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, .. } => {
                         assert_eq!(flow_id, "seq.effect.register");
                         assert_eq!(
                             env.get("template"),
@@ -11633,14 +12932,12 @@ mod tests {
                     other => panic!("then nest register, got {other:?}"),
                 }
                 match else_branch.as_ref() {
-                    EffIr::Flow { flow_id, env } => {
+                    EffIr::Flow { flow_id, env, st7 } => {
                         assert_eq!(flow_id, "seq.skill_test");
                         assert_eq!(env.get("skill"), Some(&EnvValue::Str("intellect".into())));
                         assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
-                        assert_eq!(
-                            env.get("st7_plan"),
-                            Some(&EnvValue::Str("12126:st7:fail_by_each".into()))
-                        );
+                        assert!(!env.contains_key("st7_plan"));
+                        assert!(st7.as_ref().and_then(|p| p.on_fail_by_each.as_ref()).is_some());
                     }
                     other => panic!("else nest skill_test, got {other:?}"),
                 }

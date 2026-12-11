@@ -341,12 +341,14 @@ SeqGroup   = EffIr | { group: [EffIr; ≥1] }
 EffIr =
   | Empty
   | Pass
-  | Flow { flow_id: FlowId, env: EnvMap }     // Catalog/铸造引用；不标 nest/inline
+  | Flow { flow_id: FlowId, env: EnvMap, st7?: St7PlanIr }
   | Seq [EffIr]                               // 结构序；**不是**纸面 And/Then
   | Then { before: SeqGroup, then: SeqGroup } // Grimoire **Then**
   | And { left: SeqGroup, right: SeqGroup }   // Grimoire **And**
   | If { pred: Cond, then: EffIr, else: EffIr }
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
+St7PlanIr = { on_success?: EffectBody, on_fail?: EffectBody,
+              on_fail_by_each?: EffectBody, after?: EffectBody }
 CandidatesIr = Filter(CandidateFilter) | Options [String]
 CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val, … }
 ```
@@ -355,7 +357,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 |---|---|---|
 | `Empty` | `Empty` | 框架完备空结算（CREATED 语义另议） |
 | `Pass` | `Pass` | 无 CREATED |
-| `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env" } }`；**单能力体无内禀 nest** |
+| `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env", "st7"? } }`；**单能力体无内禀 nest**；ST.7 后果**内联**在 `st7`（**禁** `env.st7_plan` 字符串指针） |
 | `Seq` | 右结合结构序 | **禁止**顶替纸面 **And** / **Then** |
 | `EffectBody` | 能力体根 | **一律数组** `[flow, …]`；单 flow = `[{flow}]`；**禁止**裸 flow / `{group}` |
 | `SeqGroup` | Then/And 侧 | 单步裸 Eff；**仅**多步需要边界时用 `{ "group": […] }` |
@@ -409,7 +411,8 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 **卡面 `effect` 树不写 `nest` / `inline`。** 单条能力本身没有 nest；nest 是相对**父帧 / 时点**的运行时关系。
 
-- 卡面叶只留 **`flow`**（`flow_id` + `env`）。
+- 卡面叶只留 **`flow`**（`flow_id` + `env` + 可选内联 `st7`）。
+- **ST.7**：检定/行动叶上写 `st7.on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）。**禁止** `env.st7_plan` 字面挂键；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释 `Flow.body`。
 - Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
 
@@ -732,3 +735,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-09 | **通道 vs perform**：印刷资源 / Activate N action ∉ costs；AbilitySpec 只编冒号附加费+效果 |
 | 2026-12-10 | `EntityRef::triggerer`：地点/无控制者卡 *you*；禁 controller；禁笼统 active_investigator 顶替 |
 | 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, WOULD)` |
+| 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |

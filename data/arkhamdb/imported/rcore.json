@@ -5392,8 +5392,22 @@
               "flow_id": "seq.action.investigate",
               "env": {
                 "skill": "intellect",
-                "investigator": "controller",
-                "st7_plan": "01685:st7:on_success"
+                "investigator": "controller"
+              },
+              "st7": {
+                "on_success": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.discover_clue",
+                      "env": {
+                        "amount": 2,
+                        "investigator": "controller",
+                        "location_pool": "here_and_connecting",
+                        "replace_default_discover": "true"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -5524,8 +5538,36 @@
               "env": {
                 "skill": "intellect",
                 "skill_add_characteristic": "agility",
-                "investigator": "controller",
-                "st7_plan": "01687:st7:after"
+                "investigator": "controller"
+              },
+              "st7": {
+                "after": [
+                  {
+                    "if": {
+                      "pred": {
+                        "not": {
+                          "succeed_by_at_least": 2
+                        }
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.spend_token",
+                          "env": {
+                            "token": "supply",
+                            "amount": 1,
+                            "card": {
+                              "ref": "source"
+                            },
+                            "mode": "remove"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -5616,8 +5658,63 @@
                 "skill_modifier": 2,
                 "damage_bonus": 1,
                 "damage_bonus_gate": "succeed_by_at_least:1",
-                "investigator": "controller",
-                "st7_plan": "01688:st7:on_success"
+                "investigator": "controller"
+              },
+              "st7": {
+                "on_success": [
+                  {
+                    "if": {
+                      "pred": {
+                        "succeed_by_at_least": 3
+                      },
+                      "then": {
+                        "ask": {
+                          "ask_id": "01688:extra_action",
+                          "kind": "choose_branch",
+                          "bind_key": "extra_action_choice",
+                          "cont": {
+                            "if": {
+                              "pred": {
+                                "eq": [
+                                  {
+                                    "memory": {
+                                      "key": "extra_action_choice"
+                                    }
+                                  },
+                                  {
+                                    "lit": "take"
+                                  }
+                                ]
+                              },
+                              "then": {
+                                "flow": {
+                                  "flow_id": "seq.effect.spend_action",
+                                  "env": {
+                                    "amount": 1,
+                                    "investigator": "controller",
+                                    "mode": "gain_additional"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "pass": null
+                              }
+                            }
+                          },
+                          "candidates": {
+                            "options": [
+                              "take",
+                              "skip"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -5702,8 +5799,26 @@
               "env": {
                 "skill": "willpower",
                 "skill_modifier": 2,
-                "investigator": "controller",
-                "st7_plan": "01689:st7:on_success"
+                "investigator": "controller"
+              },
+              "st7": {
+                "on_success": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.discover_clue",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller",
+                        "location": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
+                        },
+                        "mode": "additional"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
