@@ -455,7 +455,7 @@ EnvValue =
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
 | `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
 | `seq.effect.take_damage` | 承受伤害 |
-| `seq.effect.place_doom` | 放毁灭（密谋等；12124） |
+| `seq.effect.place_doom` | 放毁灭（密谋等；12124 / **01166**）；`target: current_agenda`；卡文 *can cause … to advance* → env **`may_advance: true`**（非独立 advance 步；运行时 nest `seq.agenda.advance`） |
 | `seq.effect.lose_resources` | 失去资源（效果叶；12128 fail-by） |
 | `seq.effect.spend_resources` | **花费**资源信封（Pay / 「spend」；核仍 lose_resources） |
 | `seq.effect.lose_action` | 失去行动（效果叶；12158） |

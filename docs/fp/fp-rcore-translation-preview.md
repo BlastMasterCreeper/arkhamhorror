@@ -1172,6 +1172,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
+第二句推进**不是**独立 effects 步：落在同条 `seq.effect.place_doom` 的 **`may_advance: true`**（与 12124 Cosmic Evils agenda 支同构；运行时 nest `seq.agenda.advance`）。**未漏译。**
+
 ```json
 {
   "ability_id": "revelation:0",
