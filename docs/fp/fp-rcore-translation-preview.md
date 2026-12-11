@@ -49,8 +49,8 @@
 | R3 | **01565** | Ward of Protection | 01065 | event | `play` | done | `WARD_OF_PROTECTION_01565_PLAY_JSON` |
 | R3 | **01578** | Cunning Distraction | 01078 | event | `play` | done | `CUNNING_DISTRACTION_01578_PLAY_JSON` |
 | R3 | **01166** | Ancient Evils | — | treachery | `revelation` | done | `ANCIENT_EVILS_01166_REVELATION_JSON` |
-| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `GRASPING_HANDS_01162_REVELATION_JSON` |
-| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `ROTTING_REMAINS_01163_REVELATION_JSON` |
+| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `GRASPING_HANDS_01162_REVELATION_JSON` · `…_ST7_FAIL_BY_EACH_JSON` |
+| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `ROTTING_REMAINS_01163_REVELATION_JSON` · `…_ST7_FAIL_BY_EACH_JSON` |
 | R3 | **01155** | Arkham Woods | — | location | `action` | done | `ARKHAM_WOODS_01155_ACTION_JSON` |
 
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
@@ -1217,6 +1217,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [agility] (3). For each point you fail by, take 1 damage.
 
+**显现**（`seq.skill_test` agility/3；装载挂键 `st7_plan` → 下截完整 ST.7 体）：
+
 ```json
 {
   "ability_id": "revelation:0",
@@ -1245,11 +1247,29 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
+**ST.7 `on_fail_by_each`**（完整效果体 · `GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON` · 每差 1 → `take_damage`×1）：
+
+```json
+[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_damage",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+]
+```
+
 ### 01163 Rotting Remains · `revelation`
 
 **EN**
 
 > **Revelation** - Test [willpower] (3). For each point you fail by, take 1 horror.
+
+**显现**（`seq.skill_test` willpower/3；装载挂键 `st7_plan` → 下截完整 ST.7 体）：
 
 ```json
 {
@@ -1277,6 +1297,22 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     }
   ]
 }
+```
+
+**ST.7 `on_fail_by_each`**（完整效果体 · `ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON` · 每差 1 → `take_horror`×1）：
+
+```json
+[
+  {
+    "flow": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": "controller"
+      }
+    }
+  }
+]
 ```
 
 ### 01155 Arkham Woods · `action`

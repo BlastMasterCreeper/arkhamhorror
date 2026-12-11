@@ -37,6 +37,7 @@ def main() -> None:
                     "src": card.get("ability_spec_ir_source") or "",
                     "text": (card.get("text") or "").strip(),
                     "ir": ir,
+                    "st7": card.get("ability_spec_ir_st7") or {},
                 }
             )
 
@@ -86,6 +87,16 @@ def main() -> None:
         lines.append(json.dumps(r["ir"], ensure_ascii=False, indent=2))
         lines.append("```")
         lines.append("")
+        st7 = r.get("st7") or {}
+        if st7:
+            lines.append(
+                "**ST.7 companion EffIr**（`ability_spec_ir_st7` · 完整效果体，与 `st7_plan` 同键）"
+            )
+            lines.append("")
+            lines.append("```json")
+            lines.append(json.dumps(st7, ensure_ascii=False, indent=2))
+            lines.append("```")
+            lines.append("")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines), encoding="utf-8")

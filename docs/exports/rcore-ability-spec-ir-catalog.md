@@ -91,24 +91,24 @@
     "costs": [],
     "effects": [
       {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda"
-            }
-          }
-        },
         "then": {
-          "flow": {
-            "flow_id": "seq.agenda.advance",
-            "env": {}
+          "before": {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": "current_agenda"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.agenda.advance",
+              "env": {}
+            }
           }
         }
       }
-    }
     ]
   }
 ]
@@ -2694,7 +2694,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
 
 ## 01162 · Grasping Hands
 
-pack `core_encounter`
+source `GRASPING_HANDS_01162_REVELATION_JSON · GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON` · pack `core_encounter`
 
 **EN**
 
@@ -2730,9 +2730,27 @@ pack `core_encounter`
 ]
 ```
 
+**ST.7 companion EffIr**（`ability_spec_ir_st7` · 完整效果体，与 `st7_plan` 同键）
+
+```json
+{
+  "01162:st7:fail_by_each": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
 ## 01163 · Rotting Remains
 
-pack `core_encounter`
+source `ROTTING_REMAINS_01163_REVELATION_JSON · ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON` · pack `core_encounter`
 
 **EN**
 
@@ -2768,6 +2786,24 @@ pack `core_encounter`
 ]
 ```
 
+**ST.7 companion EffIr**（`ability_spec_ir_st7` · 完整效果体，与 `st7_plan` 同键）
+
+```json
+{
+  "01163:st7:fail_by_each": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
 ## 01166 · Ancient Evils
 
 source `arkham_rules::ability_ir` · pack `core_encounter`
@@ -2792,24 +2828,24 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda"
-            }
-          }
-        },
         "then": {
-          "flow": {
-            "flow_id": "seq.agenda.advance",
-            "env": {}
+          "before": {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": "current_agenda"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.agenda.advance",
+              "env": {}
+            }
           }
         }
       }
-    }
     ]
   }
 ]

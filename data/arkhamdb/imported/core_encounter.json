@@ -3017,7 +3017,21 @@
           }
         ]
       }
-    ]
+    ],
+    "ability_spec_ir_st7": {
+      "01162:st7:fail_by_each": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      ]
+    },
+    "ability_spec_ir_source": "GRASPING_HANDS_01162_REVELATION_JSON · GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON"
   },
   "01163": {
     "definition_id": "01163",
@@ -3079,7 +3093,21 @@
           }
         ]
       }
-    ]
+    ],
+    "ability_spec_ir_st7": {
+      "01163:st7:fail_by_each": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      ]
+    },
+    "ability_spec_ir_source": "ROTTING_REMAINS_01163_REVELATION_JSON · ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON"
   },
   "01164": {
     "definition_id": "01164",
