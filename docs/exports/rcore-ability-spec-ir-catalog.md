@@ -1,6 +1,6 @@
 # Revised Core · AbilitySpecIr 原文对照
 
-> 生成日期：2026-12-10  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+> 生成日期：2026-12-11  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
 >
 > 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
@@ -1032,7 +1032,7 @@
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.action.evade",
+          "flow_id": "seq.effect.evade",
           "env": {
             "mode": "automatic",
             "target": {

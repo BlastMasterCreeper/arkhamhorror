@@ -1123,7 +1123,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01578 Cunning Distraction · `play`
 
-个人版：保留粗体 **Evade.**；写明不进行躲避尝试。IR = `seq.action.evade` + `mode=automatic`（非整段裸 `seq.effect.evade`）。
+个人版：保留粗体 **Evade.**（指示符 = 标签/包装，不译 `seq.action.evade`）；写明不进行躲避尝试。IR = 原生效果 **`seq.effect.evade`** + `mode=automatic`。
 
 **EN（个人版）**
 
@@ -1145,7 +1145,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.action.evade",
+        "flow_id": "seq.effect.evade",
         "env": {
           "mode": "automatic",
           "target": {
@@ -2770,4 +2770,4 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
-| 2026-12-10 | **01578 Cunning**：个人版 *Instead of making an evasion attempt*；IR `seq.action.evade` + `mode=automatic` |
+| 2026-12-10 | **01578 Cunning**：个人版 *Instead of making an evasion attempt*；指示符仅标签；IR `seq.effect.evade` `automatic` |

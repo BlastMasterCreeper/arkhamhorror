@@ -2310,12 +2310,12 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01578 Cunning Distraction — bold **Evade.** action designator; personal rewrite
-/// skips the derived evasion attempt and settles automatic multi-evade.
+/// 01578 Cunning Distraction — personal rewrite: instead of an evasion attempt,
+/// automatically evade all enemies at your location.
 ///
-/// IR: **`seq.action.evade`** shell + `mode: automatic` (no skill test) +
-/// `each_in` enemies at controller location → effect kernel. Not bare
-/// `seq.effect.evade` (that shape is Stray Cat — no designator).
+/// Bold **Evade.** is an action-designator **label/wrapper only** — it does **not**
+/// become a fixed `seq.action.evade` flow. Translate the native ability effect:
+/// **`seq.effect.evade`** + `mode: automatic` + multi-target at controller location.
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2331,7 +2331,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.action.evade",
+        "flow_id": "seq.effect.evade",
         "env": {
           "mode": "automatic",
           "target": {
@@ -9266,14 +9266,14 @@ mod tests {
         let cunning = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578");
         match &cunning.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
-                assert_eq!(flow_id, "seq.action.evade");
+                assert_eq!(flow_id, "seq.effect.evade");
                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
                 assert_eq!(
                     env.get("target"),
                     Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }
-            other => panic!("expected action.evade flow, got {other:?}"),
+            other => panic!("expected effect.evade flow, got {other:?}"),
         }
 
         let evils = load_ability_json(ANCIENT_EVILS_01166_REVELATION_JSON).expect("01166");
