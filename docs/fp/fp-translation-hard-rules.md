@@ -71,7 +71,8 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
   - **perform（Crystal）**：**整条**带 `action_type` 的能力结算（一次发起 → 一次 perform）。**必然不花行动**（通道 / `[action]` 在发起）。Ammo/exhaust 等 = perform **自带**额外费。  
   - **禁止双重标签**：effects 里多段 `seq.action.fight` / 攻击结算 **不得**再叫 perform。One-Two = **一次** perform，effects 内 **两段攻击结算**。  
-  - **Flurry NEST ≠ 内联攻击**：纸面 *take … fight action* = **完整发起**目标资产 Fight 能力（可免 `[action]`），不是同 perform 里再塞一段攻击结算。  
+  - **take ≠ 免行动**：FAQ *take an action* = **临时给行动再立刻花掉**；**不**等于 waive `[action]`。  
+  - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects `seq.action.fight`（攻击结算 + agility/+2）。01578 → 类型 Evade；effects `seq.effect.evade` `automatic`（禁空挂 `seq.action.evade` 尝试）。01516 → 类型 战斗；effects 攻击结算 + ammo（perform 自带费）。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
