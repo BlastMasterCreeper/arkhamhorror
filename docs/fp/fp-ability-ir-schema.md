@@ -31,6 +31,7 @@
 AbilitySpecIr {
   ability_id:     AbilityId          // 非空稳定 id，如 "reaction:0" / "play:0"
   ability_kind:   AbilityKind        // 封闭枚举（含 play；同级）
+  action_type:    ActionTypeIr?      // 可选；粗体标示词 Fight./Evade./… → 能力属性（≠ 自动挂 seq.action.*）
   play_form:      PlayForm           // 默认 play_action；仅 play 可 fast_*（省略 = play_action）
   hook:           AbilityHookIr      // L0 订阅键
   condition:      Cond               // L3；可 Always
@@ -39,6 +40,18 @@ AbilitySpecIr {
   effects:        EffectBody         // 一律 flows 数组（单 flow = [{flow}]；无裸对象 / 无 {group}）
 }
 ```
+
+### 1.0 `action_type`（粗体行动标示词 · 能力属性）
+
+| 规则 | |
+|---|---|
+| 来源 | 印刷粗体 `Fight.` / `Evade.` / `Investigate.` / … |
+| 字面 | `fight` / `evade` / `investigate` / `move` / `engage` / `parley` / `resign` |
+| 语义 | ability **属性**；标定 perform 种类与借机等 |
+| **不**做 | **不**因有标示词就默认挂 `seq.action.fight` / `seq.action.evade` 等尝试壳 |
+| effects | 另写实际结算（例：01578 → `action_type: evade` + 仅 `seq.effect.evade` `automatic`） |
+
+静默/改写：能力可直接吃掉基础行动默认效果；卡面描述可不改（Crystal）。
 
 ### 1.1 `PlayForm`（打出发起形式 · 对齐 `initiation::PlayForm`）
 
