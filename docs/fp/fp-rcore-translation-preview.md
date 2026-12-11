@@ -1172,7 +1172,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
-第二句推进：**禁止**在 `place_doom` env 塞假糖 `may_advance`（该 flow 无此参数）。语义 = 放置后自动阈值检测、达标则推进 → **真实 FP** `may_advance_agenda` 路径；AbilitySpecIr↔FP 接通另立。本 IR 只落 `place_doom`@`current_agenda`。
+第二句推进：**显式**翻 `seq.agenda.advance`（`explicit`；流程内阈值检测，达标才推进）。放置毁灭**不会**默认推进；**禁** `place_doom` env `may_advance` 糖。
 
 ```json
 {
@@ -1194,6 +1194,15 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "env": {
           "amount": 1,
           "target": "current_agenda"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.agenda.advance",
+        "env": {
+          "source": "card_effect",
+          "explicit": "true"
         }
       }
     }
@@ -1745,6 +1754,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
+放置不默认推进：显式 `seq.agenda.advance`（Forced 手牌句另立缺口）。
+
 ```json
 {
   "ability_id": "play:0",
@@ -1765,6 +1776,15 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
         "env": {
           "amount": 1,
           "target": "current_agenda"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.agenda.advance",
+        "env": {
+          "source": "card_effect",
+          "explicit": "true"
         }
       }
     }

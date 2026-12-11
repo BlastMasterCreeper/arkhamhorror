@@ -75,7 +75,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects `seq.action.fight`（攻击结算 + agility/+2）。01578 → 类型 Evade；effects `seq.effect.evade` `automatic`（禁空挂 `seq.action.evade` 尝试）。01516 → 类型 战斗；effects 攻击结算 + ammo（perform 自带费）。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
-- **禁假糖 `may_advance` on `seq.effect.place_doom`（Crystal）**：该 flow **无**此 env 参数。卡文 *can cause … to advance* 的「放置后自动阈值检测、达标则推进」走 **真实 FP**：composition `may_advance_agenda` → `EncounterAgendaDoomPlacement` / `AgendaDoomPolicy.try_nest_advance_if_needed`。AbilitySpecIr **禁止**在 `place_doom` env 塞 `may_advance`；IR↔FP 接通另立。
+- **放置毁灭 ≠ 默认推进（Crystal）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → effects **显式**再翻一步真实 FP **`seq.agenda.advance`**（`explicit: true`；流程内自动阈值检测，达标才推进）。例：01166 / 01513 / 12124 = `place_doom`@`current_agenda` **然后** `seq.agenda.advance`。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

@@ -98,6 +98,15 @@
             "target": "current_agenda"
           }
         }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.agenda.advance",
+          "env": {
+            "source": "card_effect",
+            "explicit": "true"
+          }
+        }
       }
     ]
   }
@@ -2787,6 +2796,15 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "env": {
             "amount": 1,
             "target": "current_agenda"
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.agenda.advance",
+          "env": {
+            "source": "card_effect",
+            "explicit": "true"
           }
         }
       }

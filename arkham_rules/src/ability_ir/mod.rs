@@ -1006,6 +1006,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.exhaust",
     // Revised Core R3 — Cunning Distraction automatic evade
     "seq.effect.evade",
+    // Place doom then explicit threshold advance (01166 / 01513 / 12124) —
+    // place_doom does **not** default-advance; nest real FP `seq.agenda.advance`.
+    "seq.agenda.advance",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2364,9 +2367,10 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01166 Ancient Evils — place 1 doom on current agenda.
-/// Card text *can cause … to advance* is **not** `place_doom` env sugar:
-/// real FP path is composition `may_advance_agenda` / threshold nest (follow-up).
+/// 01166 Ancient Evils — place 1 doom on current agenda, then threshold advance.
+/// Place doom does **not** default-advance: second step nests real FP
+/// `seq.agenda.advance` (`explicit`) — auto threshold check, advance if met.
+/// **No** fake `place_doom` env `may_advance`.
 pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
@@ -2386,6 +2390,15 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "target": "current_agenda"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.agenda.advance",
+        "env": {
+          "source": "card_effect",
+          "explicit": "true"
         }
       }
     }
@@ -2872,8 +2885,8 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01513 Dark Memory — play: place 1 doom on current agenda.
-/// Advance-after-place is FP composition (`may_advance_agenda`), not IR env sugar.
+/// 01513 Dark Memory — play: place 1 doom on current agenda, then threshold advance.
+/// Place doom does **not** default-advance — explicit `seq.agenda.advance`.
 /// End-of-turn Forced (hand) is a turn-end hook gap — deferred.
 pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
@@ -2894,6 +2907,15 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "target": "current_agenda"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.agenda.advance",
+        "env": {
+          "source": "card_effect",
+          "explicit": "true"
         }
       }
     }
@@ -8438,13 +8460,26 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
               ]
             },
             "then": {
-              "flow": {
-                "flow_id": "seq.effect.place_doom",
-                "env": {
-                  "amount": 1,
-                  "target": "current_agenda"
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.place_doom",
+                    "env": {
+                      "amount": 1,
+                      "target": "current_agenda"
+                    }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.agenda.advance",
+                    "env": {
+                      "source": "card_effect",
+                      "explicit": "true"
+                    }
+                  }
                 }
-              }
+              ]
             },
             "else": {
               "seq": [
@@ -8968,14 +9003,31 @@ mod tests {
                         then, else_branch, ..
                     } => {
                         match then.as_ref() {
-                            EffIr::Flow { flow_id, env } => {
-                                assert_eq!(flow_id, "seq.effect.place_doom");
-                                assert_eq!(
-                                    env.get("target"),
-                                    Some(&EnvValue::Str("current_agenda".into()))
-                                );
+                            EffIr::Seq(xs) => {
+                                assert_eq!(xs.len(), 2);
+                                match &xs[0] {
+                                    EffIr::Flow { flow_id, env } => {
+                                        assert_eq!(flow_id, "seq.effect.place_doom");
+                                        assert_eq!(
+                                            env.get("target"),
+                                            Some(&EnvValue::Str("current_agenda".into()))
+                                        );
+                                        assert!(!env.contains_key("may_advance"));
+                                    }
+                                    other => panic!("expected place_doom, got {other:?}"),
+                                }
+                                match &xs[1] {
+                                    EffIr::Flow { flow_id, env } => {
+                                        assert_eq!(flow_id, "seq.agenda.advance");
+                                        assert_eq!(
+                                            env.get("explicit"),
+                                            Some(&EnvValue::Str("true".into()))
+                                        );
+                                    }
+                                    other => panic!("expected agenda.advance, got {other:?}"),
+                                }
                             }
-                            other => panic!("expected doom nest, got {other:?}"),
+                            other => panic!("expected place+advance seq, got {other:?}"),
                         }
                         match else_branch.as_ref() {
                             EffIr::Seq(xs) => {
@@ -9298,6 +9350,7 @@ mod tests {
         }
 
         let evils = load_ability_json(ANCIENT_EVILS_01166_REVELATION_JSON).expect("01166");
+        assert_eq!(evils.effects.steps.len(), 2);
         match &evils.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.place_doom");
@@ -9311,6 +9364,17 @@ mod tests {
                 );
             }
             other => panic!("expected place_doom, got {other:?}"),
+        }
+        match &evils.effects.steps[1] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.agenda.advance");
+                assert_eq!(env.get("explicit"), Some(&EnvValue::Str("true".into())));
+                assert_eq!(
+                    env.get("source"),
+                    Some(&EnvValue::Str("card_effect".into()))
+                );
+            }
+            other => panic!("expected agenda.advance, got {other:?}"),
         }
 
         let hands = load_ability_json(GRASPING_HANDS_01162_REVELATION_JSON).expect("01162");
