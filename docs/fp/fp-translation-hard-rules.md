@@ -69,9 +69,10 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
 - **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。  
   - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
-  - **perform（Crystal 钉）**：带特定 `action_type` 的行动在 `effects` 里的**独立效果段**。**必然不花行动**；通道 / 印刷 `[action]` 属发起，不属 perform。仅当该段**自身**有额外费用（ammo / exhaust / discard…）才挂在 perform 上。One-Two 第二段 = 再一段 perform（攻击形），仍不花行动。  
-  - **例**：01551 Backstab → 类型 战斗（Fight）；effects `seq.action.fight`（Fight perform 结算为一次**攻击** + agility/+2）。01578 → 类型 Evade；effects **`seq.effect.evade`** `automatic` 多目标（**禁止**仅为粗体 Evade. 挂 `seq.action.evade`；**禁止** nest 躲避尝试 / Hope 式 auto-succeed）。01516 Activate → `ability_kind: action` + 类型 战斗；effects `seq.action.fight` + ammo cost（perform **自身**额外费 + 结算为**攻击**）。01576 无指示符自动躲避 → 同 `seq.effect.evade` `automatic`。
-  - **禁「战斗尝试」**：Fight=`action_type`；perform 有名结算物 → **攻击（Attack）**（*this/that attack*）。
+  - **perform（Crystal）**：**整条**带 `action_type` 的能力结算（一次发起 → 一次 perform）。**必然不花行动**（通道 / `[action]` 在发起）。Ammo/exhaust 等 = perform **自带**额外费。  
+  - **禁止双重标签**：effects 里多段 `seq.action.fight` / 攻击结算 **不得**再叫 perform。One-Two = **一次** perform，effects 内 **两段攻击结算**。  
+  - **例**：01551 → 类型 战斗；effects `seq.action.fight`（攻击结算 + agility/+2）。01578 → 类型 Evade；effects `seq.effect.evade` `automatic`（禁空挂 `seq.action.evade` 尝试）。01516 → 类型 战斗；effects 攻击结算 + ammo（perform 自带费）。  
+  - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：
