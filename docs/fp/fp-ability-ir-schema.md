@@ -456,7 +456,7 @@ EnvValue =
 | `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
 | `seq.effect.take_damage` | 承受伤害 |
 | `seq.effect.place_doom` | 放毁灭；`target: current_agenda`。**无** `may_advance`；**不**默认推进 |
-| `seq.agenda.advance` | 密谋推进核：阈值检测，达标才推进（**无**授权门闩）。与 `place_doom` **分步**写出（01166 / 01513 / 12124） |
+| `seq.agenda.advance` | 密谋推进核：阈值检测，达标才推进（无授权门闩；IR **无** env/`source`）。与 `place_doom` **分步**写出（01166 / 01513 / 12124） |
 | `seq.effect.lose_resources` | 失去资源（效果叶；12128 fail-by） |
 | `seq.effect.spend_resources` | **花费**资源信封（Pay / 「spend」；核仍 lose_resources） |
 | `seq.effect.lose_action` | 失去行动（效果叶；12158） |

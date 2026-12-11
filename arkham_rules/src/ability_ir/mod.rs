@@ -2396,9 +2396,8 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
     {
       "flow": {
         "flow_id": "seq.agenda.advance",
-        "env": {
-          "source": "card_effect"
-        }
+
+        "env": {}
       }
     }
   ]
@@ -2912,9 +2911,8 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
     {
       "flow": {
         "flow_id": "seq.agenda.advance",
-        "env": {
-          "source": "card_effect"
-        }
+
+        "env": {}
       }
     }
   ]
@@ -8471,9 +8469,8 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                 {
                   "flow": {
                     "flow_id": "seq.agenda.advance",
-                    "env": {
-                      "source": "card_effect"
-                    }
+
+                    "env": {}
                   }
                 }
               ]
@@ -9016,11 +9013,7 @@ mod tests {
                                 match &xs[1] {
                                     EffIr::Flow { flow_id, env } => {
                                         assert_eq!(flow_id, "seq.agenda.advance");
-                                        assert!(!env.contains_key("explicit"));
-                                        assert_eq!(
-                                            env.get("source"),
-                                            Some(&EnvValue::Str("card_effect".into()))
-                                        );
+                                        assert!(env.is_empty(), "agenda.advance IR needs no env");
                                     }
                                     other => panic!("expected agenda.advance, got {other:?}"),
                                 }
@@ -9366,11 +9359,7 @@ mod tests {
         match &evils.effects.steps[1] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.agenda.advance");
-                assert!(!env.contains_key("explicit"));
-                assert_eq!(
-                    env.get("source"),
-                    Some(&EnvValue::Str("card_effect".into()))
-                );
+                assert!(env.is_empty(), "agenda.advance IR needs no env");
             }
             other => panic!("expected agenda.advance, got {other:?}"),
         }

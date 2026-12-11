@@ -1200,9 +1200,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     {
       "flow": {
         "flow_id": "seq.agenda.advance",
-        "env": {
-          "source": "card_effect"
-        }
+
+        "env": {}
       }
     }
   ]
@@ -1781,9 +1780,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
     {
       "flow": {
         "flow_id": "seq.agenda.advance",
-        "env": {
-          "source": "card_effect"
-        }
+
+        "env": {}
       }
     }
   ]

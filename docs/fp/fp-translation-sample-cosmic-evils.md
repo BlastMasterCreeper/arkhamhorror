@@ -68,9 +68,8 @@
                 {
                   "flow": {
                     "flow_id": "seq.agenda.advance",
-                    "env": {
-                      "source": "card_effect"
-                    }
+
+                    "env": {}
                   }
                 }
               ]

@@ -102,9 +102,8 @@
       {
         "flow": {
           "flow_id": "seq.agenda.advance",
-          "env": {
-            "source": "card_effect"
-          }
+
+          "env": {}
         }
       }
     ]
@@ -2801,9 +2800,8 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
       {
         "flow": {
           "flow_id": "seq.agenda.advance",
-          "env": {
-            "source": "card_effect"
-          }
+
+          "env": {}
         }
       }
     ]
