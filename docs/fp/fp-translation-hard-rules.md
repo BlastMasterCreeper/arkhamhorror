@@ -69,14 +69,15 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
 - **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。  
   - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
-  - **例**：01551 Backstab → 类型 战斗（Fight）；effects `seq.action.fight`（Fight perform 结算为一次**攻击** + agility/+2）。01578 → 类型 Evade；effects **`seq.effect.evade`** `automatic` 多目标（**禁止**仅为粗体 Evade. 挂 `seq.action.evade`；**禁止** nest 躲避尝试 / Hope 式 auto-succeed）。01516 Activate → `ability_kind: action` + 类型 战斗；effects `seq.action.fight` + ammo cost（perform 结算为**攻击**）。01576 无指示符自动躲避 → 同 `seq.effect.evade` `automatic`。
-  - **禁「战斗尝试」**：Fight=`action_type`/perform；若需命名 perform 的结算物 → **攻击（Attack）**（*this/that attack*）。
+  - **perform（Crystal 钉）**：带特定 `action_type` 的行动在 `effects` 里的**独立效果段**。**必然不花行动**；通道 / 印刷 `[action]` 属发起，不属 perform。仅当该段**自身**有额外费用（ammo / exhaust / discard…）才挂在 perform 上。One-Two 第二段 = 再一段 perform（攻击形），仍不花行动。  
+  - **例**：01551 Backstab → 类型 战斗（Fight）；effects `seq.action.fight`（Fight perform 结算为一次**攻击** + agility/+2）。01578 → 类型 Evade；effects **`seq.effect.evade`** `automatic` 多目标（**禁止**仅为粗体 Evade. 挂 `seq.action.evade`；**禁止** nest 躲避尝试 / Hope 式 auto-succeed）。01516 Activate → `ability_kind: action` + 类型 战斗；effects `seq.action.fight` + ammo cost（perform **自身**额外费 + 结算为**攻击**）。01576 无指示符自动躲避 → 同 `seq.effect.evade` `automatic`。
+  - **禁「战斗尝试」**：Fight=`action_type`；perform 有名结算物 → **攻击（Attack）**（*this/that attack*）。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。
   - **激活印刷行动费**（`[action]` / `[action][action]` / N actions）= Activate 通道固定费 FoldCost → **不进** AbilitySpec（与单行动同列）。
-  - AbilitySpec 只编 **perform**（能力文本冒号后）：冒号附加费（exhaust / spend uses / discard self / FAQ *additional cost to play* action / 能力正文 spend N resources…）+ 效果体。
+  - AbilitySpec 只编 **perform**（能力文本冒号后）：冒号附加费（exhaust / spend uses / discard self / FAQ *additional cost to play* action / 能力正文 spend N resources…）= perform **自身**额外费 + 效果体；**≠** 花行动。
   - `costs` **禁止**塞印刷 `spend_resources`（play）或通道 `spend_action`×N（action，含 2+）。
   - 免费触发/反应的冒号前/冒号费用（exhaust 等）→ 进 `costs`。
 - **费用 = 效果同构 settle**：无独立 `CostIr` AST。`costs` = perform **Pay** 挂载（Pay→AOO→Resolve），载荷与 `effects` 同形。
