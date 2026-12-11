@@ -91,21 +91,24 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.effect.place_doom",
-          "env": {
-            "amount": 1,
-            "target": "current_agenda"
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.agenda.advance",
+            "env": {}
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.agenda.advance",
-
-          "env": {}
-        }
       }
+    }
     ]
   }
 ]
@@ -2789,21 +2792,24 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.effect.place_doom",
-          "env": {
-            "amount": 1,
-            "target": "current_agenda"
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.agenda.advance",
+            "env": {}
           }
         }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.agenda.advance",
-
-          "env": {}
-        }
       }
+    }
     ]
   }
 ]

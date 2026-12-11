@@ -249,7 +249,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01523** Dodge | attack **WOULD** + 同地点 → Cancel（对齐 Counterattack） |
 | **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
-| **01166** Ancient Evils | place_doom@current_agenda **然后** `seq.agenda.advance`（放置不默认推进；无授权门闩） |
+| **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
 | **01162** Grasping Hands | agility(3)；ST.7 fail_by_each take_damage |
 | **01163** Rotting Remains | willpower(3)；ST.7 fail_by_each take_horror |
 | **01155** Arkham Woods | Ask heal damage\|horror；once/turn |

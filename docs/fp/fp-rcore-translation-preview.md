@@ -1172,7 +1172,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
-第二句推进：翻 `seq.agenda.advance`（阈值检测，达标才推进；无授权门闩）。放置毁灭**不会**默认推进；**禁** `place_doom` env `may_advance` 糖。
+第二句推进：用 **`Then`** — `before` place@agenda，`then` `seq.agenda.advance`（放置成功 CREATED≥1 才阈值检测；失败不检测）。**禁** `may_advance` env 糖。
 
 ```json
 {
@@ -1189,19 +1189,22 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.place_doom",
-        "env": {
-          "amount": 1,
-          "target": "current_agenda"
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.agenda.advance",
+            "env": {}
+          }
         }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.agenda.advance",
-
-        "env": {}
       }
     }
   ]
@@ -1752,7 +1755,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
-放置不默认推进：显式 `seq.agenda.advance`（Forced 手牌句另立缺口）。
+放置成功才推进：`Then(place → agenda.advance)`（Forced 手牌句另立缺口）。
 
 ```json
 {
@@ -1769,19 +1772,22 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.place_doom",
-        "env": {
-          "amount": 1,
-          "target": "current_agenda"
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.agenda.advance",
+            "env": {}
+          }
         }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.agenda.advance",
-
-        "env": {}
       }
     }
   ]

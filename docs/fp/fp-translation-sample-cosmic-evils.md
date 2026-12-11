@@ -25,7 +25,7 @@
 | effect | **Ask** `choose_branch`（must）→ If → agenda Nest **或** Seq(直伤, 直恐, register surge) |
 | Ask kind | pi-catalog **`choose_branch`**（非自造 `choice_must` 糖名） |
 | Direct | Nest env `direct: "true"`（Direct Assign 基线由运行时读） |
-| 推进句 | agenda 支：`place_doom` **然后** `seq.agenda.advance`（放置不默认推进；无授权门闩） |
+| 推进句 | agenda 支：`Then(place_doom → agenda.advance)`（放置成功才阈值检测） |
 
 ---
 
@@ -57,21 +57,24 @@
             "then": {
               "seq": [
                 {
-                  "flow": {
-                    "flow_id": "seq.effect.place_doom",
-                    "env": {
-                      "amount": 1,
-                      "target": "current_agenda"
-                    }
-                  }
-                },
-                {
-                  "flow": {
-                    "flow_id": "seq.agenda.advance",
-
-                    "env": {}
-                  }
-                }
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "current_agenda"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.agenda.advance",
+            "env": {}
+          }
+        }
+      }
+    }
               ]
             },
             "else": {
