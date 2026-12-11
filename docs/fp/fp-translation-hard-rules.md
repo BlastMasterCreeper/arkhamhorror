@@ -66,7 +66,9 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **取消攻击**：*Cancel that attack*（Dodge / Counterattack 等）→ hook **`(seq.enemy.attack, WOULD)`**（PreImpact）；禁止 WHEN。
 - **取消显现（抽遭遇）**：*Cancel that card's revelation*（Ward 01565 等）→ hook **`(seq.draw.encounter.g1_draw, WOULD)`**（可拆 G1 PreImpact）；**禁止**整段 `(seq.draw.encounter, WHEN|WOULD)`。  
   - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
-- **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。例：01578 *Instead of making an evasion attempt, automatically evade…* → **`seq.effect.evade`** `mode: automatic` + 多目标（**禁止** nest 躲避尝试 / Hope 式 auto-succeed；**禁止**仅为粗体 Evade. 挂 `seq.action.evade`）。01576 等同形 → `seq.effect.evade` `automatic`。原生效果本身是躲避/攻击尝试时，effects 可写 `seq.action.*`（如 Blinding Light / Backstab）——那是效果体，不是指示符强制挂壳。
+- **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。  
+  - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
+  - **例**：01551 Backstab → 类型 Fight；effects `seq.action.fight`（原生即攻击尝试 + agility/+2）。01578 → 类型 Evade；effects **`seq.effect.evade`** `automatic` 多目标（**禁止**仅为粗体 Evade. 挂 `seq.action.evade`；**禁止** nest 躲避尝试 / Hope 式 auto-succeed）。01516 Activate → `ability_kind: action` + 类型 Fight；effects `seq.action.fight` + ammo cost（原生即 Fight 尝试）。01576 无指示符自动躲避 → 同 `seq.effect.evade` `automatic`。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：
