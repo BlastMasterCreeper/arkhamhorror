@@ -13,12 +13,12 @@
 
 | English | 简中 | 用途 |
 |---------|------|------|
-| **Fight** | **战斗** | 行动类型 / 粗体指示符；`action_type` / `seq.action.fight` |
-| **Attack** | **攻击** | 敌人攻击；卡面 *this attack*；`seq.enemy.attack`；取消该次**攻击** |
+| **Fight** | **战斗** | 行动类型 / 粗体指示符；`action_type`；effects 里 Fight perform |
+| **Attack** | **攻击** | Fight perform 的结算物（*this/that attack*）；亦敌人攻击 / `seq.enemy.attack` |
 | **Combat** | **武力** | 技能 `[combat]` / 武力技能值（对齐意志/智慧/敏捷） |
-| **attack attempt** | **攻击尝试** | 战斗衍生的武力技能检定（平行「躲避尝试」） |
+| **attack attempt** | **攻击尝试** | 调查员攻击过程中的武力技能检定（平行「躲避尝试」）；**禁**「战斗尝试」 |
 
-例：*Fight. This attack uses [agility]…* → **战斗。**本次**攻击**使用敏捷……；*Cancel that attack* → 取消该次**攻击**（≠ 取消战斗行动类型本身）。
+例：*Fight. This attack uses [agility]…* → **战斗。**本次**攻击**使用敏捷……（Fight perform → 结算为攻击）；*Cancel that attack* → 取消该次**攻击**（≠ 取消 `action_type`）。
 
 ---
 
@@ -445,7 +445,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-11 | Fight / Attack / Combat | 简中分钉：战斗 / 攻击 / 武力（技能，对齐意志/智慧/敏捷） |
+| 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
 | 2026-12-10 | 01078 / 01578 Cunning Distraction | *Instead of making an evasion attempt*；Action=能力属性；IR `seq.effect.evade` `automatic` |
 | 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
