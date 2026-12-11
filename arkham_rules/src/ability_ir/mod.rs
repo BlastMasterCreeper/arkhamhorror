@@ -2467,7 +2467,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01162 Grasping Hands — agility (3); ST.7 fail-by-each: take 1 damage.
+/// 01162 Grasping Hands — agility (3); ST.7 on_fail: take_damage amount=fail_by (for-each merged).
 pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
@@ -2489,12 +2489,14 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
           "difficulty": 3
         },
         "st7": {
-          "on_fail_by_each": [
+          "on_fail": [
             {
               "flow": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
-                  "amount": 1,
+                  "amount": {
+                    "step": "fail_by"
+                  },
                   "investigator": "controller"
                 }
               }
@@ -2506,20 +2508,22 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01162 ST.7 `on_fail_by_each` companion.
+/// 01162 ST.7 merged for-each (FAQ 2.23): single `take_damage` amount=`fail_by`.
 pub const GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON: &str = r#"[
   {
     "flow": {
       "flow_id": "seq.effect.take_damage",
       "env": {
-        "amount": 1,
+        "amount": {
+          "step": "fail_by"
+        },
         "investigator": "controller"
       }
     }
   }
 ]"#;
 
-/// 01163 Rotting Remains — willpower (3); ST.7 fail-by-each: take 1 horror.
+/// 01163 Rotting Remains — willpower (3); ST.7 on_fail: take_horror amount=fail_by (for-each merged).
 pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
@@ -2541,12 +2545,14 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
           "difficulty": 3
         },
         "st7": {
-          "on_fail_by_each": [
+          "on_fail": [
             {
               "flow": {
                 "flow_id": "seq.effect.take_horror",
                 "env": {
-                  "amount": 1,
+                  "amount": {
+                    "step": "fail_by"
+                  },
                   "investigator": "controller"
                 }
               }
@@ -2558,13 +2564,15 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01163 ST.7 `on_fail_by_each` companion.
+/// 01163 ST.7 merged for-each (FAQ 2.23): single `take_horror` amount=`fail_by`.
 pub const ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON: &str = r#"[
   {
     "flow": {
       "flow_id": "seq.effect.take_horror",
       "env": {
-        "amount": 1,
+        "amount": {
+          "step": "fail_by"
+        },
         "investigator": "controller"
       }
     }
@@ -3956,12 +3964,14 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
               "difficulty": 4
             },
             "st7": {
-              "on_fail_by_each": [
+              "on_fail": [
                 {
                   "flow": {
                     "flow_id": "seq.effect.place_clue",
                     "env": {
-                      "amount": 1,
+                      "amount": {
+                        "step": "fail_by"
+                      },
                       "from": "controller",
                       "to": {
                         "location_of": {
@@ -3980,13 +3990,15 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01136 ST.7 fail-by-each — place 1 of your clues on your location.
+/// 01136 ST.7 merged for-each (FAQ 2.23): place_clue amount=`fail_by`.
 pub const FALSE_LEAD_01136_ST7_FAIL_BY_EACH_JSON: &str = r#"[
   {
     "flow": {
       "flow_id": "seq.effect.place_clue",
       "env": {
-        "amount": 1,
+        "amount": {
+          "step": "fail_by"
+        },
         "from": "controller",
         "to": {
           "location_of": {
@@ -5067,12 +5079,14 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
               "difficulty": 3
             },
             "st7": {
-              "on_fail_by_each": [
+              "on_fail": [
                 {
                   "flow": {
                     "flow_id": "seq.effect.take_damage",
                     "env": {
-                      "amount": 1,
+                      "amount": {
+                        "step": "fail_by"
+                      },
                       "investigator": "controller"
                     }
                   }
@@ -5092,13 +5106,15 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 12130 ST.7 `on_fail_by_each` companion.
+/// 12130 ST.7 merged for-each (FAQ 2.23): take_damage amount=`fail_by`.
 pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"[
   {
     "flow": {
       "flow_id": "seq.effect.take_damage",
       "env": {
-        "amount": 1,
+        "amount": {
+          "step": "fail_by"
+        },
         "investigator": "controller"
       }
     }
@@ -10672,9 +10688,16 @@ mod tests {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert!(!env.contains_key("st7_plan"));
                 let plan = st7.as_ref().expect("inline st7");
-                let body = plan.on_fail_by_each.as_ref().expect("on_fail_by_each");
+                assert!(plan.on_fail_by_each.is_none(), "for-each merged into on_fail");
+                let body = plan.on_fail.as_ref().expect("on_fail merged");
                 match &body.steps[0] {
-                    EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+                    EffIr::Flow { flow_id, env, .. } => {
+                        assert_eq!(flow_id, "seq.effect.take_damage");
+                        assert_eq!(
+                            env.get("amount"),
+                            Some(&EnvValue::Val(Val::step(StepField::FailBy)))
+                        );
+                    }
                     other => panic!("expected damage flow, got {other:?}"),
                 }
             }
@@ -10682,7 +10705,13 @@ mod tests {
         }
         let hands_st7 = load_eff_json(GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON).expect("st7");
         match &hands_st7.steps[0] {
-            EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_damage"),
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.take_damage");
+                assert_eq!(
+                    env.get("amount"),
+                    Some(&EnvValue::Val(Val::step(StepField::FailBy)))
+                );
+            }
             other => panic!("expected damage flow, got {other:?}"),
         }
 
@@ -10693,9 +10722,16 @@ mod tests {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert!(!env.contains_key("st7_plan"));
                 let plan = st7.as_ref().expect("inline st7");
-                let body = plan.on_fail_by_each.as_ref().expect("on_fail_by_each");
+                assert!(plan.on_fail_by_each.is_none(), "for-each merged into on_fail");
+                let body = plan.on_fail.as_ref().expect("on_fail merged");
                 match &body.steps[0] {
-                    EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+                    EffIr::Flow { flow_id, env, .. } => {
+                        assert_eq!(flow_id, "seq.effect.take_horror");
+                        assert_eq!(
+                            env.get("amount"),
+                            Some(&EnvValue::Val(Val::step(StepField::FailBy)))
+                        );
+                    }
                     other => panic!("expected horror flow, got {other:?}"),
                 }
             }
@@ -10703,7 +10739,13 @@ mod tests {
         }
         let rotting_st7 = load_eff_json(ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON).expect("st7");
         match &rotting_st7.steps[0] {
-            EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.take_horror"),
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.take_horror");
+                assert_eq!(
+                    env.get("amount"),
+                    Some(&EnvValue::Val(Val::step(StepField::FailBy)))
+                );
+            }
             other => panic!("expected horror flow, got {other:?}"),
         }
 

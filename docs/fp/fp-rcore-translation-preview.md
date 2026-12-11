@@ -49,8 +49,8 @@
 | R3 | **01565** | Ward of Protection | 01065 | event | `play` | done | `WARD_OF_PROTECTION_01565_PLAY_JSON` |
 | R3 | **01578** | Cunning Distraction | 01078 | event | `play` | done | `CUNNING_DISTRACTION_01578_PLAY_JSON` |
 | R3 | **01166** | Ancient Evils | — | treachery | `revelation` | done | `ANCIENT_EVILS_01166_REVELATION_JSON` |
-| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `GRASPING_HANDS_01162_REVELATION_JSON`（内联 `st7`） |
-| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `ROTTING_REMAINS_01163_REVELATION_JSON`（内联 `st7`） |
+| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
+| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
 | R3 | **01155** | Arkham Woods | — | location | `action` | done | `ARKHAM_WOODS_01155_ACTION_JSON` |
 
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
@@ -1217,7 +1217,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [agility] (3). For each point you fail by, take 1 damage.
 
-**AbilitySpecIr**（内联 `st7.on_fail_by_each` → `take_damage`×1）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`st7.on_fail` + `amount: { step: fail_by }`；**不是** `on_fail_by_each`×1）：
 
 ```json
 {
@@ -1241,12 +1241,14 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "difficulty": 3
         },
         "st7": {
-          "on_fail_by_each": [
+          "on_fail": [
             {
               "flow": {
                 "flow_id": "seq.effect.take_damage",
                 "env": {
-                  "amount": 1,
+                  "amount": {
+                    "step": "fail_by"
+                  },
                   "investigator": "controller"
                 }
               }
@@ -1265,7 +1267,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [willpower] (3). For each point you fail by, take 1 horror.
 
-**AbilitySpecIr**（内联 `st7.on_fail_by_each` → `take_horror`×1）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`st7.on_fail` + `amount: { step: fail_by }`）：
 
 ```json
 {
@@ -1289,12 +1291,14 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "difficulty": 3
         },
         "st7": {
-          "on_fail_by_each": [
+          "on_fail": [
             {
               "flow": {
                 "flow_id": "seq.effect.take_horror",
                 "env": {
-                  "amount": 1,
+                  "amount": {
+                    "step": "fail_by"
+                  },
                   "investigator": "controller"
                 }
               }
@@ -2847,12 +2851,14 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
               "difficulty": 4
             },
             "st7": {
-              "on_fail_by_each": [
+              "on_fail": [
                 {
                   "flow": {
                     "flow_id": "seq.effect.place_clue",
                     "env": {
-                      "amount": 1,
+                      "amount": {
+                        "step": "fail_by"
+                      },
                       "from": "controller",
                       "to": {
                         "location_of": {

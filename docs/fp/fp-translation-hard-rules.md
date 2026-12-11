@@ -77,6 +77,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects `seq.action.fight`（攻击结算 + agility/+2）。01578 → 类型 Evade；effects `seq.effect.evade` `automatic`（禁空挂 `seq.action.evade` 尝试）。01516 → 类型 战斗；effects 攻击结算 + ammo（perform 自带费）。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
+- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 `st7.on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。
 - **放置毁灭 ≠ 默认推进（Crystal）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。

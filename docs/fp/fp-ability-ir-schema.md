@@ -413,6 +413,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 - 卡面叶只留 **`flow`**（`flow_id` + `env` + 可选内联 `st7`）。
 - **ST.7**：检定/行动叶上写 `st7.on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）。**禁止** `env.st7_plan` 字面挂键；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
+- **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `st7.on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释 `Flow.body`。
 - Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
 
@@ -736,3 +737,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-10 | `EntityRef::triggerer`：地点/无控制者卡 *you*；禁 controller；禁笼统 active_investigator 顶替 |
 | 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, WOULD)` |
 | 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |
+| 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |

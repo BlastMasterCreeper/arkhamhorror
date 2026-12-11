@@ -250,8 +250,8 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
 | **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
-| **01162** Grasping Hands | agility(3)；ST.7 fail_by_each take_damage |
-| **01163** Rotting Remains | willpower(3)；ST.7 fail_by_each take_horror |
+| **01162** Grasping Hands | agility(3)；ST.7 on_fail take_damage amount=fail_by（FAQ 2.23 合并） |
+| **01163** Rotting Remains | willpower(3)；ST.7 on_fail take_horror amount=fail_by（FAQ 2.23 合并） |
 | **01155** Arkham Woods | Ask heal damage\|horror；once/turn |
 
 Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.evade`。测 `rcore_r3_fight_cancel_revelation_locations_load`；预览每卡 **EN**。

@@ -2685,12 +2685,14 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
                 "difficulty": 4
               },
               "st7": {
-                "on_fail_by_each": [
+                "on_fail": [
                   {
                     "flow": {
                       "flow_id": "seq.effect.place_clue",
                       "env": {
-                        "amount": 1,
+                        "amount": {
+                          "step": "fail_by"
+                        },
                         "from": "controller",
                         "to": {
                           "location_of": {
@@ -2931,12 +2933,14 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
             "difficulty": 3
           },
           "st7": {
-            "on_fail_by_each": [
+            "on_fail": [
               {
                 "flow": {
                   "flow_id": "seq.effect.take_damage",
                   "env": {
-                    "amount": 1,
+                    "amount": {
+                      "step": "fail_by"
+                    },
                     "investigator": "controller"
                   }
                 }
@@ -2981,12 +2985,14 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
             "difficulty": 3
           },
           "st7": {
-            "on_fail_by_each": [
+            "on_fail": [
               {
                 "flow": {
                   "flow_id": "seq.effect.take_horror",
                   "env": {
-                    "amount": 1,
+                    "amount": {
+                      "step": "fail_by"
+                    },
                     "investigator": "controller"
                   }
                 }
