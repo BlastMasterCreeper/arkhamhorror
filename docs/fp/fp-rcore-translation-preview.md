@@ -1166,7 +1166,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-### 01166 Ancient Evils · `revelation`
+### 01166 Ancient Evils · `revelation` · **Then**
 
 **EN**
 
@@ -1748,7 +1748,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 }
 ```
 
-### 01513 Dark Memory · `play`
+### 01513 Dark Memory · `play` · **Then**
 
 **EN**
 
@@ -2794,4 +2794,5 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |
+| 2026-12-11 | **01166 / 01513 / 12124**：`Then(place_doom → seq.agenda.advance)`；放置成功才阈值检测；禁 `may_advance`/`source`/`explicit` |
 | 2026-12-10 | **01578 Cunning**：Action=能力属性；IR `seq.effect.evade` `automatic` |

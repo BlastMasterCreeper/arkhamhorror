@@ -271,7 +271,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 | **01576** Stray Cat | free DiscardSelf → Ask 非 Elite 自动躲避 |
 | **01533** Dr. Milan | investigate success AFTER → gain 1（Constant 另案） |
 | **01521** Guard Dog | take_damage WHEN target=source → 伤 attack_subject |
-| **01513** Dark Memory | play place_doom@agenda（回合末 Forced 缺口） |
+| **01513** Dark Memory | `Then(place_doom@agenda → agenda.advance)`（回合末 Forced 缺口） |
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 
