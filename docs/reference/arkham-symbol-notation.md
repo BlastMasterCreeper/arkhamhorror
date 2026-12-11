@@ -30,11 +30,11 @@
 |---|---|
 | `[willpower]` | 意志 |
 | `[intellect]` | 智力 |
-| `[combat]` | 战斗 |
+| `[combat]` | 战力 |
 | `[agility]` | 敏捷 |
 | `[wild]` | Wild 技能图标 |
 
-战斗 / 闪避等行动：调查员通常选择 `[combat]` 或 `[agility]` 之一进行检定（见 Rules Reference · Fight / Evade）。
+战斗 / 躲避等行动：调查员通常选择 `[combat]`（战力）或 `[agility]` 之一进行检定（见 Rules Reference · Fight / Evade）。
 
 ---
 

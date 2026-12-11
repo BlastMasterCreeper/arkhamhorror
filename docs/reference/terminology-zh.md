@@ -30,10 +30,10 @@
 
 | English | 简中（规范） | 备注 |
 |---------|-------------|------|
-| **Fight** | **搏斗** | 行动类型 / 粗体指示符；`seq.action.fight`；≠ **攻击（Attack）**；≠ **战斗（Combat）** |
-| **Attack** | **攻击** | 敌人攻击 / 卡面 *this attack* / `seq.enemy.attack`；搏斗行动通常衍生一次攻击 |
-| **Combat** | **战斗** | 技能 `[combat]`；≠ 搏斗行动；≠ 攻击事件 |
-| **Attack attempt** | **攻击尝试** | 搏斗等衍生的战斗技能检定（平行躲避尝试）；≠ 敌人攻击结算 |
+| **Fight** | **战斗** | 行动类型 / 粗体指示符；`seq.action.fight`；≠ **攻击（Attack）**；≠ **战力（Combat）** |
+| **Attack** | **攻击** | 敌人攻击 / 卡面 *this attack* / `seq.enemy.attack`；战斗行动通常衍生一次攻击 |
+| **Combat** | **战力** | 技能 `[combat]`；≠ 战斗行动；≠ 攻击事件 |
+| **Attack attempt** | **攻击尝试** | 战斗等衍生的战力技能检定（平行躲避尝试）；≠ 敌人攻击结算 |
 | **Evade (action)** | **躲避** | 行动种类；`seq.action.evade`；≠「闪避」「规避」；≠ 躲避尝试 / 躲避效果 |
 | **Evasion attempt** | **躲避尝试** | 躲避行动等衍生的技能检定（通常敏捷）；≠ 自动躲避 |
 | **Evade (effect)** | **躲避效果** | `seq.effect.evade` 核（横置+解除交战）。卡面「evade」作效果词多用于**时点**；**执行**体用自动躲避 |
@@ -72,12 +72,12 @@
 | English | 简中（规范） | 备注 |
 |---------|-------------|------|
 | **Attack of Opportunity** | **借机攻击** | AOO；`AttackKind.OPPORTUNITY` |
-| **Retaliate** | **反击** | 搏斗失败 vs **未横置**带 retaliate → **ST.7 apply 完成后**敌人攻击；不横置 |
+| **Retaliate** | **反击** | 战斗失败 vs **未横置**带 retaliate → **ST.7 apply 完成后**敌人攻击；不横置 |
 | **Alert** | **警戒** | Evade 失败 vs **未横置**带 alert → **ST.7 apply 完成后**攻击；可不 engaged；不横置 |
 | **Hunter** | **猎手** | Enemy Phase 3.2 向最近调查员移动 |
 | **Patrol** | **巡逻** | Enemy Phase 3.2 向 designated target 移动 |
 | **Massive** | **庞大** | **未横置**时虚拟交战同地点全体；**永不**进威胁区 |
-| **Elusive** | **飘忽** | 敌人 **攻击**（含借机）或被 **搏斗**（Fight）resolve 后 flee |
+| **Elusive** | **飘忽** | 敌人 **攻击**（含借机）或被 **战斗**（Fight）resolve 后 flee |
 | **Doomed** | **厄运降临** | 敌人 **被击败**（defeat）时当前密谋 +1 **毁灭**；discard 不算 defeat |
 | **Aloof** | **冷漠** | 不自动 engage |
 | **Prey** | **猎物** | `*Prey –`* 指令；engage / Hunter 等距；**不 nest** |
@@ -108,8 +108,8 @@
 | Evade 四层 | **躲避**行动 ≠ **躲避尝试** ≠ **躲避效果** ≠ **自动躲避**；效果入口含成功尝试与自动躲避；自动躲避 ≠ 自动成功的尝试 |
 | Evade | **躲避**；≠ 闪避 / 规避 |
 | Exhaust / Ready | **横置** / **重整**；未横置 = `!exhausted`；≠ 耗尽 / 疲劳 / 竖置 / 就绪 |
-| Fight / Attack / Combat | **搏斗**（行动）≠ **攻击**（敌人攻击 / this attack）≠ **战斗**（技能）——禁一律译「攻击」 |
-| Fight action vs enemy attack | 调查员 **搏斗**行动 ≠ 敌人 **攻击**（借机攻击 / 反击 / 警戒 / 阶段攻击） |
+| Fight / Attack / Combat | **战斗**（行动）≠ **攻击**（敌人攻击 / this attack）≠ **战力**（技能）——禁混用 |
+| Fight action vs enemy attack | 调查员 **战斗**行动 ≠ 敌人 **攻击**（借机攻击 / 反击 / 警戒 / 阶段攻击） |
 | Retaliate vs Alert | **反击** / **警戒** 均在 **ST.7 apply 完成后**（post-ST7）；均须敌人 **未横置**；≠ ST.7 `on_fail` 内的失败转嫁 |
 | Doom | **毁灭**；≠ 厄运 |
 | Campaign / Scenario / Act / Agenda | **剧本** / **冒险** / **场景** / **密谋**。**冒险参考卡** = Scenario Reference Card。≠ **冒险卡牌**；≠ 「测试场景」。Campaign ≠「战役」 |

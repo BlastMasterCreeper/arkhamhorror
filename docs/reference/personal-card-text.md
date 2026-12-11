@@ -13,12 +13,12 @@
 
 | English | 简中 | 用途 |
 |---------|------|------|
-| **Fight** | **搏斗** | 行动类型 / 粗体指示符；`action_type` / `seq.action.fight` |
+| **Fight** | **战斗** | 行动类型 / 粗体指示符；`action_type` / `seq.action.fight` |
 | **Attack** | **攻击** | 敌人攻击；卡面 *this attack*；`seq.enemy.attack`；取消该次**攻击** |
-| **Combat** | **战斗** | 技能 `[combat]` / 战斗技能值 |
-| **attack attempt** | **攻击尝试** | 搏斗衍生的战斗技能检定（平行「躲避尝试」） |
+| **Combat** | **战力** | 技能 `[combat]` / 战力技能值 |
+| **attack attempt** | **攻击尝试** | 战斗衍生的战力技能检定（平行「躲避尝试」） |
 
-例：*Fight. This attack uses [agility]…* → **搏斗。**本次**攻击**使用敏捷……；*Cancel that attack* → 取消该次**攻击**（≠ 取消搏斗行动类型本身）。
+例：*Fight. This attack uses [agility]…* → **战斗。**本次**攻击**使用敏捷……；*Cancel that attack* → 取消该次**攻击**（≠ 取消战斗行动类型本身）。
 
 ---
 
@@ -143,7 +143,7 @@
 
 **ZH**
 
-> [行动] 花费 1 弹药：搏斗。**你可以使用敏捷代替战斗，并获得 +2 技能值**（同属可选）。本次攻击造成 +1 伤害。本次攻击忽略冷漠（aloof）。
+> [行动] 花费 1 弹药：战斗。**你可以使用敏捷代替战力，并获得 +2 技能值**（同属可选）。本次攻击造成 +1 伤害。本次攻击忽略冷漠（aloof）。
 
 ### 引擎映射（个人版）
 
@@ -445,7 +445,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-11 | Fight / Attack / Combat | 简中分钉：搏斗 / 攻击 / 战斗（禁一律「攻击」） |
+| 2026-12-11 | Fight / Attack / Combat | 简中分钉：战斗 / 攻击 / 战力 |
 | 2026-12-10 | 01078 / 01578 Cunning Distraction | *Instead of making an evasion attempt*；Action=能力属性；IR `seq.effect.evade` `automatic` |
 | 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
