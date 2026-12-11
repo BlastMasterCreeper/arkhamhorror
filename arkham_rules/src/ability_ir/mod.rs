@@ -2310,11 +2310,11 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01578 Cunning Distraction — personal rewrite: instead of an evasion attempt,
-/// automatically evade all enemies at your location.
+/// 01578 Cunning Distraction — instead of an evasion attempt, automatically evade
+/// all enemies at your location.
 ///
-/// Bold **Evade.** is an action-designator **label/wrapper only** — it does **not**
-/// become a fixed `seq.action.evade` flow. Translate the native ability effect:
+/// Action is an ability attribute: bold **Evade.** assigns action type; it does
+/// **not** create a fixed `seq.action.evade` flow. Translate the native effect:
 /// **`seq.effect.evade`** + `mode: automatic` + multi-target at controller location.
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",

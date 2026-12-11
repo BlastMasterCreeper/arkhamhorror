@@ -404,7 +404,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ### 问题
 
-粗体 **Evade.** 是行动指示符（RR：发动即执行躲避行动，再按能力修改）。基础躲避行动会衍生躲避尝试（技能检定）。正文 *Automatically evade* 按 RR/FAQ 表示**不做**该次尝试——但与指示符并列时，易被误读成「仍开躲避尝试 / Hope 式自动成功」或「先行动检定再自动躲避」。Stray Cat 无指示符；Blinding Light / Hope 有指示符且仍写 *evasion attempt*。
+粗体 **Evade.** 赋行动类型（能力属性）；**不**单独产生固定躲避行动 flow。基础躲避行动常衍生躲避尝试（技能检定）。正文 *Automatically evade* 按 RR/FAQ 表示**不做**该次尝试——但与指示符并列时，易被误读成「仍开躲避尝试 / Hope 式自动成功」。Stray Cat 无指示符；Blinding Light / Hope 有指示符且仍写 *evasion attempt*。
 
 ### 改写
 
@@ -420,7 +420,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 句 | 译法 |
 |---|---|
-| **Evade.** | 行动指示符 = **标签/包装**；**不**译成固定 `seq.action.evade` flow |
+| **Evade.** | 赋行动类型（能力属性）；**不**译成固定 `seq.action.evade` flow |
 | Instead of making an evasion attempt | **不** nest 躲避尝试 / `seq.skill_test`；禁止 Hope 式 auto-succeed |
 | automatically evade all enemies at your location | 原生效果 → **`seq.effect.evade`** `mode: automatic` + `target: each_in enemies_at location_of(controller)` |
 
@@ -430,7 +430,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-10 | 01078 / 01578 Cunning Distraction | *Instead of making an evasion attempt*；指示符仅标签；IR `seq.effect.evade` `automatic` |
+| 2026-12-10 | 01078 / 01578 Cunning Distraction | *Instead of making an evasion attempt*；Action=能力属性；IR `seq.effect.evade` `automatic` |
 | 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
 | 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
