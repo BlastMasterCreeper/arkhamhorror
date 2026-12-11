@@ -673,8 +673,7 @@
               "flow_id": "seq.effect.place_doom",
               "env": {
                 "amount": 1,
-                "target": "current_agenda",
-                "may_advance": "true"
+                "target": "current_agenda"
               }
             }
           }

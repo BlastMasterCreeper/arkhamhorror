@@ -25,7 +25,7 @@
 | effect | **Ask** `choose_branch`（must）→ If → agenda Nest **或** Seq(直伤, 直恐, register surge) |
 | Ask kind | pi-catalog **`choose_branch`**（非自造 `choice_must` 糖名） |
 | Direct | Nest env `direct: "true"`（Direct Assign 基线由运行时读） |
-| `may_advance` | agenda 支：放置后**自动阈值检测，达标则推进**（Crystal；非模糊「许可」） |
+| 推进句 | agenda 支：FP `may_advance_agenda`（**禁** `place_doom` env `may_advance` 糖） |
 
 ---
 
@@ -59,8 +59,7 @@
                 "flow_id": "seq.effect.place_doom",
                 "env": {
                   "amount": 1,
-                  "target": "current_agenda",
-                  "may_advance": true
+                  "target": "current_agenda"
                 }
               }
             },

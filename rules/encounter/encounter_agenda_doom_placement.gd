@@ -2,8 +2,8 @@ class_name EncounterAgendaDoomPlacement
 extends RefCounted
 
 ## 12124 / 01166 等 · 当前密谋放置 doom。
-## `may_advance_agenda` / IR `may_advance`：放置后**自动阈值检测**，达标则 nest `seq.agenda.advance`
-##（Crystal；非模糊「许可」）。
+## `may_advance_agenda`：放置后**自动阈值检测**，达标则 nest `seq.agenda.advance`。
+## AbilitySpecIr `seq.effect.place_doom` **无** `may_advance` env（禁糖）。
 
 
 static func place_on_current_agenda(

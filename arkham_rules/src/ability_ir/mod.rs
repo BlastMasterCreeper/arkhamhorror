@@ -2365,8 +2365,8 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
 }"#;
 
 /// 01166 Ancient Evils — place 1 doom on current agenda.
-/// `may_advance: true` = after place, auto threshold check; if met, advance
-/// (not a separate effect step).
+/// Card text *can cause … to advance* is **not** `place_doom` env sugar:
+/// real FP path is composition `may_advance_agenda` / threshold nest (follow-up).
 pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
@@ -2385,8 +2385,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
         "flow_id": "seq.effect.place_doom",
         "env": {
           "amount": 1,
-          "target": "current_agenda",
-          "may_advance": "true"
+          "target": "current_agenda"
         }
       }
     }
@@ -2873,8 +2872,8 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01513 Dark Memory — play: place 1 doom on current agenda (may advance).
-///
+/// 01513 Dark Memory — play: place 1 doom on current agenda.
+/// Advance-after-place is FP composition (`may_advance_agenda`), not IR env sugar.
 /// End-of-turn Forced (hand) is a turn-end hook gap — deferred.
 pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
@@ -2894,8 +2893,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
         "flow_id": "seq.effect.place_doom",
         "env": {
           "amount": 1,
-          "target": "current_agenda",
-          "may_advance": "true"
+          "target": "current_agenda"
         }
       }
     }
@@ -8444,8 +8442,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                 "flow_id": "seq.effect.place_doom",
                 "env": {
                   "amount": 1,
-                  "target": "current_agenda",
-                  "may_advance": "true"
+                  "target": "current_agenda"
                 }
               }
             },
@@ -9308,7 +9305,10 @@ mod tests {
                     env.get("target"),
                     Some(&EnvValue::Str("current_agenda".into()))
                 );
-                assert_eq!(env.get("may_advance"), Some(&EnvValue::Str("true".into())));
+                assert!(
+                    !env.contains_key("may_advance"),
+                    "01166 must not use fake place_doom may_advance env sugar"
+                );
             }
             other => panic!("expected place_doom, got {other:?}"),
         }

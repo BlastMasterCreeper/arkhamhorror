@@ -95,8 +95,7 @@
           "flow_id": "seq.effect.place_doom",
           "env": {
             "amount": 1,
-            "target": "current_agenda",
-            "may_advance": "true"
+            "target": "current_agenda"
           }
         }
       }
@@ -2787,8 +2786,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "flow_id": "seq.effect.place_doom",
           "env": {
             "amount": 1,
-            "target": "current_agenda",
-            "may_advance": "true"
+            "target": "current_agenda"
           }
         }
       }

@@ -44,7 +44,7 @@ var st7_plan: SkillTestSt7Plan = null
 var if_revealed_specs: Array = []
 var repeat_count_source: StringName = &""
 var repeat_count_fixed: int = 0
-## IR `may_advance`：放置后自动阈值检测，达标则推进（Crystal）。
+## 放置后自动阈值检测，达标则推进（composition；≠ AbilitySpecIr place_doom env）。
 var may_advance_agenda: bool = false
 var trait_exclude: Array[StringName] = []
 var location_target: StringName = &""

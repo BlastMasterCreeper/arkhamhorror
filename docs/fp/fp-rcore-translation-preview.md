@@ -1172,7 +1172,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
-第二句**不是**独立 effects 步。Crystal 钉：`may_advance: true` = **放置毁灭后自动阈值检测，达标则推进**（与 12124 同构；运行时 nest `seq.agenda.advance`）。**未漏译。**
+第二句推进：**禁止**在 `place_doom` env 塞假糖 `may_advance`（该 flow 无此参数）。语义 = 放置后自动阈值检测、达标则推进 → **真实 FP** `may_advance_agenda` 路径；AbilitySpecIr↔FP 接通另立。本 IR 只落 `place_doom`@`current_agenda`。
 
 ```json
 {
@@ -1193,8 +1193,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "flow_id": "seq.effect.place_doom",
         "env": {
           "amount": 1,
-          "target": "current_agenda",
-          "may_advance": "true"
+          "target": "current_agenda"
         }
       }
     }
@@ -1765,8 +1764,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
         "flow_id": "seq.effect.place_doom",
         "env": {
           "amount": 1,
-          "target": "current_agenda",
-          "may_advance": "true"
+          "target": "current_agenda"
         }
       }
     }
