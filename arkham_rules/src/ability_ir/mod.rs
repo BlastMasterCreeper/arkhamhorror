@@ -35,6 +35,20 @@ pub enum AbilityKind {
     Revelation,
 }
 
+/// Bold action designator on an ability (`Fight.` / `Evade.` / …) — ability **attribute**.
+/// Does **not** by itself enqueue `seq.action.*`; effects carry the settlement flow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionTypeIr {
+    Fight,
+    Evade,
+    Investigate,
+    Move,
+    Engage,
+    Parley,
+    Resign,
+}
+
 /// L0 subscription slot — envelope TimingSlot **or** skill-test brick.
 ///
 /// ST.6 uses Grimoire *Determine* (`ST_6_DETERMINE`). Legacy runtime string
@@ -911,6 +925,9 @@ impl<'de> Deserialize<'de> for PayBody {
 pub struct AbilitySpecIr {
     pub ability_id: AbilityId,
     pub ability_kind: AbilityKind,
+    /// Bold designator (`Fight.` / `Evade.` / …). Attribute only — not a default flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_type: Option<ActionTypeIr>,
     /// PlayForm. Default `play_action`; omit on non-play. Printed Fast **must** set
     /// `fast_window` (untimed) or `fast_timing` (hook WHEN/AFTER/WOULD).
     #[serde(default, skip_serializing_if = "PlayForm::skip_if_play_action")]
@@ -2310,15 +2327,12 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01578 Cunning Distraction — instead of an evasion attempt, automatically evade
-/// all enemies at your location.
-///
-/// Action is an ability attribute: bold **Evade.** assigns action type; it does
-/// **not** create a fixed `seq.action.evade` flow. Translate the native effect:
-/// **`seq.effect.evade`** + `mode: automatic` + multi-target at controller location.
+/// 01578 Cunning Distraction — bold **Evade.** → `action_type`; effects = automatic
+/// evade all enemies here (no default evasion attempt / `seq.action.evade`).
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -9264,6 +9278,14 @@ mod tests {
         }
 
         let cunning = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578");
+        assert_eq!(cunning.action_type, Some(ActionTypeIr::Evade));
+        assert!(
+            cunning.effects.steps.iter().all(|s| !matches!(
+                s,
+                EffIr::Flow { flow_id, .. } if flow_id == "seq.action.evade"
+            )),
+            "01578 must not nest default evasion attempt"
+        );
         match &cunning.effects.steps[0] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.effect.evade");

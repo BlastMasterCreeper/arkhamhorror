@@ -1020,6 +1020,7 @@
   {
     "ability_id": "play:0",
     "ability_kind": "play",
+    "action_type": "evade",
     "hook": {
       "flow_id": "seq.ability.resolve",
       "slot": "RESOLVE"

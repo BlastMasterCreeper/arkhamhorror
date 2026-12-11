@@ -413,31 +413,18 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ## 01078 / 01578 · Cunning Distraction（狡黠干扰）
 
-### 官方印刷（ArkhamDB）
+### 官方印刷（ArkhamDB）— **不改描述**（Crystal：静默吃掉默认）
 
 > **Evade.** Automatically evade all enemies at your location.
 
-### 问题
-
-粗体 **Evade.** 赋行动类型（能力属性）；**不**单独产生固定躲避行动 flow。基础躲避行动常衍生躲避尝试（技能检定）。正文 *Automatically evade* 按 RR/FAQ 表示**不做**该次尝试——但与指示符并列时，易被误读成「仍开躲避尝试 / Hope 式自动成功」。Stray Cat 无指示符；Blinding Light / Hope 有指示符且仍写 *evasion attempt*。
-
-### 改写
-
-**EN**
-
-> **Evade.** Instead of making an evasion attempt, automatically evade all enemies at your location.
-
-**ZH**
-
-> **躲避。** 不进行躲避尝试，改为自动躲避你所在地点的全部敌人。
-
-### 引擎映射
+### 引擎映射（01578 已落地）
 
 | 句 | 译法 |
 |---|---|
-| **Evade.** | 赋行动类型（能力属性）；**不**译成固定 `seq.action.evade` flow |
-| Instead of making an evasion attempt | **不** nest 躲避尝试 / `seq.skill_test`；禁止 Hope 式 auto-succeed |
-| automatically evade all enemies at your location | 原生效果 → **`seq.effect.evade`** `mode: automatic` + `target: each_in enemies_at location_of(controller)` |
+| **Evade.** | `action_type: evade`（能力属性）；**禁止**默认挂 `seq.action.evade` |
+| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + `target: each_in enemies_at location_of(controller)` |
+
+01078 同文；本批 rcore 只落 01578 IR（01078 imported 尚无 `ability_spec_ir`）。
 
 ---
 
@@ -445,8 +432,9 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-11 | 01078 / 01578 Cunning | 不改描述；`action_type: evade` + 仅 automatic evade；禁默认躲避尝试 |
 | 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
-| 2026-12-10 | 01078 / 01578 Cunning Distraction | *Instead of making an evasion attempt*；Action=能力属性；IR `seq.effect.evade` `automatic` |
+| 2026-12-10 | 01078 / 01578 Cunning Distraction | Action=能力属性；IR `seq.effect.evade` `automatic` |
 | 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
 | 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
