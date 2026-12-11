@@ -2364,7 +2364,9 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01166 Ancient Evils — place 1 doom on current agenda (may advance).
+/// 01166 Ancient Evils — place 1 doom on current agenda.
+/// `may_advance: true` = after place, auto threshold check; if met, advance
+/// (not a separate effect step).
 pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
