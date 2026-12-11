@@ -41,11 +41,11 @@ static func create_context(lab_index: int, seed: int = 42) -> GameContext:
 static func _advance_to_agenda3(ctx: GameContext) -> void:
 	ctx.state.doom_on_agenda = 3
 	ctx.sequence_catalog.run(
-		ctx, &"seq.agenda.advance", {"source": &"sandbox", "explicit": true}
+		ctx, &"seq.agenda.advance", {"source": &"sandbox"}
 	)
 	ctx.state.doom_on_agenda = 5
 	ctx.sequence_catalog.run(
-		ctx, &"seq.agenda.advance", {"source": &"sandbox", "explicit": true}
+		ctx, &"seq.agenda.advance", {"source": &"sandbox"}
 	)
 
 

@@ -330,7 +330,6 @@ static func phase_boundary_from_params(
 
 static func agenda_advance(
 	source: StringName = &"unknown",
-	explicit: bool = false,
 	after_timing: StringName = &"after_agenda_advance"
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
@@ -338,7 +337,7 @@ static func agenda_advance(
 	t.kind = &"agenda_advance"
 	t.tags = [&"agenda", &"scenario"]
 	t.after_timing = after_timing
-	t.payload = {"source": source, "explicit": explicit}
+	t.payload = {"source": source}
 	return t
 
 

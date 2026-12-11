@@ -1172,7 +1172,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
-第二句推进：**显式**翻 `seq.agenda.advance`（`explicit`；流程内阈值检测，达标才推进）。放置毁灭**不会**默认推进；**禁** `place_doom` env `may_advance` 糖。
+第二句推进：翻 `seq.agenda.advance`（阈值检测，达标才推进；无授权门闩）。放置毁灭**不会**默认推进；**禁** `place_doom` env `may_advance` 糖。
 
 ```json
 {
@@ -1201,8 +1201,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       "flow": {
         "flow_id": "seq.agenda.advance",
         "env": {
-          "source": "card_effect",
-          "explicit": "true"
+          "source": "card_effect"
         }
       }
     }
@@ -1783,8 +1782,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
       "flow": {
         "flow_id": "seq.agenda.advance",
         "env": {
-          "source": "card_effect",
-          "explicit": "true"
+          "source": "card_effect"
         }
       }
     }

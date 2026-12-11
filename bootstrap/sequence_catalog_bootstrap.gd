@@ -546,8 +546,7 @@ static func _register_mythos_flows(catalog: SequenceCatalog) -> void:
 		&"seq.agenda.advance",
 		func(params: Dictionary) -> TriggeringCondition:
 			var source: StringName = params.get("source", &"unknown")
-			var explicit: bool = bool(params.get("explicit", false))
-			return TriggeringCondition.agenda_advance(source, explicit),
+			return TriggeringCondition.agenda_advance(source),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return AgendaAdvanceFlow.run(game_ctx, params)
 	)

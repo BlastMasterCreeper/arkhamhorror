@@ -218,7 +218,7 @@ func _act_place_doom() -> void:
 func _act_advance_agenda() -> void:
 	_run_safe("推进密谋", func() -> Dictionary:
 		return _ctx.sequence_catalog.run(
-			_ctx, &"seq.agenda.advance", {"source": &"sandbox", "explicit": true}
+			_ctx, &"seq.agenda.advance", {"source": &"sandbox"}
 		)
 	)
 

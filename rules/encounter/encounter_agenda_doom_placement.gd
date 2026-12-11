@@ -38,7 +38,5 @@ static func place_on_current_agenda(
 			}
 		)
 	if may_advance_agenda:
-		AgendaDoomPolicy.try_nest_advance_if_needed(
-			game_ctx, &"card_effect", true
-		)
+		AgendaDoomPolicy.try_nest_advance_if_needed(game_ctx, &"card_effect")
 	return placed

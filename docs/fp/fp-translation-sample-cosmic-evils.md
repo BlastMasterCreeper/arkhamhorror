@@ -25,7 +25,7 @@
 | effect | **Ask** `choose_branch`（must）→ If → agenda Nest **或** Seq(直伤, 直恐, register surge) |
 | Ask kind | pi-catalog **`choose_branch`**（非自造 `choice_must` 糖名） |
 | Direct | Nest env `direct: "true"`（Direct Assign 基线由运行时读） |
-| 推进句 | agenda 支：`place_doom` **然后** `seq.agenda.advance` explicit（放置不默认推进；禁 env 糖） |
+| 推进句 | agenda 支：`place_doom` **然后** `seq.agenda.advance`（放置不默认推进；无授权门闩） |
 
 ---
 
@@ -69,8 +69,7 @@
                   "flow": {
                     "flow_id": "seq.agenda.advance",
                     "env": {
-                      "source": "card_effect",
-                      "explicit": "true"
+                      "source": "card_effect"
                     }
                   }
                 }

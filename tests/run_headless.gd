@@ -685,7 +685,7 @@ func _test_sc05_agenda_flip_promotes() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 3
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var current := h.ctx.state.registry.get_card(h.ctx.state.current_agenda_card_id)
@@ -1544,13 +1544,13 @@ func _test_sc14_agenda2_flip_discards_fire() -> bool:
 	h.run_setup()
 	h.ctx.state.doom_on_agenda = 3
 	var adv1 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not adv1.get("advanced", false):
 		return false
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv2.get("advanced", false)
@@ -1594,7 +1594,7 @@ func _test_sc16_agenda1_flip_skill_horror() -> bool:
 	h.ctx.state.doom_on_agenda = 3
 	var before_resolve := _sequence_kind_count(h, &"ability_resolve")
 	var adv := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv.get("advanced", false)
@@ -1612,11 +1612,11 @@ func _test_sc17_agenda2_flip_skill_damage() -> bool:
 	inv.skill_willpower = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return adv2.get("advanced", false) and inv.damage_taken == 1
 
@@ -1630,15 +1630,15 @@ func _test_sc18_agenda3_flip_defeat_trauma() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 10
 	var adv3 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv3.get("advanced", false)
@@ -1751,11 +1751,11 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if h.ctx.state.current_agenda_number != 3:
 		return false
@@ -1772,7 +1772,7 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	h.ctx.state.doom_on_agenda = 10
 	var settle_mid := _sequence_kind_count(h, &"encounter_resolve_card")
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.sequence_catalog.run(h.ctx, &"seq.mythos.place_doom", {})
 	return _sequence_kind_count(h, &"encounter_resolve_card") == settle_mid
@@ -1800,11 +1800,11 @@ func _test_sc24_fire_revelation_attaches() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if _encounter_discard_count(h, &"12129") < 1:
 		return false
@@ -1893,7 +1893,7 @@ func _test_sc26_agenda_enemy_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -1957,7 +1957,7 @@ func _test_sc27_agenda_treachery_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
@@ -2016,7 +2016,7 @@ func _test_sc28_01121_masked_hunter_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2071,7 +2071,7 @@ func _test_sc29_masked_hunter_forbid_discover() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_after_01121b"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := &""
 	for eid in h.ctx.state.registry.all_card_ids():
@@ -2137,7 +2137,7 @@ func _test_sc30_masked_hunter_forbid_spend() -> bool:
 	)
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not RestrictionEvaluator.blocks_spend_clue(&"inv_2", h.ctx.registrations):
 		return false
@@ -2192,7 +2192,7 @@ func _test_sc32_50026_narogath_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2344,7 +2344,7 @@ func _test_sc34_narogath_prey_nearest_cultist() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		EngagementStatus.is_engaged_with(h.ctx, first_id, &"inv_1")
@@ -2371,7 +2371,7 @@ func _test_sc31_masked_hunter_forbid_clears() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_pad_clear"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := h.ctx.state.registry.all_card_ids()[0]
 	for eid in h.ctx.state.registry.all_card_ids():

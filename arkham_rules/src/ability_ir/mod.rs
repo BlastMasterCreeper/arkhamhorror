@@ -1006,7 +1006,7 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.exhaust",
     // Revised Core R3 — Cunning Distraction automatic evade
     "seq.effect.evade",
-    // Place doom then explicit threshold advance (01166 / 01513 / 12124) —
+    // Place doom then threshold advance (01166 / 01513 / 12124) —
     // place_doom does **not** default-advance; nest real FP `seq.agenda.advance`.
     "seq.agenda.advance",
 ];
@@ -2369,7 +2369,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
 
 /// 01166 Ancient Evils — place 1 doom on current agenda, then threshold advance.
 /// Place doom does **not** default-advance: second step nests real FP
-/// `seq.agenda.advance` (`explicit`) — auto threshold check, advance if met.
+/// `seq.agenda.advance` (threshold only; no auth/explicit gate).
 /// **No** fake `place_doom` env `may_advance`.
 pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -2397,8 +2397,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.agenda.advance",
         "env": {
-          "source": "card_effect",
-          "explicit": "true"
+          "source": "card_effect"
         }
       }
     }
@@ -2886,7 +2885,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
 }"#;
 
 /// 01513 Dark Memory — play: place 1 doom on current agenda, then threshold advance.
-/// Place doom does **not** default-advance — explicit `seq.agenda.advance`.
+/// Place doom does **not** default-advance — nest `seq.agenda.advance`.
 /// End-of-turn Forced (hand) is a turn-end hook gap — deferred.
 pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
@@ -2914,8 +2913,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.agenda.advance",
         "env": {
-          "source": "card_effect",
-          "explicit": "true"
+          "source": "card_effect"
         }
       }
     }
@@ -8474,8 +8472,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                   "flow": {
                     "flow_id": "seq.agenda.advance",
                     "env": {
-                      "source": "card_effect",
-                      "explicit": "true"
+                      "source": "card_effect"
                     }
                   }
                 }
@@ -9019,9 +9016,10 @@ mod tests {
                                 match &xs[1] {
                                     EffIr::Flow { flow_id, env } => {
                                         assert_eq!(flow_id, "seq.agenda.advance");
+                                        assert!(!env.contains_key("explicit"));
                                         assert_eq!(
-                                            env.get("explicit"),
-                                            Some(&EnvValue::Str("true".into()))
+                                            env.get("source"),
+                                            Some(&EnvValue::Str("card_effect".into()))
                                         );
                                     }
                                     other => panic!("expected agenda.advance, got {other:?}"),
@@ -9368,7 +9366,7 @@ mod tests {
         match &evils.effects.steps[1] {
             EffIr::Flow { flow_id, env } => {
                 assert_eq!(flow_id, "seq.agenda.advance");
-                assert_eq!(env.get("explicit"), Some(&EnvValue::Str("true".into())));
+                assert!(!env.contains_key("explicit"));
                 assert_eq!(
                     env.get("source"),
                     Some(&EnvValue::Str("card_effect".into()))
