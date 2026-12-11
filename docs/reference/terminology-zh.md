@@ -30,10 +30,13 @@
 
 | English | 简中（规范） | 备注 |
 |---------|-------------|------|
-| **Fight** | **战斗** | 行动类型 / 粗体指示符；`seq.action.fight`；≠ **攻击（Attack）**；≠ **战力（Combat）** |
+| **Fight** | **战斗** | 行动类型 / 粗体指示符；`seq.action.fight`；≠ **攻击（Attack）**；≠ **武力（Combat）** |
 | **Attack** | **攻击** | 敌人攻击 / 卡面 *this attack* / `seq.enemy.attack`；战斗行动通常衍生一次攻击 |
-| **Combat** | **战力** | 技能 `[combat]`；≠ 战斗行动；≠ 攻击事件 |
-| **Attack attempt** | **攻击尝试** | 战斗等衍生的战力技能检定（平行躲避尝试）；≠ 敌人攻击结算 |
+| **Combat** | **武力** | 技能 `[combat]`（对齐意志/智慧/敏捷）；≠ 战斗行动；≠ 攻击事件 |
+| **Willpower** | **意志** | 技能 `[willpower]` |
+| **Intellect** | **智慧** | 技能 `[intellect]` |
+| **Agility** | **敏捷** | 技能 `[agility]` |
+| **Attack attempt** | **攻击尝试** | 战斗等衍生的武力技能检定（平行躲避尝试）；≠ 敌人攻击结算 |
 | **Evade (action)** | **躲避** | 行动种类；`seq.action.evade`；≠「闪避」「规避」；≠ 躲避尝试 / 躲避效果 |
 | **Evasion attempt** | **躲避尝试** | 躲避行动等衍生的技能检定（通常敏捷）；≠ 自动躲避 |
 | **Evade (effect)** | **躲避效果** | `seq.effect.evade` 核（横置+解除交战）。卡面「evade」作效果词多用于**时点**；**执行**体用自动躲避 |
@@ -108,7 +111,7 @@
 | Evade 四层 | **躲避**行动 ≠ **躲避尝试** ≠ **躲避效果** ≠ **自动躲避**；效果入口含成功尝试与自动躲避；自动躲避 ≠ 自动成功的尝试 |
 | Evade | **躲避**；≠ 闪避 / 规避 |
 | Exhaust / Ready | **横置** / **重整**；未横置 = `!exhausted`；≠ 耗尽 / 疲劳 / 竖置 / 就绪 |
-| Fight / Attack / Combat | **战斗**（行动）≠ **攻击**（敌人攻击 / this attack）≠ **战力**（技能）——禁混用 |
+| Fight / Attack / Combat | **战斗**（行动）≠ **攻击**（敌人攻击 / this attack）≠ **武力**（技能）——禁混用 |
 | Fight action vs enemy attack | 调查员 **战斗**行动 ≠ 敌人 **攻击**（借机攻击 / 反击 / 警戒 / 阶段攻击） |
 | Retaliate vs Alert | **反击** / **警戒** 均在 **ST.7 apply 完成后**（post-ST7）；均须敌人 **未横置**；≠ ST.7 `on_fail` 内的失败转嫁 |
 | Doom | **毁灭**；≠ 厄运 |

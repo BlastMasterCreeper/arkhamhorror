@@ -63,7 +63,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
   - **禁止** `(seq.skill_test, ST_6_DETERMINE)` 砖槽顶替可拆信封（成功/失败 *After* 类）。  
   - **内核**：`seq.skill_test.st_{1_begin…8_end}`（`SKILL_TEST_STEP_FLOWS` + nest 白名单）；`run_linear_in_seq` 逐步 nest。
-- **战斗 / 攻击 / 战力（简中）**：**Fight=战斗**（行动类型）；**Attack=攻击**（敌人攻击 / *this attack*）；**Combat=战力**（技能 `[combat]`）。禁混用。
+- **战斗 / 攻击 / 武力（简中）**：**Fight=战斗**（行动类型）；**Attack=攻击**（敌人攻击 / *this attack*）；**Combat=武力**（技能 `[combat]`，对齐意志/智慧/敏捷）。禁混用。
 - **取消攻击**：*Cancel that attack*（Dodge / Counterattack 等）→ hook **`(seq.enemy.attack, WOULD)`**（PreImpact）；禁止 WHEN。
 - **取消显现（抽遭遇）**：*Cancel that card's revelation*（Ward 01565 等）→ hook **`(seq.draw.encounter.g1_draw, WOULD)`**（可拆 G1 PreImpact）；**禁止**整段 `(seq.draw.encounter, WHEN|WOULD)`。  
   - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
