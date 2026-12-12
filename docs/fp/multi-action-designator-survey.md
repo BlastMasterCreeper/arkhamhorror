@@ -1,13 +1,13 @@
 # Survey · Designator + multi perform（Flurry / Butterfly / One-Two / Testing Sprint）
 
-供 Crystal 对照。**未改仓库 / 未 push。**  
-**规范逻辑：** [`action-designator-normative-logic.md`](./action-designator-normative-logic.md)  
-**五卡总观（IR+改写）：** [`multi-card-designator-treatment.md`](./multi-card-designator-treatment.md)  
+对照备忘。**未改仓库 / 未 push。** 
+**规范逻辑：** [`action-designator-normative-logic.md`](./action-designator-normative-logic.md) 
+**五卡总观（IR+改写）：** [`multi-card-designator-treatment.md`](./multi-card-designator-treatment.md) 
 相关：`internal/one-two-punch-60117-60132-action-vs-effects.md` · 术语 Fight=战斗 / Attack=攻击 / 禁「战斗尝试」。
 
 ## 硬规则锚（RR · Action Designators）
 
-RR：*Activating such an ability performs the designated action as described in the rules, but modified in the manner described by the ability.*  
+RR：*Activating such an ability performs the designated action as described in the rules, but modified in the manner described by the ability.* 
 （Grimoire 同义：*perform the effects of the designated action(s) as described in the rules, modified according to that ability’s text.*）
 
 - **标示词** = 本能力按该行动**种类**发动（AOO 等）；RR：*performs the designated action … **modified in the manner described by the ability***。
@@ -20,22 +20,22 @@ RR：*Activating such an ability performs the designated action as described in 
 
 ### One-Two Punch · 60117 / 60132
 
-> **60117:** Fight. You get +1 [combat] for this attack. If you succeed, you may fight that enemy again. You get +2 [combat] and deal +1 damage for that attack.  
+> **60117:** Fight. You get +1 [combat] for this attack. If you succeed, you may fight that enemy again. You get +2 [combat] and deal +1 damage for that attack. 
 > **60132:** Fight. You automatically succeed and deal +1 damage for this attack. You may fight again. You get +3 [combat] and deal +2 damage for that attack.
 
 ### Butterfly Swords · 08025 / 08030
 
-> **08025:** [action]: Fight. You get +1 [combat] for this attack. After this attack, you may exhaust Butterfly Swords to fight again, adding your [agility] to your skill value for that attack. That attack deals +1 damage.  
+> **08025:** [action]: Fight. You get +1 [combat] for this attack. After this attack, you may exhaust Butterfly Swords to fight again, adding your [agility] to your skill value for that attack. That attack deals +1 damage. 
 > **08030:** [action]: Fight. You get +2 [combat] for this attack. After this attack, you may fight again, adding your [agility] to your skill value for that attack. If both attacks are successful, you may exhaust Butterfly Swords to have the second attack deal +1 damage.
 
 ### Flurry of Blows · 10037
 
-> Play only if you control a Melee asset. As an additional cost to play Flurry of Blows, spend an action.  
+> Play only if you control a Melee asset. As an additional cost to play Flurry of Blows, spend an action. 
 > Fight. Choose a Melee asset you control and take an immediate fight action with that asset (without paying its [action] cost). You may repeat this effect up to three times. After the final attack resolves, if it is your turn, end your turn.
 
 ### Testing Sprint · 10047
 
-> As an additional cost to play Testing Sprint, spend an action.  
+> As an additional cost to play Testing Sprint, spend an action. 
 > Investigate. One at a time, investigate your location and each connecting location once each in ascending order of shroud, until you either fail to investigate or successfully investigate each eligible location.
 
 （FAQ 2.5：失败一次即停，不扫完全部地点。）
@@ -86,10 +86,10 @@ RR：*Activating such an ability performs the designated action as described in 
 
 ## 「改默认」vs「默认 + 另加」——卡面能否区分？
 
-### 对 Crystal 主张的正面回应
+### 对主张的正面回应
 
-**RR 不提供二元开关。** 只有一句：*performs the designated action … **but modified in the manner described by the ability**。*  
-「改参数 / 换技能」和「默认跑完再另开一段」在 RR 里**同属** *manner described*——**不是**规则书里两个互斥标签。  
+**RR 不提供二元开关。** 只有一句：*performs the designated action … **but modified in the manner described by the ability**。* 
+「改参数 / 换技能」和「默认跑完再另开一段」在 RR 里**同属** *manner described*——**不是**规则书里两个互斥标签。 
 因此：若要求「仅凭卡面 + RR 形式系统、零惯例」唯一判定，**主张成立：无法机械二分。**
 
 **但卡面并非全盲。** AH 句法惯例能在多数句上给出可操作读法（仍是惯例+平行卡，不是 RR 新条款）：
@@ -115,14 +115,14 @@ RR：*Activating such an ability performs the designated action as described in 
 
 ### IR / 翻译缺省（印刷歧义时）
 
-1. **标示词在 → 默认加载该行动程序**（不问设计师口头）。  
-2. 绑 *this/that attack*（或调查等价物）的句 → **改该次 perform**。  
-3. *After …* / 明确顺序 → **先完整 perform，再另段**。  
-4. *take a … action* → **嵌套完整行动**，不假装成同一攻击上的修饰。  
-5. *If you succeed, you may … again* 且无 After（One-Two L0）→ **承认卡面歧义**；IR 默认落成：**第 1 次攻击整段结束后**再闸门 may 第 2 次 perform（禁 ST.7 真嵌套）；个人版应用 *After this attack succeeds* 钉死。  
+1. **标示词在 → 默认加载该行动程序**（不问设计师口头）。 
+2. 绑 *this/that attack*（或调查等价物）的句 → **改该次 perform**。 
+3. *After …* / 明确顺序 → **先完整 perform，再另段**。 
+4. *take a … action* → **嵌套完整行动**，不假装成同一攻击上的修饰。 
+5. *If you succeed, you may … again* 且无 After（One-Two L0）→ **承认卡面歧义**；IR 默认落成：**第 1 次攻击整段结束后**再闸门 may 第 2 次 perform（禁 ST.7 真嵌套）；个人版应用 *After this attack succeeds* 钉死。 
 6. 正文从标示词后**整段改写结算路径**（Flurry）→ **以正文路径为准**，不先插入一次未被提到的徒手默认攻击再「另加」。
 
 ### 一句话（对本主张）
 
-**半对：** RR 确实没给「改 vs 另加」的形式二分，不能假装卡面总有唯一语法树。  
+**半对：** RR 确实没给「改 vs 另加」的形式二分，不能假装卡面总有唯一语法树。 
 **半不对：** 多数句有可用信号（*instead* / *for this attack* / *After* / *one at a time* / *take a … action* / 缺省）；真缺口集中在 One-Two 式「成功门闩 + again」无 After——那里才是「靠惯例/改写，而非卡面自明」。

@@ -1,10 +1,10 @@
 # NotZ / Revised Core · FP AbilitySpecIr 转译主线计划
 
-> **任务**：AHLP-109 · 库存 + 转译主线（非一次译完全包）  
-> **缩写**：**NotZ** = *Night of the Zealot*（勿写 ZotN）  
-> **基线（已纠正）**：**Revised Core Set**（ArkhamDB **`rcore`** + 经典 **`core_encounter`**）  
-> **对照**：`preferences.md` · [fp-ability-ir-schema.md](fp-ability-ir-schema.md) · [pi-catalog.md](pi-catalog.md)  
-> **预览（活文档）**：[fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) — 已译 id / **EN 原文** / kind / 短 IR / 189 分母进度  
+> **任务**：AHLP-109 · 库存 + 转译主线（非一次译完全包） 
+> **缩写**：**NotZ** = *Night of the Zealot*（勿写 ZotN） 
+> **基线（已纠正）**：**Revised Core Set**（ArkhamDB **`rcore`** + 经典 **`core_encounter`**） 
+> **对照**：`preferences.md` · [fp-ability-ir-schema.md](fp-ability-ir-schema.md) · [pi-catalog.md](pi-catalog.md) 
+> **预览（活文档）**：[fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) — 已译 id / **EN 原文** / kind / 短 IR / 189 分母进度 
 > **绑定**：卡面描述文本一律是能力；`play` ∈ AbilityKind；Play 通道 1 action ∉ `costs`；Ask 只引 pi-catalog `kind`
 
 ---
@@ -18,7 +18,7 @@
 | 进度分母 | imported 有正文 **164**（74+92 口径混用） | 有能力正文 **189**（见 §2） |
 | B1–B13 体量 | 对 **12xxx** 推进「剩余 79/164」 | **几乎全部打在错误包上**；对 rcore **有效重叠 ≈ 1 张**（见 §2.4） |
 
-**已停**：对 `core_2026*` 的体积转译（含未提交的 B14 WIP，已丢弃）。  
+**已停**：对 `core_2026*` 的体积转译（含未提交的 B14 WIP，已丢弃）。 
 **未停**：`ability_ir` 里已落地的 schema / Cond 可组合改造（仍有效，只是样例卡多数不属于本基线）。
 
 ---
@@ -76,9 +76,9 @@
 
 ### 2.1 类型拆分
 
-**玩家（116）**：investigator 5 · asset 59 · event 31 · skill 10 · treachery 8 · enemy 3  
+**玩家（116）**：investigator 5 · asset 59 · event 31 · skill 10 · treachery 8 · enemy 3 
 
-**遭遇（80）**：location 24 · enemy 21 · treachery 16 · agenda 8 · act 7 · scenario 3 · asset 1  
+**遭遇（80）**：location 24 · enemy 21 · treachery 16 · agenda 8 · act 7 · scenario 3 · asset 1 
 
 **遭遇组**：`torch` / `arkham` / `tentacles` + cultists / ghouls / striking_fear / pentagram / chilling_cold / nightgaunts / agents_of_* / rats / ancient_evils / locked_doors
 
@@ -317,12 +317,12 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 
 ## 6. 每卡 DoD（FP IR）
 
-1. 封闭 JSON 可 `load_ability_json`（`deny_unknown_fields`）  
-2. 无糖 `trigger`；hook=`(flow_id, slot)`；成功/检定种类在 condition  
-3. `play` 通道 1 action **不**进 costs；additional to play 的 action **进** costs  
-4. Ask 仅 `kind` ∈ pi-catalog  
-5. 效果叶 = Nest 白名单 / Seq / If / Ask / Empty / Pass  
-6. 文档样例 + Rust fixture round-trip  
+1. 封闭 JSON 可 `load_ability_json`（`deny_unknown_fields`） 
+2. 无糖 `trigger`；hook=`(flow_id, slot)`；成功/检定种类在 condition 
+3. `play` 通道 1 action **不**进 costs；additional to play 的 action **进** costs 
+4. Ask 仅 `kind` ∈ pi-catalog 
+5. 效果叶 = Nest 白名单 / Seq / If / Ask / Empty / Pass 
+6. 文档样例 + Rust fixture round-trip 
 7. **卡号属于 rcore 宇宙**（`015xx`/`01xxx`/`011xx` 或 §2.2 替牌原码）
 
 ---
@@ -349,10 +349,10 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **R6**：NotZ 遭遇续 10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：失败类 timed Fast hook `AFTER` → `ST_6_DETERMINE` |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
-| 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
-| 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
-| 2026-12-10 | **Crystal**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
+| 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **裁决**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（取消攻击 PreImpact） |
 | 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, WOULD)`；可拆 draw 步 + nest |
 | 2026-12-10 | **01578 Cunning**：不进行躲避尝试；Action=能力属性；IR `seq.effect.evade` `automatic` |

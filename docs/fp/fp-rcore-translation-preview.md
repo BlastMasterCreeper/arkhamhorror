@@ -1,9 +1,9 @@
 # Revised Core · AbilitySpecIr 转译预览（活文档）
 
-> **打开本页即可扫进度**。每批（R1 / R2 / …）合入后立刻更新：索引 + **英文原文** + 短 IR。  
-> **基线**：`imported/rcore.json` + `imported/core_encounter.json`  
-> **分母**：有能力正文 **189**（玩家 113 + 遭遇 76；空正文 7 不计）  
-> **计划**：[fp-notz-translation-plan.md](fp-notz-translation-plan.md) · **schema**：[fp-ability-ir-schema.md](fp-ability-ir-schema.md)  
+> **打开本页即可扫进度**。每批（R1 / R2 / …）合入后立刻更新：索引 + **英文原文** + 短 IR。 
+> **基线**：`imported/rcore.json` + `imported/core_encounter.json` 
+> **分母**：有能力正文 **189**（玩家 113 + 遭遇 76；空正文 7 不计） 
+> **计划**：[fp-notz-translation-plan.md](fp-notz-translation-plan.md) · **schema**：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) 
 > **PR 栈**：R0 [#197](https://github.com/BlastMasterCreeper/arkhamhorror/pull/197) · R1+R2 [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198)
 
 ---
@@ -102,28 +102,28 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.gain_resource",
-        "env": {
-          "amount": 3,
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 3,
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -135,28 +135,28 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.gain_resource",
-        "env": {
-          "amount": 10,
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 10,
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -168,41 +168,41 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "and": {
-        "left": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 3,
-              "investigator": "controller"
-            }
-          }
-        },
-        "right": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "and": {
+ "left": {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 3,
+ "investigator": "controller"
+ }
+ }
+ },
+ "right": {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 1,
+ "investigator": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -214,45 +214,45 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.draw.encounter",
-            "env": {
-              "amount": 1
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.discover_clue",
-            "env": {
-              "amount": 2,
-              "investigator": "controller",
-              "location": {
-                "location_of": {
-                  "ref": "controller"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.draw.encounter",
+ "env": {
+ "amount": 1
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 2,
+ "investigator": "controller",
+ "location": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -260,46 +260,46 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 **EN**
 
-> Fast. Play only during your turn.  
+> Fast. Play only during your turn. 
 > Discover 1 clue at your location.
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_window",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "eq": [
-      {
-        "ref": "controller"
-      },
-      {
-        "ref": "active_investigator"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discover_clue",
-        "env": {
-          "amount": 1,
-          "investigator": "controller",
-          "location": {
-            "location_of": {
-              "ref": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_window",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "eq": [
+ {
+ "ref": "controller"
+ },
+ {
+ "ref": "active_investigator"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 1,
+ "investigator": "controller",
+ "location": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -307,50 +307,50 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 **EN**
 
-> Fast. Play after you defeat an enemy.  
+> Fast. Play after you defeat an enemy. 
 > Discover 1 clue at your location.
 
 「you defeat」= `controller_of(cause_source) == controller`。Defeat 帧暴露 **解析后的** `cause_source`（`resolve_cause_source` 沿 provenance 链到卡/调查员）；**无** `performing`——勿用检定糖 `performing_is`，也勿用 `always`。
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "eq": [
-      {
-        "controller_of": {
-          "step": "cause_source"
-        }
-      },
-      {
-        "ref": "controller"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discover_clue",
-        "env": {
-          "amount": 1,
-          "investigator": "controller",
-          "location": {
-            "location_of": {
-              "ref": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.enemy.defeat",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "eq": [
+ {
+ "controller_of": {
+ "step": "cause_source"
+ }
+ },
+ {
+ "ref": "controller"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 1,
+ "investigator": "controller",
+ "location": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -362,46 +362,46 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01552:exhausted_enemy",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 2,
-              "enemy": "memory:picked_enemy"
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            },
-            "exhausted": true
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01552:exhausted_enemy",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 2,
+ "enemy": "memory:picked_enemy"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ },
+ "exhausted": true
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -417,53 +417,53 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01526:firearm",
-        "kind": "target_entity",
-        "bind_key": "picked_firearm",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.place_token",
-            "env": {
-              "token": "ammo",
-              "amount": 3,
-              "target": "memory:picked_firearm"
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "card",
-            "card_types": [
-              "asset"
-            ],
-            "firearm": true,
-            "owned_by": {
-              "ref": "controller"
-            },
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01526:firearm",
+ "kind": "target_entity",
+ "bind_key": "picked_firearm",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.effect.place_token",
+ "env": {
+ "token": "ammo",
+ "amount": 3,
+ "target": "memory:picked_firearm"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "card",
+ "card_types": [
+ "asset"
+ ],
+ "firearm": true,
+ "owned_by": {
+ "ref": "controller"
+ },
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -471,58 +471,58 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 **EN**
 
-> Fast. Play only during your turn.  
+> Fast. Play only during your turn. 
 > Choose an investigator at your location. That investigator draws 3 cards.
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_window",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "eq": [
-      {
-        "ref": "controller"
-      },
-      {
-        "ref": "active_investigator"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01543:investigator",
-        "kind": "target_entity",
-        "bind_key": "picked_investigator",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 3,
-              "investigator": "memory:picked_investigator"
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "investigator",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_window",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "eq": [
+ {
+ "ref": "controller"
+ },
+ {
+ "ref": "active_investigator"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01543:investigator",
+ "kind": "target_entity",
+ "bind_key": "picked_investigator",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 3,
+ "investigator": "memory:picked_investigator"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "investigator",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -534,39 +534,39 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "reaction:0",
-  "ability_kind": "reaction",
-  "hook": {
-    "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.exhaust",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.draw.investigator",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "reaction:0",
+ "ability_kind": "reaction",
+ "hook": {
+ "flow_id": "seq.effect.evade",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.exhaust",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 1,
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -576,46 +576,46 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 > [reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.
 
-Hook = `(seq.skill_test.st_6_determine, AFTER)`（失败类 *After*；可拆 ST.6 信封）。  
-Cond = `success:false` ∧ `performing_is:controller`（*you* fail）。  
+Hook = `(seq.skill_test.st_6_determine, AFTER)`（失败类 *After*；可拆 ST.6 信封）。 
+Cond = `success:false` ∧ `performing_is:controller`（*you* fail）。 
 Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立 CostIr）。
 
 ```json
 {
-  "ability_id": "reaction:0",
-  "ability_kind": "reaction",
-  "hook": {
-    "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "success": false,
-    "performing_is": "controller"
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.exhaust",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.draw.investigator",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "reaction:0",
+ "ability_kind": "reaction",
+ "hook": {
+ "flow_id": "seq.skill_test.st_6_determine",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "success": false,
+ "performing_is": "controller"
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.exhaust",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 1,
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -627,30 +627,30 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "game"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.draw.investigator",
-        "env": {
-          "amount": 3,
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "game"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 3,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -662,31 +662,31 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "game"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.heal",
-        "env": {
-          "kind": "damage",
-          "amount": 3,
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "game"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "damage",
+ "amount": 3,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -698,30 +698,30 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "game"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.gain_resource",
-        "env": {
-          "amount": 3,
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "game"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 3,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -733,31 +733,31 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "game"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.heal",
-        "env": {
-          "kind": "horror",
-          "amount": 3,
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "game"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "horror",
+ "amount": 3,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -769,37 +769,37 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "forced:0",
-  "ability_kind": "forced",
-  "hook": {
-    "flow_id": "seq.effect.move",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "destination"
-      },
-      {
-        "location_of": {
-          "ref": "source"
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_horror",
-        "env": {
-          "amount": 1,
-          "investigator": "mover"
-        }
-      }
-    }
-  ]
+ "ability_id": "forced:0",
+ "ability_kind": "forced",
+ "hook": {
+ "flow_id": "seq.effect.move",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "destination"
+ },
+ {
+ "location_of": {
+ "ref": "source"
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": 1,
+ "investigator": "mover"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -811,37 +811,37 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "forced:0",
-  "ability_kind": "forced",
-  "hook": {
-    "flow_id": "seq.effect.move",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "destination"
-      },
-      {
-        "location_of": {
-          "ref": "source"
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_damage",
-        "env": {
-          "amount": 1,
-          "investigator": "mover"
-        }
-      }
-    }
-  ]
+ "ability_id": "forced:0",
+ "ability_kind": "forced",
+ "hook": {
+ "flow_id": "seq.effect.move",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "destination"
+ },
+ {
+ "location_of": {
+ "ref": "source"
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 1,
+ "investigator": "mover"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -859,85 +859,85 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "action_type": "fight",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01551:implicit_attack",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "agility",
-              "test_kind": "attack",
-              "investigator": "controller",
-              "enemy": "memory:picked_enemy"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "buff_type": "modifier",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 2,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "enemy": "memory:picked_enemy",
-                    "investigator": "controller"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "action_type": "fight",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01551:implicit_attack",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "agility",
+ "test_kind": "attack",
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ },
+ "on_begin": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.register",
+ "env": {
+ "bearer": "controller",
+ "lifetime": "duration",
+ "duration": "this_skill_test",
+ "buff_type": "modifier",
+ "plan_kind": "attack_damage",
+ "op": "add",
+ "value": 2,
+ "apply_mode": "consume_choose_one_leg"
+ }
+ }
+ }
+ ],
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.deal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "enemy": "memory:picked_enemy",
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
 ### 01579 "Look what I found!" · `play`
 
-Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。  
-**Crystal**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
+Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。 
+**裁决**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
 
 **EN**
 
@@ -946,55 +946,55 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "all": [
-      {
-        "success": false
-      },
-      {
-        "test_kind": "investigation"
-      },
-      {
-        "performing_is": "controller"
-      },
-      {
-        "cmp": {
-          "left": {
-            "step": "fail_by"
-          },
-          "op": "le",
-          "right": {
-            "lit": 2
-          }
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discover_clue",
-        "env": {
-          "amount": 2,
-          "investigator": "controller",
-          "location": {
-            "location_of": {
-              "ref": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.skill_test.st_6_determine",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "all": [
+ {
+ "success": false
+ },
+ {
+ "test_kind": "investigation"
+ },
+ {
+ "performing_is": "controller"
+ },
+ {
+ "cmp": {
+ "left": {
+ "step": "fail_by"
+ },
+ "op": "le",
+ "right": {
+ "lit": 2
+ }
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 2,
+ "investigator": "controller",
+ "location": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1006,35 +1006,35 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.lose_resources",
-        "env": {
-          "all": "true",
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.lose_resources",
+ "env": {
+ "all": "true",
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
 ### 01523 Dodge · `play`
 
-Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Counterattack）。  
-印刷 *Play when… attacks* → 个人版 **would attack** → **勿** WHEN。  
+Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Counterattack）。 
+印刷 *Play when… attacks* → 个人版 **would attack** → **勿** WHEN。 
 对照见 [personal-card-text · Dodge](../reference/personal-card-text.md#01023--01523--dodge躲避)。
 
 | | 正文 |
@@ -1046,40 +1046,40 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
-  },
-  "condition": {
-    "eq": [
-      {
-        "location_of": {
-          "step": "target"
-        }
-      },
-      {
-        "location_of": {
-          "ref": "controller"
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.interrupt.cancel",
-        "env": {
-          "target_kind": "sequence",
-          "sequence": "current"
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.enemy.attack",
+ "slot": "WOULD"
+ },
+ "condition": {
+ "eq": [
+ {
+ "location_of": {
+ "step": "target"
+ }
+ },
+ {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.interrupt.cancel",
+ "env": {
+ "target_kind": "sequence",
+ "sequence": "current"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1094,73 +1094,73 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.draw.encounter.g1_draw",
-    "slot": "WOULD"
-  },
-  "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
-          },
-          {
-            "lit": "treachery"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "is_weakness"
-            }
-          },
-          {
-            "lit": false
-          }
-        ]
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "revelation",
-              "card": "step_subject"
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.take_horror",
-            "env": {
-              "amount": 1,
-              "investigator": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.draw.encounter.g1_draw",
+ "slot": "WOULD"
+ },
+ "condition": {
+ "all": [
+ {
+ "eq": [
+ {
+ "proj": {
+ "of": {
+ "step": "subject"
+ },
+ "field": "card_type"
+ }
+ },
+ {
+ "lit": "treachery"
+ }
+ ]
+ },
+ {
+ "eq": [
+ {
+ "proj": {
+ "of": {
+ "step": "subject"
+ },
+ "field": "is_weakness"
+ }
+ },
+ {
+ "lit": false
+ }
+ ]
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.interrupt.cancel",
+ "env": {
+ "target_kind": "revelation",
+ "card": "step_subject"
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": 1,
+ "investigator": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1174,38 +1174,38 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "action_type": "evade",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.evade",
-        "env": {
-          "mode": "automatic",
-          "target": {
-            "each_in": {
-              "enemies_at": {
-                "location_of": {
-                  "ref": "controller"
-                }
-              }
-            }
-          },
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "action_type": "evade",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.evade",
+ "env": {
+ "mode": "automatic",
+ "target": {
+ "each_in": {
+ "enemies_at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1219,38 +1219,38 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda"
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.agenda.advance",
-            "env": {}
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.effect.place_doom",
+ "env": {
+ "amount": 1,
+ "target": "current_agenda"
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.agenda.advance",
+ "env": {}
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1264,41 +1264,41 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "agility",
-          "difficulty": 3
-        },
-        "on_fail": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.take_damage",
-              "env": {
-                "amount": {
-                  "step": "fail_by"
-                },
-                "investigator": "controller"
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "agility",
+ "difficulty": 3
+ },
+ "on_fail": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": {
+ "step": "fail_by"
+ },
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -1312,41 +1312,41 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "willpower",
-          "difficulty": 3
-        },
-        "on_fail": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.take_horror",
-              "env": {
-                "amount": {
-                  "step": "fail_by"
-                },
-                "investigator": "controller"
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "willpower",
+ "difficulty": 3
+ },
+ "on_fail": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": {
+ "step": "fail_by"
+ },
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -1358,70 +1358,70 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "turn"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01155:heal",
-        "kind": "choose_branch",
-        "bind_key": "heal_choice",
-        "cont": {
-          "if": {
-            "pred": {
-              "eq": [
-                {
-                  "memory": {
-                    "key": "heal_choice"
-                  }
-                },
-                {
-                  "lit": "damage"
-                }
-              ]
-            },
-            "then": {
-              "flow": {
-                "flow_id": "seq.effect.heal",
-                "env": {
-                  "kind": "damage",
-                  "amount": 1,
-                  "investigator": "triggerer"
-                }
-              }
-            },
-            "else": {
-              "flow": {
-                "flow_id": "seq.effect.heal",
-                "env": {
-                  "kind": "horror",
-                  "amount": 1,
-                  "investigator": "triggerer"
-                }
-              }
-            }
-          }
-        },
-        "candidates": {
-          "options": [
-            "damage",
-            "horror"
-          ]
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "turn"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01155:heal",
+ "kind": "choose_branch",
+ "bind_key": "heal_choice",
+ "cont": {
+ "if": {
+ "pred": {
+ "eq": [
+ {
+ "memory": {
+ "key": "heal_choice"
+ }
+ },
+ {
+ "lit": "damage"
+ }
+ ]
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "investigator": "triggerer"
+ }
+ }
+ },
+ "else": {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "horror",
+ "amount": 1,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ }
+ },
+ "candidates": {
+ "options": [
+ "damage",
+ "horror"
+ ]
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1440,92 +1440,92 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_token",
-        "env": {
-          "token": "ammo",
-          "amount": 1,
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "action_type": "fight",
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "action:0:implicit_attack",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 1,
-              "test_kind": "attack",
-              "investigator": "controller",
-              "enemy": "memory:picked_enemy"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller",
-                    "enemy": "memory:picked_enemy"
-                  }
-                }
-              }
-            ],
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "buff_type": "modifier",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "ammo",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "action_type": "fight",
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "action:0:implicit_attack",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "combat",
+ "skill_modifier": 1,
+ "test_kind": "attack",
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ },
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.deal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ }
+ }
+ }
+ ],
+ "on_begin": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.register",
+ "env": {
+ "bearer": "controller",
+ "lifetime": "duration",
+ "duration": "this_skill_test",
+ "buff_type": "modifier",
+ "plan_kind": "attack_damage",
+ "op": "add",
+ "value": 1,
+ "apply_mode": "consume_choose_one_leg"
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1540,62 +1540,62 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "action_type": "fight",
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "action:0:implicit_attack",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 1,
-              "test_kind": "attack",
-              "investigator": "controller",
-              "enemy": "memory:picked_enemy"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller",
-                    "enemy": "memory:picked_enemy"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "action_type": "fight",
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "action:0:implicit_attack",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "combat",
+ "skill_modifier": 1,
+ "test_kind": "attack",
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ },
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.deal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1610,90 +1610,90 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "action:1",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "action_type": "fight",
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "action:1:implicit_attack",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 2,
-              "test_kind": "attack",
-              "investigator": "controller",
-              "enemy": "memory:picked_enemy"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller",
-                    "enemy": "memory:picked_enemy"
-                  }
-                }
-              }
-            ],
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "buff_type": "modifier",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:1",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discard_card",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "action_type": "fight",
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "action:1:implicit_attack",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "combat",
+ "skill_modifier": 2,
+ "test_kind": "attack",
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ },
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.deal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ }
+ }
+ }
+ ],
+ "on_begin": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.register",
+ "env": {
+ "bearer": "controller",
+ "lifetime": "duration",
+ "duration": "this_skill_test",
+ "buff_type": "modifier",
+ "plan_kind": "attack_damage",
+ "op": "add",
+ "value": 1,
+ "apply_mode": "consume_choose_one_leg"
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1708,89 +1708,89 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "action_type": "investigate",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_token",
-        "env": {
-          "token": "supply",
-          "amount": 1,
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01587:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "test_kind": "investigation",
-              "investigator": "controller",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "memory:picked_location",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "buff_type": "modifier",
-                    "stat": "shroud",
-                    "op": "sub",
-                    "value": 2
-                  }
-                }
-              }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "action_type": "investigate",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "supply",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01587:implicit_investigate",
+ "kind": "target_entity",
+ "bind_key": "picked_location",
+ "candidates": {
+ "filter": {
+ "entity": "location",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "intellect",
+ "test_kind": "investigation",
+ "investigator": "controller",
+ "location": "memory:picked_location"
+ },
+ "on_begin": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.register",
+ "env": {
+ "bearer": "memory:picked_location",
+ "lifetime": "duration",
+ "duration": "this_skill_test",
+ "buff_type": "modifier",
+ "stat": "shroud",
+ "op": "sub",
+ "value": 2
+ }
+ }
+ }
+ ],
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 1,
+ "investigator": "controller",
+ "location": "memory:picked_location"
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1803,56 +1803,56 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "free:0",
-  "ability_kind": "free",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01518:enemy",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.take_damage",
-            "env": {
-              "amount": 1,
-              "enemy": "memory:picked_enemy"
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "free:0",
+ "ability_kind": "free",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discard_card",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01518:enemy",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 1,
+ "enemy": "memory:picked_enemy"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1864,58 +1864,58 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ```json
 {
-  "ability_id": "free:0",
-  "ability_kind": "free",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01576:enemy",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "cont": {
-          "flow": {
-            "flow_id": "seq.effect.evade",
-            "env": {
-              "mode": "automatic",
-              "target": "memory:picked_enemy",
-              "investigator": "controller"
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            },
-            "elite": false
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "free:0",
+ "ability_kind": "free",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discard_card",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01576:enemy",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.effect.evade",
+ "env": {
+ "mode": "automatic",
+ "target": "memory:picked_enemy",
+ "investigator": "controller"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ },
+ "elite": false
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1930,38 +1930,38 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "reaction:0",
-  "ability_kind": "reaction",
-  "hook": {
-    "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "all": [
-      {
-        "success": true
-      },
-      {
-        "test_kind": "investigation"
-      },
-      {
-        "performing_is": "controller"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.gain_resource",
-        "env": {
-          "amount": 1,
-          "investigator": "controller"
-        }
-      }
-    }
-  ]
+ "ability_id": "reaction:0",
+ "ability_kind": "reaction",
+ "hook": {
+ "flow_id": "seq.skill_test.st_6_determine",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "all": [
+ {
+ "success": true
+ },
+ {
+ "test_kind": "investigation"
+ },
+ {
+ "performing_is": "controller"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 1,
+ "investigator": "controller"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -1973,35 +1973,35 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "reaction:0",
-  "ability_kind": "reaction",
-  "hook": {
-    "flow_id": "seq.effect.take_damage",
-    "slot": "WHEN"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "target"
-      },
-      {
-        "ref": "source"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_damage",
-        "env": {
-          "amount": 1,
-          "target": "attack_subject"
-        }
-      }
-    }
-  ]
+ "ability_id": "reaction:0",
+ "ability_kind": "reaction",
+ "hook": {
+ "flow_id": "seq.effect.take_damage",
+ "slot": "WHEN"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "target"
+ },
+ {
+ "ref": "source"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 1,
+ "target": "attack_subject"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2016,38 +2016,38 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.place_doom",
-            "env": {
-              "amount": 1,
-              "target": "current_agenda"
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.agenda.advance",
-            "env": {}
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.effect.place_doom",
+ "env": {
+ "amount": 1,
+ "target": "current_agenda"
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.agenda.advance",
+ "env": {}
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2065,73 +2065,73 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_token",
-        "env": {
-          "token": "supply",
-          "amount": 1,
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01683:heal_target",
-        "kind": "target_entity",
-        "bind_key": "heal_target",
-        "cont": {
-          "and": {
-            "left": {
-              "flow": {
-                "flow_id": "seq.effect.heal",
-                "env": {
-                  "kind": "damage",
-                  "amount": 1,
-                  "target": "memory:heal_target"
-                }
-              }
-            },
-            "right": {
-              "flow": {
-                "flow_id": "seq.effect.heal",
-                "env": {
-                  "kind": "horror",
-                  "amount": 1,
-                  "target": "memory:heal_target"
-                }
-              }
-            }
-          }
-        },
-        "candidates": {
-          "filter": {
-            "entity": "investigator_or_ally_asset",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "supply",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01683:heal_target",
+ "kind": "target_entity",
+ "bind_key": "heal_target",
+ "cont": {
+ "and": {
+ "left": {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "damage",
+ "amount": 1,
+ "target": "memory:heal_target"
+ }
+ }
+ },
+ "right": {
+ "flow": {
+ "flow_id": "seq.effect.heal",
+ "env": {
+ "kind": "horror",
+ "amount": 1,
+ "target": "memory:heal_target"
+ }
+ }
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "investigator_or_ally_asset",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2144,51 +2144,51 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.effect.take_damage",
-    "slot": "WHEN"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "target"
-      },
-      {
-        "ref": "controller"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "damage_and_horror",
-              "max_amount": 5,
-              "target": "controller",
-              "bind_cancelled": "cancelled_amount"
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount_plan": "memory:cancelled_amount",
-              "investigator": "controller"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.effect.take_damage",
+ "slot": "WHEN"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "target"
+ },
+ {
+ "ref": "controller"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.interrupt.cancel",
+ "env": {
+ "target_kind": "damage_and_horror",
+ "max_amount": 5,
+ "target": "controller",
+ "bind_cancelled": "cancelled_amount"
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount_plan": "memory:cancelled_amount",
+ "investigator": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2200,41 +2200,41 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 2,
-                "investigator": "controller",
-                "location_pool": "here_and_connecting",
-                "replace_default_discover": "true"
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "intellect",
+ "investigator": "controller"
+ },
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 2,
+ "investigator": "controller",
+ "location_pool": "here_and_connecting",
+ "replace_default_discover": "true"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -2247,67 +2247,67 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.exhaust",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "skill_add_characteristic": "agility",
-          "investigator": "controller"
-        },
-        "after": [
-          {
-            "if": {
-              "pred": {
-                "not": {
-                  "succeed_by_at_least": 2
-                }
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.spend_token",
-                  "env": {
-                    "token": "supply",
-                    "amount": 1,
-                    "card": {
-                      "ref": "source"
-                    },
-                    "mode": "remove"
-                  }
-                }
-              },
-              "else": {
-                "pass": null
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.exhaust",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "intellect",
+ "skill_add_characteristic": "agility",
+ "investigator": "controller"
+ },
+ "after": [
+ {
+ "if": {
+ "pred": {
+ "not": {
+ "succeed_by_at_least": 2
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "supply",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ },
+ "mode": "remove"
+ }
+ }
+ },
+ "else": {
+ "pass": null
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -2322,115 +2322,115 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_token",
-        "env": {
-          "token": "ammo",
-          "amount": 1,
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "action:0:implicit_attack",
-        "kind": "target_entity",
-        "bind_key": "picked_enemy",
-        "candidates": {
-          "filter": {
-            "entity": "enemy",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
-            }
-          }
-        },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "combat",
-              "skill_modifier": 2,
-              "test_kind": "attack",
-              "investigator": "controller",
-              "enemy": "memory:picked_enemy"
-            },
-            "on_success": [
-              {
-                "if": {
-                  "pred": {
-                    "succeed_by_at_least": 3
-                  },
-                  "then": {
-                    "ask": {
-                      "ask_id": "01688:extra_action",
-                      "kind": "choose_branch",
-                      "bind_key": "extra_action_choice",
-                      "cont": {
-                        "if": {
-                          "pred": {
-                            "eq": [
-                              {
-                                "memory": {
-                                  "key": "extra_action_choice"
-                                }
-                              },
-                              {
-                                "lit": "take"
-                              }
-                            ]
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.spend_action",
-                              "env": {
-                                "amount": 1,
-                                "investigator": "controller",
-                                "mode": "gain_additional"
-                              }
-                            }
-                          },
-                          "else": {
-                            "pass": null
-                          }
-                        }
-                      },
-                      "candidates": {
-                        "options": [
-                          "take",
-                          "skip"
-                        ]
-                      }
-                    }
-                  },
-                  "else": {
-                    "pass": null
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "ammo",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "action:0:implicit_attack",
+ "kind": "target_entity",
+ "bind_key": "picked_enemy",
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ },
+ "cont": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "combat",
+ "skill_modifier": 2,
+ "test_kind": "attack",
+ "investigator": "controller",
+ "enemy": "memory:picked_enemy"
+ },
+ "on_success": [
+ {
+ "if": {
+ "pred": {
+ "succeed_by_at_least": 3
+ },
+ "then": {
+ "ask": {
+ "ask_id": "01688:extra_action",
+ "kind": "choose_branch",
+ "bind_key": "extra_action_choice",
+ "cont": {
+ "if": {
+ "pred": {
+ "eq": [
+ {
+ "memory": {
+ "key": "extra_action_choice"
+ }
+ },
+ {
+ "lit": "take"
+ }
+ ]
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.spend_action",
+ "env": {
+ "amount": 1,
+ "investigator": "controller",
+ "mode": "gain_additional"
+ }
+ }
+ },
+ "else": {
+ "pass": null
+ }
+ }
+ },
+ "candidates": {
+ "options": [
+ "take",
+ "skip"
+ ]
+ }
+ }
+ },
+ "else": {
+ "pass": null
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2443,59 +2443,59 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_token",
-        "env": {
-          "token": "charge",
-          "amount": 1,
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "willpower",
-          "skill_modifier": 2,
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 1,
-                "investigator": "controller",
-                "location": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                },
-                "mode": "additional"
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_token",
+ "env": {
+ "token": "charge",
+ "amount": 1,
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "willpower",
+ "skill_modifier": 2,
+ "investigator": "controller"
+ },
+ "on_success": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 1,
+ "investigator": "controller",
+ "location": {
+ "location_of": {
+ "ref": "controller"
+ }
+ },
+ "mode": "additional"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -2507,87 +2507,87 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "reaction:0",
-  "ability_kind": "reaction",
-  "hook": {
-    "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "target"
-      },
-      {
-        "ref": "controller"
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.exhaust",
-        "env": {
-          "card": {
-            "ref": "source"
-          }
-        }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.effect.take_horror",
-        "env": {
-          "amount": 1,
-          "target": {
-            "ref": "source"
-          }
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "attack_damage",
-              "sequence": "current"
-            }
-          }
-        },
-        "then": {
-          "ask": {
-            "ask_id": "01691:enemy",
-            "kind": "target_entity",
-            "bind_key": "divert_enemy",
-            "cont": {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": "attack_damage",
-                  "enemy": "memory:divert_enemy"
-                }
-              }
-            },
-            "candidates": {
-              "filter": {
-                "entity": "enemy",
-                "at": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "reaction:0",
+ "ability_kind": "reaction",
+ "hook": {
+ "flow_id": "seq.enemy.attack",
+ "slot": "WHEN"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "target"
+ },
+ {
+ "ref": "controller"
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.exhaust",
+ "env": {
+ "card": {
+ "ref": "source"
+ }
+ }
+ }
+ },
+ {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": 1,
+ "target": {
+ "ref": "source"
+ }
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "then": {
+ "before": {
+ "flow": {
+ "flow_id": "seq.interrupt.cancel",
+ "env": {
+ "target_kind": "attack_damage",
+ "sequence": "current"
+ }
+ }
+ },
+ "then": {
+ "ask": {
+ "ask_id": "01691:enemy",
+ "kind": "target_entity",
+ "bind_key": "divert_enemy",
+ "cont": {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": "attack_damage",
+ "enemy": "memory:divert_enemy"
+ }
+ }
+ },
+ "candidates": {
+ "filter": {
+ "entity": "enemy",
+ "at": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2600,30 +2600,30 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "play:0",
-  "ability_kind": "play",
-  "play_form": "fast_timing",
-  "hook": {
-    "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.interrupt.cancel",
-        "env": {
-          "target_kind": "chaos_token",
-          "token": "step_subject",
-          "treat_as": "elder_sign"
-        }
-      }
-    }
-  ]
+ "ability_id": "play:0",
+ "ability_kind": "play",
+ "play_form": "fast_timing",
+ "hook": {
+ "flow_id": "seq.skill_test.st_3_reveal",
+ "slot": "WOULD"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.interrupt.cancel",
+ "env": {
+ "target_kind": "chaos_token",
+ "token": "step_subject",
+ "treat_as": "elder_sign"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2676,27 +2676,27 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.resign",
-        "env": {
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.resign",
+ "env": {
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2708,27 +2708,27 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.resign",
-        "env": {
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.resign",
+ "env": {
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2741,27 +2741,27 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.resign",
-        "env": {
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.resign",
+ "env": {
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2774,43 +2774,43 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "turn"
-  },
-  "costs": [],
-  "effects": [
-    {
-      "and": {
-        "left": {
-          "flow": {
-            "flow_id": "seq.draw.investigator",
-            "env": {
-              "amount": 1,
-              "investigator": "triggerer"
-            }
-          }
-        },
-        "right": {
-          "flow": {
-            "flow_id": "seq.effect.gain_resource",
-            "env": {
-              "amount": 1,
-              "investigator": "triggerer"
-            }
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "turn"
+ },
+ "costs": [],
+ "effects": [
+ {
+ "and": {
+ "left": {
+ "flow": {
+ "flow_id": "seq.draw.investigator",
+ "env": {
+ "amount": 1,
+ "investigator": "triggerer"
+ }
+ }
+ },
+ "right": {
+ "flow": {
+ "flow_id": "seq.effect.gain_resource",
+ "env": {
+ "amount": 1,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2822,88 +2822,88 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "forced:0",
-  "ability_kind": "forced",
-  "hook": {
-    "flow_id": "seq.effect.move",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "destination"
-      },
-      {
-        "location_of": {
-          "ref": "source"
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "willpower",
-          "difficulty": 3,
-          "investigator": "mover"
-        },
-        "on_fail": [
-          {
-            "ask": {
-              "ask_id": "01133:fail",
-              "kind": "choose_branch",
-              "bind_key": "fail_choice",
-              "cont": {
-                "if": {
-                  "pred": {
-                    "eq": [
-                      {
-                        "memory": {
-                          "key": "fail_choice"
-                        }
-                      },
-                      {
-                        "lit": "horror"
-                      }
-                    ]
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_horror",
-                      "env": {
-                        "amount": 2,
-                        "investigator": "mover"
-                      }
-                    }
-                  },
-                  "else": {
-                    "flow": {
-                      "flow_id": "seq.effect.move",
-                      "env": {
-                        "move_kind": "move",
-                        "subject": "mover",
-                        "destination": "01125"
-                      }
-                    }
-                  }
-                }
-              },
-              "candidates": {
-                "options": [
-                  "horror",
-                  "rivertown"
-                ]
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "forced:0",
+ "ability_kind": "forced",
+ "hook": {
+ "flow_id": "seq.effect.move",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "destination"
+ },
+ {
+ "location_of": {
+ "ref": "source"
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "willpower",
+ "difficulty": 3,
+ "investigator": "mover"
+ },
+ "on_fail": [
+ {
+ "ask": {
+ "ask_id": "01133:fail",
+ "kind": "choose_branch",
+ "bind_key": "fail_choice",
+ "cont": {
+ "if": {
+ "pred": {
+ "eq": [
+ {
+ "memory": {
+ "key": "fail_choice"
+ }
+ },
+ {
+ "lit": "horror"
+ }
+ ]
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": 2,
+ "investigator": "mover"
+ }
+ }
+ },
+ "else": {
+ "flow": {
+ "flow_id": "seq.effect.move",
+ "env": {
+ "move_kind": "move",
+ "subject": "mover",
+ "destination": "01125"
+ }
+ }
+ }
+ }
+ },
+ "candidates": {
+ "options": [
+ "horror",
+ "rivertown"
+ ]
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -2915,41 +2915,41 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": {
-    "once_per": "game"
-  },
-  "costs": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.spend_resources",
-        "env": {
-          "amount": 5,
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.discover_clue",
-        "env": {
-          "amount": 2,
-          "investigator": "triggerer",
-          "source": "token_pool"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": {
+ "once_per": "game"
+ },
+ "costs": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.spend_resources",
+ "env": {
+ "amount": 5,
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.discover_clue",
+ "env": {
+ "amount": 2,
+ "investigator": "triggerer",
+ "source": "token_pool"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -2962,71 +2962,71 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "ask": {
-        "ask_id": "01135:revelation",
-        "kind": "choose_branch",
-        "bind_key": "revelation_choice",
-        "cont": {
-          "if": {
-            "pred": {
-              "eq": [
-                {
-                  "memory": {
-                    "key": "revelation_choice"
-                  }
-                },
-                {
-                  "lit": "spend_clue"
-                }
-              ]
-            },
-            "then": {
-              "flow": {
-                "flow_id": "seq.effect.place_clue",
-                "env": {
-                  "amount": 1,
-                  "from": "controller",
-                  "to": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
-                  }
-                }
-              }
-            },
-            "else": {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": 2,
-                  "investigator": "controller"
-                }
-              }
-            }
-          }
-        },
-        "candidates": {
-          "options": [
-            "spend_clue",
-            "take_damage"
-          ]
-        }
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "ask": {
+ "ask_id": "01135:revelation",
+ "kind": "choose_branch",
+ "bind_key": "revelation_choice",
+ "cont": {
+ "if": {
+ "pred": {
+ "eq": [
+ {
+ "memory": {
+ "key": "revelation_choice"
+ }
+ },
+ {
+ "lit": "spend_clue"
+ }
+ ]
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.place_clue",
+ "env": {
+ "amount": 1,
+ "from": "controller",
+ "to": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ },
+ "else": {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 2,
+ "investigator": "controller"
+ }
+ }
+ }
+ }
+ },
+ "candidates": {
+ "options": [
+ "spend_clue",
+ "take_damage"
+ ]
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -3038,75 +3038,75 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "revelation:0",
-  "ability_kind": "revelation",
-  "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "if": {
-        "pred": {
-          "cmp": {
-            "left": {
-              "char": {
-                "of": {
-                  "ref": "controller"
-                },
-                "name": "clues"
-              }
-            },
-            "op": "eq",
-            "right": {
-              "lit": 0
-            }
-          }
-        },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.register",
-            "env": {
-              "template": "keyword_surge",
-              "bearer": "self"
-            }
-          }
-        },
-        "else": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "difficulty": 4
-            },
-            "on_fail": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.place_clue",
-                  "env": {
-                    "amount": {
-                      "step": "fail_by"
-                    },
-                    "from": "controller",
-                    "to": {
-                      "location_of": {
-                        "ref": "controller"
-                      }
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        }
-      }
-    }
-  ]
+ "ability_id": "revelation:0",
+ "ability_kind": "revelation",
+ "hook": {
+ "flow_id": "seq.encounter.revelation",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "if": {
+ "pred": {
+ "cmp": {
+ "left": {
+ "char": {
+ "of": {
+ "ref": "controller"
+ },
+ "name": "clues"
+ }
+ },
+ "op": "eq",
+ "right": {
+ "lit": 0
+ }
+ }
+ },
+ "then": {
+ "flow": {
+ "flow_id": "seq.effect.register",
+ "env": {
+ "template": "keyword_surge",
+ "bearer": "self"
+ }
+ }
+ },
+ "else": {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "intellect",
+ "difficulty": 4
+ },
+ "on_fail": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.place_clue",
+ "env": {
+ "amount": {
+ "step": "fail_by"
+ },
+ "from": "controller",
+ "to": {
+ "location_of": {
+ "ref": "controller"
+ }
+ }
+ }
+ }
+ }
+ ]
+ }
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -3119,27 +3119,27 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "action:0",
-  "ability_kind": "action",
-  "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.effect.resign",
-        "env": {
-          "investigator": "triggerer"
-        }
-      }
-    }
-  ]
+ "ability_id": "action:0",
+ "ability_kind": "action",
+ "hook": {
+ "flow_id": "seq.ability.resolve",
+ "slot": "RESOLVE"
+ },
+ "condition": {
+ "always": null
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "flow": {
+ "flow_id": "seq.effect.resign",
+ "env": {
+ "investigator": "triggerer"
+ }
+ }
+ }
+ ]
 }
 ```
 
@@ -3151,62 +3151,62 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ```json
 {
-  "ability_id": "forced:0",
-  "ability_kind": "forced",
-  "hook": {
-    "flow_id": "seq.effect.move",
-    "slot": "AFTER"
-  },
-  "condition": {
-    "eq": [
-      {
-        "step": "destination"
-      },
-      {
-        "location_of": {
-          "ref": "source"
-        }
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "willpower",
-          "difficulty": 4,
-          "investigator": "mover"
-        },
-        "on_fail": [
-          {
-            "and": {
-              "left": {
-                "flow": {
-                  "flow_id": "seq.effect.take_damage",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "mover"
-                  }
-                }
-              },
-              "right": {
-                "flow": {
-                  "flow_id": "seq.effect.take_horror",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "mover"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    }
-  ]
+ "ability_id": "forced:0",
+ "ability_kind": "forced",
+ "hook": {
+ "flow_id": "seq.effect.move",
+ "slot": "AFTER"
+ },
+ "condition": {
+ "eq": [
+ {
+ "step": "destination"
+ },
+ {
+ "location_of": {
+ "ref": "source"
+ }
+ }
+ ]
+ },
+ "limit": "unlimited",
+ "costs": [],
+ "effects": [
+ {
+ "skill_test": {
+ "flow_id": "seq.skill_test",
+ "env": {
+ "skill": "willpower",
+ "difficulty": 4,
+ "investigator": "mover"
+ },
+ "on_fail": [
+ {
+ "and": {
+ "left": {
+ "flow": {
+ "flow_id": "seq.effect.take_damage",
+ "env": {
+ "amount": 1,
+ "investigator": "mover"
+ }
+ }
+ },
+ "right": {
+ "flow": {
+ "flow_id": "seq.effect.take_horror",
+ "env": {
+ "amount": 1,
+ "investigator": "mover"
+ }
+ }
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
 }
 ```
 
@@ -3216,10 +3216,10 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 
 ## 维护约定
 
-1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。  
-2. EN 原文取自 `imported/*/text`（ArkhamDB 英文）；保留 `[action]` / `<b>Forced</b>` 等符号，预览里可把 Forced 写成 **Forced**。  
-3. 真源：`arkham_rules/src/ability_ir/mod.rs`；镜像：`imported/*/ability_spec_ir`。  
-4. **禁止**把 `core_2026` / 12xxx 计入分母。  
+1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。 
+2. EN 原文取自 `imported/*/text`（ArkhamDB 英文）；保留 `[action]` / `<b>Forced</b>` 等符号，预览里可把 Forced 写成 **Forced**。 
+3. 真源：`arkham_rules/src/ability_ir/mod.rs`；镜像：`imported/*/ability_spec_ir`。 
+4. **禁止**把 `core_2026` / 12xxx 计入分母。 
 5. **地点 *you*** = `triggerer`（触发该能力的调查员；Activate/反应/Forced/免费同理）；地点指称 `source`；禁止 `controller`。
 6. **通道费 ∉ costs（硬）**：打出印刷资源费 = `PLAY_CARD` FoldCost；激活印刷行动费（`[action]` / `[action][action]` / N actions）= Activate FoldCost，与单行动同列。预览 IR 的 `costs` **只**含 perform 冒号附加费（ammo / discard / FAQ additional `spend_action` / 能力正文 spend N…）；禁止把 N action 编进 `costs`。 
 
@@ -3258,11 +3258,11 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **R6** NotZ 遭遇续（torch/arkham/tentacles）：10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：hook `AFTER` → `ST_6_DETERMINE`（失败类 timed Fast） |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
-| 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
-| 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
+| 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
 | 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
-| 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
@@ -3275,11 +3275,11 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | **01587 Flashlight**：*−2 shroud* → `on_begin` FoldStat `stat:shroud` · `op:sub` · THIS_SKILL_TEST；**禁** env `shroud_modifier` / `seq.action.investigate` |
-| 2026-12-12 | **Crystal**：检定难度 = **绑定关系**（非发起整数快照；FAQ 1.38）；调查跟踪有效 shroud；ST.6 锁定成败读取 |
+| 2026-12-12 | **裁决**：检定难度 = **绑定关系**（非发起整数快照；FAQ 1.38）；调查跟踪有效 shroud；ST.6 锁定成败读取 |
 | 2026-12-12 | **引擎落地**：`difficulty_bind`（shroud/enemy_fight/enemy_evade/hand_count）；`resolve_difficulty` @ ST.5/ST.6；调查/攻/躲入口只钉绑定 |
-| 2026-12-12 | Crystal：难度绑定**一律查询头**（shroud 亦查询）；无原生量/查询二分 |
+| 2026-12-12 | **裁决**：难度绑定**一律查询头**（shroud 亦查询）；无原生量/查询二分 |
 | 2026-12-12 | **QueryQty 白名单**（schema §5.1.1）：常用查询量跨难度/费用/量/Cond；≠ MOD-Q；难度绑定是消费者之一 |
-| 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
+| 2026-12-12 | **裁决**：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |
