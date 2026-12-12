@@ -318,8 +318,8 @@ Val =
 |---|---|
 | `test_kind` | `SkillTest` **无**该字段；须在 begin 检定时写入（行动/效果入口打标） |
 | `success` | ✅ `SkillTest.success: Option<bool>`（ST.6 后 `Some`） |
-| `fail_by` | ✅ `SkillTest.fail_by`；**域 ≥ 0**（成功=0；无 IR 下限字段）。数值失败通常≥1；**改写结局**可 skill≥难度仍失败 → 不保证≥1 |
-| `succeed_by` | schema `StepField::SucceedBy`；**域 ≥ 0**（与 fail_by 对偶；亦可被改写结局打断数值对称）；世界字段对齐后置 |
+| `fail_by` | ✅ `SkillTest.fail_by`；**有意义时 ≥ 0**（成功=0；无 IR 下限字段）。自动失败将技能视为 0 → 差值仍有意义。**只改成败** → fail_by **无意义** |
+| `succeed_by` | schema `StepField::SucceedBy`；有意义时 ≥ 0（与 fail_by 对偶）；只改成败时同理可无意义；世界字段对齐后置 |
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 
@@ -755,6 +755,6 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
 | 2026-12-12 | **统一** `skill_test`=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；禁先验 sibling |
 | 2026-12-12 | Ask + env 目标；attack/investigate/evade 检定不能漏隐式目标；无 Ask.role / 无 wire stamp exclude_aloof_unengaged（V 收口） |
-| 2026-12-12 | **`fail_by`/`succeed_by` 域 ≥ 0**：成功 fail_by=0；无 IR 下限字段；运行时 clamp。改写结局不改技能值 → 可 skill≥难度仍失败（不保证 fail_by≥1） |
-| 2026-12-12 | Crystal：**改写检定结果**（auto_fail 等）≠ 改技能值；`fail_by` 非负仍成立，但「失败⇒≥1」只适用于数值比较路径 |
+| 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段；运行时 clamp |
+| 2026-12-12 | Crystal：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |

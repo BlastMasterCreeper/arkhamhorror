@@ -161,10 +161,11 @@ base = investigator.get_skill(skill)
 - Auto-success：difficulty 视为 0
 - Auto-fail：modified 视为 0，仍 fail even if >= difficulty
 - 若 fail：计算 `fail_by = difficulty - modified`（供 ST.7 条件效果使用；**不在 ST.6 执行 fail by 后果**）
-- **`fail_by` 域不变量（已裁决 2026-12-12）**：始终 **≥ 0**（成功=0；禁止负语义）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值 `n≥1`；`amount: { step: fail_by }` 继承非负。
+- **`fail_by` 域（已裁决 2026-12-12 · Crystal 澄清）**：**有意义时** **≥ 0**（成功=0；禁止负语义）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值 `n≥1`；`amount: { step: fail_by }` 继承非负。
   - **数值比较失败**：`difficulty − modified`（持平算成功 → 通常 ≥1）。
-  - **改写结局、不改技能值**（`auto_fail` / 同类）：可 **skill ≥ 难度仍失败**；此时 `fail_by = max(difficulty, 0)`，**不**保证 ≥1（难度 0 的自动失败 → `fail_by=0`）。
-  - 成功差值走 `succeed_by`（同样非负；亦可被改写结局打断数值对称）
+  - **自动失败（`auto_fail`）**：ST.5 **将技能值视为 0**，再算成败与 `fail_by`（≈ `difficulty`）——**差值仍有意义**。勿与下条混淆。
+  - **只改成败结果、不改技能值**（outcome rewrite）：可出现 skill≥难度仍标失败；此时 **`fail_by` 失去意义**——禁止用 `difficulty` / `0` 冒充差值；读 `step:fail_by` 的条件/量不得当真。
+  - 成功差值走 `succeed_by`（有意义时同样非负；只改成败时同理可无意义）
 
 ### 3.7 ST.7 Apply results
 

@@ -207,12 +207,12 @@ pub enum StepField {
     AttackKind,
     Location,
     /// Absolute fail-by margin on the hooked skill-test frame (ST.6+).
-    /// Domain non-negative: success → 0; numeric fail usually ≥1; outcome-rewrite
-    /// fail (auto_fail etc.) can leave skill ≥ difficulty — fail_by not guaranteed ≥1.
-    /// No IR floor field.
+    /// Meaningful when derived from numeric compare or auto_fail (skill treated as 0).
+    /// Outcome-only rewrite of success/fail (skill unchanged) → fail_by is meaningless.
+    /// When meaningful: ≥ 0 (success → 0). No IR floor field.
     FailBy,
     /// Absolute succeed-by margin on the hooked skill-test frame (ST.6+).
-    /// Domain non-negative (dual of fail_by; may also be broken by outcome rewrite).
+    /// Dual of fail_by; likewise meaningless under outcome-only rewrite.
     /// World field alignment pending.
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
@@ -2361,7 +2361,8 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
 }"#;
 
 /// 01579 "Look what I found!" — Fast after fail with fail_by ≤2 while investigating: discover 2.
-/// Cond = failed ∧ investigation ∧ performing ∧ fail_by≤2；**无** fail_by≥1 下限（改写结局可 fail_by=0）。
+/// Cond = failed ∧ investigation ∧ performing ∧ fail_by≤2；**无** fail_by≥1 地板。
+/// `fail_by` 须来自有意义差值（数值失败 / 自动失败视技能为 0）；只改成败时 fail_by 无意义、不得冒充。
 ///
 /// Crystal：纸面 *After* = **检定第六步**。检定信封可拆：hook =
 /// **`(seq.skill_test.st_6_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉

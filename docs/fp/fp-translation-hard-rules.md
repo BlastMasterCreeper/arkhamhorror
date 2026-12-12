@@ -55,7 +55,7 @@
 | Evade 候选 | 默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员 |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
 | 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`） |
-| `fail_by` / `succeed_by` | **域 ≥ 0**（成功 `fail_by=0`；禁负）。数值失败通常 ≥1；**改写结局不改技能值**（auto_fail 等）可 skill≥难度仍失败，`fail_by=max(difficulty,0)`，**不**保证 ≥1。**不**开 IR 下限字段；卡面 *fail by X or less*（01579）只写 `fail_by ≤ X` + `success:false`，**禁止**再叠 `fail_by ≥ 1`。`fail_by_at_least` 只校验阈值 **n≥1** |
+| `fail_by` / `succeed_by` | **有意义时 ≥ 0**（成功 `fail_by=0`；禁负）。**自动失败**＝技能视为 0，`fail_by` 仍有意义。**只改成败、不改技能值** → `fail_by` **无意义**（禁用难度/0 冒充）。**不**开 IR 下限字段；*fail by X or less*（01579）=`success:false` ∧ `fail_by ≤ X`（依赖有意义的差值；**禁止**叠 `fail_by ≥ 1` 当地板）。`fail_by_at_least` 只校验阈值 **n≥1** |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。

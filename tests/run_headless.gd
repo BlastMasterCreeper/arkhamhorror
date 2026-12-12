@@ -6274,7 +6274,7 @@ func _test_st_auto_fail() -> bool:
 	)
 
 
-## fail_by 域 ≥ 0：成功=0；数值失败通常≥1；auto_fail 可 skill≥难度仍失败（fail_by=difficulty）。无 IR 下限字段。
+## fail_by 有意义时 ≥ 0。自动失败＝ST.5 视技能为 0（差值仍有意义）。无 IR 下限字段。
 func _test_st_fail_by_non_negative() -> bool:
 	var h := RuleTestHarness.new(42)
 	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
@@ -6300,31 +6300,33 @@ func _test_st_fail_by_non_negative() -> bool:
 	if ok_fail.success or ok_fail.fail_by != 3 or ok_fail.fail_by < 0:
 		return false
 
-	## 改写结局：技能远高于难度仍失败；fail_by=difficulty（≥0），非 difficulty−modified。
+	## 自动失败：先 ST.5 把技能视为 0，再 ST.6；fail_by=difficulty（有意义）。
 	var ok_auto := SkillTestHelper.new(h.ctx).make_test(
 		&"inv_1", AhcEnums.SkillType.INTELLECT, 4
 	)
 	ok_auto.auto_fail = true
 	ok_auto.modified_value = 99
 	ok_auto.difficulty = 4
+	engine.step_calculate_modified_value(ok_auto)
 	engine.step_determine_success(ok_auto)
 	if (
 		ok_auto.success
-		or ok_auto.modified_value < ok_auto.difficulty
+		or ok_auto.modified_value != 0
 		or ok_auto.fail_by != 4
 		or ok_auto.fail_by < 0
 	):
 		return false
 
-	## 难度 0 自动失败：仍失败且 fail_by 可为 0（不保证失败⇒≥1）。
+	## 难度 0 自动失败：技能视为 0 仍强制失败；fail_by=0（有意义的零差，≠ 只改成败）。
 	var ok_auto0 := SkillTestHelper.new(h.ctx).make_test(
 		&"inv_1", AhcEnums.SkillType.INTELLECT, 0
 	)
 	ok_auto0.auto_fail = true
 	ok_auto0.modified_value = 5
 	ok_auto0.difficulty = 0
+	engine.step_calculate_modified_value(ok_auto0)
 	engine.step_determine_success(ok_auto0)
-	if ok_auto0.success or ok_auto0.fail_by != 0:
+	if ok_auto0.success or ok_auto0.modified_value != 0 or ok_auto0.fail_by != 0:
 		return false
 
 	return true
