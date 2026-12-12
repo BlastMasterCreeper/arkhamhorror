@@ -3244,7 +3244,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
 | 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | **Lean Ask**：无 `Ask.role`；无 wire `exclude_aloof_unengaged`（V 收口）；Evade 默认 `engaged_with:controller`；Fold 可扩 |
-| 2026-12-12 | **`fail_by`/`succeed_by` 域 ≥ 0**：成功 fail_by=0；失败≥1；无 IR 下限字段；运行时 clamp；`fail_by_at_least` 仅阈值 n≥1 |
+| 2026-12-12 | **`fail_by`/`succeed_by` 域 ≥ 0**：成功 fail_by=0；无 IR 下限字段；运行时 clamp；改写结局可 skill≥难度仍失败（不保证 fail_by≥1） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |

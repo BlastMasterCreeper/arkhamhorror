@@ -284,8 +284,10 @@ func step_determine_success(ctx: SkillTestContext) -> bool:
 		ctx.success = false
 	else:
 		ctx.success = ctx.modified_value >= effective_difficulty
-	## fail_by 域不变量：始终 ≥ 0（成功=0；失败=difficulty−modified；自动失败=difficulty）。
-	## 无 IR 下限字段；与 amount/step:fail_by、fail_by_at_least（n≥1）同构。
+	## fail_by 域不变量：始终 ≥ 0。成功=0。
+	## 数值比较失败：difficulty−modified（持平算成功 → 通常 ≥1）。
+	## 改写结局且不改技能值（auto_fail 等）：可 skill≥难度仍失败；fail_by=difficulty（≥0），**不**保证 ≥1。
+	## 无 IR 下限字段；fail_by_at_least 的 n≥1 只是条件阈值。
 	if ctx.success:
 		ctx.fail_by = 0
 	elif ctx.auto_fail:
