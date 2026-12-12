@@ -6,7 +6,7 @@
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
 > 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
 
-**已镜像卡数**：53（rcore 33 + encounter 20）
+**已镜像卡数**：65（rcore 37 + encounter 28）
 
 ## 索引
 
@@ -18,6 +18,7 @@
 | rcore | **01521** | Guard Dog | 01021 | 1 |
 | rcore | **01522** | Evidence! | 01022 | 1 |
 | rcore | **01523** | Dodge | 01023 | 1 |
+| rcore | **01524** | Dynamite Blast | 01024 | 1 |
 | rcore | **01526** | Extra Ammunition | 01026 | 1 |
 | rcore | **01533** | Dr. Milan Christopher | 01033 | 2 |
 | rcore | **01537** | Working a Hunch | 01037 | 1 |
@@ -32,6 +33,9 @@
 | rcore | **01576** | Stray Cat | 01076 | 1 |
 | rcore | **01578** | Cunning Distraction | 01078 | 1 |
 | rcore | **01579** | "Look what I found!" | 01079 | 1 |
+| rcore | **01580** | Lucky! | 01080 | 1 |
+| rcore | **01583** | Close Call | 01083 | 1 |
+| rcore | **01584** | Lucky! | 01084 | 1 |
 | rcore | **01586** | Knife | 01086 | 2 |
 | rcore | **01587** | Flashlight | 01087 | 1 |
 | rcore | **01588** | Emergency Cache | 01088 | 1 |
@@ -59,12 +63,20 @@
 | core_encounter | **01134** | Northside | — | 1 |
 | core_encounter | **01135** | Hunting Shadow | — | 1 |
 | core_encounter | **01136** | False Lead | — | 1 |
+| core_encounter | **01137** | "Wolf-Man" Drew | — | 1 |
+| core_encounter | **01139** | Peter Warren | — | 1 |
+| core_encounter | **01140** | Victoria Devereux | — | 1 |
+| core_encounter | **01141** | Ruth Turner | — | 1 |
 | core_encounter | **01149** | Main Path | — | 1 |
 | core_encounter | **01150** | Arkham Woods | — | 1 |
+| core_encounter | **01151** | Arkham Woods | — | 1 |
 | core_encounter | **01155** | Arkham Woods | — | 1 |
 | core_encounter | **01162** | Grasping Hands | — | 1 |
 | core_encounter | **01163** | Rotting Remains | — | 1 |
 | core_encounter | **01166** | Ancient Evils | — | 1 |
+| core_encounter | **01169** | Acolyte | — | 1 |
+| core_encounter | **01180** | Goat Spawn | — | 1 |
+| core_encounter | **01181** | Young Deep One | — | 1 |
 
 ## 01513 · Dark Memory
 
@@ -473,6 +485,101 @@
           "env": {
             "target_kind": "sequence",
             "sequence": "current"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01524 · Dynamite Blast
+
+原码 `01024` · pack `rcore`
+
+**EN**
+
+> Choose either your location or a connecting location. Deal 3 damage to each enemy and to each investigator at the chosen location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01524:location",
+          "kind": "target_entity",
+          "bind_key": "picked_location",
+          "candidates": {
+            "any_of": [
+              {
+                "entity": "location",
+                "at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              },
+              {
+                "entity": "location",
+                "at": {
+                  "connecting_to": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "cont": {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 3,
+                    "enemy": {
+                      "each_in": {
+                        "enemies_at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 3,
+                    "investigator": {
+                      "each_in": {
+                        "investigators_at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1339,6 +1446,192 @@
       }
     ],
     "play_form": "fast_timing"
+  }
+]
+```
+
+## 01580 · Lucky!
+
+原码 `01080` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you would fail a skill test.
+> Get +2 to your skill value for that test.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "success": false,
+      "performing_is": "controller"
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": 2
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01583 · Close Call
+
+原码 `01083` · pack `rcore`
+
+**EN**
+
+> Fast. Play after a non-weakness, non-[[Elite]] enemy at your location is evaded.
+> Shuffle that enemy into the encounter deck.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.effect.evade",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "location_of": {
+                "step": "subject"
+              }
+            },
+            {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "is_weakness"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        },
+        {
+          "not": {
+            "includes": [
+              {
+                "proj": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "field": "traits"
+                }
+              },
+              {
+                "lit": "Elite"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "subject": {
+              "step": "subject"
+            },
+            "destination": "encounter_deck",
+            "shuffle": "true"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01584 · Lucky!
+
+原码 `01084` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you would fail a skill test.
+> Get +2 to your skill value for that test. Draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "success": false,
+      "performing_is": "controller"
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": 2
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -3299,6 +3592,203 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
 ]
 ```
 
+## 01137 · "Wolf-Man" Drew
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Spawn</b> - Downtown.
+> <b>Forced</b> - When "Wolf-Man" Drew attacks: Heal 1 damage from him.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.enemy.attack",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "subject"
+        },
+        {
+          "ref": "source"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "damage",
+            "amount": 1,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01139 · Peter Warren
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Spawn</b> - Miskatonic University.
+> [action] Spend 2 clues: <b>Parley.</b> Add Peter Warren to the victory display.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "action_type": "parley",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "subject": {
+              "ref": "source"
+            },
+            "destination": "victory_display"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01140 · Victoria Devereux
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Spawn</b> - Northside.
+> [action] Spend 5 resources: <b>Parley.</b> Add Victoria Devereux to the victory display.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "action_type": "parley",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_resources",
+          "env": {
+            "amount": 5,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "subject": {
+              "ref": "source"
+            },
+            "destination": "victory_display"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01141 · Ruth Turner
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Spawn</b> - St. Mary's Hospital.
+> <b>Forced</b> - After Ruth Turner is evaded: Add her to the victory display.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.evade",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "subject"
+        },
+        {
+          "ref": "source"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.zone.move",
+          "env": {
+            "subject": {
+              "ref": "source"
+            },
+            "destination": "victory_display"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01149 · Main Path
 
 source `MAIN_PATH_01149_ACTION_JSON` · pack `core_encounter`
@@ -3397,6 +3887,64 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                       "investigator": "mover"
                     }
                   }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01151 · Arkham Woods
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - When you move out of this location: Test [intellect] (3). If you fail, cancel the effects of the move.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "origin"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "intellect",
+            "difficulty": 3,
+            "investigator": "mover"
+          },
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "sequence",
+                  "sequence": "current"
                 }
               }
             }
@@ -3625,6 +4173,182 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
             "flow": {
               "flow_id": "seq.agenda.advance",
               "env": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01169 · Acolyte
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Spawn</b> - Any empty location.
+> <b>Forced</b> - After Acolyte enters play: Place 1 doom on it.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_doom",
+          "env": {
+            "amount": 1,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01180 · Goat Spawn
+
+pack `core_encounter`
+
+**EN**
+
+> Hunter. Retaliate.
+> <b>Forced</b> - When Goat Spawn is defeated: Each investigator at this location takes 1 horror.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.enemy.defeat",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "subject"
+        },
+        {
+          "ref": "source"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": {
+              "each_in": {
+                "investigators_at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01181 · Young Deep One
+
+pack `core_encounter`
+
+**EN**
+
+> <b>Prey</b> - Lowest [combat].
+> Hunter.
+> <b>Forced</b> - After Young Deep One engages you: Take 1 horror.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.engage",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "subject"
+        },
+        {
+          "ref": "source"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": {
+              "step": "target"
             }
           }
         }

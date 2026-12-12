@@ -1996,7 +1996,43 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Downtown"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.enemy.attack",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01138": {
     "definition_id": "01138",
@@ -2088,7 +2124,46 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Miskatonic University"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01140": {
     "definition_id": "01140",
@@ -2133,7 +2208,46 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Northside"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_resources",
+              "env": {
+                "amount": 5,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01141": {
     "definition_id": "01141",
@@ -2179,7 +2293,42 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "St. Mary's Hospital"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.evade",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01142": {
     "definition_id": "01142",
@@ -2615,6 +2764,53 @@
         "body": "Test [intellect] (3). If you fail, cancel the effects of the move.",
         "trigger": "When you move out of this location",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "origin"
+            },
+            {
+              "location_of": {
+                "ref": "source"
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "difficulty": 3,
+                "investigator": "mover"
+              },
+              "on_fail": [
+                {
+                  "flow": {
+                    "flow_id": "seq.interrupt.cancel",
+                    "env": {
+                      "target_kind": "sequence",
+                      "sequence": "current"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -3540,7 +3736,70 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Any empty location"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.zone.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject"
+                },
+                {
+                  "ref": "source"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "origin"
+                  }
+                },
+                {
+                  "lit": "out_of_play"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "destination"
+                  }
+                },
+                {
+                  "lit": "in_play"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01170": {
     "definition_id": "01170",
@@ -3996,6 +4255,47 @@
         "direct": false,
         "target": "each_at_source_location"
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.enemy.defeat",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": {
+                  "each_in": {
+                    "investigators_at": {
+                      "location_of": {
+                        "ref": "source"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01181": {
@@ -4061,7 +4361,42 @@
       "metric": "skill",
       "compare": "lowest",
       "skill": "combat"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.engage",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": {
+                  "step": "target"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01182": {
     "definition_id": "01182",

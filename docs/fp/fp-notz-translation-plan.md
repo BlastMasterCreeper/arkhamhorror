@@ -147,7 +147,8 @@
 | **R4** ✅ | 武器 / 盟友 / 签名打出 | **01516**/586/587/518/576/533/521/513 | Fight ammo / DiscardSelf / 自动躲避 / investigate shroud / Milan / Guard Dog / Dark Memory |
 | **R5** ✅ | 十三替牌 | **01683**/684/685/687/688/689/691/692 + grant 694/695；deferred 686/690 | SucceedBy；First Aid And heal；Lockpicks/Derringer；Aquinnah divert |
 | **R6** ✅ | NotZ 遭遇续 | **01115**/121a/122/124/133/134/135/136/149/150 + grant 116/118/119 | Resign / Your House And / Hunting Shadow Ask / False Lead / Woods·Graveyard Forced |
-| **R7** | 关键词-only | Aloof/Hunter/… | 挂载登记，不造空 AbilitySpec |
+| **R7** ✅ | 关键词-only | **01159**/1161（Ravenous Ghoul / Swarm of Rats） | 挂载登记（Hunter / Prey），不造空 AbilitySpec |
+| **R8** ✅ | 玩家事件 + 遭遇敌人/地点 | **01524**/580/584/583 · **01137**/139/140/141/169/180/181/151 | Dynamite `any_of`+`And` / Lucky ST.6 WOULD / Close Call `ProjField::Traits` / Parley 胜利区 / Acolyte 进场 / Arkham Woods 离开取消 |
 
 **关键词-only**：正文仅关键词 → 不造空 `AbilitySpecIr`；进度标「挂载，非卡面 IR」。
 
@@ -201,10 +202,10 @@
 | 口径 | 数 |
 |---|---:|
 | 有能力正文（分母） | **189** |
-| **已交付（R1–R6 AbilitySpecIr）** | **53** |
-| 关键词/Grant 挂载 | **5**（01694/01695 · 01116/118/119） |
+| **已交付（R1–R8 AbilitySpecIr）** | **65** |
+| 关键词/Grant 挂载 | **7**（01694/01695 · 01116/118/119 · 01159/1161） |
 | R5 deferred（正文缺口） | **2**（01686/01690） |
-| **仍未完成（正文卡）** | **136** |
+| **仍未完成（正文卡）** | **124** |
 | 错误包上已有 12xxx fixture（不计分母） | ~85（B1–B13 + 样例） |
 | 活预览 | [fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) |
 

@@ -13,9 +13,9 @@
 | 口径 | 数 |
 |---|---:|
 | 分母（有正文） | **189** |
-| 已交付卡（≥1 条 AbilitySpecIr） | **53** |
-| 仍未完成 | **136** |
-| 最新批次 | **R6** ✅（10 IR · 3 grant） |
+| 已交付卡（≥1 条 AbilitySpecIr） | **65** |
+| 仍未完成 | **124** |
+| 最新批次 | **R8** ✅（R7 2 grant · R8 12 IR） |
 
 **状态图例**：`done` = fixture + `imported/*/ability_spec_ir` · `alias` = 与既有树同构 · `grant` = Permanent/Constant 挂载（无 AbilitySpec） · `deferred` = schema 缺口本批跳过
 
@@ -86,6 +86,20 @@
 | R6 | **01116** | Ghoul Priest | — | enemy | — | grant | Hunter / Retaliate / Prey |
 | R6 | **01118** | Flesh-Eater | — | enemy | — | grant | Spawn Attic |
 | R6 | **01119** | Icy Ghoul | — | enemy | — | grant | Spawn Cellar |
+| R7 | **01159** | Ravenous Ghoul | — | enemy | — | grant | Hunter |
+| R7 | **01161** | Swarm of Rats | — | enemy | — | grant | Prey |
+| R8 | **01524** | Dynamite Blast | 01024 | event | `play` | done | `DYNAMITE_BLAST_01524_PLAY_JSON` |
+| R8 | **01580** | Lucky! | 01080 | event | `play` | done | `LUCKY_01580_PLAY_JSON` |
+| R8 | **01584** | Lucky!↑ | 01084 | event | `play` | done | `LUCKY_01584_PLAY_JSON` |
+| R8 | **01583** | Close Call | 01083 | event | `play` | done | `CLOSE_CALL_01583_PLAY_JSON` |
+| R8 | **01137** | "Wolf-Man" Drew | — | enemy | `forced` | done | `WOLF_MAN_DREW_01137_FORCED_JSON` |
+| R8 | **01139** | Peter Warren | — | enemy | `action` | done | `PETER_WARREN_01139_ACTION_JSON` |
+| R8 | **01140** | Victoria Devereux | — | enemy | `action` | done | `VICTORIA_DEVEREUX_01140_ACTION_JSON` |
+| R8 | **01141** | Ruth Turner | — | enemy | `forced` | done | `RUTH_TURNER_01141_FORCED_JSON` |
+| R8 | **01169** | Acolyte | — | enemy | `forced` | done | `ACOLYTE_01169_FORCED_JSON` |
+| R8 | **01180** | Goat Spawn | — | enemy | `forced` | done | `GOAT_SPAWN_01180_FORCED_JSON` |
+| R8 | **01181** | Young Deep One | — | enemy | `forced` | done | `YOUNG_DEEP_ONE_01181_FORCED_JSON` |
+| R8 | **01151** | Arkham Woods | — | location | `forced` | done | `ARKHAM_WOODS_01151_FORCED_JSON` |
 
 R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.md)
 
@@ -3571,6 +3585,679 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn 挂载。**无** AbilitySpecIr。
 
+
+## R7 · 关键词-only 挂载登记（2 张）
+
+### 01159 / 01161 · grant
+
+Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey 挂载。**无** AbilitySpecIr。
+
+## R8 · 原文 + 短 IR（玩家事件 + 遭遇敌人/地点 · 12 张）
+
+### 01524 Dynamite Blast · `play` · **And**
+
+**EN**
+
+> Choose either your location or a connecting location. Deal 3 damage to each enemy and to each investigator at the chosen location.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01524:location",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "any_of": [
+            {
+              "entity": "location",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            },
+            {
+              "entity": "location",
+              "at": {
+                "connecting_to": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "cont": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 3,
+                  "enemy": {
+                    "each_in": {
+                      "enemies_at": {
+                        "memory": {
+                          "key": "picked_location"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 3,
+                  "investigator": {
+                    "each_in": {
+                      "investigators_at": {
+                        "memory": {
+                          "key": "picked_location"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01580 Lucky! · `play` · Fast · ST.6 WOULD
+
+**EN**
+
+> Fast. Play when you would fail a skill test.
+> Get +2 to your skill value for that test.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "success": false,
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 2
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01584 Lucky!↑ · `play` · Fast · ST.6 WOULD
+
+**EN**
+
+> Fast. Play when you would fail a skill test.
+> Get +2 to your skill value for that test. Draw 1 card.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "success": false,
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 2
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01583 Close Call · `play` · Fast · evade AFTER
+
+**EN**
+
+> Fast. Play after a non-weakness, non-[[Elite]] enemy at your location is evaded.
+> Shuffle that enemy into the encounter deck.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "location_of": {
+              "step": "subject"
+            }
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "is_weakness"
+            }
+          },
+          {
+            "lit": false
+          }
+        ]
+      },
+      {
+        "not": {
+          "includes": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "traits"
+              }
+            },
+            {
+              "lit": "Elite"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "step": "subject"
+          },
+          "destination": "encounter_deck",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01137 "Wolf-Man" Drew · `forced` · arkham
+
+**EN**
+
+> <b>Spawn</b> - Downtown.
+> <b>Forced</b> - When "Wolf-Man" Drew attacks: Heal 1 damage from him.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01139 Peter Warren · `action` · Parley · arkham
+
+**EN**
+
+> <b>Spawn</b> - Miskatonic University.
+> [action] Spend 2 clues: <b>Parley.</b> Add Peter Warren to the victory display.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "amount": 2,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01140 Victoria Devereux · `action` · Parley · arkham
+
+**EN**
+
+> <b>Spawn</b> - Northside.
+> [action] Spend 5 resources: <b>Parley.</b> Add Victoria Devereux to the victory display.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 5,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01141 Ruth Turner · `forced` · arkham
+
+**EN**
+
+> <b>Spawn</b> - St. Mary's Hospital.
+> <b>Forced</b> - After Ruth Turner is evaded: Add her to the victory display.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01169 Acolyte · `forced` · pentagram
+
+**EN**
+
+> <b>Spawn</b> - Any empty location.
+> <b>Forced</b> - After Acolyte enters play: Place 1 doom on it.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01180 Goat Spawn · `forced` · agents_of_shub
+
+**EN**
+
+> Hunter. Retaliate.
+> <b>Forced</b> - When Goat Spawn is defeated: Each investigator at this location takes 1 horror.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": {
+            "each_in": {
+              "investigators_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01181 Young Deep One · `forced` · agents_of_cthulhu
+
+**EN**
+
+> <b>Prey</b> - Lowest [combat].
+> Hunter.
+> <b>Forced</b> - After Young Deep One engages you: Take 1 horror.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.engage",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": {
+            "step": "target"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01151 Arkham Woods · `forced` · tentacles
+
+**EN**
+
+> <b>Forced</b> - When you move out of this location: Test [intellect] (3). If you fail, cancel the effects of the move.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "origin"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "difficulty": 3,
+          "investigator": "mover"
+        },
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "sequence",
+                "sequence": "current"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
 ## 维护约定
 
 1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。  
@@ -3622,6 +4309,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-13 | **R7 + R8**：R7 关键词挂载 2 张（01159/01161）；R8 12 张 IR（01524/580/584/583 + 01137/139/140/141/169/180/181/151）；新增 `ProjField::Traits`；累计 **65**/189 剩 **124** |
 | 2026-12-12 | **R1–R6 全量审计收口**：三方对齐（`mod.rs`/`imported`/`preview`/`catalog`）；01516/01586/01688/01689 展开 `skill_combat`/`skill_willpower` FoldStat；补齐 01685/01687/01688/01689/01115/01121a/01122/01149 `action_type`；补 01687 `on_success` & `remove_token`、01688 `deal` & `gain_action`、01546/01565/01692 缺失条件；01526 `traits:[Firearm]` 任意同地点调查员；01683/01685 `any_of` 去复合糖；01691 `WOULD`+`replace.instead`；01133 `move_to`；01134 `group_once_per`+`gain_clue`；01135 `spend_clue`+`triggerer`；01136/01162/01163 `triggerer` |
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |

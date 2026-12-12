@@ -1441,7 +1441,91 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Choose either your location or a connecting location. Deal 3 damage to each enemy and to each investigator at the chosen location.",
-    "duplicate_of": "01024"
+    "duplicate_of": "01024",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01524:location",
+              "kind": "target_entity",
+              "bind_key": "picked_location",
+              "candidates": {
+                "any_of": [
+                  {
+                    "entity": "location",
+                    "at": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
+                  },
+                  {
+                    "entity": "location",
+                    "at": {
+                      "connecting_to": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "cont": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 3,
+                        "enemy": {
+                          "each_in": {
+                            "enemies_at": {
+                              "memory": {
+                                "key": "picked_location"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 3,
+                        "investigator": {
+                          "each_in": {
+                            "investigators_at": {
+                              "memory": {
+                                "key": "picked_location"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01525": {
     "definition_id": "01525",
@@ -4284,7 +4368,39 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play when you would fail a skill test.\nGet +2 to your skill value for that test.",
-    "duplicate_of": "01080"
+    "duplicate_of": "01080",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "play_form": "fast_timing",
+        "hook": {
+          "flow_id": "seq.skill_test.st_6_determine",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "success": false,
+          "performing_is": "controller"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": 2
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01581": {
     "definition_id": "01581",
@@ -4383,7 +4499,84 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play after a non-weakness, non-[[Elite]] enemy at your location is evaded.\nShuffle that enemy into the encounter deck.",
-    "duplicate_of": "01083"
+    "duplicate_of": "01083",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "play_form": "fast_timing",
+        "hook": {
+          "flow_id": "seq.effect.evade",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "location_of": {
+                    "step": "subject"
+                  }
+                },
+                {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "is_weakness"
+                  }
+                },
+                {
+                  "lit": false
+                }
+              ]
+            },
+            {
+              "not": {
+                "includes": [
+                  {
+                    "proj": {
+                      "of": {
+                        "step": "subject"
+                      },
+                      "field": "traits"
+                    }
+                  },
+                  {
+                    "lit": "Elite"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "step": "subject"
+                },
+                "destination": "encounter_deck",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01584": {
     "definition_id": "01584",
@@ -4410,7 +4603,48 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Fast. Play when you would fail a skill test.\nGet +2 to your skill value for that test. Draw 1 card.",
-    "duplicate_of": "01084"
+    "duplicate_of": "01084",
+    "ability_spec_ir": [
+      {
+        "ability_id": "play:0",
+        "ability_kind": "play",
+        "play_form": "fast_timing",
+        "hook": {
+          "flow_id": "seq.skill_test.st_6_determine",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "success": false,
+          "performing_is": "controller"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": 2
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01585": {
     "definition_id": "01585",

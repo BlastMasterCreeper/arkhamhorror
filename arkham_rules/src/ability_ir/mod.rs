@@ -244,6 +244,8 @@ pub enum ProjField {
     CardType,
     /// Weakness subtype / flag on a card entity (`true` / `false` lit).
     IsWeakness,
+    /// Trait set on a card entity (checked via `CondTagged::Includes`).
+    Traits,
 }
 
 /// Quantity / characteristic names read from the world (not phrase Cond atoms).
@@ -5109,6 +5111,577 @@ pub const GRAVEYARD_01133_ST7_ON_FAIL_JSON: &str = r#"[
     }
   }
 ]"#;
+
+/// === Revised Core R8 — player events + NotZ encounter enemies/locations (12 IR) ===
+
+/// 01524 Dynamite Blast — choose here or connecting; deal 3 damage to each enemy and investigator there.
+pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01524:location",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "any_of": [
+            {
+              "entity": "location",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            },
+            {
+              "entity": "location",
+              "at": {
+                "connecting_to": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "cont": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 3,
+                  "enemy": {
+                    "each_in": {
+                      "enemies_at": {
+                        "memory": {
+                          "key": "picked_location"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": 3,
+                  "investigator": {
+                    "each_in": {
+                      "investigators_at": {
+                        "memory": {
+                          "key": "picked_location"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01580 Lucky! (0) — Fast when you would fail a skill test: get +2 skill value for that test.
+pub const LUCKY_01580_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "success": false,
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 2
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01584 Lucky! (2) — Fast when you would fail a skill test: get +2 skill value for that test; draw 1 card.
+pub const LUCKY_01584_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "success": false,
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 2
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01583 Close Call — Fast after non-weakness, non-[[Elite]] enemy here is evaded: shuffle into encounter deck.
+pub const CLOSE_CALL_01583_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "location_of": {
+              "step": "subject"
+            }
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "is_weakness"
+            }
+          },
+          {
+            "lit": false
+          }
+        ]
+      },
+      {
+        "not": {
+          "includes": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "traits"
+              }
+            },
+            {
+              "lit": "Elite"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "step": "subject"
+          },
+          "destination": "encounter_deck",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01137 "Wolf-Man" Drew — Forced when he attacks: heal 1 damage from him.
+pub const WOLF_MAN_DREW_01137_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01139 Peter Warren — `[action]` Spend 2 clues: Parley. Add Peter Warren to the victory display.
+pub const PETER_WARREN_01139_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "amount": 2,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01140 Victoria Devereux — `[action]` Spend 5 resources: Parley. Add Victoria Devereux to the victory display.
+pub const VICTORIA_DEVEREUX_01140_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 5,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01141 Ruth Turner — Forced after Ruth Turner is evaded: add her to the victory display.
+pub const RUTH_TURNER_01141_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.evade",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01169 Acolyte — Forced after Acolyte enters play: place 1 doom on it.
+pub const ACOLYTE_01169_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01180 Goat Spawn — Forced when Goat Spawn is defeated: each investigator at this location takes 1 horror.
+pub const GOAT_SPAWN_01180_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": {
+            "each_in": {
+              "investigators_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01181 Young Deep One — Forced after Young Deep One engages you: take 1 horror.
+pub const YOUNG_DEEP_ONE_01181_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.engage",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": {
+            "step": "target"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01151 Arkham Woods — Forced when you move out of this location: test intellect (3); fail → cancel move.
+pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "origin"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "difficulty": 3,
+          "investigator": "mover"
+        },
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "sequence",
+                "sequence": "current"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
 
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
@@ -12408,6 +12981,60 @@ mod tests {
             FALSE_LEAD_01136_REVELATION_JSON,
             ARKHAM_WOODS_01150_FORCED_JSON,
             GRAVEYARD_01133_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+    #[test]
+    fn rcore_r8_events_and_encounter_enemies_load() {
+        let dyn_blast = load_ability_json(DYNAMITE_BLAST_01524_PLAY_JSON).expect("01524");
+        match &dyn_blast.effects.steps[0] {
+            EffIr::Ask { candidates, cont, .. } => {
+                assert!(matches!(candidates, CandidatesIr::AnyOf(fs) if fs.len() == 2));
+                assert!(matches!(cont.as_ref(), EffIr::And { .. }));
+            }
+            other => panic!("expected ask, got {other:?}"),
+        }
+
+        let lucky0 = load_ability_json(LUCKY_01580_PLAY_JSON).expect("01580");
+        assert_eq!(lucky0.play_form, PlayForm::FastTiming);
+        assert_eq!(lucky0.hook.flow_id, "seq.skill_test.st_6_determine");
+        assert_eq!(lucky0.hook.slot, HookSlot::Would);
+
+        let lucky2 = load_ability_json(LUCKY_01584_PLAY_JSON).expect("01584");
+        assert_eq!(lucky2.effects.steps.len(), 2);
+
+        let close = load_ability_json(CLOSE_CALL_01583_PLAY_JSON).expect("01583");
+        assert_eq!(close.play_form, PlayForm::FastTiming);
+        assert_eq!(close.hook.flow_id, "seq.effect.evade");
+        assert_eq!(close.hook.slot, HookSlot::After);
+
+        let peter = load_ability_json(PETER_WARREN_01139_ACTION_JSON).expect("01139");
+        assert_eq!(peter.action_type, Some(ActionTypeIr::Parley));
+
+        let victoria = load_ability_json(VICTORIA_DEVEREUX_01140_ACTION_JSON).expect("01140");
+        assert_eq!(victoria.action_type, Some(ActionTypeIr::Parley));
+
+        let woods51 = load_ability_json(ARKHAM_WOODS_01151_FORCED_JSON).expect("01151");
+        assert_eq!(woods51.hook.flow_id, "seq.effect.move");
+        assert_eq!(woods51.hook.slot, HookSlot::Would);
+
+        for json in [
+            DYNAMITE_BLAST_01524_PLAY_JSON,
+            LUCKY_01580_PLAY_JSON,
+            LUCKY_01584_PLAY_JSON,
+            CLOSE_CALL_01583_PLAY_JSON,
+            WOLF_MAN_DREW_01137_FORCED_JSON,
+            PETER_WARREN_01139_ACTION_JSON,
+            VICTORIA_DEVEREUX_01140_ACTION_JSON,
+            RUTH_TURNER_01141_FORCED_JSON,
+            ACOLYTE_01169_FORCED_JSON,
+            GOAT_SPAWN_01180_FORCED_JSON,
+            YOUNG_DEEP_ONE_01181_FORCED_JSON,
+            ARKHAM_WOODS_01151_FORCED_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
