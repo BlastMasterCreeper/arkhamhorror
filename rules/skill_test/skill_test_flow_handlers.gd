@@ -53,7 +53,7 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 			if item is CommittedCard:
 				commits.append(item as CommittedCard)
 	var result := game_ctx.skill_tests.run_full_test(test, game_ctx, commits)
-	var fail_by := result.fail_by if result != null else 0
+	var fail_by := maxi(result.fail_by, 0) if result != null else 0
 	var success := result.success if result != null else false
 	var test_id: StringName = result.context.id if result != null and result.context != null else &""
 	if game_ctx.memory != null and inv_id != &"":

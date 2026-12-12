@@ -296,8 +296,8 @@ Val =
 |---|---|
 | `success` | 当前检定成败 |
 | `test_kind` | 检定种类（见 §4.4） |
-| `fail_by_at_least` | `fail_by >= n`（n≥1） |
-| `succeed_by_at_least` | `succeed_by >= n`（n≥1） |
+| `fail_by_at_least` | `fail_by >= n`（**n≥1**；阈值下限，非 fail_by 值域字段） |
+| `succeed_by_at_least` | `succeed_by >= n`（**n≥1**） |
 | `performing_is` | 执行者参照 |
 
 新区划 / 攻击 / 神智 / memory **不得**再进 Flat。
@@ -318,8 +318,8 @@ Val =
 |---|---|
 | `test_kind` | `SkillTest` **无**该字段；须在 begin 检定时写入（行动/效果入口打标） |
 | `success` | ✅ `SkillTest.success: Option<bool>`（ST.6 后 `Some`） |
-| `fail_by` | ✅ `SkillTest.fail_by` |
-| `succeed_by` | schema `StepField::SucceedBy`；世界字段对齐后置 |
+| `fail_by` | ✅ `SkillTest.fail_by`；**域 ≥ 0**（成功=0；失败≥1；无 IR 下限字段） |
+| `succeed_by` | schema `StepField::SucceedBy`；**域 ≥ 0**（与 fail_by 对偶）；世界字段对齐后置 |
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 
@@ -755,4 +755,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
 | 2026-12-12 | **统一** `skill_test`=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；禁先验 sibling |
 | 2026-12-12 | Ask + env 目标；attack/investigate/evade 检定不能漏隐式目标；无 Ask.role / 无 wire stamp exclude_aloof_unengaged（V 收口） |
+| 2026-12-12 | **`fail_by`/`succeed_by` 域 ≥ 0**：成功 fail_by=0；失败≥1；无 IR 下限字段；运行时 clamp；`fail_by_at_least` 仅阈值 n≥1 |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |

@@ -310,6 +310,7 @@ func _initialize() -> void:
 	_run_test("ST-02 commit adds icon bonus", _test_st_commit_bonus)
 	_run_test("ST-03 successful intellect test", _test_st_success)
 	_run_test("ST-04 auto-fail token", _test_st_auto_fail)
+	_run_test("ST-04b fail_by non-negative domain", _test_st_fail_by_non_negative)
 	_run_test("ST-05 ally commit helps", _test_st_ally_commit)
 	_run_test("ST-06 peril blocks ally", _test_st_peril_blocks_ally)
 	_run_test("PERIL-01 encounter frame blocks ally commit", _test_peril_frame_blocks_ally)
@@ -6266,7 +6267,50 @@ func _test_st_auto_fail() -> bool:
 	var st := SkillTestHelper.new(h.ctx)
 	var test := st.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 0)
 	var result := st.run(test)
-	return not result.success and result.modified_value == 0
+	return (
+		not result.success
+		and result.modified_value == 0
+		and result.fail_by >= 0
+	)
+
+
+## fail_by 域 ≥ 0：成功=0；失败≥1；自动失败=difficulty（≥0）。无 IR 下限字段。
+func _test_st_fail_by_non_negative() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_intellect = 2
+	var engine := h.ctx.skill_tests
+
+	var ok_success := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 1
+	)
+	ok_success.modified_value = 3
+	ok_success.difficulty = 1
+	engine.step_determine_success(ok_success)
+	if not ok_success.success or ok_success.fail_by != 0:
+		return false
+
+	var ok_fail := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 5
+	)
+	ok_fail.modified_value = 2
+	ok_fail.difficulty = 5
+	engine.step_determine_success(ok_fail)
+	if ok_fail.success or ok_fail.fail_by != 3 or ok_fail.fail_by < 0:
+		return false
+
+	var ok_auto := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 4
+	)
+	ok_auto.auto_fail = true
+	ok_auto.modified_value = 99
+	ok_auto.difficulty = 4
+	engine.step_determine_success(ok_auto)
+	if ok_auto.success or ok_auto.fail_by != 4 or ok_auto.fail_by < 0:
+		return false
+
+	return true
 
 
 func _test_st_ally_commit() -> bool:

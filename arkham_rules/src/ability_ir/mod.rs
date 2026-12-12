@@ -207,8 +207,10 @@ pub enum StepField {
     AttackKind,
     Location,
     /// Absolute fail-by margin on the hooked skill-test frame (ST.6+).
+    /// Domain non-negative: success → 0; fail → ≥1 (equal is success); no IR floor field.
     FailBy,
     /// Absolute succeed-by margin on the hooked skill-test frame (ST.6+).
+    /// Domain non-negative (dual of fail_by); world field alignment pending.
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
     CauseSource,

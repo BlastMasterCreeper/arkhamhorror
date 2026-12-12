@@ -284,10 +284,14 @@ func step_determine_success(ctx: SkillTestContext) -> bool:
 		ctx.success = false
 	else:
 		ctx.success = ctx.modified_value >= effective_difficulty
-	if not ctx.success and not ctx.auto_fail:
-		ctx.fail_by = maxi(ctx.difficulty - ctx.modified_value, 0)
+	## fail_by 域不变量：始终 ≥ 0（成功=0；失败=difficulty−modified；自动失败=difficulty）。
+	## 无 IR 下限字段；与 amount/step:fail_by、fail_by_at_least（n≥1）同构。
+	if ctx.success:
+		ctx.fail_by = 0
+	elif ctx.auto_fail:
+		ctx.fail_by = maxi(ctx.difficulty, 0)
 	else:
-		ctx.fail_by = ctx.difficulty if ctx.auto_fail else maxi(ctx.difficulty - ctx.modified_value, 0)
+		ctx.fail_by = maxi(ctx.difficulty - ctx.modified_value, 0)
 	_advance_step(AhcEnums.SkillTestStep.ST_6_RESOLVE_RESULT, ctx)
 	return ctx.success
 

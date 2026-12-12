@@ -744,7 +744,7 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 			"if_revealed_specs": node.if_revealed_specs,
 		}
 	)
-	_last_skill_test_fail_by = int(result.get("fail_by", 0))
+	_last_skill_test_fail_by = maxi(int(result.get("fail_by", 0)), 0)
 	_log.log(
 		AhcEnums.LogCategory.CARD,
 		"composition:nest_skill_test",

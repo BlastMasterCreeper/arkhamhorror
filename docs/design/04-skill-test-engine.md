@@ -161,6 +161,7 @@ base = investigator.get_skill(skill)
 - Auto-success：difficulty 视为 0
 - Auto-fail：modified 视为 0，仍 fail even if >= difficulty
 - 若 fail：计算 `fail_by = difficulty - modified`（供 ST.7 条件效果使用；**不在 ST.6 执行 fail by 后果**）
+- **`fail_by` 域不变量（已裁决 2026-12-12）**：始终 **≥ 0**（成功=0；失败时因持平算成功故 ≥1；自动失败=`max(difficulty,0)`）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值已校验 `n≥1`；`amount: { step: fail_by }` 继承非负。成功差值走 `succeed_by`（同样非负），禁止给 `fail_by` 负语义
 
 ### 3.7 ST.7 Apply results
 
