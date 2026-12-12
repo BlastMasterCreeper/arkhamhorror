@@ -1041,9 +1041,8 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
 |---|---|
 | **官方印刷** | Fast. Play when an enemy **attacks** an investigator at your location. Cancel that attack. |
 | **个人版 EN** | Fast. Play when an enemy **would attack** an investigator at your location. Cancel that attack. |
-| **个人版 ZH** | 快速。在一名敌人**将要攻击**与你同地点的一名调查员时打出。取消该次攻击。 |
 
-**问题**：印刷 *when…attacks* 未钉 PreImpact；Cancel 须在攻击尚未发起 impact 前。个人版改 *would attack*（对齐 Counterattack *before resolving*）。
+**问题**：印刷 *when…attacks* 未钉 PreImpact；Cancel 须在攻击尚未发起 impact 前。个人版改 *would attack*（对齐 Counterattack *before resolving*）。不给中文版（现有简中不规范）。
 
 ```json
 {

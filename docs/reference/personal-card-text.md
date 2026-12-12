@@ -395,10 +395,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 > Fast. Play when an enemy **would attack** an investigator at your location.
 > Cancel that attack.
 
-**ZH**
-
-> 快速。在一名敌人**将要攻击**与你同地点的一名调查员时打出。
-> 取消该次攻击。
+（不给中文版：现有简中不规范，不以中文为对照源。）
 
 ### 引擎映射
 
