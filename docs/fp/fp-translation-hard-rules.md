@@ -51,6 +51,9 @@
 | ST.7 | **仅** `skill_test` 叶原生槽 `on_success`/`on_fail`/…；**禁** `flow.on_success`；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
 | SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 typed `on_begin`/ST.7 槽 |
 | THIS_SKILL_TEST | Register **仅** `skill_test.on_begin`（ST.1，检定已存在）；**禁**先验 Seq sibling |
+| shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `on_begin`；**禁** env `shroud_modifier` |
+| 常用查询量 | **QueryQty 白名单**（§5.1.1）：跨难度 / 费用 / 量 / Cond / ST.5；白名单增长。≠ MOD-Q 站（Fold 何时 compute）。禁卡面私货查询 id。见 [fp-ability-ir-schema §5.1.1](fp-ability-ir-schema.md) |
+| 检定难度 | **绑定 = QueryQty id**（FAQ 1.38）。常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`。禁发起钉死整数；**ST.6** 锁定读取。引擎：`difficulty_bind` + `resolve_difficulty`。见 [04 §3.6.1](../design/04-skill-test-engine.md) |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
 | Evade 候选 | 默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员 |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
@@ -67,7 +70,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
 - *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）
 - **地点 / 无控制者冒险卡（硬）**：卡本身 **无** controller。地点指称用 **`source`** / `location_of(source)`。正文 *you* = **`triggerer`**（触发该能力的调查员：Activate / 反应 / Forced / 免费等同理）——**禁止** `controller`；**禁止**笼统写 `active_investigator` 顶替 *you*（仅当 Cond 需要「在你的回合」才与 triggerer 并列，如 `Eq(triggerer, active_investigator)`）。进场 Forced 等可用更具体步指称（如 `mover`）。
-- **Crystal（硬）**：纸面 ***After*** you fail/succeed a skill test… = **检定第六步**。检定信封**可拆** → hook **`(seq.skill_test.st_6_determine, AFTER)`**（Joe / 01533 / 01575 / 01579 / Sticky Fingers 等同形；含 timed Fast 与 reaction·Forced）。  
+- **硬裁决**：纸面 ***After*** you fail/succeed a skill test… = **检定第六步**。检定信封**可拆** → hook **`(seq.skill_test.st_6_determine, AFTER)`**（Joe / 01533 / 01575 / 01579 / Sticky Fingers 等同形；含 timed Fast 与 reaction·Forced）。  
   - *you fail/succeed* → `performing_is:controller` + `success`（玩家牌）。  
   - **保留** 信封槽 **`AFTER`**；`flow_id` 钉 **编号** 第六步子手续 `st_6_determine`（勿整段 `seq.skill_test`）。  
   - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
@@ -79,15 +82,15 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
 - **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。  
   - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
-  - **perform（Crystal）**：**整条**带 `action_type` 的能力结算（一次发起 → 一次 perform）。**必然不花行动**（通道 / `[action]` 在发起）。Ammo/exhaust 等 = perform **自带**额外费。  
+  - **perform（已裁决）**：**整条**带 `action_type` 的能力结算（一次发起 → 一次 perform）。**必然不花行动**（通道 / `[action]` 在发起）。Ammo/exhaust 等 = perform **自带**额外费。  
   - **禁止双重标签**：effects 里多段攻击结算 **不得**再叫 perform。One-Two = **一次** perform，effects 内 **两段攻击结算**。**禁止**用 `seq.action.*` 外壳冒充结算件。  
   - **基本行动外壳须拆**：`seq.action.fight/evade/investigate` 只做耗 action/AOO；RESOLVE nest `seq.skill_test` + ST.7 → `seq.effect.deal` / `evade` / `discover_clue`（对齐 draw→draw.investigator）。  
   - **take ≠ 免行动**：FAQ *take an action* = **临时给行动再立刻花掉**；**不**等于 waive `[action]`。  
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects = 展开 Register Fold（`plan_kind:attack_damage` · `op:add` · `value:2` · `duration:this_skill_test`…）→ **`skill_test`** → ST.7 deal **base** 1（MOD-Q-ATTACK-DAMAGE @ deal；**禁** factory template 糖 / deal.`damage_bonus` / 预加总×3 / `seq.action.fight` / `flow.on_success`）。**检定本身不是 Fold**；技能值 +N = MOD-Q-SKILL @ ST.5。01578 → Evade + `seq.effect.evade` automatic。01516 → register Fold(+1) → `skill_test` + deal base 1 + ammo。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
-- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
-- **放置毁灭 ≠ 默认推进（Crystal）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
+- **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
+- **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

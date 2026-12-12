@@ -2,7 +2,7 @@ class_name AgendaAdvanceFlow
 extends RefCounted
 
 ## seq.agenda.advance · 阈值检测 → 清 doom → flip/advance 当前密谋（Grimoire · 10 §4.2）。
-## Crystal：无通道授权/防呆；谁 nest 谁定。本流程只做阈值：不够不推，够了就推。
+## 无通道授权/防呆；谁 nest 谁定。本流程只做阈值：不够不推，够了就推。
 
 
 static func run(game_ctx: GameContext, params: Dictionary = {}) -> Dictionary:

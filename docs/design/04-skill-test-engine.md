@@ -29,7 +29,9 @@ class SkillTestContext:
     var id: StringName
     var performing_investigator: StringName
     var skill: SkillType                    # ST.1 确定
-    var difficulty: int
+    ## 难度 = **绑定关系**（见 §3.6.1），非发起时钉死的整数快照。
+    ## 实现可缓存派生值，但权威源是 binding；局面量变则跟踪变。
+    var difficulty: int                     # 派生读（ST.6 读取时锁定成败）
     var source: EffectSource                #  initiating card/action
     var committed: Array[CommittedCard]
     var revealed_tokens: Array[ChaosToken]
@@ -157,15 +159,40 @@ base = investigator.get_skill(skill)
 
 ### 3.6 ST.6 Success / Failure
 
-- `modified >= difficulty` → success
+- `modified >= difficulty` → success（此处 `difficulty` = **当时**按绑定解析出的值）
 - Auto-success：difficulty 视为 0
 - Auto-fail：modified 视为 0，仍 fail even if >= difficulty
 - 若 fail：计算 `fail_by = difficulty - modified`（供 ST.7 条件效果使用；**不在 ST.6 执行 fail by 后果**）
-- **`fail_by` 域（已裁决 2026-12-12 · Crystal 澄清）**：**有意义时** **≥ 0**（成功=0；禁止负语义）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值 `n≥1`；`amount: { step: fail_by }` 继承非负。
+- **`fail_by` 域（已裁决 2026-12-12）**：**有意义时** **≥ 0**（成功=0；禁止负语义）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值 `n≥1`；`amount: { step: fail_by }` 继承非负。
   - **数值比较失败**：`difficulty − modified`（持平算成功 → 通常 ≥1）。
   - **自动失败（`auto_fail`）**：ST.5 **将技能值视为 0**，再算成败与 `fail_by`（≈ `difficulty`）——**差值仍有意义**。勿与下条混淆。
   - **只改成败结果、不改技能值**（outcome rewrite）：可出现 skill≥难度仍标失败；此时 **`fail_by` 失去意义**——禁止用 `difficulty` / `0` 冒充差值；读 `step:fail_by` 的条件/量不得当真。
   - 成功差值走 `succeed_by`（有意义时同样非负；只改成败时同理可无意义）
+
+### 3.6.1 难度 = 绑定关系（已裁决 · 2026-12-12 · FAQ 1.38）
+
+> **FAQ · Variable Difficulty Skill Tests (1.38)**：难度若依赖另一局面量，**检定进行中该量一变，难度跟着变**。某效果去读可变难度时——**最常见是 ST.6**——那次读出的值对该效果定死；之后再变不重判成败。
+
+| 禁止 | 要求 |
+|---|---|
+| 发起 / `begin_test` 前把难度钉成**整数快照**后不再跟踪 | 发起锚定的是 **绑定**（难度从哪读），不是当时算出的字面量 |
+| 把「发起给出难度」理解成「ST 栈外已冻结 `ctx.difficulty`」 | 可变难度在检定帧内**跟踪**依赖量；ST.6（及任何显式读难度的效果）才**锁定该次读取** |
+
+**统一：难度绑定 = 常用查询量（QueryQty）id（已裁决）**
+
+难度从不「存一个世界字段」；发起只钉 **查哪条 QueryQty**。shroud / fight / evade / hand_count / literal **都是查询量**——全表见 [fp-ability-ir-schema §5.1.1](../fp/fp-ability-ir-schema.md)（**跨**难度 / 费用 / 量 / Cond / ST.5，不止难度）。≠ MOD-Q 站（Fold 何时 compute）。
+
+| 发起场合 | QueryQty（`difficulty_bind`） |
+|---|---|
+| Investigate | `shroud`（MOD-Q-SHROUD；含本次调查 Fold，如 01587 −2） |
+| Fight | `enemy_fight` |
+| Evade | `enemy_evade` |
+| 卡面变量式 | 如 `hand_count`（FAQ Empyrean）；禁止装成假 StatRef 去 Fold |
+| 卡面括号常数 | `literal` N |
+
+**01587**：正文 Fold 改 `shroud` 查询输入；难度绑定仍读该 QueryQty。挂 `skill_test.on_begin` 后，ST.6 前查询已含 −2。**禁止**进 ST 前把查询结果钉成整数。
+
+**引擎**：`difficulty_bind` = QueryQty id；`resolve_difficulty` @ ST.5/ST.6 求值；入口只钉绑定。
 
 ### 3.7 ST.7 Apply results
 
@@ -475,6 +502,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 | OQ-04-02 | **Peril = 遭遇帧内持续 Cannot**（§4）；嵌套检定 ST.8 后入队仍不可协助。见 §4、§6。 | 2026-05-25 |
 | OQ-04-03 | **否。** 子检定入队，父检定继续 ST.5→ST.8；子检定于父 **ST.8 后**执行。 | 2026-05-25 |
 | OQ-05-03 | **Fail by 条件效果在 ST.7 结算**（ST.6 仅算 `fail_by`）。 | 2026-05-25 |
+| OQ-04-DIFF-BIND | **难度 = 绑定关系，非发起整数快照**（FAQ 1.38）。可变难度跟踪依赖量；ST.6 锁定该次成败读取。见 §3.6.1。 | 2026-12-12 |
 | OQ-04-ST7-ORDER | **ST.7 内联有序**：本批效果先确定再 one at a time；默认 `TEST_DEFAULT → INITIATOR → COMMITTED → SYMBOL`。`ORDER_ST7` 仅可选薄 PI 重排内联队列，≠ Simultaneous / ResponseWindow。reaction/Forced after success\|fail @ ST.6；反击/警戒/Haunted @ post-ST7。 | 2026-12-07 |
 | OQ-PERIL-01 | drawer **confer** 仅 Presentation / 联机礼仪；引擎不阻断 drawer 行动。 | 2026-06-18 |
 
@@ -484,6 +512,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-12 | v0.9 | §3.6.1 / OQ-04-DIFF-BIND：难度=绑定=查询头（FAQ 1.38）；shroud 亦查询；禁发起钉死整数 |
 | 2026-12-07 | v0.8 | §3.7：FAQ 内联有序；收口 ORDER_ST7；`SkillTestSt7Result` 队列 |
 | 2026-05-25 | v0.1 | 初稿 |
 | 2026-05-25 | v0.2 | OQ-04-01 裁决；修正 ST.3 无 Window、ST.4 后 Window 仅整链一次 |

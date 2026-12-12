@@ -1,6 +1,6 @@
 # Survey · Designator + multi perform（Flurry / Butterfly / One-Two / Testing Sprint）
 
-供 Crystal 对照。**未改仓库 / 未 push。**  
+对照备忘。**未改仓库 / 未 push。**  
 **规范逻辑：** [`action-designator-normative-logic.md`](./action-designator-normative-logic.md)  
 **五卡总观（IR+改写）：** [`multi-card-designator-treatment.md`](./multi-card-designator-treatment.md)  
 相关：`internal/one-two-punch-60117-60132-action-vs-effects.md` · 术语 Fight=战斗 / Attack=攻击 / 禁「战斗尝试」。
@@ -86,7 +86,7 @@ RR：*Activating such an ability performs the designated action as described in 
 
 ## 「改默认」vs「默认 + 另加」——卡面能否区分？
 
-### 对 Crystal 主张的正面回应
+### 对主张的正面回应
 
 **RR 不提供二元开关。** 只有一句：*performs the designated action … **but modified in the manner described by the ability**。*  
 「改参数 / 换技能」和「默认跑完再另开一段」在 RR 里**同属** *manner described*——**不是**规则书里两个互斥标签。  

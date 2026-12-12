@@ -52,7 +52,6 @@
 | R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
 | R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
 | R3 | **01155** | Arkham Woods | — | location | `action` | done | `ARKHAM_WOODS_01155_ACTION_JSON` |
-
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
 | R4 | **01586** | Knife | 01086 | asset | `action`×2 | done | `KNIFE_01586_ACTION_*` |
 | R4 | **01587** | Flashlight | 01087 | asset | `action` | done | `FLASHLIGHT_01587_ACTION_JSON` |
@@ -937,7 +936,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 ### 01579 "Look what I found!" · `play`
 
 Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。  
-**Crystal**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
+**裁决**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
 
 **EN**
 
@@ -1699,7 +1698,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01587 Flashlight · `action`
 
-粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（shroud −2）+ ST.7 discover。**禁** `seq.action.investigate` 糖挂能力。
+粗体 **Investigate.** → `action_type: investigate`；effects = Ask（隐式地点）→ `skill_test` + **`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
 
 **EN**
 
@@ -1710,6 +1709,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 {
   "ability_id": "action:0",
   "ability_kind": "action",
+  "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -1732,28 +1732,61 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       }
     }
   ],
-  "action_type": "investigate",
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "shroud_modifier": -2,
-          "test_kind": "investigation",
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
+      "ask": {
+        "ask_id": "01587:implicit_investigate",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
               }
             }
           }
-        ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "test_kind": "investigation",
+              "investigator": "controller",
+              "location": "memory:picked_location"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "memory:picked_location",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "buff_type": "modifier",
+                    "stat": "shroud",
+                    "op": "sub",
+                    "value": 2
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discover_clue",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller",
+                    "location": "memory:picked_location"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]
@@ -3224,11 +3257,11 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **R6** NotZ 遭遇续（torch/arkham/tentacles）：10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：hook `AFTER` → `ST_6_DETERMINE`（失败类 timed Fast） |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
-| 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
-| 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
+| 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
 | 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
-| 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
@@ -3240,7 +3273,12 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **01579**：去掉 Cond `fail_by ≥ 1`；失败 ∧ investigation ∧ `fail_by ≤ 2`（依赖有意义的差值） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
-| 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
+| 2026-12-12 | **01587 Flashlight**：*−2 shroud* → `on_begin` FoldStat `stat:shroud` · `op:sub` · THIS_SKILL_TEST；**禁** env `shroud_modifier` / `seq.action.investigate` |
+| 2026-12-12 | **裁决**：检定难度 = **绑定关系**（非发起整数快照；FAQ 1.38）；调查跟踪有效 shroud；ST.6 锁定成败读取 |
+| 2026-12-12 | **引擎落地**：`difficulty_bind`（shroud/enemy_fight/enemy_evade/hand_count）；`resolve_difficulty` @ ST.5/ST.6；调查/攻/躲入口只钉绑定 |
+| 2026-12-12 | **裁决**：难度绑定**一律查询头**（shroud 亦查询）；无原生量/查询二分 |
+| 2026-12-12 | **QueryQty 白名单**（schema §5.1.1）：常用查询量跨难度/费用/量/Cond；≠ MOD-Q；难度绑定是消费者之一 |
+| 2026-12-12 | **裁决**：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |

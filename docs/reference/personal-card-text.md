@@ -410,7 +410,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ## 01078 / 01578 · Cunning Distraction（狡黠干扰）
 
-### 官方印刷（ArkhamDB）— **不改描述**（Crystal：静默吃掉默认）
+### 官方印刷（ArkhamDB）— **不改描述**（静默吃掉默认）
 
 > **Evade.** Automatically evade all enemies at your location.
 

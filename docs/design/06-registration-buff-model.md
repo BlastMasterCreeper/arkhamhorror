@@ -1166,7 +1166,8 @@ Grimoire 条文 / 卡面效果
 
 ### 16.3 MODIFIER · 查询站清单
 
-> **总纲**见 [§6](#6-modifier数值修正--统一模型--已对齐)：Modifier = 对数值的修正；三域（印刷量 / 效果量 / 序列标量）；**一个** Engine；查询站只决定 **何时** 调用。
+> **总纲**见 [§6](#6-modifier数值修正--统一模型--已对齐)：Modifier = 对数值的修正；三域（印刷量 / 效果量 / 序列标量）；**一个** Engine；查询站只决定 **何时** 调用。  
+> **对照**：[fp-ability-ir-schema §5.1.1 QueryQty](../fp/fp-ability-ir-schema.md) = **读哪条量**（难度 / 费用 / Cond / 量… 共用白名单）。本表 = Fold **何时** `compute`。可 Fold 的量常成对；纯计数可只有 QueryQty。
 
 **模式**：
 
@@ -1182,7 +1183,7 @@ Grimoire 条文 / 卡面效果
 | **MOD-Q-SKILL** | A（喂 C） | 检定 ST.5 组装比较值 | `SKILL_*` / `SKILL_ANY` | **已实现** |
 | **MOD-Q-ST-SKILL** | C | ST.5 比较用技能值（含混乱等序列贡献） | `ST_SKILL_VALUE` | 部分（混乱仍在 ctx；待收编） |
 | **MOD-Q-ST-DIFF** | C | 设/改本次检定难度 | `ST_DIFFICULTY` | 待（与 shroud 读分离） |
-| **MOD-Q-SHROUD** | A | 读地点隐藏值（常作调查难度底座） | `SHROUD` | **已实现** |
+| **MOD-Q-SHROUD** | A | 读地点隐藏值（调查难度**绑定**底座；FAQ 1.38 跟踪变；ST.5/ST.6 `resolve_difficulty`） | `SHROUD` | **已实现** |
 | **MOD-Q-COST** | A | Initiation 付费前 | resource/action cost | **已实现** |
 | **MOD-Q-GAIN-RES** | B | 获得资源落点前 | `RESOURCE_GAIN_AMOUNT` | **已实现** |
 | **MOD-Q-ATTACK-DAMAGE** | B | 攻击成功后、伤害落点前 | **AmountPlan** `ATTACK_DAMAGE` | **已实现** |

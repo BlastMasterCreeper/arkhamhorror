@@ -1,14 +1,14 @@
 # 行动标示词 · 规范逻辑（能力 / 行动 / 类型 / perform）
 
-供 Crystal。RR 单句仍歧义；本页是**可编译规范层**。  
+RR 单句仍歧义；本页是**可编译规范层**。  
 对照：01078、Butterfly、One-Two、Flurry、Sprint、纯标示词沉默。  
 术语：Fight=战斗，Attack=攻击，Combat=武力；禁「战斗尝试」。
 
 RR：*Activating such an ability performs the designated action as described in the rules, but modified in the manner described by the ability.*
 
-**Crystal 已同意：** 沉默（正文不提任何基础效果）＝**用能力替换基础效果**的译法。
+**已同意：** 沉默（正文不提任何基础效果）＝**用能力替换基础效果**的译法。
 
-**Crystal 异议（双重标签）：** 带标示词的能力本身就是 perform；若 effects 里每一段攻击再叫 perform → 一段效果两套名，不可接受。
+**异议（双重标签）：** 带标示词的能力本身就是 perform；若 effects 里每一段攻击再叫 perform → 一段效果两套名，不可接受。
 
 ---
 
@@ -72,7 +72,7 @@ take / Free 发起
 
 ### A4 与旧「A7 注入模板」对齐说明
 
-| 旧说法 | 新说法（Crystal） |
+| 旧说法 | 新说法 |
 |--------|-------------------|
 | 沉默 → 往 effects「注入默认模板」 | 沉默 → **能力整槽替换基础行动**，effects **内容**取默认结算 |
 | 像标示词的副作用 | 是 **ability 替换基础效果** 的译法 |
@@ -105,7 +105,7 @@ take / Free 发起
 
 ---
 
-## 3b. 翻译钉：`action_type` 与 flow 怎么定（Crystal 一致：静默=默认吃掉基础；描述可不改）
+## 3b. 翻译钉：`action_type` 与 flow 怎么定（一致：静默=默认吃掉基础；描述可不改）
 
 ### 行动类型（`action_type`）
 
@@ -182,7 +182,7 @@ Play One-Two → 一次 perform（action_type=Fight）
 ```
 
 ### fight again vs 纯 attack again
-**Crystal：** 改成纯 *attack* 会丢 Fight **行动类型**语义（如 Haste 认 Fight）。  
+**注意：** 改成纯 *attack* 会丢 Fight **行动类型**语义（如 Haste 认 Fight）。  
 改写：**保留 Fight** 作第二段类型词；*this/that attack* 只名结算物；用 After 钉顺序。  
 IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无类型「裸攻击效果」）。perform 仍只有能力×1。
 
@@ -207,10 +207,10 @@ IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无�
 | **Activate** | **是**（花 Activate 行动，或能力印 `[action]`） | 场上带标示词的行动能力；Parley/Resign/Explore 亦经 Activate | Butterfly、M1911 |
 | **Free / [fast] 触发** | **否 — 不是 take** | 免费触发：不获得/花费行动；**仅玩家窗口**（RR：*during any player window*）；FAQ：带标示词亦不引借机。有标示词 ⇒ 仍按标示词结算效果，发起 ≠ take | Garrote Wire `[fast]…Fight.` |
 
-**对 Crystal「free 是哪门子 take」：**  
+**关于「free 是哪门子 take」：**  
 **同意。Free/[fast] 不是 take 的一种。** 上轮把 Free 塞进 take 列表是混词，作废。
 
-**对 Crystal「free 只能在玩家时间段触发」：**  
+**关于「free 只能在玩家时间段触发」：**  
 **同意（[free] 能力）。** RR：*A [free] triggered ability may be triggered … during any player window.*  
 **例外（勿与 [free] 混）：**  
 - **Fast 事件**：按正文 *when/after* 可在该时点打出（不当玩家窗口限制）；无时点则窗口内。  
@@ -224,7 +224,7 @@ IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无�
 
 ### 6.3 take 语义 vs Flurry 免费用（拆开）
 
-**Crystal：** *take* **不免**行动花费——是**临时给行动再立刻花掉**（FAQ 2.19）。免 `[action]` 是**卡文特写**，≠ take 语义。
+**裁决：** *take* **不免**行动花费——是**临时给行动再立刻花掉**（FAQ 2.19）。免 `[action]` 是**卡文特写**，≠ take 语义。
 
 | 用语 | 语义 |
 |------|------|

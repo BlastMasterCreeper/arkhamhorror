@@ -44,7 +44,7 @@
   - **SEQ**：#1 整段闭包后，may **攻击结算 #2**（同形 `skill_test`）+ 本拳 MOD（L0 需成功门闩 + that enemy；L5 无成功门闩、目标未钉死）  
 - **禁止**：第二段再开 perform / take；禁止能力挂 `seq.action.fight`；禁止 `flow.on_success`；禁止延时挂载
 
-**可选改写（Crystal：勿把 fight 改成纯 attack——会丢掉 Fight 行动类型语义，例如无法按 Fight 触发 Haste）**
+**可选改写（勿把 fight 改成纯 attack——会丢掉 Fight 行动类型语义，例如无法按 Fight 触发 Haste）**
 
 保留 **Fight** 作第二段类型动词；*this/that attack* 仍作结算物。钉顺序用 After，不改成「只再 attack」。
 
@@ -92,7 +92,7 @@ IR：第二段仍为 **Fight 类型**的攻击形结算（同 perform 内联 SEQ
 > **Fight.** Choose a Melee asset you control. Take a fight action using that asset's Fight ability without paying its [action] cost. You may repeat this up to three times. After the final attack resolves, if it is your turn, end your turn.  
 > **战斗。**选择你控制的一件近战支援。**获得并花费一次行动**以发起该支援的战斗能力，且**不支付**其印刷行动费用。可重复至多三次。……
 
-（若要与 FAQ take/perform 更贴：也可用 *Resolve that asset's Fight ability without paying its [action] cost*——但 Crystal 强调纸面是 take；改写宜保留 take=临时给再花，另句写免印刷 `[action]`。）
+（若要与 FAQ take/perform 更贴：也可用 *Resolve that asset's Fight ability without paying its [action] cost*——但规范强调纸面是 take；改写宜保留 take=临时给再花，另句写免印刷 `[action]`。）
 
 ---
 

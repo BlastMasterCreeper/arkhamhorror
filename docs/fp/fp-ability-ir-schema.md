@@ -51,7 +51,7 @@ AbilitySpecIr {
 | **不**做 | **不**因有标示词就默认挂 `seq.action.fight` / `seq.action.evade` 等尝试壳 |
 | effects | 另写实际结算（例：01578 → `action_type: evade` + 仅 `seq.effect.evade` `automatic`；01551 → `action_type: fight` + `seq.skill_test`/`attack` + ST.7 `seq.effect.deal`） |
 
-静默/改写：能力可直接吃掉基础行动默认效果；卡面描述可不改（Crystal）。
+静默/改写：能力可直接吃掉基础行动默认效果；卡面描述可不改（已裁决）。
 
 ### 1.1 `PlayForm`（打出发起形式 · 对齐 `initiation::PlayForm`）
 
@@ -181,7 +181,7 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 | `ST_7_APPLY` | Apply results | `ST_7_APPLY` | |
 | `ST_8_END` | End | `ST_8_END` | |
 
-**Joe / FAQ 1.7 / Crystal**：成功/失败类 *After*（reaction·Forced·timed Fast）订 **`(seq.skill_test.st_6_determine, AFTER)`** — 可拆 ST.6 信封 + 信封槽 AFTER；不是整段 `(seq.skill_test, AFTER)`（≈ST.8），也不是砖槽 `ST_6_DETERMINE` / `ST_7_APPLY`。
+**Joe / FAQ 1.7**：成功/失败类 *After*（reaction·Forced·timed Fast）订 **`(seq.skill_test.st_6_determine, AFTER)`** — 可拆 ST.6 信封 + 信封槽 AFTER；不是整段 `(seq.skill_test, AFTER)`（≈ST.8），也不是砖槽 `ST_6_DETERMINE` / `ST_7_APPLY`。
 
 **可拆检定信封**：`flow_id` 用**编号**步名 `st_1_begin` … `st_8_end`（常量 `SKILL_TEST_ST_N_*` / `SKILL_TEST_STEP_FLOWS`）；`run_linear_in_seq` 逐步 nest emit WHEN/AFTER。
 
@@ -462,6 +462,36 @@ EnvValue =
 
 **地点 / 无控制者卡**：`source` = 本品；*you* = **`triggerer`**（触发该能力的调查员，含 Activate / 反应 / Forced / 免费）——禁止 `controller`；禁止用 `active_investigator` 冒充 *you*（「在你的回合」Cond 另写 `Eq(triggerer, active_investigator)`）。
 
+### 5.1.1 常用查询量（QueryQty）白名单
+
+> **已裁决（2026-12-12）**：纸面反复出现的「读一个数」应钉 **查询量 id**，**白名单增长**（同 `flow_id` / nest 表）。**不止**难度绑定——费用、量、Cond、ST.5 技能值、难度等都可以是同一查询量的消费者。  
+> **≠** [06 §16.3 MOD-Q-*](../design/06-registration-buff-model.md)：MOD-Q 是 Fold **何时** `compute`；QueryQty 是 **读哪条量**。可 Fold 的量往往两者成对（shroud ↔ MOD-Q-SHROUD）；纯计数（hand_count）可只有 QueryQty、无 Fold 站。  
+> **≠** 自由 Val 拼装：`location_of` / `count` / `char` 仍是通用读头；具名 QueryQty 是「卡面常叫这个量」的闭集别名，禁止每张卡发明私货 id。
+
+| `query_id` | 读什么 | 典型消费者 | Fold / MOD-Q | 状态 |
+|---|---|---|---|---|
+| `literal` | 常值 N（括号难度等） | 难度绑定；amount | — | ✅ |
+| `shroud` | 地点有效隐藏值 | 调查难度；Cond/量 | MOD-Q-SHROUD | ✅ |
+| `enemy_fight` | 敌人有效战斗值 | 攻击难度 | MOD-Q-PRINTED（待） | ✅ 读；Fold 待 |
+| `enemy_evade` | 敌人有效躲避值 | 躲避难度 | 同上 | ✅ 读；Fold 待 |
+| `skill_willpower` … `skill_agility` | 调查员有效技能（单维） | ST.5 底座；Cond | MOD-Q-SKILL | ✅ |
+| `skill_any` | 无类型技能修正维 | ST.5（任意检定 +N） | MOD-Q-SKILL | ✅ |
+| `hand_count` | 主体手牌张数（检定中排除已投入） | 难度（12127 / Empyrean）；量 | —（无 Fold 站） | ✅ |
+| `clues_on` | 实体上线索数 | Cond（`Char`）；量 | — / 域 A 读 | ✅ Val `char` |
+| `doom_on` | 实体上毁灭数 | Cond；量；推进阈值 | — | 按卡增量 |
+| `resources` | 调查员资源池 | Cond；量；费用对照 | — | 按卡增量 |
+| `initiation_resource_cost` | 本次发起资源费用 | Initiation 付费前 | MOD-Q-COST | ✅ |
+| `resource_gain_amount` | 即将获得的资源量 | 获得落点前 | MOD-Q-GAIN-RES | ✅ |
+| `attack_damage` | 本次攻击伤害 Plan 量 | ST.7 deal 前 | MOD-Q-ATTACK-DAMAGE | ✅ |
+| `discover` | 本次发现线索 Plan 量 | ST.7 discover 前 | MOD-Q-DISCOVER | ✅ |
+| `enemy_damage` / `enemy_horror` | 敌人攻击造成量 | 敌人攻击前 | MOD-Q-ENEMY-* | ✅ |
+| `fail_by` / `succeed_by` | 本检定差值（有意义时 ≥0） | Cond；amount | —（序列标量） | ✅ |
+| `health` / `sanity` | 有效生命/神智（及剩余） | Cond；击败 | MOD-Q-PRINTED（待） | 按卡增量 |
+
+**难度绑定**（`difficulty_bind`）= 上表某 `query_id` 的消费者之一（常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`）。见 [04 §3.6.1](../design/04-skill-test-engine.md)。
+
+**扩表规则**：新卡需要新「叫得出来的量」→ 先查本表 → 无则扩一行（写清消费者 + 是否有 Fold 站）→ 再译卡。禁止 `env` 糖、禁止把查询量伪装成世界字段去真空改。
+
 ### 5.2 `Flow` `flow_id` 最小白名单（本版校验用）
 
 装载器对 [`Flow`] 的 `flow_id` 做 **闭集检查**（可随 Catalog 增长扩表；未列 id → 拒绝）。**在白名单 ≠ 运行时 nest** — nest 相对父帧按 §5.0.1 / §4.0.5 判定：
@@ -491,6 +521,7 @@ EnvValue =
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
 | `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** `RegistrationTemplate`（`lifetime:duration` · `duration:this_skill_test` · `buff_type:modifier` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；待分配用 `deal.assignable` |
+| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
@@ -750,11 +781,14 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |
 | 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |
 | 2026-12-12 | 攻击伤 *+N damage*：展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
+| 2026-12-12 | 地点 *−N shroud*（01587）：`on_begin` FoldStat `stat:shroud`；**禁** env `shroud_modifier` |
+| 2026-12-12 | 检定难度 = **绑定 = 查询头**（FAQ 1.38）；shroud/fight/hand_count/literal 同构；非发起钉死整数；ST.6 锁定读取 |
+| 2026-12-12 | **§5.1.1 QueryQty 白名单**：常用查询量跨难度/费用/量/Cond/ST.5；≠ MOD-Q 站；难度绑定是消费者之一 |
 | 2026-12-12 | Register Fold 序在 skill_test 前（THIS_SKILL_TEST）；Fold 查询 @ ST.7 deal；检定本身 ≠ Fold |
 | 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
 | 2026-12-12 | **统一** `skill_test`=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；禁先验 sibling |
 | 2026-12-12 | Ask + env 目标；attack/investigate/evade 检定不能漏隐式目标；无 Ask.role / 无 wire stamp exclude_aloof_unengaged（V 收口） |
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段；运行时 clamp |
-| 2026-12-12 | Crystal：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
+| 2026-12-12 | **裁决**：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |

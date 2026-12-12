@@ -266,7 +266,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 |---|---|
 | **01516** .45 Automatic | ammo Fight +1/+1 |
 | **01586** Knife | Fight +1；DiscardSelf Fight +2/+1 |
-| **01587** Flashlight | supply Investigate；`shroud_modifier: -2` |
+| **01587** Flashlight | supply Investigate；`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
 | **01518** Beat Cop | free DiscardSelf → Ask 敌伤 1（Constant 另案） |
 | **01576** Stray Cat | free DiscardSelf → Ask 非 Elite 自动躲避 |
 | **01533** Dr. Milan | investigate success AFTER → gain 1（Constant 另案） |
@@ -349,10 +349,10 @@ Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `r
 | 2026-12-10 | **R6**：NotZ 遭遇续 10 IR + 3 grant；累计 **53**/189 剩 **136** |
 | 2026-12-10 | **fix 01579**：失败类 timed Fast hook `AFTER` → `ST_6_DETERMINE` |
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
-| 2026-12-10 | **01579 Crystal**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
-| 2026-12-10 | **01579 Crystal 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579 Crystal**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
-| 2026-12-10 | **Crystal**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
+| 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **裁决**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（取消攻击 PreImpact） |
 | 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, WOULD)`；可拆 draw 步 + nest |
 | 2026-12-10 | **01578 Cunning**：不进行躲避尝试；Action=能力属性；IR `seq.effect.evade` `automatic` |

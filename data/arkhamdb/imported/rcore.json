@@ -4422,6 +4422,7 @@
       {
         "ability_id": "action:0",
         "ability_kind": "action",
+        "action_type": "investigate",
         "hook": {
           "flow_id": "seq.ability.resolve",
           "slot": "RESOLVE"
@@ -4446,12 +4447,58 @@
         ],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.action.investigate",
-              "env": {
-                "skill": "intellect",
-                "shroud_modifier": -2,
-                "investigator": "controller"
+            "ask": {
+              "ask_id": "01587:implicit_investigate",
+              "kind": "target_entity",
+              "bind_key": "picked_location",
+              "candidates": {
+                "filter": {
+                  "entity": "location",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              },
+              "cont": {
+                "skill_test": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "intellect",
+                    "test_kind": "investigation",
+                    "investigator": "controller",
+                    "location": "memory:picked_location"
+                  },
+                  "on_begin": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.register",
+                        "env": {
+                          "bearer": "memory:picked_location",
+                          "lifetime": "duration",
+                          "duration": "this_skill_test",
+                          "buff_type": "modifier",
+                          "stat": "shroud",
+                          "op": "sub",
+                          "value": 2
+                        }
+                      }
+                    }
+                  ],
+                  "on_success": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.discover_clue",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller",
+                          "location": "memory:picked_location"
+                        }
+                      }
+                    }
+                  ]
+                }
               }
             }
           }
