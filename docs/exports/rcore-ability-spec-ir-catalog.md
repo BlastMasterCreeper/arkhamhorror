@@ -278,12 +278,26 @@
       "slot": "WHEN"
     },
     "condition": {
-      "eq": [
+      "all": [
         {
-          "step": "target"
+          "eq": [
+            {
+              "step": "target"
+            },
+            {
+              "ref": "source"
+            }
+          ]
         },
         {
-          "ref": "source"
+          "eq": [
+            {
+              "step": "causing_flow"
+            },
+            {
+              "lit": "seq.enemy.attack"
+            }
+          ]
         }
       ]
     },

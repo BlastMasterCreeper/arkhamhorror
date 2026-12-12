@@ -245,7 +245,7 @@ CondTagged =
 Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
-  | Step StepField           # … | fail_by | succeed_by | cause_source（defeat 来源卡）| …
+  | Step StepField           # … | fail_by | succeed_by | cause_source（defeat 来源卡）| causing_flow（多跳溯源命名手续）| …
   | Proj { of: Val, field }  # field: card_type（world::CardType）
   | LocationOf Val
   | ControllerOf Val         # 卡的控制器；you defeat 用
@@ -276,6 +276,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
+| *enemy attack deals damage to this card*（01521） | `All[ Eq(Step(target), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN；**上溯** nest / `provenance_flow_id` 源链条确认场合是敌人攻击（禁只靠 `cause_source` 卡种） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -341,6 +342,7 @@ Val =
 | `succeed_by` | schema `StepField::SucceedBy`；有意义时 ≥ 0（与 fail_by 对偶）；只改成败时同理可无意义；世界字段对齐后置 |
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
+| `causing_flow` | schema `StepField::CausingFlow`；**多跳** nest / `provenance_flow_id` 上溯，跳过纯效果叶，落在场合信封（如 `seq.enemy.attack`）。01521 Guard Dog：承伤 hook + `eq(causing_flow, seq.enemy.attack)`；**禁止**用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合 |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
 
@@ -817,3 +819,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **§2.2 Constant 生效区**：默认 `while_in_play`；仅卡面特说手牌/弃牌堆等场外区才换 lifetime；01518 肯定在场 |
 | 2026-12-12 | **禁 `buff_type` env**：BuffType=Store 判别；卡面 Register 只展 FoldStat 字段；锚 01518 / 01587 / 01551 |
 | 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |
+| 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 Guard Dog Cond = `target=source` ∧ `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |

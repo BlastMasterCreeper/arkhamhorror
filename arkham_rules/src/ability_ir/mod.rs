@@ -217,6 +217,11 @@ pub enum StepField {
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
     CauseSource,
+    /// Typed causing named-flow id for the current effect frame, resolved by **multi-hop**
+    /// nest / `provenance_flow_id` ancestry walk (same discipline as [`Self::CauseSource`]).
+    /// Skip pure effect leaves (`take_damage` / `deal.assignable` / …); land on the occasion
+    /// envelope (e.g. `seq.enemy.attack`). Guard Dog: damage WHEN under enemy attack.
+    CausingFlow,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -3288,6 +3293,8 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 }"#;
 
 /// 01521 Guard Dog — when an enemy attack deals damage to Guard Dog: 1 damage to attacker.
+/// Hook stays on `take_damage` WHEN (asset may be the assigned leg). Cond walks provenance:
+/// `target == source` ∧ `causing_flow == seq.enemy.attack` (multi-hop; not merely cause card).
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3296,12 +3303,26 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "target"
+        "eq": [
+          {
+            "step": "target"
+          },
+          {
+            "ref": "source"
+          }
+        ]
       },
       {
-        "ref": "source"
+        "eq": [
+          {
+            "step": "causing_flow"
+          },
+          {
+            "lit": "seq.enemy.attack"
+          }
+        ]
       }
     ]
   },
@@ -11468,7 +11489,13 @@ mod tests {
         assert_eq!(dog.hook.slot, HookSlot::When);
         assert_eq!(
             dog.condition.normalize(),
-            Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source))
+            Cond::all(vec![
+                Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source)),
+                Cond::eq(
+                    Val::step(StepField::CausingFlow),
+                    Val::lit_str("seq.enemy.attack"),
+                ),
+            ])
         );
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");

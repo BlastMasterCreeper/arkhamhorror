@@ -2045,12 +2045,26 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "target"
+        "eq": [
+          {
+            "step": "target"
+          },
+          {
+            "ref": "source"
+          }
+        ]
       },
       {
-        "ref": "source"
+        "eq": [
+          {
+            "step": "causing_flow"
+          },
+          {
+            "lit": "seq.enemy.attack"
+          }
+        ]
       }
     ]
   },
