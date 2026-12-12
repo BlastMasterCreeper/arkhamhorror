@@ -480,7 +480,7 @@ EnvValue =
 | `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
-| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤）；待分配用 `deal.assignable` |
+| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤）。攻击 *+N damage* → AmountPlan Fold：`amount: 1` + `damage_bonus: N`（**禁**预加总字面）；待分配用 `deal.assignable` |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
@@ -739,3 +739,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, WOULD)` |
 | 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |
 | 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |
+| 2026-12-12 | 攻击伤 *+N damage*：`seq.effect.deal` AmountPlan Fold（`amount:1`+`damage_bonus:N`）；01551 禁预加总 `amount:3` |

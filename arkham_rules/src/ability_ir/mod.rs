@@ -2160,7 +2160,8 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// 01551 Backstab — bold **Fight.** → `action_type` only; effects = attack
 /// settlement pieces: `seq.skill_test` (agility, test_kind=attack) + ST.7
-/// `seq.effect.deal` amount 3 (base 1 + MOD +2). **Forbidden:** `seq.action.fight`.
+/// `seq.effect.deal` AmountPlan Fold (`amount: 1` + `damage_bonus: 2` for "+2
+/// damage"). **Forbidden:** literal `amount: 3`; **Forbidden:** `seq.action.fight`.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2190,7 +2191,8 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
                 "flow_id": "seq.effect.deal",
                 "env": {
                   "kind": "damage",
-                  "amount": 3,
+                  "amount": 1,
+                  "damage_bonus": 2,
                   "investigator": "controller"
                 }
               }
@@ -10598,7 +10600,11 @@ mod tests {
                         ..
                     } => {
                         assert_eq!(deal_id, "seq.effect.deal");
-                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(3)));
+                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
+                        assert_eq!(
+                            deal_env.get("damage_bonus"),
+                            Some(&EnvValue::Int(2))
+                        );
                         assert_eq!(
                             deal_env.get("kind"),
                             Some(&EnvValue::Str("damage".into()))
