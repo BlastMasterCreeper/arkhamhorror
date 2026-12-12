@@ -178,21 +178,21 @@ base = investigator.get_skill(skill)
 | 发起 / `begin_test` 前把难度钉成**整数快照**后不再跟踪 | 发起锚定的是 **绑定**（难度从哪读），不是当时算出的字面量 |
 | 把「发起给出难度」理解成「ST 栈外已冻结 `ctx.difficulty`」 | 可变难度在检定帧内**跟踪**依赖量；ST.6（及任何显式读难度的效果）才**锁定该次读取** |
 
-**统一：难度绑定 = 查询头（Crystal 澄清）**
+**统一：难度绑定 = 常用查询量（QueryQty）id（Crystal 澄清）**
 
-难度从不「存一个世界字段」；发起只钉 **查什么**。shroud / fight / evade / hand_count **都是查询**——前三者常见形态是「实体印刷 ∪ Fold」（MOD-Q），后者是局面计数查询；**不是**「原生量 vs 查询量」两套机制。字面括号难度 = 常值查询（literal）。
+难度从不「存一个世界字段」；发起只钉 **查哪条 QueryQty**。shroud / fight / evade / hand_count / literal **都是查询量**——全表见 [fp-ability-ir-schema §5.1.1](../fp/fp-ability-ir-schema.md)（**跨**难度 / 费用 / 量 / Cond / ST.5，不止难度）。≠ MOD-Q 站（Fold 何时 compute）。
 
-| 发起场合 | 查询头（绑定） |
+| 发起场合 | QueryQty（`difficulty_bind`） |
 |---|---|
-| Investigate | 地点 **有效 shroud**（MOD-Q-SHROUD；含本次调查 Fold，如 01587 −2） |
-| Fight | 敌人 **有效 fight** |
-| Evade | 敌人 **有效 evade** |
-| 卡面变量式 | 如 **hand_count**（FAQ Empyrean）；禁止装成假 StatRef 去 Fold |
-| 卡面括号常数 | **literal** N |
+| Investigate | `shroud`（MOD-Q-SHROUD；含本次调查 Fold，如 01587 −2） |
+| Fight | `enemy_fight` |
+| Evade | `enemy_evade` |
+| 卡面变量式 | 如 `hand_count`（FAQ Empyrean）；禁止装成假 StatRef 去 Fold |
+| 卡面括号常数 | `literal` N |
 
-**01587**：正文 Fold 改 shroud 查询输入；难度绑定仍读该查询。挂 `skill_test.on_begin` 后，ST.6 前查询已含 −2。**禁止**进 ST 前把查询结果钉成整数。
+**01587**：正文 Fold 改 `shroud` 查询输入；难度绑定仍读该 QueryQty。挂 `skill_test.on_begin` 后，ST.6 前查询已含 −2。**禁止**进 ST 前把查询结果钉成整数。
 
-**引擎**：`difficulty_bind` 命名查询头；`resolve_difficulty` @ ST.5/ST.6 求值；入口只钉绑定。
+**引擎**：`difficulty_bind` = QueryQty id；`resolve_difficulty` @ ST.5/ST.6 求值；入口只钉绑定。
 
 ### 3.7 ST.7 Apply results
 

@@ -462,6 +462,36 @@ EnvValue =
 
 **地点 / 无控制者卡**：`source` = 本品；*you* = **`triggerer`**（触发该能力的调查员，含 Activate / 反应 / Forced / 免费）——禁止 `controller`；禁止用 `active_investigator` 冒充 *you*（「在你的回合」Cond 另写 `Eq(triggerer, active_investigator)`）。
 
+### 5.1.1 常用查询量（QueryQty）白名单
+
+> **Crystal（2026-12-12）**：纸面反复出现的「读一个数」应钉 **查询量 id**，**白名单增长**（同 `flow_id` / nest 表）。**不止**难度绑定——费用、量、Cond、ST.5 技能值、难度等都可以是同一查询量的消费者。  
+> **≠** [06 §16.3 MOD-Q-*](../design/06-registration-buff-model.md)：MOD-Q 是 Fold **何时** `compute`；QueryQty 是 **读哪条量**。可 Fold 的量往往两者成对（shroud ↔ MOD-Q-SHROUD）；纯计数（hand_count）可只有 QueryQty、无 Fold 站。  
+> **≠** 自由 Val 拼装：`location_of` / `count` / `char` 仍是通用读头；具名 QueryQty 是「卡面常叫这个量」的闭集别名，禁止每张卡发明私货 id。
+
+| `query_id` | 读什么 | 典型消费者 | Fold / MOD-Q | 状态 |
+|---|---|---|---|---|
+| `literal` | 常值 N（括号难度等） | 难度绑定；amount | — | ✅ |
+| `shroud` | 地点有效隐藏值 | 调查难度；Cond/量 | MOD-Q-SHROUD | ✅ |
+| `enemy_fight` | 敌人有效战斗值 | 攻击难度 | MOD-Q-PRINTED（待） | ✅ 读；Fold 待 |
+| `enemy_evade` | 敌人有效躲避值 | 躲避难度 | 同上 | ✅ 读；Fold 待 |
+| `skill_willpower` … `skill_agility` | 调查员有效技能（单维） | ST.5 底座；Cond | MOD-Q-SKILL | ✅ |
+| `skill_any` | 无类型技能修正维 | ST.5（任意检定 +N） | MOD-Q-SKILL | ✅ |
+| `hand_count` | 主体手牌张数（检定中排除已投入） | 难度（12127 / Empyrean）；量 | —（无 Fold 站） | ✅ |
+| `clues_on` | 实体上线索数 | Cond（`Char`）；量 | — / 域 A 读 | ✅ Val `char` |
+| `doom_on` | 实体上毁灭数 | Cond；量；推进阈值 | — | 按卡增量 |
+| `resources` | 调查员资源池 | Cond；量；费用对照 | — | 按卡增量 |
+| `initiation_resource_cost` | 本次发起资源费用 | Initiation 付费前 | MOD-Q-COST | ✅ |
+| `resource_gain_amount` | 即将获得的资源量 | 获得落点前 | MOD-Q-GAIN-RES | ✅ |
+| `attack_damage` | 本次攻击伤害 Plan 量 | ST.7 deal 前 | MOD-Q-ATTACK-DAMAGE | ✅ |
+| `discover` | 本次发现线索 Plan 量 | ST.7 discover 前 | MOD-Q-DISCOVER | ✅ |
+| `enemy_damage` / `enemy_horror` | 敌人攻击造成量 | 敌人攻击前 | MOD-Q-ENEMY-* | ✅ |
+| `fail_by` / `succeed_by` | 本检定差值（有意义时 ≥0） | Cond；amount | —（序列标量） | ✅ |
+| `health` / `sanity` | 有效生命/神智（及剩余） | Cond；击败 | MOD-Q-PRINTED（待） | 按卡增量 |
+
+**难度绑定**（`difficulty_bind`）= 上表某 `query_id` 的消费者之一（常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`）。见 [04 §3.6.1](../design/04-skill-test-engine.md)。
+
+**扩表规则**：新卡需要新「叫得出来的量」→ 先查本表 → 无则扩一行（写清消费者 + 是否有 Fold 站）→ 再译卡。禁止 `env` 糖、禁止把查询量伪装成世界字段去真空改。
+
 ### 5.2 `Flow` `flow_id` 最小白名单（本版校验用）
 
 装载器对 [`Flow`] 的 `flow_id` 做 **闭集检查**（可随 Catalog 增长扩表；未列 id → 拒绝）。**在白名单 ≠ 运行时 nest** — nest 相对父帧按 §5.0.1 / §4.0.5 判定：
@@ -753,6 +783,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | 攻击伤 *+N damage*：展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | 地点 *−N shroud*（01587）：`on_begin` FoldStat `stat:shroud`；**禁** env `shroud_modifier` |
 | 2026-12-12 | 检定难度 = **绑定 = 查询头**（FAQ 1.38）；shroud/fight/hand_count/literal 同构；非发起钉死整数；ST.6 锁定读取 |
+| 2026-12-12 | **§5.1.1 QueryQty 白名单**：常用查询量跨难度/费用/量/Cond/ST.5；≠ MOD-Q 站；难度绑定是消费者之一 |
 | 2026-12-12 | Register Fold 序在 skill_test 前（THIS_SKILL_TEST）；Fold 查询 @ ST.7 deal；检定本身 ≠ Fold |
 | 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |

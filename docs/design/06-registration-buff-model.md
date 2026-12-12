@@ -1166,7 +1166,8 @@ Grimoire 条文 / 卡面效果
 
 ### 16.3 MODIFIER · 查询站清单
 
-> **总纲**见 [§6](#6-modifier数值修正--统一模型--已对齐)：Modifier = 对数值的修正；三域（印刷量 / 效果量 / 序列标量）；**一个** Engine；查询站只决定 **何时** 调用。
+> **总纲**见 [§6](#6-modifier数值修正--统一模型--已对齐)：Modifier = 对数值的修正；三域（印刷量 / 效果量 / 序列标量）；**一个** Engine；查询站只决定 **何时** 调用。  
+> **对照**：[fp-ability-ir-schema §5.1.1 QueryQty](../fp/fp-ability-ir-schema.md) = **读哪条量**（难度 / 费用 / Cond / 量… 共用白名单）。本表 = Fold **何时** `compute`。可 Fold 的量常成对；纯计数可只有 QueryQty。
 
 **模式**：
 
