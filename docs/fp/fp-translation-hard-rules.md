@@ -14,7 +14,7 @@
 | Ask `default_spec` / first_viable | **删**；Gate/PI 管逾期默认 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
-| `env.st7_plan: "id:st7:…"` 字符串挂键 | `flow.st7.on_success` / `on_fail` / `on_fail_by_each` / `after` 内联 EffectBody |
+| `env.st7_plan` / 嵌套 `"st7": {…}` | skill_test `Flow` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 
 编译期若仍见短语 DSL → **装载失败**，不算译完。
@@ -45,9 +45,9 @@
 
 单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
 
-| 卡面叶 | `{ "flow": { "flow_id", "env", "st7"? } }` |
+| 卡面叶 | `{ "flow": { "flow_id", "env", "on_success"? , … } }` |
 | 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
-| ST.7 | 检定/行动叶 **内联** `st7.on_*` EffectBody；**禁** `env.st7_plan` 指针外壳 |
+| ST.7 | 检定叶 **原生槽** `on_success`/`on_fail`/…（与 `env` 同级）；**禁**嵌套 `"st7"`；**禁** `env.st7_plan` |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。
@@ -78,7 +78,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects = `seq.effect.register`(`attack_damage_bonus_this_test` +2) → `seq.skill_test`(agility · attack) → ST.7 deal **base** `amount: 1`（FoldStat → AmountPlan `apply_folds` / MOD-Q-ATTACK-DAMAGE；**禁** deal 上 `damage_bonus` 糖；**禁**预加总×3；**禁** `seq.action.fight`）。01578 → 类型 Evade；effects `seq.effect.evade` `automatic`（禁空挂 `seq.action.evade` 尝试）。01516 → 类型 战斗；effects 攻击结算件 + ammo（perform 自带费）。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
-- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 `st7.on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。
+- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。
 - **放置毁灭 ≠ 默认推进（Crystal）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。

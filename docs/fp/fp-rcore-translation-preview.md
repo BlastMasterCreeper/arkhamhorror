@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = FoldStat 再结算：`seq.effect.register`(`attack_damage_bonus_this_test` +2) → `seq.skill_test`（agility · `test_kind: attack`）→ ST.7 deal **base** `amount: 1`。运行时 AmountPlan build(1) → `apply_folds`（MOD-Q-ATTACK-DAMAGE）。**禁止** deal env `damage_bonus` 糖；**禁止**预加总×3；**禁止** `seq.action.fight`。
+粗体 **Fight.** → `action_type: fight`；effects = FoldStat 再结算：`seq.effect.register`(`attack_damage_bonus_this_test` +2) → `seq.skill_test`（agility · `test_kind: attack`，**原生** `on_success` → deal base 1）。**禁**嵌套 `"st7"`；**禁** deal.`damage_bonus`；**禁**预加总×3；**禁** `seq.action.fight`。
 
 **EN**
 
@@ -892,20 +892,18 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
               "test_kind": "attack",
               "investigator": "controller"
             },
-            "st7": {
-              "on_success": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.deal",
-                    "env": {
-                      "kind": "damage",
-                      "amount": 1,
-                      "investigator": "controller"
-                    }
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller"
                   }
                 }
-              ]
-            }
+              }
+            ]
           }
         }
       ]
@@ -1248,7 +1246,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [agility] (3). For each point you fail by, take 1 damage.
 
-**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`st7.on_fail` + `amount: { step: fail_by }`；**不是** `on_fail_by_each`×1）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：skill_test `on_fail` + `amount: { step: fail_by }`；**不是** `on_fail_by_each`×1）：
 
 ```json
 {
@@ -1271,21 +1269,19 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "skill": "agility",
           "difficulty": 3
         },
-        "st7": {
-          "on_fail": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.take_damage",
-                "env": {
-                  "amount": {
-                    "step": "fail_by"
-                  },
-                  "investigator": "controller"
-                }
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": {
+                  "step": "fail_by"
+                },
+                "investigator": "controller"
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -1298,7 +1294,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [willpower] (3). For each point you fail by, take 1 horror.
 
-**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`st7.on_fail` + `amount: { step: fail_by }`）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：skill_test `on_fail` + `amount: { step: fail_by }`）：
 
 ```json
 {
@@ -1321,21 +1317,19 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "skill": "willpower",
           "difficulty": 3
         },
-        "st7": {
-          "on_fail": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.take_horror",
-                "env": {
-                  "amount": {
-                    "step": "fail_by"
-                  },
-                  "investigator": "controller"
-                }
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": {
+                  "step": "fail_by"
+                },
+                "investigator": "controller"
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2025,21 +2019,19 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "skill": "intellect",
           "investigator": "controller"
         },
-        "st7": {
-          "on_success": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.discover_clue",
-                "env": {
-                  "amount": 2,
-                  "investigator": "controller",
-                  "location_pool": "here_and_connecting",
-                  "replace_default_discover": "true"
-                }
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "controller",
+                "location_pool": "here_and_connecting",
+                "replace_default_discover": "true"
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2086,35 +2078,33 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "skill_add_characteristic": "agility",
           "investigator": "controller"
         },
-        "st7": {
-          "after": [
-            {
-              "if": {
-                "pred": {
-                  "not": {
-                    "succeed_by_at_least": 2
-                  }
-                },
-                "then": {
-                  "flow": {
-                    "flow_id": "seq.effect.spend_token",
-                    "env": {
-                      "token": "supply",
-                      "amount": 1,
-                      "card": {
-                        "ref": "source"
-                      },
-                      "mode": "remove"
-                    }
-                  }
-                },
-                "else": {
-                  "pass": null
+        "after": [
+          {
+            "if": {
+              "pred": {
+                "not": {
+                  "succeed_by_at_least": 2
                 }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.spend_token",
+                  "env": {
+                    "token": "supply",
+                    "amount": 1,
+                    "card": {
+                      "ref": "source"
+                    },
+                    "mode": "remove"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2165,62 +2155,60 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "damage_bonus_gate": "succeed_by_at_least:1",
           "investigator": "controller"
         },
-        "st7": {
-          "on_success": [
-            {
-              "if": {
-                "pred": {
-                  "succeed_by_at_least": 3
-                },
-                "then": {
-                  "ask": {
-                    "ask_id": "01688:extra_action",
-                    "kind": "choose_branch",
-                    "bind_key": "extra_action_choice",
-                    "cont": {
-                      "if": {
-                        "pred": {
-                          "eq": [
-                            {
-                              "memory": {
-                                "key": "extra_action_choice"
-                              }
-                            },
-                            {
-                              "lit": "take"
+        "on_success": [
+          {
+            "if": {
+              "pred": {
+                "succeed_by_at_least": 3
+              },
+              "then": {
+                "ask": {
+                  "ask_id": "01688:extra_action",
+                  "kind": "choose_branch",
+                  "bind_key": "extra_action_choice",
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "extra_action_choice"
                             }
-                          ]
-                        },
-                        "then": {
-                          "flow": {
-                            "flow_id": "seq.effect.spend_action",
-                            "env": {
-                              "amount": 1,
-                              "investigator": "controller",
-                              "mode": "gain_additional"
-                            }
+                          },
+                          {
+                            "lit": "take"
                           }
-                        },
-                        "else": {
-                          "pass": null
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.spend_action",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller",
+                            "mode": "gain_additional"
+                          }
                         }
+                      },
+                      "else": {
+                        "pass": null
                       }
-                    },
-                    "candidates": {
-                      "options": [
-                        "take",
-                        "skip"
-                      ]
                     }
+                  },
+                  "candidates": {
+                    "options": [
+                      "take",
+                      "skip"
+                    ]
                   }
-                },
-                "else": {
-                  "pass": null
                 }
+              },
+              "else": {
+                "pass": null
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2269,25 +2257,23 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "skill_modifier": 2,
           "investigator": "controller"
         },
-        "st7": {
-          "on_success": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.discover_clue",
-                "env": {
-                  "amount": 1,
-                  "investigator": "controller",
-                  "location": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
-                  },
-                  "mode": "additional"
-                }
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                },
+                "mode": "additional"
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2646,58 +2632,56 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "difficulty": 3,
           "investigator": "mover"
         },
-        "st7": {
-          "on_fail": [
-            {
-              "ask": {
-                "ask_id": "01133:fail",
-                "kind": "choose_branch",
-                "bind_key": "fail_choice",
-                "cont": {
-                  "if": {
-                    "pred": {
-                      "eq": [
-                        {
-                          "memory": {
-                            "key": "fail_choice"
-                          }
-                        },
-                        {
-                          "lit": "horror"
+        "on_fail": [
+          {
+            "ask": {
+              "ask_id": "01133:fail",
+              "kind": "choose_branch",
+              "bind_key": "fail_choice",
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "fail_choice"
                         }
-                      ]
-                    },
-                    "then": {
-                      "flow": {
-                        "flow_id": "seq.effect.take_horror",
-                        "env": {
-                          "amount": 2,
-                          "investigator": "mover"
-                        }
+                      },
+                      {
+                        "lit": "horror"
                       }
-                    },
-                    "else": {
-                      "flow": {
-                        "flow_id": "seq.effect.move",
-                        "env": {
-                          "move_kind": "move",
-                          "subject": "mover",
-                          "destination": "01125"
-                        }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 2,
+                        "investigator": "mover"
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.move",
+                      "env": {
+                        "move_kind": "move",
+                        "subject": "mover",
+                        "destination": "01125"
                       }
                     }
                   }
-                },
-                "candidates": {
-                  "options": [
-                    "horror",
-                    "rivertown"
-                  ]
                 }
+              },
+              "candidates": {
+                "options": [
+                  "horror",
+                  "rivertown"
+                ]
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -2881,26 +2865,24 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
               "skill": "intellect",
               "difficulty": 4
             },
-            "st7": {
-              "on_fail": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.place_clue",
-                    "env": {
-                      "amount": {
-                        "step": "fail_by"
-                      },
-                      "from": "controller",
-                      "to": {
-                        "location_of": {
-                          "ref": "controller"
-                        }
+            "on_fail": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.place_clue",
+                  "env": {
+                    "amount": {
+                      "step": "fail_by"
+                    },
+                    "from": "controller",
+                    "to": {
+                      "location_of": {
+                        "ref": "controller"
                       }
                     }
                   }
                 }
-              ]
-            }
+              }
+            ]
           }
         }
       }
@@ -2979,32 +2961,30 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           "difficulty": 4,
           "investigator": "mover"
         },
-        "st7": {
-          "on_fail": [
-            {
-              "and": {
-                "left": {
-                  "flow": {
-                    "flow_id": "seq.effect.take_damage",
-                    "env": {
-                      "amount": 1,
-                      "investigator": "mover"
-                    }
+        "on_fail": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "mover"
                   }
-                },
-                "right": {
-                  "flow": {
-                    "flow_id": "seq.effect.take_horror",
-                    "env": {
-                      "amount": 1,
-                      "investigator": "mover"
-                    }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.take_horror",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "mover"
                   }
                 }
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
@@ -3066,6 +3046,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 skill_test Flow（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → `seq.effect.register`(`attack_damage_bonus_this_test`) + deal base 1；禁 deal.`damage_bonus` 糖 / 预加总×3 |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |

@@ -1600,58 +1600,56 @@
                 "difficulty": 3,
                 "investigator": "mover"
               },
-              "st7": {
-                "on_fail": [
-                  {
-                    "ask": {
-                      "ask_id": "01133:fail",
-                      "kind": "choose_branch",
-                      "bind_key": "fail_choice",
-                      "cont": {
-                        "if": {
-                          "pred": {
-                            "eq": [
-                              {
-                                "memory": {
-                                  "key": "fail_choice"
-                                }
-                              },
-                              {
-                                "lit": "horror"
+              "on_fail": [
+                {
+                  "ask": {
+                    "ask_id": "01133:fail",
+                    "kind": "choose_branch",
+                    "bind_key": "fail_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "fail_choice"
                               }
-                            ]
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.take_horror",
-                              "env": {
-                                "amount": 2,
-                                "investigator": "mover"
-                              }
+                            },
+                            {
+                              "lit": "horror"
                             }
-                          },
-                          "else": {
-                            "flow": {
-                              "flow_id": "seq.effect.move",
-                              "env": {
-                                "move_kind": "move",
-                                "subject": "mover",
-                                "destination": "01125"
-                              }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_horror",
+                            "env": {
+                              "amount": 2,
+                              "investigator": "mover"
+                            }
+                          }
+                        },
+                        "else": {
+                          "flow": {
+                            "flow_id": "seq.effect.move",
+                            "env": {
+                              "move_kind": "move",
+                              "subject": "mover",
+                              "destination": "01125"
                             }
                           }
                         }
-                      },
-                      "candidates": {
-                        "options": [
-                          "horror",
-                          "rivertown"
-                        ]
                       }
+                    },
+                    "candidates": {
+                      "options": [
+                        "horror",
+                        "rivertown"
+                      ]
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         ]
@@ -1927,26 +1925,24 @@
                     "skill": "intellect",
                     "difficulty": 4
                   },
-                  "st7": {
-                    "on_fail": [
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.place_clue",
-                          "env": {
-                            "amount": {
-                              "step": "fail_by"
-                            },
-                            "from": "controller",
-                            "to": {
-                              "location_of": {
-                                "ref": "controller"
-                              }
+                  "on_fail": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.place_clue",
+                        "env": {
+                          "amount": {
+                            "step": "fail_by"
+                          },
+                          "from": "controller",
+                          "to": {
+                            "location_of": {
+                              "ref": "controller"
                             }
                           }
                         }
                       }
-                    ]
-                  }
+                    }
+                  ]
                 }
               }
             }
@@ -2551,32 +2547,30 @@
                 "difficulty": 4,
                 "investigator": "mover"
               },
-              "st7": {
-                "on_fail": [
-                  {
-                    "and": {
-                      "left": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_damage",
-                          "env": {
-                            "amount": 1,
-                            "investigator": "mover"
-                          }
+              "on_fail": [
+                {
+                  "and": {
+                    "left": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_damage",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "mover"
                         }
-                      },
-                      "right": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 1,
-                            "investigator": "mover"
-                          }
+                      }
+                    },
+                    "right": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "mover"
                         }
                       }
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         ]
@@ -3107,21 +3101,19 @@
                 "skill": "agility",
                 "difficulty": 3
               },
-              "st7": {
-                "on_fail": [
-                  {
-                    "flow": {
-                      "flow_id": "seq.effect.take_damage",
-                      "env": {
-                        "amount": {
-                          "step": "fail_by"
-                        },
-                        "investigator": "controller"
-                      }
+              "on_fail": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": {
+                        "step": "fail_by"
+                      },
+                      "investigator": "controller"
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         ]
@@ -3184,21 +3176,19 @@
                 "skill": "willpower",
                 "difficulty": 3
               },
-              "st7": {
-                "on_fail": [
-                  {
-                    "flow": {
-                      "flow_id": "seq.effect.take_horror",
-                      "env": {
-                        "amount": {
-                          "step": "fail_by"
-                        },
-                        "investigator": "controller"
-                      }
+              "on_fail": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": {
+                        "step": "fail_by"
+                      },
+                      "investigator": "controller"
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         ]

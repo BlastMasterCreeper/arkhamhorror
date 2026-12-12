@@ -678,20 +678,18 @@
                 "test_kind": "attack",
                 "investigator": "controller"
               },
-              "st7": {
-                "on_success": [
-                  {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller"
-                      }
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.deal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         ]
@@ -1544,21 +1542,19 @@
             "skill": "intellect",
             "investigator": "controller"
           },
-          "st7": {
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 2,
-                    "investigator": "controller",
-                    "location_pool": "here_and_connecting",
-                    "replace_default_discover": "true"
-                  }
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller",
+                  "location_pool": "here_and_connecting",
+                  "replace_default_discover": "true"
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -1609,35 +1605,33 @@
             "skill_add_characteristic": "agility",
             "investigator": "controller"
           },
-          "st7": {
-            "after": [
-              {
-                "if": {
-                  "pred": {
-                    "not": {
-                      "succeed_by_at_least": 2
-                    }
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.spend_token",
-                      "env": {
-                        "token": "supply",
-                        "amount": 1,
-                        "card": {
-                          "ref": "source"
-                        },
-                        "mode": "remove"
-                      }
-                    }
-                  },
-                  "else": {
-                    "pass": null
+          "after": [
+            {
+              "if": {
+                "pred": {
+                  "not": {
+                    "succeed_by_at_least": 2
                   }
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.spend_token",
+                    "env": {
+                      "token": "supply",
+                      "amount": 1,
+                      "card": {
+                        "ref": "source"
+                      },
+                      "mode": "remove"
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -1692,62 +1686,60 @@
             "damage_bonus_gate": "succeed_by_at_least:1",
             "investigator": "controller"
           },
-          "st7": {
-            "on_success": [
-              {
-                "if": {
-                  "pred": {
-                    "succeed_by_at_least": 3
-                  },
-                  "then": {
-                    "ask": {
-                      "ask_id": "01688:extra_action",
-                      "kind": "choose_branch",
-                      "bind_key": "extra_action_choice",
-                      "cont": {
-                        "if": {
-                          "pred": {
-                            "eq": [
-                              {
-                                "memory": {
-                                  "key": "extra_action_choice"
-                                }
-                              },
-                              {
-                                "lit": "take"
+          "on_success": [
+            {
+              "if": {
+                "pred": {
+                  "succeed_by_at_least": 3
+                },
+                "then": {
+                  "ask": {
+                    "ask_id": "01688:extra_action",
+                    "kind": "choose_branch",
+                    "bind_key": "extra_action_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "extra_action_choice"
                               }
-                            ]
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.spend_action",
-                              "env": {
-                                "amount": 1,
-                                "investigator": "controller",
-                                "mode": "gain_additional"
-                              }
+                            },
+                            {
+                              "lit": "take"
                             }
-                          },
-                          "else": {
-                            "pass": null
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.spend_action",
+                            "env": {
+                              "amount": 1,
+                              "investigator": "controller",
+                              "mode": "gain_additional"
+                            }
                           }
+                        },
+                        "else": {
+                          "pass": null
                         }
-                      },
-                      "candidates": {
-                        "options": [
-                          "take",
-                          "skip"
-                        ]
                       }
+                    },
+                    "candidates": {
+                      "options": [
+                        "take",
+                        "skip"
+                      ]
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
+                },
+                "else": {
+                  "pass": null
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -1800,25 +1792,23 @@
             "skill_modifier": 2,
             "investigator": "controller"
           },
-          "st7": {
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": {
-                      "location_of": {
-                        "ref": "controller"
-                      }
-                    },
-                    "mode": "additional"
-                  }
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "mode": "additional"
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -2466,58 +2456,56 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
             "difficulty": 3,
             "investigator": "mover"
           },
-          "st7": {
-            "on_fail": [
-              {
-                "ask": {
-                  "ask_id": "01133:fail",
-                  "kind": "choose_branch",
-                  "bind_key": "fail_choice",
-                  "cont": {
-                    "if": {
-                      "pred": {
-                        "eq": [
-                          {
-                            "memory": {
-                              "key": "fail_choice"
-                            }
-                          },
-                          {
-                            "lit": "horror"
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "01133:fail",
+                "kind": "choose_branch",
+                "bind_key": "fail_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_choice"
                           }
-                        ]
-                      },
-                      "then": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 2,
-                            "investigator": "mover"
-                          }
+                        },
+                        {
+                          "lit": "horror"
                         }
-                      },
-                      "else": {
-                        "flow": {
-                          "flow_id": "seq.effect.move",
-                          "env": {
-                            "move_kind": "move",
-                            "subject": "mover",
-                            "destination": "01125"
-                          }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "mover"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.move",
+                        "env": {
+                          "move_kind": "move",
+                          "subject": "mover",
+                          "destination": "01125"
                         }
                       }
                     }
-                  },
-                  "candidates": {
-                    "options": [
-                      "horror",
-                      "rivertown"
-                    ]
                   }
+                },
+                "candidates": {
+                  "options": [
+                    "horror",
+                    "rivertown"
+                  ]
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -2713,26 +2701,24 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
                 "skill": "intellect",
                 "difficulty": 4
               },
-              "st7": {
-                "on_fail": [
-                  {
-                    "flow": {
-                      "flow_id": "seq.effect.place_clue",
-                      "env": {
-                        "amount": {
-                          "step": "fail_by"
-                        },
-                        "from": "controller",
-                        "to": {
-                          "location_of": {
-                            "ref": "controller"
-                          }
+              "on_fail": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.place_clue",
+                    "env": {
+                      "amount": {
+                        "step": "fail_by"
+                      },
+                      "from": "controller",
+                      "to": {
+                        "location_of": {
+                          "ref": "controller"
                         }
                       }
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           }
         }
@@ -2819,32 +2805,30 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
             "difficulty": 4,
             "investigator": "mover"
           },
-          "st7": {
-            "on_fail": [
-              {
-                "and": {
-                  "left": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_damage",
-                      "env": {
-                        "amount": 1,
-                        "investigator": "mover"
-                      }
+          "on_fail": [
+            {
+              "and": {
+                "left": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
                     }
-                  },
-                  "right": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_horror",
-                      "env": {
-                        "amount": 1,
-                        "investigator": "mover"
-                      }
+                  }
+                },
+                "right": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
                     }
                   }
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -2961,21 +2945,19 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
             "skill": "agility",
             "difficulty": 3
           },
-          "st7": {
-            "on_fail": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.take_damage",
-                  "env": {
-                    "amount": {
-                      "step": "fail_by"
-                    },
-                    "investigator": "controller"
-                  }
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": {
+                    "step": "fail_by"
+                  },
+                  "investigator": "controller"
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -3013,21 +2995,19 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
             "skill": "willpower",
             "difficulty": 3
           },
-          "st7": {
-            "on_fail": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.take_horror",
-                  "env": {
-                    "amount": {
-                      "step": "fail_by"
-                    },
-                    "investigator": "controller"
-                  }
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": {
+                    "step": "fail_by"
+                  },
+                  "investigator": "controller"
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]

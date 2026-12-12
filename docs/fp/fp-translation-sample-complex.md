@@ -101,62 +101,60 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
             "skill": "intellect",
             "difficulty": 3,
           },
-          "st7": {
-            "on_fail_by_each": [
-              {
-                "ask": {
-                  "ask_id": "12126:fail_by",
-                  "kind": "choice_must",
-                  "bind_key": "fail_by_choice",
-                  "cont": {
-                    "if": {
-                      "pred": {
-                        "eq": [
-                          {
-                            "memory": {
-                              "key": "fail_by_choice"
-                            }
-                          },
-                          {
-                            "lit": "clue"
+          "on_fail_by_each": [
+            {
+              "ask": {
+                "ask_id": "12126:fail_by",
+                "kind": "choice_must",
+                "bind_key": "fail_by_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_by_choice"
                           }
-                        ]
-                      },
-                      "then": {
-                        "flow": {
-                          "flow_id": "seq.effect.place_clue",
-                          "env": {
-                            "amount": 1,
-                            "from": "controller",
-                            "to": {
-                              "location_of": {
-                                "ref": "controller"
-                              }
-                            }
-                          }
+                        },
+                        {
+                          "lit": "clue"
                         }
-                      },
-                      "else": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 1,
-                            "investigator": "controller"
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.place_clue",
+                        "env": {
+                          "amount": 1,
+                          "from": "controller",
+                          "to": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
                           }
                         }
                       }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 1,
+                          "investigator": "controller"
+                        }
+                      }
                     }
-                  },
-                  "candidates": {
-                    "options": [
-                      "clue",
-                      "horror"
-                    ]
                   }
+                },
+                "candidates": {
+                  "options": [
+                    "clue",
+                    "horror"
+                  ]
                 }
               }
-            ]
-          }
+            }
+          ]
         }
       }
     }

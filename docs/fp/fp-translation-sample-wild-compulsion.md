@@ -53,59 +53,57 @@ Ask `choose_branch`：`discard`（Nest discard_card hand random）| `resource`�
           "skill": "willpower",
           "difficulty": 3
         },
-        "st7": {
-          "on_fail_by_each": [
-            {
-              "ask": {
-                "ask_id": "12128:fail_by",
-                "kind": "choose_branch",
-                "bind_key": "fail_by_choice",
-                "cont": {
-                  "if": {
-                    "pred": {
-                      "eq": [
-                        {
-                          "memory": {
-                            "key": "fail_by_choice"
-                          }
-                        },
-                        {
-                          "lit": "discard"
+        "on_fail_by_each": [
+          {
+            "ask": {
+              "ask_id": "12128:fail_by",
+              "kind": "choose_branch",
+              "bind_key": "fail_by_choice",
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "fail_by_choice"
                         }
-                      ]
-                    },
-                    "then": {
-                      "flow": {
-                        "flow_id": "seq.effect.discard_card",
-                        "env": {
-                          "from": "hand",
-                          "amount": 1,
-                          "mode": "random",
-                          "investigator": "controller"
-                        }
+                      },
+                      {
+                        "lit": "discard"
                       }
-                    },
-                    "else": {
-                      "flow": {
-                        "flow_id": "seq.effect.lose_resources",
-                        "env": {
-                          "amount": 1,
-                          "investigator": "controller"
-                        }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "from": "hand",
+                        "amount": 1,
+                        "mode": "random",
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.lose_resources",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
                       }
                     }
                   }
-                },
-                "candidates": {
-                  "options": [
-                    "discard",
-                    "resource"
-                  ]
                 }
+              },
+              "candidates": {
+                "options": [
+                  "discard",
+                  "resource"
+                ]
               }
             }
-          ]
-        }
+          }
+        ]
       }
     }
   ]
