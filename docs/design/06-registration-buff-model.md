@@ -1182,7 +1182,7 @@ Grimoire 条文 / 卡面效果
 | **MOD-Q-SKILL** | A（喂 C） | 检定 ST.5 组装比较值 | `SKILL_*` / `SKILL_ANY` | **已实现** |
 | **MOD-Q-ST-SKILL** | C | ST.5 比较用技能值（含混乱等序列贡献） | `ST_SKILL_VALUE` | 部分（混乱仍在 ctx；待收编） |
 | **MOD-Q-ST-DIFF** | C | 设/改本次检定难度 | `ST_DIFFICULTY` | 待（与 shroud 读分离） |
-| **MOD-Q-SHROUD** | A | 读地点隐藏值（常作调查难度底座） | `SHROUD` | **已实现** |
+| **MOD-Q-SHROUD** | A | 读地点隐藏值（调查难度**绑定**底座；FAQ 1.38 跟踪变；**禁**进 ST 前钉死快照） | `SHROUD` | **已实现**（查询站在；发起快照待收） |
 | **MOD-Q-COST** | A | Initiation 付费前 | resource/action cost | **已实现** |
 | **MOD-Q-GAIN-RES** | B | 获得资源落点前 | `RESOURCE_GAIN_AMOUNT` | **已实现** |
 | **MOD-Q-ATTACK-DAMAGE** | B | 攻击成功后、伤害落点前 | **AmountPlan** `ATTACK_DAMAGE` | **已实现** |
