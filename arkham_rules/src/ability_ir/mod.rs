@@ -2155,10 +2155,12 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — Fight using agility; +2 damage.
+/// 01551 Backstab — bold **Fight.** → `action_type`; effects = native
+/// `seq.action.fight` with agility + damage_bonus 2.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
+  "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -10551,6 +10553,7 @@ mod tests {
     #[test]
     fn rcore_r3_fight_cancel_revelation_locations_load() {
         let backstab = load_ability_json(BACKSTAB_01551_PLAY_JSON).expect("01551");
+        assert_eq!(backstab.action_type, Some(ActionTypeIr::Fight));
         match &backstab.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.action.fight");

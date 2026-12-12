@@ -851,6 +851,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
+粗体 **Fight.** → `action_type: fight`（能力属性）；effects 填原生 **`seq.action.fight`**（agility + damage_bonus 2）。
+
 **EN**
 
 > **Fight.** This attack uses [agility] instead of [combat]. This attack deals +2 damage.
@@ -859,6 +861,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 {
   "ability_id": "play:0",
   "ability_kind": "play",
+  "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -3035,6 +3038,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-12 | **01551 Backstab**：落地 `action_type: fight`；effects 仍原生 `seq.action.fight`（agility + damage_bonus 2） |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |
 | 2026-12-11 | **01166 / 01513 / 12124**：`Then(place_doom → seq.agenda.advance)`；放置成功才阈值检测；禁 `may_advance`/`source`/`explicit` |
 | 2026-12-10 | **01578 Cunning**：Action=能力属性；IR `seq.effect.evade` `automatic` |
