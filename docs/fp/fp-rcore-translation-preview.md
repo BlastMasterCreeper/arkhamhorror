@@ -1034,12 +1034,16 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
 ### 01523 Dodge · `play`
 
 Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Counterattack）。  
-印刷 *Play when… attacks* 转译为 **would attack** 窗口 → **勿** WHEN。
+印刷 *Play when… attacks* → 个人版 **would attack** → **勿** WHEN。  
+对照见 [personal-card-text · Dodge](../reference/personal-card-text.md#01023--01523--dodge躲避)。
 
-**EN**
+| | 正文 |
+|---|---|
+| **官方印刷** | Fast. Play when an enemy **attacks** an investigator at your location. Cancel that attack. |
+| **个人版 EN** | Fast. Play when an enemy **would attack** an investigator at your location. Cancel that attack. |
+| **个人版 ZH** | 快速。在一名敌人**将要攻击**与你同地点的一名调查员时打出。取消该次攻击。 |
 
-> Fast. Play when an enemy would attack an investigator at your location.
-> Cancel that attack.
+**问题**：印刷 *when…attacks* 未钉 PreImpact；Cancel 须在攻击尚未发起 impact 前。个人版改 *would attack*（对齐 Counterattack *before resolving*）。
 
 ```json
 {
