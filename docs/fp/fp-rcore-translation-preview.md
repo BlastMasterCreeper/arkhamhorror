@@ -1941,7 +1941,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "ref": "controller"
               }
             },
-            "trait_exclude": ["Elite"]
+            "traits": { "none": ["Elite"] }
           }
         }
       }
@@ -1950,7 +1950,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-> *non-[[Elite]]* → `trait_exclude: ["Elite"]`（design/21）；**禁** `elite: false` 布尔糖。
+> *non-[[Elite]]* → `traits: { "none": ["Elite"] }`（极性，与 `all`/`any` 同字段）。**禁** `elite` bool；**禁**平行 `trait_exclude` 糖。
 
 ### 01533 Dr. Milan Christopher · `reaction`
 

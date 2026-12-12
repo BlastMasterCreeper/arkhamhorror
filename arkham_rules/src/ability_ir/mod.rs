@@ -835,6 +835,61 @@ pub enum FilterEntity {
     InvestigatorOrAllyAsset,
 }
 
+/// Trait polarity on [`CandidateFilter`] — one field, not twin include/exclude sugars.
+///
+/// | JSON | Meaning |
+/// |---|---|
+/// | `["Arkham"]` | must have **all** (shorthand) |
+/// | `{ "all": […] }` | must have all |
+/// | `{ "any": […] }` | must have any (OR) |
+/// | `{ "none": ["Elite"] }` | must have **none** (*non-[[Elite]]*) |
+///
+/// **Ban** top-level `trait_exclude` / `traits_any` / bool `elite`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TraitsConstraint {
+    AllList(Vec<String>),
+    Polar {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        all: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        any: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        none: Vec<String>,
+    },
+}
+
+impl TraitsConstraint {
+    pub fn none_of(traits: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self::Polar {
+            all: Vec::new(),
+            any: Vec::new(),
+            none: traits.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    pub fn none_list(&self) -> &[String] {
+        match self {
+            Self::AllList(_) => &[],
+            Self::Polar { none, .. } => none.as_slice(),
+        }
+    }
+
+    pub fn any_list(&self) -> &[String] {
+        match self {
+            Self::AllList(_) => &[],
+            Self::Polar { any, .. } => any.as_slice(),
+        }
+    }
+
+    pub fn all_list(&self) -> &[String] {
+        match self {
+            Self::AllList(xs) => xs.as_slice(),
+            Self::Polar { all, .. } => all.as_slice(),
+        }
+    }
+}
+
 /// Structural candidate filter (design/21) — composable fields + [`Val`] seats.
 ///
 /// First-pass translation writes these fields explicitly; **no** preset phrase sugars.
@@ -852,15 +907,9 @@ pub struct CandidateFilter {
     pub owned_by: Option<Val>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub card_types: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub traits: Vec<String>,
-    /// Must not have these traits (design/21 `trait_exclude`).
-    /// *non-[[Elite]]* → `["Elite"]` — **ban** bool `elite` sugar.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub trait_exclude: Vec<String>,
-    /// Match any of these traits (OR).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub traits_any: Vec<String>,
+    /// Trait polarity (`all` / `any` / `none`); array shorthand = all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traits: Option<TraitsConstraint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3115,7 +3164,7 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
 
 /// 01576 Stray Cat — free: discard self → automatically evade a non-Elite enemy here.
 ///
-/// *non-[[Elite]]* → `trait_exclude: ["Elite"]` (design/21); **ban** `elite` bool sugar.
+/// *non-[[Elite]]* → `traits: { "none": ["Elite"] }` — **ban** `elite` / `trait_exclude`.
 pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3163,7 +3212,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
                 "ref": "controller"
               }
             },
-            "trait_exclude": ["Elite"]
+            "traits": { "none": ["Elite"] }
           }
         }
       }
@@ -8133,10 +8182,12 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
                 "zones": [
                   "discard"
                 ],
-                "traits_any": [
-                  "Tool",
-                  "Weapon"
-                ],
+                "traits": {
+                  "any": [
+                    "Tool",
+                    "Weapon"
+                  ]
+                },
                 "owned_by": {
                   "ref": "controller"
                 }
@@ -11274,7 +11325,8 @@ mod tests {
             EffIr::Ask { cont, candidates, .. } => {
                 match candidates {
                     CandidatesIr::Filter(f) => {
-                        assert_eq!(f.trait_exclude, vec!["Elite".to_string()]);
+                        let traits = f.traits.as_ref().expect("traits polarity");
+                        assert_eq!(traits.none_list(), &["Elite".to_string()]);
                     }
                     other => panic!("expected filter, got {other:?}"),
                 }
@@ -13352,9 +13404,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_elite_bool_filter_sugar() {
-        // *non-[[Elite]]* = trait_exclude: ["Elite"]; ban elite bool (deny_unknown).
-        let json = r#"{
+    fn rejects_elite_and_trait_exclude_filter_sugar() {
+        // *non-[[Elite]]* = traits:{none:["Elite"]}; ban elite / trait_exclude.
+        let elite = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
   "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
@@ -13377,8 +13429,34 @@ mod tests {
   }]
 }"#;
         assert!(
-            load_ability_json(json).is_err(),
+            load_ability_json(elite).is_err(),
             "elite bool filter sugar must fail load"
+        );
+        let exclude = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "x:enemy",
+      "kind": "target_entity",
+      "bind_key": "picked_enemy",
+      "cont": { "pass": null },
+      "candidates": {
+        "filter": {
+          "entity": "enemy",
+          "trait_exclude": ["Elite"]
+        }
+      }
+    }
+  }]
+}"#;
+        assert!(
+            load_ability_json(exclude).is_err(),
+            "trait_exclude twin-field sugar must fail load"
         );
     }
 

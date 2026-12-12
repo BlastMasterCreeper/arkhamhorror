@@ -372,8 +372,9 @@ EffIr =
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
   // ST.7 slots **only** on SkillTest (**ban** flow.on_success / nested `"st7"` / `env.st7_plan`)
 CandidatesIr = Filter(CandidateFilter) | Options [String]
-CandidateFilter = { entity, at?: Val, zones?, exhausted?, traits?, trait_exclude?, owned_by?: Val, … }
-// *non-[[Elite]]* → trait_exclude: ["Elite"]（design/21）；**禁** bool `elite` 糖
+CandidateFilter = { entity, at?: Val, zones?, exhausted?, traits?, owned_by?: Val, … }
+// traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
+// *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
 
 | 构造 | 对照 `eff::Eff` | 说明 |
@@ -815,4 +816,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **Constant *You get +N [skill]***：`ability_kind: constant` + `seq.effect.register` FoldStat `WHILE_IN_PLAY`（MOD-Q-SKILL）；锚 01518；≠ Permanent slot Grant |
 | 2026-12-12 | **§2.2 Constant 生效区**：默认 `while_in_play`；仅卡面特说手牌/弃牌堆等场外区才换 lifetime；01518 肯定在场 |
 | 2026-12-12 | **禁 `buff_type` env**：BuffType=Store 判别；卡面 Register 只展 FoldStat 字段；锚 01518 / 01587 / 01551 |
-| 2026-12-12 | **禁 filter `elite`**：*non-[[Elite]]* → `trait_exclude: ["Elite"]`（design/21）；锚 01576 |
+| 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |

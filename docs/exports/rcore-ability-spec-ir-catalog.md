@@ -1081,9 +1081,11 @@
                   "ref": "controller"
                 }
               },
-              "trait_exclude": [
-                "Elite"
-              ]
+              "traits": {
+                "none": [
+                  "Elite"
+                ]
+              }
             }
           }
         }

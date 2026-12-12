@@ -12,7 +12,7 @@
 | `controller_location` 等 env 短语 | `location_of` / `each_in` / `threat_area_of` Val |
 | `candidates_spec: "enemy_at:…"` 短语 DSL | `candidates: { filter: { entity, at: Val, … } }` 或 `{ options: […] }` |
 | Ask `default_spec` / first_viable | **删**；Gate/PI 管逾期默认 |
-| filter `elite: false/true` | `trait_exclude: ["Elite"]` / `traits: ["Elite"]`（design/21）；**禁** bool `elite` |
+| filter `elite: false/true` / `trait_exclude` / `traits_any` | 统一 `traits` 极性：`["X"]`=`all`；`{ "any":[…] }`；`{ "none":["Elite"] }`；**禁** bool `elite` 与平行 exclude/any 字段 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
 | `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.on_success` | `EffIr::SkillTest` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
