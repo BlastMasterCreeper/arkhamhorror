@@ -51,6 +51,7 @@
 | ST.7 | **仅** `skill_test` 叶原生槽 `on_success`/`on_fail`/…；**禁** `flow.on_success`；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
 | SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 typed `on_begin`/ST.7 槽 |
 | THIS_SKILL_TEST | Register **仅** `skill_test.on_begin`（ST.1，检定已存在）；**禁**先验 Seq sibling |
+| 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask `role:implicit_*` + `env.enemy`/`location`；**不能漏**（21 §3.2） |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。

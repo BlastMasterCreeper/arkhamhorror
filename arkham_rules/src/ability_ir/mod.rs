@@ -800,6 +800,10 @@ pub enum EffIr {
     Ask {
         ask_id: String,
         kind: String,
+        /// `implicit_attack` / `implicit_evade` / `implicit_investigate` / `explicit_choose`
+        /// (21 §3.2). Attack / investigate / evade skill tests **must** stamp this — not omit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        role: Option<String>,
         candidates: CandidatesIr,
         bind_key: String,
         cont: Box<EffIr>,
@@ -866,6 +870,15 @@ pub struct CandidateFilter {
     pub story: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firearm: Option<bool>,
+    /// Fight universe: drop unengaged aloof (21 §3.2 / enemy_fight_target).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude_aloof_unengaged: Option<bool>,
+    /// Massive exclusion (connecting-location filters); fight keeps massive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude_massive: Option<bool>,
+    /// Evade universe: engaged with this seat (usually controller).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engaged_with: Option<Val>,
 }
 
 /// Limit rule — closed. Runtime remaining count is not stored here.
@@ -1463,6 +1476,29 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 ));
             }
             validate_cast_flow_env(flow_id, env)?;
+            // 21 §3.2: attack / investigate / evade carry implicit targets — cannot omit.
+            match env.get("test_kind").and_then(|v| match v {
+                EnvValue::Str(s) => Some(s.as_str()),
+                _ => None,
+            }) {
+                Some("attack") | Some("evasion_attempt") => {
+                    if !env.contains_key("enemy") {
+                        return Err(AbilityIrError::Serde(
+                            "skill_test test_kind attack/evasion_attempt must stamp env.enemy (implicit target Ask; 21 §3.2)"
+                                .into(),
+                        ));
+                    }
+                }
+                Some("investigation") => {
+                    if !env.contains_key("location") {
+                        return Err(AbilityIrError::Serde(
+                            "skill_test test_kind investigation must stamp env.location (implicit target Ask; 21 §3.2)"
+                                .into(),
+                        ));
+                    }
+                }
+                _ => {}
+            }
             if let Some(body) = on_begin {
                 validate_effect_body(body)?;
             }
@@ -1507,6 +1543,7 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             validate_eff(else_branch)
         }
         EffIr::Ask {
+            role,
             bind_key,
             candidates,
             cont,
@@ -1514,6 +1551,17 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
         } => {
             if bind_key.is_empty() {
                 return Err(AbilityIrError::AskEmptyBind);
+            }
+            if let Some(r) = role {
+                match r.as_str() {
+                    "implicit_attack" | "implicit_evade" | "implicit_investigate"
+                    | "explicit_choose" => {}
+                    other => {
+                        return Err(AbilityIrError::Serde(format!(
+                            "ask.role unknown: {other}"
+                        )));
+                    }
+                }
             }
             validate_candidates(candidates)?;
             validate_eff(cont)
@@ -1540,6 +1588,9 @@ fn validate_candidates(c: &CandidatesIr) -> Result<(), AbilityIrError> {
             }
             if let Some(ot) = &f.other_than {
                 validate_val(ot)?;
+            }
+            if let Some(ew) = &f.engaged_with {
+                validate_val(ew)?;
             }
             Ok(())
         }
@@ -2241,14 +2292,13 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = unified
-/// `skill_test` leaf (`flow_id`+`env` like Flow) with:
+/// 01551 Backstab — bold **Fight.** → `action_type` only; effects =
+/// Ask `role:implicit_attack` (21 §3.2 — cannot omit) → unified `skill_test`
+/// (`flow_id`+`env`, `enemy:memory:picked_enemy`) with:
 /// - `on_begin` (ST.1): expanded Register FoldStat THIS_SKILL_TEST
-///   { lifetime:duration, duration:this_skill_test, buff_type:modifier,
-///     plan_kind:attack_damage, op:add, value:2, apply_mode:consume_choose_one_leg }
-/// - ST.7 `on_success`: deal base amount 1 (Fold *query* at deal / MOD-Q-ATTACK-DAMAGE)
-/// **Ban** prior-sibling register (dangling "this"); factory template sugar;
-/// deal damage_bonus; amount 3; seq.action.fight in effects. Skill test ≠ Fold.
+/// - ST.7 `on_success`: deal base 1 to `memory:picked_enemy` (Fold query @ deal)
+/// **Ban** prior-sibling register; factory sugar; deal damage_bonus; amount 3;
+/// `seq.action.fight`. Skill test ≠ Fold.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2264,42 +2314,63 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "agility",
-          "test_kind": "attack",
-          "investigator": "controller"
+      "ask": {
+        "ask_id": "01551:implicit_attack",
+        "kind": "target_entity",
+        "role": "implicit_attack",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "exclude_aloof_unengaged": true
+          }
         },
-        "on_begin": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": "controller",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "buff_type": "modifier",
-                "plan_kind": "attack_damage",
-                "op": "add",
-                "value": 2,
-                "apply_mode": "consume_choose_one_leg"
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "agility",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "buff_type": "modifier",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 2,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
               }
-            }
-          }
-        ],
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.deal",
-              "env": {
-                "kind": "damage",
-                "amount": 1,
-                "investigator": "controller"
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "enemy": "memory:picked_enemy",
+                    "investigator": "controller"
+                  }
+                }
               }
-            }
+            ]
           }
-        ]
+        }
       }
     }
   ]
@@ -3263,7 +3334,8 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
 }"#;
 
 /// 01685 Seeking Answers — Investigate; on success instead discover 2 among here + connecting.
-pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
+pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"
+{
   "ability_id": "play:0",
   "ability_kind": "play",
   "hook": {
@@ -3277,29 +3349,50 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 2,
-                "investigator": "controller",
-                "location_pool": "here_and_connecting",
-                "replace_default_discover": "true"
+      "ask": {
+        "ask_id": "01685:implicit_investigate",
+        "kind": "target_entity",
+        "role": "implicit_investigate",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
               }
             }
           }
-        ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "investigator": "controller",
+              "test_kind": "investigation",
+              "location": "memory:picked_location"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discover_clue",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "controller",
+                    "location_pool": "here_and_connecting",
+                    "replace_default_discover": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]
-}"#;
+}
+"#;
 
 /// 01685 ST.7 — replace default discover with 2 clues among location + connecting.
 pub const SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON: &str = r#"[
@@ -3319,7 +3412,8 @@ pub const SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON: &str = r#"[
 /// 01687 Lockpicks — exhaust: Investigate; add agility to skill value; if not succeed-by≥2 remove supply.
 ///
 /// Empty-supplies discard is Uses definition / kernel (not this AbilitySpec).
-pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
+pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"
+{
   "ability_id": "action:0",
   "ability_kind": "action",
   "hook": {
@@ -3344,44 +3438,65 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "skill_add_characteristic": "agility",
-          "investigator": "controller"
-        },
-        "after": [
-          {
-            "if": {
-              "pred": {
-                "not": {
-                  "succeed_by_at_least": 2
-                }
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.spend_token",
-                  "env": {
-                    "token": "supply",
-                    "amount": 1,
-                    "card": {
-                      "ref": "source"
-                    },
-                    "mode": "remove"
-                  }
-                }
-              },
-              "else": {
-                "pass": null
+      "ask": {
+        "ask_id": "01687:implicit_investigate",
+        "kind": "target_entity",
+        "role": "implicit_investigate",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
               }
             }
           }
-        ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "skill_add_characteristic": "agility",
+              "investigator": "controller",
+              "test_kind": "investigation",
+              "location": "memory:picked_location"
+            },
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "not": {
+                      "succeed_by_at_least": 2
+                    }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.spend_token",
+                      "env": {
+                        "token": "supply",
+                        "amount": 1,
+                        "card": {
+                          "ref": "source"
+                        },
+                        "mode": "remove"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]
-}"#;
+}
+"#;
 
 /// 01687 ST.7 — if not succeed by ≥2, remove 1 supply (effect spend_token, not Pay).
 pub const LOCKPICKS_01687_ST7_AFTER_JSON: &str = r#"[
@@ -3415,7 +3530,8 @@ pub const LOCKPICKS_01687_ST7_AFTER_JSON: &str = r#"[
 /// 01688 .41 Derringer — spend ammo: Fight +2 combat; succeed-by≥1 → +1 damage.
 ///
 /// Once-per-turn succeed-by≥3 additional action is a separate ST.7 may-Ask (companion below).
-pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
+pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"
+{
   "ability_id": "action:0",
   "ability_kind": "action",
   "hook": {
@@ -3442,73 +3558,95 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "combat",
-          "skill_modifier": 2,
-          "damage_bonus": 1,
-          "damage_bonus_gate": "succeed_by_at_least:1",
-          "investigator": "controller"
+      "ask": {
+        "ask_id": "01688:implicit_attack",
+        "kind": "target_entity",
+        "role": "implicit_attack",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "exclude_aloof_unengaged": true
+          }
         },
-        "on_success": [
-          {
-            "if": {
-              "pred": {
-                "succeed_by_at_least": 3
-              },
-              "then": {
-                "ask": {
-                  "ask_id": "01688:extra_action",
-                  "kind": "choose_branch",
-                  "bind_key": "extra_action_choice",
-                  "cont": {
-                    "if": {
-                      "pred": {
-                        "eq": [
-                          {
-                            "memory": {
-                              "key": "extra_action_choice"
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 2,
+              "damage_bonus": 1,
+              "damage_bonus_gate": "succeed_by_at_least:1",
+              "investigator": "controller",
+              "test_kind": "attack",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "if": {
+                  "pred": {
+                    "succeed_by_at_least": 3
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01688:extra_action",
+                      "kind": "choose_branch",
+                      "bind_key": "extra_action_choice",
+                      "cont": {
+                        "if": {
+                          "pred": {
+                            "eq": [
+                              {
+                                "memory": {
+                                  "key": "extra_action_choice"
+                                }
+                              },
+                              {
+                                "lit": "take"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "flow": {
+                              "flow_id": "seq.effect.spend_action",
+                              "env": {
+                                "amount": 1,
+                                "investigator": "controller",
+                                "mode": "gain_additional"
+                              }
                             }
                           },
-                          {
-                            "lit": "take"
-                          }
-                        ]
-                      },
-                      "then": {
-                        "flow": {
-                          "flow_id": "seq.effect.spend_action",
-                          "env": {
-                            "amount": 1,
-                            "investigator": "controller",
-                            "mode": "gain_additional"
+                          "else": {
+                            "pass": null
                           }
                         }
                       },
-                      "else": {
-                        "pass": null
+                      "candidates": {
+                        "options": [
+                          "take",
+                          "skip"
+                        ]
                       }
                     }
                   },
-                  "candidates": {
-                    "options": [
-                      "take",
-                      "skip"
-                    ]
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
-        ]
+        }
       }
     }
   ]
-}"#;
+}
+"#;
 
 /// 01688 ST.7 — once per turn, if succeed-by≥3, may gain 1 additional action this turn.
 pub const DERRINGER_41_01688_ST7_ON_SUCCESS_JSON: &str = r#"[
@@ -3570,7 +3708,8 @@ pub const DERRINGER_41_01688_ST7_ON_SUCCESS_JSON: &str = r#"[
 ///
 /// Skull/cultist/tablet/elder_thing/auto_fail → lose remaining actions / end turn is deferred
 /// (end_turn hook gap).
-pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
+pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"
+{
   "ability_id": "action:0",
   "ability_kind": "action",
   "hook": {
@@ -3597,34 +3736,55 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "willpower",
-          "skill_modifier": 2,
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 1,
-                "investigator": "controller",
-                "location": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                },
-                "mode": "additional"
+      "ask": {
+        "ask_id": "01689:implicit_investigate",
+        "kind": "target_entity",
+        "role": "implicit_investigate",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
               }
             }
           }
-        ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "skill_modifier": 2,
+              "investigator": "controller",
+              "test_kind": "investigation",
+              "location": "memory:picked_location"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discover_clue",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller",
+                    "location": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    },
+                    "mode": "additional"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]
-}"#;
+}
+"#;
 
 /// 01689 ST.7 — discover 1 additional clue at this location.
 pub const RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON: &str = r#"[
@@ -10617,64 +10777,84 @@ mod tests {
             "01551 must not nest seq.action.fight shell in ability effects"
         );
         match &backstab.effects.steps[0] {
-            EffIr::SkillTest {
-                flow_id,
-                env,
-                on_begin,
-                st7,
+            EffIr::Ask {
+                role,
+                bind_key,
+                cont,
+                ..
             } => {
-                assert_eq!(flow_id, "seq.skill_test", "unified flow_id+env like Flow");
-                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                assert_eq!(
-                    env.get("test_kind"),
-                    Some(&EnvValue::Str("attack".into()))
-                );
-                let begin = on_begin.as_ref().expect("on_begin ST.1 Fold");
-                match &begin.steps[0] {
-                    EffIr::Flow {
-                        flow_id, env, ..
+                assert_eq!(role.as_deref(), Some("implicit_attack"));
+                assert_eq!(bind_key, "picked_enemy");
+                match cont.as_ref() {
+                    EffIr::SkillTest {
+                        flow_id,
+                        env,
+                        on_begin,
+                        st7,
                     } => {
-                        assert_eq!(flow_id, "seq.effect.register");
-                        assert!(env.get("template").is_none(), "no factory-name sugar");
+                        assert_eq!(flow_id, "seq.skill_test", "unified flow_id+env like Flow");
+                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                         assert_eq!(
-                            env.get("duration"),
-                            Some(&EnvValue::Str("this_skill_test".into()))
+                            env.get("test_kind"),
+                            Some(&EnvValue::Str("attack".into()))
                         );
                         assert_eq!(
-                            env.get("plan_kind"),
-                            Some(&EnvValue::Str("attack_damage".into()))
+                            env.get("enemy"),
+                            Some(&EnvValue::Str("memory:picked_enemy".into()))
                         );
-                        assert_eq!(env.get("op"), Some(&EnvValue::Str("add".into())));
-                        assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
-                        assert_eq!(
-                            env.get("apply_mode"),
-                            Some(&EnvValue::Str("consume_choose_one_leg".into()))
-                        );
+                        let begin = on_begin.as_ref().expect("on_begin ST.1 Fold");
+                        match &begin.steps[0] {
+                            EffIr::Flow {
+                                flow_id, env, ..
+                            } => {
+                                assert_eq!(flow_id, "seq.effect.register");
+                                assert!(env.get("template").is_none(), "no factory-name sugar");
+                                assert_eq!(
+                                    env.get("duration"),
+                                    Some(&EnvValue::Str("this_skill_test".into()))
+                                );
+                                assert_eq!(
+                                    env.get("plan_kind"),
+                                    Some(&EnvValue::Str("attack_damage".into()))
+                                );
+                                assert_eq!(env.get("op"), Some(&EnvValue::Str("add".into())));
+                                assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
+                                assert_eq!(
+                                    env.get("apply_mode"),
+                                    Some(&EnvValue::Str("consume_choose_one_leg".into()))
+                                );
+                            }
+                            other => panic!("expected register FoldStat on_begin, got {other:?}"),
+                        }
+                        let on_ok = st7.on_success.as_ref().expect("on_success");
+                        match &on_ok.steps[0] {
+                            EffIr::Flow {
+                                flow_id: deal_id,
+                                env: deal_env,
+                                ..
+                            } => {
+                                assert_eq!(deal_id, "seq.effect.deal");
+                                assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
+                                assert_eq!(
+                                    deal_env.get("enemy"),
+                                    Some(&EnvValue::Str("memory:picked_enemy".into()))
+                                );
+                                assert!(
+                                    deal_env.get("damage_bonus").is_none(),
+                                    "deal must not carry damage_bonus sugar; Fold is register"
+                                );
+                                assert_eq!(
+                                    deal_env.get("kind"),
+                                    Some(&EnvValue::Str("damage".into()))
+                                );
+                            }
+                            other => panic!("expected deal on_success, got {other:?}"),
+                        }
                     }
-                    other => panic!("expected register FoldStat on_begin, got {other:?}"),
-                }
-                let on_ok = st7.on_success.as_ref().expect("on_success");
-                match &on_ok.steps[0] {
-                    EffIr::Flow {
-                        flow_id: deal_id,
-                        env: deal_env,
-                        ..
-                    } => {
-                        assert_eq!(deal_id, "seq.effect.deal");
-                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
-                        assert!(
-                            deal_env.get("damage_bonus").is_none(),
-                            "deal must not carry damage_bonus sugar; Fold is register"
-                        );
-                        assert_eq!(
-                            deal_env.get("kind"),
-                            Some(&EnvValue::Str("damage".into()))
-                        );
-                    }
-                    other => panic!("expected deal on_success, got {other:?}"),
+                    other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected skill_test leaf (unified), got {other:?}"),
+            other => panic!("expected Ask implicit_attack, got {other:?}"),
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
@@ -11106,11 +11286,29 @@ mod tests {
 
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
         match &seek.effects.steps[0] {
-            EffIr::SkillTest { env, st7, .. } => {
-                assert!(!env.contains_key("st7_plan"));
-                assert!(!st7.on_success.is_none());
+            EffIr::Ask {
+                role,
+                cont,
+                ..
+            } => {
+                assert_eq!(role.as_deref(), Some("implicit_investigate"));
+                match cont.as_ref() {
+                    EffIr::SkillTest { env, st7, .. } => {
+                        assert!(!env.contains_key("st7_plan"));
+                        assert_eq!(
+                            env.get("test_kind"),
+                            Some(&EnvValue::Str("investigation".into()))
+                        );
+                        assert_eq!(
+                            env.get("location"),
+                            Some(&EnvValue::Str("memory:picked_location".into()))
+                        );
+                        assert!(!st7.on_success.is_none());
+                    }
+                    other => panic!("expected skill_test under Ask, got {other:?}"),
+                }
             }
-            other => panic!("expected skill_test, got {other:?}"),
+            other => panic!("expected Ask implicit_investigate, got {other:?}"),
         }
         let seek_st7 =
             load_eff_json(SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON).expect("01685 st7");
@@ -11119,14 +11317,28 @@ mod tests {
         let picks = load_ability_json(LOCKPICKS_01687_ACTION_JSON).expect("01687");
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
-            EffIr::SkillTest { env, st7, .. } => {
-                assert_eq!(
-                    env.get("skill_add_characteristic"),
-                    Some(&EnvValue::Str("agility".into()))
-                );
-                assert!(st7.after.is_some());
+            EffIr::Ask {
+                role,
+                cont,
+                ..
+            } => {
+                assert_eq!(role.as_deref(), Some("implicit_investigate"));
+                match cont.as_ref() {
+                    EffIr::SkillTest { env, st7, .. } => {
+                        assert_eq!(
+                            env.get("skill_add_characteristic"),
+                            Some(&EnvValue::Str("agility".into()))
+                        );
+                        assert_eq!(
+                            env.get("location"),
+                            Some(&EnvValue::Str("memory:picked_location".into()))
+                        );
+                        assert!(st7.after.is_some());
+                    }
+                    other => panic!("expected skill_test under Ask, got {other:?}"),
+                }
             }
-            other => panic!("expected skill_test, got {other:?}"),
+            other => panic!("expected Ask implicit_investigate, got {other:?}"),
         }
         let picks_st7 = load_eff_json(LOCKPICKS_01687_ST7_AFTER_JSON).expect("01687 st7");
         match &picks_st7.steps[0] {
@@ -11154,16 +11366,33 @@ mod tests {
             PayBody::one(pay_spend_token("ammo", 1))
         );
         match &derringer.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7, .. } => {
-                // was seq.action.fight + ST.7 → skill_test leaf
-                let _ = &_st7;
-                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
-                assert_eq!(
-                    env.get("damage_bonus_gate"),
-                    Some(&EnvValue::Str("succeed_by_at_least:1".into()))
-                );
+            EffIr::Ask {
+                role,
+                cont,
+                ..
+            } => {
+                assert_eq!(role.as_deref(), Some("implicit_attack"));
+                match cont.as_ref() {
+                    EffIr::SkillTest { env, st7: _st7, .. } => {
+                        let _ = &_st7;
+                        assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+                        assert_eq!(
+                            env.get("test_kind"),
+                            Some(&EnvValue::Str("attack".into()))
+                        );
+                        assert_eq!(
+                            env.get("enemy"),
+                            Some(&EnvValue::Str("memory:picked_enemy".into()))
+                        );
+                        assert_eq!(
+                            env.get("damage_bonus_gate"),
+                            Some(&EnvValue::Str("succeed_by_at_least:1".into()))
+                        );
+                    }
+                    other => panic!("expected skill_test under Ask, got {other:?}"),
+                }
             }
-            other => panic!("expected fight, got {other:?}"),
+            other => panic!("expected Ask implicit_attack, got {other:?}"),
         }
         let d_st7 =
             load_eff_json(DERRINGER_41_01688_ST7_ON_SUCCESS_JSON).expect("01688 st7");
@@ -11171,13 +11400,26 @@ mod tests {
 
         let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
         match &rite.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7, .. } => {
-                // was seq.action.investigate + ST.7 → skill_test leaf
-                let _ = &_st7;
-                assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
-                assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+            EffIr::Ask {
+                role,
+                cont,
+                ..
+            } => {
+                assert_eq!(role.as_deref(), Some("implicit_investigate"));
+                match cont.as_ref() {
+                    EffIr::SkillTest { env, st7: _st7, .. } => {
+                        let _ = &_st7;
+                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
+                        assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
+                        assert_eq!(
+                            env.get("location"),
+                            Some(&EnvValue::Str("memory:picked_location".into()))
+                        );
+                    }
+                    other => panic!("expected skill_test under Ask, got {other:?}"),
+                }
             }
-            other => panic!("expected investigate, got {other:?}"),
+            other => panic!("expected Ask implicit_investigate, got {other:?}"),
         }
         assert!(matches!(
             &load_eff_json(RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON)
@@ -13027,6 +13269,34 @@ mod tests {
             "expected flow_id lock, got {msg}"
         );
     }
+
+    #[test]
+    fn rejects_attack_skill_test_without_enemy_target() {
+        let json = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "costs": [],
+          "effects": [{
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "combat",
+                "test_kind": "attack",
+                "investigator": "controller"
+              }
+            }
+          }]
+        }"#;
+        let err = load_ability_json(json).unwrap_err();
+        assert!(
+            err.to_string().contains("env.enemy") || err.to_string().contains("implicit"),
+            "expected missing attack target ban, got {err}"
+        );
+    }
+
 
     #[test]
     fn rejects_attack_damage_bonus_this_test_factory_sugar() {

@@ -2608,42 +2608,63 @@
         "costs": [],
         "effects": [
           {
-            "skill_test": {
-              "env": {
-                "skill": "agility",
-                "test_kind": "attack",
-                "investigator": "controller"
+            "ask": {
+              "ask_id": "01551:implicit_attack",
+              "kind": "target_entity",
+              "role": "implicit_attack",
+              "bind_key": "picked_enemy",
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "exclude_aloof_unengaged": true
+                }
               },
-              "on_success": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.deal",
-                    "env": {
-                      "kind": "damage",
-                      "amount": 1,
-                      "investigator": "controller"
+              "cont": {
+                "skill_test": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "agility",
+                    "test_kind": "attack",
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  },
+                  "on_begin": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.register",
+                        "env": {
+                          "bearer": "controller",
+                          "lifetime": "duration",
+                          "duration": "this_skill_test",
+                          "buff_type": "modifier",
+                          "plan_kind": "attack_damage",
+                          "op": "add",
+                          "value": 2,
+                          "apply_mode": "consume_choose_one_leg"
+                        }
+                      }
                     }
-                  }
-                }
-              ],
-              "flow_id": "seq.skill_test",
-              "on_begin": [
-                {
-                  "flow": {
-                    "flow_id": "seq.effect.register",
-                    "env": {
-                      "bearer": "controller",
-                      "lifetime": "duration",
-                      "duration": "this_skill_test",
-                      "buff_type": "modifier",
-                      "plan_kind": "attack_damage",
-                      "op": "add",
-                      "value": 2,
-                      "apply_mode": "consume_choose_one_leg"
+                  ],
+                  "on_success": [
+                    {
+                      "flow": {
+                        "flow_id": "seq.effect.deal",
+                        "env": {
+                          "kind": "damage",
+                          "amount": 1,
+                          "enemy": "memory:picked_enemy",
+                          "investigator": "controller"
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
-              ]
+              }
             }
           }
         ]
