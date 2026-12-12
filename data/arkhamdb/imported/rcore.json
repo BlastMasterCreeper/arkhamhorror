@@ -2610,15 +2610,20 @@
           {
             "seq": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "template": "attack_damage_bonus_this_test",
-                    "amount": 2,
-                    "bearer": "controller"
-                  }
-                }
-              },
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 2,
+              "apply_mode": "consume_choose_one_leg"
+            }
+          }
+        },
               {
                 "skill_test": {
                   "env": {

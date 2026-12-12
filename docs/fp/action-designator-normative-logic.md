@@ -144,7 +144,7 @@ take / Free 发起
 | 情形 | action_type | 槽语义 | effects 内容 |
 |------|-------------|--------|--------------|
 | 纯 `Fight.` | Fight | 能力替换基础战斗 | 默认战斗结算×1（→一次攻击） |
-| Backstab 等 | Fight | 同上 + MOD | `register`(attack_damage_bonus_this_test +2) → **`skill_test`** 叶（agility/attack）→ ST.7 deal base 1；禁 deal.`damage_bonus`；禁 `flow.on_success`；禁 `seq.action.fight` |
+| Backstab 等 | Fight | 同上 + MOD | 展开 Register Fold（attack_damage add +2 · this_skill_test）→ **`skill_test`** → deal base 1；禁 factory template / deal.`damage_bonus` / `flow.on_success` / `seq.action.fight` |
 | **01078** | Evade | 能力替换基础躲避 | **自动躲避**全体（无尝试） |
 | Butterfly | Fight | 替换槽 + SEQ | 攻击×1；After → 攻击×2 |
 | One-Two L0 | Fight | 替换槽 + AMBIG→SEQ | 攻击×1；成功后 may 攻击×2 |

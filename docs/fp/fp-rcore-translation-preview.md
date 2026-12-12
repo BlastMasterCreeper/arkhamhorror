@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = FoldStat 再结算：`seq.effect.register`(`attack_damage_bonus_this_test` +2) → **`skill_test`** 叶（agility · `test_kind: attack`，**原生** `on_success` → deal base 1）。**禁** `flow.on_success` / `{flow: seq.skill_test}`；**禁**嵌套 `"st7"`；**禁** deal.`damage_bonus`；**禁**预加总×3；**禁** `seq.action.fight`。
+粗体 **Fight.** → `action_type: fight`；effects = **展开** Register Fold（`duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:2` · `apply_mode:consume_choose_one_leg`；**禁** `template: attack_damage_bonus_this_test` 糖）→ **`skill_test`** 叶 → ST.7 deal base 1。Fold **查询**在 ST.7 deal（MOD-Q-ATTACK-DAMAGE），非检定步。**禁** `flow.on_success` / deal.`damage_bonus` / 预加总×3 / `seq.action.fight`。
 
 **EN**
 
@@ -878,9 +878,14 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
           "flow": {
             "flow_id": "seq.effect.register",
             "env": {
-              "template": "attack_damage_bonus_this_test",
-              "amount": 2,
-              "bearer": "controller"
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 2,
+              "apply_mode": "consume_choose_one_leg"
             }
           }
         },
@@ -1455,9 +1460,14 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "flow": {
             "flow_id": "seq.effect.register",
             "env": {
-              "template": "attack_damage_bonus_this_test",
-              "amount": 1,
-              "bearer": "controller"
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 1,
+              "apply_mode": "consume_choose_one_leg"
             }
           }
         },
@@ -1580,9 +1590,14 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "flow": {
             "flow_id": "seq.effect.register",
             "env": {
-              "template": "attack_damage_bonus_this_test",
-              "amount": 1,
-              "bearer": "controller"
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 1,
+              "apply_mode": "consume_choose_one_leg"
             }
           }
         },
@@ -3125,7 +3140,8 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
-| 2026-12-12 | **01551 Backstab**：*+2 damage* → `seq.effect.register`(`attack_damage_bonus_this_test`) + deal base 1；禁 deal.`damage_bonus` 糖 / 预加总×3 |
+| 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
+| 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |

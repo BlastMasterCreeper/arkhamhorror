@@ -243,7 +243,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 
 | 卡 | 要点 |
 |---|---|
-| **01551** Backstab | `action_type: fight`；register Fold +2 → `skill_test`(agility/attack) → deal base 1；禁 `seq.action.fight` / deal.`damage_bonus` |
+| **01551** Backstab | `action_type: fight`；展开 Register Fold（attack_damage add +2 · this_skill_test）→ `skill_test` → deal base 1；禁 factory template / `seq.action.fight` / deal.`damage_bonus` |
 | **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, AFTER)`；fail_by 1..2 + investigation → Discover 2 |
 | **01597** Paranoia | lose_resources `all:true` |
 | **01523** Dodge | attack **WOULD** + 同地点 → Cancel（对齐 Counterattack） |

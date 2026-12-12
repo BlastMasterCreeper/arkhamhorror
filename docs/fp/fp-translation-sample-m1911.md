@@ -10,6 +10,6 @@
 | kind | `action` |
 | costs | 仅 perform `spend_token` ammo×1；印刷 \[action\] = Activate 通道 |
 | `action_type` | `fight` |
-| effects | `skill_test`（combat · skill_modifier=1 · attack）+ ST.7 deal base 1；*+1 damage* → 先 `register`(`attack_damage_bonus_this_test` +1）；**禁** `seq.action.fight` / deal.`damage_bonus` |
+| effects | `skill_test`（combat · skill_modifier=1 · attack）+ ST.7 deal base 1；*+1 damage* → 展开 Register Fold（attack_damage add +1 · this_skill_test）；**禁** factory template / `seq.action.fight` / deal.`damage_bonus` |
 
 常量：`M1911_12019_ACTION_JSON`。Schema 本批扩 `CostIr::SpendToken`。

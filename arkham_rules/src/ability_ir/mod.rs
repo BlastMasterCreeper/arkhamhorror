@@ -1414,6 +1414,18 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                     return Err(AbilityIrError::NestEnvBadRef(banned.into()));
                 }
             }
+            // Crystal: attack-damage Fold = expanded RegistrationTemplate fields;
+            // ban factory-name sugar (07 §5.4.2b compile-expand lasting_modifier).
+            if flow_id == "seq.effect.register" {
+                if let Some(EnvValue::Str(tpl)) = env.get("template") {
+                    if tpl == "attack_damage_bonus_this_test" {
+                        return Err(AbilityIrError::Serde(
+                            "attack_damage Fold must expand RegistrationTemplate (plan_kind/op/value/duration); ban template attack_damage_bonus_this_test"
+                                .into(),
+                        ));
+                    }
+                }
+            }
             validate_cast_flow_env(flow_id, env)?;
             Ok(())
         }
@@ -2184,14 +2196,15 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = FoldStat
-/// MOD then attack settlement: `seq.effect.register`
-/// (`attack_damage_bonus_this_test` +2) → `seq.skill_test` (agility /
-/// `test_kind=attack`) → ST.7 `seq.effect.deal` **base** `amount: 1`.
-/// Runtime Fold = AmountPlan build(1) → `apply_folds` / MOD-Q-ATTACK-DAMAGE
-/// (`arkham_rules::amount::apply_folds`; GD `ModifierEngine.apply_to_amount_plan`).
-/// **Forbidden:** deal env `damage_bonus` sugar; literal `amount: 3`;
-/// `seq.action.fight` in ability effects.
+/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = Register
+/// FoldStat (**expanded** RegistrationTemplate, not factory-name sugar) then
+/// attack settlement: register { lifetime:duration, duration:this_skill_test,
+/// buff_type:modifier, plan_kind:attack_damage, op:add, value:2,
+/// apply_mode:consume_choose_one_leg } → skill_test (agility/attack) →
+/// ST.7 deal base amount 1. Fold *query* at ST.7 deal (MOD-Q-ATTACK-DAMAGE).
+/// Register before skill_test so THIS_SKILL_TEST lives ST.1–ST.8.
+/// Skill test itself is not Fold. Forbidden: template attack_damage_bonus_this_test;
+/// deal damage_bonus; amount 3; seq.action.fight in effects.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2212,9 +2225,14 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
           "flow": {
             "flow_id": "seq.effect.register",
             "env": {
-              "template": "attack_damage_bonus_this_test",
-              "amount": 2,
-              "bearer": "controller"
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 2,
+              "apply_mode": "consume_choose_one_leg"
             }
           }
         },
@@ -10531,11 +10549,21 @@ mod tests {
                         flow_id, env, ..
                     } => {
                         assert_eq!(flow_id, "seq.effect.register");
+                        assert!(env.get("template").is_none(), "no factory-name sugar");
                         assert_eq!(
-                            env.get("template"),
-                            Some(&EnvValue::Str("attack_damage_bonus_this_test".into()))
+                            env.get("duration"),
+                            Some(&EnvValue::Str("this_skill_test".into()))
                         );
-                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+                        assert_eq!(
+                            env.get("plan_kind"),
+                            Some(&EnvValue::Str("attack_damage".into()))
+                        );
+                        assert_eq!(env.get("op"), Some(&EnvValue::Str("add".into())));
+                        assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
+                        assert_eq!(
+                            env.get("apply_mode"),
+                            Some(&EnvValue::Str("consume_choose_one_leg".into()))
+                        );
                     }
                     other => panic!("expected register FoldStat, got {other:?}"),
                 }
@@ -12855,6 +12883,32 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn rejects_attack_damage_bonus_this_test_factory_sugar() {
+        let bad = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "effects": [{
+    "flow": {
+      "flow_id": "seq.effect.register",
+      "env": {
+        "template": "attack_damage_bonus_this_test",
+        "amount": 2,
+        "bearer": "controller"
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(bad).expect_err("factory sugar");
+        assert!(
+            err.to_string().contains("attack_damage") || err.to_string().contains("expand"),
+            "expected expand Fold rejection, got {err}"
+        );
+    }
+
     fn rejects_controller_location_env_sugar() {
         let bad = r#"{
           "ability_id": "play:0",
