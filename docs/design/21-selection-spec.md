@@ -233,6 +233,7 @@ must 多支选一：支级 dry-run（已有）与目标级 V **同引擎、不�
 
 | 裁决 | |
 |---|---|
+| **选取时点（已锚定 2026-12-12）** | 隐式目标的 **选取**在 **perform 对应行动效果**时开始（Fight / Investigate / Evade 结算叶上的 Ask / PI）；发起（L7）只检「能否有合法目标」——无则不能发起、不能付费。**不是**悬空的先验独立步 |
 | **与明示 Target 同构** | 仍走 U–N → V（dry-run / CREATED）；Restriction 间接挡；可 PI 确认或唯一候选默认 |
 | **文本无 choose** | 不因此跳过目标规格；编译为隐式 `SelectionSpec`（`role: implicit_attack` / `implicit_evade`）或行动内核内建 filter |
 | **自动躲避例外** | 「automatically evade」= **包装基础躲避效果**（解除交战 + 横置）：**不**做躲避尝试、不做检定，**≠** 自动成功的 evasion attempt（Grimoire）。此类 **无** 衍生检定隐式目标管线 |

@@ -417,7 +417,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 - 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（**同键形** `flow_id` + `env`，另加 typed 槽）。
 - **ST.1 `on_begin`**：检定已存在时挂 `THIS_SKILL_TEST` Register；**禁止**先验 Seq sibling（dangling `this`）。
-- **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask `role:implicit_*`，并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。自动躲避例外（无检定管线）。
+- **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask `role:implicit_*`，并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。自动躲避例外（无检定管线）。**选取**在 **perform 该行动效果**时开始（Ask 挂结算叶）；发起仅检合法目标可否存在。
 - **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `flow_id`/`env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
