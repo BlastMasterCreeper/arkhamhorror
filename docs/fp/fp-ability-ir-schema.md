@@ -117,7 +117,7 @@ AbilitySpecIr {
 | `free` | 否（规则；IR 短名） | `[free]`（ArkhamDB 文本常标 `[fast]`） | 装载映射 `FreeTriggered`（runtime 长名；IR 只认 `free`） |
 | `action` | 否（规则） | 激活触发 `[action]` | Activate / 行动窗 |
 | **`play`** | 否（规则） | **打出正文**（asset/event；Initiation=`PLAY_CARD`） | 卡面打出描述即本能力；Fast 只改窗/花费，**kind 仍是 `play`** |
-| `constant` | 否（规则） | Constant | 无 timing 窗时 hook 可另规；本版保留枚举 |
+| `constant` | 否（规则） | Constant（持续能力） | **同形** AbilitySpecIr。*You get +N [skill]* → effects = `seq.effect.register` FoldStat（`lifetime:while_in_play` · `stat:skill_*` · MOD-Q-SKILL）；kind 驱动进场挂载（同 `play`→事件外壳）。**≠** Permanent 额外 slot Grant（01694；无 AbilitySpec）。锚 **01518** |
 | `revelation` | 否（规则） | 显现（Revelation） | 入口 nest 体；hook 常订显现 RESOLVE |
 
 **禁止** IR 字面 `free_triggered`（旧稿）；只认 `free`。
@@ -504,7 +504,7 @@ EnvValue =
 | `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
-| `seq.effect.register` | Buff/关键词 Register（12126） |
+| `seq.effect.register` | Buff/关键词 Register（12126）。Constant *+N [skill]*（01518）→ 展开 FoldStat：`lifetime:while_in_play` · `buff_type:modifier` · `stat:skill_combat`（等）· `op`/`value` · `bearer:controller`；查询站 **MOD-Q-SKILL**。**禁**把该类 Constant 降成「无 AbilitySpec 的 grant 另案」 |
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
@@ -792,3 +792,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段；运行时 clamp |
 | 2026-12-12 | **裁决**：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |
+| 2026-12-12 | **Constant *You get +N [skill]***：`ability_kind: constant` + `seq.effect.register` FoldStat `WHILE_IN_PLAY`（MOD-Q-SKILL）；锚 01518；≠ Permanent slot Grant |

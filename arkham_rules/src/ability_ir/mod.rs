@@ -3020,9 +3020,41 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
+/// 01518 Beat Cop — Constant: You get +1 [combat].
 ///
-/// Constant +1 combat is a Grant mount (not this AbilitySpec).
+/// `ability_kind: constant` → enter_play / `WHILE_IN_PLAY` mount strategy
+/// (same shape as other AbilitySpecIr; ≠ Permanent slot Grant).
+/// Body = expanded `seq.effect.register` FoldStat → MOD-Q-SKILL.
+pub const BEAT_COP_01518_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "buff_type": "modifier",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
 pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -11194,7 +11226,25 @@ mod tests {
             other => panic!("expected implicit investigate Ask, got {other:?}"),
         }
 
-        let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
+        let cop_const = load_ability_json(BEAT_COP_01518_CONSTANT_JSON).expect("01518 constant");
+        assert_eq!(cop_const.ability_kind, AbilityKind::Constant);
+        assert!(cop_const.costs.steps().is_empty());
+        match &cop_const.effects.steps[0] {
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.register");
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_combat".into())));
+                assert_eq!(env.get("op"), Some(&EnvValue::Str("add".into())));
+                assert_eq!(env.get("value"), Some(&EnvValue::Int(1)));
+                assert_eq!(
+                    env.get("bearer"),
+                    Some(&EnvValue::Str("controller".into()))
+                );
+            }
+            other => panic!("expected register FoldStat, got {other:?}"),
+        }
+
+        let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518 free");
         assert_eq!(cop.ability_kind, AbilityKind::Free);
         assert_eq!(cop.costs, PayBody::one(pay_discard_source()));
         match &cop.effects.steps[0] {
@@ -11273,6 +11323,7 @@ mod tests {
             KNIFE_01586_ACTION_JSON,
             KNIFE_01586_ACTION_DISCARD_JSON,
             FLASHLIGHT_01587_ACTION_JSON,
+            BEAT_COP_01518_CONSTANT_JSON,
             BEAT_COP_01518_FREE_JSON,
             STRAY_CAT_01576_FREE_JSON,
             DR_MILAN_01533_REACTION_JSON,

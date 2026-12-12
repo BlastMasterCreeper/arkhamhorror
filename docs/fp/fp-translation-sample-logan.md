@@ -31,7 +31,7 @@
 
 | 印刷句 | 本批 |
 |---|---|
-| You get +1 combat | **不译**（Constant；待常时 Grant IR） |
+| You get +1 combat | 同形 `ability_kind: constant` + `register` FoldStat（见 01518）；本样例仍只钉 reaction |
 | After you defeat… Gain 1 | ✅ `reaction:0` |
 
 ---

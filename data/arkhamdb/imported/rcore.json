@@ -940,18 +940,52 @@
     "location": {},
     "encounter_code": "",
     "ability_hints": [
+      "constant",
       "fast"
     ],
     "text": "You get +1 [combat].\n[fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.",
     "ability_segments": [
       {
+        "kind": "constant",
+        "body": "You get +1 [combat].",
+        "index": 0
+      },
+      {
         "kind": "fast",
         "body": "Discard Beat Cop: Deal 1 damage to an enemy at your location.",
-        "index": 0
+        "index": 1
       }
     ],
     "duplicate_of": "01018",
     "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "while_in_play",
+                "buff_type": "modifier",
+                "stat": "skill_combat",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
       {
         "ability_id": "free:0",
         "ability_kind": "free",
