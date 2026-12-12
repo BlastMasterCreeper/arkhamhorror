@@ -52,7 +52,6 @@
 | R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
 | R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`on_fail`+`amount:fail_by` 合并） |
 | R3 | **01155** | Arkham Woods | — | location | `action` | done | `ARKHAM_WOODS_01155_ACTION_JSON` |
-
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
 | R4 | **01586** | Knife | 01086 | asset | `action`×2 | done | `KNIFE_01586_ACTION_*` |
 | R4 | **01587** | Flashlight | 01087 | asset | `action` | done | `FLASHLIGHT_01587_ACTION_JSON` |
