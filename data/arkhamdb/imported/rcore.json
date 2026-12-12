@@ -2608,29 +2608,42 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
-              "env": {
-                "skill": "agility",
-                "test_kind": "attack",
-                "investigator": "controller"
-              },
-              "st7": {
-                "on_success": [
-                  {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "damage_bonus": 2,
-                        "investigator": "controller"
-                      }
-                    }
+            "seq": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "template": "attack_damage_bonus_this_test",
+                    "amount": 2,
+                    "bearer": "controller"
                   }
-                ]
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "agility",
+                    "test_kind": "attack",
+                    "investigator": "controller"
+                  },
+                  "st7": {
+                    "on_success": [
+                      {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
               }
-            }
+            ]
           }
         ]
       }

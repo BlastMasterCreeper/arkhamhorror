@@ -2158,10 +2158,14 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = attack
-/// settlement pieces: `seq.skill_test` (agility, test_kind=attack) + ST.7
-/// `seq.effect.deal` AmountPlan Fold (`amount: 1` + `damage_bonus: 2` for "+2
-/// damage"). **Forbidden:** literal `amount: 3`; **Forbidden:** `seq.action.fight`.
+/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = FoldStat
+/// MOD then attack settlement: `seq.effect.register`
+/// (`attack_damage_bonus_this_test` +2) → `seq.skill_test` (agility /
+/// `test_kind=attack`) → ST.7 `seq.effect.deal` **base** `amount: 1`.
+/// Runtime Fold = AmountPlan build(1) → `apply_folds` / MOD-Q-ATTACK-DAMAGE
+/// (`arkham_rules::amount::apply_folds`; GD `ModifierEngine.apply_to_amount_plan`).
+/// **Forbidden:** deal env `damage_bonus` sugar; literal `amount: 3`;
+/// `seq.action.fight` in ability effects.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2177,29 +2181,42 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "agility",
-          "test_kind": "attack",
-          "investigator": "controller"
-        },
-        "st7": {
-          "on_success": [
-            {
-              "flow": {
-                "flow_id": "seq.effect.deal",
-                "env": {
-                  "kind": "damage",
-                  "amount": 1,
-                  "damage_bonus": 2,
-                  "investigator": "controller"
-                }
-              }
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "attack_damage_bonus_this_test",
+              "amount": 2,
+              "bearer": "controller"
             }
-          ]
+          }
+        },
+        {
+          "flow": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "agility",
+              "test_kind": "attack",
+              "investigator": "controller"
+            },
+            "st7": {
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.deal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                }
+              ]
+            }
+          }
         }
-      }
+      ]
     }
   ]
 }"#;
@@ -10582,38 +10599,60 @@ mod tests {
             "01551 must not nest seq.action.fight shell in ability effects"
         );
         match &backstab.effects.steps[0] {
-            EffIr::Flow {
-                flow_id,
-                env,
-                st7,
-                ..
-            } => {
-                assert_eq!(flow_id, "seq.skill_test");
-                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                assert_eq!(env.get("test_kind"), Some(&EnvValue::Str("attack".into())));
-                let plan = st7.as_ref().expect("01551 st7");
-                let on_ok = plan.on_success.as_ref().expect("on_success");
-                match &on_ok.steps[0] {
+            EffIr::Seq(steps) => {
+                assert_eq!(steps.len(), 2, "register FoldStat then skill_test");
+                match &steps[0] {
                     EffIr::Flow {
-                        flow_id: deal_id,
-                        env: deal_env,
+                        flow_id, env, ..
+                    } => {
+                        assert_eq!(flow_id, "seq.effect.register");
+                        assert_eq!(
+                            env.get("template"),
+                            Some(&EnvValue::Str("attack_damage_bonus_this_test".into()))
+                        );
+                        assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
+                    }
+                    other => panic!("expected register FoldStat, got {other:?}"),
+                }
+                match &steps[1] {
+                    EffIr::Flow {
+                        flow_id,
+                        env,
+                        st7,
                         ..
                     } => {
-                        assert_eq!(deal_id, "seq.effect.deal");
-                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
+                        assert_eq!(flow_id, "seq.skill_test");
+                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                         assert_eq!(
-                            deal_env.get("damage_bonus"),
-                            Some(&EnvValue::Int(2))
+                            env.get("test_kind"),
+                            Some(&EnvValue::Str("attack".into()))
                         );
-                        assert_eq!(
-                            deal_env.get("kind"),
-                            Some(&EnvValue::Str("damage".into()))
-                        );
+                        let plan = st7.as_ref().expect("01551 st7");
+                        let on_ok = plan.on_success.as_ref().expect("on_success");
+                        match &on_ok.steps[0] {
+                            EffIr::Flow {
+                                flow_id: deal_id,
+                                env: deal_env,
+                                ..
+                            } => {
+                                assert_eq!(deal_id, "seq.effect.deal");
+                                assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
+                                assert!(
+                                    deal_env.get("damage_bonus").is_none(),
+                                    "deal must not carry damage_bonus sugar; Fold is register"
+                                );
+                                assert_eq!(
+                                    deal_env.get("kind"),
+                                    Some(&EnvValue::Str("damage".into()))
+                                );
+                            }
+                            other => panic!("expected deal on_success, got {other:?}"),
+                        }
                     }
-                    other => panic!("expected deal on_success, got {other:?}"),
+                    other => panic!("expected skill_test attack settle, got {other:?}"),
                 }
             }
-            other => panic!("expected skill_test attack settle, got {other:?}"),
+            other => panic!("expected Seq(register, skill_test), got {other:?}"),
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
