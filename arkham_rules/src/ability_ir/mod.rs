@@ -222,6 +222,10 @@ pub enum StepField {
     /// Skip pure effect leaves (`take_damage` / `deal.assignable` / …); land on the occasion
     /// envelope (e.g. `seq.enemy.attack`). Guard Dog: damage WHEN under enemy attack.
     CausingFlow,
+    /// Affliction **leg recipients** on the current damage/horror frame (set).
+    /// Assignable deals may stamp many legs (investigator + assets); singleton when
+    /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
+    Subjects,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -339,6 +343,9 @@ pub enum CondTagged {
     /// Relation: `{"eq": [left, right]}`.
     #[serde(rename = "eq")]
     Eq(Val, Val),
+    /// Membership: `{"includes": [set, elem]}` — elem ∈ set (e.g. source ∈ step.subjects).
+    #[serde(rename = "includes")]
+    Includes(Val, Val),
     #[serde(rename = "cmp")]
     Cmp { left: Val, op: CmpOp, right: Val },
     /// Prior / current settle CREATED count (effect-frame fact).
@@ -364,6 +371,10 @@ impl Cond {
 
     pub fn eq(left: Val, right: Val) -> Self {
         Self::Tagged(CondTagged::Eq(left, right))
+    }
+
+    pub fn includes(set: Val, elem: Val) -> Self {
+        Self::Tagged(CondTagged::Includes(set, elem))
     }
 
     pub fn all(xs: Vec<Cond>) -> Self {
@@ -1353,6 +1364,10 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
         Cond::Tagged(CondTagged::Eq(l, r)) => {
             validate_val(l)?;
             validate_val(r)
+        }
+        Cond::Tagged(CondTagged::Includes(set, elem)) => {
+            validate_val(set)?;
+            validate_val(elem)
         }
         Cond::Tagged(CondTagged::Cmp { left, right, .. }) => {
             validate_val(left)?;
@@ -3293,8 +3308,10 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 }"#;
 
 /// 01521 Guard Dog — when an enemy attack deals damage to Guard Dog: 1 damage to attacker.
-/// Hook stays on `take_damage` WHEN (asset may be the assigned leg). Cond walks provenance:
-/// `target == source` ∧ `causing_flow == seq.enemy.attack` (multi-hop; not merely cause card).
+/// Hook stays on `take_damage` WHEN (asset may be one assigned leg among many). Cond:
+/// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
+/// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
+/// addressed party (often the investigator), not “this card got a leg”.
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3305,9 +3322,9 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "condition": {
     "all": [
       {
-        "eq": [
+        "includes": [
           {
-            "step": "target"
+            "step": "subjects"
           },
           {
             "ref": "source"
@@ -11490,7 +11507,10 @@ mod tests {
         assert_eq!(
             dog.condition.normalize(),
             Cond::all(vec![
-                Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source)),
+                Cond::includes(
+                    Val::step(StepField::Subjects),
+                    Val::entity(EntityRef::Source),
+                ),
                 Cond::eq(
                     Val::step(StepField::CausingFlow),
                     Val::lit_str("seq.enemy.attack"),

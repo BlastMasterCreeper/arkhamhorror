@@ -2047,9 +2047,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "condition": {
     "all": [
       {
-        "eq": [
+        "includes": [
           {
-            "step": "target"
+            "step": "subjects"
           },
           {
             "ref": "source"

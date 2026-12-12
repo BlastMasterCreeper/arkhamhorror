@@ -280,9 +280,9 @@
     "condition": {
       "all": [
         {
-          "eq": [
+          "includes": [
             {
-              "step": "target"
+              "step": "subjects"
             },
             {
               "ref": "source"

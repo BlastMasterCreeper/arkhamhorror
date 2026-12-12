@@ -96,7 +96,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
-- **承伤钩「敌人攻击造成」**（01521）：hook 可在 `seq.effect.take_damage` WHEN；Cond 须 **上溯源链条** `eq(step:causing_flow, lit seq.enemy.attack)`（多跳 nest / provenance），并常与 `target=source` 并列。**禁止**只用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合；Aquinnah 等直接挂 `seq.enemy.attack` 的不在此列。
+- **承伤钩「敌人攻击造成」**（01521）：hook 可在 `seq.effect.take_damage` WHEN；Cond = `includes(step.subjects, ref.source)` ∧ `eq(step.causing_flow, lit seq.enemy.attack)`。承伤帧可多腿（调查员+支援同包），**禁止** `eq(target, source)`（`target` 是 deal 寻址方）。**禁止**只用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」；Aquinnah 等直接挂 `seq.enemy.attack` 的不在此列。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。
