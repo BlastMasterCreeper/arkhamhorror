@@ -848,15 +848,16 @@ pub struct CandidateFilter {
     pub at: Option<Val>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exhausted: Option<bool>,
-    /// `Some(false)` = non-Elite only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub elite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owned_by: Option<Val>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub card_types: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub traits: Vec<String>,
+    /// Must not have these traits (design/21 `trait_exclude`).
+    /// *non-[[Elite]]* → `["Elite"]` — **ban** bool `elite` sugar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trait_exclude: Vec<String>,
     /// Match any of these traits (OR).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub traits_any: Vec<String>,
@@ -3113,6 +3114,8 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
 }"#;
 
 /// 01576 Stray Cat — free: discard self → automatically evade a non-Elite enemy here.
+///
+/// *non-[[Elite]]* → `trait_exclude: ["Elite"]` (design/21); **ban** `elite` bool sugar.
 pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3160,7 +3163,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
                 "ref": "controller"
               }
             },
-            "elite": false
+            "trait_exclude": ["Elite"]
           }
         }
       }
@@ -11268,13 +11271,21 @@ mod tests {
         let cat = load_ability_json(STRAY_CAT_01576_FREE_JSON).expect("01576");
         assert_eq!(cat.costs, PayBody::one(pay_discard_source()));
         match &cat.effects.steps[0] {
-            EffIr::Ask { cont, .. } => match cont.as_ref() {
-                EffIr::Flow { flow_id, env, .. } => {
-                    assert_eq!(flow_id, "seq.effect.evade");
-                    assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+            EffIr::Ask { cont, candidates, .. } => {
+                match candidates {
+                    CandidatesIr::Filter(f) => {
+                        assert_eq!(f.trait_exclude, vec!["Elite".to_string()]);
+                    }
+                    other => panic!("expected filter, got {other:?}"),
                 }
-                other => panic!("expected evade, got {other:?}"),
-            },
+                match cont.as_ref() {
+                    EffIr::Flow { flow_id, env, .. } => {
+                        assert_eq!(flow_id, "seq.effect.evade");
+                        assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+                    }
+                    other => panic!("expected evade, got {other:?}"),
+                }
+            }
             other => panic!("expected ask, got {other:?}"),
         }
 
@@ -13337,6 +13348,37 @@ mod tests {
         assert!(
             err.to_string().contains("shroud_modifier"),
             "expected shroud_modifier rejection, got {err}"
+        );
+    }
+
+    #[test]
+    fn rejects_elite_bool_filter_sugar() {
+        // *non-[[Elite]]* = trait_exclude: ["Elite"]; ban elite bool (deny_unknown).
+        let json = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "x:enemy",
+      "kind": "target_entity",
+      "bind_key": "picked_enemy",
+      "cont": { "pass": null },
+      "candidates": {
+        "filter": {
+          "entity": "enemy",
+          "elite": false
+        }
+      }
+    }
+  }]
+}"#;
+        assert!(
+            load_ability_json(json).is_err(),
+            "elite bool filter sugar must fail load"
         );
     }
 

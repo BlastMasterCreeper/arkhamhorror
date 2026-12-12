@@ -1081,7 +1081,9 @@
                   "ref": "controller"
                 }
               },
-              "elite": false
+              "trait_exclude": [
+                "Elite"
+              ]
             }
           }
         }

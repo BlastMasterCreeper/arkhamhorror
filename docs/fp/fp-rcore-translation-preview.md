@@ -1941,7 +1941,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "ref": "controller"
               }
             },
-            "elite": false
+            "trait_exclude": ["Elite"]
           }
         }
       }
@@ -1949,6 +1949,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ]
 }
 ```
+
+> *non-[[Elite]]* → `trait_exclude: ["Elite"]`（design/21）；**禁** `elite: false` 布尔糖。
 
 ### 01533 Dr. Milan Christopher · `reaction`
 
