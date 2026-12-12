@@ -189,6 +189,8 @@ base = investigator.get_skill(skill)
 
 **01587**：正文改的是 **shroud（域 A）**，经绑定进入调查难度。Fold 挂 `skill_test.on_begin`（THIS_SKILL_TEST）后，在 ST.6 前有效 shroud 已含 −2 → 难度跟踪之。**禁止**在进 ST / `on_begin` 之前快照 shroud 当难度。
 
+**引擎**：`SkillTestContext.difficulty_bind`（`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / literal）；`SkillTestEngine.resolve_difficulty` 于 ST.5/ST.6 刷新；调查/攻/躲入口只钉绑定，不钉整数。
+
 ### 3.7 ST.7 Apply results
 
 > **FAQ / Grimoire / RR「Skill Test Results and Advanced Timing」**：凡依附 **本次检定 success/fail 判定** 的后果 — 包括 *If you succeed/fail*、*If this test is successful/failed*、*for each point you fail by*、committed skill *If this test is successful…*、chaos token *fail by X+* — **均在 ST.7 统一执行**；**不是** ST.6 嵌套时点，**不是** `seq.skill_test.*` nest pop 后父 Composition 的 Seq 步（OQ-05-03 · 07-composition §3.3）。

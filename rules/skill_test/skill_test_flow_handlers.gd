@@ -10,16 +10,23 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 	var inv_id: StringName = params.get("inv_id", params.get("controller_id", &""))
 	var skill: AhcEnums.SkillType = int(params.get("skill", AhcEnums.SkillType.WILLPOWER))
 	var difficulty: int = int(params.get("difficulty", 0))
+	var difficulty_bind: StringName = params.get("difficulty_bind", &"") as StringName
 	var card_id: StringName = params.get("card_id", &"")
 	var st7_body: Variant = params.get("st7_fail_by_composition")
 	var st7_plan: Variant = params.get("st7_plan")
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.skill = skill
-	test.difficulty = maxi(difficulty, 0)
+	## 有绑定则跟踪依赖量；字面 difficulty 仅 literal 路径（OQ-04-DIFF-BIND）。
+	test.difficulty_bind = difficulty_bind
+	if difficulty_bind == &"" or difficulty_bind == &"literal":
+		test.difficulty = maxi(difficulty, 0)
 	var target_enemy: StringName = params.get("target_enemy_id", &"") as StringName
 	if target_enemy != &"":
 		test.target_enemy_id = target_enemy
+	var location_id: StringName = params.get("location_id", &"") as StringName
+	if location_id != &"":
+		test.target_location_id = location_id
 	if st7_plan is SkillTestSt7Plan:
 		SkillTestSt7Composition.register_plan(
 			test, game_ctx, st7_plan as SkillTestSt7Plan, SkillTestSt7Result.SourceKind.TEST_DEFAULT
@@ -65,7 +72,8 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 			{
 				"inv": inv_id,
 				"skill": skill,
-				"difficulty": difficulty,
+				"difficulty_bind": difficulty_bind,
+				"difficulty": test.difficulty,
 				"card": card_id,
 				"success": success,
 				"fail_by": fail_by,

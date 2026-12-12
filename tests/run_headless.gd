@@ -311,6 +311,8 @@ func _initialize() -> void:
 	_run_test("ST-03 successful intellect test", _test_st_success)
 	_run_test("ST-04 auto-fail token", _test_st_auto_fail)
 	_run_test("ST-04b fail_by non-negative domain", _test_st_fail_by_non_negative)
+	_run_test("ST-04c shroud bind tracks Fold after begin", _test_st_shroud_bind_live)
+	_run_test("ST-04d hand_count bind updates after commit", _test_st_hand_count_bind_live)
 	_run_test("ST-05 ally commit helps", _test_st_ally_commit)
 	_run_test("ST-06 peril blocks ally", _test_st_peril_blocks_ally)
 	_run_test("PERIL-01 encounter frame blocks ally commit", _test_peril_frame_blocks_ally)
@@ -6330,6 +6332,84 @@ func _test_st_fail_by_non_negative() -> bool:
 		return false
 
 	return true
+
+
+## FAQ 1.38 / OQ-04-DIFF-BIND：调查难度绑定有效 shroud；ST.1 后挂 Fold 仍吃到。
+func _test_st_shroud_bind_live() -> bool:
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var loc := h.ctx.state.registry.get_location(&"test_loc")
+	loc.shroud = 9
+	loc.clues = 1
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_intellect = 2
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0)])
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.INTELLECT
+	test.difficulty_bind = &"shroud"
+	test.target_location_id = loc.id
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			pass,
+		&"st_diff.shroud"
+	)
+	h.ctx.skill_tests.begin_test(test, h.ctx)
+	## 发起后才挂 −8 shroud（模拟 on_begin Fold）；若曾钉死 9 则会失败。
+	var c := CompositionTestHelper.new(h.ctx)
+	c.execute(CompositionNode.register(
+		RegistrationTemplate.reduce_shroud_this_test(&"inv_1", 8)
+	))
+	h.ctx.skill_tests.step_commit(test, [])
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.resolve_reveal_chain(test)
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.continue_after_reveal_window(test)
+	h.ctx.skill_tests.step_apply_results(test)
+	h.ctx.skill_tests.step_end(test, h.ctx)
+	return test.success and test.difficulty == 1 and test.fail_by == 0
+
+
+## FAQ Empyrean：hand_count 绑定在 ST.2 投入后更新，ST.6 读新值。
+func _test_st_hand_count_bind_live() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0)])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_willpower = 3
+	## 手牌 5 → 初难度 5；投入 1 张后手牌 4 → 难度 4；技能 3+图标可过。
+	var card_a := GameBootstrap.add_skill_card_to_hand(
+		h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER
+	)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	if inv.hand.size() != 5:
+		return false
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.WILLPOWER
+	test.difficulty_bind = &"hand_count"
+	h.ctx.skill_tests.begin_test(test, h.ctx)
+	if h.ctx.skill_tests.resolve_difficulty(test) != 5:
+		return false
+	var commits: Array[CommittedCard] = [CommittedCard.create(card_a, &"inv_1")]
+	h.ctx.skill_tests.step_commit(test, commits)
+	## 投入后有效手牌 4（牌可仍在 hand 数组至 ST.8；绑定排除已投入）。
+	if h.ctx.skill_tests.resolve_difficulty(test) != 4:
+		return false
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.resolve_reveal_chain(test)
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.continue_after_reveal_window(test)
+	## ST.6 锁定 hand_count=4；base 3 + commit 1 + chaos 0 = 4 → 成功。
+	var ok := test.success and test.difficulty == 4
+	h.ctx.skill_tests.step_apply_results(test)
+	h.ctx.skill_tests.step_end(test, h.ctx)
+	return ok
 
 
 func _test_st_ally_commit() -> bool:

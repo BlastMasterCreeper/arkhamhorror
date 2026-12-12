@@ -4,7 +4,14 @@ extends RefCounted
 var id: StringName = &""
 var performing_investigator: StringName = &""
 var skill: AhcEnums.SkillType = AhcEnums.SkillType.WILLPOWER
+## 难度派生缓存。权威源是 `difficulty_bind`（FAQ 1.38 / OQ-04-DIFF-BIND）；
+## ST.5/ST.6 经 `SkillTestEngine.resolve_difficulty` 刷新；ST.6 锁定成败读取。
 var difficulty: int = 0
+## 空 / `&"literal"` = 用 `difficulty` 字面量；
+## `&"shroud"` | `&"enemy_fight"` | `&"enemy_evade"` | `&"hand_count"` = 绑定跟踪。
+var difficulty_bind: StringName = &""
+## 调查绑定：地点 id（空则回退 performing 所在地点）。
+var target_location_id: StringName = &""
 var committed: Array[CommittedCard] = []
 var revealed_tokens: Array[ChaosToken] = []
 var chaos_modifier: int = 0

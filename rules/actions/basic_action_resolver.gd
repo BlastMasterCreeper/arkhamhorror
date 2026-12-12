@@ -23,7 +23,7 @@ func validate_investigate(
 		return {"ok": false, "error": "unknown_location"}
 	if inv.location_tag != loc.id:
 		return {"ok": false, "error": "not_at_location"}
-	## MOD-Q-SHROUD：印刷 shroud 经 ModifierEngine 后再作难度（下限 0）。
+	## 预览：当前有效 shroud（非锁定）。检定难度绑定跟踪至 ST.6（FAQ 1.38）。
 	var shroud := loc.shroud
 	if game_ctx != null and game_ctx.modifiers != null:
 		var shroud_q := ModifierQuery.new()
@@ -33,7 +33,7 @@ func validate_investigate(
 	return {
 		"ok": true,
 		"location_id": location_id,
-		"difficulty": shroud,
+		"difficulty_preview": shroud,
 	}
 
 
@@ -46,7 +46,9 @@ func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.skill = AhcEnums.SkillType.INTELLECT
-	test.difficulty = int(gate.get("difficulty", 0))
+	## 绑定地点有效 shroud；禁发起钉死整数（OQ-04-DIFF-BIND）。
+	test.difficulty_bind = &"shroud"
+	test.target_location_id = location_id
 	var location_id_copy := location_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(DISCOVER) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
@@ -129,13 +131,12 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	if not bool(gate.get("ok", false)):
 		return gate
 	var enemy_id: StringName = gate.get("enemy_id", &"")
-	var enemy: EnemyState = gate.get("enemy")
 	var commits := _commits_from_extra(extra)
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.target_enemy_id = enemy_id
 	test.skill = AhcEnums.SkillType.COMBAT
-	test.difficulty = enemy.fight
+	test.difficulty_bind = &"enemy_fight"
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(ATTACK_DAMAGE) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
@@ -191,13 +192,12 @@ func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	if not bool(gate.get("ok", false)):
 		return gate
 	var enemy_id: StringName = gate.get("enemy_id", &"")
-	var enemy: EnemyState = gate.get("enemy")
 	var commits := _commits_from_extra(extra)
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.target_enemy_id = enemy_id
 	test.skill = AhcEnums.SkillType.AGILITY
-	test.difficulty = enemy.evade
+	test.difficulty_bind = &"enemy_evade"
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：成功 → nest 躲避效果核（非 pop 后父 Seq；非真空 disengage+exhaust）。

@@ -730,20 +730,20 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 	if inv_id == &"":
 		return false
 	var skill := _resolve_test_skill(node, inv_id)
-	var difficulty := _resolve_test_difficulty(node, inv_id)
+	## hand_count 等可变源 → 绑定进检定帧；禁在 nest 时钉死整数（FAQ 1.38）。
+	var nest_params := {
+		"inv_id": node.inv_id,
+		"skill": skill,
+		"card_id": node.card_id,
+		"st7_plan": node.st7_plan,
+		"if_revealed_specs": node.if_revealed_specs,
+	}
+	if node.test_difficulty_source != &"":
+		nest_params["difficulty_bind"] = node.test_difficulty_source
+	else:
+		nest_params["difficulty"] = maxi(node.test_difficulty, 0)
 	var flow_id := SkillTestFlowHandlers.flow_id_for_skill(skill)
-	var result := _game_ctx.sequence_catalog.nest(
-		_game_ctx,
-		flow_id,
-		{
-			"inv_id": node.inv_id,
-			"skill": skill,
-			"difficulty": difficulty,
-			"card_id": node.card_id,
-			"st7_plan": node.st7_plan,
-			"if_revealed_specs": node.if_revealed_specs,
-		}
-	)
+	var result := _game_ctx.sequence_catalog.nest(_game_ctx, flow_id, nest_params)
 	_last_skill_test_fail_by = maxi(int(result.get("fail_by", 0)), 0)
 	_log.log(
 		AhcEnums.LogCategory.CARD,
@@ -753,7 +753,8 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 			"inv": node.inv_id,
 			"skill": skill,
 			"skill_spec": node.test_skill_spec,
-			"difficulty": difficulty,
+			"difficulty_bind": nest_params.get("difficulty_bind", &""),
+			"difficulty": nest_params.get("difficulty", 0),
 			"difficulty_source": node.test_difficulty_source,
 			"fail_by": _last_skill_test_fail_by,
 			"success": bool(result.get("success", false)),
@@ -789,18 +790,6 @@ func _skill_type_from_id(skill_id: StringName) -> AhcEnums.SkillType:
 			return AhcEnums.SkillType.AGILITY
 		_:
 			return AhcEnums.SkillType.WILLPOWER
-
-
-## 固定难度或动态源（如 hand_count = 手牌张数）。
-func _resolve_test_difficulty(node: CompositionNode, inv_id: StringName) -> int:
-	if node.test_difficulty_source == &"hand_count":
-		if _state == null:
-			return 0
-		var inv := _state.registry.get_investigator(inv_id)
-		if inv == null:
-			return 0
-		return maxi(inv.hand.size(), 0)
-	return maxi(node.test_difficulty, 0)
 
 
 func _execute_nest_enemy_resolve_location(node: CompositionNode) -> bool:

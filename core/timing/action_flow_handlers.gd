@@ -134,7 +134,6 @@ static func _nest_fight(
 	if not bool(gate.get("ok", false)):
 		return gate
 	var enemy_id: StringName = gate.get("enemy_id", &"")
-	var enemy: EnemyState = gate.get("enemy")
 	var source_card: StringName = extra.get("source_card_id", &"") as StringName
 	var cause_source: StringName = DefeatFlow.cause_source_for_actor(inv_id, source_card)
 	var dmg_plan := AmountPlan.attack_damage_single(enemy_id, 1)
@@ -155,7 +154,7 @@ static func _nest_fight(
 		{
 			"inv_id": inv_id,
 			"skill": AhcEnums.SkillType.COMBAT,
-			"difficulty": enemy.fight,
+			"difficulty_bind": &"enemy_fight",
 			"target_enemy_id": enemy_id,
 			"test_kind": &"attack",
 			"st7_plan": st7,
@@ -182,7 +181,6 @@ static func _nest_evade(
 	if not bool(gate.get("ok", false)):
 		return gate
 	var enemy_id: StringName = gate.get("enemy_id", &"")
-	var enemy: EnemyState = gate.get("enemy")
 	var st7 := SkillTestSt7Plan.new()
 	st7.on_success = CompositionNode.nest_evade(inv_id, enemy_id, EvadeFlow.MODE_ATTEMPT)
 	return catalog.nest(
@@ -191,7 +189,7 @@ static func _nest_evade(
 		{
 			"inv_id": inv_id,
 			"skill": AhcEnums.SkillType.AGILITY,
-			"difficulty": enemy.evade,
+			"difficulty_bind": &"enemy_evade",
 			"target_enemy_id": enemy_id,
 			"test_kind": &"evasion_attempt",
 			"st7_plan": st7,
@@ -212,7 +210,6 @@ static func _nest_investigate(
 	if not bool(gate.get("ok", false)):
 		return gate
 	var location_id: StringName = gate.get("location_id", &"")
-	var difficulty: int = int(gate.get("difficulty", 0))
 	var disc_plan := AmountPlan.discover_single(location_id, 1)
 	if game_ctx.modifiers != null:
 		disc_plan = game_ctx.modifiers.apply_to_amount_plan(disc_plan, inv_id, game_ctx)
@@ -226,7 +223,8 @@ static func _nest_investigate(
 		{
 			"inv_id": inv_id,
 			"skill": AhcEnums.SkillType.INTELLECT,
-			"difficulty": difficulty,
+			"difficulty_bind": &"shroud",
+			"location_id": location_id,
 			"test_kind": &"investigation",
 			"st7_plan": st7,
 			"commits": extra.get("commits", []),

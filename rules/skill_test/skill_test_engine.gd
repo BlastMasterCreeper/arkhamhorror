@@ -254,8 +254,57 @@ func _initiate_symbol_ability(ctx: SkillTestContext, token: ChaosToken) -> void:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
 
 
+## FAQ 1.38 / OQ-04-DIFF-BIND：按绑定解析当前难度并写入 `ctx.difficulty` 缓存。
+## 可变难度在检定中跟踪依赖量；ST.6 读取后该次成败不再因后续变化重算。
+func resolve_difficulty(ctx: SkillTestContext) -> int:
+	var value := 0
+	match ctx.difficulty_bind:
+		&"shroud":
+			var loc_id := ctx.target_location_id
+			if loc_id == &"":
+				var inv_sh := _state.registry.get_investigator(ctx.performing_investigator)
+				if inv_sh != null:
+					loc_id = inv_sh.location_tag
+			var loc := _state.registry.get_location(loc_id)
+			var printed := loc.shroud if loc != null else 0
+			if _modifiers != null:
+				var shroud_q := ModifierQuery.new()
+				shroud_q.controller_id = ctx.performing_investigator
+				shroud_q.stat = AhcEnums.StatRef.SHROUD
+				value = _modifiers.compute(printed, shroud_q)
+			else:
+				value = printed
+		&"enemy_fight":
+			var enemy_f := _state.registry.get_enemy(ctx.target_enemy_id)
+			value = enemy_f.fight if enemy_f != null else 0
+		&"enemy_evade":
+			var enemy_e := _state.registry.get_enemy(ctx.target_enemy_id)
+			value = enemy_e.evade if enemy_e != null else 0
+		&"hand_count":
+			## 投入牌多在 ST.8 才出手牌区；FAQ Empyrean：ST.2 投入即计入手牌减少。
+			var inv_h := _state.registry.get_investigator(ctx.performing_investigator)
+			if inv_h == null:
+				value = 0
+			else:
+				value = inv_h.hand.size()
+				for commit in ctx.committed:
+					if (
+						commit.from_investigator == ctx.performing_investigator
+						and inv_h.hand.has(commit.card_id)
+					):
+						value -= 1
+		_:
+			## literal / 空：沿用已写入的字面难度。
+			value = ctx.difficulty
+	value = maxi(value, 0)
+	ctx.difficulty = value
+	return value
+
+
 func step_calculate_modified_value(ctx: SkillTestContext) -> int:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_5_CALCULATE
+	## 自动成功比较前先按绑定刷新难度（跟踪至 ST.6 锁定）。
+	resolve_difficulty(ctx)
 	var inv := _state.registry.get_investigator(ctx.performing_investigator)
 	var base := inv.get_skill(ctx.skill) if inv else 0
 	var commit_bonus := 0
@@ -279,6 +328,8 @@ func step_calculate_modified_value(ctx: SkillTestContext) -> int:
 
 func step_determine_success(ctx: SkillTestContext) -> bool:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_6_RESOLVE_RESULT
+	## ST.6：锁定本效果对可变难度的读取（FAQ 1.38）。
+	resolve_difficulty(ctx)
 	var effective_difficulty := 0 if ctx.auto_success else ctx.difficulty
 	if ctx.auto_fail:
 		ctx.success = false

@@ -71,6 +71,18 @@ static func reduce_shroud_this_turn(
 	)
 
 
+## 本次调查 / 检定 shroud −N（THIS_SKILL_TEST；如 Flashlight）。
+static func reduce_shroud_this_test(
+	controller_id: StringName,
+	amount: int = 1
+) -> RegistrationTemplate:
+	return lasting_modifier(
+		controller_id,
+		AhcEnums.DurationAnchorKind.THIS_SKILL_TEST,
+		ModifierPayload.reduce_shroud(amount)
+	)
+
+
 static func lasting_restriction(
 	controller_id: StringName,
 	duration: AhcEnums.DurationAnchorKind,
