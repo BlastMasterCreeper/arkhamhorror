@@ -1,6 +1,6 @@
 # 04 — 技能检定引擎 (SkillTestEngine)
 
-> **依赖**：[02-framework-flow.md](02-framework-flow.md), [05-chaos-bag.md](05-chaos-bag.md), [06-ability-initiation.md](06-ability-initiation.md), [07-effect-resolution.md](07-effect-resolution.md), [15-timing-entry-catalog.md](15-timing-entry-catalog.md) 
+> **依赖**：[02-framework-flow.md](02-framework-flow.md), [05-chaos-bag.md](05-chaos-bag.md), [06-ability-initiation.md](06-ability-initiation.md), [07-effect-resolution.md](07-effect-resolution.md), [15-timing-entry-catalog.md](15-timing-entry-catalog.md)  
 > **规则来源**：Grimoire IV. Skill Test Timing (p.30)
 
 ---
@@ -11,8 +11,8 @@
 
 ```gdscript
 enum SkillTestStep {
- ST_1_BEGIN, ST_2_COMMIT, ST_3_REVEAL, ST_4_SYMBOL,
- ST_5_CALCULATE, ST_6_RESOLVE_RESULT, ST_7_APPLY, ST_8_END,
+    ST_1_BEGIN, ST_2_COMMIT, ST_3_REVEAL, ST_4_SYMBOL,
+    ST_5_CALCULATE, ST_6_RESOLVE_RESULT, ST_7_APPLY, ST_8_END,
 }
 ```
 
@@ -26,25 +26,25 @@ enum SkillTestStep {
 enum SkillType { WILLPOWER, INTELLECT, COMBAT, AGILITY }
 
 class SkillTestContext:
- var id: StringName
- var performing_investigator: StringName
- var skill: SkillType # ST.1 确定
- ## 难度 = **绑定关系**（见 §3.6.1），非发起时钉死的整数快照。
- ## 实现可缓存派生值，但权威源是 binding；局面量变则跟踪变。
- var difficulty: int # 派生读（ST.6 读取时锁定成败）
- var source: EffectSource # initiating card/action
- var committed: Array[CommittedCard]
- var revealed_tokens: Array[ChaosToken]
- var modifier_breakdown: Array[ModifierEntry]
- var success: bool
- var fail_by: int # ST.6 计算；ST.7 条件 fail 效果读取
- var nested_depth: int
- var on_success: Callable # ST.7 callbacks
- var on_fail: Callable
- var peril: bool # 镜像 frame.peril；L4 走 RestrictionEvaluator（§4）
- var auto_fail: bool
- var auto_success: bool
- var encounter_resolution_id: StringName # 非空 = 仍在某次 encounter 结算帧内
+    var id: StringName
+    var performing_investigator: StringName
+    var skill: SkillType                    # ST.1 确定
+    ## 难度 = **绑定关系**（见 §3.6.1），非发起时钉死的整数快照。
+    ## 实现可缓存派生值，但权威源是 binding；局面量变则跟踪变。
+    var difficulty: int                     # 派生读（ST.6 读取时锁定成败）
+    var source: EffectSource                #  initiating card/action
+    var committed: Array[CommittedCard]
+    var revealed_tokens: Array[ChaosToken]
+    var modifier_breakdown: Array[ModifierEntry]
+    var success: bool
+    var fail_by: int                          # ST.6 计算；ST.7 条件 fail 效果读取
+    var nested_depth: int
+    var on_success: Callable                  # ST.7 callbacks
+    var on_fail: Callable
+    var peril: bool                           # 镜像 frame.peril；L4 走 RestrictionEvaluator（§4）
+    var auto_fail: bool
+    var auto_success: bool
+    var encounter_resolution_id: StringName   # 非空 = 仍在某次 encounter 结算帧内
 ```
 
 ---
@@ -68,16 +68,16 @@ class SkillTestContext:
 
 ```gdscript
 class SkillTestEngine:
- func begin_test(ctx: SkillTestContext) -> SkillTestHandle
- func step_commit(handle, cards: Array[CommittedCard]) -> Result # ST.2
- func step_reveal_token(handle) -> ChaosToken # ST.3
- func step_apply_symbol_effects(handle) -> Result # ST.4
- func step_calculate_modified_value(handle) -> int # ST.5
- func step_determine_success(handle) -> bool # ST.6
- func step_apply_results(handle) -> Result # ST.7
- func step_end(handle) -> void # ST.8
+    func begin_test(ctx: SkillTestContext) -> SkillTestHandle
+    func step_commit(handle, cards: Array[CommittedCard]) -> Result      # ST.2
+    func step_reveal_token(handle) -> ChaosToken                        # ST.3
+    func step_apply_symbol_effects(handle) -> Result                     # ST.4
+    func step_calculate_modified_value(handle) -> int                    # ST.5
+    func step_determine_success(handle) -> bool                          # ST.6
+    func step_apply_results(handle) -> Result                            # ST.7
+    func step_end(handle) -> void                                        # ST.8
 
- func run_full_test(ctx: SkillTestContext) -> SkillTestResult # 编排上述步骤
+    func run_full_test(ctx: SkillTestContext) -> SkillTestResult         # 编排上述步骤
 ```
 
 ### 3.1 ST.1 Determine skill
@@ -108,13 +108,13 @@ class SkillTestEngine:
 
 ```text
 框架日程（检定步进器）
- ST.3 揭示（一次）
- ST.4 符号框架步（一次）
- └─ 对本批每枚 resolved：**nest** 隐式符号能力
- · modifier → ctx
- · 「Reveal another」→ **再入** ST.3（nest），再 nest 新 token 的符号能力
- · fail / fail-by → 注册 ST.7（OQ-05-03）
- （禁止把 ST.3↔ST.4 写成同帧 while）
+  ST.3 揭示（一次）
+  ST.4 符号框架步（一次）
+        └─ 对本批每枚 resolved：**nest** 隐式符号能力
+              · modifier → ctx
+              · 「Reveal another」→ **再入** ST.3（nest），再 nest 新 token 的符号能力
+              · fail / fail-by → 注册 ST.7（OQ-05-03）
+  （禁止把 ST.3↔ST.4 写成同帧 while）
 ```
 
 **回溯锚点**（故步骤回退说得通）：
@@ -134,17 +134,17 @@ class SkillTestEngine:
 
 ```gdscript
 func resolve_reveal_chain(handle: SkillTestHandle) -> void:
- step_reveal_token(handle) # 框架 ST.3（一次）
- step_apply_symbol_effects(handle) # 框架 ST.4：内 nest 符号能力
- open_player_window(PW_SKILL_TEST_AFTER_REVEAL)
- step_calculate_modified_value(handle) # ST.5
+    step_reveal_token(handle)                 # 框架 ST.3（一次）
+    step_apply_symbol_effects(handle)         # 框架 ST.4：内 nest 符号能力
+    open_player_window(PW_SKILL_TEST_AFTER_REVEAL)
+    step_calculate_modified_value(handle)     # ST.5
 
 func _initiate_symbol_ability(handle, token) -> void:
- apply_symbol_ability(handle, token) # nest
- if token.reveal_another:
- step_reveal_token(handle) # 再入 ST.3（无 PW）
- for nested in newly_revealed:
- _initiate_symbol_ability(handle, nested)
+    apply_symbol_ability(handle, token)       # nest
+    if token.reveal_another:
+        step_reveal_token(handle)             # 再入 ST.3（无 PW）
+        for nested in newly_revealed:
+            _initiate_symbol_ability(handle, nested)
 ```
 
 ### 3.5 ST.5 Modified skill value
@@ -164,10 +164,10 @@ base = investigator.get_skill(skill)
 - Auto-fail：modified 视为 0，仍 fail even if >= difficulty
 - 若 fail：计算 `fail_by = difficulty - modified`（供 ST.7 条件效果使用；**不在 ST.6 执行 fail by 后果**）
 - **`fail_by` 域（已裁决 2026-12-12）**：**有意义时** **≥ 0**（成功=0；禁止负语义）。**不**在 IR 另开下限字段；`fail_by_at_least` 阈值 `n≥1`；`amount: { step: fail_by }` 继承非负。
- - **数值比较失败**：`difficulty − modified`（持平算成功 → 通常 ≥1）。
- - **自动失败（`auto_fail`）**：ST.5 **将技能值视为 0**，再算成败与 `fail_by`（≈ `difficulty`）——**差值仍有意义**。勿与下条混淆。
- - **只改成败结果、不改技能值**（outcome rewrite）：可出现 skill≥难度仍标失败；此时 **`fail_by` 失去意义**——禁止用 `difficulty` / `0` 冒充差值；读 `step:fail_by` 的条件/量不得当真。
- - 成功差值走 `succeed_by`（有意义时同样非负；只改成败时同理可无意义）
+  - **数值比较失败**：`difficulty − modified`（持平算成功 → 通常 ≥1）。
+  - **自动失败（`auto_fail`）**：ST.5 **将技能值视为 0**，再算成败与 `fail_by`（≈ `difficulty`）——**差值仍有意义**。勿与下条混淆。
+  - **只改成败结果、不改技能值**（outcome rewrite）：可出现 skill≥难度仍标失败；此时 **`fail_by` 失去意义**——禁止用 `difficulty` / `0` 冒充差值；读 `step:fail_by` 的条件/量不得当真。
+  - 成功差值走 `succeed_by`（有意义时同样非负；只改成败时同理可无意义）
 
 ### 3.6.1 难度 = 绑定关系（已裁决 · 2026-12-12 · FAQ 1.38）
 
@@ -233,7 +233,7 @@ base = investigator.get_skill(skill)
 
 ## 4. Peril（险境 · 持续 Cannot）
 
-> **规则来源**：Grimoire *Peril*、Framework 1.4 step 2；[15 §17 E3](15-timing-entry-catalog.md)、[15 §4.0.5.2](15-timing-entry-catalog.md)。 
+> **规则来源**：Grimoire *Peril*、Framework 1.4 step 2；[15 §17 E3](15-timing-entry-catalog.md)、[15 §4.0.5.2](15-timing-entry-catalog.md)。  
 > **已裁决**：OQ-04-02 — peril RESTRICTION 生命周期 = **`WHILE_DRAWN_CARD_RESOLVING(card_id)`**；**不跨 Surge**（G4 完 Unregister，G5 再抽前）。
 
 ### 4.1 规则语义
@@ -258,9 +258,9 @@ Grimoire *Peril*（*cannot* 措辞）：
 
 ```text
 同一时刻有玩家/能力想行动
- 0. RESTRICTION Cannot（含 E3 险境 Register）→ **不得发生**
- 1. 同时点竞争（Replacement / Forced / Triggered tier …）
- …
+  0. RESTRICTION Cannot（含 E3 险境 Register）→ **不得发生**
+  1. 同时点竞争（Replacement / Forced / Triggered tier …）
+  …
 ```
 
 | 对比 | Peril（译后） | Replacement 竞争 | Silver Rule |
@@ -279,18 +279,18 @@ Grimoire *Peril*（*cannot* 措辞）：
 
 ```gdscript
 class EncounterResolutionFrame:
- var id: StringName
- var drawer_id: StringName
- var cards_resolved: Array[StringName]
- var surge_depth: int = 0
- # 已删除 frame.peril 粘性 — 见 PERIL-04 测试迁移
+    var id: StringName
+    var drawer_id: StringName
+    var cards_resolved: Array[StringName]
+    var surge_depth: int = 0
+    # 已删除 frame.peril 粘性 — 见 PERIL-04 测试迁移
 ```
 
 ```text
 push frame (E0) — 可跨 Surge 圈（仅 drawer 上下文）
- per card: ENCOUNTER_CARD_DRAWN → priority 100 Register peril (card_id)
- → … 90 revelation → 80 G4 → Unregister peril(card_id)
- → 75 AFTER(card) 抽取后 → 70 surge?
+  per card: ENCOUNTER_CARD_DRAWN → priority 100 Register peril (card_id)
+            → … 90 revelation → 80 G4 → Unregister peril(card_id)
+            → 75 AFTER(card) 抽取后 → 70 surge?
 pop frame (E7)
 ```
 
@@ -308,8 +308,8 @@ pop frame (E7)
 ## Buffs: FORBID_PLAY / FORBID_TRIGGER / FORBID_COMMIT_TO_TEST（actor != drawer_id）
 
 class EncounterPeril:
- static func apply_peril_register(game_ctx, drawer_id, card_id, has_peril_keyword) -> void
- static func unregister_for_card(game_ctx, card_id) -> void # priority 80 后
+    static func apply_peril_register(game_ctx, drawer_id, card_id, has_peril_keyword) -> void
+    static func unregister_for_card(game_ctx, card_id) -> void   # priority 80 后
 ```
 
 `AbilityUnitRef.from_framework(&"seq.draw.encounter")` 作 provenance（E3 内联步）。
@@ -339,10 +339,10 @@ Player Window 仍可出现；COLLECT / Initiation 在 **L4** 经 `RestrictionEva
 
 ```gdscript
 var reason := RestrictionEvaluator.block_reason(
- RestrictionEvaluator.Intent.COMMIT_TO_TEST,
- actor_id, game_ctx.registrations, skill_test)
+    RestrictionEvaluator.Intent.COMMIT_TO_TEST,
+    actor_id, game_ctx.registrations, skill_test)
 if reason != &"":
- return fail(reason) # L4 / commit / play 等同语义
+    return fail(reason)   # L4 / commit / play 等同语义
 ```
 
 ### 4.7 SkillTestContext.peril 与 frame 同步
@@ -391,9 +391,9 @@ func top_encounter_frame_if_peril() -> EncounterResolutionFrame
 
 ```text
 seq.draw.encounter → resolve_card_body (内联)
- …
- EncounterPeril.apply_e3_check(game_ctx, memory.peek_encounter_frame(), has_keyword(peril))
- …
+  …
+  EncounterPeril.apply_e3_check(game_ctx, memory.peek_encounter_frame(), has_keyword(peril))
+  …
 ```
 
 | 文件 | 职责 |
@@ -431,12 +431,12 @@ seq.draw.encounter → resolve_card_body (内联)
 
 ```gdscript
 func queue_nested_test(parent: SkillTestHandle, child_ctx: SkillTestContext) -> void:
- child_ctx.nested_depth = parent.ctx.nested_depth + 1
- if parent.ctx.encounter_resolution_id != &"":
- var frame := state.get_encounter_frame(parent.ctx.encounter_resolution_id)
- child_ctx.encounter_resolution_id = frame.id
- child_ctx.peril = frame.peril
- frame.pending_nested_tests.append(child_ctx)
+    child_ctx.nested_depth = parent.ctx.nested_depth + 1
+    if parent.ctx.encounter_resolution_id != &"":
+        var frame := state.get_encounter_frame(parent.ctx.encounter_resolution_id)
+        child_ctx.encounter_resolution_id = frame.id
+        child_ctx.peril = frame.peril
+    frame.pending_nested_tests.append(child_ctx)
 ```
 
 ---
@@ -445,15 +445,15 @@ func queue_nested_test(parent: SkillTestHandle, child_ctx: SkillTestContext) -> 
 
 ```gdscript
 class SkillTestAPI:
- func get_performing_investigator() -> StringName
- func get_skill() -> SkillType
- func get_difficulty() -> int
- func get_modified_value() -> int
- func is_successful() -> bool
- func add_modifier(delta: int, source: EffectSource) -> void
- func commit_card(from_inv: StringName, card: EntityId) -> Result
- func set_auto_fail() -> void
- # 无 cancel_test：发动后不取消整次检定（OQ-04-04）
+    func get_performing_investigator() -> StringName
+    func get_skill() -> SkillType
+    func get_difficulty() -> int
+    func get_modified_value() -> int
+    func is_successful() -> bool
+    func add_modifier(delta: int, source: EffectSource) -> void
+    func commit_card(from_inv: StringName, card: EntityId) -> Result
+    func set_auto_fail() -> void
+    # 无 cancel_test：发动后不取消整次检定（OQ-04-04）
 ```
 
 ---

@@ -1,7 +1,7 @@
 # 行动标示词 · 规范逻辑（能力 / 行动 / 类型 / perform）
 
-RR 单句仍歧义；本页是**可编译规范层**。 
-对照：01078、Butterfly、One-Two、Flurry、Sprint、纯标示词沉默。 
+RR 单句仍歧义；本页是**可编译规范层**。  
+对照：01078、Butterfly、One-Two、Flurry、Sprint、纯标示词沉默。  
 术语：Fight=战斗，Attack=攻击，Combat=武力；禁「战斗尝试」。
 
 RR：*Activating such an ability performs the designated action as described in the rules, but modified in the manner described by the ability.*
@@ -26,17 +26,17 @@ RR：*Activating such an ability performs the designated action as described in 
 
 ```
 take / Free 发起
-└─ 一条带标示词 ability → 一次 perform（整能力）
- ├─ action_type
- ├─（可选）perform 自带额外费：ammo / exhaust…
- └─ effects[] ← perform 的正文序列（勿再标 perform）
- ├─ 攻击结算 #1（`skill_test` + ST.7 deal；可选 register Fold）
- ├─ may 攻击结算 #2
- ├─ REPLACE / NEST / LOOP / MOD…
- └─ 有名产物 → 攻击（Attack）
+└─ 一条带标示词 ability  →  一次 perform（整能力）
+   ├─ action_type
+   ├─（可选）perform 自带额外费：ammo / exhaust…
+   └─ effects[]          ← perform 的正文序列（勿再标 perform）
+         ├─ 攻击结算 #1（`skill_test` + ST.7 deal；可选 register Fold）
+         ├─ may 攻击结算 #2
+         ├─ REPLACE / NEST / LOOP / MOD…
+         └─ 有名产物 → 攻击（Attack）
 ```
 
-- 带标示词 ability = 用能力**替换**一次该种类行动的槽；**整槽结算 = 一次 perform**。 
+- 带标示词 ability = 用能力**替换**一次该种类行动的槽；**整槽结算 = 一次 perform**。  
 - 槽内可以有多段攻击结算；**不是**多次 perform。
 
 ---
@@ -92,13 +92,13 @@ take / Free 发起
 2. 分类 T → REPLACE | NEST | LOOP | SEQ | MOD | AMBIG_AGAIN | 沉默。
 
 3. 定「替换槽」内容 → 写入 effects：
- - 沉默 → effects := [默认结算×1] // 能力替换基础效果
- - REPLACE → effects := 正文替代结算 // 同槽，换内容（01078）
- - MOD（无宿主） → effects := [默认结算×1 + MOD]
- - SEQ / After → 前段闭包 + 后段（可再默认形或 NEST）
- - LOOP → 每目标一回默认结算
- - NEST → 嵌套 take … action（Flurry）；无徒手默认额外份
- - AMBIG_AGAIN → 缺省当 SEQ；个人版钉 After；禁 ST.7 嵌套
+   - 沉默            → effects := [默认结算×1]          // 能力替换基础效果
+   - REPLACE         → effects := 正文替代结算          // 同槽，换内容（01078）
+   - MOD（无宿主）   → effects := [默认结算×1 + MOD]
+   - SEQ / After     → 前段闭包 + 后段（可再默认形或 NEST）
+   - LOOP            → 每目标一回默认结算
+   - NEST            → 嵌套 take … action（Flurry）；无徒手默认额外份
+   - AMBIG_AGAIN     → 缺省当 SEQ；个人版钉 After；禁 ST.7 嵌套
 
 4. 校验：有 action_type 则 effects 非空；REPLACE 与默认尝试不得双挂；Fight 有名产物=攻击。
 ```
@@ -176,14 +176,14 @@ take / Free 发起
 ```
 Play One-Two → 一次 perform（action_type=Fight）
 └─ effects
- ├─ 攻击结算 #1 + MOD
- └─ may 攻击结算 #2 + MOD ← 仍在同一次 perform 内
+   ├─ 攻击结算 #1 + MOD
+   └─ may 攻击结算 #2 + MOD   ← 仍在同一次 perform 内
 → perform / 能力结完
 ```
 
 ### fight again vs 纯 attack again
-**注意：** 改成纯 *attack* 会丢 Fight **行动类型**语义（如 Haste 认 Fight）。 
-改写：**保留 Fight** 作第二段类型词；*this/that attack* 只名结算物；用 After 钉顺序。 
+**注意：** 改成纯 *attack* 会丢 Fight **行动类型**语义（如 Haste 认 Fight）。  
+改写：**保留 Fight** 作第二段类型词；*this/that attack* 只名结算物；用 After 钉顺序。  
 IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无类型「裸攻击效果」）。perform 仍只有能力×1。
 
 ### 双重标签怎么消
@@ -207,19 +207,19 @@ IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无�
 | **Activate** | **是**（花 Activate 行动，或能力印 `[action]`） | 场上带标示词的行动能力；Parley/Resign/Explore 亦经 Activate | Butterfly、M1911 |
 | **Free / [fast] 触发** | **否 — 不是 take** | 免费触发：不获得/花费行动；**仅玩家窗口**（RR：*during any player window*）；FAQ：带标示词亦不引借机。有标示词 ⇒ 仍按标示词结算效果，发起 ≠ take | Garrote Wire `[fast]…Fight.` |
 
-**关于「free 是哪门子 take」：** 
+**关于「free 是哪门子 take」：**  
 **同意。Free/[fast] 不是 take 的一种。** 上轮把 Free 塞进 take 列表是混词，作废。
 
-**关于「free 只能在玩家时间段触发」：** 
-**同意（[free] 能力）。** RR：*A [free] triggered ability may be triggered … during any player window.* 
-**例外（勿与 [free] 混）：** 
-- **Fast 事件**：按正文 *when/after* 可在该时点打出（不当玩家窗口限制）；无时点则窗口内。 
-- **[reaction]**：在触发条件成立时点，**不限**玩家窗口。 
+**关于「free 只能在玩家时间段触发」：**  
+**同意（[free] 能力）。** RR：*A [free] triggered ability may be triggered … during any player window.*  
+**例外（勿与 [free] 混）：**  
+- **Fast 事件**：按正文 *when/after* 可在该时点打出（不当玩家窗口限制）；无时点则窗口内。  
+- **[reaction]**：在触发条件成立时点，**不限**玩家窗口。  
 - 卡面可再收窄窗口（如 *During your turn*）。
 
-**重答「带类型能力是否只经激活/打出」：** 
-- 若问 **take 路径**：是 → 带标示词且经 **take** 发起的，就是 **Activate / Play（打出）**（外加卡效 *take/perform a fight action* 去拉一条本属 Activate 的能力，如 Flurry）。 
-- 若问 **一切发起**：否 → 另有 **Free/[fast]**，但是 **非 take** 通道。 
+**重答「带类型能力是否只经激活/打出」：**  
+- 若问 **take 路径**：是 → 带标示词且经 **take** 发起的，就是 **Activate / Play（打出）**（外加卡效 *take/perform a fight action* 去拉一条本属 Activate 的能力，如 Flurry）。  
+- 若问 **一切发起**：否 → 另有 **Free/[fast]**，但是 **非 take** 通道。  
 - basic Fight：**无标示词能力**，不在本口径。
 
 ### 6.3 take 语义 vs Flurry 免费用（拆开）

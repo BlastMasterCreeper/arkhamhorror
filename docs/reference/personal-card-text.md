@@ -1,8 +1,8 @@
 # 个人版卡面改写（Personal Card Text）
 
-> **性质**：仓库维护者个人版；**不是**官方 errata / FAQ。 
-> **用途**：让「持续效果 / 延时 / 仍投入才生效 / `may` 辖域 / 取消攻击时点」从描述自明，供编译与引擎落地。 
-> **引擎落地（已裁决 2026-11-28）**：卡面效果实现 **必须** 按本文件个人版正文；官方印刷 / ArkhamDB / FAQ 仅作 **对照**，不直接驱动编译或运行时。 
+> **性质**：仓库维护者个人版；**不是**官方 errata / FAQ。  
+> **用途**：让「持续效果 / 延时 / 仍投入才生效 / `may` 辖域 / 取消攻击时点」从描述自明，供编译与引擎落地。  
+> **引擎落地（已裁决 2026-11-28）**：卡面效果实现 **必须** 按本文件个人版正文；官方印刷 / ArkhamDB / FAQ 仅作 **对照**，不直接驱动编译或运行时。  
 > **对照栏**：各卡仍保留官方印刷（及 FAQ 摘要）以便对照；与个人版冲突时以个人版为准。
 
 ---
@@ -48,7 +48,7 @@
 
 ### 官方 FAQ（v2.0 · Silas 收回）
 
-- *gains retaliate and alert for the duration…* → **持续效果**，收回手牌后仍保留至检定结束。 
+- *gains retaliate and alert for the duration…* → **持续效果**，收回手牌后仍保留至检定结束。  
 - *After this test ends, draw 1 card* → FAQ 称技能能力、须坚持投入到检定结束；**引擎落地为延时**（ST.8 弃置后才 `skill_test_ends`，牌已不在 LIMBO）。Silas 提前收回 → 取消该延时。
 
 现文未写出「投入时创建」；持续身份靠 FAQ 补丁，描述本身不自明。
@@ -253,7 +253,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | kinds still PLAY_CARD | 打出不是能力 | 06 §4.2 |
 | **禁止** Would | `is_would_rewrite ≡ false` | prefs |
 
-竖切 / 通用：`arkham_rules::initiation` · `AlternatePlayGrant` / `offer_play_paths` / `chuck_*`。 
+竖切 / 通用：`arkham_rules::initiation` · `AlternatePlayGrant` / `offer_play_paths` / `chuck_*`。  
 走查：[39-chuck-initiation-path](../design/39-chuck-initiation-path.md)。
 
 ---
@@ -274,8 +274,8 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ### 官方印刷（ArkhamDB）
 
-> At any time, an investigator at your location may reveal to you the [[Item]] assets in their hand. 
-> You may take an additional action during your turn, which can only be used to play an [[Item]] asset from the hand of an investigator at your location, under their control. (Both investigators may spend resources to pay its cost). 
+> At any time, an investigator at your location may reveal to you the [[Item]] assets in their hand.  
+> You may take an additional action during your turn, which can only be used to play an [[Item]] asset from the hand of an investigator at your location, under their control. (Both investigators may spend resources to pay its cost).  
 > [elder_sign] effect: +1 for each [[Item]] asset you control.
 
 ### 个人版
@@ -294,8 +294,8 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ### 官方印刷（ArkhamDB）
 
-> Fast. Play only during your turn. 
-> Play Talisman of Protection under the control of any investigator at your location. 
+> Fast. Play only during your turn.  
+> Play Talisman of Protection under the control of any investigator at your location.  
 > [reaction] When you assign damage and/or horror that would defeat you, discard Talisman of Protection: Cancel up to 2 of that damage and/or horror.
 
 ### 个人版
