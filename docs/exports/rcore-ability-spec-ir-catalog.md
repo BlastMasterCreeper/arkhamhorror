@@ -19,7 +19,7 @@
 | rcore | **01522** | Evidence! | 01022 | 1 |
 | rcore | **01523** | Dodge | 01023 | 1 |
 | rcore | **01526** | Extra Ammunition | 01026 | 1 |
-| rcore | **01533** | Dr. Milan Christopher | 01033 | 1 |
+| rcore | **01533** | Dr. Milan Christopher | 01033 | 2 |
 | rcore | **01537** | Working a Hunch | 01037 | 1 |
 | rcore | **01543** | Cryptic Research | 01043 | 1 |
 | rcore | **01546** | Pickpocketing | 01046 | 1 |
@@ -478,6 +478,33 @@
 
 ```json
 [
+  {
+    "ability_id": "constant:0",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "while_in_play",
+            "stat": "skill_intellect",
+            "op": "add",
+            "value": 1
+          }
+        }
+      }
+    ]
+  },
   {
     "ability_id": "reaction:0",
     "ability_kind": "reaction",

@@ -57,7 +57,7 @@
 | R4 | **01587** | Flashlight | 01087 | asset | `action` | done | `FLASHLIGHT_01587_ACTION_JSON` |
 | R4 | **01518** | Beat Cop | 01018 | asset | `constant`+`free` | done | `BEAT_COP_01518_CONSTANT_JSON` · `…_FREE_JSON` |
 | R4 | **01576** | Stray Cat | 01076 | asset | `free` | done | `STRAY_CAT_01576_FREE_JSON` |
-| R4 | **01533** | Dr. Milan Christopher | 01033 | asset | `reaction` | done | `DR_MILAN_01533_REACTION_JSON` |
+| R4 | **01533** | Dr. Milan Christopher | 01033 | asset | `constant`+`reaction` | done | `DR_MILAN_01533_CONSTANT_JSON` · `…_REACTION_JSON` |
 | R4 | **01521** | Guard Dog | 01021 | asset | `reaction` | done | `GUARD_DOG_01521_REACTION_JSON` |
 | R4 | **01513** | Dark Memory | 01013 | event | `play` | done | `DARK_MEMORY_01513_PLAY_JSON` |
 | R5 | **01683** | First Aid | 03230 | asset | `action` | done | `FIRST_AID_01683_ACTION_JSON` |
@@ -1952,14 +1952,46 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > *non-[[Elite]]* → `traits: { "none": ["Elite"] }`（极性，与 `all`/`any` 同字段）。**禁** `elite` bool；**禁**平行 `trait_exclude` 糖。
 
-### 01533 Dr. Milan Christopher · `reaction`
-
-Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 ST.6）。
+### 01533 Dr. Milan Christopher · `constant` + `reaction`
 
 **EN**
 
 > You get +1 [intellect].
 > [reaction] After you successfully investigate: Gain 1 resource.
+
+**Constant**（同 01518）
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`[reaction]`** · Hook = `(seq.skill_test.st_6_determine, AFTER)`
 
 ```json
 {

@@ -3220,9 +3220,38 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
+/// 01533 Dr. Milan Christopher — Constant: You get +1 [intellect].
 ///
-/// Constant +1 intellect is a Grant mount (not this AbilitySpec).
+/// Same shape as Beat Cop Constant; in play → FoldStat `skill_intellect`.
+pub const DR_MILAN_01533_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
 pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -9072,9 +9101,36 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
+/// 12046 Olivier Bishop — Constant: You get +1 [agility].
+pub const OLIVIER_BISHOP_12046_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12046 Olivier Bishop — free: exhaust → move to connecting location.
-///
-/// Constant "+1 agility" is a separate Grant unit (schema gap / not this IR).
 pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -9737,9 +9793,37 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
+/// 12018 Logan Hastings — Constant: You get +1 [combat].
+pub const LOGAN_HASTINGS_12018_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12018 Logan Hastings — reaction after you defeat an enemy.
 ///
-/// Constant "+1 combat" is a separate ability unit (not this JSON).
 /// Hook on defeat named flow AFTER; exhaust is ability cost.
 /// Same "you defeat" Cond as 01522: `controller_of(cause_source) == controller`.
 pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
@@ -10451,6 +10535,18 @@ mod tests {
 
     #[test]
     fn logan_hastings_12018_reaction_loads_and_round_trips() {
+        let constant = load_ability_json(LOGAN_HASTINGS_12018_CONSTANT_JSON).expect("12018 constant");
+        assert_eq!(constant.ability_kind, AbilityKind::Constant);
+        match &constant.effects.steps[0] {
+            EffIr::Flow { env, .. } => {
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_combat".into())));
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected combat FoldStat, got {other:?}"),
+        }
+        let again_c = serde_json::to_string(&constant).unwrap();
+        assert_eq!(load_ability_json(&again_c).unwrap(), constant);
+
         let spec = load_ability_json(LOGAN_HASTINGS_12018_REACTION_JSON).expect("12018");
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
         assert_eq!(spec.hook.flow_id, "seq.enemy.defeat");
@@ -11341,6 +11437,20 @@ mod tests {
             other => panic!("expected ask, got {other:?}"),
         }
 
+        let milan_c = load_ability_json(DR_MILAN_01533_CONSTANT_JSON).expect("01533 constant");
+        assert_eq!(milan_c.ability_kind, AbilityKind::Constant);
+        match &milan_c.effects.steps[0] {
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.register");
+                assert_eq!(
+                    env.get("stat"),
+                    Some(&EnvValue::Str("skill_intellect".into()))
+                );
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected intellect FoldStat, got {other:?}"),
+        }
+
         let milan = load_ability_json(DR_MILAN_01533_REACTION_JSON).expect("01533");
         assert_eq!(milan.hook.flow_id, "seq.skill_test.st_6_determine");
         assert_eq!(milan.hook.slot, HookSlot::After);
@@ -11393,6 +11503,7 @@ mod tests {
             BEAT_COP_01518_CONSTANT_JSON,
             BEAT_COP_01518_FREE_JSON,
             STRAY_CAT_01576_FREE_JSON,
+            DR_MILAN_01533_CONSTANT_JSON,
             DR_MILAN_01533_REACTION_JSON,
             GUARD_DOG_01521_REACTION_JSON,
             DARK_MEMORY_01513_PLAY_JSON,
@@ -12433,6 +12544,17 @@ mod tests {
         match &downtown.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.effect.gain_resource"),
             other => panic!("expected gain flow, got {other:?}"),
+        }
+
+        let olivier_c =
+            load_ability_json(OLIVIER_BISHOP_12046_CONSTANT_JSON).expect("12046 constant");
+        assert_eq!(olivier_c.ability_kind, AbilityKind::Constant);
+        match &olivier_c.effects.steps[0] {
+            EffIr::Flow { env, .. } => {
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_agility".into())));
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected agility FoldStat, got {other:?}"),
         }
 
         let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");

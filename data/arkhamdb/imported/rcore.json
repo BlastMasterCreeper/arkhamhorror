@@ -1743,14 +1743,20 @@
     "location": {},
     "encounter_code": "",
     "ability_hints": [
+      "constant",
       "reaction"
     ],
     "text": "You get +1 [intellect].\n[reaction] After you successfully investigate: Gain 1 resource.",
     "ability_segments": [
       {
+        "kind": "constant",
+        "body": "You get +1 [intellect].",
+        "index": 0
+      },
+      {
         "kind": "reaction",
         "body": "After you successfully investigate: Gain 1 resource.",
-        "index": 0
+        "index": 1
       }
     ],
     "compiled_abilities": [
@@ -1767,6 +1773,33 @@
     ],
     "duplicate_of": "01033",
     "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "while_in_play",
+                "stat": "skill_intellect",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
       {
         "ability_id": "reaction:0",
         "ability_kind": "reaction",
