@@ -1349,12 +1349,17 @@ fn validate_cast_flow_env(
     if !NEST_FLOW_WHITELIST.contains(&flow_id.as_str()) {
         return Err(AbilityIrError::NestFlowNotWhitelisted(flow_id.clone()));
     }
-    if env.contains_key("st7_plan") {
+            if env.contains_key("st7_plan") {
         // Crystal: ST.7 slots live on EffIr::SkillTest — no string pointer / env shell.
         return Err(AbilityIrError::NestEnvBadRef("st7_plan".into()));
     }
     if env.contains_key("st7") {
         return Err(AbilityIrError::NestEnvBadRef("st7".into()));
+    }
+    // Crystal: location −N shroud = expanded Register FoldStat @ on_begin;
+    // ban env scalar sugar (same class as deal.damage_bonus).
+    if env.contains_key("shroud_modifier") {
+        return Err(AbilityIrError::NestEnvBadRef("shroud_modifier".into()));
     }
     for v in env.values() {
         match v {
@@ -2921,10 +2926,18 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01587 Flashlight — spend supply: Investigate; location −2 shroud.
+/// 01587 Flashlight — spend supply: **Investigate.**; location −2 shroud
+/// for this investigation.
+///
+/// Bold Investigate → `action_type` only; effects = Ask (21 §3.2 implicit
+/// location) → `skill_test` with:
+/// - `on_begin` (ST.1): expanded Register FoldStat SHROUD −2 · THIS_SKILL_TEST
+/// - ST.7 `on_success`: discover 1
+/// **Ban** `shroud_modifier` env sugar; `seq.action.investigate`.
 pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
+  "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -2949,12 +2962,58 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.investigate",
-        "env": {
-          "skill": "intellect",
-          "shroud_modifier": -2,
-          "investigator": "controller"
+      "ask": {
+        "ask_id": "01587:implicit_investigate",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "test_kind": "investigation",
+              "investigator": "controller",
+              "location": "memory:picked_location"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "memory:picked_location",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "buff_type": "modifier",
+                    "stat": "shroud",
+                    "op": "sub",
+                    "value": 2
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discover_clue",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller",
+                    "location": "memory:picked_location"
+                  }
+                }
+              }
+            ]
+          }
         }
       }
     }
@@ -11085,12 +11144,54 @@ mod tests {
         }
 
         let light = load_ability_json(FLASHLIGHT_01587_ACTION_JSON).expect("01587");
+        assert_eq!(light.action_type, Some(ActionTypeIr::Investigate));
         match &light.effects.steps[0] {
-            EffIr::Flow { flow_id, env } => {
-                assert_eq!(flow_id, "seq.action.investigate");
-                assert_eq!(env.get("shroud_modifier"), Some(&EnvValue::Int(-2)));
+            EffIr::Ask {
+                bind_key, cont, ..
+            } => {
+                assert_eq!(bind_key, "picked_location");
+                match cont.as_ref() {
+                    EffIr::SkillTest {
+                        env, on_begin, st7, ..
+                    } => {
+                        assert_eq!(
+                            env.get("test_kind"),
+                            Some(&EnvValue::Str("investigation".into()))
+                        );
+                        assert!(env.get("shroud_modifier").is_none());
+                        assert_eq!(
+                            env.get("location"),
+                            Some(&EnvValue::Str("memory:picked_location".into()))
+                        );
+                        let begin = on_begin.as_ref().expect("on_begin shroud Fold");
+                        match &begin.steps[0] {
+                            EffIr::Flow { flow_id, env } => {
+                                assert_eq!(flow_id, "seq.effect.register");
+                                assert_eq!(
+                                    env.get("stat"),
+                                    Some(&EnvValue::Str("shroud".into()))
+                                );
+                                assert_eq!(env.get("op"), Some(&EnvValue::Str("sub".into())));
+                                assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
+                                assert_eq!(
+                                    env.get("duration"),
+                                    Some(&EnvValue::Str("this_skill_test".into()))
+                                );
+                            }
+                            other => panic!("expected register Fold on_begin, got {other:?}"),
+                        }
+                        let success = st7.on_success.as_ref().expect("on_success discover");
+                        match &success.steps[0] {
+                            EffIr::Flow { flow_id, .. } => {
+                                assert_eq!(flow_id, "seq.effect.discover_clue");
+                            }
+                            other => panic!("expected discover_clue, got {other:?}"),
+                        }
+                    }
+                    other => panic!("expected skill_test cont, got {other:?}"),
+                }
             }
-            other => panic!("expected investigate, got {other:?}"),
+            other => panic!("expected implicit investigate Ask, got {other:?}"),
         }
 
         let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
@@ -13152,6 +13253,35 @@ mod tests {
         assert!(
             load_ability_json(on_flow).is_err(),
             "generic flow.on_success must fail load"
+        );
+    }
+
+    #[test]
+    fn rejects_shroud_modifier_env_sugar() {
+        // Crystal: location −N shroud = Register FoldStat @ on_begin — ban env sugar.
+        let json = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "effects": [{
+    "skill_test": {
+      "flow_id": "seq.skill_test",
+      "env": {
+        "skill": "intellect",
+        "test_kind": "investigation",
+        "investigator": "controller",
+        "location": "memory:picked_location",
+        "shroud_modifier": -2
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("shroud_modifier sugar");
+        assert!(
+            err.to_string().contains("shroud_modifier"),
+            "expected shroud_modifier rejection, got {err}"
         );
     }
 

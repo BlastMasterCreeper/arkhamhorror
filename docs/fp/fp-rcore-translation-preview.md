@@ -1699,7 +1699,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01587 Flashlight · `action`
 
-粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（shroud −2）+ ST.7 discover。**禁** `seq.action.investigate` 糖挂能力。
+粗体 **Investigate.** → `action_type: investigate`；effects = Ask（隐式地点）→ `skill_test` + **`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
 
 **EN**
 
@@ -1710,6 +1710,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 {
   "ability_id": "action:0",
   "ability_kind": "action",
+  "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
     "slot": "RESOLVE"
@@ -1732,28 +1733,61 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       }
     }
   ],
-  "action_type": "investigate",
   "effects": [
     {
-      "skill_test": {
-        "flow_id": "seq.skill_test",
-        "env": {
-          "skill": "intellect",
-          "shroud_modifier": -2,
-          "test_kind": "investigation",
-          "investigator": "controller"
-        },
-        "on_success": [
-          {
-            "flow": {
-              "flow_id": "seq.effect.discover_clue",
-              "env": {
-                "amount": 1,
-                "investigator": "controller"
+      "ask": {
+        "ask_id": "01587:implicit_investigate",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
               }
             }
           }
-        ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "test_kind": "investigation",
+              "investigator": "controller",
+              "location": "memory:picked_location"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "memory:picked_location",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "buff_type": "modifier",
+                    "stat": "shroud",
+                    "op": "sub",
+                    "value": 2
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discover_clue",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller",
+                    "location": "memory:picked_location"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]
@@ -3240,6 +3274,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **01579**：去掉 Cond `fail_by ≥ 1`；失败 ∧ investigation ∧ `fail_by ≤ 2`（依赖有意义的差值） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
+| 2026-12-12 | **01587 Flashlight**：*−2 shroud* → `on_begin` FoldStat `stat:shroud` · `op:sub` · THIS_SKILL_TEST；**禁** env `shroud_modifier` / `seq.action.investigate` |
 | 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |

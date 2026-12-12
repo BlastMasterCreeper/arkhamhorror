@@ -266,7 +266,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 |---|---|
 | **01516** .45 Automatic | ammo Fight +1/+1 |
 | **01586** Knife | Fight +1；DiscardSelf Fight +2/+1 |
-| **01587** Flashlight | supply Investigate；`shroud_modifier: -2` |
+| **01587** Flashlight | supply Investigate；`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
 | **01518** Beat Cop | free DiscardSelf → Ask 敌伤 1（Constant 另案） |
 | **01576** Stray Cat | free DiscardSelf → Ask 非 Elite 自动躲避 |
 | **01533** Dr. Milan | investigate success AFTER → gain 1（Constant 另案） |

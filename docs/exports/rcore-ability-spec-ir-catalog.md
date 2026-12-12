@@ -1,6 +1,6 @@
 # Revised Core · AbilitySpecIr 原文对照
 
-> 生成日期：2026-12-11  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+> 生成日期：2026-12-12  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
 >
 > 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
@@ -659,29 +659,46 @@
     "costs": [],
     "effects": [
       {
-        "seq": [
-          {
-          "flow": {
-            "flow_id": "seq.effect.register",
-            "env": {
-              "bearer": "controller",
-              "lifetime": "duration",
-              "duration": "this_skill_test",
-              "buff_type": "modifier",
-              "plan_kind": "attack_damage",
-              "op": "add",
-              "value": 2,
-              "apply_mode": "consume_choose_one_leg"
+        "ask": {
+          "ask_id": "01551:implicit_attack",
+          "kind": "target_entity",
+          "bind_key": "picked_enemy",
+          "candidates": {
+            "filter": {
+              "entity": "enemy",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
             }
-          }
-        },
-          {
+          },
+          "cont": {
             "skill_test": {
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "agility",
                 "test_kind": "attack",
-                "investigator": "controller"
+                "investigator": "controller",
+                "enemy": "memory:picked_enemy"
               },
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "buff_type": "modifier",
+                      "plan_kind": "attack_damage",
+                      "op": "add",
+                      "value": 2,
+                      "apply_mode": "consume_choose_one_leg"
+                    }
+                  }
+                }
+              ],
               "on_success": [
                 {
                   "flow": {
@@ -689,6 +706,7 @@
                     "env": {
                       "kind": "damage",
                       "amount": 1,
+                      "enemy": "memory:picked_enemy",
                       "investigator": "controller"
                     }
                   }
@@ -696,7 +714,7 @@
               ]
             }
           }
-        ]
+        }
       }
     ]
   }
@@ -1249,6 +1267,7 @@
   {
     "ability_id": "action:0",
     "ability_kind": "action",
+    "action_type": "investigate",
     "hook": {
       "flow_id": "seq.ability.resolve",
       "slot": "RESOLVE"
@@ -1273,12 +1292,58 @@
     ],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.action.investigate",
-          "env": {
-            "skill": "intellect",
-            "shroud_modifier": -2,
-            "investigator": "controller"
+        "ask": {
+          "ask_id": "01587:implicit_investigate",
+          "kind": "target_entity",
+          "bind_key": "picked_location",
+          "candidates": {
+            "filter": {
+              "entity": "location",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          },
+          "cont": {
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "test_kind": "investigation",
+                "investigator": "controller",
+                "location": "memory:picked_location"
+              },
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "memory:picked_location",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "buff_type": "modifier",
+                      "stat": "shroud",
+                      "op": "sub",
+                      "value": 2
+                    }
+                  }
+                }
+              ],
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discover_clue",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "location": "memory:picked_location"
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       }
@@ -1546,7 +1611,8 @@
                 }
               }
             }
-          ]
+          ],
+          "flow_id": "seq.skill_test"
         }
       }
     ]
@@ -1622,7 +1688,8 @@
                 }
               }
             }
-          ]
+          ],
+          "flow_id": "seq.skill_test"
         }
       }
     ]
@@ -1729,7 +1796,8 @@
                 }
               }
             }
-          ]
+          ],
+          "flow_id": "seq.skill_test"
         }
       }
     ]
@@ -1797,7 +1865,8 @@
                 }
               }
             }
-          ]
+          ],
+          "flow_id": "seq.skill_test"
         }
       }
     ]
