@@ -117,8 +117,25 @@ AbilitySpecIr {
 | `free` | 否（规则；IR 短名） | `[free]`（ArkhamDB 文本常标 `[fast]`） | 装载映射 `FreeTriggered`（runtime 长名；IR 只认 `free`） |
 | `action` | 否（规则） | 激活触发 `[action]` | Activate / 行动窗 |
 | **`play`** | 否（规则） | **打出正文**（asset/event；Initiation=`PLAY_CARD`） | 卡面打出描述即本能力；Fast 只改窗/花费，**kind 仍是 `play`** |
-| `constant` | 否（规则） | Constant（持续能力） | **同形** AbilitySpecIr。*You get +N [skill]* → effects = `seq.effect.register` FoldStat（`lifetime:while_in_play` · `stat:skill_*` · MOD-Q-SKILL）；kind 驱动进场挂载（同 `play`→事件外壳）。**≠** Permanent 额外 slot Grant（01694；无 AbilitySpec）。锚 **01518** |
+| `constant` | 否（规则） | Constant（持续能力） | **同形** AbilitySpecIr。*You get +N [skill]* → effects = `seq.effect.register` FoldStat（`lifetime` 见 §2.2 · `stat:skill_*` · MOD-Q-SKILL）；kind 驱动挂载策略（同 `play`→事件外壳）。**≠** Permanent 额外 slot Grant（01694；无 AbilitySpec）。锚 **01518** |
 | `revelation` | 否（规则） | 显现（Revelation） | 入口 nest 体；hook 常订显现 RESOLVE |
+
+### 2.2 Constant 生效区 / lifetime（翻译硬门槛）
+
+**默认**：持续能力只在 **场上** 生效 → Register / 能力挂载 **`lifetime: while_in_play`**（进场 ENTER_PLAY 武装，离场 LEAVE_PLAY 卸）。对照 [06 §3.2.6 能力表](../design/06-registration-buff-model.md)。
+
+| 纸面 | IR lifetime | 武装时 zone |
+|---|---|---|
+| **默认**（无场外说明）· 资产/敌人/地点/密谋·场景 Constant | `while_in_play` | PLAY |
+| 明文 **手牌** 生效（含隐秘牌上的 Constant） | `while_hidden_in_hand` / 手牌 lifetime | HAND |
+| 明文 **弃牌堆** / 其它场外区生效 | 对应 zone lifetime（须卡面写明；禁默认） | 该区 |
+| 明文 **牌库** 等 | 对应 lifetime（须卡面写明） | 该区 |
+
+| 规则 | |
+|---|---|
+| **01518** 等「You get +N [skill]」资产 Constant | **肯定在场** → 必须 `while_in_play`；禁止省略 lifetime、禁止写成 `duration`/`this_*` |
+| 翻译时 | **先判生效区**再写 Register env；多数卡 = 在场；**仅**卡面特说场外区才换 lifetime |
+| 禁止 | 把默认在场 Constant 译成无 lifetime / 真空常驻；用 Permanent slot Grant 顶替 *You get +N* |
 
 **禁止** IR 字面 `free_triggered`（旧稿）；只认 `free`。
 
@@ -504,7 +521,7 @@ EnvValue =
 | `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
-| `seq.effect.register` | Buff/关键词 Register（12126）。Constant *+N [skill]*（01518）→ 展开 FoldStat：`lifetime:while_in_play` · `buff_type:modifier` · `stat:skill_combat`（等）· `op`/`value` · `bearer:controller`；查询站 **MOD-Q-SKILL**。**禁**把该类 Constant 降成「无 AbilitySpec 的 grant 另案」 |
+| `seq.effect.register` | Buff/关键词 Register（12126）。Constant *+N [skill]*（01518）→ 展开 FoldStat：`lifetime:while_in_play`（**默认在场**；§2.2）· `buff_type:modifier` · `stat:skill_combat`（等）· `op`/`value` · `bearer:controller`；查询站 **MOD-Q-SKILL**。**禁**把该类 Constant 降成「无 AbilitySpec 的 grant 另案」；**禁**省略在场 lifetime |
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
@@ -793,3 +810,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **裁决**：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |
 | 2026-12-12 | **Constant *You get +N [skill]***：`ability_kind: constant` + `seq.effect.register` FoldStat `WHILE_IN_PLAY`（MOD-Q-SKILL）；锚 01518；≠ Permanent slot Grant |
+| 2026-12-12 | **§2.2 Constant 生效区**：默认 `while_in_play`；仅卡面特说手牌/弃牌堆等场外区才换 lifetime；01518 肯定在场 |

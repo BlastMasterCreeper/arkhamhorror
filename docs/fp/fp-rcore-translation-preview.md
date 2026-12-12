@@ -1802,7 +1802,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 **Constant**（持续能力 · `ability_kind: constant`）
 
-> *You get +1 [combat]* = 同形 AbilitySpecIr；kind 驱动进场 / `WHILE_IN_PLAY` 挂载（≠ Charisma Permanent slot Grant）。effects = 展开 `seq.effect.register` FoldStat → **MOD-Q-SKILL**。
+> *You get +1 [combat]* = 同形 AbilitySpecIr。**生效区：肯定在场上** → Register **`lifetime: while_in_play`**（默认规则；非手牌/弃牌堆等场外例外）。kind 驱动进场挂载（≠ Charisma Permanent slot Grant）。effects = 展开 `seq.effect.register` FoldStat → **MOD-Q-SKILL**。见 schema §2.2。
 
 ```json
 {

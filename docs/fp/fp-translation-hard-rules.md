@@ -66,6 +66,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 ## 3. 其它已钉（摘要）
 
 - 卡面正文一律能力；`play` ∈ AbilityKind。
+- **Constant 生效区（硬）**：**默认在场上** → Register / 挂载 **`lifetime: while_in_play`**（ENTER_PLAY 武装 · LEAVE_PLAY 卸）。**仅**卡面特说场外区（手牌 / 弃牌堆 / …）才换对应 lifetime。*You get +N [skill]* 资产（**01518**）→ **肯定在场**，必须写 `while_in_play`。见 schema §2.2 · design/06 §3.2.6。
 - 非 Fast 的 1 action ∉ costs（属 Play 通道）。
 - 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
 - *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）

@@ -31,7 +31,7 @@
 
 | 印刷句 | 本批 |
 |---|---|
-| You get +1 combat | 同形 `ability_kind: constant` + `register` FoldStat（见 01518）；本样例仍只钉 reaction |
+| You get +1 combat | 同形 `ability_kind: constant` + `register` FoldStat · **`while_in_play`**（默认在场；见 01518 / schema §2.2）；本样例仍只钉 reaction |
 | After you defeat… Gain 1 | ✅ `reaction:0` |
 
 ---

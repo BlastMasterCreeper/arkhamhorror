@@ -3022,6 +3022,7 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
 
 /// 01518 Beat Cop — Constant: You get +1 [combat].
 ///
+/// In play only (default Constant zone; card does not name hand/discard/…).
 /// `ability_kind: constant` → enter_play / `WHILE_IN_PLAY` mount strategy
 /// (same shape as other AbilitySpecIr; ≠ Permanent slot Grant).
 /// Body = expanded `seq.effect.register` FoldStat → MOD-Q-SKILL.
