@@ -2,7 +2,7 @@
 
 > **任务**：AHLP-109 · NotZ 首批  
 > **对照**：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) · [fp-notz-translation-plan.md](fp-notz-translation-plan.md) · prefs（卡面一律能力）  
-> **本批范围**：仅反应单元；Constant「+1 combat」另开单元（常时修正 IR 后置）
+> **本批范围**：反应 + Constant（`LOGAN_HASTINGS_12018_CONSTANT_JSON` · 同 01518）
 
 ---
 
@@ -31,7 +31,7 @@
 
 | 印刷句 | 本批 |
 |---|---|
-| You get +1 combat | **不译**（Constant；待常时 Grant IR） |
+| You get +1 combat | ✅ `LOGAN_HASTINGS_12018_CONSTANT_JSON`（`stat:skill_combat` · `while_in_play`；同 01518） |
 | After you defeat… Gain 1 | ✅ `reaction:0` |
 
 ---

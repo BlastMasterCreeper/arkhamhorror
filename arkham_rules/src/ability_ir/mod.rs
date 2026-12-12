@@ -217,6 +217,15 @@ pub enum StepField {
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
     CauseSource,
+    /// Typed causing named-flow id for the current effect frame, resolved by **multi-hop**
+    /// nest / `provenance_flow_id` ancestry walk (same discipline as [`Self::CauseSource`]).
+    /// Skip pure effect leaves (`take_damage` / `deal.assignable` / …); land on the occasion
+    /// envelope (e.g. `seq.enemy.attack`). Guard Dog: damage WHEN under enemy attack.
+    CausingFlow,
+    /// Affliction **leg recipients** on the current damage/horror frame (set).
+    /// Assignable deals may stamp many legs (investigator + assets); singleton when
+    /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
+    Subjects,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -334,6 +343,9 @@ pub enum CondTagged {
     /// Relation: `{"eq": [left, right]}`.
     #[serde(rename = "eq")]
     Eq(Val, Val),
+    /// Membership: `{"includes": [set, elem]}` — elem ∈ set (e.g. source ∈ step.subjects).
+    #[serde(rename = "includes")]
+    Includes(Val, Val),
     #[serde(rename = "cmp")]
     Cmp { left: Val, op: CmpOp, right: Val },
     /// Prior / current settle CREATED count (effect-frame fact).
@@ -359,6 +371,10 @@ impl Cond {
 
     pub fn eq(left: Val, right: Val) -> Self {
         Self::Tagged(CondTagged::Eq(left, right))
+    }
+
+    pub fn includes(set: Val, elem: Val) -> Self {
+        Self::Tagged(CondTagged::Includes(set, elem))
     }
 
     pub fn all(xs: Vec<Cond>) -> Self {
@@ -835,6 +851,61 @@ pub enum FilterEntity {
     InvestigatorOrAllyAsset,
 }
 
+/// Trait polarity on [`CandidateFilter`] — one field, not twin include/exclude sugars.
+///
+/// | JSON | Meaning |
+/// |---|---|
+/// | `["Arkham"]` | must have **all** (shorthand) |
+/// | `{ "all": […] }` | must have all |
+/// | `{ "any": […] }` | must have any (OR) |
+/// | `{ "none": ["Elite"] }` | must have **none** (*non-[[Elite]]*) |
+///
+/// **Ban** top-level `trait_exclude` / `traits_any` / bool `elite`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TraitsConstraint {
+    AllList(Vec<String>),
+    Polar {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        all: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        any: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        none: Vec<String>,
+    },
+}
+
+impl TraitsConstraint {
+    pub fn none_of(traits: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self::Polar {
+            all: Vec::new(),
+            any: Vec::new(),
+            none: traits.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    pub fn none_list(&self) -> &[String] {
+        match self {
+            Self::AllList(_) => &[],
+            Self::Polar { none, .. } => none.as_slice(),
+        }
+    }
+
+    pub fn any_list(&self) -> &[String] {
+        match self {
+            Self::AllList(_) => &[],
+            Self::Polar { any, .. } => any.as_slice(),
+        }
+    }
+
+    pub fn all_list(&self) -> &[String] {
+        match self {
+            Self::AllList(xs) => xs.as_slice(),
+            Self::Polar { all, .. } => all.as_slice(),
+        }
+    }
+}
+
 /// Structural candidate filter (design/21) — composable fields + [`Val`] seats.
 ///
 /// First-pass translation writes these fields explicitly; **no** preset phrase sugars.
@@ -848,18 +919,13 @@ pub struct CandidateFilter {
     pub at: Option<Val>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exhausted: Option<bool>,
-    /// `Some(false)` = non-Elite only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub elite: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owned_by: Option<Val>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub card_types: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub traits: Vec<String>,
-    /// Match any of these traits (OR).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub traits_any: Vec<String>,
+    /// Trait polarity (`all` / `any` / `none`); array shorthand = all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traits: Option<TraitsConstraint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1299,6 +1365,10 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
             validate_val(l)?;
             validate_val(r)
         }
+        Cond::Tagged(CondTagged::Includes(set, elem)) => {
+            validate_val(set)?;
+            validate_val(elem)
+        }
         Cond::Tagged(CondTagged::Cmp { left, right, .. }) => {
             validate_val(left)?;
             validate_val(right)
@@ -1360,6 +1430,11 @@ fn validate_cast_flow_env(
     // ban env scalar sugar (same class as deal.damage_bonus).
     if env.contains_key("shroud_modifier") {
         return Err(AbilityIrError::NestEnvBadRef("shroud_modifier".into()));
+    }
+    // BuffType is Store payload discrimination (MODIFIER|RESTRICTION|LISTENER);
+    // card IR expands FoldStat fields only — ban buff_type env sugar.
+    if env.contains_key("buff_type") {
+        return Err(AbilityIrError::NestEnvBadRef("buff_type".into()));
     }
     for v in env.values() {
         match v {
@@ -2336,7 +2411,6 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 2,
@@ -2993,7 +3067,6 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
                     "bearer": "memory:picked_location",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "stat": "shroud",
                     "op": "sub",
                     "value": 2
@@ -3020,9 +3093,42 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
+/// 01518 Beat Cop — Constant: You get +1 [combat].
 ///
-/// Constant +1 combat is a Grant mount (not this AbilitySpec).
+/// In play only (default Constant zone; card does not name hand/discard/…).
+/// `ability_kind: constant` → enter_play / `WHILE_IN_PLAY` mount strategy
+/// (same shape as other AbilitySpecIr; ≠ Permanent slot Grant).
+/// Body = expanded `seq.effect.register` FoldStat → MOD-Q-SKILL.
+/// Ban `buff_type` (Store BuffType discriminant; not card IR).
+pub const BEAT_COP_01518_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01518 Beat Cop — free: discard self → 1 damage to an enemy here.
 pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3077,6 +3183,8 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
 }"#;
 
 /// 01576 Stray Cat — free: discard self → automatically evade a non-Elite enemy here.
+///
+/// *non-[[Elite]]* → `traits: { "none": ["Elite"] }` — **ban** `elite` / `trait_exclude`.
 pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -3124,7 +3232,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
                 "ref": "controller"
               }
             },
-            "elite": false
+            "traits": { "none": ["Elite"] }
           }
         }
       }
@@ -3132,9 +3240,38 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
+/// 01533 Dr. Milan Christopher — Constant: You get +1 [intellect].
 ///
-/// Constant +1 intellect is a Grant mount (not this AbilitySpec).
+/// Same shape as Beat Cop Constant; in play → FoldStat `skill_intellect`.
+pub const DR_MILAN_01533_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01533 Dr. Milan Christopher — after successful investigation: gain 1 resource.
 pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3171,6 +3308,10 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 }"#;
 
 /// 01521 Guard Dog — when an enemy attack deals damage to Guard Dog: 1 damage to attacker.
+/// Hook stays on `take_damage` WHEN (asset may be one assigned leg among many). Cond:
+/// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
+/// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
+/// addressed party (often the investigator), not “this card got a leg”.
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3179,12 +3320,26 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "target"
+        "includes": [
+          {
+            "step": "subjects"
+          },
+          {
+            "ref": "source"
+          }
+        ]
       },
       {
-        "ref": "source"
+        "eq": [
+          {
+            "step": "causing_flow"
+          },
+          {
+            "lit": "seq.enemy.attack"
+          }
+        ]
       }
     ]
   },
@@ -8094,10 +8249,12 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
                 "zones": [
                   "discard"
                 ],
-                "traits_any": [
-                  "Tool",
-                  "Weapon"
-                ],
+                "traits": {
+                  "any": [
+                    "Tool",
+                    "Weapon"
+                  ]
+                },
                 "owned_by": {
                   "ref": "controller"
                 }
@@ -8982,9 +9139,36 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
+/// 12046 Olivier Bishop — Constant: You get +1 [agility].
+pub const OLIVIER_BISHOP_12046_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12046 Olivier Bishop — free: exhaust → move to connecting location.
-///
-/// Constant "+1 agility" is a separate Grant unit (schema gap / not this IR).
 pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
@@ -9647,9 +9831,37 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   ]
 }"#;
 
+/// 12018 Logan Hastings — Constant: You get +1 [combat].
+pub const LOGAN_HASTINGS_12018_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12018 Logan Hastings — reaction after you defeat an enemy.
 ///
-/// Constant "+1 combat" is a separate ability unit (not this JSON).
 /// Hook on defeat named flow AFTER; exhaust is ability cost.
 /// Same "you defeat" Cond as 01522: `controller_of(cause_source) == controller`.
 pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
@@ -10361,6 +10573,18 @@ mod tests {
 
     #[test]
     fn logan_hastings_12018_reaction_loads_and_round_trips() {
+        let constant = load_ability_json(LOGAN_HASTINGS_12018_CONSTANT_JSON).expect("12018 constant");
+        assert_eq!(constant.ability_kind, AbilityKind::Constant);
+        match &constant.effects.steps[0] {
+            EffIr::Flow { env, .. } => {
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_combat".into())));
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected combat FoldStat, got {other:?}"),
+        }
+        let again_c = serde_json::to_string(&constant).unwrap();
+        assert_eq!(load_ability_json(&again_c).unwrap(), constant);
+
         let spec = load_ability_json(LOGAN_HASTINGS_12018_REACTION_JSON).expect("12018");
         assert_eq!(spec.ability_kind, AbilityKind::Reaction);
         assert_eq!(spec.hook.flow_id, "seq.enemy.defeat");
@@ -11194,7 +11418,25 @@ mod tests {
             other => panic!("expected implicit investigate Ask, got {other:?}"),
         }
 
-        let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518");
+        let cop_const = load_ability_json(BEAT_COP_01518_CONSTANT_JSON).expect("01518 constant");
+        assert_eq!(cop_const.ability_kind, AbilityKind::Constant);
+        assert!(cop_const.costs.steps().is_empty());
+        match &cop_const.effects.steps[0] {
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.register");
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_combat".into())));
+                assert_eq!(env.get("op"), Some(&EnvValue::Str("add".into())));
+                assert_eq!(env.get("value"), Some(&EnvValue::Int(1)));
+                assert_eq!(
+                    env.get("bearer"),
+                    Some(&EnvValue::Str("controller".into()))
+                );
+            }
+            other => panic!("expected register FoldStat, got {other:?}"),
+        }
+
+        let cop = load_ability_json(BEAT_COP_01518_FREE_JSON).expect("01518 free");
         assert_eq!(cop.ability_kind, AbilityKind::Free);
         assert_eq!(cop.costs, PayBody::one(pay_discard_source()));
         match &cop.effects.steps[0] {
@@ -11214,14 +11456,37 @@ mod tests {
         let cat = load_ability_json(STRAY_CAT_01576_FREE_JSON).expect("01576");
         assert_eq!(cat.costs, PayBody::one(pay_discard_source()));
         match &cat.effects.steps[0] {
-            EffIr::Ask { cont, .. } => match cont.as_ref() {
-                EffIr::Flow { flow_id, env, .. } => {
-                    assert_eq!(flow_id, "seq.effect.evade");
-                    assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+            EffIr::Ask { cont, candidates, .. } => {
+                match candidates {
+                    CandidatesIr::Filter(f) => {
+                        let traits = f.traits.as_ref().expect("traits polarity");
+                        assert_eq!(traits.none_list(), &["Elite".to_string()]);
+                    }
+                    other => panic!("expected filter, got {other:?}"),
                 }
-                other => panic!("expected evade, got {other:?}"),
-            },
+                match cont.as_ref() {
+                    EffIr::Flow { flow_id, env, .. } => {
+                        assert_eq!(flow_id, "seq.effect.evade");
+                        assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+                    }
+                    other => panic!("expected evade, got {other:?}"),
+                }
+            }
             other => panic!("expected ask, got {other:?}"),
+        }
+
+        let milan_c = load_ability_json(DR_MILAN_01533_CONSTANT_JSON).expect("01533 constant");
+        assert_eq!(milan_c.ability_kind, AbilityKind::Constant);
+        match &milan_c.effects.steps[0] {
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.register");
+                assert_eq!(
+                    env.get("stat"),
+                    Some(&EnvValue::Str("skill_intellect".into()))
+                );
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected intellect FoldStat, got {other:?}"),
         }
 
         let milan = load_ability_json(DR_MILAN_01533_REACTION_JSON).expect("01533");
@@ -11241,7 +11506,16 @@ mod tests {
         assert_eq!(dog.hook.slot, HookSlot::When);
         assert_eq!(
             dog.condition.normalize(),
-            Cond::eq(Val::step(StepField::Target), Val::entity(EntityRef::Source))
+            Cond::all(vec![
+                Cond::includes(
+                    Val::step(StepField::Subjects),
+                    Val::entity(EntityRef::Source),
+                ),
+                Cond::eq(
+                    Val::step(StepField::CausingFlow),
+                    Val::lit_str("seq.enemy.attack"),
+                ),
+            ])
         );
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
@@ -11273,8 +11547,10 @@ mod tests {
             KNIFE_01586_ACTION_JSON,
             KNIFE_01586_ACTION_DISCARD_JSON,
             FLASHLIGHT_01587_ACTION_JSON,
+            BEAT_COP_01518_CONSTANT_JSON,
             BEAT_COP_01518_FREE_JSON,
             STRAY_CAT_01576_FREE_JSON,
+            DR_MILAN_01533_CONSTANT_JSON,
             DR_MILAN_01533_REACTION_JSON,
             GUARD_DOG_01521_REACTION_JSON,
             DARK_MEMORY_01513_PLAY_JSON,
@@ -12317,6 +12593,17 @@ mod tests {
             other => panic!("expected gain flow, got {other:?}"),
         }
 
+        let olivier_c =
+            load_ability_json(OLIVIER_BISHOP_12046_CONSTANT_JSON).expect("12046 constant");
+        assert_eq!(olivier_c.ability_kind, AbilityKind::Constant);
+        match &olivier_c.effects.steps[0] {
+            EffIr::Flow { env, .. } => {
+                assert_eq!(env.get("stat"), Some(&EnvValue::Str("skill_agility".into())));
+                assert_eq!(env.get("lifetime"), Some(&EnvValue::Str("while_in_play".into())));
+            }
+            other => panic!("expected agility FoldStat, got {other:?}"),
+        }
+
         let olivier = load_ability_json(OLIVIER_BISHOP_12046_FREE_JSON).expect("12046");
         assert_eq!(olivier.ability_kind, AbilityKind::Free);
         assert_eq!(olivier.costs, PayBody::one(pay_exhaust_source()));
@@ -13286,6 +13573,94 @@ mod tests {
     }
 
     #[test]
+    fn rejects_elite_and_trait_exclude_filter_sugar() {
+        // *non-[[Elite]]* = traits:{none:["Elite"]}; ban elite / trait_exclude.
+        let elite = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "x:enemy",
+      "kind": "target_entity",
+      "bind_key": "picked_enemy",
+      "cont": { "pass": null },
+      "candidates": {
+        "filter": {
+          "entity": "enemy",
+          "elite": false
+        }
+      }
+    }
+  }]
+}"#;
+        assert!(
+            load_ability_json(elite).is_err(),
+            "elite bool filter sugar must fail load"
+        );
+        let exclude = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "x:enemy",
+      "kind": "target_entity",
+      "bind_key": "picked_enemy",
+      "cont": { "pass": null },
+      "candidates": {
+        "filter": {
+          "entity": "enemy",
+          "trait_exclude": ["Elite"]
+        }
+      }
+    }
+  }]
+}"#;
+        assert!(
+            load_ability_json(exclude).is_err(),
+            "trait_exclude twin-field sugar must fail load"
+        );
+    }
+
+    #[test]
+    fn rejects_buff_type_env_sugar() {
+        // BuffType is Store discriminant — card IR expands FoldStat fields only.
+        let json = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "flow": {
+      "flow_id": "seq.effect.register",
+      "env": {
+        "bearer": "controller",
+        "lifetime": "while_in_play",
+        "buff_type": "modifier",
+        "stat": "skill_combat",
+        "op": "add",
+        "value": 1
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("buff_type sugar");
+        assert!(
+            err.to_string().contains("buff_type"),
+            "expected buff_type rejection, got {err}"
+        );
+    }
+
+    #[test]
     fn rejects_this_skill_test_register_before_skill_test() {
         let json = r#"{
           "ability_id": "play:0",
@@ -13304,7 +13679,6 @@ mod tests {
                       "bearer": "controller",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "plan_kind": "attack_damage",
                       "op": "add",
                       "value": 1

@@ -7,7 +7,7 @@
 | 卡 | kind | 要点 |
 |---|---|---|
 | **12145** Downtown | reaction | discover AFTER + `at_source_location` → gain_resource |
-| **12046** Olivier | free | `exhaust` source → Ask connecting → move（Constant 另案） |
+| **12046** Olivier | free + constant | Constant +1 agility FoldStat；`exhaust` → Ask connecting → move |
 | **12184** Sewer | forced | move AFTER + `destination_is_source_location` → lose_action |
 | **12188** Zealot | forced | zone.move AFTER + subject∧enter_play → place_doom；Aloof 挂载 |
 | **12132** Mutated | forced | defeat **WHEN** + subject → horror@地点全员 |
@@ -25,6 +25,6 @@
 ## 本批记下的缺口（未发明糖）
 
 - **12185–87**：缺封闭 end_turn hook
-- **Constant**「You get +1 …」
+- ~~**Constant**「You get +1 …」~~ → 已落地：01518 / 01533 / 12018 / 12046（`traits`/`skill_*` FoldStat）
 - **Jim Culver**：伤/恐复合 hook
 - **Dorothy**：`succeed_by` 精确值

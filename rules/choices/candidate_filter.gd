@@ -7,7 +7,11 @@ extends RefCounted
 var entity: StringName = &"enemy"
 var zones: Array[StringName] = []
 var at: StringName = &""
+## Must have all (traits polarity `all` / array shorthand).
 var traits: Array[StringName] = []
+## Must have any (traits polarity `any`).
+var traits_any: Array[StringName] = []
+## Must have none (traits polarity `none`; *non-[[Elite]]* → [Elite]).
 var trait_exclude: Array[StringName] = []
 var keywords: Array[StringName] = []
 var keyword_exclude: Array[StringName] = []
@@ -101,8 +105,20 @@ static func _merge_dict(f: CandidateFilter, d: Dictionary) -> void:
 	if d.has("engaged_with"):
 		f.engaged_with = StringName(str(d["engaged_with"]))
 	f.zones = _to_name_array(d.get("zones", f.zones))
-	f.traits = _to_name_array(d.get("traits", f.traits))
-	f.trait_exclude = _to_name_array(d.get("trait_exclude", f.trait_exclude))
+	## traits polarity: array = all; { all / any / none }. Twin `trait_exclude` only as legacy map.
+	if d.has("traits"):
+		var tr: Variant = d["traits"]
+		if tr is Array:
+			f.traits = _to_name_array(tr)
+		elif typeof(tr) == TYPE_DICTIONARY:
+			var td: Dictionary = tr
+			f.traits = _to_name_array(td.get("all", []))
+			f.traits_any = _to_name_array(td.get("any", []))
+			f.trait_exclude = _to_name_array(td.get("none", []))
+		else:
+			f.traits = _to_name_array(tr)
+	if d.has("trait_exclude") and f.trait_exclude.is_empty():
+		f.trait_exclude = _to_name_array(d.get("trait_exclude", []))
 	f.keywords = _to_name_array(d.get("keywords", f.keywords))
 	f.keyword_exclude = _to_name_array(d.get("keyword_exclude", f.keyword_exclude))
 	f.card_types = _to_name_array(d.get("card_types", f.card_types))

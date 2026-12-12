@@ -940,18 +940,51 @@
     "location": {},
     "encounter_code": "",
     "ability_hints": [
+      "constant",
       "fast"
     ],
     "text": "You get +1 [combat].\n[fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.",
     "ability_segments": [
       {
+        "kind": "constant",
+        "body": "You get +1 [combat].",
+        "index": 0
+      },
+      {
         "kind": "fast",
         "body": "Discard Beat Cop: Deal 1 damage to an enemy at your location.",
-        "index": 0
+        "index": 1
       }
     ],
     "duplicate_of": "01018",
     "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "while_in_play",
+                "stat": "skill_combat",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
       {
         "ability_id": "free:0",
         "ability_kind": "free",
@@ -1141,12 +1174,26 @@
           "slot": "WHEN"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "target"
+              "includes": [
+                {
+                  "step": "subjects"
+                },
+                {
+                  "ref": "source"
+                }
+              ]
             },
             {
-              "ref": "source"
+              "eq": [
+                {
+                  "step": "causing_flow"
+                },
+                {
+                  "lit": "seq.enemy.attack"
+                }
+              ]
             }
           ]
         },
@@ -1710,14 +1757,20 @@
     "location": {},
     "encounter_code": "",
     "ability_hints": [
+      "constant",
       "reaction"
     ],
     "text": "You get +1 [intellect].\n[reaction] After you successfully investigate: Gain 1 resource.",
     "ability_segments": [
       {
+        "kind": "constant",
+        "body": "You get +1 [intellect].",
+        "index": 0
+      },
+      {
         "kind": "reaction",
         "body": "After you successfully investigate: Gain 1 resource.",
-        "index": 0
+        "index": 1
       }
     ],
     "compiled_abilities": [
@@ -1734,6 +1787,33 @@
     ],
     "duplicate_of": "01033",
     "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "while_in_play",
+                "stat": "skill_intellect",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
       {
         "ability_id": "reaction:0",
         "ability_kind": "reaction",
@@ -2639,7 +2719,6 @@
                           "bearer": "controller",
                           "lifetime": "duration",
                           "duration": "this_skill_test",
-                          "buff_type": "modifier",
                           "plan_kind": "attack_damage",
                           "op": "add",
                           "value": 2,
@@ -3877,7 +3956,11 @@
                       "ref": "controller"
                     }
                   },
-                  "elite": false
+                  "traits": {
+                    "none": [
+                      "Elite"
+                    ]
+                  }
                 }
               }
             }
@@ -4478,7 +4561,6 @@
                           "bearer": "memory:picked_location",
                           "lifetime": "duration",
                           "duration": "this_skill_test",
-                          "buff_type": "modifier",
                           "stat": "shroud",
                           "op": "sub",
                           "value": 2
