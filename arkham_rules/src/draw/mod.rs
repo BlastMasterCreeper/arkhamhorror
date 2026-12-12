@@ -2,11 +2,48 @@
 //!
 //! Thin cut: deck → hand via [`Intent::MoveCard`]; empty deck → shuffle discard
 //! into deck + 1 horror (inline then · 23 #6); both piles empty → nest
-//! `seq.draw.empty_piles_defeated` (23 #8). No revelation / encounter draw.
+//! `seq.draw.empty_piles_defeated` (23 #8).
+//!
+//! Detachable draw-step envelopes ([`DRAW_ENCOUNTER_STEP_FLOWS`] /
+//! [`DRAW_INVESTIGATOR_STEP_FLOWS`]) parallel skill-test unpack: hooks mount
+//! `(seq.draw.*.g1_draw|d1_collect, WOULD|WHEN|AFTER)` — not only the whole
+//! `seq.draw.encounter` / `seq.draw.investigator` outer envelope.
 
 use crate::intent::{commit, Intent};
-use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
+use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
 use crate::world::{Audience, Seat, Snapshot, TOKEN_SUPPLY};
+
+/// Outer encounter-draw envelope (Mythos 1.4 / draw encounter).
+pub const DRAW_ENCOUNTER_FLOW: &str = "seq.draw.encounter";
+/// Detachable G1 Draw step (collect + reveal PreImpact window).
+pub const DRAW_ENCOUNTER_G1_DRAW: &str = "seq.draw.encounter.g1_draw";
+/// Detachable G2 Peril register step.
+pub const DRAW_ENCOUNTER_G2_PERIL: &str = "seq.draw.encounter.g2_peril";
+/// Detachable G4 resolve / finalize step.
+pub const DRAW_ENCOUNTER_G4_RESOLVE: &str = "seq.draw.encounter.g4_resolve";
+
+/// Encounter draw detachable step envelopes (stable order).
+pub const DRAW_ENCOUNTER_STEP_FLOWS: &[&str] = &[
+    DRAW_ENCOUNTER_G1_DRAW,
+    DRAW_ENCOUNTER_G2_PERIL,
+    DRAW_ENCOUNTER_G4_RESOLVE,
+];
+
+/// Outer investigator-draw envelope.
+pub const DRAW_INVESTIGATOR_FLOW: &str = "seq.draw.investigator";
+/// Detachable D1 collect step.
+pub const DRAW_INVESTIGATOR_D1_COLLECT: &str = "seq.draw.investigator.d1_collect";
+/// Detachable D2 reveal step.
+pub const DRAW_INVESTIGATOR_D2_REVEAL: &str = "seq.draw.investigator.d2_reveal";
+/// Detachable D3 enter-hand step.
+pub const DRAW_INVESTIGATOR_D3_ENTER_HAND: &str = "seq.draw.investigator.d3_enter_hand";
+
+/// Investigator draw detachable step envelopes (stable order).
+pub const DRAW_INVESTIGATOR_STEP_FLOWS: &[&str] = &[
+    DRAW_INVESTIGATOR_D1_COLLECT,
+    DRAW_INVESTIGATOR_D2_REVEAL,
+    DRAW_INVESTIGATOR_D3_ENTER_HAND,
+];
 
 #[derive(Clone, Debug)]
 pub struct DrawInvestigatorSpec {
@@ -191,6 +228,96 @@ pub fn empty_piles_defeated(
     }
 }
 
+/// Nest outer [`DRAW_ENCOUNTER_FLOW`] and detachable step envelopes
+/// ([`DRAW_ENCOUNTER_STEP_FLOWS`]), parallel to skill-test unpack.
+///
+/// G1 uses `no_envelope_slot` + brick-boundary [`TimingSlot::Would`] /
+/// [`TimingSlot::When`] so cancel mounts (01565 Ward) see the drawn subject
+/// as PreImpact WOULD — not the whole outer draw envelope WOULD.
+pub fn run_encounter_steps_in_seq(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+) -> Result<(), DrawError> {
+    let nested = rt.nest(
+        snap,
+        Trigger::new(DRAW_ENCOUNTER_FLOW),
+        RunOpts::default(),
+        |snap, rt| {
+            // G1 Draw — detachable envelope; WOULD/WHEN at brick boundary.
+            rt.nest(
+                snap,
+                Trigger::new(DRAW_ENCOUNTER_G1_DRAW),
+                RunOpts {
+                    no_envelope_slot: true,
+                    ..RunOpts::default()
+                },
+                |snap, rt| {
+                    rt.offer_slot(snap, TimingSlot::Would)?;
+                    rt.offer_slot(snap, TimingSlot::When)?;
+                    Ok(())
+                },
+            )?;
+            // G2 Peril register — empty envelope (WHEN/AFTER available).
+            rt.nest(
+                snap,
+                Trigger::new(DRAW_ENCOUNTER_G2_PERIL),
+                RunOpts::default(),
+                |_snap, _rt| Ok(()),
+            )?;
+            // G4 resolve / finalize.
+            rt.nest(
+                snap,
+                Trigger::new(DRAW_ENCOUNTER_G4_RESOLVE),
+                RunOpts::default(),
+                |_snap, _rt| Ok(()),
+            )?;
+            Ok(())
+        },
+    );
+    match nested {
+        Ok(()) => Ok(()),
+        Err(SeqError::Cancelled) => Ok(()),
+        Err(e) => Err(DrawError::Seq(e)),
+    }
+}
+
+/// Nest outer [`DRAW_INVESTIGATOR_FLOW`] and detachable D1–D3 step envelopes.
+pub fn run_investigator_steps_in_seq(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+) -> Result<(), DrawError> {
+    let nested = rt.nest(
+        snap,
+        Trigger::new(DRAW_INVESTIGATOR_FLOW),
+        RunOpts::default(),
+        |snap, rt| {
+            for flow in DRAW_INVESTIGATOR_STEP_FLOWS {
+                let opts = if *flow == DRAW_INVESTIGATOR_D1_COLLECT {
+                    RunOpts {
+                        no_envelope_slot: true,
+                        ..RunOpts::default()
+                    }
+                } else {
+                    RunOpts::default()
+                };
+                rt.nest(snap, Trigger::new(*flow), opts, |snap, rt| {
+                    if *flow == DRAW_INVESTIGATOR_D1_COLLECT {
+                        rt.offer_slot(snap, TimingSlot::Would)?;
+                        rt.offer_slot(snap, TimingSlot::When)?;
+                    }
+                    Ok(())
+                })?;
+            }
+            Ok(())
+        },
+    );
+    match nested {
+        Ok(()) => Ok(()),
+        Err(SeqError::Cancelled) => Ok(()),
+        Err(e) => Err(DrawError::Seq(e)),
+    }
+}
+
 /// Draw then nest empty-piles defeat when both piles were empty mid-draw.
 pub fn draw_investigator_resolving_empty(
     snap: Snapshot,
@@ -333,6 +460,59 @@ mod tests {
             },
             ..Snapshot::default()
         }
+    }
+
+    #[test]
+    fn detachable_encounter_step_flows_emit_would_on_g1() {
+        use crate::choice::AutoChoiceMode;
+        use crate::response::{
+            AbilityResponseMode, ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts,
+        };
+
+        let mut snap = Snapshot::default();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        // 01565-shaped mount: WOULD on detachable G1, not outer seq.draw.encounter.
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction(
+                "ward",
+                DRAW_ENCOUNTER_G1_DRAW,
+                TimingSlot::Would,
+                "inv1",
+                "",
+            ),
+            ResponseFireBody::Trace,
+        ));
+
+        run_encounter_steps_in_seq(&mut snap, &mut rt).unwrap();
+        assert!(rt.fire_log.iter().any(|id| id == "ward"));
+        assert!(rt.bus.events.iter().any(|e| {
+            e.sequence_id == DRAW_ENCOUNTER_G1_DRAW && e.slot == TimingSlot::Would
+        }));
+        assert!(rt.bus.events.iter().any(|e| {
+            e.sequence_id == DRAW_ENCOUNTER_G1_DRAW && e.slot == TimingSlot::When
+        }));
+        for flow in DRAW_ENCOUNTER_STEP_FLOWS {
+            assert!(
+                rt.bus
+                    .events
+                    .iter()
+                    .any(|e| e.sequence_id == *flow && e.slot == TimingSlot::After),
+                "missing AFTER for {flow}"
+            );
+        }
+    }
+
+    #[test]
+    fn draw_step_envelope_flow_ids_match_constants() {
+        assert_eq!(DRAW_ENCOUNTER_STEP_FLOWS.len(), 3);
+        assert_eq!(DRAW_ENCOUNTER_STEP_FLOWS[0], DRAW_ENCOUNTER_G1_DRAW);
+        assert_eq!(DRAW_INVESTIGATOR_STEP_FLOWS.len(), 3);
+        assert_eq!(DRAW_INVESTIGATOR_STEP_FLOWS[0], DRAW_INVESTIGATOR_D1_COLLECT);
     }
 
     #[test]

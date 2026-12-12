@@ -7,6 +7,21 @@
 
 ---
 
+## 术语改写 · Fight / Attack / Combat
+
+官方/第三方简中常把三者都压成「攻击／战斗」，引擎与卡面不可区分。个人版正文与文档统一：
+
+| English | 简中 | 用途 |
+|---------|------|------|
+| **Fight** | **战斗** | 行动类型 / 粗体指示符；`action_type`；effects 里 Fight perform |
+| **Attack** | **攻击** | Fight perform 的结算物（*this/that attack*）；亦敌人攻击 / `seq.enemy.attack` |
+| **Combat** | **武力** | 技能 `[combat]` / 武力技能值（对齐意志/智慧/敏捷） |
+| **attack attempt** | **攻击尝试** | 调查员攻击过程中的武力技能检定（平行「躲避尝试」）；**禁**「战斗尝试」 |
+
+例：*Fight. This attack uses [agility]…* → **战斗。**本次**攻击**使用敏捷……（Fight perform → 结算为攻击）；*Cancel that attack* → 取消该次**攻击**（≠ 取消 `action_type`）。
+
+---
+
 ## 默认模型（技能）
 
 区划对齐 Grimoire（OQ-01-03 重裁）：投入 → **`LIMBO` / `LimboKind.COMMITTED`**（与显现用的 `RESOLVING` 分子区）。
@@ -46,7 +61,7 @@
 
 **ZH**
 
-> 仅可投入对敌人的攻击或躲避尝试中的技能检定。**投入 Daring 后，**该敌人在本次检定期间获得反击（retaliate）和警戒（alert）。本次检定结束后，抽 1 张牌。
+> 仅可投入对敌人的攻击尝试或躲避尝试中的技能检定。**投入 Daring 后，**该敌人在本次检定期间获得反击（retaliate）和警戒（alert）。本次检定结束后，抽 1 张牌。
 
 ### 引擎映射（个人版）
 
@@ -101,13 +116,13 @@
 
 **ZH**
 
-> [行动]：调查。本次调查中，**你可以使用意志代替智力，并获得 +1 技能值**（二者同属可选；不选则都不适用）。若成功，花费 1 或 2 充能。…
+> [行动]：调查。本次调查中，**你可以使用意志代替智慧，并获得 +1 技能值**（二者同属可选；不选则都不适用）。若成功，花费 1 或 2 充能。…
 
 ### 引擎映射（个人版）
 
 | 句 | 译法 |
 |---|---|
-| may use will instead of int **and get +1** | 一次 PI 确认：接受 → 本调查 skill=will **且** +1；拒绝 → 仍用智力、无此句 +1 |
+| may use will instead of int **and get +1** | 一次 PI 确认：接受 → 本调查 skill=will **且** +1；拒绝 → 仍用智慧、无此句 +1 |
 | 成功后 spend charges / 发现线索 | 仍在检定 ST.7 等原槽；与 `may` 包无关 |
 
 ---
@@ -128,7 +143,7 @@
 
 **ZH**
 
-> [行动] 花费 1 弹药：攻击。**你可以使用敏捷代替战斗，并获得 +2 技能值**（同属可选）。本次攻击造成 +1 伤害。本次攻击忽略冷漠（aloof）。
+> [行动] 花费 1 弹药：战斗。**你可以使用敏捷代替武力，并获得 +2 技能值**（同属可选）。本次攻击造成 +1 伤害。本次攻击忽略冷漠（aloof）。
 
 ### 引擎映射（个人版）
 
@@ -222,7 +237,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 >
 > - **快速路径：** 该次发起全程按 **快速**（*仅可在你的回合打出*）：**不**花费 Play 行动。
 > - **减费路径：** 该次发起的资源费用 **减少 2**（不低于 0）；可行性按折后费用判断。Play 行动花费不变（不是快速）。
-> - **加值路径：** 在该事件结算期间进行技能检定时，你得到 **+2 技能值**（**无类型**·只叠检定结果轴）。**不**改调查员印刷的带类型技能（意志/智力/战力/敏捷）。
+> - **加值路径：** 在该事件结算期间进行技能检定时，你得到 **+2 技能值**（**无类型**·只叠检定结果轴）。**不**改调查员印刷的带类型技能（意志/智慧/武力/敏捷）。
 >
 > 这 **不是** 对默认行动打出发起的 Would / 时点改写。
 
@@ -362,10 +377,62 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 ---
 
+## 01023 / 01523 · Dodge（躲避）
+
+### 官方印刷（ArkhamDB）
+
+> Fast. Play when an enemy attacks an investigator at your location.
+> Cancel that attack.
+
+### 问题
+
+印刷 *when an enemy attacks* 未区分 PreImpact / 发起后。**Cancel that attack** 只能在攻击尚未成功发起时生效；挂 WHEN（发起 impact 后）已晚。同模 **12026** Counterattack 官方用 *before resolving that attack* 钉死结算前。
+
+### 改写
+
+**EN**
+
+> Fast. Play when an enemy **would attack** an investigator at your location.
+> Cancel that attack.
+
+（不给中文版：现有简中不规范，不以中文为对照源。）
+
+### 引擎映射
+
+| 句 | 译法 |
+|---|---|
+| Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, WOULD)`** + Cond 目标与控制者同地点 |
+| Cancel that attack | Nest `seq.interrupt.cancel` @ current sequence |
+
+（对齐 **12026** Counterattack 的 Cancel 锚。）
+
+---
+
+## 01078 / 01578 · Cunning Distraction（狡黠干扰）
+
+### 官方印刷（ArkhamDB）— **不改描述**（Crystal：静默吃掉默认）
+
+> **Evade.** Automatically evade all enemies at your location.
+
+### 引擎映射（01578 已落地）
+
+| 句 | 译法 |
+|---|---|
+| **Evade.** | `action_type: evade`（能力属性）；**禁止**默认挂 `seq.action.evade` |
+| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + `target: each_in enemies_at location_of(controller)` |
+
+01078 同文；本批 rcore 只落 01578 IR（01078 imported 尚无 `ability_spec_ir`）。
+
+---
+
 ## 变更记录
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
+| 2026-12-11 | 01078 / 01578 Cunning | 不改描述；`action_type: evade` + 仅 automatic evade；禁默认躲避尝试 |
+| 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
+| 2026-12-10 | 01078 / 01578 Cunning Distraction | Action=能力属性；IR `seq.effect.evade` `automatic` |
+| 2026-12-10 | 01023 / 01523 Dodge | *would attack*；IR hook WOULD（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-07 | 02003 Jenny Barnes | 个人版仅 collect→gain 用词归一；additional 仍＝Fold（对齐 01039 / 98003） |
 | 2026-12-07 | 98003 Sacrificial Beast | 个人版拆 Gain 禁与数量修正禁；Jenny additional＝Fold，非第二次 Gain；官方 FAQ 不兼容 |
 | 2026-12-01 | 05319 / 08016 | 无改写；打出他人牌控制权 + 08016 共付对照 |

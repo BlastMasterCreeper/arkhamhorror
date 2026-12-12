@@ -97,20 +97,24 @@ static func settle_amount_plan(
 		return {"ok": false, "settled": 0, "subjects": [] as Array[StringName]}
 	match plan.kind:
 		AhcEnums.ModifierPlanKind.ATTACK_DAMAGE:
-			return _settle_attack_damage(game_ctx, plan)
+			return _settle_attack_damage(game_ctx, plan, ctx)
 		AhcEnums.ModifierPlanKind.DISCOVER:
 			return _settle_discover(game_ctx, plan, ctx.get("inv_id", &"") as StringName)
 		_:
 			return {"ok": false, "error": &"unknown_plan_kind", "settled": 0, "subjects": [] as Array[StringName]}
 
 
-static func _settle_attack_damage(game_ctx: GameContext, plan: AmountPlan) -> Dictionary:
+static func _settle_attack_damage(
+	game_ctx: GameContext, plan: AmountPlan, ctx: Dictionary = {}
+) -> Dictionary:
 	if plan.effect_shape == AhcEnums.AmountEffectShape.ASSIGN:
-		return _settle_attack_assignable(game_ctx, plan)
-	return _settle_attack_determined(game_ctx, plan)
+		return _settle_attack_assignable(game_ctx, plan, ctx)
+	return _settle_attack_determined(game_ctx, plan, ctx)
 
 
-static func _settle_attack_assignable(game_ctx: GameContext, plan: AmountPlan) -> Dictionary:
+static func _settle_attack_assignable(
+	game_ctx: GameContext, plan: AmountPlan, ctx: Dictionary = {}
+) -> Dictionary:
 	## 有分配：nest damage.assignable（内侧 Assign+Apply）。
 	var amount := plan.amount
 	var subjects: Array[StringName] = []
@@ -123,17 +127,21 @@ static func _settle_attack_assignable(game_ctx: GameContext, plan: AmountPlan) -
 			"amount_remaining": plan.amount,
 		}
 	var settled := 0
+	var cause_source: StringName = ctx.get("cause_source", &"") as StringName
 	if game_ctx != null and game_ctx.sequence_catalog != null:
+		var nest_params := {
+			"controller_id": plan.primary_subject_id,
+			"target": &"enemy",
+			"damage": amount,
+			"primary_id": plan.primary_subject_id,
+			"candidates": plan.candidate_ids,
+		}
+		if cause_source != &"":
+			nest_params["cause_source"] = cause_source
 		var nest_res: Variant = game_ctx.sequence_catalog.nest(
 			game_ctx,
 			&"seq.effect.deal.assignable",
-			{
-				"controller_id": plan.primary_subject_id,
-				"target": &"enemy",
-				"damage": amount,
-				"primary_id": plan.primary_subject_id,
-				"candidates": plan.candidate_ids,
-			}
+			nest_params
 		)
 		if nest_res is Dictionary:
 			settled = int((nest_res as Dictionary).get("amount", 0))
@@ -159,7 +167,9 @@ static func _settle_attack_assignable(game_ctx: GameContext, plan: AmountPlan) -
 	}
 
 
-static func _settle_attack_determined(game_ctx: GameContext, plan: AmountPlan) -> Dictionary:
+static func _settle_attack_determined(
+	game_ctx: GameContext, plan: AmountPlan, ctx: Dictionary = {}
+) -> Dictionary:
 	var legs_payload: Array = []
 	var subjects: Array[StringName] = []
 	for i in plan.legs.size():
@@ -177,17 +187,21 @@ static func _settle_attack_determined(game_ctx: GameContext, plan: AmountPlan) -
 			"amount_remaining": plan.amount,
 		}
 	var settled := 0
+	var cause_source: StringName = ctx.get("cause_source", &"") as StringName
 	## 无分配：一条 seq.effect.deal + legs。
 	if game_ctx != null and game_ctx.sequence_catalog != null:
+		var nest_params := {
+			"controller_id": plan.primary_subject_id,
+			"kind": &"damage",
+			"target": &"enemy",
+			"legs": legs_payload,
+		}
+		if cause_source != &"":
+			nest_params["cause_source"] = cause_source
 		var nest_res: Variant = game_ctx.sequence_catalog.nest(
 			game_ctx,
 			&"seq.effect.deal",
-			{
-				"controller_id": plan.primary_subject_id,
-				"kind": &"damage",
-				"target": &"enemy",
-				"legs": legs_payload,
-			}
+			nest_params
 		)
 		if nest_res is Dictionary:
 			settled = int((nest_res as Dictionary).get("amount", 0))
@@ -195,7 +209,9 @@ static func _settle_attack_determined(game_ctx: GameContext, plan: AmountPlan) -
 		for entry in legs_payload:
 			var eid: StringName = entry.get("id", &"")
 			var amt := int(entry.get("amount", 0))
-			var result := EnemyDefeatResolver.deal_damage(game_ctx, eid, amt)
+			var result := EnemyDefeatResolver.deal_damage(
+				game_ctx, eid, amt, cause_source
+			)
 			if bool(result.get("ok", false)):
 				settled += amt
 	return {

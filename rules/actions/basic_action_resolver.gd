@@ -10,7 +10,10 @@ func _init(state: GameStateStore, skill_tests: SkillTestEngine) -> void:
 	_skill_tests = skill_tests
 
 
-func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+## 调查入口校验（外壳 nest 与旧 opaque 路径共用）。
+func validate_investigate(
+	game_ctx: GameContext, inv_id: StringName, extra: Dictionary
+) -> Dictionary:
 	var inv := _state.registry.get_investigator(inv_id)
 	if inv == null:
 		return {"ok": false, "error": "unknown_investigator"}
@@ -20,10 +23,6 @@ func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -
 		return {"ok": false, "error": "unknown_location"}
 	if inv.location_tag != loc.id:
 		return {"ok": false, "error": "not_at_location"}
-	var commits := _commits_from_extra(extra)
-	var test := SkillTestContext.new()
-	test.performing_investigator = inv_id
-	test.skill = AhcEnums.SkillType.INTELLECT
 	## MOD-Q-SHROUD：印刷 shroud 经 ModifierEngine 后再作难度（下限 0）。
 	var shroud := loc.shroud
 	if game_ctx != null and game_ctx.modifiers != null:
@@ -31,7 +30,23 @@ func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -
 		shroud_q.controller_id = inv_id
 		shroud_q.stat = AhcEnums.StatRef.SHROUD
 		shroud = game_ctx.modifiers.compute(loc.shroud, shroud_q)
-	test.difficulty = shroud
+	return {
+		"ok": true,
+		"location_id": location_id,
+		"difficulty": shroud,
+	}
+
+
+func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+	var gate := validate_investigate(game_ctx, inv_id, extra)
+	if not bool(gate.get("ok", false)):
+		return gate
+	var location_id: StringName = gate.get("location_id", &"")
+	var commits := _commits_from_extra(extra)
+	var test := SkillTestContext.new()
+	test.performing_investigator = inv_id
+	test.skill = AhcEnums.SkillType.INTELLECT
+	test.difficulty = int(gate.get("difficulty", 0))
 	var location_id_copy := location_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(DISCOVER) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
@@ -92,7 +107,10 @@ func move(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dicti
 	return out
 
 
-func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+## Fight 入口校验（外壳 nest 与旧 opaque 路径共用）。
+func validate_fight(
+	game_ctx: GameContext, inv_id: StringName, extra: Dictionary
+) -> Dictionary:
 	var inv := _state.registry.get_investigator(inv_id)
 	if inv == null:
 		return {"ok": false, "error": "unknown_investigator"}
@@ -103,6 +121,15 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var target_err := _validate_fight_target(game_ctx, inv, enemy)
 	if target_err != "":
 		return {"ok": false, "error": target_err}
+	return {"ok": true, "enemy_id": enemy_id, "enemy": enemy}
+
+
+func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+	var gate := validate_fight(game_ctx, inv_id, extra)
+	if not bool(gate.get("ok", false)):
+		return gate
+	var enemy_id: StringName = gate.get("enemy_id", &"")
+	var enemy: EnemyState = gate.get("enemy")
 	var commits := _commits_from_extra(extra)
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
@@ -112,13 +139,19 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
 	## ST.7：AmountPlan(ATTACK_DAMAGE) → 消费式修正 → 仅 amount>0 落点（06 §6 / §16.3.2）。
+	## 归因：有武器/事件卡用卡；基本 Fight 无卡 → inv id（§0.1；非虚拟卡）。
+	var fight_cause_source: StringName = DefeatFlow.cause_source_for_actor(
+		inv_copy, extra.get("source_card_id", &"") as StringName
+	)
 	test.enqueue_st7_success(
 		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
 		func(_ctx: SkillTestContext) -> void:
 			var plan := AmountPlan.attack_damage_single(enemy_id_copy, 1)
 			if game_ctx != null and game_ctx.modifiers != null:
 				plan = game_ctx.modifiers.apply_to_amount_plan(plan, inv_copy, game_ctx)
-			ModifierEngine.settle_amount_plan(game_ctx, plan),
+			ModifierEngine.settle_amount_plan(
+				game_ctx, plan, {"cause_source": fight_cause_source, "inv_id": inv_copy}
+			),
 		&"fight.damage"
 	)
 	test.enqueue_st7_fail(
@@ -137,7 +170,10 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	}
 
 
-func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+## Evade 入口校验（外壳 nest 与旧 opaque 路径共用）。
+func validate_evade(
+	game_ctx: GameContext, inv_id: StringName, extra: Dictionary
+) -> Dictionary:
 	var inv := _state.registry.get_investigator(inv_id)
 	if inv == null:
 		return {"ok": false, "error": "unknown_investigator"}
@@ -147,6 +183,15 @@ func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 		return {"ok": false, "error": "unknown_enemy"}
 	if not EngagementStatus.is_engaged_with(game_ctx, enemy_id, inv_id):
 		return {"ok": false, "error": "not_engaged"}
+	return {"ok": true, "enemy_id": enemy_id, "enemy": enemy}
+
+
+func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dictionary:
+	var gate := validate_evade(game_ctx, inv_id, extra)
+	if not bool(gate.get("ok", false)):
+		return gate
+	var enemy_id: StringName = gate.get("enemy_id", &"")
+	var enemy: EnemyState = gate.get("enemy")
 	var commits := _commits_from_extra(extra)
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id

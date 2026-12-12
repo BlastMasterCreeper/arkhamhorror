@@ -44,6 +44,7 @@ var st7_plan: SkillTestSt7Plan = null
 var if_revealed_specs: Array = []
 var repeat_count_source: StringName = &""
 var repeat_count_fixed: int = 0
+## 放置后自动阈值检测，达标则推进（composition；≠ AbilitySpecIr place_doom env）。
 var may_advance_agenda: bool = false
 var trait_exclude: Array[StringName] = []
 var location_target: StringName = &""
@@ -1130,6 +1131,21 @@ static func nest_deal_damage(
 ) -> CompositionNode:
 	var n := nest_damage(controller_id, &"damage", amount, false, target, source_card_id)
 	n.flag_value = per_investigator
+	return n
+
+
+## nest `seq.effect.discover_clue`（调查成功叶；基本 Investigate 外壳 ST.7）。
+static func nest_discover_clue(
+	controller_id: StringName,
+	location_id: StringName,
+	amount: int = 1,
+	source_card_id: StringName = &""
+) -> CompositionNode:
+	var n := _nest_leaf(&"nest_discover_clue", &"seq.effect.discover_clue")
+	n.inv_id = controller_id
+	n.location_target = location_id
+	n.marker_delta = maxi(amount, 0)
+	n.card_id = source_card_id
 	return n
 
 

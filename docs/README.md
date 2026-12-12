@@ -43,6 +43,13 @@
 - [design/43-initiation-flow.md](design/43-initiation-flow.md) — **发起流程**重整理（有效性随拍 ∪ Pay→AOO→Resolve；Commence=包装时点）
 - 实现：[`arkham_rules/`](../arkham_rules/)（`cargo test -p arkham_rules`）· [`arkham_gdext/`](../arkham_gdext/)
 
+### Revised Core 转译（AbilitySpecIr · PR #198）
+
+- **[fp/fp-rcore-translation-preview.md](fp/fp-rcore-translation-preview.md)** — **活预览**（每批索引 + 英文原文 + 短 IR；打开即可扫进度）
+- [fp/fp-notz-translation-plan.md](fp/fp-notz-translation-plan.md) — R0–R7 切批计划（基线分母 189）
+- [fp/fp-ability-ir-schema.md](fp/fp-ability-ir-schema.md) · [fp/fp-translation-hard-rules.md](fp/fp-translation-hard-rules.md)
+- **[exports/rcore-ability-spec-ir-catalog.md](exports/rcore-ability-spec-ir-catalog.md)** — 已译卡 **原文 ↔ `ability_spec_ir`** 对照（`python tools/gen_ability_spec_ir_catalog.py` 重生）
+
 ## 卡池数据（离线）
 
 - [`data/arkhamdb/`](../../data/arkhamdb/) — schema + Core 2026 镜像 + 分析报告

@@ -75,6 +75,55 @@ fn subject_is_bound_card(policy: &Policy, card_id: &str) -> bool {
     }
 }
 
+/// Source cards (`InfoShell.source_card_id`) of FoldStat policies bound to
+/// `subject_card_id` for `stat_key` — stable order by policy id.
+///
+/// Used as a **seed** for defeat "you defeat" attribution on the
+/// **health/sanity-change** path; callers should
+/// [`resolve_cause_source`](crate::defeat::resolve_cause_source) (multi-hop).
+pub fn fold_stat_source_cards(
+    data: &Data,
+    subject_card_id: &str,
+    stat_key: &str,
+) -> Vec<String> {
+    fold_stat_policies(data, subject_card_id, stat_key)
+        .into_iter()
+        .filter_map(|(_id, source)| {
+            if source.is_empty() {
+                None
+            } else {
+                Some(source)
+            }
+        })
+        .collect()
+}
+
+/// FoldStat policies bound to `subject_card_id` for `stat_key`:
+/// `(policy_id, source_card_id)` in stable policy-id order.
+pub fn fold_stat_policies(
+    data: &Data,
+    subject_card_id: &str,
+    stat_key: &str,
+) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for policy in data.constraints.policies.values() {
+        if !subject_is_bound_card(policy, subject_card_id) {
+            continue;
+        }
+        let PolicyBody::FoldStat { fold } = &policy.body else {
+            continue;
+        };
+        if !fold_matches(fold, stat_key) {
+            continue;
+        }
+        out.push((
+            policy.shell.id.clone(),
+            policy.shell.source_card_id.clone(),
+        ));
+    }
+    out
+}
+
 fn fold_matches(fold: &ModifierPayload, stat_key: &str) -> bool {
     if fold.stat != stat_key {
         return false;

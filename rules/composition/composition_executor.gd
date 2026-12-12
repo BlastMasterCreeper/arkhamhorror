@@ -441,6 +441,8 @@ func _execute_atom(node: CompositionNode) -> bool:
 			return _execute_nest_search(node)
 		&"nest_evade", &"automatically_evade":
 			return _execute_nest_evade(node)
+		&"nest_discover_clue":
+			return _execute_nest_discover_clue(node)
 		&"exhaust_card":
 			return _execute_exhaust_card(node)
 		&"exhaust_enemy":
@@ -742,7 +744,7 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 			"if_revealed_specs": node.if_revealed_specs,
 		}
 	)
-	_last_skill_test_fail_by = int(result.get("fail_by", 0))
+	_last_skill_test_fail_by = maxi(int(result.get("fail_by", 0)), 0)
 	_log.log(
 		AhcEnums.LogCategory.CARD,
 		"composition:nest_skill_test",
@@ -1007,14 +1009,21 @@ func _execute_deal_damage_enemy(node: CompositionNode) -> bool:
 	if enemy_id == &"":
 		return false
 	var amount := maxi(node.marker_delta, 1)
-	var result := EnemyDefeatResolver.deal_damage(_game_ctx, enemy_id, amount)
+	## 击败归因种子：卡宿主 / provenance → resolve 成终端后再写入伤/帧。
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
+	var result := EnemyDefeatResolver.deal_damage(
+		_game_ctx, enemy_id, amount, cause_source
+	)
 	var ok := bool(result.get("ok", false))
 	if ok:
 		_last_step_enemy_id = enemy_id
 		_log.log(
 			AhcEnums.LogCategory.CARD,
 			"composition:deal_damage_enemy",
-			{"enemy": enemy_id, "amount": amount}
+			{"enemy": enemy_id, "amount": amount, "cause_source": cause_source}
 		)
 	return ok
 
@@ -1068,6 +1077,34 @@ func _execute_nest_evade(node: CompositionNode) -> bool:
 			AhcEnums.LogCategory.CARD,
 			"composition:nest_evade",
 			{"enemy": enemy_id, "inv": inv_id, "mode": mode, "flow": EvadeFlow.FLOW}
+		)
+	return ok
+
+
+func _execute_nest_discover_clue(node: CompositionNode) -> bool:
+	if _game_ctx == null:
+		return false
+	var inv_id := _ability_controller(_resolve_inv(node))
+	var location_id := node.location_target
+	if inv_id == &"" or location_id == &"":
+		return false
+	var amount := maxi(node.marker_delta, 0)
+	if amount <= 0:
+		return false
+	var result := _nest_or_direct(
+		&"seq.effect.discover_clue",
+		{
+			"inv_id": inv_id,
+			"location_id": location_id,
+			"amount": amount,
+		}
+	)
+	var ok := bool(result.get("ok", false))
+	if ok:
+		_log.log(
+			AhcEnums.LogCategory.CARD,
+			"composition:nest_discover_clue",
+			{"inv": inv_id, "location": location_id, "amount": amount}
 		)
 	return ok
 
@@ -1851,6 +1888,10 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 		flow_id = &"seq.effect.deal.assignable"
 	elif flow_id == &"" or flow_id == &"seq.effect.damage":
 		flow_id = &"seq.effect.deal"
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
 	var nest_params := {
 		"controller_id": inv_id,
 		"direct": node.is_direct,
@@ -1858,6 +1899,7 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 		"source": node.card_id,
 		"card_id": node.card_id,
 		"enemy_id": enemy_id,
+		"cause_source": cause_source,
 	}
 	## bundle：伤+恐同条；否则单 kind+amount。
 	if node.atom_name == &"nest_deal_assignable" or node.definition_id == &"deal_bundle":

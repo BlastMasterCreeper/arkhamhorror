@@ -310,6 +310,7 @@ func _initialize() -> void:
 	_run_test("ST-02 commit adds icon bonus", _test_st_commit_bonus)
 	_run_test("ST-03 successful intellect test", _test_st_success)
 	_run_test("ST-04 auto-fail token", _test_st_auto_fail)
+	_run_test("ST-04b fail_by non-negative domain", _test_st_fail_by_non_negative)
 	_run_test("ST-05 ally commit helps", _test_st_ally_commit)
 	_run_test("ST-06 peril blocks ally", _test_st_peril_blocks_ally)
 	_run_test("PERIL-01 encounter frame blocks ally commit", _test_peril_frame_blocks_ally)
@@ -413,6 +414,12 @@ func _initialize() -> void:
 	_run_test("G5-10 unowned story asset defeat to REMOVED", _test_g5_unowned_story_asset_removed)
 	_run_test("G5-11 weakness enemy defeat to owner discard", _test_g5_weakness_enemy_owner_discard)
 	_run_test("G5-12 vengeance enemy defeat to victory display", _test_g5_vengeance_to_victory_display)
+	_run_test("G5-13 damage write stamps resolved cause_source", _test_g5_damage_cause_source_card)
+	_run_test("G5-14 registration seed resolves to host card", _test_g5_cause_source_reg_hop)
+	_run_test("G5-15 basic fight cause_source is investigator", _test_g5_cause_source_inv)
+	_run_test("G5-16 health change recheck cause_source", _test_g5_health_change_cause_source)
+	_run_test("G5-17 direct defeat effect cause_source", _test_g5_effect_defeat_cause_source)
+	_run_test("G5-18 FrameHint provenance resolves", _test_g5_cause_source_frame_hint)
 	_run_test("ZM-01 seq.zone.move catalog", _test_zm_catalog)
 	_run_test("ZM-02 leave play on discard from play", _test_zm_leave_play_discard_asset)
 	_run_test("ZM-03 enemy discard-from-play leave play", _test_zm_enemy_discard_leave_play)
@@ -679,7 +686,7 @@ func _test_sc05_agenda_flip_promotes() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 3
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var current := h.ctx.state.registry.get_card(h.ctx.state.current_agenda_card_id)
@@ -1538,13 +1545,13 @@ func _test_sc14_agenda2_flip_discards_fire() -> bool:
 	h.run_setup()
 	h.ctx.state.doom_on_agenda = 3
 	var adv1 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not adv1.get("advanced", false):
 		return false
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv2.get("advanced", false)
@@ -1588,7 +1595,7 @@ func _test_sc16_agenda1_flip_skill_horror() -> bool:
 	h.ctx.state.doom_on_agenda = 3
 	var before_resolve := _sequence_kind_count(h, &"ability_resolve")
 	var adv := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv.get("advanced", false)
@@ -1606,11 +1613,11 @@ func _test_sc17_agenda2_flip_skill_damage() -> bool:
 	inv.skill_willpower = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return adv2.get("advanced", false) and inv.damage_taken == 1
 
@@ -1624,15 +1631,15 @@ func _test_sc18_agenda3_flip_defeat_trauma() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 10
 	var adv3 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv3.get("advanced", false)
@@ -1745,11 +1752,11 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if h.ctx.state.current_agenda_number != 3:
 		return false
@@ -1766,7 +1773,7 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	h.ctx.state.doom_on_agenda = 10
 	var settle_mid := _sequence_kind_count(h, &"encounter_resolve_card")
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.sequence_catalog.run(h.ctx, &"seq.mythos.place_doom", {})
 	return _sequence_kind_count(h, &"encounter_resolve_card") == settle_mid
@@ -1794,11 +1801,11 @@ func _test_sc24_fire_revelation_attaches() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if _encounter_discard_count(h, &"12129") < 1:
 		return false
@@ -1887,7 +1894,7 @@ func _test_sc26_agenda_enemy_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -1951,7 +1958,7 @@ func _test_sc27_agenda_treachery_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
@@ -2010,7 +2017,7 @@ func _test_sc28_01121_masked_hunter_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2065,7 +2072,7 @@ func _test_sc29_masked_hunter_forbid_discover() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_after_01121b"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := &""
 	for eid in h.ctx.state.registry.all_card_ids():
@@ -2131,7 +2138,7 @@ func _test_sc30_masked_hunter_forbid_spend() -> bool:
 	)
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not RestrictionEvaluator.blocks_spend_clue(&"inv_2", h.ctx.registrations):
 		return false
@@ -2186,7 +2193,7 @@ func _test_sc32_50026_narogath_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2338,7 +2345,7 @@ func _test_sc34_narogath_prey_nearest_cultist() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		EngagementStatus.is_engaged_with(h.ctx, first_id, &"inv_1")
@@ -2365,7 +2372,7 @@ func _test_sc31_masked_hunter_forbid_clears() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_pad_clear"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := h.ctx.state.registry.all_card_ids()[0]
 	for eid in h.ctx.state.registry.all_card_ids():
@@ -6260,7 +6267,69 @@ func _test_st_auto_fail() -> bool:
 	var st := SkillTestHelper.new(h.ctx)
 	var test := st.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 0)
 	var result := st.run(test)
-	return not result.success and result.modified_value == 0
+	return (
+		not result.success
+		and result.modified_value == 0
+		and result.fail_by >= 0
+	)
+
+
+## fail_by 有意义时 ≥ 0。自动失败＝ST.5 视技能为 0（差值仍有意义）。无 IR 下限字段。
+func _test_st_fail_by_non_negative() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_intellect = 2
+	var engine := h.ctx.skill_tests
+
+	var ok_success := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 1
+	)
+	ok_success.modified_value = 3
+	ok_success.difficulty = 1
+	engine.step_determine_success(ok_success)
+	if not ok_success.success or ok_success.fail_by != 0:
+		return false
+
+	var ok_fail := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 5
+	)
+	ok_fail.modified_value = 2
+	ok_fail.difficulty = 5
+	engine.step_determine_success(ok_fail)
+	if ok_fail.success or ok_fail.fail_by != 3 or ok_fail.fail_by < 0:
+		return false
+
+	## 自动失败：先 ST.5 把技能视为 0，再 ST.6；fail_by=difficulty（有意义）。
+	var ok_auto := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 4
+	)
+	ok_auto.auto_fail = true
+	ok_auto.modified_value = 99
+	ok_auto.difficulty = 4
+	engine.step_calculate_modified_value(ok_auto)
+	engine.step_determine_success(ok_auto)
+	if (
+		ok_auto.success
+		or ok_auto.modified_value != 0
+		or ok_auto.fail_by != 4
+		or ok_auto.fail_by < 0
+	):
+		return false
+
+	## 难度 0 自动失败：技能视为 0 仍强制失败；fail_by=0（有意义的零差，≠ 只改成败）。
+	var ok_auto0 := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 0
+	)
+	ok_auto0.auto_fail = true
+	ok_auto0.modified_value = 5
+	ok_auto0.difficulty = 0
+	engine.step_calculate_modified_value(ok_auto0)
+	engine.step_determine_success(ok_auto0)
+	if ok_auto0.success or ok_auto0.modified_value != 0 or ok_auto0.fail_by != 0:
+		return false
+
+	return true
 
 
 func _test_st_ally_commit() -> bool:
@@ -9778,6 +9847,160 @@ func _test_g5_vengeance_to_victory_display() -> bool:
 		and h.ctx.state.victory_display.has(card_id)
 		and card != null
 		and card.zone == AhcEnums.Zone.VICTORY_DISPLAY
+	)
+
+
+func _test_g5_damage_cause_source_card() -> bool:
+	## 伤变：seed=武器卡 → 帧 cause_source=武器卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_cs", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_dmg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, weapon)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_reg_hop() -> bool:
+	## Registration id 种子 → hop 到挂载卡 controller_id。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_reg", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_reg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var tpl := RegistrationTemplate.lasting_modifier(
+		weapon,
+		AhcEnums.DurationAnchorKind.THIS_TURN,
+		ModifierPayload.attack_damage_bonus(0)
+	)
+	var reg_id := h.ctx.registrations.register(tpl)
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, reg_id)
+	if hit.get("id", &"") != weapon or hit.get("kind", &"") != &"card":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, reg_id)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cause_source_seed", &"") == reg_id
+	)
+
+
+func _test_g5_cause_source_inv() -> bool:
+	## 基本 Fight：cause_source_for_actor → inv id；resolve 终端为调查员。
+	var h := RuleTestHarness.new(42)
+	var seed := DefeatFlow.cause_source_for_actor(&"inv_1", &"")
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, seed)
+	return (
+		seed == &"inv_1"
+		and hit.get("id", &"") == &"inv_1"
+		and hit.get("kind", &"") == &"investigator"
+	)
+
+
+func _test_g5_health_change_cause_source() -> bool:
+	## 血变：降 health 过线 → cap_trigger=health_change；cause_source=改血卡。
+	var h := RuleTestHarness.new(42)
+	var debuff := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"debuff_g5_hp", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hp", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 3}}
+	)
+	if enemy_id == &"" or debuff == &"":
+		return false
+	var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+	enemy.damage = 2
+	var res := DefeatFlow.apply_enemy_health_change(h.ctx, enemy_id, 2, debuff)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == debuff
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_HEALTH_CHANGE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_effect_defeat_cause_source() -> bool:
+	## 直败：cause_source=发动卡。
+	var h := RuleTestHarness.new(42)
+	var event_card := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"event_g5_df", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_fx", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 5}}
+	)
+	if enemy_id == &"" or event_card == &"":
+		return false
+	var res := DefeatFlow.defeat_enemy_effect(h.ctx, enemy_id, event_card)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == event_card
+		and res.get("cause", &"") == DefeatFlow.CAUSE_EFFECT
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_frame_hint() -> bool:
+	## FrameHint / AbilityUnitRef dict → instance_id 卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_hint", {"health": 1}
+	)
+	if weapon == &"":
+		return false
+	var hint := {
+		"instance_id": weapon,
+		"definition_id": &"weapon_g5_hint",
+		"ability_id": &"fight",
+		"flow_id": &"seq.effect.deal",
+	}
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, hint)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hint", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"":
+		return false
+	var res := DefeatFlow.nest_or_run(
+		h.ctx,
+		{
+			"subject": DefeatFlow.SUBJECT_ENEMY,
+			"enemy_id": enemy_id,
+			"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+			"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+			"cause_source": hint,
+		}
+	)
+	## 伤未满时 _eligible 可能拒；先灌满伤再 nest。
+	if not bool(res.get("defeated", false)):
+		var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+		if enemy != null:
+			enemy.damage = enemy.health
+		res = DefeatFlow.nest_or_run(
+			h.ctx,
+			{
+				"subject": DefeatFlow.SUBJECT_ENEMY,
+				"enemy_id": enemy_id,
+				"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+				"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+				"cause_source": hint,
+			}
+		)
+	return (
+		hit.get("id", &"") == weapon
+		and bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
 	)
 
 

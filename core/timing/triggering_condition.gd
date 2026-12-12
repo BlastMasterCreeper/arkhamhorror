@@ -330,7 +330,6 @@ static func phase_boundary_from_params(
 
 static func agenda_advance(
 	source: StringName = &"unknown",
-	explicit: bool = false,
 	after_timing: StringName = &"after_agenda_advance"
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
@@ -338,7 +337,7 @@ static func agenda_advance(
 	t.kind = &"agenda_advance"
 	t.tags = [&"agenda", &"scenario"]
 	t.after_timing = after_timing
-	t.payload = {"source": source, "explicit": explicit}
+	t.payload = {"source": source}
 	return t
 
 
@@ -690,11 +689,14 @@ static func enemy_attack(
 
 
 ## 敌人被击败（defeat）· WHEN/AFTER 在离场前收集（06 §3.2.4）。
+## `cause_source` = 本次过线归因卡；`cap_trigger` = damage_write|health_change|…。
 static func enemy_defeated(
 	enemy_id: StringName,
 	location_id: StringName = &"",
 	definition_id: StringName = &"",
-	after_timing: StringName = &"after_enemy_defeated"
+	after_timing: StringName = &"after_enemy_defeated",
+	cause_source: StringName = &"",
+	cap_trigger: StringName = &""
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
 	t.id = StringName("enemy_defeated_%s_%d" % [enemy_id, Time.get_ticks_msec()])
@@ -705,6 +707,9 @@ static func enemy_defeated(
 		"enemy_id": enemy_id,
 		"location_id": location_id,
 		"definition_id": definition_id,
+		## 解析后的终端归因（卡或调查员）；Cond 读此字段。
+		"cause_source": cause_source,
+		"cap_trigger": cap_trigger,
 	}
 	return t
 
@@ -721,7 +726,9 @@ static func defeat(
 			enemy_id,
 			params.get("location_id", &"") as StringName,
 			params.get("definition_id", &"") as StringName,
-			after_timing
+			after_timing,
+			params.get("cause_source", &"") as StringName,
+			params.get("cap_trigger", &"") as StringName
 		)
 	var inv_id: StringName = params.get(
 		"investigator_id", params.get("inv_id", &"")

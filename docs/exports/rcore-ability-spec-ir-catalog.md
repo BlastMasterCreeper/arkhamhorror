@@ -1,0 +1,3047 @@
+# Revised Core · AbilitySpecIr 原文对照
+
+> 生成日期：2026-12-11  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+>
+> 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
+> 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
+> 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
+
+**已镜像卡数**：53（rcore 33 + encounter 20）
+
+## 索引
+
+| pack | id | 名 | 原码 | abilities |
+|---|---|---|---|---:|
+| rcore | **01513** | Dark Memory | 01013 | 1 |
+| rcore | **01516** | .45 Automatic | 01016 | 1 |
+| rcore | **01518** | Beat Cop | 01018 | 1 |
+| rcore | **01521** | Guard Dog | 01021 | 1 |
+| rcore | **01522** | Evidence! | 01022 | 1 |
+| rcore | **01523** | Dodge | 01023 | 1 |
+| rcore | **01526** | Extra Ammunition | 01026 | 1 |
+| rcore | **01533** | Dr. Milan Christopher | 01033 | 1 |
+| rcore | **01537** | Working a Hunch | 01037 | 1 |
+| rcore | **01543** | Cryptic Research | 01043 | 1 |
+| rcore | **01546** | Pickpocketing | 01046 | 1 |
+| rcore | **01551** | Backstab | 01051 | 1 |
+| rcore | **01552** | Sneak Attack | 01052 | 1 |
+| rcore | **01557** | Hot Streak | 01057 | 1 |
+| rcore | **01564** | Drawn to the Flame | 01064 | 1 |
+| rcore | **01565** | Ward of Protection | 01065 | 1 |
+| rcore | **01575** | Rabbit's Foot | 01075 | 1 |
+| rcore | **01576** | Stray Cat | 01076 | 1 |
+| rcore | **01578** | Cunning Distraction | 01078 | 1 |
+| rcore | **01579** | "Look what I found!" | 01079 | 1 |
+| rcore | **01586** | Knife | 01086 | 2 |
+| rcore | **01587** | Flashlight | 01087 | 1 |
+| rcore | **01588** | Emergency Cache | 01088 | 1 |
+| rcore | **01597** | Paranoia | 01097 | 1 |
+| rcore | **01683** | First Aid | 03230 | 1 |
+| rcore | **01684** | "I've had worse…" | 02261 | 1 |
+| rcore | **01685** | Seeking Answers | 60227 | 1 |
+| rcore | **01687** | Lockpicks | 03031 | 1 |
+| rcore | **01688** | .41 Derringer | 03234 | 1 |
+| rcore | **01689** | Rite of Seeking | 51007 | 1 |
+| rcore | **01691** | Aquinnah | 02308 | 1 |
+| rcore | **01692** | Eucatastrophe | 05324 | 1 |
+| rcore | **01693** | Emergency Cache | 02194 | 1 |
+| core_encounter | **01113** | Attic | — | 1 |
+| core_encounter | **01114** | Cellar | — | 1 |
+| core_encounter | **01115** | Parlor | — | 1 |
+| core_encounter | **01121a** | Predator or Prey? | — | 1 |
+| core_encounter | **01122** | Time Is Running Short | — | 1 |
+| core_encounter | **01124** | Your House | — | 1 |
+| core_encounter | **01126** | Southside | — | 1 |
+| core_encounter | **01128** | St. Mary's Hospital | — | 1 |
+| core_encounter | **01130** | Downtown | — | 1 |
+| core_encounter | **01131** | Downtown | — | 1 |
+| core_encounter | **01133** | Graveyard | — | 1 |
+| core_encounter | **01134** | Northside | — | 1 |
+| core_encounter | **01135** | Hunting Shadow | — | 1 |
+| core_encounter | **01136** | False Lead | — | 1 |
+| core_encounter | **01149** | Main Path | — | 1 |
+| core_encounter | **01150** | Arkham Woods | — | 1 |
+| core_encounter | **01155** | Arkham Woods | — | 1 |
+| core_encounter | **01162** | Grasping Hands | — | 1 |
+| core_encounter | **01163** | Rotting Remains | — | 1 |
+| core_encounter | **01166** | Ancient Evils | — | 1 |
+
+## 01513 · Dark Memory
+
+原码 `01013` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
+> <b>Forced</b> - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": "current_agenda"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.agenda.advance",
+              "env": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01516 · .45 Automatic
+
+原码 `01016` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Uses (4 ammo).
+> [action] Spend 1 ammo: <b>Fight.</b> You get +1 [combat] for this attack. This attack deals +1 damage.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "ammo",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.fight",
+          "env": {
+            "skill": "combat",
+            "skill_modifier": 1,
+            "damage_bonus": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01518 · Beat Cop
+
+原码 `01018` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> You get +1 [combat].
+> [fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.
+
+```json
+[
+  {
+    "ability_id": "free:0",
+    "ability_kind": "free",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01518:enemy",
+          "kind": "target_entity",
+          "bind_key": "picked_enemy",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 1,
+                "enemy": "memory:picked_enemy"
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "enemy",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01521 · Guard Dog
+
+原码 `01021` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> [reaction] When an enemy attack deals damage to Guard Dog: Deal 1 damage to the attacking enemy.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.effect.take_damage",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "target"
+        },
+        {
+          "ref": "source"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "target": "attack_subject"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01522 · Evidence!
+
+原码 `01022` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Fast. Play after you defeat an enemy.
+> Discover 1 clue at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.enemy.defeat",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "controller_of": {
+            "step": "cause_source"
+          }
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "location": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01523 · Dodge
+
+原码 `01023` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Fast. Play when an enemy attacks an investigator at your location.
+> Cancel that attack.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.enemy.attack",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "eq": [
+        {
+          "location_of": {
+            "step": "target"
+          }
+        },
+        {
+          "location_of": {
+            "ref": "controller"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": {
+            "target_kind": "sequence",
+            "sequence": "current"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01526 · Extra Ammunition
+
+原码 `01026` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Place 3 ammo tokens on a [[Firearm]] asset controlled by an investigator at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01526:firearm",
+          "kind": "target_entity",
+          "bind_key": "picked_firearm",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.place_token",
+              "env": {
+                "token": "ammo",
+                "amount": 3,
+                "target": "memory:picked_firearm"
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "card",
+              "card_types": [
+                "asset"
+              ],
+              "firearm": true,
+              "owned_by": {
+                "ref": "controller"
+              },
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01533 · Dr. Milan Christopher
+
+原码 `01033` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> You get +1 [intellect].
+> [reaction] After you successfully investigate: Gain 1 resource.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "success": true
+        },
+        {
+          "test_kind": "investigation"
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01537 · Working a Hunch
+
+原码 `01037` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Fast. Play only during your turn.
+> Discover 1 clue at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "location": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01543 · Cryptic Research
+
+原码 `01043` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Fast. Play only during your turn.
+> Choose an investigator at your location. That investigator draws 3 cards.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01543:investigator",
+          "kind": "target_entity",
+          "bind_key": "picked_investigator",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 3,
+                "investigator": "memory:picked_investigator"
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01546 · Pickpocketing
+
+原码 `01046` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> [reaction] After you evade an enemy, exhaust Pickpocketing: Draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.effect.evade",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01551 · Backstab
+
+原码 `01051` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> <b>Fight.</b> This attack uses [agility] instead of [combat]. This attack deals +2 damage.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "action_type": "fight",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "seq": [
+          {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "buff_type": "modifier",
+              "plan_kind": "attack_damage",
+              "op": "add",
+              "value": 2,
+              "apply_mode": "consume_choose_one_leg"
+            }
+          }
+        },
+          {
+            "skill_test": {
+              "env": {
+                "skill": "agility",
+                "test_kind": "attack",
+                "investigator": "controller"
+              },
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.deal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+## 01552 · Sneak Attack
+
+原码 `01052` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Deal 2 damage to an exhausted enemy at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01552:exhausted_enemy",
+          "kind": "target_entity",
+          "bind_key": "picked_enemy",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 2,
+                "enemy": "memory:picked_enemy"
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "enemy",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              },
+              "exhausted": true
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01557 · Hot Streak
+
+原码 `01057` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Gain 10 resources.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 10,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01564 · Drawn to the Flame
+
+原码 `01064` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Draw the top card of the encounter deck. Then, discover 2 clues at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.draw.encounter",
+              "env": {
+                "amount": 1
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01565 · Ward of Protection
+
+原码 `01065` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you draw a non-weakness treachery card.
+> Cancel that card's revelation effect. Then, take 1 horror.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.draw.encounter.g1_draw",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "treachery"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "is_weakness"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "revelation",
+                "card": "step_subject"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01575 · Rabbit's Foot
+
+原码 `01075` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> [reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "success": false,
+      "performing_is": "controller"
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01576 · Stray Cat
+
+原码 `01076` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> [fast] Discard Stray Cat: Automatically evade a non-[[Elite]] enemy at your location.
+
+```json
+[
+  {
+    "ability_id": "free:0",
+    "ability_kind": "free",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01576:enemy",
+          "kind": "target_entity",
+          "bind_key": "picked_enemy",
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.evade",
+              "env": {
+                "mode": "automatic",
+                "target": "memory:picked_enemy",
+                "investigator": "controller"
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "enemy",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              },
+              "elite": false
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01578 · Cunning Distraction
+
+原码 `01078` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> <b>Evade.</b> Automatically evade all enemies at your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "action_type": "evade",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.evade",
+          "env": {
+            "mode": "automatic",
+            "target": {
+              "each_in": {
+                "enemies_at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            },
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01579 · "Look what I found!"
+
+原码 `01079` · source `LOOK_WHAT_I_FOUND_01579_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> Fast. Play after you fail a skill test by 2 or less while investigating.
+> Discover 2 clues in your location.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.skill_test.st_6_determine",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "test_kind": "investigation"
+        },
+        {
+          "performing_is": "controller"
+        },
+        {
+          "cmp": {
+            "left": {
+              "step": "fail_by"
+            },
+            "op": "le",
+            "right": {
+              "lit": 2
+            }
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "controller",
+            "location": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "play_form": "fast_timing"
+  }
+]
+```
+
+## 01586 · Knife
+
+原码 `01086` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> [action]: <b>Fight.</b> You get +1 [combat] for this attack.
+> [action] Discard Knife: <b>Fight.</b> You get +2 [combat] for this attack. This attack deals +1 damage.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.fight",
+          "env": {
+            "skill": "combat",
+            "skill_modifier": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "action:1",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discard_card",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.fight",
+          "env": {
+            "skill": "combat",
+            "skill_modifier": 2,
+            "damage_bonus": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01587 · Flashlight
+
+原码 `01087` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Uses (3 supplies).
+> [action] Spend 1 supply: <b>Investigate.</b> Your location gets -2 shroud for this investigation.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "supply",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.action.investigate",
+          "env": {
+            "skill": "intellect",
+            "shroud_modifier": -2,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01588 · Emergency Cache
+
+原码 `01088` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Gain 3 resources.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 3,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01597 · Paranoia
+
+原码 `01097` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> <b>Revelation</b> - Discard all your resources.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.lose_resources",
+          "env": {
+            "all": "true",
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01683 · First Aid
+
+原码 `03230` · source `FIRST_AID_01683_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (4 supplies). If First Aid has no supplies, discard it.
+> [action] Spend 1 supply: Heal 1 damage and 1 horror from an investigator or [[Ally]] asset in your location.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "supply",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01683:heal_target",
+          "kind": "target_entity",
+          "bind_key": "heal_target",
+          "cont": {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "target": "memory:heal_target"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 1,
+                    "target": "memory:heal_target"
+                  }
+                }
+              }
+            }
+          },
+          "candidates": {
+            "filter": {
+              "entity": "investigator_or_ally_asset",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01684 · "I've had worse…"
+
+原码 `02261` · source `IVE_HAD_WORSE_01684_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you are dealt damage and/or horror.
+> Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.effect.take_damage",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "target"
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "damage_and_horror",
+                "max_amount": 5,
+                "target": "controller",
+                "bind_cancelled": "cancelled_amount"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount_plan": "memory:cancelled_amount",
+                "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01685 · Seeking Answers
+
+原码 `60227` · source `SEEKING_ANSWERS_01685_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> <b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "intellect",
+            "investigator": "controller"
+          },
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 2,
+                  "investigator": "controller",
+                  "location_pool": "here_and_connecting",
+                  "replace_default_discover": "true"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01687 · Lockpicks
+
+原码 `03031` · source `LOCKPICKS_01687_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 supplies). If Lockpicks has no supplies, discard it.
+> [action] Exhaust Lockpicks: <b>Investigate.</b> Add your [agility] value to your skill value for this investigation. If you do not succeed by at least 2, remove 1 supply from Lockpicks.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "intellect",
+            "skill_add_characteristic": "agility",
+            "investigator": "controller"
+          },
+          "after": [
+            {
+              "if": {
+                "pred": {
+                  "not": {
+                    "succeed_by_at_least": 2
+                  }
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.spend_token",
+                    "env": {
+                      "token": "supply",
+                      "amount": 1,
+                      "card": {
+                        "ref": "source"
+                      },
+                      "mode": "remove"
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01688 · .41 Derringer
+
+原码 `03234` · source `DERRINGER_41_01688_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 ammo).
+> [action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 1 or more, this attack deals +1 damage. Once per turn, if you succeed by 3 or more, you may take an additional action this turn.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "ammo",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "combat",
+            "skill_modifier": 2,
+            "damage_bonus": 1,
+            "damage_bonus_gate": "succeed_by_at_least:1",
+            "investigator": "controller"
+          },
+          "on_success": [
+            {
+              "if": {
+                "pred": {
+                  "succeed_by_at_least": 3
+                },
+                "then": {
+                  "ask": {
+                    "ask_id": "01688:extra_action",
+                    "kind": "choose_branch",
+                    "bind_key": "extra_action_choice",
+                    "cont": {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "extra_action_choice"
+                              }
+                            },
+                            {
+                              "lit": "take"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.spend_action",
+                            "env": {
+                              "amount": 1,
+                              "investigator": "controller",
+                              "mode": "gain_additional"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "options": [
+                        "take",
+                        "skip"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01689 · Rite of Seeking
+
+原码 `51007` · source `RITE_OF_SEEKING_01689_ACTION_JSON` · pack `rcore`
+
+**EN**
+
+> Uses (3 charges).
+> [action] Spend 1 charge: <b>Investigate.</b> Investigate using [willpower] instead of [intellect]. You get +2 [willpower] for this test. If you succeed you discover 1 additional clue at this location. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this test, after this test resolves lose all remaining actions and immediately end your turn.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "charge",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "willpower",
+            "skill_modifier": 2,
+            "investigator": "controller"
+          },
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discover_clue",
+                "env": {
+                  "amount": 1,
+                  "investigator": "controller",
+                  "location": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "mode": "additional"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01691 · Aquinnah
+
+原码 `02308` · source `AQUINNAH_01691_REACTION_JSON` · pack `rcore`
+
+**EN**
+
+> [reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to any enemy at your location, instead. (You still take horror dealt by the attack.)
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.enemy.attack",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "target"
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "attack_damage",
+                "sequence": "current"
+              }
+            }
+          },
+          "then": {
+            "ask": {
+              "ask_id": "01691:enemy",
+              "kind": "target_entity",
+              "bind_key": "divert_enemy",
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": "attack_damage",
+                    "enemy": "memory:divert_enemy"
+                  }
+                }
+              },
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01692 · Eucatastrophe
+
+原码 `05324` · source `EUCATASTROPHE_01692_PLAY_JSON` · pack `rcore`
+
+**EN**
+
+> Fast. Play when you reveal a chaos token that would reduce your skill value to 0 during a skill test (including the [auto_fail] token).
+> Cancel that token and treat it as an [elder_sign] token, instead.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_timing",
+    "hook": {
+      "flow_id": "seq.skill_test",
+      "slot": "ST_3_REVEAL"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": {
+            "target_kind": "chaos_token",
+            "token": "step_subject",
+            "treat_as": "elder_sign"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01693 · Emergency Cache
+
+原码 `02194` · source `arkham_rules::ability_ir` · pack `rcore`
+
+**EN**
+
+> Gain 3 resources and draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount": 3,
+                "investigator": "controller"
+              }
+            }
+          },
+          "right": {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01113 · Attic
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter the Attic: Take 1 horror.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_horror",
+          "env": {
+            "amount": 1,
+            "investigator": "mover"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01114 · Cellar
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter the Cellar: Take 1 damage.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.take_damage",
+          "env": {
+            "amount": 1,
+            "investigator": "mover"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01115 · Parlor
+
+source `PARLOR_01115_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> "This is too much for me!" You run out the front door, fleeing in panic.
+> While Lita Chantler is not controlled by a player, she gains: "[action]: <b>Parley.</b> Test [intellect] (4). If you succeed, take control of Lita Chantler."
+> The entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01121a · Predator or Prey?
+
+source `PREDATOR_OR_PREY_01121A_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01122 · Time Is Running Short
+
+source `TIME_IS_RUNNING_SHORT_01122_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
+> <b>(→R2)</b>
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01124 · Your House
+
+source `YOUR_HOUSE_01124_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - When the Ghoul Priest spawns: Spawn it here instead of at its normal location.
+> [action]: Draw 1 card and gain 1 resource. (Limit once per turn.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "turn"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "triggerer"
+              }
+            }
+          },
+          "right": {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount": 1,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01126 · Southside
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> [action]: Draw 3 cards. (Limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 3,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01128 · St. Mary's Hospital
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> [action]: Heal 3 damage. (Limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "damage",
+            "amount": 3,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01130 · Downtown
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> [action]: Gain 3 resources. (Limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_resource",
+          "env": {
+            "amount": 3,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01131 · Downtown
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> [action]: Heal 3 horror. (Limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "horror",
+            "amount": 3,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01133 · Graveyard
+
+source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter the Graveyard: Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "willpower",
+            "difficulty": 3,
+            "investigator": "mover"
+          },
+          "on_fail": [
+            {
+              "ask": {
+                "ask_id": "01133:fail",
+                "kind": "choose_branch",
+                "bind_key": "fail_choice",
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "fail_choice"
+                          }
+                        },
+                        {
+                          "lit": "horror"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.take_horror",
+                        "env": {
+                          "amount": 2,
+                          "investigator": "mover"
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.move",
+                        "env": {
+                          "move_kind": "move",
+                          "subject": "mover",
+                          "destination": "01125"
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidates": {
+                  "options": [
+                    "horror",
+                    "rivertown"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01134 · Northside
+
+source `NORTHSIDE_01134_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> [action] Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_resources",
+          "env": {
+            "amount": 5,
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 2,
+            "investigator": "triggerer",
+            "source": "token_pool"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01135 · Hunting Shadow
+
+source `HUNTING_SHADOW_01135_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> Peril.
+> <b>Revelation</b> - You must either (choose one): Spend 1 clue or take 2 damage.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01135:revelation",
+          "kind": "choose_branch",
+          "bind_key": "revelation_choice",
+          "cont": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "memory": {
+                      "key": "revelation_choice"
+                    }
+                  },
+                  {
+                    "lit": "spend_clue"
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.place_clue",
+                  "env": {
+                    "amount": 1,
+                    "from": "controller",
+                    "to": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            }
+          },
+          "candidates": {
+            "options": [
+              "spend_clue",
+              "take_damage"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01136 · False Lead
+
+source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Revelation</b> - If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "char": {
+                  "of": {
+                    "ref": "controller"
+                  },
+                  "name": "clues"
+                }
+              },
+              "op": "eq",
+              "right": {
+                "lit": 0
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "template": "keyword_surge",
+                "bearer": "self"
+              }
+            }
+          },
+          "else": {
+            "skill_test": {
+              "env": {
+                "skill": "intellect",
+                "difficulty": 4
+              },
+              "on_fail": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.place_clue",
+                    "env": {
+                      "amount": {
+                        "step": "fail_by"
+                      },
+                      "from": "controller",
+                      "to": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01149 · Main Path
+
+source `MAIN_PATH_01149_ACTION_JSON` · pack `core_encounter`
+
+**EN**
+
+> The Main Path is connected to each other [[Woods]] location.
+> [action]: <b>Resign.</b> "There's nothing we can do to stop them!" You flee from the woods, leaving Arkham to its grisly fate.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.resign",
+          "env": {
+            "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01150 · Arkham Woods
+
+source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Forced</b> - After you enter this location: Test [willpower] (4). If you fail, take 1 damage and 1 horror.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.effect.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "willpower",
+            "difficulty": 4,
+            "investigator": "mover"
+          },
+          "on_fail": [
+            {
+              "and": {
+                "left": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_damage",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
+                    }
+                  }
+                },
+                "right": {
+                  "flow": {
+                    "flow_id": "seq.effect.take_horror",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "mover"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01155 · Arkham Woods
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> [action]: Heal 1 damage or heal 1 horror. (Limit once per turn.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "turn"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01155:heal",
+          "kind": "choose_branch",
+          "bind_key": "heal_choice",
+          "cont": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "memory": {
+                      "key": "heal_choice"
+                    }
+                  },
+                  {
+                    "lit": "damage"
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              }
+            }
+          },
+          "candidates": {
+            "options": [
+              "damage",
+              "horror"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01162 · Grasping Hands
+
+source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Revelation</b> - Test [agility] (3). For each point you fail by, take 1 damage.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "agility",
+            "difficulty": 3
+          },
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_damage",
+                "env": {
+                  "amount": {
+                    "step": "fail_by"
+                  },
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01163 · Rotting Remains
+
+source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
+
+**EN**
+
+> <b>Revelation</b> - Test [willpower] (3). For each point you fail by, take 1 horror.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "env": {
+            "skill": "willpower",
+            "difficulty": 3
+          },
+          "on_fail": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": {
+                    "step": "fail_by"
+                  },
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01166 · Ancient Evils
+
+source `arkham_rules::ability_ir` · pack `core_encounter`
+
+**EN**
+
+> <b>Revelation</b> - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
+
+```json
+[
+  {
+    "ability_id": "revelation:0",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.encounter.revelation",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": "current_agenda"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.agenda.advance",
+              "env": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```

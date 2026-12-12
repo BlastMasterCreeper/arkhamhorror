@@ -1,7 +1,9 @@
 class_name EncounterAgendaDoomPlacement
 extends RefCounted
 
-## 12124 等 · 当前密谋卡放置 1 doom；explicit 时可 nest `seq.agenda.advance`（OQ-ADB-08）。
+## 12124 / 01166 等 · 当前密谋放置 doom。
+## `may_advance_agenda`：仅 **放置成功** 后 nest `seq.agenda.advance`（对齐 AbilitySpecIr Then）。
+## AbilitySpecIr：`Then(place_doom → agenda.advance)`；放置失败不检测。
 
 
 static func place_on_current_agenda(
@@ -33,10 +35,9 @@ static func place_on_current_agenda(
 				"doom_in_play": game_ctx.state.doom_in_play(),
 				"threshold": game_ctx.state.agenda_threshold,
 				"may_advance": may_advance_agenda,
+				"placed": placed,
 			}
 		)
-	if may_advance_agenda:
-		AgendaDoomPolicy.try_nest_advance_if_needed(
-			game_ctx, &"card_effect", true
-		)
+	if may_advance_agenda and placed:
+		AgendaDoomPolicy.try_nest_advance_if_needed(game_ctx, &"card_effect")
 	return placed

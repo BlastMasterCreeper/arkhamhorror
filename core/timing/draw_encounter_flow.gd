@@ -9,8 +9,9 @@ static func run(game_ctx: GameContext, drawer_id: StringName) -> Dictionary:
 		return _fail("invalid_context")
 	var frame := EncounterResolutionFrame.create(drawer_id)
 	game_ctx.memory.push_encounter_frame(frame)
-	## WOULD 由栈信封在 RESOLVE 前打开（整段 PreImpact）；WHEN 在 G1/揭示后 offer。
-	var collect := DrawEncounterSubflowHandlers.collect_one_step(game_ctx, frame)
+	## 可拆 G1：nest `seq.draw.encounter.g1_draw`（平行 skill_test.st_*）；
+	## 01565 Ward 挂 `(g1_draw, WOULD)`，非整段 `seq.draw.encounter`。
+	var collect := _nest_g1_draw(game_ctx, frame, drawer_id)
 	if collect.get("rules_gap", false):
 		game_ctx.memory.pop_encounter_frame()
 		return _fail("encounter_piles_empty")
@@ -57,6 +58,41 @@ static func run(game_ctx: GameContext, drawer_id: StringName) -> Dictionary:
 		"shuffles": shuffles,
 		"shuffled": shuffles > 0,
 	}
+
+
+## Catalog resolve for `seq.draw.encounter.g1_draw`：collect + brick WOULD/WHEN。
+## Params may carry `frame` (EncounterResolutionFrame) from `_nest_g1_draw`.
+static func resolve_g1_draw_step(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+	var frame: EncounterResolutionFrame = params.get("frame")
+	var collect := DrawEncounterSubflowHandlers.collect_one_step(game_ctx, frame)
+	if collect.get("collected", false) and game_ctx != null and game_ctx.sequences != null:
+		var card_id: StringName = collect.get("card_id", &"")
+		if frame != null:
+			frame.current_card_id = card_id
+		## Subject on G1 frame so `(g1_draw, WOULD)` Cond 可读 treachery/weakness。
+		game_ctx.sequences.patch_trigger_payload({"card_id": card_id, "subject": card_id})
+	## 已知 subject 后开 PreImpact WOULD（01565 Cancel revelation）；WHEN 仍在外层砖边界。
+	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WOULD)
+	return collect
+
+
+static func _nest_g1_draw(
+	game_ctx: GameContext,
+	frame: EncounterResolutionFrame,
+	drawer_id: StringName
+) -> Dictionary:
+	if (
+		game_ctx != null
+		and game_ctx.sequence_catalog != null
+		and game_ctx.sequence_catalog.has_flow(&"seq.draw.encounter.g1_draw")
+	):
+		return game_ctx.sequence_catalog.nest(
+			game_ctx,
+			&"seq.draw.encounter.g1_draw",
+			{"drawer_id": drawer_id, "frame": frame}
+		)
+	## Catalog 缺省时退回内联（测试旁路）。
+	return resolve_g1_draw_step(game_ctx, {"frame": frame, "drawer_id": drawer_id})
 
 
 ## 已持有 card_id：进入 limbo 后走遭遇侧能力体系（与抽遭遇库后的卡面结算同体）。
@@ -121,7 +157,7 @@ static func _resolve_one_card(
 		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
 	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
 	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
-	## SPLIT WHEN：抽取步骤完成（LIMBO）；显现 / G4 在后续队列（15 §3 / §17）。
+	## SPLIT WHEN：抽取步骤完成（LIMBO）；外层 kind=draw_encounter（TIM-02）。
 	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
 	if game_ctx.sequences != null:
 		var trigger := TriggeringCondition.encounter_card_drawn(drawer_id, card_id)

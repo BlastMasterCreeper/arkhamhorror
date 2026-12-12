@@ -49,7 +49,7 @@ pub mod zone;
 
 pub use ability_ir::{
     load_ability_json, load_eff_json, validate as validate_ability_ir, AbilityHookIr,
-    AbilityIrError, AbilityKind, AbilitySpecIr, Cond, CostIr, EffIr, HookSlot, LimitIr, TestKind,
+    AbilityIrError, AbilityKind, AbilitySpecIr, Cond, EffIr, HookSlot, LimitIr, PayBody, TestKind,
     BANK_JOB_10069_PLAY_JSON, EMERGENCY_CACHE_01088_PLAY_JSON,
     FORBIDDEN_SECRETS_12126_REVELATION_JSON, FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON,
     JOE_12004_REACTION_JSON, NEST_FLOW_WHITELIST,
@@ -86,9 +86,12 @@ pub use damage::{
     DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
 };
 pub use defeat::{
-    aftermath_after_defeat, check_threshold as defeat_check_threshold, defeat_by_effect,
-    effective_health, effective_sanity, recheck_after_stat_change, threshold_cause, DefeatAftermath,
-    DefeatCause, DefeatError, DefeatReport, InvestigatorDefeatSpec, STAT_HEALTH, STAT_SANITY,
+    aftermath_after_defeat, cause_source_for_health_recheck, cause_source_for_sanity_recheck,
+    check_threshold as defeat_check_threshold, defeat_by_effect, effective_health, effective_sanity,
+    recheck_after_stat_change, resolve_cause_source, resolved_cause_source_for_health_recheck,
+    resolved_cause_source_for_sanity_recheck, threshold_cause, CauseSeed, CauseSourceHit,
+    CauseSourceKind, DefeatAftermath, DefeatCause, DefeatError, DefeatReport,
+    InvestigatorDefeatSpec, MAX_CAUSE_SOURCE_HOPS, STAT_HEALTH, STAT_SANITY,
 };
 pub use catalog::{Catalog, Flow};
 pub use chaos::{
@@ -132,7 +135,11 @@ pub use initiation_pool::{
 };
 pub use draw::{
     draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
-    empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
+    empty_piles_defeated, run_encounter_steps_in_seq, run_investigator_steps_in_seq, DrawError,
+    DrawInvestigatorSpec, DrawReport, DRAW_ENCOUNTER_FLOW, DRAW_ENCOUNTER_G1_DRAW,
+    DRAW_ENCOUNTER_G2_PERIL, DRAW_ENCOUNTER_G4_RESOLVE, DRAW_ENCOUNTER_STEP_FLOWS,
+    DRAW_INVESTIGATOR_D1_COLLECT, DRAW_INVESTIGATOR_D2_REVEAL, DRAW_INVESTIGATOR_D3_ENTER_HAND,
+    DRAW_INVESTIGATOR_FLOW, DRAW_INVESTIGATOR_STEP_FLOWS,
 };
 pub use eliminate::{
     after_eliminate_hooks, eliminate, eliminate_body, EliminateError, EliminateReport,
@@ -256,7 +263,9 @@ pub use mount::{
     TIMING_COLOCATION, TIMING_ENEMY_3_2, TIMING_ON_DEFEAT, TIMING_POST_ST7_FAIL,
 };
 pub use query::{
-    fold_stat_policy, fold_stats, fold_stats_for_subject, query_stat, query_stat_for_subject,
+    fold_stat_policies, fold_stat_policy, fold_stat_source_cards, fold_stats,
+    fold_stats_for_subject, query_stat,
+    query_stat_for_subject,
 };
 pub use priority::{
     after_settle as after_settle_priority, enqueue_encounter_draw_framework,
@@ -272,9 +281,12 @@ pub use skill_test::{
     enqueue_st7_with_body as skill_test_enqueue_st7_with_body,
     pending_player_window as skill_test_pending_player_window, pop_ended as skill_test_pop_ended,
     run_linear as skill_test_run_linear, run_linear_in_seq as skill_test_run_linear_in_seq,
-    step as skill_test_step, waiting_player_window as skill_test_waiting_player_window,
-    SkillTestError, SkillTestRequest, St7FireBody, StStep, PW_SKILL_TEST_AFTER_COMMIT,
-    PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW, SKILL_VALUE_STAT,
+    st_step_envelope_flow, step as skill_test_step,
+    waiting_player_window as skill_test_waiting_player_window, SkillTestError, SkillTestRequest,
+    St7FireBody, StStep, PW_SKILL_TEST_AFTER_COMMIT, PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW,
+    SKILL_TEST_STEP_FLOWS, SKILL_TEST_ST_1_BEGIN, SKILL_TEST_ST_2_COMMIT, SKILL_TEST_ST_3_REVEAL,
+    SKILL_TEST_ST_4_SYMBOL, SKILL_TEST_ST_5_CALCULATE, SKILL_TEST_ST_6_DETERMINE,
+    SKILL_TEST_ST_7_APPLY, SKILL_TEST_ST_8_END, SKILL_VALUE_STAT,
 };
 pub use slot::{
     board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
