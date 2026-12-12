@@ -14,7 +14,7 @@
 | Ask `default_spec` / first_viable | **删**；Gate/PI 管逾期默认 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
-| `env.st7_plan` / 嵌套 `"st7": {…}` | skill_test `Flow` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
+| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.on_success` | `EffIr::SkillTest` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 
 编译期若仍见短语 DSL → **装载失败**，不算译完。
@@ -41,13 +41,14 @@
 1. `left`/`right` 各是序列组（一律列表，含单步）。
 2. 各侧尽量结算（无侧间 CREATED 门闩）；两侧跑完再 flush After。
 
-## 2. 卡面叶只写 `flow`；nest 不进 AbilitySpec
+## 2. 卡面叶写 `flow` / `skill_test`；nest 不进 AbilitySpec
 
 单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
 
-| 卡面叶 | `{ "flow": { "flow_id", "env", "on_success"? , … } }` |
+| 普通手续叶 | `{ "flow": { "flow_id", "env" } }` — **无** ST.7 槽 |
+| 检定结算叶 | `{ "skill_test": { "env", "on_success"? , … } }` — 隐式 `seq.skill_test` |
 | 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
-| ST.7 | 检定叶 **原生槽** `on_success`/`on_fail`/…（与 `env` 同级）；**禁**嵌套 `"st7"`；**禁** `env.st7_plan` |
+| ST.7 | **仅** `skill_test` 叶原生槽 `on_success`/`on_fail`/…；**禁** `flow.on_success`；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。

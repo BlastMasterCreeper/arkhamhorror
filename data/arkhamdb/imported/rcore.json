@@ -2620,8 +2620,7 @@
                 }
               },
               {
-                "flow": {
-                  "flow_id": "seq.skill_test",
+                "skill_test": {
                   "env": {
                     "skill": "agility",
                     "test_kind": "attack",
@@ -5415,8 +5414,7 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.action.investigate",
+            "skill_test": {
               "env": {
                 "skill": "intellect",
                 "investigator": "controller"
@@ -5558,8 +5556,7 @@
         ],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.action.investigate",
+            "skill_test": {
               "env": {
                 "skill": "intellect",
                 "skill_add_characteristic": "agility",
@@ -5674,8 +5671,7 @@
         ],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.action.fight",
+            "skill_test": {
               "env": {
                 "skill": "combat",
                 "skill_modifier": 2,
@@ -5815,8 +5811,7 @@
         ],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.action.investigate",
+            "skill_test": {
               "env": {
                 "skill": "willpower",
                 "skill_modifier": 2,

@@ -671,8 +671,7 @@
             }
           },
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "agility",
                 "test_kind": "attack",
@@ -1536,8 +1535,7 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.action.investigate",
+        "skill_test": {
           "env": {
             "skill": "intellect",
             "investigator": "controller"
@@ -1598,8 +1596,7 @@
     ],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.action.investigate",
+        "skill_test": {
           "env": {
             "skill": "intellect",
             "skill_add_characteristic": "agility",
@@ -1677,8 +1674,7 @@
     ],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.action.fight",
+        "skill_test": {
           "env": {
             "skill": "combat",
             "skill_modifier": 2,
@@ -1785,8 +1781,7 @@
     ],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.action.investigate",
+        "skill_test": {
           "env": {
             "skill": "willpower",
             "skill_modifier": 2,
@@ -2449,8 +2444,7 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.skill_test",
+        "skill_test": {
           "env": {
             "skill": "willpower",
             "difficulty": 3,
@@ -2695,8 +2689,7 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
             }
           },
           "else": {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "intellect",
                 "difficulty": 4
@@ -2798,8 +2791,7 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.skill_test",
+        "skill_test": {
           "env": {
             "skill": "willpower",
             "difficulty": 4,
@@ -2939,8 +2931,7 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.skill_test",
+        "skill_test": {
           "env": {
             "skill": "agility",
             "difficulty": 3
@@ -2989,8 +2980,7 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.skill_test",
+        "skill_test": {
           "env": {
             "skill": "willpower",
             "difficulty": 3

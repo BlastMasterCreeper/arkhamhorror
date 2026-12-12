@@ -1593,8 +1593,7 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "willpower",
                 "difficulty": 3,
@@ -1919,8 +1918,7 @@
                 }
               },
               "else": {
-                "flow": {
-                  "flow_id": "seq.skill_test",
+                "skill_test": {
                   "env": {
                     "skill": "intellect",
                     "difficulty": 4
@@ -2540,8 +2538,7 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "willpower",
                 "difficulty": 4,
@@ -3095,8 +3092,7 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "agility",
                 "difficulty": 3
@@ -3170,8 +3166,7 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.skill_test",
+            "skill_test": {
               "env": {
                 "skill": "willpower",
                 "difficulty": 3

@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = FoldStat 再结算：`seq.effect.register`(`attack_damage_bonus_this_test` +2) → `seq.skill_test`（agility · `test_kind: attack`，**原生** `on_success` → deal base 1）。**禁**嵌套 `"st7"`；**禁** deal.`damage_bonus`；**禁**预加总×3；**禁** `seq.action.fight`。
+粗体 **Fight.** → `action_type: fight`；effects = FoldStat 再结算：`seq.effect.register`(`attack_damage_bonus_this_test` +2) → **`skill_test`** 叶（agility · `test_kind: attack`，**原生** `on_success` → deal base 1）。**禁** `flow.on_success` / `{flow: seq.skill_test}`；**禁**嵌套 `"st7"`；**禁** deal.`damage_bonus`；**禁**预加总×3；**禁** `seq.action.fight`。
 
 **EN**
 
@@ -885,8 +885,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
           }
         },
         {
-          "flow": {
-            "flow_id": "seq.skill_test",
+          "skill_test": {
             "env": {
               "skill": "agility",
               "test_kind": "attack",
@@ -1263,8 +1262,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
+      "skill_test": {
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -1311,8 +1309,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
+      "skill_test": {
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -2013,8 +2010,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.investigate",
+      "skill_test": {
         "env": {
           "skill": "intellect",
           "investigator": "controller"
@@ -2071,8 +2067,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   ],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.investigate",
+      "skill_test": {
         "env": {
           "skill": "intellect",
           "skill_add_characteristic": "agility",
@@ -2146,8 +2141,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   ],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.fight",
+      "skill_test": {
         "env": {
           "skill": "combat",
           "skill_modifier": 2,
@@ -2250,8 +2244,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   ],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.investigate",
+      "skill_test": {
         "env": {
           "skill": "willpower",
           "skill_modifier": 2,
@@ -2625,8 +2618,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
+      "skill_test": {
         "env": {
           "skill": "willpower",
           "difficulty": 3,
@@ -2859,8 +2851,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
           }
         },
         "else": {
-          "flow": {
-            "flow_id": "seq.skill_test",
+          "skill_test": {
             "env": {
               "skill": "intellect",
               "difficulty": 4
@@ -2954,8 +2945,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
+      "skill_test": {
         "env": {
           "skill": "willpower",
           "difficulty": 4,
@@ -3046,7 +3036,8 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
-| 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 skill_test Flow（`on_success`/`on_fail`/…）；01551 等同级 |
+| 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
+| 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → `seq.effect.register`(`attack_damage_bonus_this_test`) + deal base 1；禁 deal.`damage_bonus` 糖 / 预加总×3 |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |

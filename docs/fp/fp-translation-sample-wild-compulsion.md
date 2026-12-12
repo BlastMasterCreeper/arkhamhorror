@@ -47,8 +47,7 @@ Ask `choose_branch`：`discard`（Nest discard_card hand random）| `resource`�
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.skill_test",
+      "skill_test": {
         "env": {
           "skill": "willpower",
           "difficulty": 3

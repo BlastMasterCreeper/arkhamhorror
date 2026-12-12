@@ -331,7 +331,7 @@ Val =
 
 卡面正文 = 待解释树；**只能**在已压栈 `seq.*` 的 RESOLVE 里跑（禁真空）。
 
-> **硬规则清单（权威自检）**：[fp-translation-hard-rules.md](fp-translation-hard-rules.md) — Then/And 一等；卡面叶只写 `flow`；禁止用 Seq 顶替连接词。
+> **硬规则清单（权威自检）**：[fp-translation-hard-rules.md](fp-translation-hard-rules.md) — Then/And 一等；卡面叶写 `flow` / `skill_test`；禁止用 Seq 顶替连接词。
 
 ```text
 EffectBody = [EffIr; ≥1]           // 能力体：一律 flows 数组；单 flow = 长度 1
@@ -341,16 +341,16 @@ SeqGroup   = EffIr | { group: [EffIr; ≥1] }
 EffIr =
   | Empty
   | Pass
-  | Flow { flow_id: FlowId, env: EnvMap,
-           on_success?: EffectBody, on_fail?: EffectBody,
-           on_fail_by_each?: EffectBody, after?: EffectBody }
+  | Flow { flow_id: FlowId, env: EnvMap }     // **无** ST.7 槽；**禁** flow_id=seq.skill_test
+  | SkillTest { env: EnvMap,
+                on_success?: EffectBody, on_fail?: EffectBody,
+                on_fail_by_each?: EffectBody, after?: EffectBody }
   | Seq [EffIr]                               // 结构序；**不是**纸面 And/Then
   | Then { before: SeqGroup, then: SeqGroup } // Grimoire **Then**
   | And { left: SeqGroup, right: SeqGroup }   // Grimoire **And**
   | If { pred: Cond, then: EffIr, else: EffIr }
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
-  // ST.7 slots are **native** flattened fields on the skill-test Flow leaf
-  // (**ban** nested `"st7": {…}` / `env.st7_plan`)
+  // ST.7 slots **only** on SkillTest (**ban** flow.on_success / nested `"st7"` / `env.st7_plan`)
 CandidatesIr = Filter(CandidateFilter) | Options [String]
 CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val, … }
 ```
@@ -359,7 +359,8 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 |---|---|---|
 | `Empty` | `Empty` | 框架完备空结算（CREATED 语义另议） |
 | `Pass` | `Pass` | 无 CREATED |
-| `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env", "on_success"? , … } }`；**单能力体无内禀 nest**；ST.7 成败槽是 skill_test Flow 的**原生字段**（**禁**嵌套 `"st7"`；**禁** `env.st7_plan`） |
+| `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env" } }`；**单能力体无内禀 nest**；**禁** ST.7 槽；**禁** `flow_id: seq.skill_test` |
+| `SkillTest` | 检定结算叶 | `{ "skill_test": { "env", "on_success"? , … } }`；隐式 `seq.skill_test`；**唯一**可写 ST.7 成败槽处 |
 | `Seq` | 右结合结构序 | **禁止**顶替纸面 **And** / **Then** |
 | `EffectBody` | 能力体根 | **一律数组** `[flow, …]`；单 flow = `[{flow}]`；**禁止**裸 flow / `{group}` |
 | `SeqGroup` | Then/And 侧 | 单步裸 Eff；**仅**多步需要边界时用 `{ "group": […] }` |
@@ -413,20 +414,21 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 **卡面 `effect` 树不写 `nest` / `inline`。** 单条能力本身没有 nest；nest 是相对**父帧 / 时点**的运行时关系。
 
-- 卡面叶只留 **`flow`**（`flow_id` + `env` + 可选 ST.7 槽字段）。
-- **ST.7**：检定叶上直接写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `env` 同级，**不是**外包 `"st7": {…}`。**禁止** `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
+- 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（`env` + 可选 ST.7 槽）。
+- **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
-- 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释 `Flow.body`。
+- 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
 - Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
 
 **本版不收录**
 
 | 排除 | 理由 |
 |---|---|
-| 卡面 `nest` / `inline` 构造 | nest 属运行时相对父帧；叶只用 `flow` |
-| 自由 `Do(Intent)` | Intent 面过大；卡面叶用 `flow` + 铸造 `flow_id` |
+| 卡面 `nest` / `inline` 构造 | nest 属运行时相对父帧；叶用 `flow` / `skill_test` |
+| 自由 `Do(Intent)` | Intent 面过大；卡面叶用 `flow` / `skill_test` + 铸造 `flow_id` |
 | 糖 `template: "draw"` | 须 `{ "flow": { "flow_id": "seq.draw.investigator", … } }` |
 | `Par` / `ForEach` | M2 后置；需要时扩枚举 |
+| 通用 `flow.on_success` | ST.7 成败仅 `skill_test` 叶；装载拒绝 |
 
 ### 5.1 `EnvMap`（封闭键值形）
 
@@ -742,4 +744,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |
 | 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |
 | 2026-12-12 | 攻击伤 *+N damage*：`seq.effect.register`(`attack_damage_bonus_this_test`) + deal base 1（AmountPlan `apply_folds`）；01551 禁 deal.`damage_bonus` / 预加总×3 |
-| 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test `Flow`（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
+| 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
+| 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
