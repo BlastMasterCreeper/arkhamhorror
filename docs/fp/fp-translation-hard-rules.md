@@ -55,6 +55,7 @@
 | Evade 候选 | 默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员 |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
 | 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`） |
+| `fail_by` / `succeed_by` | **域 ≥ 0**（成功 `fail_by=0`；失败 ≥1；自动失败=`max(difficulty,0)`）。**不**开 IR 下限字段；运行时 clamp。`fail_by_at_least` / `succeed_by_at_least` 只校验阈值 **n≥1** |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
 `Seq` 仅非连接词结构序，**不是** And/Then 替身。
@@ -85,7 +86,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects = 展开 Register Fold（`plan_kind:attack_damage` · `op:add` · `value:2` · `duration:this_skill_test`…）→ **`skill_test`** → ST.7 deal **base** 1（MOD-Q-ATTACK-DAMAGE @ deal；**禁** factory template 糖 / deal.`damage_bonus` / 预加总×3 / `seq.action.fight` / `flow.on_success`）。**检定本身不是 Fold**；技能值 +N = MOD-Q-SKILL @ ST.5。01578 → Evade + `seq.effect.evade` automatic。01516 → register Fold(+1) → `skill_test` + deal base 1 + ammo。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
-- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。
+- **For each / for every（FAQ 2.23 · Crystal）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（Crystal）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
 - Env/指称禁糖字面 → 可组合 Val。
@@ -103,7 +104,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁止** `costs` 直写 `lose_resources` / `lose_action` 顶替 spend 信封。
   - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
-- Ask：`kind` + **结构化** `candidates`（filter/options）+ bind/cont；**无** `candidates_spec` / `default_spec`。
+- Ask：`kind` + **结构化** `candidates`（filter/options）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式
