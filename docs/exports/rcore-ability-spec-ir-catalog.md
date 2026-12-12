@@ -14,7 +14,7 @@
 |---|---|---|---|---:|
 | rcore | **01513** | Dark Memory | 01013 | 1 |
 | rcore | **01516** | .45 Automatic | 01016 | 1 |
-| rcore | **01518** | Beat Cop | 01018 | 1 |
+| rcore | **01518** | Beat Cop | 01018 | 2 |
 | rcore | **01521** | Guard Dog | 01021 | 1 |
 | rcore | **01522** | Evidence! | 01022 | 1 |
 | rcore | **01523** | Dodge | 01023 | 1 |
@@ -178,6 +178,33 @@
 
 ```json
 [
+  {
+    "ability_id": "constant:0",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "while_in_play",
+            "stat": "skill_combat",
+            "op": "add",
+            "value": 1
+          }
+        }
+      }
+    ]
+  },
   {
     "ability_id": "free:0",
     "ability_kind": "free",
@@ -690,7 +717,6 @@
                       "bearer": "controller",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "plan_kind": "attack_damage",
                       "op": "add",
                       "value": 2,
@@ -1323,7 +1349,6 @@
                       "bearer": "memory:picked_location",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "stat": "shroud",
                       "op": "sub",
                       "value": 2

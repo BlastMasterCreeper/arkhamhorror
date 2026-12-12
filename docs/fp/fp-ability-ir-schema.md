@@ -135,7 +135,9 @@ AbilitySpecIr {
 |---|---|
 | **01518** 等「You get +N [skill]」资产 Constant | **肯定在场** → 必须 `while_in_play`；禁止省略 lifetime、禁止写成 `duration`/`this_*` |
 | 翻译时 | **先判生效区**再写 Register env；多数卡 = 在场；**仅**卡面特说场外区才换 lifetime |
-| 禁止 | 把默认在场 Constant 译成无 lifetime / 真空常驻；用 Permanent slot Grant 顶替 *You get +N* |
+| 禁止 | 把默认在场 Constant 译成无 lifetime / 真空常驻；用 Permanent slot Grant 顶替 *You get +N*；在 Register env 写 **`buff_type`**（见下） |
+
+**`buff_type` ≠ 卡面 IR**：design/06 `BuffType`（MODIFIER / RESTRICTION / LISTENER）是 **RegistrationStore 载荷判别**，结算面不按它拆原语。卡面只展尽 FoldStat / Restriction 字段（`stat`/`plan_kind`/`op`/`value`/`lifetime`…）；装载映射到 `BuffSpec`。**禁止**把 `buff_type: modifier` 写进 AbilitySpecIr env（与 `shroud_modifier` 同级糖）。
 
 **禁止** IR 字面 `free_triggered`（旧稿）；只认 `free`。
 
@@ -521,7 +523,7 @@ EnvValue =
 | `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
-| `seq.effect.register` | Buff/关键词 Register（12126）。Constant *+N [skill]*（01518）→ 展开 FoldStat：`lifetime:while_in_play`（**默认在场**；§2.2）· `buff_type:modifier` · `stat:skill_combat`（等）· `op`/`value` · `bearer:controller`；查询站 **MOD-Q-SKILL**。**禁**把该类 Constant 降成「无 AbilitySpec 的 grant 另案」；**禁**省略在场 lifetime |
+| `seq.effect.register` | Register（12126）。Constant *+N [skill]*（01518）→ **展开 FoldStat**：`lifetime:while_in_play`（§2.2）· `stat:skill_combat` · `op:add` · `value:N` · `bearer:controller`；查询站 **MOD-Q-SKILL**。装载器由 Fold 字段推导 Store `BuffSpec`（MODIFIER）。**禁** env `buff_type`（Store 判别，非卡面 IR）；**禁** factory template 糖；**禁**降成 grant 另案；**禁**省略在场 lifetime |
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
@@ -537,8 +539,8 @@ EnvValue =
 | `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
-| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** `RegistrationTemplate`（`lifetime:duration` · `duration:this_skill_test` · `buff_type:modifier` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；待分配用 `deal.assignable` |
-| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁**进 ST 前快照 |
+| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
+| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
@@ -811,3 +813,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |
 | 2026-12-12 | **Constant *You get +N [skill]***：`ability_kind: constant` + `seq.effect.register` FoldStat `WHILE_IN_PLAY`（MOD-Q-SKILL）；锚 01518；≠ Permanent slot Grant |
 | 2026-12-12 | **§2.2 Constant 生效区**：默认 `while_in_play`；仅卡面特说手牌/弃牌堆等场外区才换 lifetime；01518 肯定在场 |
+| 2026-12-12 | **禁 `buff_type` env**：BuffType=Store 判别；卡面 Register 只展 FoldStat 字段；锚 01518 / 01587 / 01551 |

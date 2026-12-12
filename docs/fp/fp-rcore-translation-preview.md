@@ -903,7 +903,6 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 2,
@@ -1511,7 +1510,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 1,
@@ -1679,7 +1677,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 1,
@@ -1765,7 +1762,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "memory:picked_location",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "stat": "shroud",
                     "op": "sub",
                     "value": 2
@@ -1802,7 +1798,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 **Constant**（持续能力 · `ability_kind: constant`）
 
-> *You get +1 [combat]* = 同形 AbilitySpecIr。**生效区：肯定在场上** → Register **`lifetime: while_in_play`**（默认规则；非手牌/弃牌堆等场外例外）。kind 驱动进场挂载（≠ Charisma Permanent slot Grant）。effects = 展开 `seq.effect.register` FoldStat → **MOD-Q-SKILL**。见 schema §2.2。
+> *You get +1 [combat]* = 同形 AbilitySpecIr。**生效区：肯定在场上** → Register **`lifetime: while_in_play`**。effects = 展开 FoldStat（`stat:skill_combat` · `op:add` · `value:1` · `bearer:controller`）→ **MOD-Q-SKILL**。**禁** `buff_type`（那是 Store `BuffType` 判别，不是卡面字段）。≠ Charisma Permanent slot Grant。见 schema §2.2。
 
 ```json
 {
@@ -1824,7 +1820,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "env": {
           "bearer": "controller",
           "lifetime": "while_in_play",
-          "buff_type": "modifier",
           "stat": "skill_combat",
           "op": "add",
           "value": 1

@@ -51,7 +51,8 @@
 | ST.7 | **仅** `skill_test` 叶原生槽 `on_success`/`on_fail`/…；**禁** `flow.on_success`；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
 | SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 typed `on_begin`/ST.7 槽 |
 | THIS_SKILL_TEST | Register **仅** `skill_test.on_begin`（ST.1，检定已存在）；**禁**先验 Seq sibling |
-| shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `on_begin`；**禁** env `shroud_modifier` |
+| shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `on_begin`；**禁** env `shroud_modifier`；**禁** `buff_type` |
+| Constant *+N [skill]* | 展开 Register FoldStat（`lifetime:while_in_play` · `stat:skill_*` · `op`/`value` · `bearer`）；**禁** `buff_type`（Store BuffType≠卡面 IR） |
 | 常用查询量 | **QueryQty 白名单**（§5.1.1）：跨难度 / 费用 / 量 / Cond / ST.5；白名单增长。≠ MOD-Q 站（Fold 何时 compute）。禁卡面私货查询 id。见 [fp-ability-ir-schema §5.1.1](fp-ability-ir-schema.md) |
 | 检定难度 | **绑定 = QueryQty id**（FAQ 1.38）。常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`。禁发起钉死整数；**ST.6** 锁定读取。引擎：`difficulty_bind` + `resolve_difficulty`。见 [04 §3.6.1](../design/04-skill-test-engine.md) |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
@@ -67,6 +68,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 
 - 卡面正文一律能力；`play` ∈ AbilityKind。
 - **Constant 生效区（硬）**：**默认在场上** → Register / 挂载 **`lifetime: while_in_play`**（ENTER_PLAY 武装 · LEAVE_PLAY 卸）。**仅**卡面特说场外区（手牌 / 弃牌堆 / …）才换对应 lifetime。*You get +N [skill]* 资产（**01518**）→ **肯定在场**，必须写 `while_in_play`。见 schema §2.2 · design/06 §3.2.6。
+- **禁 `buff_type`（硬）**：`BuffType`（MODIFIER/RESTRICTION/LISTENER）是 Store 载荷判别，**不是**卡面 IR 字段。Register 只展 FoldStat（`stat`/`plan_kind`/`op`/`value`/`lifetime`…）；装载再映射 `BuffSpec`。
 - 非 Fast 的 1 action ∉ costs（属 Play 通道）。
 - 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
 - *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）

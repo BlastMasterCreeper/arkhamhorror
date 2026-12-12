@@ -1361,6 +1361,11 @@ fn validate_cast_flow_env(
     if env.contains_key("shroud_modifier") {
         return Err(AbilityIrError::NestEnvBadRef("shroud_modifier".into()));
     }
+    // BuffType is Store payload discrimination (MODIFIER|RESTRICTION|LISTENER);
+    // card IR expands FoldStat fields only — ban buff_type env sugar.
+    if env.contains_key("buff_type") {
+        return Err(AbilityIrError::NestEnvBadRef("buff_type".into()));
+    }
     for v in env.values() {
         match v {
             EnvValue::Int(_) => {}
@@ -2336,7 +2341,6 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 2,
@@ -2993,7 +2997,6 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
                     "bearer": "memory:picked_location",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "stat": "shroud",
                     "op": "sub",
                     "value": 2
@@ -3026,6 +3029,7 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
 /// `ability_kind: constant` → enter_play / `WHILE_IN_PLAY` mount strategy
 /// (same shape as other AbilitySpecIr; ≠ Permanent slot Grant).
 /// Body = expanded `seq.effect.register` FoldStat → MOD-Q-SKILL.
+/// Ban `buff_type` (Store BuffType discriminant; not card IR).
 pub const BEAT_COP_01518_CONSTANT_JSON: &str = r#"{
   "ability_id": "constant:0",
   "ability_kind": "constant",
@@ -3045,7 +3049,6 @@ pub const BEAT_COP_01518_CONSTANT_JSON: &str = r#"{
         "env": {
           "bearer": "controller",
           "lifetime": "while_in_play",
-          "buff_type": "modifier",
           "stat": "skill_combat",
           "op": "add",
           "value": 1
@@ -13338,6 +13341,37 @@ mod tests {
     }
 
     #[test]
+    fn rejects_buff_type_env_sugar() {
+        // BuffType is Store discriminant — card IR expands FoldStat fields only.
+        let json = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "flow": {
+      "flow_id": "seq.effect.register",
+      "env": {
+        "bearer": "controller",
+        "lifetime": "while_in_play",
+        "buff_type": "modifier",
+        "stat": "skill_combat",
+        "op": "add",
+        "value": 1
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("buff_type sugar");
+        assert!(
+            err.to_string().contains("buff_type"),
+            "expected buff_type rejection, got {err}"
+        );
+    }
+
+    #[test]
     fn rejects_this_skill_test_register_before_skill_test() {
         let json = r#"{
           "ability_id": "play:0",
@@ -13356,7 +13390,6 @@ mod tests {
                       "bearer": "controller",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "plan_kind": "attack_damage",
                       "op": "add",
                       "value": 1

@@ -977,7 +977,6 @@
               "env": {
                 "bearer": "controller",
                 "lifetime": "while_in_play",
-                "buff_type": "modifier",
                 "stat": "skill_combat",
                 "op": "add",
                 "value": 1
@@ -2673,7 +2672,6 @@
                           "bearer": "controller",
                           "lifetime": "duration",
                           "duration": "this_skill_test",
-                          "buff_type": "modifier",
                           "plan_kind": "attack_damage",
                           "op": "add",
                           "value": 2,
@@ -4512,7 +4510,6 @@
                           "bearer": "memory:picked_location",
                           "lifetime": "duration",
                           "duration": "this_skill_test",
-                          "buff_type": "modifier",
                           "stat": "shroud",
                           "op": "sub",
                           "value": 2
