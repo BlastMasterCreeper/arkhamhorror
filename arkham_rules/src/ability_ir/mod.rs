@@ -2360,7 +2360,8 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01579 "Look what I found!" — Fast after fail-by ≤2 while investigating: discover 2.
+/// 01579 "Look what I found!" — Fast after fail with fail_by ≤2 while investigating: discover 2.
+/// Cond = failed ∧ investigation ∧ performing ∧ fail_by≤2；**无** fail_by≥1 下限（改写结局可 fail_by=0）。
 ///
 /// Crystal：纸面 *After* = **检定第六步**。检定信封可拆：hook =
 /// **`(seq.skill_test.st_6_determine, AFTER)`** — 槽用信封 **AFTER**，flow 钉
@@ -2393,17 +2394,6 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
           "op": "le",
           "right": {
             "lit": 2
-          }
-        }
-      },
-      {
-        "cmp": {
-          "left": {
-            "step": "fail_by"
-          },
-          "op": "ge",
-          "right": {
-            "lit": 1
           }
         }
       }
@@ -10847,11 +10837,6 @@ mod tests {
                     left: Val::step(StepField::FailBy),
                     op: CmpOp::Le,
                     right: Val::lit_int(2),
-                }),
-                Cond::Tagged(CondTagged::Cmp {
-                    left: Val::step(StepField::FailBy),
-                    op: CmpOp::Ge,
-                    right: Val::lit_int(1),
                 }),
             ])
         );
