@@ -441,6 +441,8 @@ func _execute_atom(node: CompositionNode) -> bool:
 			return _execute_nest_search(node)
 		&"nest_evade", &"automatically_evade":
 			return _execute_nest_evade(node)
+		&"nest_discover_clue":
+			return _execute_nest_discover_clue(node)
 		&"exhaust_card":
 			return _execute_exhaust_card(node)
 		&"exhaust_enemy":
@@ -1075,6 +1077,34 @@ func _execute_nest_evade(node: CompositionNode) -> bool:
 			AhcEnums.LogCategory.CARD,
 			"composition:nest_evade",
 			{"enemy": enemy_id, "inv": inv_id, "mode": mode, "flow": EvadeFlow.FLOW}
+		)
+	return ok
+
+
+func _execute_nest_discover_clue(node: CompositionNode) -> bool:
+	if _game_ctx == null:
+		return false
+	var inv_id := _ability_controller(_resolve_inv(node))
+	var location_id := node.location_target
+	if inv_id == &"" or location_id == &"":
+		return false
+	var amount := maxi(node.marker_delta, 0)
+	if amount <= 0:
+		return false
+	var result := _nest_or_direct(
+		&"seq.effect.discover_clue",
+		{
+			"inv_id": inv_id,
+			"location_id": location_id,
+			"amount": amount,
+		}
+	)
+	var ok := bool(result.get("ok", false))
+	if ok:
+		_log.log(
+			AhcEnums.LogCategory.CARD,
+			"composition:nest_discover_clue",
+			{"inv": inv_id, "location": location_id, "amount": amount}
 		)
 	return ok
 

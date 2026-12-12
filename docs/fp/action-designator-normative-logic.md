@@ -20,7 +20,7 @@ RR：*Activating such an ability performs the designated action as described in 
 | **action** | RR 行动种类 | ≠ 某一句正文 |
 | **action_type** | ability **属性**（标示词赋） | ≠ effects |
 | **perform** | **整条**带 `action_type` 的 ability 的结算（一次发起 → **一次** perform） | ≠ effects 里每一段攻击；**必然不花行动**（通道费在发起）；仅 ability 冒号附加费算 perform 自带费 |
-| **攻击结算**（IR：`seq.action.fight` 等） | perform 的 **effects 子步**：一次攻击形程序 | **禁止再叫 perform** |
+| **攻击结算**（IR：`seq.skill_test` + `test_kind: attack` + ST.7 `seq.effect.deal`） | perform 的 **effects 子步** | **禁止再叫 perform**；**禁止** `seq.action.fight` 黑盒 |
 
 ### 结构
 
@@ -144,7 +144,7 @@ take / Free 发起
 | 情形 | action_type | 槽语义 | effects 内容 |
 |------|-------------|--------|--------------|
 | 纯 `Fight.` | Fight | 能力替换基础战斗 | 默认战斗结算×1（→一次攻击） |
-| Backstab 等 | Fight | 同上 + MOD | 默认形×1 + 改本次攻击 |
+| Backstab 等 | Fight | 同上 + MOD | `seq.skill_test`(agility/attack) + ST.7 deal×3；禁 `seq.action.fight` |
 | **01078** | Evade | 能力替换基础躲避 | **自动躲避**全体（无尝试） |
 | Butterfly | Fight | 替换槽 + SEQ | 攻击×1；After → 攻击×2 |
 | One-Two L0 | Fight | 替换槽 + AMBIG→SEQ | 攻击×1；成功后 may 攻击×2 |

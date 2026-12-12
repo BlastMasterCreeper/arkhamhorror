@@ -17,18 +17,42 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 	test.performing_investigator = inv_id
 	test.skill = skill
 	test.difficulty = maxi(difficulty, 0)
+	var target_enemy: StringName = params.get("target_enemy_id", &"") as StringName
+	if target_enemy != &"":
+		test.target_enemy_id = target_enemy
 	if st7_plan is SkillTestSt7Plan:
-		SkillTestSt7Composition.register_plan(test, game_ctx, st7_plan as SkillTestSt7Plan)
+		SkillTestSt7Composition.register_plan(
+			test, game_ctx, st7_plan as SkillTestSt7Plan, SkillTestSt7Result.SourceKind.TEST_DEFAULT
+		)
 	elif st7_body is CompositionNode:
 		SkillTestSt7Composition.register_fail_by_loop(
 			test, game_ctx, st7_body as CompositionNode
+		)
+	## Fight 外壳：ST.7 fail → 失败转嫁（仍在 ST.7 内，非 post-pop）。
+	var redirect: Variant = params.get("fight_fail_redirect", null)
+	if redirect is Dictionary:
+		var red: Dictionary = redirect as Dictionary
+		var red_inv: StringName = red.get("inv_id", inv_id) as StringName
+		var red_enemy: StringName = red.get("enemy_id", target_enemy) as StringName
+		var red_dmg: int = int(red.get("fight_damage", 1))
+		test.enqueue_st7_fail(
+			SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+			func(_ctx: SkillTestContext) -> void:
+				FightFailRedirectResolver.try_redirect(game_ctx, red_inv, red_enemy, red_dmg),
+			&"fight.fail_redirect"
 		)
 	var if_specs: Variant = params.get("if_revealed_specs", [])
 	if if_specs is Array and not (if_specs as Array).is_empty():
 		SkillTestIfRevealed.register_specs(test, game_ctx, if_specs as Array)
 	if game_ctx.memory != null:
 		EncounterPeril.sync_test_context_from_frame(test, game_ctx)
-	var result := game_ctx.skill_tests.run_full_test(test, game_ctx)
+	var commits: Array[CommittedCard] = []
+	var raw_commits: Variant = params.get("commits", [])
+	if raw_commits is Array:
+		for item in raw_commits as Array:
+			if item is CommittedCard:
+				commits.append(item as CommittedCard)
+	var result := game_ctx.skill_tests.run_full_test(test, game_ctx, commits)
 	var fail_by := result.fail_by if result != null else 0
 	var success := result.success if result != null else false
 	var test_id: StringName = result.context.id if result != null and result.context != null else &""
@@ -46,6 +70,8 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 				"success": success,
 				"fail_by": fail_by,
 				"test_id": test_id,
+				"test_kind": params.get("test_kind", &""),
+				"target_enemy": target_enemy,
 			}
 		)
 	return {
@@ -53,6 +79,7 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 		"success": success,
 		"fail_by": fail_by,
 		"test_id": test_id,
+		"modified_value": result.modified_value if result != null else 0,
 	}
 
 

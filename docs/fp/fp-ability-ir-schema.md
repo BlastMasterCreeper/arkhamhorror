@@ -49,7 +49,7 @@ AbilitySpecIr {
 | 字面 | `fight` / `evade` / `investigate` / `move` / `engage` / `parley` / `resign` |
 | 语义 | ability **属性**；标定 perform 种类与借机等 |
 | **不**做 | **不**因有标示词就默认挂 `seq.action.fight` / `seq.action.evade` 等尝试壳 |
-| effects | 另写实际结算（例：01578 → `action_type: evade` + 仅 `seq.effect.evade` `automatic`） |
+| effects | 另写实际结算（例：01578 → `action_type: evade` + 仅 `seq.effect.evade` `automatic`；01551 → `action_type: fight` + `seq.skill_test`/`attack` + ST.7 `seq.effect.deal`） |
 
 静默/改写：能力可直接吃掉基础行动默认效果；卡面描述可不改（Crystal）。
 
@@ -479,7 +479,8 @@ EnvValue =
 | `seq.effect.lose_action` | 失去行动（效果叶；12158） |
 | `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
-| `seq.action.fight` | Fight 行动核（12019） |
+| `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
+| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤）；待分配用 `deal.assignable` |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |

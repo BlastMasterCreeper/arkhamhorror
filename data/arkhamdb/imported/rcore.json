@@ -2609,11 +2609,25 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.action.fight",
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "agility",
-                "damage_bonus": 2,
+                "test_kind": "attack",
                 "investigator": "controller"
+              },
+              "st7": {
+                "on_success": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.deal",
+                      "env": {
+                        "kind": "damage",
+                        "amount": 3,
+                        "investigator": "controller"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }

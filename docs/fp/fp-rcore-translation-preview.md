@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`（能力属性）；effects 填原生 **`seq.action.fight`**（agility + damage_bonus 2）。
+粗体 **Fight.** → `action_type: fight`；effects = 攻击结算件：`seq.skill_test`（agility · `test_kind: attack`）+ ST.7 `seq.effect.deal` amount 3（1+2）。**禁止** `seq.action.fight` 黑盒。
 
 **EN**
 
@@ -874,11 +874,25 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.action.fight",
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "damage_bonus": 2,
+          "test_kind": "attack",
           "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -3038,7 +3052,8 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **Crystal**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
-| 2026-12-12 | **01551 Backstab**：落地 `action_type: fight`；effects 仍原生 `seq.action.fight`（agility + damage_bonus 2） |
+| 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`×3；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
+| 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |
 | 2026-12-11 | **01578 Cunning**：落地 `action_type: evade`；effects 仅 `seq.effect.evade` automatic；禁默认躲避尝试；描述不改 |
 | 2026-12-11 | **01166 / 01513 / 12124**：`Then(place_doom → seq.agenda.advance)`；放置成功才阈值检测；禁 `may_advance`/`source`/`explicit` |
 | 2026-12-10 | **01578 Cunning**：Action=能力属性；IR `seq.effect.evade` `automatic` |

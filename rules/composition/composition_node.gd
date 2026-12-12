@@ -1134,6 +1134,21 @@ static func nest_deal_damage(
 	return n
 
 
+## nest `seq.effect.discover_clue`（调查成功叶；基本 Investigate 外壳 ST.7）。
+static func nest_discover_clue(
+	controller_id: StringName,
+	location_id: StringName,
+	amount: int = 1,
+	source_card_id: StringName = &""
+) -> CompositionNode:
+	var n := _nest_leaf(&"nest_discover_clue", &"seq.effect.discover_clue")
+	n.inv_id = controller_id
+	n.location_target = location_id
+	n.marker_delta = maxi(amount, 0)
+	n.card_id = source_card_id
+	return n
+
+
 ## L2 · nest 场景结算 `(→R#)`。
 static func nest_scenario_resolution(
 	resolution: int,

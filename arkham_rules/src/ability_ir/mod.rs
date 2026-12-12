@@ -1037,6 +1037,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.exhaust",
     // Revised Core R3 — Cunning Distraction automatic evade
     "seq.effect.evade",
+    // Attack damage leaf (Fight-derived ST.7 / ability settlement; ≠ seq.action.fight).
+    "seq.effect.deal",
+    "seq.effect.deal.assignable",
     // Place doom then threshold advance (01166 / 01513 / 12124) —
     // place_doom does **not** default-advance; nest real FP `seq.agenda.advance`.
     "seq.agenda.advance",
@@ -2155,8 +2158,9 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — bold **Fight.** → `action_type`; effects = native
-/// `seq.action.fight` with agility + damage_bonus 2.
+/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = attack
+/// settlement pieces: `seq.skill_test` (agility, test_kind=attack) + ST.7
+/// `seq.effect.deal` amount 3 (base 1 + MOD +2). **Forbidden:** `seq.action.fight`.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2173,11 +2177,25 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.action.fight",
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
-          "damage_bonus": 2,
+          "test_kind": "attack",
           "investigator": "controller"
+        },
+        "st7": {
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 3,
+                  "investigator": "controller"
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -10554,13 +10572,42 @@ mod tests {
     fn rcore_r3_fight_cancel_revelation_locations_load() {
         let backstab = load_ability_json(BACKSTAB_01551_PLAY_JSON).expect("01551");
         assert_eq!(backstab.action_type, Some(ActionTypeIr::Fight));
+        assert!(
+            backstab.effects.steps.iter().all(|s| !matches!(
+                s,
+                EffIr::Flow { flow_id, .. } if flow_id == "seq.action.fight"
+            )),
+            "01551 must not nest seq.action.fight shell in ability effects"
+        );
         match &backstab.effects.steps[0] {
-            EffIr::Flow { flow_id, env, .. } => {
-                assert_eq!(flow_id, "seq.action.fight");
+            EffIr::Flow {
+                flow_id,
+                env,
+                st7,
+                ..
+            } => {
+                assert_eq!(flow_id, "seq.skill_test");
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(2)));
+                assert_eq!(env.get("test_kind"), Some(&EnvValue::Str("attack".into())));
+                let plan = st7.as_ref().expect("01551 st7");
+                let on_ok = plan.on_success.as_ref().expect("on_success");
+                match &on_ok.steps[0] {
+                    EffIr::Flow {
+                        flow_id: deal_id,
+                        env: deal_env,
+                        ..
+                    } => {
+                        assert_eq!(deal_id, "seq.effect.deal");
+                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(3)));
+                        assert_eq!(
+                            deal_env.get("kind"),
+                            Some(&EnvValue::Str("damage".into()))
+                        );
+                    }
+                    other => panic!("expected deal on_success, got {other:?}"),
+                }
             }
-            other => panic!("expected fight nest, got {other:?}"),
+            other => panic!("expected skill_test attack settle, got {other:?}"),
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
