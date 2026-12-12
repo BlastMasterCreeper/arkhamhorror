@@ -523,6 +523,7 @@
       {
         "ability_id": "action:0",
         "ability_kind": "action",
+        "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
           "slot": "RESOLVE"
@@ -816,6 +817,7 @@
       {
         "ability_id": "action:0",
         "ability_kind": "action",
+        "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
           "slot": "RESOLVE"
@@ -947,6 +949,7 @@
       {
         "ability_id": "action:0",
         "ability_kind": "action",
+        "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
           "slot": "RESOLVE"
@@ -1594,6 +1597,7 @@
         "effects": [
           {
             "skill_test": {
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
                 "difficulty": 3,
@@ -1632,7 +1636,7 @@
                           "flow": {
                             "flow_id": "seq.effect.move",
                             "env": {
-                              "move_kind": "move",
+                              "move_kind": "move_to",
                               "subject": "mover",
                               "destination": "01125"
                             }
@@ -1705,7 +1709,7 @@
           "always": null
         },
         "limit": {
-          "once_per": "game"
+          "group_once_per": "game"
         },
         "costs": [
           {
@@ -1721,7 +1725,7 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.discover_clue",
+              "flow_id": "seq.effect.gain_clue",
               "env": {
                 "amount": 2,
                 "investigator": "triggerer",
@@ -1805,15 +1809,10 @@
                   },
                   "then": {
                     "flow": {
-                      "flow_id": "seq.effect.place_clue",
+                      "flow_id": "seq.effect.spend_clue",
                       "env": {
                         "amount": 1,
-                        "from": "controller",
-                        "to": {
-                          "location_of": {
-                            "ref": "controller"
-                          }
-                        }
+                        "investigator": "triggerer"
                       }
                     }
                   },
@@ -1822,7 +1821,7 @@
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 2,
-                        "investigator": "controller"
+                        "investigator": "triggerer"
                       }
                     }
                   }
@@ -1897,7 +1896,7 @@
                   "left": {
                     "char": {
                       "of": {
-                        "ref": "controller"
+                        "ref": "triggerer"
                       },
                       "name": "clues"
                     }
@@ -1912,13 +1911,16 @@
                 "flow": {
                   "flow_id": "seq.effect.register",
                   "env": {
-                    "template": "keyword_surge",
-                    "bearer": "self"
+                    "bearer": "source",
+                    "lifetime": "duration",
+                    "duration": "this_revelation",
+                    "keyword": "surge"
                   }
                 }
               },
               "else": {
                 "skill_test": {
+                  "flow_id": "seq.skill_test",
                   "env": {
                     "skill": "intellect",
                     "difficulty": 4
@@ -1931,10 +1933,10 @@
                           "amount": {
                             "step": "fail_by"
                           },
-                          "from": "controller",
+                          "from": "triggerer",
                           "to": {
                             "location_of": {
-                              "ref": "controller"
+                              "ref": "triggerer"
                             }
                           }
                         }
@@ -2453,6 +2455,7 @@
       {
         "ability_id": "action:0",
         "ability_kind": "action",
+        "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
           "slot": "RESOLVE"
@@ -2539,6 +2542,7 @@
         "effects": [
           {
             "skill_test": {
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
                 "difficulty": 4,
@@ -3093,6 +3097,7 @@
         "effects": [
           {
             "skill_test": {
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "agility",
                 "difficulty": 3
@@ -3105,7 +3110,7 @@
                       "amount": {
                         "step": "fail_by"
                       },
-                      "investigator": "controller"
+                      "investigator": "triggerer"
                     }
                   }
                 }
@@ -3167,6 +3172,7 @@
         "effects": [
           {
             "skill_test": {
+              "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
                 "difficulty": 3
@@ -3179,7 +3185,7 @@
                       "amount": {
                         "step": "fail_by"
                       },
-                      "investigator": "controller"
+                      "investigator": "triggerer"
                     }
                   }
                 }
