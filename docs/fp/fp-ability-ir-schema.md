@@ -342,7 +342,8 @@ EffIr =
   | Empty
   | Pass
   | Flow { flow_id: FlowId, env: EnvMap }     // **无** ST.7 槽；**禁** flow_id=seq.skill_test
-  | SkillTest { env: EnvMap,
+  | SkillTest { flow_id: "seq.skill_test", env: EnvMap,
+                on_begin?: EffectBody,
                 on_success?: EffectBody, on_fail?: EffectBody,
                 on_fail_by_each?: EffectBody, after?: EffectBody }
   | Seq [EffIr]                               // 结构序；**不是**纸面 And/Then
@@ -360,7 +361,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 | `Empty` | `Empty` | 框架完备空结算（CREATED 语义另议） |
 | `Pass` | `Pass` | 无 CREATED |
 | `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env" } }`；**单能力体无内禀 nest**；**禁** ST.7 槽；**禁** `flow_id: seq.skill_test` |
-| `SkillTest` | 检定结算叶 | `{ "skill_test": { "env", "on_success"? , … } }`；隐式 `seq.skill_test`；**唯一**可写 ST.7 成败槽处 |
+| `SkillTest` | 检定结算叶 | `{ "skill_test": { "flow_id": "seq.skill_test", "env", "on_begin"? , "on_success"? , … } }`（键形同 Flow）；**唯一**可写 ST.7 / ST.1 `on_begin` 处 |
 | `Seq` | 右结合结构序 | **禁止**顶替纸面 **And** / **Then** |
 | `EffectBody` | 能力体根 | **一律数组** `[flow, …]`；单 flow = `[{flow}]`；**禁止**裸 flow / `{group}` |
 | `SeqGroup` | Then/And 侧 | 单步裸 Eff；**仅**多步需要边界时用 `{ "group": […] }` |
@@ -414,8 +415,9 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 **卡面 `effect` 树不写 `nest` / `inline`。** 单条能力本身没有 nest；nest 是相对**父帧 / 时点**的运行时关系。
 
-- 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（`env` + 可选 ST.7 槽）。
-- **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
+- 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（**同键形** `flow_id` + `env`，另加 typed 槽）。
+- **ST.1 `on_begin`**：检定已存在时挂 `THIS_SKILL_TEST` Register；**禁止**先验 Seq sibling（dangling `this`）。
+- **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `flow_id`/`env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
 - Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
@@ -747,4 +749,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | Register Fold 序在 skill_test 前（THIS_SKILL_TEST）；Fold 查询 @ ST.7 deal；检定本身 ≠ Fold |
 | 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
+| 2026-12-12 | **统一** `skill_test`=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；禁先验 sibling |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |

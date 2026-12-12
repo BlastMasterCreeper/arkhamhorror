@@ -2608,44 +2608,43 @@
         "costs": [],
         "effects": [
           {
-            "seq": [
-              {
-          "flow": {
-            "flow_id": "seq.effect.register",
-            "env": {
-              "bearer": "controller",
-              "lifetime": "duration",
-              "duration": "this_skill_test",
-              "buff_type": "modifier",
-              "plan_kind": "attack_damage",
-              "op": "add",
-              "value": 2,
-              "apply_mode": "consume_choose_one_leg"
-            }
-          }
-        },
-              {
-                "skill_test": {
-                  "env": {
-                    "skill": "agility",
-                    "test_kind": "attack",
-                    "investigator": "controller"
-                  },
-                  "on_success": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.deal",
-                        "env": {
-                          "kind": "damage",
-                          "amount": 1,
-                          "investigator": "controller"
-                        }
-                      }
+            "skill_test": {
+              "env": {
+                "skill": "agility",
+                "test_kind": "attack",
+                "investigator": "controller"
+              },
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.deal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "controller"
                     }
-                  ]
+                  }
                 }
-              }
-            ]
+              ],
+              "flow_id": "seq.skill_test",
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "buff_type": "modifier",
+                      "plan_kind": "attack_damage",
+                      "op": "add",
+                      "value": 2,
+                      "apply_mode": "consume_choose_one_leg"
+                    }
+                  }
+                }
+              ]
+            }
           }
         ]
       }
@@ -5436,7 +5435,8 @@
                     }
                   }
                 }
-              ]
+              ],
+              "flow_id": "seq.skill_test"
             }
           }
         ]
@@ -5593,7 +5593,8 @@
                     }
                   }
                 }
-              ]
+              ],
+              "flow_id": "seq.skill_test"
             }
           }
         ]
@@ -5737,7 +5738,8 @@
                     }
                   }
                 }
-              ]
+              ],
+              "flow_id": "seq.skill_test"
             }
           }
         ]
@@ -5838,7 +5840,8 @@
                     }
                   }
                 }
-              ]
+              ],
+              "flow_id": "seq.skill_test"
             }
           }
         ]

@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = **展开** Register Fold（`duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:2` · `apply_mode:consume_choose_one_leg`；**禁** `template: attack_damage_bonus_this_test` 糖）→ **`skill_test`** 叶 → ST.7 deal base 1。Fold **查询**在 ST.7 deal（MOD-Q-ATTACK-DAMAGE），非检定步。**禁** `flow.on_success` / deal.`damage_bonus` / 预加总×3 / `seq.action.fight`。
+粗体 **Fight.** → `action_type: fight`；effects = 统一 **`skill_test`** 叶（`flow_id`+`env` 同 Flow 键形）+ **`on_begin`（ST.1）** 挂展开 Register Fold（`duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:2` · `apply_mode:consume_choose_one_leg`；**禁** 先验 sibling / `template: attack_damage_bonus_this_test` 糖）→ ST.7 deal base 1。Fold **查询**在 ST.7 deal（MOD-Q-ATTACK-DAMAGE）。**禁** `flow.on_success` / deal.`damage_bonus` / 预加总×3 / `seq.action.fight`。
 
 **EN**
 
@@ -873,44 +873,43 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "costs": [],
   "effects": [
     {
-      "seq": [
-        {
-          "flow": {
-            "flow_id": "seq.effect.register",
-            "env": {
-              "bearer": "controller",
-              "lifetime": "duration",
-              "duration": "this_skill_test",
-              "buff_type": "modifier",
-              "plan_kind": "attack_damage",
-              "op": "add",
-              "value": 2,
-              "apply_mode": "consume_choose_one_leg"
+      "skill_test": {
+       "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "test_kind": "attack",
+          "investigator": "controller"
+        },
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "buff_type": "modifier",
+                "plan_kind": "attack_damage",
+                "op": "add",
+                "value": 2,
+                "apply_mode": "consume_choose_one_leg"
+              }
             }
           }
-        },
-        {
-          "skill_test": {
-            "env": {
-              "skill": "agility",
-              "test_kind": "attack",
-              "investigator": "controller"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller"
-                  }
-                }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "kind": "damage",
+                "amount": 1,
+                "investigator": "controller"
               }
-            ]
+            }
           }
-        }
-      ]
+        ]
+      }
     }
   ]
 }
@@ -1268,6 +1267,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -1315,6 +1315,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -1473,6 +1474,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         },
         {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
               "skill_modifier": 1,
@@ -1525,6 +1527,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 1,
@@ -1603,6 +1606,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         },
         {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
               "skill_modifier": 2,
@@ -1668,6 +1672,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "shroud_modifier": -2,
@@ -2111,6 +2116,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "investigator": "controller"
@@ -2168,6 +2174,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "skill_add_characteristic": "agility",
@@ -2244,6 +2251,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 2,
@@ -2346,6 +2354,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "skill_modifier": 2,
@@ -2720,6 +2729,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3,
@@ -2953,6 +2963,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
         },
         "else": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
               "difficulty": 4
@@ -3047,6 +3058,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 4,
@@ -3139,6 +3151,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
+| 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |

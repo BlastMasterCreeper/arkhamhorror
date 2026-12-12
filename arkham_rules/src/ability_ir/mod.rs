@@ -696,6 +696,10 @@ impl St7PlanIr {
     }
 }
 
+fn default_skill_test_flow_id() -> FlowId {
+    "seq.skill_test".into()
+}
+
 /// Effect IR — closed M2 subset (no free `Do(Intent)`).
 ///
 /// **Grimoire effect connectors** ([`Then`], [`And`]) are first-class — do **not**
@@ -724,12 +728,20 @@ pub enum EffIr {
     },
     /// Skill test settlement leaf — **only** place for ST.7 success/fail bodies.
     ///
-    /// Wire: `{ "skill_test": { "env", "on_success"?, "on_fail"?, "on_fail_by_each"?, "after"? } }`.
-    /// Catalog id is always `seq.skill_test` (implicit). **Ban** nesting these slots on [`Flow`].
+    /// Wire mirrors [`Flow`] keying/env nesting, plus typed ST / begin slots:
+    /// `{ "skill_test": { "flow_id": "seq.skill_test", "env", "on_begin"?, "on_success"?, … } }`.
+    /// `flow_id` is always `seq.skill_test` (defaulted if omitted). **Ban** those slots on [`Flow`].
+    /// `on_begin` = ST.1 (test exists) — mount `THIS_SKILL_TEST` Register here; **ban** prior-sibling.
     #[serde(rename = "skill_test")]
     SkillTest {
+        /// Always `seq.skill_test` — same `flow_id`+`env` nesting as [`Flow`].
+        #[serde(default = "default_skill_test_flow_id")]
+        flow_id: FlowId,
         #[serde(default)]
         env: BTreeMap<String, EnvValue>,
+        /// ST.1 begin — test exists; THIS_SKILL_TEST Fold mounts here (not a prior Seq sibling).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_begin: Option<EffectBody>,
         #[serde(flatten)]
         st7: St7PlanIr,
     },
@@ -1378,6 +1390,15 @@ fn validate_st7_plan(plan: &St7PlanIr) -> Result<(), AbilityIrError> {
     Ok(())
 }
 
+fn is_this_skill_test_register(eff: &EffIr) -> bool {
+    match eff {
+        EffIr::Flow { flow_id, env } if flow_id == "seq.effect.register" => {
+            matches!(env.get("duration"), Some(EnvValue::Str(d)) if d == "this_skill_test")
+        }
+        _ => false,
+    }
+}
+
 fn validate_effect_body(body: &EffectBody) -> Result<(), AbilityIrError> {
     if body.steps.is_empty() {
         return Err(AbilityIrError::SeqGroupEmpty);
@@ -1429,15 +1450,39 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             validate_cast_flow_env(flow_id, env)?;
             Ok(())
         }
-        EffIr::SkillTest { env, st7 } => {
-            let flow_id: FlowId = "seq.skill_test".into();
-            validate_cast_flow_env(&flow_id, env)?;
+        EffIr::SkillTest {
+            flow_id,
+            env,
+            on_begin,
+            st7,
+        } => {
+            if flow_id != "seq.skill_test" {
+                return Err(AbilityIrError::Serde(
+                    "skill_test.flow_id must be seq.skill_test (unified with Flow keying; not a free catalog id)"
+                        .into(),
+                ));
+            }
+            validate_cast_flow_env(flow_id, env)?;
+            if let Some(body) = on_begin {
+                validate_effect_body(body)?;
+            }
             validate_st7_plan(st7)?;
             Ok(())
         }
         EffIr::Seq(xs) => {
             if xs.len() < 2 {
                 return Err(AbilityIrError::SeqTooShort);
+            }
+            // Crystal: THIS_SKILL_TEST Register before skill_test = dangling "this".
+            for window in xs.windows(2) {
+                if is_this_skill_test_register(&window[0])
+                    && matches!(window[1], EffIr::SkillTest { .. })
+                {
+                    return Err(AbilityIrError::Serde(
+                        "THIS_SKILL_TEST register must mount on skill_test.on_begin (ST.1), not as prior Seq sibling"
+                            .into(),
+                    ));
+                }
             }
             for x in xs {
                 validate_eff(x)?;
@@ -2196,15 +2241,14 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
-/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = Register
-/// FoldStat (**expanded** RegistrationTemplate, not factory-name sugar) then
-/// attack settlement: register { lifetime:duration, duration:this_skill_test,
-/// buff_type:modifier, plan_kind:attack_damage, op:add, value:2,
-/// apply_mode:consume_choose_one_leg } → skill_test (agility/attack) →
-/// ST.7 deal base amount 1. Fold *query* at ST.7 deal (MOD-Q-ATTACK-DAMAGE).
-/// Register before skill_test so THIS_SKILL_TEST lives ST.1–ST.8.
-/// Skill test itself is not Fold. Forbidden: template attack_damage_bonus_this_test;
-/// deal damage_bonus; amount 3; seq.action.fight in effects.
+/// 01551 Backstab — bold **Fight.** → `action_type` only; effects = unified
+/// `skill_test` leaf (`flow_id`+`env` like Flow) with:
+/// - `on_begin` (ST.1): expanded Register FoldStat THIS_SKILL_TEST
+///   { lifetime:duration, duration:this_skill_test, buff_type:modifier,
+///     plan_kind:attack_damage, op:add, value:2, apply_mode:consume_choose_one_leg }
+/// - ST.7 `on_success`: deal base amount 1 (Fold *query* at deal / MOD-Q-ATTACK-DAMAGE)
+/// **Ban** prior-sibling register (dangling "this"); factory template sugar;
+/// deal damage_bonus; amount 3; seq.action.fight in effects. Skill test ≠ Fold.
 pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2220,44 +2264,43 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "seq": [
-        {
-          "flow": {
-            "flow_id": "seq.effect.register",
-            "env": {
-              "bearer": "controller",
-              "lifetime": "duration",
-              "duration": "this_skill_test",
-              "buff_type": "modifier",
-              "plan_kind": "attack_damage",
-              "op": "add",
-              "value": 2,
-              "apply_mode": "consume_choose_one_leg"
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "test_kind": "attack",
+          "investigator": "controller"
+        },
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "buff_type": "modifier",
+                "plan_kind": "attack_damage",
+                "op": "add",
+                "value": 2,
+                "apply_mode": "consume_choose_one_leg"
+              }
             }
           }
-        },
-        {
-          "skill_test": {
-            "env": {
-              "skill": "agility",
-              "test_kind": "attack",
-              "investigator": "controller"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.deal",
-                  "env": {
-                    "kind": "damage",
-                    "amount": 1,
-                    "investigator": "controller"
-                  }
-                }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "kind": "damage",
+                "amount": 1,
+                "investigator": "controller"
               }
-            ]
+            }
           }
-        }
-      ]
+        ]
+      }
     }
   ]
 }"#;
@@ -2563,6 +2606,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -2616,6 +2660,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -3233,6 +3278,7 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "investigator": "controller"
@@ -3299,6 +3345,7 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "skill_add_characteristic": "agility",
@@ -3396,6 +3443,7 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 2,
@@ -3550,6 +3598,7 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "skill_modifier": 2,
@@ -4020,6 +4069,7 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
         },
         "else": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
               "difficulty": 4
@@ -4094,6 +4144,7 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 4,
@@ -4179,6 +4230,7 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3,
@@ -4307,6 +4359,7 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -4442,6 +4495,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -5120,6 +5174,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
         "bind_key": "picked_skill",
         "cont": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
               "difficulty": 3
@@ -5181,6 +5236,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "difficulty": 3
@@ -5588,6 +5644,7 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 4
@@ -6193,6 +6250,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
         },
         "then": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
               "difficulty": 4
@@ -6230,6 +6288,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
         },
         "else": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
               "difficulty": 2
@@ -6316,6 +6375,7 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 4
@@ -6534,6 +6594,7 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 1,
@@ -6896,6 +6957,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
         },
         "then": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
               "difficulty": 4
@@ -6961,6 +7023,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
         },
         "else": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
               "difficulty": 2
@@ -7105,6 +7168,7 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "investigator": "controller"
@@ -7153,6 +7217,7 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
           "skill_modifier": 1,
@@ -7298,6 +7363,7 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -7406,6 +7472,7 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -7617,6 +7684,7 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 3,
@@ -7756,6 +7824,7 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "combat",
           "skill_modifier": 2,
@@ -8117,6 +8186,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
         "bind_key": "picked_skill",
         "cont": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
               "difficulty_source": {
@@ -8282,6 +8352,7 @@ pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "skill_modifier_per_clue": 1,
@@ -8460,6 +8531,7 @@ pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
           "skill_modifier_per_clue": 2,
@@ -8647,6 +8719,7 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
         "bind_key": "picked_skill",
         "cont": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:picked_skill",
               "difficulty": 4
@@ -9220,6 +9293,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
         },
         "else": {
           "skill_test": {
+            "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
               "difficulty": 3
@@ -9784,6 +9858,7 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
   "effects": [
     {
       "skill_test": {
+        "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
           "difficulty": 3
@@ -10542,9 +10617,20 @@ mod tests {
             "01551 must not nest seq.action.fight shell in ability effects"
         );
         match &backstab.effects.steps[0] {
-            EffIr::Seq(steps) => {
-                assert_eq!(steps.len(), 2, "register FoldStat then skill_test");
-                match &steps[0] {
+            EffIr::SkillTest {
+                flow_id,
+                env,
+                on_begin,
+                st7,
+            } => {
+                assert_eq!(flow_id, "seq.skill_test", "unified flow_id+env like Flow");
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
+                assert_eq!(
+                    env.get("test_kind"),
+                    Some(&EnvValue::Str("attack".into()))
+                );
+                let begin = on_begin.as_ref().expect("on_begin ST.1 Fold");
+                match &begin.steps[0] {
                     EffIr::Flow {
                         flow_id, env, ..
                     } => {
@@ -10565,40 +10651,30 @@ mod tests {
                             Some(&EnvValue::Str("consume_choose_one_leg".into()))
                         );
                     }
-                    other => panic!("expected register FoldStat, got {other:?}"),
+                    other => panic!("expected register FoldStat on_begin, got {other:?}"),
                 }
-                match &steps[1] {
-                    EffIr::SkillTest { env, st7 } => {
-                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
-                        assert_eq!(
-                            env.get("test_kind"),
-                            Some(&EnvValue::Str("attack".into()))
+                let on_ok = st7.on_success.as_ref().expect("on_success");
+                match &on_ok.steps[0] {
+                    EffIr::Flow {
+                        flow_id: deal_id,
+                        env: deal_env,
+                        ..
+                    } => {
+                        assert_eq!(deal_id, "seq.effect.deal");
+                        assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
+                        assert!(
+                            deal_env.get("damage_bonus").is_none(),
+                            "deal must not carry damage_bonus sugar; Fold is register"
                         );
-                        let on_ok = st7.on_success.as_ref().expect("on_success");
-                        match &on_ok.steps[0] {
-                            EffIr::Flow {
-                                flow_id: deal_id,
-                                env: deal_env,
-                                ..
-                            } => {
-                                assert_eq!(deal_id, "seq.effect.deal");
-                                assert_eq!(deal_env.get("amount"), Some(&EnvValue::Int(1)));
-                                assert!(
-                                    deal_env.get("damage_bonus").is_none(),
-                                    "deal must not carry damage_bonus sugar; Fold is register"
-                                );
-                                assert_eq!(
-                                    deal_env.get("kind"),
-                                    Some(&EnvValue::Str("damage".into()))
-                                );
-                            }
-                            other => panic!("expected deal on_success, got {other:?}"),
-                        }
+                        assert_eq!(
+                            deal_env.get("kind"),
+                            Some(&EnvValue::Str("damage".into()))
+                        );
                     }
-                    other => panic!("expected skill_test attack settle, got {other:?}"),
+                    other => panic!("expected deal on_success, got {other:?}"),
                 }
             }
-            other => panic!("expected Seq(register, skill_test), got {other:?}"),
+            other => panic!("expected skill_test leaf (unified), got {other:?}"),
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
@@ -10724,7 +10800,7 @@ mod tests {
 
         let hands = load_ability_json(GRASPING_HANDS_01162_REVELATION_JSON).expect("01162");
         match &hands.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert!(!env.contains_key("st7_plan"));
                 let plan = st7;
@@ -10757,7 +10833,7 @@ mod tests {
 
         let rotting = load_ability_json(ROTTING_REMAINS_01163_REVELATION_JSON).expect("01163");
         match &rotting.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert!(!env.contains_key("st7_plan"));
                 let plan = st7;
@@ -11030,7 +11106,7 @@ mod tests {
 
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
         match &seek.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert!(!env.contains_key("st7_plan"));
                 assert!(!st7.on_success.is_none());
             }
@@ -11043,7 +11119,7 @@ mod tests {
         let picks = load_ability_json(LOCKPICKS_01687_ACTION_JSON).expect("01687");
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(
                     env.get("skill_add_characteristic"),
                     Some(&EnvValue::Str("agility".into()))
@@ -11078,7 +11154,7 @@ mod tests {
             PayBody::one(pay_spend_token("ammo", 1))
         );
         match &derringer.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.fight + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
@@ -11095,7 +11171,7 @@ mod tests {
 
         let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
         match &rite.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.investigate + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
@@ -11245,7 +11321,7 @@ mod tests {
         let woods = load_ability_json(ARKHAM_WOODS_01150_FORCED_JSON).expect("01150");
         assert_eq!(woods.hook.flow_id, "seq.effect.move");
         match &woods.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(4)));
                 assert!(st7.on_fail.is_some());
@@ -11257,7 +11333,7 @@ mod tests {
 
         let grave = load_ability_json(GRAVEYARD_01133_FORCED_JSON).expect("01133");
         match &grave.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
                 assert!(st7.on_fail.is_some());
             }
@@ -11467,7 +11543,7 @@ mod tests {
     fn crossfire_12165_revelation_and_st7_on_fail_load() {
         let spec = load_ability_json(CROSSFIRE_12165_REVELATION_JSON).expect("12165");
         match &spec.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert!(!env.contains_key("st7_plan"));
                 assert!(!st7.on_fail.is_none());
             }
@@ -11916,7 +11992,7 @@ mod tests {
 
         let putrid = load_ability_json(PUTRID_VAPORS_12192_REVELATION_JSON).expect("12192");
         match &putrid.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
                 assert!(!env.contains_key("st7_plan"));
                 assert!(!st7.on_fail.is_none());
@@ -12129,7 +12205,7 @@ mod tests {
 
         let bottle = load_ability_json(BROKEN_BOTTLE_12086_ACTION_JSON).expect("12086");
         match &bottle.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.fight + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -12241,7 +12317,7 @@ mod tests {
     fn b11_flashlight_dissonance_torment_elokoss_load() {
         let light = load_ability_json(HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON).expect("12088");
         match &light.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.investigate + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(1)));
@@ -12329,7 +12405,7 @@ mod tests {
         let s1 = load_ability_json(SLEDGEHAMMER_12028_ACTION_HEAVY_JSON).expect("12028b");
         assert!(s1.costs.steps().is_empty());
         match &s1.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(3)));
                 assert!(st7.on_success.is_some());
             }
@@ -12340,7 +12416,7 @@ mod tests {
 
         let ds = load_ability_json(DECISIVE_STRIKE_12055_PLAY_JSON).expect("12055");
         match &ds.effects.steps[0] {
-            EffIr::SkillTest { env, st7 } => {
+            EffIr::SkillTest { env, st7, .. } => {
                 assert_eq!(env.get("skill_modifier"), Some(&EnvValue::Int(2)));
                 assert_eq!(env.get("damage_bonus"), Some(&EnvValue::Int(1)));
                 assert!(st7.on_success.is_some());
@@ -12454,7 +12530,7 @@ mod tests {
     fn b13_cracks_sewer_arcane_load() {
         let c37 = load_ability_json(THROUGH_THE_CRACKS_12037_PLAY_JSON).expect("12037");
         match &c37.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.evade + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill_modifier_max"), Some(&EnvValue::Int(3)));
@@ -12463,7 +12539,7 @@ mod tests {
         }
         let c41 = load_ability_json(THROUGH_THE_CRACKS_12041_PLAY_JSON).expect("12041");
         match &c41.effects.steps[0] {
-            EffIr::SkillTest { env, st7: _st7 } => {
+            EffIr::SkillTest { env, st7: _st7, .. } => {
                 // was seq.action.evade + ST.7 → skill_test leaf
                 let _ = &_st7;
                 assert_eq!(env.get("skill_modifier_per_clue"), Some(&EnvValue::Int(2)));
@@ -12883,6 +12959,75 @@ mod tests {
     }
 
     #[test]
+    fn rejects_this_skill_test_register_before_skill_test() {
+        let json = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "costs": [],
+          "effects": [
+            {
+              "seq": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "buff_type": "modifier",
+                      "plan_kind": "attack_damage",
+                      "op": "add",
+                      "value": 1
+                    }
+                  }
+                },
+                {
+                  "skill_test": {
+                    "flow_id": "seq.skill_test",
+                    "env": { "skill": "combat" }
+                  }
+                }
+              ]
+            }
+          ]
+        }"#;
+        let err = load_ability_json(json).unwrap_err();
+        let msg = err.to_string();
+        assert!(
+            msg.contains("on_begin") || msg.contains("prior Seq sibling"),
+            "expected dangling-this ban, got {msg}"
+        );
+    }
+
+    #[test]
+    fn rejects_skill_test_wrong_flow_id() {
+        let json = r#"{
+          "ability_id": "play:0",
+          "ability_kind": "play",
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "condition": { "always": null },
+          "limit": "unlimited",
+          "costs": [],
+          "effects": [
+            {
+              "skill_test": {
+                "flow_id": "seq.effect.deal",
+                "env": { "skill": "combat" }
+              }
+            }
+          ]
+        }"#;
+        let err = load_ability_json(json).unwrap_err();
+        let msg = err.to_string();
+        assert!(
+            msg.contains("skill_test.flow_id") || msg.contains("seq.skill_test"),
+            "expected flow_id lock, got {msg}"
+        );
+    }
+
     #[test]
     fn rejects_attack_damage_bonus_this_test_factory_sugar() {
         let bad = r#"{
@@ -12909,6 +13054,7 @@ mod tests {
         );
     }
 
+    #[test]
     fn rejects_controller_location_env_sugar() {
         let bad = r#"{
           "ability_id": "play:0",
@@ -13090,7 +13236,7 @@ mod tests {
                     other => panic!("then nest register, got {other:?}"),
                 }
                 match else_branch.as_ref() {
-                    EffIr::SkillTest { env, st7 } => {
+                    EffIr::SkillTest { env, st7, .. } => {
                         assert_eq!(env.get("skill"), Some(&EnvValue::Str("intellect".into())));
                         assert_eq!(env.get("difficulty"), Some(&EnvValue::Int(3)));
                         assert!(!env.contains_key("st7_plan"));
