@@ -18,9 +18,9 @@
 
 ### AbilitySpecIr
 
-hook `(seq.encounter.revelation, RESOLVE)` → `seq.skill_test`（willpower / 3 / 内联 `st7.on_fail_by_each`）
+hook `(seq.encounter.revelation, RESOLVE)` → **`skill_test`** 叶（willpower / 3 / 内联 `on_fail_by_each`）
 
-### ST.7（已内联于上截 `flow.st7.on_fail_by_each`）
+### ST.7（已内联于上截 `skill_test.on_fail_by_each`）
 
 Ask `choose_branch`：`discard`（Nest discard_card hand random）| `resource`（Nest lose_resources ×1）
 

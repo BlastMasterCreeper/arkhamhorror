@@ -38,11 +38,11 @@
 | 1 | **AbilityKind** | `reaction` | `revelation` |
 | 2 | **Hook** | `(seq.skill_test.st_6_determine, AFTER)` | `(seq.encounter.revelation, RESOLVE)` — 时点由显现入口给，**不是**正文 If |
 | 3 | **Ability.condition vs effect If** | 成功∧investigation 在 **L3 condition** | Ability.condition=`Always`；正文 If = **effect 内 Cond**（`investigator_has_no_clues`） |
-| 4 | **If / 互斥支** | 无 | then register surge · else nest 检定 |
-| 5 | **Nest** | 单抽牌 | `seq.effect.register` + `seq.skill_test` +（ST.7）`place_clue` / `take_horror` |
+| 4 | **If / 互斥支** | 无 | then register surge · else **`skill_test`** 叶 |
+| 5 | **叶** | 单抽牌 flow | `flow` register + `skill_test` +（ST.7）`place_clue` / `take_horror` |
 | 6 | **PI（Ask）** | 无 | ST.7 `choice_must`（must · dry-run 过滤） |
 | 7 | **ST.7 plan** | 无（反应在 ST.6） | `on_fail_by_each` × `fail_by`；**禁止**当 ST.6 hook / 父 Seq 后缀 |
-| 8 | **禁糖** | 无 `successfully_investigate` | 无 `grant_surge` / `skill_test` template 糖叶；一律 Nest / Ask / If |
+| 8 | **禁糖** | 无 `successfully_investigate` | 无 `grant_surge` / template 糖叶；一律 `flow` / `skill_test` / Ask / If；**禁** `flow.on_success` |
 
 ---
 
@@ -52,7 +52,7 @@
 |---|---|---|
 | **时点** | 遭遇抽牌 G3 → nest `seq.encounter.revelation` → hook slot **`RESOLVE`** | 正文 *If you have no clues* **不是**新 timing / LISTENER |
 | **条件（effect If）** | `investigator_has_no_clues` @ **at_entry**（G3 开步快照） | 不订 `seq.skill_test` / 不冒充 ST.6 |
-| **检定种类** | else 支 nest 的是通用 `seq.skill_test`（env `skill=intellect`）；**无** `test_kind` 场合谓词（本卡不是「成功调查后」类反应） | 不绑 `seq.action.investigate` |
+| **检定种类** | else 支是 **`skill_test`** 叶（env `skill=intellect`）；**无** `test_kind` 场合谓词（本卡不是「成功调查后」类反应） | 不绑 `seq.action.investigate` |
 
 Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`success ∧ test_kind=investigation`。本卡 **没有** 那种 reaction。
 
@@ -63,7 +63,7 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
 | 步 | 本卡 | 说明 |
 |---|---|---|
 | **ST.6 Determine** | 框架判成败 / `fail_by` | **无**卡面 AbilitySpec 订在此开火 |
-| **ST.7 Apply** | `on_fail_by_each` → Ask(must) | **内联** `flow.st7.on_fail_by_each` EffectBody；**不是** `hook.slot=ST_7_APPLY` 的第二份 AbilitySpec；**禁** `env.st7_plan` |
+| **ST.7 Apply** | `on_fail_by_each` → Ask(must) | **内联** `skill_test.on_fail_by_each` EffectBody；**不是** `hook.slot=ST_7_APPLY` 的第二份 AbilitySpec；**禁** `flow.on_success` / `env.st7_plan` / 嵌套 `"st7"` |
 
 ---
 
@@ -82,79 +82,80 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
-  "effect": {
-    "if": {
-      "pred": { "investigator_has_no_clues": true },
-      "then": {
-        "nest": {
-          "flow_id": "seq.effect.register",
-          "env": {
-            "template": "keyword_surge",
-            "bearer": "self"
+  "effects": [
+    {
+      "if": {
+        "pred": { "investigator_has_no_clues": true },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "keyword_surge",
+              "bearer": "self"
+            }
           }
-        }
-      },
-      "else": {
-        "nest": {
-          "flow_id": "seq.skill_test",
-          "env": {
-            "skill": "intellect",
-            "difficulty": 3,
-          },
-          "on_fail_by_each": [
-            {
-              "ask": {
-                "ask_id": "12126:fail_by",
-                "kind": "choice_must",
-                "bind_key": "fail_by_choice",
-                "cont": {
-                  "if": {
-                    "pred": {
-                      "eq": [
-                        {
-                          "memory": {
-                            "key": "fail_by_choice"
+        },
+        "else": {
+          "skill_test": {
+            "env": {
+              "skill": "intellect",
+              "difficulty": 3
+            },
+            "on_fail_by_each": [
+              {
+                "ask": {
+                  "ask_id": "12126:fail_by",
+                  "kind": "choice_must",
+                  "bind_key": "fail_by_choice",
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "fail_by_choice"
+                            }
+                          },
+                          {
+                            "lit": "clue"
                           }
-                        },
-                        {
-                          "lit": "clue"
-                        }
-                      ]
-                    },
-                    "then": {
-                      "flow": {
-                        "flow_id": "seq.effect.place_clue",
-                        "env": {
-                          "amount": 1,
-                          "from": "controller",
-                          "to": {
-                            "location_of": {
-                              "ref": "controller"
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.place_clue",
+                          "env": {
+                            "amount": 1,
+                            "from": "controller",
+                            "to": {
+                              "location_of": {
+                                "ref": "controller"
+                              }
                             }
                           }
                         }
-                      }
-                    },
-                    "else": {
-                      "flow": {
-                        "flow_id": "seq.effect.take_horror",
-                        "env": {
-                          "amount": 1,
-                          "investigator": "controller"
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
                         }
                       }
                     }
+                  },
+                  "candidates": {
+                    "options": [
+                      "clue",
+                      "horror"
+                    ]
                   }
-                },
-                "candidates": {
-                  "options": [
-                    "clue",
-                    "horror"
-                  ]
                 }
               }
-            }
-          ]
+            ]
+          }
         }
       }
     }
@@ -164,7 +165,7 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
 
 ### 6.2 ST.7 已内联
 
-槽：`on_fail_by_each`（× `fail_by` 由 plan 展开，不在父 Seq 复制）。见上截 `flow.st7`。
+槽：`on_fail_by_each`（× `fail_by` 由 plan 展开，不在父 Seq 复制）。见上截 `skill_test.on_fail_by_each`。
 
 Ask 用结构化 `candidates`（filter/options）；**禁** `candidates_spec` 短语 DSL；逾期默认属 Gate/PI（**无** `default_spec`）。答案本身不进 IR。
 
@@ -183,7 +184,7 @@ revelation:0
               ├─ pred: investigator_has_no_clues
               ├─ then: Nest seq.effect.register
               │         env: template=keyword_surge, bearer=self
-              └─ else: Nest seq.skill_test
+              └─ else: skill_test 叶
                         env: skill=intellect, difficulty=3
                         st7.on_fail_by_each:
                                   Ask choice_must → bind fail_by_choice
@@ -197,7 +198,7 @@ revelation:0
 ## 8. 与旧 compiled_abilities 对照（一句）
 
 旧 JSON：`template: if_else` + `skill_test` + `choice_must` 糖树。  
-FP IR：显现 hook 真拆；If=effect Cond；叶全是 **flow** 或 **Ask**；ST.7 体 **内联** 在 `flow.st7`，禁止父 Seq 后缀 / `st7_plan` 指针。
+FP IR：显现 hook 真拆；If=effect Cond；叶是 **flow** / **`skill_test`** / **Ask**；ST.7 体 **内联** 在 `skill_test` 叶，禁止 `flow.on_success` / 父 Seq 后缀 / `st7_plan`。
 
 ---
 
@@ -208,7 +209,7 @@ FP IR：显现 hook 真拆；If=effect Cond；叶全是 **flow** 或 **Ask**；S
 | 集 | 增量 |
 |---|---|
 | **CondAtom** | `investigator_has_no_clues` · `memory_eq { key, value }` |
-| **Nest 白名单** | `seq.effect.register` · `seq.skill_test` · `seq.effect.place_clue` · `seq.effect.take_horror` |
+| **叶白名单** | `seq.effect.register` flow · `skill_test` 叶 · `seq.effect.place_clue` · `seq.effect.take_horror` |
 | **API** | `load_eff_json`（校验 ST.7 companion EffIr） |
 
 **未扩 / 仍禁止**：`trigger` 糖字段 · `ST_6_RESOLVE_RESULT` · `template: draw|skill_test` 效果叶 · `seq.card.*` · AbilityKind `free_triggered`（只认 `free`；本卡不用 free）。
@@ -238,9 +239,9 @@ load_eff_json(st7 ask)        → validate_eff → serde → load 再相等
 | hook 无糖 trigger | ✅ `(seq.encounter.revelation, RESOLVE)` |
 | 时点≠条件 | ✅ If 在 effect；Ability.condition=Always |
 | 无 ST.6 错名 | ✅ 本卡不订 ST.6；全局仍禁 `ST_6_RESOLVE_RESULT` |
-| ST.7 不进父 Seq | ✅ `flow.st7.on_fail_by_each` 内联 EffectBody |
+| ST.7 不进父 Seq | ✅ `skill_test.on_fail_by_each` 内联 EffectBody；禁 `flow.on_success` |
 | PI=Ask 非 nest | ✅ `choice_must` |
-| Nest ∈ 白名单 | ✅ register / skill_test / place_clue / take_horror |
+| 叶 ∈ 白名单 | ✅ register flow / skill_test / place_clue / take_horror |
 | 与 Joe 正交 | ✅ Joe=ST.6 reaction+test_kind；本卡=revelation+ST.7 plan |
 
 ---

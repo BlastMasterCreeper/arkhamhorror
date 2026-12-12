@@ -20,7 +20,7 @@ RR：*Activating such an ability performs the designated action as described in 
 | **action** | RR 行动种类 | ≠ 某一句正文 |
 | **action_type** | ability **属性**（标示词赋） | ≠ effects |
 | **perform** | **整条**带 `action_type` 的 ability 的结算（一次发起 → **一次** perform） | ≠ effects 里每一段攻击；**必然不花行动**（通道费在发起）；仅 ability 冒号附加费算 perform 自带费 |
-| **攻击结算**（IR：`seq.skill_test` + `test_kind: attack` + ST.7 `seq.effect.deal`） | perform 的 **effects 子步** | **禁止再叫 perform**；**禁止** `seq.action.fight` 黑盒 |
+| **攻击结算**（IR：`skill_test` 叶 · `test_kind: attack` + ST.7 `seq.effect.deal`；*+N damage* 先 `register` Fold） | perform 的 **effects 子步** | **禁止再叫 perform**；**禁止**能力 effects 挂 `seq.action.fight` 糖 |
 
 ### 结构
 
@@ -30,7 +30,7 @@ take / Free 发起
    ├─ action_type
    ├─（可选）perform 自带额外费：ammo / exhaust…
    └─ effects[]          ← perform 的正文序列（勿再标 perform）
-         ├─ 攻击结算 #1（seq.action.fight / 默认形…）
+         ├─ 攻击结算 #1（`skill_test` + ST.7 deal；可选 register Fold）
          ├─ may 攻击结算 #2
          ├─ REPLACE / NEST / LOOP / MOD…
          └─ 有名产物 → 攻击（Attack）
@@ -62,7 +62,7 @@ take / Free 发起
 | A1 | **标示词 ⇒ 只写 `action_type`。** 单独不入 effects。 |
 | A2 | **结算只看该 ability 的 perform 体**（冒号后 Pay + `effects`）。 |
 | A2b | **perform** = **整条**带 `action_type` 的能力结算；一次发起一次 perform；**必然不花行动**（通道费在发起）。Ammo/exhaust 等 = perform **自带**额外费。 |
-| A2c | effects 内战斗/调查程序段叫 **攻击结算 / 调查结算**（或 IR `seq.action.*`），**禁止**再叫 perform——避免与能力级 perform 双重标签。 |
+| A2c | effects 内战斗/调查程序段叫 **攻击结算 / 调查结算**（`skill_test` 叶 + ST.7；**非** `seq.action.*` 外壳），**禁止**再叫 perform——避免与能力级 perform 双重标签。 |
 | A3 | **带标示词的 ability = 用能力替换「进行一次该种类基础行动」的槽。** 不先跑基础行动再跑能力。 |
 | A4 | **沉默（正文不提任何基础效果）⇒ 替换内容 = 该种类行动的默认结算全文。** 记入 **本 ability 的 effects**（能力替换基础效果）。**禁止**说成「标示词额外注入」；**禁止**在能力外再跑一份基础行动。 |
 | A5 | **正文 REPLACE**（*Automatically evade…* 等）⇒ 同一替换槽，**替换内容 = 正文**；不跑默认尝试。 |
@@ -124,7 +124,7 @@ take / Free 发起
 | **静默**（标示词后无基础效果描述） | 默认吃掉基础行动效果 → effects 接该类型**默认结算**一遍（描述可不改） | 纯 `Fight.` |
 | **REPLACE**（Automatically evade… 等） | effects = 替代结算 flow；**不**挂默认尝试 | **01078** → `seq.effect.evade` automatic |
 | **MOD**（+N / instead of / for this attack） | 先有默认形宿主 flow，再挂修饰 | Backstab、Butterfly 第 1 拳 |
-| **SEQ / again**（同能力多段） | **同一 perform**；多段 **攻击/调查结算** flow（`seq.action.fight` 等作**子步**，不叫子 perform） | **One-Two**、Butterfly |
+| **SEQ / again**（同能力多段） | **同一 perform**；多段 **攻击/调查结算**（各段 `skill_test`+ST.7，不叫子 perform；**禁** `seq.action.fight`） | **One-Two**、Butterfly |
 | **LOOP** | 同一 perform；每目标一回默认形调查/… 子步 | **Sprint** → 多段调查结算 |
 | **NEST**（*take … action*） | 外层 perform 的 effects 发 **take 嵌套发起**；子能力自有 `action_type`+perform；卡文免 `[action]` 另记 | **Flurry** |
 
@@ -133,7 +133,7 @@ take / Free 发起
 | 卡 | `action_type` | flow |
 |----|---------------|------|
 | **01078** | Evade（标示词） | REPLACE：`seq.effect.evade` automatic；无 `seq.action.evade` 尝试 |
-| **One-Two** | Fight | 一次 perform；effects：`seq.action.fight` 攻击结算 ×1–2（SEQ）；第二段仍 Fight **类型**子步 |
+| **One-Two** | Fight | 一次 perform；effects：攻击结算 ×1–2（各 `skill_test`+deal；SEQ）；第二段仍 Fight **类型**子步 |
 | **Flurry** | Fight（外层事件） | 外层 perform；effects：NEST take 资产 Fight 能力（子 perform）；+卡文免其 `[action]` |
 | **Sprint** | Investigate | 一次 perform；effects：LOOP 各地点调查结算子步 |
 
@@ -144,7 +144,7 @@ take / Free 发起
 | 情形 | action_type | 槽语义 | effects 内容 |
 |------|-------------|--------|--------------|
 | 纯 `Fight.` | Fight | 能力替换基础战斗 | 默认战斗结算×1（→一次攻击） |
-| Backstab 等 | Fight | 同上 + MOD | `register`(attack_damage_bonus_this_test +2) → `seq.skill_test`(agility/attack) → ST.7 deal base 1；禁 deal.`damage_bonus` 糖；禁 `seq.action.fight` |
+| Backstab 等 | Fight | 同上 + MOD | `register`(attack_damage_bonus_this_test +2) → **`skill_test`** 叶（agility/attack）→ ST.7 deal base 1；禁 deal.`damage_bonus`；禁 `flow.on_success`；禁 `seq.action.fight` |
 | **01078** | Evade | 能力替换基础躲避 | **自动躲避**全体（无尝试） |
 | Butterfly | Fight | 替换槽 + SEQ | 攻击×1；After → 攻击×2 |
 | One-Two L0 | Fight | 替换槽 + AMBIG→SEQ | 攻击×1；成功后 may 攻击×2 |
@@ -253,3 +253,9 @@ IR：同 perform 内第二段 = **Fight 类型的攻击形结算**（不是无�
 | Flurry 免 `[action]` | **卡文特写**，≠ take 语义 |
 | Free/[fast] ∈ take | **否** |
 | Flurry NEST | 完整发起资产 Fight 能力 + 卡文免其 `[action]`；≠ One-Two 内联攻击结算 |
+
+---
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-12 | 能力攻击结算 = `skill_test` 叶 + ST.7 deal；*+N damage* = register Fold；**禁** effects 挂 `seq.action.fight`；基本外壳仅框架拆 nest |

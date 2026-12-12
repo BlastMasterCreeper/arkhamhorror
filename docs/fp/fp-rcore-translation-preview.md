@@ -1414,6 +1414,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01516 .45 Automatic · `action`
 
+粗体 **Fight.** → `action_type: fight`；*+1 damage* → `register` Fold + `skill_test` + deal base 1。**禁** `seq.action.fight` / deal.`damage_bonus`。
+
 **EN**
 
 > Uses (4 ammo).
@@ -1445,23 +1447,51 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       }
     }
   ],
+  "action_type": "fight",
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.fight",
-        "env": {
-          "skill": "combat",
-          "skill_modifier": 1,
-          "damage_bonus": 1,
-          "investigator": "controller"
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "attack_damage_bonus_this_test",
+              "amount": 1,
+              "bearer": "controller"
+            }
+          }
+        },
+        {
+          "skill_test": {
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 1,
+              "test_kind": "attack",
+              "investigator": "controller"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            ]
+          }
         }
-      }
+      ]
     }
   ]
 }
 ```
 
 ### 01586 Knife · Fight · `action`
+
+粗体 **Fight.** → `action_type: fight`；effects = `skill_test` + ST.7 deal（仅 +combat 时无 register）。**禁** `seq.action.fight`。
 
 **EN**
 
@@ -1481,15 +1511,28 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   },
   "limit": "unlimited",
   "costs": [],
+  "action_type": "fight",
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.fight",
+      "skill_test": {
         "env": {
           "skill": "combat",
           "skill_modifier": 1,
+          "test_kind": "attack",
           "investigator": "controller"
-        }
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "kind": "damage",
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -1497,6 +1540,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 ```
 
 ### 01586 Knife · Discard Fight · `action`
+
+粗体 **Fight.** → `action_type: fight`；*+1 damage* → register Fold + `skill_test` + deal base 1。**禁** `seq.action.fight`。
 
 **EN**
 
@@ -1527,23 +1572,51 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       }
     }
   ],
+  "action_type": "fight",
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.fight",
-        "env": {
-          "skill": "combat",
-          "skill_modifier": 2,
-          "damage_bonus": 1,
-          "investigator": "controller"
+      "seq": [
+        {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "template": "attack_damage_bonus_this_test",
+              "amount": 1,
+              "bearer": "controller"
+            }
+          }
+        },
+        {
+          "skill_test": {
+            "env": {
+              "skill": "combat",
+              "skill_modifier": 2,
+              "test_kind": "attack",
+              "investigator": "controller"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            ]
+          }
         }
-      }
+      ]
     }
   ]
 }
 ```
 
 ### 01587 Flashlight · `action`
+
+粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（shroud −2）+ ST.7 discover。**禁** `seq.action.investigate` 糖挂能力。
 
 **EN**
 
@@ -1576,15 +1649,27 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       }
     }
   ],
+  "action_type": "investigate",
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.action.investigate",
+      "skill_test": {
         "env": {
           "skill": "intellect",
           "shroud_modifier": -2,
+          "test_kind": "investigation",
           "investigator": "controller"
-        }
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -2108,6 +2193,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 
 ### 01688 .41 Derringer · `action`
 
+粗体 **Fight.** → `action_type: fight`；*+1 damage if succeed by 1+* → Fold/门闩（**禁** env `damage_bonus`）；额外行动 Ask 挂 `skill_test.on_success`。**禁** `seq.action.fight`。
+
 **EN**
 
 > Uses (3 ammo).
@@ -2145,8 +2232,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
         "env": {
           "skill": "combat",
           "skill_modifier": 2,
-          "damage_bonus": 1,
-          "damage_bonus_gate": "succeed_by_at_least:1",
+          "test_kind": "attack",
           "investigator": "controller"
         },
         "on_success": [
@@ -2378,8 +2464,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.skill_test",
-    "slot": "ST_3_REVEAL"
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "WOULD"
   },
   "condition": {
     "always": null
@@ -3038,6 +3124,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
+| 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → `seq.effect.register`(`attack_damage_bonus_this_test`) + deal base 1；禁 deal.`damage_bonus` 糖 / 预加总×3 |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |

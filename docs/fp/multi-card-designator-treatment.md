@@ -40,9 +40,9 @@
 **IR**
 - `action_type: fight`；perform×1（整张事件）
 - effects：  
-  - **攻击结算 #1**（默认战斗程序 → 一次攻击）+ 本拳 MOD（L0 +1 武力；L5 自动成功 +1 伤害）  
-  - **SEQ**：#1 整段闭包后，may **攻击结算 #2** + 本拳 MOD（L0 需成功门闩 + that enemy；L5 无成功门闩、目标未钉死）  
-- **禁止**：第二段再开 perform / take；禁止 ST.7 真嵌套；禁止延时挂载
+  - **攻击结算 #1**（`skill_test` 叶 · `test_kind: attack` + ST.7 deal；*+N damage* 先 `register` Fold）+ 本拳 MOD（L0 +1 武力；L5 自动成功 +1 伤害）  
+  - **SEQ**：#1 整段闭包后，may **攻击结算 #2**（同形 `skill_test`）+ 本拳 MOD（L0 需成功门闩 + that enemy；L5 无成功门闩、目标未钉死）  
+- **禁止**：第二段再开 perform / take；禁止能力挂 `seq.action.fight`；禁止 `flow.on_success`；禁止延时挂载
 
 **可选改写（Crystal：勿把 fight 改成纯 attack——会丢掉 Fight 行动类型语义，例如无法按 Fight 触发 Haste）**
 
@@ -66,8 +66,8 @@ IR：第二段仍为 **Fight 类型**的攻击形结算（同 perform 内联 SEQ
 
 **IR**
 - 发起：Activate（花 `[action]`）→ perform×1，`action_type: fight`
-- effects：攻击结算 #1 + MOD；**After this attack** → may 攻击结算 #2 + MOD（L2 另耗 exhaust；L5 伤可选 exhaust）
-- 与 One-Two 同构（同 perform 内联 SEQ）；纸面已有 After，歧义小于 One-Two
+- effects：攻击结算 #1（`skill_test`+deal；伤 bonus 走 register Fold）+ MOD；**After this attack** → may 攻击结算 #2 + MOD（L2 另耗 exhaust；L5 伤可选 exhaust）
+- 与 One-Two 同构（同 perform 内联 SEQ）；**禁** `seq.action.fight`；纸面已有 After，歧义小于 One-Two
 
 **可选改写**  
 **保留 Fight**（同 One-Two：勿改成纯 attack，以免丢行动类型 / Haste）。只需钉 After（纸面已有）与 *this/that attack* 结算物。  
@@ -119,3 +119,9 @@ IR：第二段仍为 **Fight 类型**的攻击形结算（同 perform 内联 SEQ
 3. **take 与免 `[action]` 分账**；改写时拆成两句更干净。  
 4. **01078 REPLACE** 不注入默认尝试。  
 5. 改写：**保留 Fight 类型词**（第二段仍 Fight，供 Haste 等认类型）；用 After 钉顺序；*attack* 只作结算物。**禁止**把第二段改成纯 *attack again*。不硬改 Flurry/Sprint 机制。
+
+---
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-12 | 攻击结算钉 `skill_test` 叶 + register Fold；禁能力 `seq.action.fight` / `flow.on_success` |

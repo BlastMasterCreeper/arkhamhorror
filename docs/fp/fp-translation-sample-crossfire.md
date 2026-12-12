@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | hook | `(seq.encounter.revelation, RESOLVE)` |
-| effect | `seq.skill_test` agility/3；内联 `st7.on_fail`（**一次**，非 ×fail_by） |
+| effect | **`skill_test`** 叶 agility/3；内联 `on_fail`（**一次**，非 ×fail_by） |
 | ST.7 | Nest `seq.effect.take_damage` · `investigator=each_at_controller_location` |
 
 常量：`CROSSFIRE_12165_REVELATION_JSON` · `CROSSFIRE_12165_ST7_ON_FAIL_JSON`。
