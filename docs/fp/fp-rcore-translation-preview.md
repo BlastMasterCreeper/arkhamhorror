@@ -851,7 +851,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = **Ask `role:implicit_attack`**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`skill_test`**（`flow_id`+`env` · `enemy:memory:picked_enemy`）+ **`on_begin`** Fold + ST.7 deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.on_success` / deal.`damage_bonus` / `seq.action.fight`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
+粗体 **Fight.** → `action_type: fight`；effects = **Ask（隐式 Fight 目标）**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`skill_test`**（`flow_id`+`env` · `enemy:memory:picked_enemy`）+ **`on_begin`** Fold + ST.7 deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.on_success` / deal.`damage_bonus` / `seq.action.fight`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
 
 **EN**
 
@@ -876,7 +876,6 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
       "ask": {
         "ask_id": "01551:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -885,8 +884,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -1480,7 +1478,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       "ask": {
         "ask_id": "action:0:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -1489,8 +1486,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -1569,7 +1565,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       "ask": {
         "ask_id": "action:0:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -1578,8 +1573,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -1652,7 +1646,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       "ask": {
         "ask_id": "action:1:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -1661,8 +1654,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -2333,7 +2325,6 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
       "ask": {
         "ask_id": "action:0:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -2342,8 +2333,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -3252,7 +3242,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
-| 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask `role:implicit_*` + env.enemy/location；**不能漏** |
+| 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；武器/样例改 `skill_test` 叶 |
 | 2026-12-12 | **01551 Backstab**：*+2 damage* → 展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |

@@ -800,10 +800,6 @@ pub enum EffIr {
     Ask {
         ask_id: String,
         kind: String,
-        /// `implicit_attack` / `implicit_evade` / `implicit_investigate` / `explicit_choose`
-        /// (21 §3.2). Attack / investigate / evade skill tests **must** stamp this — not omit.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        role: Option<String>,
         candidates: CandidatesIr,
         bind_key: String,
         cont: Box<EffIr>,
@@ -870,9 +866,6 @@ pub struct CandidateFilter {
     pub story: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firearm: Option<bool>,
-    /// Fight universe: drop unengaged aloof (21 §3.2 / enemy_fight_target).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exclude_aloof_unengaged: Option<bool>,
     /// Massive exclusion (connecting-location filters); fight keeps massive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclude_massive: Option<bool>,
@@ -1543,7 +1536,6 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             validate_eff(else_branch)
         }
         EffIr::Ask {
-            role,
             bind_key,
             candidates,
             cont,
@@ -1551,17 +1543,6 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
         } => {
             if bind_key.is_empty() {
                 return Err(AbilityIrError::AskEmptyBind);
-            }
-            if let Some(r) = role {
-                match r.as_str() {
-                    "implicit_attack" | "implicit_evade" | "implicit_investigate"
-                    | "explicit_choose" => {}
-                    other => {
-                        return Err(AbilityIrError::Serde(format!(
-                            "ask.role unknown: {other}"
-                        )));
-                    }
-                }
             }
             validate_candidates(candidates)?;
             validate_eff(cont)
@@ -2293,7 +2274,7 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
 /// === Revised Core R3 — fight / cancel / revelation / location leaves ===
 
 /// 01551 Backstab — bold **Fight.** → `action_type` only; effects =
-/// Ask `role:implicit_attack` (21 §3.2 — cannot omit) → unified `skill_test`
+/// Ask (21 §3.2 implicit fight target — cannot omit) → unified `skill_test`
 /// (`flow_id`+`env`, `enemy:memory:picked_enemy`) with:
 /// - `on_begin` (ST.1): expanded Register FoldStat THIS_SKILL_TEST
 /// - ST.7 `on_success`: deal base 1 to `memory:picked_enemy` (Fold query @ deal)
@@ -2317,7 +2298,6 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
       "ask": {
         "ask_id": "01551:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -2326,8 +2306,7 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -3352,7 +3331,6 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"
       "ask": {
         "ask_id": "01685:implicit_investigate",
         "kind": "target_entity",
-        "role": "implicit_investigate",
         "bind_key": "picked_location",
         "candidates": {
           "filter": {
@@ -3441,7 +3419,6 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"
       "ask": {
         "ask_id": "01687:implicit_investigate",
         "kind": "target_entity",
-        "role": "implicit_investigate",
         "bind_key": "picked_location",
         "candidates": {
           "filter": {
@@ -3561,7 +3538,6 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"
       "ask": {
         "ask_id": "01688:implicit_attack",
         "kind": "target_entity",
-        "role": "implicit_attack",
         "bind_key": "picked_enemy",
         "candidates": {
           "filter": {
@@ -3570,8 +3546,7 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"
               "location_of": {
                 "ref": "controller"
               }
-            },
-            "exclude_aloof_unengaged": true
+            }
           }
         },
         "cont": {
@@ -3739,7 +3714,6 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"
       "ask": {
         "ask_id": "01689:implicit_investigate",
         "kind": "target_entity",
-        "role": "implicit_investigate",
         "bind_key": "picked_location",
         "candidates": {
           "filter": {
@@ -10778,12 +10752,10 @@ mod tests {
         );
         match &backstab.effects.steps[0] {
             EffIr::Ask {
-                role,
                 bind_key,
                 cont,
                 ..
             } => {
-                assert_eq!(role.as_deref(), Some("implicit_attack"));
                 assert_eq!(bind_key, "picked_enemy");
                 match cont.as_ref() {
                     EffIr::SkillTest {
@@ -10854,7 +10826,7 @@ mod tests {
                     other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected Ask implicit_attack, got {other:?}"),
+            other => panic!("expected Ask wrapping attack skill_test, got {other:?}"),
         }
 
         let look = load_ability_json(LOOK_WHAT_I_FOUND_01579_PLAY_JSON).expect("01579");
@@ -11287,11 +11259,9 @@ mod tests {
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
         match &seek.effects.steps[0] {
             EffIr::Ask {
-                role,
                 cont,
                 ..
             } => {
-                assert_eq!(role.as_deref(), Some("implicit_investigate"));
                 match cont.as_ref() {
                     EffIr::SkillTest { env, st7, .. } => {
                         assert!(!env.contains_key("st7_plan"));
@@ -11308,7 +11278,7 @@ mod tests {
                     other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected Ask implicit_investigate, got {other:?}"),
+            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
         }
         let seek_st7 =
             load_eff_json(SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON).expect("01685 st7");
@@ -11318,11 +11288,9 @@ mod tests {
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
             EffIr::Ask {
-                role,
                 cont,
                 ..
             } => {
-                assert_eq!(role.as_deref(), Some("implicit_investigate"));
                 match cont.as_ref() {
                     EffIr::SkillTest { env, st7, .. } => {
                         assert_eq!(
@@ -11338,7 +11306,7 @@ mod tests {
                     other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected Ask implicit_investigate, got {other:?}"),
+            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
         }
         let picks_st7 = load_eff_json(LOCKPICKS_01687_ST7_AFTER_JSON).expect("01687 st7");
         match &picks_st7.steps[0] {
@@ -11367,11 +11335,9 @@ mod tests {
         );
         match &derringer.effects.steps[0] {
             EffIr::Ask {
-                role,
                 cont,
                 ..
             } => {
-                assert_eq!(role.as_deref(), Some("implicit_attack"));
                 match cont.as_ref() {
                     EffIr::SkillTest { env, st7: _st7, .. } => {
                         let _ = &_st7;
@@ -11392,7 +11358,7 @@ mod tests {
                     other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected Ask implicit_attack, got {other:?}"),
+            other => panic!("expected Ask wrapping attack skill_test, got {other:?}"),
         }
         let d_st7 =
             load_eff_json(DERRINGER_41_01688_ST7_ON_SUCCESS_JSON).expect("01688 st7");
@@ -11401,11 +11367,9 @@ mod tests {
         let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
         match &rite.effects.steps[0] {
             EffIr::Ask {
-                role,
                 cont,
                 ..
             } => {
-                assert_eq!(role.as_deref(), Some("implicit_investigate"));
                 match cont.as_ref() {
                     EffIr::SkillTest { env, st7: _st7, .. } => {
                         let _ = &_st7;
@@ -11419,7 +11383,7 @@ mod tests {
                     other => panic!("expected skill_test under Ask, got {other:?}"),
                 }
             }
-            other => panic!("expected Ask implicit_investigate, got {other:?}"),
+            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
         }
         assert!(matches!(
             &load_eff_json(RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON)

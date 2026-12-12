@@ -2611,7 +2611,6 @@
             "ask": {
               "ask_id": "01551:implicit_attack",
               "kind": "target_entity",
-              "role": "implicit_attack",
               "bind_key": "picked_enemy",
               "candidates": {
                 "filter": {
@@ -2620,8 +2619,7 @@
                     "location_of": {
                       "ref": "controller"
                     }
-                  },
-                  "exclude_aloof_unengaged": true
+                  }
                 }
               },
               "cont": {

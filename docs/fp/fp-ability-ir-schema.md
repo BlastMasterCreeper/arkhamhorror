@@ -368,7 +368,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 | `Then` | 前后侧 + CREATED 门闩 | 例：`{ "then": { "before": {flow}, "then": {flow} } }`；**≠** `If.then` |
 | `And` | 两侧 + After 整组优先 | 例：`{ "and": { "left": {flow}, "right": {flow} } }` |
 | `If` | `If { pred, then, else }` | pred 用 `Cond`；求值只读世界 |
-| `Ask` | `Ask { … }` | 结构化 `candidates`；可选 `role`（`implicit_attack` / `implicit_evade` / `implicit_investigate` / `explicit_choose`）；**无**短语 `candidates_spec`；**无** `default_spec` |
+| `Ask` | `Ask { … }` | 结构化 `candidates`；**无**短语 `candidates_spec`；**无** `default_spec` |
 
 ### 5.0 §Then / §And（Grimoire 连接词 · 一等）
 
@@ -417,7 +417,10 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val
 
 - 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（**同键形** `flow_id` + `env`，另加 typed 槽）。
 - **ST.1 `on_begin`**：检定已存在时挂 `THIS_SKILL_TEST` Register；**禁止**先验 Seq sibling（dangling `this`）。
-- **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask `role:implicit_*`，并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
+- **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask（candidates + bind），并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
+  - **candidates**：只 stamp 效果自身约束；最终选项仍走 U–S–N–V（冷漠等靠 V，不 stamp `exclude_aloof_unengaged`）。
+  - **Evade 默认宇宙**：`engaged_with: controller`（仅交战敌人）；**不是**同地点全员。**Fold** 可扩展候选范围。
+  - **Fight 默认宇宙**：同地点敌人；`exclude_massive` 默认勿误剔庞大（preset / 装载层）。
 - **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `flow_id`/`env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
@@ -751,5 +754,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |
 | 2026-12-12 | **统一** `skill_test`=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；禁先验 sibling |
-| 2026-12-12 | Ask `role:implicit_*` + env 目标；attack/investigate/evade 检定不能漏隐式目标 |
+| 2026-12-12 | Ask + env 目标；attack/investigate/evade 检定不能漏隐式目标；无 Ask.role / 无 wire stamp exclude_aloof_unengaged（V 收口） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |
