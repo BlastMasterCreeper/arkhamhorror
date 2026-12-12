@@ -752,7 +752,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |
 | 2026-12-12 | 攻击伤 *+N damage*：展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
 | 2026-12-12 | 地点 *−N shroud*（01587）：`on_begin` FoldStat `stat:shroud`；**禁** env `shroud_modifier` |
-| 2026-12-12 | 检定难度 = **绑定**（FAQ 1.38）；非发起钉死整数；ST.6 锁定该次读取 |
+| 2026-12-12 | 检定难度 = **绑定 = 查询头**（FAQ 1.38）；shroud/fight/hand_count/literal 同构；非发起钉死整数；ST.6 锁定读取 |
 | 2026-12-12 | Register Fold 序在 skill_test 前（THIS_SKILL_TEST）；Fold 查询 @ ST.7 deal；检定本身 ≠ Fold |
 | 2026-12-12 | **废嵌套 `st7` 键**：ST.7 槽扁平到 skill_test 叶（`on_success`/`on_fail`/… 与 `env` 同级）；禁 `"st7":{…}` / `env.st7_plan` |
 | 2026-12-12 | **`EffIr::SkillTest`**：检定专用叶；**禁** `flow.on_success` / `{flow:{flow_id:seq.skill_test}}`；锚 01551 / 01162 |

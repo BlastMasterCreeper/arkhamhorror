@@ -3277,6 +3277,7 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn �
 | 2026-12-12 | **01587 Flashlight**：*−2 shroud* → `on_begin` FoldStat `stat:shroud` · `op:sub` · THIS_SKILL_TEST；**禁** env `shroud_modifier` / `seq.action.investigate` |
 | 2026-12-12 | **Crystal**：检定难度 = **绑定关系**（非发起整数快照；FAQ 1.38）；调查跟踪有效 shroud；ST.6 锁定成败读取 |
 | 2026-12-12 | **引擎落地**：`difficulty_bind`（shroud/enemy_fight/enemy_evade/hand_count）；`resolve_difficulty` @ ST.5/ST.6；调查/攻/躲入口只钉绑定 |
+| 2026-12-12 | Crystal：难度绑定**一律查询头**（shroud 亦查询）；无原生量/查询二分 |
 | 2026-12-12 | Crystal：Register Fold **序在 skill_test 前**（THIS_SKILL_TEST 于 ST.1–ST.8 存活）；Fold **查询**在 ST.7 deal；**检定本身不是 Fold**（技能值 Fold = MOD-Q-SKILL @ ST.5） |
 | 2026-12-12 | **01551 Backstab**：`action_type: fight` + `seq.skill_test`(agility/attack) + ST.7 `seq.effect.deal`；禁 `seq.action.fight`；基本 Fight/Evade/Investigate 外壳拆 nest |
 | 2026-12-12 | **01551 Backstab**：先落地 `action_type: fight`（effects 仍误挂 `seq.action.fight` 壳） |

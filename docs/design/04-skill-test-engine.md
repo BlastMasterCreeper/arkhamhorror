@@ -178,18 +178,21 @@ base = investigator.get_skill(skill)
 | 发起 / `begin_test` 前把难度钉成**整数快照**后不再跟踪 | 发起锚定的是 **绑定**（难度从哪读），不是当时算出的字面量 |
 | 把「发起给出难度」理解成「ST 栈外已冻结 `ctx.difficulty`」 | 可变难度在检定帧内**跟踪**依赖量；ST.6（及任何显式读难度的效果）才**锁定该次读取** |
 
-**常见绑定（底座）**：
+**统一：难度绑定 = 查询头（Crystal 澄清）**
 
-| 发起场合 | 难度绑定 |
+难度从不「存一个世界字段」；发起只钉 **查什么**。shroud / fight / evade / hand_count **都是查询**——前三者常见形态是「实体印刷 ∪ Fold」（MOD-Q），后者是局面计数查询；**不是**「原生量 vs 查询量」两套机制。字面括号难度 = 常值查询（literal）。
+
+| 发起场合 | 查询头（绑定） |
 |---|---|
 | Investigate | 地点 **有效 shroud**（MOD-Q-SHROUD；含本次调查 Fold，如 01587 −2） |
-| Fight | 敌人 **fight**（及有效读） |
-| Evade | 敌人 **evade**（及有效读） |
-| 卡面能力检定 | 印刷括号难度，或卡面写明的变量式（如按手牌；FAQ Empyrean 例） |
+| Fight | 敌人 **有效 fight** |
+| Evade | 敌人 **有效 evade** |
+| 卡面变量式 | 如 **hand_count**（FAQ Empyrean）；禁止装成假 StatRef 去 Fold |
+| 卡面括号常数 | **literal** N |
 
-**01587**：正文改的是 **shroud（域 A）**，经绑定进入调查难度。Fold 挂 `skill_test.on_begin`（THIS_SKILL_TEST）后，在 ST.6 前有效 shroud 已含 −2 → 难度跟踪之。**禁止**在进 ST / `on_begin` 之前快照 shroud 当难度。
+**01587**：正文 Fold 改 shroud 查询输入；难度绑定仍读该查询。挂 `skill_test.on_begin` 后，ST.6 前查询已含 −2。**禁止**进 ST 前把查询结果钉成整数。
 
-**引擎**：`SkillTestContext.difficulty_bind`（`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / literal）；`SkillTestEngine.resolve_difficulty` 于 ST.5/ST.6 刷新；调查/攻/躲入口只钉绑定，不钉整数。
+**引擎**：`difficulty_bind` 命名查询头；`resolve_difficulty` @ ST.5/ST.6 求值；入口只钉绑定。
 
 ### 3.7 ST.7 Apply results
 
@@ -509,7 +512,7 @@ Action 在 AOO 之后调用 `SkillTestEngine.run_full_test`。
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
-| 2026-12-12 | v0.9 | §3.6.1 / OQ-04-DIFF-BIND：难度=绑定（FAQ 1.38）；禁发起钉死整数；调查跟踪有效 shroud |
+| 2026-12-12 | v0.9 | §3.6.1 / OQ-04-DIFF-BIND：难度=绑定=查询头（FAQ 1.38）；shroud 亦查询；禁发起钉死整数 |
 | 2026-12-07 | v0.8 | §3.7：FAQ 内联有序；收口 ORDER_ST7；`SkillTestSt7Result` 队列 |
 | 2026-05-25 | v0.1 | 初稿 |
 | 2026-05-25 | v0.2 | OQ-04-01 裁决；修正 ST.3 无 Window、ST.4 后 Window 仅整链一次 |
