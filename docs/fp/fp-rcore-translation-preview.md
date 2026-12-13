@@ -13,9 +13,9 @@
 | 口径 | 数 |
 |---|---:|
 | 分母（有正文） | **189** |
-| 已交付卡（≥1 条 AbilitySpecIr） | **108** |
-| 仍未完成 | **81** |
-| 最新批次 | **R10** ✅（23 IR · 1 grant） |
+| 已交付卡（≥1 条 AbilitySpecIr） | **139** |
+| 仍未完成 | **50** |
+| 最新批次 | **R11** ✅（31 IR · 1 grant · 玩家池 100% 清零） |
 
 **状态图例**：`done` = fixture + `imported/*/ability_spec_ir` · `alias` = 与既有树同构 · `grant` = Permanent/Constant 挂载（无 AbilitySpec） · `deferred` = schema 缺口本批跳过
 
@@ -142,6 +142,38 @@
 | R10 | **01127** | Southside | — | location | `action` | done | `SOUTHSIDE_01127_ACTION_JSON` |
 | R10 | **01129** | Miskatonic University | — | location | `action` | done | `MISKATONIC_UNIVERSITY_01129_ACTION_JSON` |
 | R10 | **01593** | Unexpected Courage | 01093 | skill | — | grant | Max 1 committed per skill test |
+| R11 | **01506** | Roland's .38 Special | 01006 | asset | `action` | done | `ROLANDS_38_SPECIAL_01506_ACTION_JSON` |
+| R11 | **01507** | Cover Up | 01007 | treachery | `revelation+reaction+forced` | done | `COVER_UP_01507_REVELATION_JSON` · … |
+| R11 | **01509** | The Necronomicon | 01009 | asset | `revelation+constant+action` | done | `NECRONOMICON_01509_REVELATION_JSON` · … |
+| R11 | **01510** | On the Lam | 01010 | event | `play` | done | `ON_THE_LAM_01510_PLAY_JSON` |
+| R11 | **01511** | Hospital Debts | 01011 | treachery | `revelation+free+forced` | done | `HOSPITAL_DEBTS_01511_REVELATION_JSON` · … |
+| R11 | **01512** | Heirloom of Hyperborea | 01012 | asset | `reaction` | done | `HEIRLOOM_OF_HYPERBOREA_01512_REACTION_JSON` |
+| R11 | **01514** | Wendy's Amulet | 01014 | asset | `constant+forced` | done | `WENDYS_AMULET_01514_CONSTANT_JSON` · … |
+| R11 | **01515** | Abandoned and Alone | 01015 | treachery | `revelation` | done | `ABANDONED_AND_ALONE_01515_REVELATION_JSON` |
+| R11 | **01520** | Machete | 01020 | asset | `action` | done | `MACHETE_01520_ACTION_JSON` |
+| R11 | **01529** | Shotgun | 01029 | asset | `action` | done | `SHOTGUN_01529_ACTION_JSON` |
+| R11 | **01536** | Mind over Matter | 01036 | event | `play` | done | `MIND_OVER_MATTER_01536_PLAY_JSON` |
+| R11 | **01538** | Barricade | 01038 | event | `play+constant+forced` | done | `BARRICADE_01538_PLAY_JSON` · … |
+| R11 | **01541** | Disc of Itzamna | 01041 | asset | `reaction` | done | `DISC_OF_ITZAMNA_01541_REACTION_JSON` |
+| R11 | **01542** | Encyclopedia | 01042 | asset | `action` | done | `ENCYCLOPEDIA_01542_ACTION_JSON` |
+| R11 | **01548** | Leo De Luca | 01048 | asset | `constant` | done | `LEO_DE_LUCA_01548_CONSTANT_JSON` |
+| R11 | **01554** | Leo De Luca↑ | 01054 | asset | `constant` | done | `LEO_DE_LUCA_01554_CONSTANT_JSON` |
+| R11 | **01550** | Elusive | 01050 | event | `play` | done | `ELUSIVE_01550_PLAY_JSON` |
+| R11 | **01555** | Cat Burglar | 01055 | asset | `constant+action` | done | `CAT_BURGLAR_01555_CONSTANT_JSON` · … |
+| R11 | **01556** | Sure Gamble | 01056 | event | `play` | done | `SURE_GAMBLE_01556_PLAY_JSON` |
+| R11 | **01560** | Shrivelling | 01060 | asset | `action` | done | `SHRIVELLING_01560_ACTION_JSON` |
+| R11 | **01566** | Blinding Light | 01066 | event | `play` | done | `BLINDING_LIGHT_01566_PLAY_JSON` |
+| R11 | **01569** | Blinding Light↑ | 01069 | event | `play` | done | `BLINDING_LIGHT_01569_PLAY_JSON` |
+| R11 | **01568** | Mind Wipe | 01068 | event | `play` | done | `MIND_WIPE_01568_PLAY_JSON` |
+| R11 | **01571** | Grotesque Statue | 01071 | asset | `reaction` | done | `GROTESQUE_STATUE_01571_REACTION_JSON` |
+| R11 | **01574** | Baseball Bat | 01074 | asset | `action` | done | `BASEBALL_BAT_01574_ACTION_JSON` |
+| R11 | **01585** | Will to Survive | 01085 | event | `play` | done | `WILL_TO_SURVIVE_01585_PLAY_JSON` |
+| R11 | **01596** | Amnesia | 01096 | treachery | `revelation` | done | `AMNESIA_01596_REVELATION_JSON` |
+| R11 | **01598** | Haunted | 01098 | treachery | `revelation+constant+action` | done | `HAUNTED_01598_REVELATION_JSON` · … |
+| R11 | **01599** | Psychosis | 01099 | treachery | `revelation+forced+action` | done | `PSYCHOSIS_01599_REVELATION_JSON` · … |
+| R11 | **01600** | Hypochondria | 01100 | treachery | `revelation+forced+action` | done | `HYPOCHONDRIA_01600_REVELATION_JSON` · … |
+| R11 | **01603** | Stubborn Detective | 01103 | enemy | `constant` | done | `STUBBORN_DETECTIVE_01603_CONSTANT_JSON` |
+| R11 | **01508** | Daisy's Tote Bag | 01008 | asset | — | grant | 2 additional Tome hand slots |
 
 R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.md)
 
@@ -7521,6 +7553,2811 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 > 仅投入约束（Max 1 committed）；**无** AbilitySpecIr。
 
+
+## R11 · 原文 + 短 IR（剩余全部玩家卡 · 31 IR + 1 grant · 玩家池 100% 完成）
+
+### 01506 Roland's .38 Special · `action` · Fight
+
+**EN**
+
+> Roland Banks deck only.
+> Uses (4 ammo).
+> [action] Spend 1 ammo: <b>Fight.</b> You get +1 [combat] for this attack (if there are 1 or more clues on your location, you get +3 [combat], instead). This attack deals +1 damage.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01506:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "if": {
+                  "pred": {
+                    "cmp": {
+                      "left": {
+                        "char": {
+                          "of": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 3
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01507 Cover Up · `revelation` + `reaction` + `forced`
+
+**EN**
+
+> <b>Revelation</b> - Put Cover Up into play in your threat area, with 3 clues on it.
+> [reaction] When you would discover 1 or more clues at your location: Discard that many clues from Cover Up instead.
+> <b>Forced</b> - When the game ends, if there are any clues on Cover Up: You suffer 1 mental trauma.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "clue",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`reaction:0`**
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.discover_clue",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "actor"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "discover_clue",
+          "sequence": "current",
+          "replacement": "seq.effect.remove_token",
+          "token": "clue",
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.scenario.resolution",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "clues"
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.suffer_trauma",
+        "env": {
+          "kind": "mental",
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01509 The Necronomicon · `revelation` + `constant` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Put The Necronomicon into play in your threat area, with 3 horror on it. It cannot leave play while it has 1 or more horror on it.
+> Treat each [elder_sign] you reveal on a chaos token as a [auto_fail].
+> [action]: Move 1 horror from The Necronomicon to Daisy Walker. Then, if The Necronomicon has no horror on it, discard it.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "horror",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "treat_token": "elder_sign",
+          "as_token": "auto_fail"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.move_token",
+            "env": {
+              "token": "horror",
+              "amount": 1,
+              "from": {
+                "ref": "source"
+              },
+              "to": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": {
+                "ref": "source"
+              },
+              "if_no_token": "horror"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01510 On the Lam · `play` · Fast
+
+**EN**
+
+> "Skids" O'Toole deck only.
+> Fast. Play after your turn begins.
+> Until the end of the round, non-[[Elite]] enemies cannot attack you.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_round",
+          "forbid_intent": "enemy_attack",
+          "exclude_trait": "Elite"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01511 Hospital Debts · `revelation` + `free` + `forced`
+
+**EN**
+
+> <b>Revelation</b> - Put Hospital Debts into play in your threat area.
+> [fast]: Move 1 resource from your resource pool to Hospital Debts. (Limit twice per round.)
+> <b>Forced</b> - When the game ends, if Hospital Debts has fewer than 6 resources on it: You earn 2 fewer experience for this scenario.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`free:0`**
+
+```json
+{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "per": "round",
+    "n": 2
+  },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.move_token",
+        "env": {
+          "token": "resource",
+          "amount": 1,
+          "from": {
+            "ref": "controller"
+          },
+          "to": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.scenario.resolution",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.modify_xp",
+        "env": {
+          "amount": -2,
+          "investigator": "controller",
+          "if_source_resources_lt": 6
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01512 Heirloom of Hyperborea · `reaction`
+
+**EN**
+
+> Agnes Baker deck only.
+> [reaction] After you play a [[Spell]] card: Draw 1 card.
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.play_card",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "actor"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
+      },
+      {
+        "includes": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "traits"
+            }
+          },
+          {
+            "lit": "Spell"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01514 Wendy's Amulet · `constant` + `forced`
+
+**EN**
+
+> Wendy Adams deck only.
+> You may play the topmost event in your discard pile as if it were in your hand.
+> <b>Forced</b> - After you play an event or discard an event from play: Place it on the bottom of your deck instead of in your discard pile.
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "grant_play_from": "top_discard_event"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.discard_card",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "controller_of": {
+              "step": "subject"
+            }
+          },
+          {
+            "ref": "controller"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "event"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "discard_card",
+          "sequence": "current",
+          "replacement": "seq.zone.move",
+          "subject": {
+            "step": "subject"
+          },
+          "destination": "deck_bottom"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01515 Abandoned and Alone · `revelation` · **And**
+
+**EN**
+
+> <b>Revelation</b> - Take 2 direct horror and remove all cards in your discard pile from the game.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 2,
+              "direct": "true",
+              "investigator": "controller"
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.remove_from_game",
+            "env": {
+              "zone": "discard",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01520 Machete · `action` · Fight
+
+**EN**
+
+> [action]: <b>Fight.</b> You get +1 [combat] for this attack. If the attacked enemy is the only enemy engaged with you, this attack deals +1 damage.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01520:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 1
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "only_engaged_enemy": "memory:picked_enemy",
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01529 Shotgun · `action` · Fight
+
+**EN**
+
+> Uses (2 ammo).
+> [action] Spend 1 ammo: <b>Fight.</b> You get +3 [combat] for this attack. Instead of its standard damage, this attack deals 1 damage for each point you succeed by (to a minimum of 1, to a maximum of 5). If you fail and would damage another investigator, this attack deals 1 damage for each point you fail by (to a minimum of 1, to a maximum of 5).
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01529:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 3
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": {
+                      "step": "succeed_by"
+                    },
+                    "min": 1,
+                    "max": 5,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "on_fail": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": {
+                      "step": "fail_by"
+                    },
+                    "min": 1,
+                    "max": 5,
+                    "investigator": "controller",
+                    "redirect_friendly_fire": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01536 Mind over Matter · `play` · Fast
+
+**EN**
+
+> Fast. Play only during your turn.
+> Until the end of the round, you may use your [intellect] in place of your [combat] and [agility].
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_round",
+          "substitute_skill": "intellect",
+          "for_skills": "combat,agility"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01538 Barricade · `play` + `constant` + `forced`
+
+**EN**
+
+> Attach to your location.
+> Non-[[Elite]] enemies cannot move into attached location.
+> <b>Forced</b> - When an investigator leaves attached location: Discard Barricade.
+
+**`play:0`**
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "enemy_move_into",
+          "exclude_trait": "Elite"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "origin"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01541 Disc of Itzamna · `reaction`
+
+**EN**
+
+> [reaction] When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna: Discard that enemy.
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "enemy"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "includes": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "traits"
+              }
+            },
+            {
+              "lit": "Elite"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "step": "subject"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01542 Encyclopedia · `action`
+
+**EN**
+
+> [action] Exhaust Encyclopedia: Choose an investigator at your location. That investigator gets +2 to a skill of your choice until the end of the phase.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01542:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "ask": {
+            "ask_id": "01542:skill",
+            "kind": "choose_branch",
+            "bind_key": "picked_skill",
+            "candidates": {
+              "options": [
+                "skill_willpower",
+                "skill_intellect",
+                "skill_combat",
+                "skill_agility"
+              ]
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": "memory:picked_investigator",
+                  "lifetime": "duration",
+                  "duration": "end_of_phase",
+                  "stat": "memory:picked_skill",
+                  "op": "add",
+                  "value": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01548 Leo De Luca · `constant`
+
+**EN**
+
+> You may take an additional action during your turn.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "additional_action",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01554 Leo De Luca↑ · `constant`
+
+**EN**
+
+> You may take an additional action during your turn.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "additional_action",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01550 Elusive · `play` · Fast · **And**
+
+**EN**
+
+> Fast. Play only during your turn.
+> Disengage from each enemy engaged with you and move to a revealed location with no enemies.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.disengage",
+            "env": {
+              "investigator": "controller",
+              "scope": "all_engaged"
+            }
+          }
+        },
+        "right": {
+          "ask": {
+            "ask_id": "01550:location",
+            "kind": "target_entity",
+            "bind_key": "picked_location",
+            "candidates": {
+              "filter": {
+                "entity": "location",
+                "revealed": true
+              }
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.move",
+                "env": {
+                  "move_kind": "move_to",
+                  "subject": "controller",
+                  "destination": "memory:picked_location",
+                  "require_no_enemies": "true"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01555 Cat Burglar · `constant` + `action`
+
+**EN**
+
+> You get +1 [agility].
+> [action] Exhaust Cat Burglar: Disengage from each enemy engaged with you and move to a connecting location. This action does not provoke attacks of opportunity.
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_action",
+          "restriction": "skip_aoo"
+        }
+      }
+    },
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.disengage",
+            "env": {
+              "investigator": "controller",
+              "scope": "all_engaged"
+            }
+          }
+        },
+        "right": {
+          "ask": {
+            "ask_id": "01555:location",
+            "kind": "target_entity",
+            "bind_key": "picked_location",
+            "candidates": {
+              "filter": {
+                "entity": "location",
+                "at": {
+                  "connecting_to": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.move",
+                "env": {
+                  "move_kind": "move",
+                  "subject": "controller",
+                  "destination": "memory:picked_location"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01556 Sure Gamble · `play` · Fast
+
+**EN**
+
+> Fast. Play after you reveal a chaos token with a negative modifier.
+> Switch that token's "-" to a "+".
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.modify_chaos_token",
+        "env": {
+          "token": "step_subject",
+          "op": "negate_negative_to_positive"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01560 Shrivelling · `action` · Fight
+
+**EN**
+
+> Uses (4 charges).
+> [action] Spend 1 charge: <b>Fight.</b> This attack uses [willpower] instead of [combat] and deals +1 damage. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this attack, take 1 horror.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01560:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01566 Blinding Light · `play` · Evade
+
+**EN**
+
+> <b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 1 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "action_type": "evade",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01566:implicit_evade",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "evasion_attempt",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.evade",
+                  "env": {
+                    "target": "memory:picked_enemy",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.lose_action",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01569 Blinding Light↑ · `play` · Evade
+
+**EN**
+
+> <b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 2 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn and take 1 horror.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "action_type": "evade",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01569:implicit_evade",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "evasion_attempt",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.evade",
+                  "env": {
+                    "target": "memory:picked_enemy",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 2,
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.lose_action",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01568 Mind Wipe · `play` · Fast
+
+**EN**
+
+> Fast. Play after a phase begins.
+> Choose a non-[[Elite]] enemy at your location. Treat the chosen enemy's printed text box as if it were blank (except for [[Traits]]) until the end of the phase.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01568:enemy",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "traits": {
+              "none": [
+                "Elite"
+              ]
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "memory:picked_enemy",
+              "lifetime": "duration",
+              "duration": "end_of_phase",
+              "blank_text_box": "true"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01571 Grotesque Statue · `reaction` · ST.3 WOULD
+
+**EN**
+
+> Uses (4 charges). If Grotesque Statue has no charges, discard it.
+> [reaction] When you would reveal a chaos token, spend 1 charge: Reveal 2 chaos tokens instead of 1. Choose 1 of those tokens to resolve, and ignore the other.
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "reveal_chaos_token",
+          "sequence": "current",
+          "replacement": "seq.effect.reveal_chaos_token",
+          "amount": 2,
+          "pick_resolve": 1,
+          "ignore_rest": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01574 Baseball Bat · `action` · Fight
+
+**EN**
+
+> [action]: <b>Fight.</b> You get +2 [combat] for this attack. This attack deals +1 damage. If a [skull] or [auto_fail] symbol is revealed during this attack, discard Baseball Bat after the attack resolves.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01574:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 2
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01585 Will to Survive · `play` · Fast
+
+**EN**
+
+> Fast. Play only during your turn.
+> Until the end of your turn, do not reveal chaos tokens for any skill tests you perform.
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_turn",
+          "forbid_intent": "reveal_chaos_token"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01596 Amnesia · `revelation`
+
+**EN**
+
+> <b>Revelation</b> - Choose and discard all but 1 card from your hand.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": "controller",
+          "zone": "hand",
+          "keep": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01598 Haunted · `revelation` + `constant` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Add Haunted to your threat area.
+> You get -1 to each of your skills.
+> [action][action]: Discard Haunted.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "all_skills",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01599 Psychosis · `revelation` + `forced` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Add Psychosis to your threat area.
+> <b>Forced</b> - After you take 1 or more horror: Take 1 direct damage.
+> [action][action]: Discard Psychosis.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.take_horror",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "includes": [
+      {
+        "step": "subjects"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "direct": "true",
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01600 Hypochondria · `revelation` + `forced` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Add Hypochondria to your threat area.
+> <b>Forced</b> - After you take 1 or more damage: Take 1 direct horror.
+> [action][action]: Discard Hypochondria.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.take_damage",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "includes": [
+      {
+        "step": "subjects"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "direct": "true",
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01603 Stubborn Detective · `constant`
+
+**EN**
+
+> <b>Prey</b> - Bearer only.
+> Hunter.
+> While Stubborn Detective is at your location, treat your investigator as if his or her printed text box were blank (except for [[Traits]]).
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      },
+      {
+        "location_of": {
+          "ref": "controller"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "blank_text_box": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01508 Daisy's Tote Bag · grant
+
+**EN**
+
+> Daisy Walker deck only.
+> You have 2 additional hand slots, which can only be used to hold [[Tome]] assets.
+
+> 额外 Tome 手部槽位 = Grant mount（同 Charisma / Relic Hunter）；**无** AbilitySpecIr。
+
 ## 维护约定
 
 1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。  
@@ -7572,6 +10409,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |
 | 2026-12-13 | **R10**：铸造 `AbilityKind::Skill` + 扩 `seq.effect.search`/`look_at`/`disengage` 等白名单；落地 9 技能卡 + 01593 grant + 5 调查员（含 `[elder_sign]`）+ 9 搜寻/看牌/典籍卡（含补齐 R5 01686/01690）；累计 **108**/189 剩 **81** |
 | 2026-12-13 | **R9**：玩家基础支援与弱点敌人 20 张（01559/517/534/549/562/577/528/519/530/540/544/547/545/582/527/535/558/573/601/602）；累计 **85**/189 剩 **104** |
 | 2026-12-13 | **R7 + R8**：R7 关键词挂载 2 张（01159/01161）；R8 12 张 IR（01524/580/584/583 + 01137/139/140/141/169/180/181/151）；新增 `ProjField::Traits`；累计 **65**/189 剩 **124** |

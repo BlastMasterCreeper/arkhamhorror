@@ -151,6 +151,7 @@
 | **R8** ✅ | 玩家事件 + 遭遇敌人/地点 | **01524**/580/584/583 · **01137**/139/140/141/169/180/181/151 | Dynamite `any_of`+`And` / Lucky ST.6 WOULD / Close Call `ProjField::Traits` / Parley 胜利区 / Acolyte 进场 / Arkham Woods 离开取消 |
 | **R9** ✅ | 玩家基础支援 + 弱点敌人 | **01559**/517/534/549/562/577/528/519/530/540/544/547/545/582/527/535/558/573/601/602 | 5 张资源加值天赋 / Beat Cop↑ / Magnifying Glass / Switchblade / Derringer(0) / Burglary / Aquinnah(1) / Police Badge / Medical Texts / Forbidden Knowledge / Scavenging / Mob Enforcer / Silver Twilight Acolyte |
 | **R10** ✅ | 技能卡 + 调查员 + 搜寻/看牌 | **01525**/539/553/567/581/589–592 + grant 593 · **01501–01505** · **01531**/532/561/563/570/686/690 + **01127**/129 | 铸造 `AbilityKind::Skill` / `[elder_sign]` 独立 IR / `seq.effect.search` & `look_at`（补齐 R5 01686/01690） |
+| **R11** ✅ | 剩余全部玩家卡（玩家池清零） | **01506**/507/509/510/511/512/514/515/520/529/536/538/541/542/548/550/554/555/556/560/566/568/569/571/574/585/596/598/599/600/603 + grant 508 | **玩家池 `rcore.json` 113/113 清零**（31 IR + 1 grant） |
 
 **关键词-only**：正文仅关键词 → 不造空 `AbilitySpecIr`；进度标「挂载，非卡面 IR」。
 
@@ -204,9 +205,9 @@
 | 口径 | 数 |
 |---|---:|
 | 有能力正文（分母） | **189** |
-| **已交付（R1–R10 AbilitySpecIr）** | **108** |
-| 关键词/Grant 挂载 | **8**（01694/01695 · 01116/118/119 · 01159/1161 · 01593） |
-| **仍未完成（正文卡）** | **81** |
+| **已交付（R1–R11 AbilitySpecIr）** | **139** |
+| 关键词/Grant 挂载 | **9**（01694/01695 · 01116/118/119 · 01159/1161 · 01593 · 01508） |
+| **仍未完成（正文卡）** | **50**（含 9 grant → 实剩 **41** 张遭遇卡） |
 | 错误包上已有 12xxx fixture（不计分母） | ~85（B1–B13 + 样例） |
 | 活预览 | [fp-rcore-translation-preview.md](fp-rcore-translation-preview.md) |
 

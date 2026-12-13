@@ -8516,6 +8516,2487 @@ pub const MISKATONIC_UNIVERSITY_01129_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
+
+/// === Revised Core R11 — remaining player assets, events, weaknesses (31 IR + 01508 grant) ===
+
+/// 01506 Roland's .38 Special — `action` · Fight.
+pub const ROLANDS_38_SPECIAL_01506_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01506:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "if": {
+                  "pred": {
+                    "cmp": {
+                      "left": {
+                        "char": {
+                          "of": {
+                            "location_of": {
+                              "ref": "controller"
+                            }
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 3
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01507 Cover Up — `revelation` + `reaction` + `forced`.
+pub const COVER_UP_01507_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "clue",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01507 Cover Up — `revelation` + `reaction` + `forced`.
+pub const COVER_UP_01507_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.discover_clue",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "actor"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "discover_clue",
+          "sequence": "current",
+          "replacement": "seq.effect.remove_token",
+          "token": "clue",
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01507 Cover Up — `revelation` + `reaction` + `forced`.
+pub const COVER_UP_01507_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.scenario.resolution",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "clues"
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.suffer_trauma",
+        "env": {
+          "kind": "mental",
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01509 The Necronomicon — `revelation` + `constant` + `action`.
+pub const NECRONOMICON_01509_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "horror",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01509 The Necronomicon — `revelation` + `constant` + `action`.
+pub const NECRONOMICON_01509_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "treat_token": "elder_sign",
+          "as_token": "auto_fail"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01509 The Necronomicon — `revelation` + `constant` + `action`.
+pub const NECRONOMICON_01509_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.move_token",
+            "env": {
+              "token": "horror",
+              "amount": 1,
+              "from": {
+                "ref": "source"
+              },
+              "to": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": {
+                "ref": "source"
+              },
+              "if_no_token": "horror"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01510 On the Lam — `play` · Fast.
+pub const ON_THE_LAM_01510_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_round",
+          "forbid_intent": "enemy_attack",
+          "exclude_trait": "Elite"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01511 Hospital Debts — `revelation` + `free` + `forced`.
+pub const HOSPITAL_DEBTS_01511_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01511 Hospital Debts — `revelation` + `free` + `forced`.
+pub const HOSPITAL_DEBTS_01511_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "per": "round",
+    "n": 2
+  },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.move_token",
+        "env": {
+          "token": "resource",
+          "amount": 1,
+          "from": {
+            "ref": "controller"
+          },
+          "to": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01511 Hospital Debts — `revelation` + `free` + `forced`.
+pub const HOSPITAL_DEBTS_01511_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.scenario.resolution",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.modify_xp",
+        "env": {
+          "amount": -2,
+          "investigator": "controller",
+          "if_source_resources_lt": 6
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01512 Heirloom of Hyperborea — `reaction`.
+pub const HEIRLOOM_OF_HYPERBOREA_01512_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.play_card",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "actor"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
+      },
+      {
+        "includes": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "traits"
+            }
+          },
+          {
+            "lit": "Spell"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01514 Wendy's Amulet — `constant` + `forced`.
+pub const WENDYS_AMULET_01514_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "grant_play_from": "top_discard_event"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01514 Wendy's Amulet — `constant` + `forced`.
+pub const WENDYS_AMULET_01514_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.discard_card",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "controller_of": {
+              "step": "subject"
+            }
+          },
+          {
+            "ref": "controller"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "event"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "discard_card",
+          "sequence": "current",
+          "replacement": "seq.zone.move",
+          "subject": {
+            "step": "subject"
+          },
+          "destination": "deck_bottom"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01515 Abandoned and Alone — `revelation` · **And**.
+pub const ABANDONED_AND_ALONE_01515_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 2,
+              "direct": "true",
+              "investigator": "controller"
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.remove_from_game",
+            "env": {
+              "zone": "discard",
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01520 Machete — `action` · Fight.
+pub const MACHETE_01520_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01520:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 1
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "only_engaged_enemy": "memory:picked_enemy",
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01529 Shotgun — `action` · Fight.
+pub const SHOTGUN_01529_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01529:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 3
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": {
+                      "step": "succeed_by"
+                    },
+                    "min": 1,
+                    "max": 5,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "on_fail": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": {
+                      "step": "fail_by"
+                    },
+                    "min": 1,
+                    "max": 5,
+                    "investigator": "controller",
+                    "redirect_friendly_fire": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01536 Mind over Matter — `play` · Fast.
+pub const MIND_OVER_MATTER_01536_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_round",
+          "substitute_skill": "intellect",
+          "for_skills": "combat,agility"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01538 Barricade — `play` + `constant` + `forced`.
+pub const BARRICADE_01538_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01538 Barricade — `play` + `constant` + `forced`.
+pub const BARRICADE_01538_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "enemy_move_into",
+          "exclude_trait": "Elite"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01538 Barricade — `play` + `constant` + `forced`.
+pub const BARRICADE_01538_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "origin"
+      },
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01541 Disc of Itzamna — `reaction`.
+pub const DISC_OF_ITZAMNA_01541_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "enemy"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "includes": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "traits"
+              }
+            },
+            {
+              "lit": "Elite"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "step": "subject"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01542 Encyclopedia — `action`.
+pub const ENCYCLOPEDIA_01542_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01542:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "ask": {
+            "ask_id": "01542:skill",
+            "kind": "choose_branch",
+            "bind_key": "picked_skill",
+            "candidates": {
+              "options": [
+                "skill_willpower",
+                "skill_intellect",
+                "skill_combat",
+                "skill_agility"
+              ]
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": "memory:picked_investigator",
+                  "lifetime": "duration",
+                  "duration": "end_of_phase",
+                  "stat": "memory:picked_skill",
+                  "op": "add",
+                  "value": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01548 Leo De Luca — `constant`.
+pub const LEO_DE_LUCA_01548_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "additional_action",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01554 Leo De Luca↑ — `constant`.
+pub const LEO_DE_LUCA_01554_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "additional_action",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01550 Elusive — `play` · Fast · **And**.
+pub const ELUSIVE_01550_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.disengage",
+            "env": {
+              "investigator": "controller",
+              "scope": "all_engaged"
+            }
+          }
+        },
+        "right": {
+          "ask": {
+            "ask_id": "01550:location",
+            "kind": "target_entity",
+            "bind_key": "picked_location",
+            "candidates": {
+              "filter": {
+                "entity": "location",
+                "revealed": true
+              }
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.move",
+                "env": {
+                  "move_kind": "move_to",
+                  "subject": "controller",
+                  "destination": "memory:picked_location",
+                  "require_no_enemies": "true"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01555 Cat Burglar — `constant` + `action`.
+pub const CAT_BURGLAR_01555_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01555 Cat Burglar — `constant` + `action`.
+pub const CAT_BURGLAR_01555_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_action",
+          "restriction": "skip_aoo"
+        }
+      }
+    },
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.disengage",
+            "env": {
+              "investigator": "controller",
+              "scope": "all_engaged"
+            }
+          }
+        },
+        "right": {
+          "ask": {
+            "ask_id": "01555:location",
+            "kind": "target_entity",
+            "bind_key": "picked_location",
+            "candidates": {
+              "filter": {
+                "entity": "location",
+                "at": {
+                  "connecting_to": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.effect.move",
+                "env": {
+                  "move_kind": "move",
+                  "subject": "controller",
+                  "destination": "memory:picked_location"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01556 Sure Gamble — `play` · Fast.
+pub const SURE_GAMBLE_01556_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.modify_chaos_token",
+        "env": {
+          "token": "step_subject",
+          "op": "negate_negative_to_positive"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01560 Shrivelling — `action` · Fight.
+pub const SHRIVELLING_01560_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01560:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01566 Blinding Light — `play` · Evade.
+pub const BLINDING_LIGHT_01566_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "action_type": "evade",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01566:implicit_evade",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "evasion_attempt",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.evade",
+                  "env": {
+                    "target": "memory:picked_enemy",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.lose_action",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01569 Blinding Light↑ — `play` · Evade.
+pub const BLINDING_LIGHT_01569_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "action_type": "evade",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01569:implicit_evade",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "willpower",
+              "test_kind": "evasion_attempt",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.evade",
+                  "env": {
+                    "target": "memory:picked_enemy",
+                    "investigator": "controller"
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 2,
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "cultist"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "tablet"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "elder_thing"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.lose_action",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01568 Mind Wipe — `play` · Fast.
+pub const MIND_WIPE_01568_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01568:enemy",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "traits": {
+              "none": [
+                "Elite"
+              ]
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "memory:picked_enemy",
+              "lifetime": "duration",
+              "duration": "end_of_phase",
+              "blank_text_box": "true"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01571 Grotesque Statue — `reaction` · ST.3 WOULD.
+pub const GROTESQUE_STATUE_01571_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "performing_is": "controller"
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "reveal_chaos_token",
+          "sequence": "current",
+          "replacement": "seq.effect.reveal_chaos_token",
+          "amount": 2,
+          "pick_resolve": 1,
+          "ignore_rest": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01574 Baseball Bat — `action` · Fight.
+pub const BASEBALL_BAT_01574_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01574:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 2
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "attack_damage",
+                    "op": "add",
+                    "value": 1,
+                    "apply_mode": "consume_choose_one_leg"
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ],
+            "after": [
+              {
+                "if": {
+                  "pred": {
+                    "any": [
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "skull"
+                          }
+                        ]
+                      },
+                      {
+                        "includes": [
+                          {
+                            "step": "revealed_symbols"
+                          },
+                          {
+                            "lit": "auto_fail"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01585 Will to Survive — `play` · Fast.
+pub const WILL_TO_SURVIVE_01585_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "end_of_turn",
+          "forbid_intent": "reveal_chaos_token"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01596 Amnesia — `revelation`.
+pub const AMNESIA_01596_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": "controller",
+          "zone": "hand",
+          "keep": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01598 Haunted — `revelation` + `constant` + `action`.
+pub const HAUNTED_01598_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01598 Haunted — `revelation` + `constant` + `action`.
+pub const HAUNTED_01598_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "all_skills",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01598 Haunted — `revelation` + `constant` + `action`.
+pub const HAUNTED_01598_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01599 Psychosis — `revelation` + `forced` + `action`.
+pub const PSYCHOSIS_01599_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01599 Psychosis — `revelation` + `forced` + `action`.
+pub const PSYCHOSIS_01599_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.take_horror",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "includes": [
+      {
+        "step": "subjects"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "direct": "true",
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01599 Psychosis — `revelation` + `forced` + `action`.
+pub const PSYCHOSIS_01599_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01600 Hypochondria — `revelation` + `forced` + `action`.
+pub const HYPOCHONDRIA_01600_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01600 Hypochondria — `revelation` + `forced` + `action`.
+pub const HYPOCHONDRIA_01600_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.take_damage",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "includes": [
+      {
+        "step": "subjects"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "direct": "true",
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01600 Hypochondria — `revelation` + `forced` + `action`.
+pub const HYPOCHONDRIA_01600_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01603 Stubborn Detective — `constant`.
+pub const STUBBORN_DETECTIVE_01603_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "location_of": {
+          "ref": "source"
+        }
+      },
+      {
+        "location_of": {
+          "ref": "controller"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "blank_text_box": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -15947,6 +18428,64 @@ mod tests {
             BOOK_OF_SHADOWS_01570_ACTION_JSON,
             SOUTHSIDE_01127_ACTION_JSON,
             MISKATONIC_UNIVERSITY_01129_ACTION_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+
+    #[test]
+    fn rcore_r11_remaining_player_cards_load() {
+        for json in [
+            ROLANDS_38_SPECIAL_01506_ACTION_JSON,
+            COVER_UP_01507_REVELATION_JSON,
+            COVER_UP_01507_REACTION_JSON,
+            COVER_UP_01507_FORCED_JSON,
+            NECRONOMICON_01509_REVELATION_JSON,
+            NECRONOMICON_01509_CONSTANT_JSON,
+            NECRONOMICON_01509_ACTION_JSON,
+            ON_THE_LAM_01510_PLAY_JSON,
+            HOSPITAL_DEBTS_01511_REVELATION_JSON,
+            HOSPITAL_DEBTS_01511_FREE_JSON,
+            HOSPITAL_DEBTS_01511_FORCED_JSON,
+            HEIRLOOM_OF_HYPERBOREA_01512_REACTION_JSON,
+            WENDYS_AMULET_01514_CONSTANT_JSON,
+            WENDYS_AMULET_01514_FORCED_JSON,
+            ABANDONED_AND_ALONE_01515_REVELATION_JSON,
+            MACHETE_01520_ACTION_JSON,
+            SHOTGUN_01529_ACTION_JSON,
+            MIND_OVER_MATTER_01536_PLAY_JSON,
+            BARRICADE_01538_PLAY_JSON,
+            BARRICADE_01538_CONSTANT_JSON,
+            BARRICADE_01538_FORCED_JSON,
+            DISC_OF_ITZAMNA_01541_REACTION_JSON,
+            ENCYCLOPEDIA_01542_ACTION_JSON,
+            LEO_DE_LUCA_01548_CONSTANT_JSON,
+            LEO_DE_LUCA_01554_CONSTANT_JSON,
+            ELUSIVE_01550_PLAY_JSON,
+            CAT_BURGLAR_01555_CONSTANT_JSON,
+            CAT_BURGLAR_01555_ACTION_JSON,
+            SURE_GAMBLE_01556_PLAY_JSON,
+            SHRIVELLING_01560_ACTION_JSON,
+            BLINDING_LIGHT_01566_PLAY_JSON,
+            BLINDING_LIGHT_01569_PLAY_JSON,
+            MIND_WIPE_01568_PLAY_JSON,
+            GROTESQUE_STATUE_01571_REACTION_JSON,
+            BASEBALL_BAT_01574_ACTION_JSON,
+            WILL_TO_SURVIVE_01585_PLAY_JSON,
+            AMNESIA_01596_REVELATION_JSON,
+            HAUNTED_01598_REVELATION_JSON,
+            HAUNTED_01598_CONSTANT_JSON,
+            HAUNTED_01598_ACTION_JSON,
+            PSYCHOSIS_01599_REVELATION_JSON,
+            PSYCHOSIS_01599_FORCED_JSON,
+            PSYCHOSIS_01599_ACTION_JSON,
+            HYPOCHONDRIA_01600_REVELATION_JSON,
+            HYPOCHONDRIA_01600_FORCED_JSON,
+            HYPOCHONDRIA_01600_ACTION_JSON,
+            STUBBORN_DETECTIVE_01603_CONSTANT_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
