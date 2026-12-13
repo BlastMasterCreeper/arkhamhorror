@@ -103,7 +103,100 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01001"
+    "duplicate_of": "01001",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.enemy.defeat",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "controller_of": {
+                "step": "cause_source"
+              }
+            },
+            {
+              "ref": "controller"
+            }
+          ]
+        },
+        "limit": {
+          "once_per": "round"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "elder_sign:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_4_symbol",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "eq": [
+                {
+                  "step": "token_kind"
+                },
+                {
+                  "lit": "elder_sign"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": {
+                  "char": {
+                    "of": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    },
+                    "name": "clues"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01502": {
     "definition_id": "01502",
@@ -148,7 +241,80 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01002"
+    "duplicate_of": "01002",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "while_in_play",
+                "stat": "additional_action",
+                "op": "add",
+                "value": 1,
+                "restrict_trait": "Tome"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "elder_sign:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_4_symbol",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "eq": [
+                {
+                  "step": "token_kind"
+                },
+                {
+                  "lit": "elder_sign"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": 0,
+                "on_success_draw_per_trait": "Tome"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01503": {
     "definition_id": "01503",
@@ -193,7 +359,95 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01003"
+    "duplicate_of": "01003",
+    "ability_spec_ir": [
+      {
+        "ability_id": "free:0",
+        "ability_kind": "free",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "ref": "controller"
+            },
+            {
+              "ref": "active_investigator"
+            }
+          ]
+        },
+        "limit": {
+          "once_per": "turn"
+        },
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_resources",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.gain_action",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "elder_sign:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_4_symbol",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "eq": [
+                {
+                  "step": "token_kind"
+                },
+                {
+                  "lit": "elder_sign"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": 2,
+                "on_success_gain_resource": 2
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01504": {
     "definition_id": "01504",
@@ -238,7 +492,101 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01004"
+    "duplicate_of": "01004",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.effect.take_horror",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "includes": [
+            {
+              "step": "subjects"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
+        },
+        "limit": {
+          "once_per": "phase"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01504:enemy",
+              "kind": "target_entity",
+              "bind_key": "picked_enemy",
+              "candidates": {
+                "filter": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "elder_sign:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_4_symbol",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "eq": [
+                {
+                  "step": "token_kind"
+                },
+                {
+                  "lit": "elder_sign"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": "horror_on_controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01505": {
     "definition_id": "01505",
@@ -283,7 +631,126 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01005"
+    "duplicate_of": "01005",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.skill_test.st_3_reveal",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "performing_is": "controller"
+        },
+        "limit": {
+          "once_per": "round"
+        },
+        "costs": [
+          {
+            "ask": {
+              "ask_id": "01505:discard_hand",
+              "kind": "target_entity",
+              "bind_key": "discard_card",
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "zones": [
+                    "hand"
+                  ],
+                  "owned_by": {
+                    "ref": "controller"
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": "memory:discard_card"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.interrupt.cancel",
+                  "env": {
+                    "target_kind": "chaos_token",
+                    "token": "step_subject"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.return_chaos_token",
+                  "env": {
+                    "token": "step_subject"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.reveal_chaos_token",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "elder_sign:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_4_symbol",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "eq": [
+                {
+                  "step": "token_kind"
+                },
+                {
+                  "lit": "elder_sign"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": 0,
+                "auto_succeed_if_in_play": "01514"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01506": {
     "definition_id": "01506",
@@ -1728,7 +2195,39 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "If this skill test is successful during an attack, that attack deals +1 damage.",
-    "duplicate_of": "01025"
+    "duplicate_of": "01025",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true,
+          "test_kind": "attack"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "performing",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "plan_kind": "attack_damage",
+                "op": "add",
+                "value": 1,
+                "apply_mode": "consume_choose_one_leg"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01526": {
     "definition_id": "01526",
@@ -2200,7 +2699,65 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01031"
+    "duplicate_of": "01031",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01531:investigator",
+              "kind": "target_entity",
+              "bind_key": "picked_investigator",
+              "candidates": {
+                "filter": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "investigator": "memory:picked_investigator",
+                    "deck": "investigator_deck",
+                    "top": 3,
+                    "pick": 1,
+                    "outcome": "draw",
+                    "shuffle": "true"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01532": {
     "definition_id": "01532",
@@ -2241,7 +2798,73 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01032"
+    "duplicate_of": "01032",
+    "ability_spec_ir": [
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.zone.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject"
+                },
+                {
+                  "ref": "source"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "origin"
+                  }
+                },
+                {
+                  "lit": "out_of_play"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "destination"
+                  }
+                },
+                {
+                  "lit": "in_play"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "controller",
+                "deck": "investigator_deck",
+                "card_type": "asset",
+                "trait": "Tome",
+                "pick": 1,
+                "outcome": "add_to_hand",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01533": {
     "definition_id": "01533",
@@ -2773,7 +3396,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "If this skill test is successful while investigating a location, discover 1 additional clue at that location.",
-    "duplicate_of": "01039"
+    "duplicate_of": "01039",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true,
+          "test_kind": "investigation"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "performing",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "plan_kind": "discover_clue_amount",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01540": {
     "definition_id": "01540",
@@ -3946,7 +4600,38 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Commit only to a skill test you are performing.\nIf you succeed by 3 or more, return Opportunist to your hand after this test instead of discarding it.",
-    "duplicate_of": "01053"
+    "duplicate_of": "01053",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_8_end",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "performing_is": "controller",
+          "succeed_by_at_least": 3
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.replace.instead",
+              "env": {
+                "target_kind": "skill_discard",
+                "replacement": "seq.zone.move",
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "hand"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01554": {
     "definition_id": "01554",
@@ -4357,7 +5042,58 @@
       "count": 3,
       "type": "charges"
     },
-    "duplicate_of": "01061"
+    "duplicate_of": "01061",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "charge",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.look_at",
+              "env": {
+                "investigator": "controller",
+                "deck_scope": "any_investigator_or_encounter",
+                "top": 3,
+                "reorder": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01562": {
     "definition_id": "01562",
@@ -4539,7 +5275,110 @@
         "amount": 1
       }
     ],
-    "duplicate_of": "01063"
+    "duplicate_of": "01063",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.zone.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject"
+                },
+                {
+                  "ref": "source"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "origin"
+                  }
+                },
+                {
+                  "lit": "out_of_play"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "destination"
+                  }
+                },
+                {
+                  "lit": "in_play"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "free:0",
+        "ability_kind": "free",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "controller",
+                "deck": "investigator_deck",
+                "top": 3,
+                "trait": "Spell",
+                "pick": 1,
+                "outcome": "draw",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01564": {
     "definition_id": "01564",
@@ -4784,7 +5623,34 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "If this skill test is successful, heal 1 horror.",
-    "duplicate_of": "01067"
+    "duplicate_of": "01067",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "horror",
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01568": {
     "definition_id": "01568",
@@ -4884,7 +5750,66 @@
         "index": 0
       }
     ],
-    "duplicate_of": "01070"
+    "duplicate_of": "01070",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01570:spell",
+              "kind": "target_entity",
+              "bind_key": "picked_spell",
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "card_types": [
+                    "asset"
+                  ],
+                  "traits": [
+                    "Spell"
+                  ],
+                  "owned_by": {
+                    "ref": "controller"
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.place_token",
+                  "env": {
+                    "token": "charge",
+                    "amount": 1,
+                    "target": "memory:picked_spell"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01571": {
     "definition_id": "01571",
@@ -5664,7 +6589,131 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "If this skill test is successful during an evasion attempt, the evading investigator may immediately disengage from each other enemy engaged with him or her, and may move to a connecting location.",
-    "duplicate_of": "01081"
+    "duplicate_of": "01081",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true,
+          "test_kind": "evasion_attempt"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "and": {
+              "left": {
+                "ask": {
+                  "ask_id": "01581:disengage_may",
+                  "kind": "choose_branch",
+                  "bind_key": "disengage_choice",
+                  "candidates": {
+                    "options": [
+                      "disengage",
+                      "skip"
+                    ]
+                  },
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "disengage_choice"
+                            }
+                          },
+                          {
+                            "lit": "disengage"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.disengage",
+                          "env": {
+                            "investigator": "performing",
+                            "scope": "each_other_engaged"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                }
+              },
+              "right": {
+                "ask": {
+                  "ask_id": "01581:move_may",
+                  "kind": "choose_branch",
+                  "bind_key": "move_choice",
+                  "candidates": {
+                    "options": [
+                      "move",
+                      "skip"
+                    ]
+                  },
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "move_choice"
+                            }
+                          },
+                          {
+                            "lit": "move"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "ask": {
+                          "ask_id": "01581:destination",
+                          "kind": "target_entity",
+                          "bind_key": "picked_location",
+                          "candidates": {
+                            "filter": {
+                              "entity": "location",
+                              "at": {
+                                "connecting_to": {
+                                  "location_of": {
+                                    "ref": "performing"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "cont": {
+                            "flow": {
+                              "flow_id": "seq.effect.move",
+                              "env": {
+                                "move_kind": "move",
+                                "subject": "performing",
+                                "destination": "memory:picked_location"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01582": {
     "definition_id": "01582",
@@ -6421,7 +7470,33 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
-    "duplicate_of": "01089"
+    "duplicate_of": "01089",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01590": {
     "definition_id": "01590",
@@ -6450,7 +7525,33 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
-    "duplicate_of": "01090"
+    "duplicate_of": "01090",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01591": {
     "definition_id": "01591",
@@ -6479,7 +7580,33 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
-    "duplicate_of": "01091"
+    "duplicate_of": "01091",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01592": {
     "definition_id": "01592",
@@ -6508,7 +7635,33 @@
     "encounter_code": "",
     "ability_hints": [],
     "text": "Max 1 committed per skill test.\nIf this test is successful, draw 1 card.",
-    "duplicate_of": "01092"
+    "duplicate_of": "01092",
+    "ability_spec_ir": [
+      {
+        "ability_id": "skill:0",
+        "ability_kind": "skill",
+        "hook": {
+          "flow_id": "seq.skill_test.st_7_apply",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "success": true
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 1,
+                "investigator": "controller"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01593": {
     "definition_id": "01593",
@@ -7513,7 +8666,128 @@
       "count": 2,
       "type": "secrets"
     },
-    "duplicate_of": "06279"
+    "duplicate_of": "06279",
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01686:investigator",
+              "kind": "target_entity",
+              "bind_key": "picked_investigator",
+              "candidates": {
+                "filter": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              },
+              "cont": {
+                "then": {
+                  "before": {
+                    "flow": {
+                      "flow_id": "seq.effect.search",
+                      "env": {
+                        "investigator": "memory:picked_investigator",
+                        "deck": "investigator_deck",
+                        "top": 3,
+                        "pick": 1,
+                        "outcome": "draw",
+                        "bind_picked": "searched_card",
+                        "shuffle": "true"
+                      }
+                    }
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01686:play_may",
+                      "kind": "choose_branch",
+                      "bind_key": "play_choice",
+                      "candidates": {
+                        "options": [
+                          "spend_and_play",
+                          "skip"
+                        ]
+                      },
+                      "cont": {
+                        "if": {
+                          "pred": {
+                            "eq": [
+                              {
+                                "memory": {
+                                  "key": "play_choice"
+                                }
+                              },
+                              {
+                                "lit": "spend_and_play"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "then": {
+                              "before": {
+                                "flow": {
+                                  "flow_id": "seq.effect.spend_token",
+                                  "env": {
+                                    "token": "secret",
+                                    "amount": 1,
+                                    "card": {
+                                      "ref": "source"
+                                    }
+                                  }
+                                }
+                              },
+                              "then": {
+                                "flow": {
+                                  "flow_id": "seq.effect.play_card",
+                                  "env": {
+                                    "investigator": "memory:picked_investigator",
+                                    "card": "memory:searched_card",
+                                    "cost_delta": -2
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "else": {
+                            "pass": null
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01687": {
     "definition_id": "01687",
@@ -8070,7 +9344,59 @@
       "count": 3,
       "type": "charges"
     },
-    "duplicate_of": "03236"
+    "duplicate_of": "03236",
+    "ability_spec_ir": [
+      {
+        "ability_id": "free:0",
+        "ability_kind": "free",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_token",
+              "env": {
+                "token": "charge",
+                "amount": 1,
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.look_at",
+              "env": {
+                "investigator": "controller",
+                "deck_scope": "any_investigator_or_encounter",
+                "top": 3,
+                "reorder": "true",
+                "horror_if_traits": "Terror,Omen"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01691": {
     "definition_id": "01691",

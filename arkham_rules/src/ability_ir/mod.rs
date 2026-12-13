@@ -33,6 +33,8 @@ pub enum AbilityKind {
     Play,
     Constant,
     Revelation,
+    /// Skill card committed effect (e.g. *If this test is successful…* at ST.7).
+    Skill,
 }
 
 /// Bold action designator on an ability (`Fight.` / `Evade.` / …) — ability **attribute**.
@@ -234,6 +236,8 @@ pub enum StepField {
     TokenKind,
     /// Enemy attack damage amount on the hooked `seq.enemy.attack` frame.
     AttackDamage,
+    /// Revealed chaos token symbol set during the current skill test.
+    RevealedSymbols,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -1161,6 +1165,23 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.remove_token",
     "seq.effect.gain_action",
     "seq.replace.instead",
+    // R10+ leaves: search / look_at / disengage / chaos token / play_card / attach / move_token / trauma / xp / scenario
+    "seq.effect.search",
+    "seq.effect.look_at",
+    "seq.effect.disengage",
+    "seq.effect.play_card",
+    "seq.effect.reveal_chaos_token",
+    "seq.effect.return_chaos_token",
+    "seq.effect.modify_chaos_token",
+    "seq.effect.attach",
+    "seq.effect.move_token",
+    "seq.effect.remove_from_game",
+    "seq.effect.suffer_trauma",
+    "seq.effect.modify_xp",
+    "seq.effect.take_control",
+    "seq.play_card",
+    "seq.scenario.resolution",
+    "seq.act.advance",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -7082,6 +7103,1413 @@ pub const SILVER_TWILIGHT_ACOLYTE_01602_FORCED_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "target": "current_agenda"
+        }
+      }
+    }
+  ]
+}"#;
+
+
+/// === Revised Core R10 — skills (9), investigators (5), search/look_at/tome (9) (23 IR) ===
+
+/// 01525 Vicious Blow — `skill` · ST.7.
+pub const VICIOUS_BLOW_01525_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "attack"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "performing",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "plan_kind": "attack_damage",
+          "op": "add",
+          "value": 1,
+          "apply_mode": "consume_choose_one_leg"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01539 Deduction — `skill` · ST.7.
+pub const DEDUCTION_01539_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "investigation"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "performing",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "plan_kind": "discover_clue_amount",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01553 Opportunist — `skill` · ST.8 WOULD.
+pub const OPPORTUNIST_01553_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_8_end",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "performing_is": "controller",
+    "succeed_by_at_least": 3
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.replace.instead",
+        "env": {
+          "target_kind": "skill_discard",
+          "replacement": "seq.zone.move",
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "hand"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01567 Fearless — `skill` · ST.7.
+pub const FEARLESS_01567_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "horror",
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01581 Survival Instinct — `skill` · ST.7 · **And**.
+pub const SURVIVAL_INSTINCT_01581_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "evasion_attempt"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "ask": {
+            "ask_id": "01581:disengage_may",
+            "kind": "choose_branch",
+            "bind_key": "disengage_choice",
+            "candidates": {
+              "options": [
+                "disengage",
+                "skip"
+              ]
+            },
+            "cont": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "memory": {
+                        "key": "disengage_choice"
+                      }
+                    },
+                    {
+                      "lit": "disengage"
+                    }
+                  ]
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.disengage",
+                    "env": {
+                      "investigator": "performing",
+                      "scope": "each_other_engaged"
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "ask": {
+            "ask_id": "01581:move_may",
+            "kind": "choose_branch",
+            "bind_key": "move_choice",
+            "candidates": {
+              "options": [
+                "move",
+                "skip"
+              ]
+            },
+            "cont": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "memory": {
+                        "key": "move_choice"
+                      }
+                    },
+                    {
+                      "lit": "move"
+                    }
+                  ]
+                },
+                "then": {
+                  "ask": {
+                    "ask_id": "01581:destination",
+                    "kind": "target_entity",
+                    "bind_key": "picked_location",
+                    "candidates": {
+                      "filter": {
+                        "entity": "location",
+                        "at": {
+                          "connecting_to": {
+                            "location_of": {
+                              "ref": "performing"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "cont": {
+                      "flow": {
+                        "flow_id": "seq.effect.move",
+                        "env": {
+                          "move_kind": "move",
+                          "subject": "performing",
+                          "destination": "memory:picked_location"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01589 Guts — `skill` · ST.7.
+pub const GUTS_01589_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01590 Perception — `skill` · ST.7.
+pub const PERCEPTION_01590_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01591 Overpower — `skill` · ST.7.
+pub const OVERPOWER_01591_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01592 Manual Dexterity — `skill` · ST.7.
+pub const MANUAL_DEXTERITY_01592_SKILL_JSON: &str = r#"{
+  "ability_id": "skill:0",
+  "ability_kind": "skill",
+  "hook": {
+    "flow_id": "seq.skill_test.st_7_apply",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "success": true
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01501 Roland Banks — `reaction` + `elder_sign`.
+pub const ROLAND_BANKS_01501_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.enemy.defeat",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "controller_of": {
+          "step": "cause_source"
+        }
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": {
+    "once_per": "round"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discover_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "controller",
+          "location": {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01501 Roland Banks — `reaction` + `elder_sign`.
+pub const ROLAND_BANKS_01501_ELDER_SIGN_JSON: &str = r#"{
+  "ability_id": "elder_sign:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_4_symbol",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_sign"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": {
+            "char": {
+              "of": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              },
+              "name": "clues"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01502 Daisy Walker — `constant` + `elder_sign`.
+pub const DAISY_WALKER_01502_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "additional_action",
+          "op": "add",
+          "value": 1,
+          "restrict_trait": "Tome"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01502 Daisy Walker — `constant` + `elder_sign`.
+pub const DAISY_WALKER_01502_ELDER_SIGN_JSON: &str = r#"{
+  "ability_id": "elder_sign:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_4_symbol",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_sign"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 0,
+          "on_success_draw_per_trait": "Tome"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01503 "Skids" O'Toole — `free` + `elder_sign`.
+pub const SKIDS_OTOOLE_01503_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "ref": "controller"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
+  },
+  "limit": {
+    "once_per": "turn"
+  },
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 2,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_action",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01503 "Skids" O'Toole — `free` + `elder_sign`.
+pub const SKIDS_OTOOLE_01503_ELDER_SIGN_JSON: &str = r#"{
+  "ability_id": "elder_sign:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_4_symbol",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_sign"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 2,
+          "on_success_gain_resource": 2
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01504 Agnes Baker — `reaction` + `elder_sign`.
+pub const AGNES_BAKER_01504_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.effect.take_horror",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "includes": [
+      {
+        "step": "subjects"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": {
+    "once_per": "phase"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01504:enemy",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "enemy": "memory:picked_enemy"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01504 Agnes Baker — `reaction` + `elder_sign`.
+pub const AGNES_BAKER_01504_ELDER_SIGN_JSON: &str = r#"{
+  "ability_id": "elder_sign:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_4_symbol",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_sign"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": "horror_on_controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01505 Wendy Adams — `reaction` + `elder_sign`.
+pub const WENDY_ADAMS_01505_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_3_reveal",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "performing_is": "controller"
+  },
+  "limit": {
+    "once_per": "round"
+  },
+  "costs": [
+    {
+      "ask": {
+        "ask_id": "01505:discard_hand",
+        "kind": "target_entity",
+        "bind_key": "discard_card",
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "zones": [
+              "hand"
+            ],
+            "owned_by": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "card": "memory:discard_card"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.interrupt.cancel",
+            "env": {
+              "target_kind": "chaos_token",
+              "token": "step_subject"
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.return_chaos_token",
+            "env": {
+              "token": "step_subject"
+            }
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.reveal_chaos_token",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01505 Wendy Adams — `reaction` + `elder_sign`.
+pub const WENDY_ADAMS_01505_ELDER_SIGN_JSON: &str = r#"{
+  "ability_id": "elder_sign:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_4_symbol",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_sign"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_value",
+          "op": "add",
+          "value": 0,
+          "auto_succeed_if_in_play": "01514"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01531 Old Book of Lore — `action` · search.
+pub const OLD_BOOK_OF_LORE_01531_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01531:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.search",
+            "env": {
+              "investigator": "memory:picked_investigator",
+              "deck": "investigator_deck",
+              "top": 3,
+              "pick": 1,
+              "outcome": "draw",
+              "shuffle": "true"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01686 Old Book of Lore↑ — `action` · search · **Then**.
+pub const OLD_BOOK_OF_LORE_01686_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01686:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "then": {
+            "before": {
+              "flow": {
+                "flow_id": "seq.effect.search",
+                "env": {
+                  "investigator": "memory:picked_investigator",
+                  "deck": "investigator_deck",
+                  "top": 3,
+                  "pick": 1,
+                  "outcome": "draw",
+                  "bind_picked": "searched_card",
+                  "shuffle": "true"
+                }
+              }
+            },
+            "then": {
+              "ask": {
+                "ask_id": "01686:play_may",
+                "kind": "choose_branch",
+                "bind_key": "play_choice",
+                "candidates": {
+                  "options": [
+                    "spend_and_play",
+                    "skip"
+                  ]
+                },
+                "cont": {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "memory": {
+                            "key": "play_choice"
+                          }
+                        },
+                        {
+                          "lit": "spend_and_play"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "then": {
+                        "before": {
+                          "flow": {
+                            "flow_id": "seq.effect.spend_token",
+                            "env": {
+                              "token": "secret",
+                              "amount": 1,
+                              "card": {
+                                "ref": "source"
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.play_card",
+                            "env": {
+                              "investigator": "memory:picked_investigator",
+                              "card": "memory:searched_card",
+                              "cost_delta": -2
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01532 Research Librarian — `reaction` · search.
+pub const RESEARCH_LIBRARIAN_01532_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "controller",
+          "deck": "investigator_deck",
+          "card_type": "asset",
+          "trait": "Tome",
+          "pick": 1,
+          "outcome": "add_to_hand",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01561 Scrying — `action` · look_at.
+pub const SCRYING_01561_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.look_at",
+        "env": {
+          "investigator": "controller",
+          "deck_scope": "any_investigator_or_encounter",
+          "top": 3,
+          "reorder": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01690 Scrying↑ — `free` · look_at.
+pub const SCRYING_01690_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "charge",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.look_at",
+        "env": {
+          "investigator": "controller",
+          "deck_scope": "any_investigator_or_encounter",
+          "top": 3,
+          "reorder": "true",
+          "horror_if_traits": "Terror,Omen"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01563 Arcane Initiate — `forced` + `free` · search.
+pub const ARCANE_INITIATE_01563_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01563 Arcane Initiate — `forced` + `free` · search.
+pub const ARCANE_INITIATE_01563_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "controller",
+          "deck": "investigator_deck",
+          "top": 3,
+          "trait": "Spell",
+          "pick": 1,
+          "outcome": "draw",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01570 Book of Shadows — `action`.
+pub const BOOK_OF_SHADOWS_01570_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01570:spell",
+        "kind": "target_entity",
+        "bind_key": "picked_spell",
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "card_types": [
+              "asset"
+            ],
+            "traits": [
+              "Spell"
+            ],
+            "owned_by": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.place_token",
+            "env": {
+              "token": "charge",
+              "amount": 1,
+              "target": "memory:picked_spell"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01127 Southside — `action` · search.
+pub const SOUTHSIDE_01127_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "game"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "triggerer",
+          "deck": "investigator_deck",
+          "card_type": "asset",
+          "trait": "Ally",
+          "pick": 1,
+          "outcome": "add_to_hand",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01129 Miskatonic University — `action` · search.
+pub const MISKATONIC_UNIVERSITY_01129_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": {
+    "once_per": "game"
+  },
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "triggerer",
+          "deck": "investigator_deck",
+          "top": 6,
+          "trait_any": "Tome,Spell",
+          "pick": 1,
+          "outcome": "add_to_hand",
+          "shuffle": "true"
         }
       }
     }
@@ -14479,6 +15907,46 @@ mod tests {
             SCAVENGING_01573_REACTION_JSON,
             MOB_ENFORCER_01601_ACTION_JSON,
             SILVER_TWILIGHT_ACOLYTE_01602_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+
+    #[test]
+    fn rcore_r10_skills_investigators_search_load() {
+        for json in [
+            VICIOUS_BLOW_01525_SKILL_JSON,
+            DEDUCTION_01539_SKILL_JSON,
+            OPPORTUNIST_01553_SKILL_JSON,
+            FEARLESS_01567_SKILL_JSON,
+            SURVIVAL_INSTINCT_01581_SKILL_JSON,
+            GUTS_01589_SKILL_JSON,
+            PERCEPTION_01590_SKILL_JSON,
+            OVERPOWER_01591_SKILL_JSON,
+            MANUAL_DEXTERITY_01592_SKILL_JSON,
+            ROLAND_BANKS_01501_REACTION_JSON,
+            ROLAND_BANKS_01501_ELDER_SIGN_JSON,
+            DAISY_WALKER_01502_CONSTANT_JSON,
+            DAISY_WALKER_01502_ELDER_SIGN_JSON,
+            SKIDS_OTOOLE_01503_FREE_JSON,
+            SKIDS_OTOOLE_01503_ELDER_SIGN_JSON,
+            AGNES_BAKER_01504_REACTION_JSON,
+            AGNES_BAKER_01504_ELDER_SIGN_JSON,
+            WENDY_ADAMS_01505_REACTION_JSON,
+            WENDY_ADAMS_01505_ELDER_SIGN_JSON,
+            OLD_BOOK_OF_LORE_01531_ACTION_JSON,
+            OLD_BOOK_OF_LORE_01686_ACTION_JSON,
+            RESEARCH_LIBRARIAN_01532_REACTION_JSON,
+            SCRYING_01561_ACTION_JSON,
+            SCRYING_01690_FREE_JSON,
+            ARCANE_INITIATE_01563_FORCED_JSON,
+            ARCANE_INITIATE_01563_FREE_JSON,
+            BOOK_OF_SHADOWS_01570_ACTION_JSON,
+            SOUTHSIDE_01127_ACTION_JSON,
+            MISKATONIC_UNIVERSITY_01129_ACTION_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();

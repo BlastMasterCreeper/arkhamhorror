@@ -1246,6 +1246,39 @@
         "body": "Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "triggerer",
+                "deck": "investigator_deck",
+                "card_type": "asset",
+                "trait": "Ally",
+                "pick": 1,
+                "outcome": "add_to_hand",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01128": {
@@ -1351,6 +1384,39 @@
         "kind": "action",
         "body": "Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "triggerer",
+                "deck": "investigator_deck",
+                "top": 6,
+                "trait_any": "Tome,Spell",
+                "pick": 1,
+                "outcome": "add_to_hand",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
       }
     ]
   },

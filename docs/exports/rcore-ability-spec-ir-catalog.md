@@ -6,12 +6,17 @@
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
 > 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
 
-**已镜像卡数**：85（rcore 57 + encounter 28）
+**已镜像卡数**：108（rcore 78 + encounter 30）
 
 ## 索引
 
 | pack | id | 名 | 原码 | abilities |
 |---|---|---|---|---:|
+| rcore | **01501** | Roland Banks | 01001 | 2 |
+| rcore | **01502** | Daisy Walker | 01002 | 2 |
+| rcore | **01503** | "Skids" O'Toole | 01003 | 2 |
+| rcore | **01504** | Agnes Baker | 01004 | 2 |
+| rcore | **01505** | Wendy Adams | 01005 | 2 |
 | rcore | **01513** | Dark Memory | 01013 | 1 |
 | rcore | **01516** | .45 Automatic | 01016 | 1 |
 | rcore | **01517** | Physical Training | 01017 | 2 |
@@ -21,14 +26,18 @@
 | rcore | **01522** | Evidence! | 01022 | 1 |
 | rcore | **01523** | Dodge | 01023 | 1 |
 | rcore | **01524** | Dynamite Blast | 01024 | 1 |
+| rcore | **01525** | Vicious Blow | 01025 | 1 |
 | rcore | **01526** | Extra Ammunition | 01026 | 1 |
 | rcore | **01527** | Police Badge | 01027 | 2 |
 | rcore | **01528** | Beat Cop | 01028 | 2 |
 | rcore | **01530** | Magnifying Glass | 01030 | 1 |
+| rcore | **01531** | Old Book of Lore | 01031 | 1 |
+| rcore | **01532** | Research Librarian | 01032 | 1 |
 | rcore | **01533** | Dr. Milan Christopher | 01033 | 2 |
 | rcore | **01534** | Hyperawareness | 01034 | 2 |
 | rcore | **01535** | Medical Texts | 01035 | 1 |
 | rcore | **01537** | Working a Hunch | 01037 | 1 |
+| rcore | **01539** | Deduction | 01039 | 1 |
 | rcore | **01540** | Magnifying Glass | 01040 | 2 |
 | rcore | **01543** | Cryptic Research | 01043 | 1 |
 | rcore | **01544** | Switchblade | 01044 | 1 |
@@ -38,12 +47,17 @@
 | rcore | **01549** | Hard Knocks | 01049 | 2 |
 | rcore | **01551** | Backstab | 01051 | 1 |
 | rcore | **01552** | Sneak Attack | 01052 | 1 |
+| rcore | **01553** | Opportunist | 01053 | 1 |
 | rcore | **01557** | Hot Streak | 01057 | 1 |
 | rcore | **01558** | Forbidden Knowledge | 01058 | 1 |
 | rcore | **01559** | Holy Rosary | 01059 | 1 |
+| rcore | **01561** | Scrying | 01061 | 1 |
 | rcore | **01562** | Arcane Studies | 01062 | 2 |
+| rcore | **01563** | Arcane Initiate | 01063 | 2 |
 | rcore | **01564** | Drawn to the Flame | 01064 | 1 |
 | rcore | **01565** | Ward of Protection | 01065 | 1 |
+| rcore | **01567** | Fearless | 01067 | 1 |
+| rcore | **01570** | Book of Shadows | 01070 | 1 |
 | rcore | **01573** | Scavenging | 01073 | 1 |
 | rcore | **01575** | Rabbit's Foot | 01075 | 1 |
 | rcore | **01576** | Stray Cat | 01076 | 1 |
@@ -51,21 +65,28 @@
 | rcore | **01578** | Cunning Distraction | 01078 | 1 |
 | rcore | **01579** | "Look what I found!" | 01079 | 1 |
 | rcore | **01580** | Lucky! | 01080 | 1 |
+| rcore | **01581** | Survival Instinct | 01081 | 1 |
 | rcore | **01582** | Aquinnah | 01082 | 1 |
 | rcore | **01583** | Close Call | 01083 | 1 |
 | rcore | **01584** | Lucky! | 01084 | 1 |
 | rcore | **01586** | Knife | 01086 | 2 |
 | rcore | **01587** | Flashlight | 01087 | 1 |
 | rcore | **01588** | Emergency Cache | 01088 | 1 |
+| rcore | **01589** | Guts | 01089 | 1 |
+| rcore | **01590** | Perception | 01090 | 1 |
+| rcore | **01591** | Overpower | 01091 | 1 |
+| rcore | **01592** | Manual Dexterity | 01092 | 1 |
 | rcore | **01597** | Paranoia | 01097 | 1 |
 | rcore | **01601** | Mob Enforcer | 01101 | 1 |
 | rcore | **01602** | Silver Twilight Acolyte | 01102 | 1 |
 | rcore | **01683** | First Aid | 03230 | 1 |
 | rcore | **01684** | "I've had worse…" | 02261 | 1 |
 | rcore | **01685** | Seeking Answers | 60227 | 1 |
+| rcore | **01686** | Old Book of Lore | 06279 | 1 |
 | rcore | **01687** | Lockpicks | 03031 | 1 |
 | rcore | **01688** | .41 Derringer | 03234 | 1 |
 | rcore | **01689** | Rite of Seeking | 51007 | 1 |
+| rcore | **01690** | Scrying | 03236 | 1 |
 | rcore | **01691** | Aquinnah | 02308 | 1 |
 | rcore | **01692** | Eucatastrophe | 05324 | 1 |
 | rcore | **01693** | Emergency Cache | 02194 | 1 |
@@ -76,7 +97,9 @@
 | core_encounter | **01122** | Time Is Running Short | — | 1 |
 | core_encounter | **01124** | Your House | — | 1 |
 | core_encounter | **01126** | Southside | — | 1 |
+| core_encounter | **01127** | Southside | — | 1 |
 | core_encounter | **01128** | St. Mary's Hospital | — | 1 |
+| core_encounter | **01129** | Miskatonic University | — | 1 |
 | core_encounter | **01130** | Downtown | — | 1 |
 | core_encounter | **01131** | Downtown | — | 1 |
 | core_encounter | **01133** | Graveyard | — | 1 |
@@ -97,6 +120,548 @@
 | core_encounter | **01169** | Acolyte | — | 1 |
 | core_encounter | **01180** | Goat Spawn | — | 1 |
 | core_encounter | **01181** | Young Deep One | — | 1 |
+
+## 01501 · Roland Banks
+
+原码 `01001` · pack `rcore`
+
+**EN**
+
+> [reaction] After you defeat an enemy: Discover 1 clue at your location. (Limit once per round.)
+> [elder_sign] effect: +1 for each clue on your location.
+> <b>Deck Size</b>: 30.
+> <b>Deckbuilding Options</b>: Guardian cards ([guardian]) level 0-5, Seeker cards ([seeker]) level 0-2, Neutral cards level 0-5.
+> <b>Deckbuilding Requirements</b> (do not count toward deck size): Roland's .38 Special, Cover Up, 1 random basic weakness.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.enemy.defeat",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "eq": [
+        {
+          "controller_of": {
+            "step": "cause_source"
+          }
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": {
+      "once_per": "round"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.discover_clue",
+          "env": {
+            "amount": 1,
+            "investigator": "controller",
+            "location": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elder_sign:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.skill_test.st_4_symbol",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "all": [
+        {
+          "performing_is": "controller"
+        },
+        {
+          "eq": [
+            {
+              "step": "token_kind"
+            },
+            {
+              "lit": "elder_sign"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": {
+              "char": {
+                "of": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                },
+                "name": "clues"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01502 · Daisy Walker
+
+原码 `01002` · pack `rcore`
+
+**EN**
+
+> You may take an additional action during your turn, which can only be used on [[Tome]] [action] abilities.
+> [elder_sign] effect: +0. If you succeed, draw 1 card for each [[Tome]] you control.
+> <b>Deck Size</b>: 30.
+> <b>Deckbuilding Options</b>: Seeker cards ([seeker]) level 0-5, Mystic cards ([mystic]) level 0-2, Neutral cards level 0-5.
+> <b>Deckbuilding Requirements</b> (do not count toward deck size): Daisy’s Tote Bag, The Necronomicon <i>(John Dee Translation)</i>, 1 random basic weakness.
+
+```json
+[
+  {
+    "ability_id": "constant:0",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "while_in_play",
+            "stat": "additional_action",
+            "op": "add",
+            "value": 1,
+            "restrict_trait": "Tome"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elder_sign:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.skill_test.st_4_symbol",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "all": [
+        {
+          "performing_is": "controller"
+        },
+        {
+          "eq": [
+            {
+              "step": "token_kind"
+            },
+            {
+              "lit": "elder_sign"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": 0,
+            "on_success_draw_per_trait": "Tome"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01503 · "Skids" O'Toole
+
+原码 `01003` · pack `rcore`
+
+**EN**
+
+> [fast] During your turn, spend 2 resources: You may take an additional action this turn. (Limit once per turn.)
+> [elder_sign] effect: +2. If you succeed, gain 2 resources.
+> <b>Deck Size</b>: 30.
+> <b>Deckbuilding Options</b>: Rogue cards ([rogue]) level 0-5, Guardian cards ([guardian]) level 0-2, Neutral cards level 0-5.
+> <b>Deckbuilding Requirements</b> (do not count toward deck size): On the Lam, Hospital Debts, 1 random basic weakness.
+
+```json
+[
+  {
+    "ability_id": "free:0",
+    "ability_kind": "free",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "eq": [
+        {
+          "ref": "controller"
+        },
+        {
+          "ref": "active_investigator"
+        }
+      ]
+    },
+    "limit": {
+      "once_per": "turn"
+    },
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_resources",
+          "env": {
+            "amount": 2,
+            "investigator": "controller"
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.gain_action",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elder_sign:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.skill_test.st_4_symbol",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "all": [
+        {
+          "performing_is": "controller"
+        },
+        {
+          "eq": [
+            {
+              "step": "token_kind"
+            },
+            {
+              "lit": "elder_sign"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": 2,
+            "on_success_gain_resource": 2
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01504 · Agnes Baker
+
+原码 `01004` · pack `rcore`
+
+**EN**
+
+> [reaction] After 1 or more horror is placed on Agnes Baker: Deal 1 damage to an enemy at your location. (Limit once per phase.)
+> [elder_sign] effect: +1 for each horror on Agnes Baker.
+> <b>Deck Size</b>: 30.
+> <b>Deckbuilding Options</b>: Mystic cards ([mystic]) level 0-5, Survivor cards ([survivor]) level 0-2, Neutral cards level 0-5.
+> <b>Deckbuilding Requirements</b> (do not count toward deck size): Heirloom of Hyperborea, Dark Memory, 1 random basic weakness.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.effect.take_horror",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "includes": [
+        {
+          "step": "subjects"
+        },
+        {
+          "ref": "controller"
+        }
+      ]
+    },
+    "limit": {
+      "once_per": "phase"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01504:enemy",
+          "kind": "target_entity",
+          "bind_key": "picked_enemy",
+          "candidates": {
+            "filter": {
+              "entity": "enemy",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          },
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.take_damage",
+              "env": {
+                "amount": 1,
+                "enemy": "memory:picked_enemy"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elder_sign:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.skill_test.st_4_symbol",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "all": [
+        {
+          "performing_is": "controller"
+        },
+        {
+          "eq": [
+            {
+              "step": "token_kind"
+            },
+            {
+              "lit": "elder_sign"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": "horror_on_controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01505 · Wendy Adams
+
+原码 `01005` · pack `rcore`
+
+**EN**
+
+> [reaction] When you reveal a chaos token, choose and discard 1 card from your hand: Cancel that chaos token and return it to the bag. Reveal a new chaos token. (Limit once per test/ability.)
+> [elder_sign] effect: +0. If Wendy's Amulet is in play, you automatically succeed instead.
+> <b>Deck Size</b>: 30.
+> <b>Deckbuilding Options</b>: Survivor cards ([survivor]) level 0-5, Rogue cards ([rogue]) level 0-2, Neutral cards level 0-5.
+> <b>Deckbuilding Requirements</b> (do not count toward deck size): Wendy's Amulet, Abandoned and Alone, 1 random basic weakness.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.skill_test.st_3_reveal",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "performing_is": "controller"
+    },
+    "limit": {
+      "once_per": "round"
+    },
+    "costs": [
+      {
+        "ask": {
+          "ask_id": "01505:discard_hand",
+          "kind": "target_entity",
+          "bind_key": "discard_card",
+          "candidates": {
+            "filter": {
+              "entity": "card",
+              "zones": [
+                "hand"
+              ],
+              "owned_by": {
+                "ref": "controller"
+              }
+            }
+          },
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": "memory:discard_card"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "chaos_token",
+                "token": "step_subject"
+              }
+            }
+          },
+          "right": {
+            "flow": {
+              "flow_id": "seq.effect.return_chaos_token",
+              "env": {
+                "token": "step_subject"
+              }
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.reveal_chaos_token",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elder_sign:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.skill_test.st_4_symbol",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "all": [
+        {
+          "performing_is": "controller"
+        },
+        {
+          "eq": [
+            {
+              "step": "token_kind"
+            },
+            {
+              "lit": "elder_sign"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "stat": "skill_value",
+            "op": "add",
+            "value": 0,
+            "auto_succeed_if_in_play": "01514"
+          }
+        }
+      }
+    ]
+  }
+]
+```
 
 ## 01513 · Dark Memory
 
@@ -806,6 +1371,49 @@
 ]
 ```
 
+## 01525 · Vicious Blow
+
+原码 `01025` · pack `rcore`
+
+**EN**
+
+> If this skill test is successful during an attack, that attack deals +1 damage.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true,
+      "test_kind": "attack"
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "performing",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "plan_kind": "attack_damage",
+            "op": "add",
+            "value": 1,
+            "apply_mode": "consume_choose_one_leg"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01526 · Extra Ammunition
 
 原码 `01026` · source `arkham_rules::ability_ir` · pack `rcore`
@@ -1091,6 +1699,152 @@
             "stat": "skill_intellect",
             "op": "add",
             "value": 1
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01531 · Old Book of Lore
+
+原码 `01031` · pack `rcore`
+
+**EN**
+
+> [action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of his or her deck for a card, draws it, and shuffles the remaining cards into his or her deck.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01531:investigator",
+          "kind": "target_entity",
+          "bind_key": "picked_investigator",
+          "candidates": {
+            "filter": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          },
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "memory:picked_investigator",
+                "deck": "investigator_deck",
+                "top": 3,
+                "pick": 1,
+                "outcome": "draw",
+                "shuffle": "true"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01532 · Research Librarian
+
+原码 `01032` · pack `rcore`
+
+**EN**
+
+> [reaction] After Research Librarian enters play: Search your deck for a [[Tome]] asset and add it to your hand. Shuffle your deck.
+
+```json
+[
+  {
+    "ability_id": "reaction:0",
+    "ability_kind": "reaction",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.search",
+          "env": {
+            "investigator": "controller",
+            "deck": "investigator_deck",
+            "card_type": "asset",
+            "trait": "Tome",
+            "pick": 1,
+            "outcome": "add_to_hand",
+            "shuffle": "true"
           }
         }
       }
@@ -1385,6 +2139,48 @@
                 "ref": "controller"
               }
             }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01539 · Deduction
+
+原码 `01039` · pack `rcore`
+
+**EN**
+
+> If this skill test is successful while investigating a location, discover 1 additional clue at that location.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true,
+      "test_kind": "investigation"
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "performing",
+            "lifetime": "duration",
+            "duration": "this_skill_test",
+            "plan_kind": "discover_clue_amount",
+            "op": "add",
+            "value": 1
           }
         }
       }
@@ -2124,6 +2920,49 @@
 ]
 ```
 
+## 01553 · Opportunist
+
+原码 `01053` · pack `rcore`
+
+**EN**
+
+> Commit only to a skill test you are performing.
+> If you succeed by 3 or more, return Opportunist to your hand after this test instead of discarding it.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_8_end",
+      "slot": "WOULD"
+    },
+    "condition": {
+      "performing_is": "controller",
+      "succeed_by_at_least": 3
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.replace.instead",
+          "env": {
+            "target_kind": "skill_discard",
+            "replacement": "seq.zone.move",
+            "subject": {
+              "ref": "source"
+            },
+            "destination": "hand"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01557 · Hot Streak
 
 原码 `01057` · source `arkham_rules::ability_ir` · pack `rcore`
@@ -2275,6 +3114,69 @@
 ]
 ```
 
+## 01561 · Scrying
+
+原码 `01061` · pack `rcore`
+
+**EN**
+
+> Uses (3 charges).
+> [action] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck or the encounter deck. Return them to the top of that deck in any order.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "charge",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.look_at",
+          "env": {
+            "investigator": "controller",
+            "deck_scope": "any_investigator_or_encounter",
+            "top": 3,
+            "reorder": "true"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01562 · Arcane Studies
 
 原码 `01062` · pack `rcore`
@@ -2357,6 +3259,121 @@
             "stat": "skill_intellect",
             "op": "add",
             "value": 1
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01563 · Arcane Initiate
+
+原码 `01063` · pack `rcore`
+
+**EN**
+
+> <b>Forced</b> - After Arcane Initiate enters play: Place 1 doom on it.
+> [fast] Exhaust Arcane Initiate: Search the top 3 cards of your deck for a [[Spell]] card and draw it. Shuffle your deck.
+
+```json
+[
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_doom",
+          "env": {
+            "amount": 1,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "free:0",
+    "ability_kind": "free",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.search",
+          "env": {
+            "investigator": "controller",
+            "deck": "investigator_deck",
+            "top": 3,
+            "trait": "Spell",
+            "pick": 1,
+            "outcome": "draw",
+            "shuffle": "true"
           }
         }
       }
@@ -2502,6 +3519,115 @@
               "env": {
                 "amount": 1,
                 "investigator": "controller"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01567 · Fearless
+
+原码 `01067` · pack `rcore`
+
+**EN**
+
+> If this skill test is successful, heal 1 horror.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.heal",
+          "env": {
+            "kind": "horror",
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01570 · Book of Shadows
+
+原码 `01070` · pack `rcore`
+
+**EN**
+
+> You have 1 additional arcane slot.
+> [action] Exhaust Book of Shadows: Add 1 charge to a [[Spell]] asset you control.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01570:spell",
+          "kind": "target_entity",
+          "bind_key": "picked_spell",
+          "candidates": {
+            "filter": {
+              "entity": "card",
+              "card_types": [
+                "asset"
+              ],
+              "traits": [
+                "Spell"
+              ],
+              "owned_by": {
+                "ref": "controller"
+              }
+            }
+          },
+          "cont": {
+            "flow": {
+              "flow_id": "seq.effect.place_token",
+              "env": {
+                "token": "charge",
+                "amount": 1,
+                "target": "memory:picked_spell"
               }
             }
           }
@@ -2942,6 +4068,141 @@
             "stat": "skill_value",
             "op": "add",
             "value": 2
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01581 · Survival Instinct
+
+原码 `01081` · pack `rcore`
+
+**EN**
+
+> If this skill test is successful during an evasion attempt, the evading investigator may immediately disengage from each other enemy engaged with him or her, and may move to a connecting location.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true,
+      "test_kind": "evasion_attempt"
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "ask": {
+              "ask_id": "01581:disengage_may",
+              "kind": "choose_branch",
+              "bind_key": "disengage_choice",
+              "candidates": {
+                "options": [
+                  "disengage",
+                  "skip"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "disengage_choice"
+                        }
+                      },
+                      {
+                        "lit": "disengage"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.disengage",
+                      "env": {
+                        "investigator": "performing",
+                        "scope": "each_other_engaged"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            }
+          },
+          "right": {
+            "ask": {
+              "ask_id": "01581:move_may",
+              "kind": "choose_branch",
+              "bind_key": "move_choice",
+              "candidates": {
+                "options": [
+                  "move",
+                  "skip"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "move_choice"
+                        }
+                      },
+                      {
+                        "lit": "move"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01581:destination",
+                      "kind": "target_entity",
+                      "bind_key": "picked_location",
+                      "candidates": {
+                        "filter": {
+                          "entity": "location",
+                          "at": {
+                            "connecting_to": {
+                              "location_of": {
+                                "ref": "performing"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.effect.move",
+                          "env": {
+                            "move_kind": "move",
+                            "subject": "performing",
+                            "destination": "memory:picked_location"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3501,6 +4762,158 @@
 ]
 ```
 
+## 01589 · Guts
+
+原码 `01089` · pack `rcore`
+
+**EN**
+
+> Max 1 committed per skill test.
+> If this test is successful, draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01590 · Perception
+
+原码 `01090` · pack `rcore`
+
+**EN**
+
+> Max 1 committed per skill test.
+> If this test is successful, draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01591 · Overpower
+
+原码 `01091` · pack `rcore`
+
+**EN**
+
+> Max 1 committed per skill test.
+> If this test is successful, draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01592 · Manual Dexterity
+
+原码 `01092` · pack `rcore`
+
+**EN**
+
+> Max 1 committed per skill test.
+> If this test is successful, draw 1 card.
+
+```json
+[
+  {
+    "ability_id": "skill:0",
+    "ability_kind": "skill",
+    "hook": {
+      "flow_id": "seq.skill_test.st_7_apply",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "success": true
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw.investigator",
+          "env": {
+            "amount": 1,
+            "investigator": "controller"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01597 · Paranoia
 
 原码 `01097` · source `arkham_rules::ability_ir` · pack `rcore`
@@ -3886,6 +5299,139 @@
                   }
                 }
               ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01686 · Old Book of Lore
+
+原码 `06279` · pack `rcore`
+
+**EN**
+
+> Uses (2 secrets).
+> [action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of their deck for a card, draws it, and shuffles their deck. Then, you may spend 1 secret to have that investigator immediately play that card, reducing its cost by 2.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "ask": {
+          "ask_id": "01686:investigator",
+          "kind": "target_entity",
+          "bind_key": "picked_investigator",
+          "candidates": {
+            "filter": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
+              }
+            }
+          },
+          "cont": {
+            "then": {
+              "before": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "investigator": "memory:picked_investigator",
+                    "deck": "investigator_deck",
+                    "top": 3,
+                    "pick": 1,
+                    "outcome": "draw",
+                    "bind_picked": "searched_card",
+                    "shuffle": "true"
+                  }
+                }
+              },
+              "then": {
+                "ask": {
+                  "ask_id": "01686:play_may",
+                  "kind": "choose_branch",
+                  "bind_key": "play_choice",
+                  "candidates": {
+                    "options": [
+                      "spend_and_play",
+                      "skip"
+                    ]
+                  },
+                  "cont": {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "play_choice"
+                            }
+                          },
+                          {
+                            "lit": "spend_and_play"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "then": {
+                          "before": {
+                            "flow": {
+                              "flow_id": "seq.effect.spend_token",
+                              "env": {
+                                "token": "secret",
+                                "amount": 1,
+                                "card": {
+                                  "ref": "source"
+                                }
+                              }
+                            }
+                          },
+                          "then": {
+                            "flow": {
+                              "flow_id": "seq.effect.play_card",
+                              "env": {
+                                "investigator": "memory:picked_investigator",
+                                "card": "memory:searched_card",
+                                "cost_delta": -2
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -4295,6 +5841,70 @@
                 }
               ]
             }
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01690 · Scrying
+
+原码 `03236` · pack `rcore`
+
+**EN**
+
+> Uses (3 charges).
+> [fast] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck, or the encounter deck. Return them to the top of that deck, in any order. If a [[Terror]] or [[Omen]] card is among the looked-at cards, take 1 horror.
+
+```json
+[
+  {
+    "ability_id": "free:0",
+    "ability_kind": "free",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.spend_token",
+          "env": {
+            "token": "charge",
+            "amount": 1,
+            "card": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.look_at",
+          "env": {
+            "investigator": "controller",
+            "deck_scope": "any_investigator_or_encounter",
+            "top": 3,
+            "reorder": "true",
+            "horror_if_traits": "Terror,Omen"
           }
         }
       }
@@ -4808,6 +6418,50 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
 ]
 ```
 
+## 01127 · Southside
+
+pack `core_encounter`
+
+**EN**
+
+> [action]: Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.search",
+          "env": {
+            "investigator": "triggerer",
+            "deck": "investigator_deck",
+            "card_type": "asset",
+            "trait": "Ally",
+            "pick": 1,
+            "outcome": "add_to_hand",
+            "shuffle": "true"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
 ## 01128 · St. Mary's Hospital
 
 source `arkham_rules::ability_ir` · pack `core_encounter`
@@ -4840,6 +6494,50 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
             "kind": "damage",
             "amount": 3,
             "investigator": "triggerer"
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01129 · Miskatonic University
+
+pack `core_encounter`
+
+**EN**
+
+> [action]: Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.
+
+```json
+[
+  {
+    "ability_id": "action:0",
+    "ability_kind": "action",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": {
+      "once_per": "game"
+    },
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.search",
+          "env": {
+            "investigator": "triggerer",
+            "deck": "investigator_deck",
+            "top": 6,
+            "trait_any": "Tome,Spell",
+            "pick": 1,
+            "outcome": "add_to_hand",
+            "shuffle": "true"
           }
         }
       }
