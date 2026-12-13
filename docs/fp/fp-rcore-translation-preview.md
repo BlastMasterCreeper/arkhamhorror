@@ -13,9 +13,9 @@
 | 口径 | 数 |
 |---|---:|
 | 分母（有正文） | **189** |
-| 已交付卡（≥1 条 AbilitySpecIr） | **139** |
-| 仍未完成 | **50** |
-| 最新批次 | **R11** ✅（31 IR · 1 grant · 玩家池 100% 清零） |
+| 已交付卡（≥1 条 AbilitySpecIr） | **177**（+ **12** grant = **189 / 189**） |
+| 仍未完成 | **0** 🎉 |
+| 最新批次 | **R12** ✅（38 IR · 3 冒险参考卡 grant · Revised Core 100% 清零） |
 
 **状态图例**：`done` = fixture + `imported/*/ability_spec_ir` · `alias` = 与既有树同构 · `grant` = Permanent/Constant 挂载（无 AbilitySpec） · `deferred` = schema 缺口本批跳过
 
@@ -174,6 +174,47 @@
 | R11 | **01600** | Hypochondria | 01100 | treachery | `revelation+forced+action` | done | `HYPOCHONDRIA_01600_REVELATION_JSON` · … |
 | R11 | **01603** | Stubborn Detective | 01103 | enemy | `constant` | done | `STUBBORN_DETECTIVE_01603_CONSTANT_JSON` |
 | R11 | **01508** | Daisy's Tote Bag | 01008 | asset | — | grant | 2 additional Tome hand slots |
+| R12 | **01117** | Lita Chantler | — | asset | `constant+reaction` | done | `LITA_CHANTLER_01117_CONSTANT_JSON` · … |
+| R12 | **01132** | Easttown | — | location | `constant` | done | `EASTTOWN_01132_CONSTANT_JSON` |
+| R12 | **01152** | Arkham Woods | — | location | `constant` | done | `ARKHAM_WOODS_01152_CONSTANT_JSON` |
+| R12 | **01153** | Arkham Woods | — | location | `constant` | done | `ARKHAM_WOODS_01153_CONSTANT_JSON` |
+| R12 | **01154** | Arkham Woods | — | location | `constant` | done | `ARKHAM_WOODS_01154_CONSTANT_JSON` |
+| R12 | **01156** | Ritual Site | — | location | `forced` | done | `RITUAL_SITE_01156_FORCED_JSON` |
+| R12 | **01158** | Umôrdhoth's Wrath | — | treachery | `revelation` | done | `UMORDHOTHS_WRATH_01158_REVELATION_JSON` |
+| R12 | **01164** | Frozen in Fear | — | treachery | `revelation+constant+forced` | done | `FROZEN_IN_FEAR_01164_REVELATION_JSON` · … |
+| R12 | **01165** | Dissonant Voices | — | treachery | `revelation+constant+forced` | done | `DISSONANT_VOICES_01165_REVELATION_JSON` · … |
+| R12 | **01167** | Crypt Chill | — | treachery | `revelation` | done | `CRYPT_CHILL_01167_REVELATION_JSON` |
+| R12 | **01168** | Obscuring Fog | — | treachery | `revelation+constant+forced` | done | `OBSCURING_FOG_01168_REVELATION_JSON` · … |
+| R12 | **01171** | Mysterious Chanting | — | treachery | `revelation` | done | `MYSTERIOUS_CHANTING_01171_REVELATION_JSON` |
+| R12 | **01173** | On Wings of Darkness | — | treachery | `revelation` | done | `ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON` |
+| R12 | **01174** | Locked Door | — | treachery | `revelation+constant+action` | done | `LOCKED_DOOR_01174_REVELATION_JSON` · … |
+| R12 | **01176** | The Yellow Sign | — | treachery | `revelation` | done | `THE_YELLOW_SIGN_01176_REVELATION_JSON` |
+| R12 | **01178** | Offer of Power | — | treachery | `revelation` | done | `OFFER_OF_POWER_01178_REVELATION_JSON` |
+| R12 | **01182** | Dreams of R'lyeh | — | treachery | `revelation+constant+action` | done | `DREAMS_OF_RLYEH_01182_REVELATION_JSON` · … |
+| R12 | **01121b** | The Masked Hunter | — | enemy | `constant` | done | `THE_MASKED_HUNTER_01121B_CONSTANT_JSON` |
+| R12 | **01138** | Herman Collins | — | enemy | `action` | done | `HERMAN_COLLINS_01138_ACTION_JSON` |
+| R12 | **01157** | Umôrdhoth | — | enemy | `forced+action` | done | `UMORDHOTH_01157_FORCED_JSON` · … |
+| R12 | **01170** | Wizard of the Order | — | enemy | `forced` | done | `WIZARD_OF_THE_ORDER_01170_FORCED_JSON` |
+| R12 | **01172** | Hunting Nightgaunt | — | enemy | `constant` | done | `HUNTING_NIGHTGAUNT_01172_CONSTANT_JSON` |
+| R12 | **01175** | Screeching Byakhee | — | enemy | `constant` | done | `SCREECHING_BYAKHEE_01175_CONSTANT_JSON` |
+| R12 | **01177** | Yithian Observer | — | enemy | `forced` | done | `YITHIAN_OBSERVER_01177_FORCED_JSON` |
+| R12 | **01179** | Relentless Dark Young | — | enemy | `forced` | done | `RELENTLESS_DARK_YOUNG_01179_FORCED_JSON` |
+| R12 | **01105** | What's Going On?! | — | agenda | `forced` | done | `WHATS_GOING_ON_01105_AGENDA_JSON` |
+| R12 | **01106** | Rise of the Ghouls | — | agenda | `forced` | done | `RISE_OF_THE_GHOULS_01106_AGENDA_JSON` |
+| R12 | **01107** | They're Getting Out! | — | agenda | `forced` | done | `THEYRE_GETTING_OUT_01107_FORCED_0_JSON` · … |
+| R12 | **01143** | Arkham Woods (Agenda 1) | — | agenda | `forced` | done | `ARKHAM_WOODS_01143_AGENDA_JSON` |
+| R12 | **01144** | The Ritual Begins | — | agenda | `constant+forced` | done | `THE_RITUAL_BEGINS_01144_CONSTANT_JSON` · … |
+| R12 | **01145** | Vengeance Awaits | — | agenda | `forced` | done | `VENGEANCE_AWAITS_01145_AGENDA_JSON` |
+| R12 | **01108** | Trapped | — | act | `forced` | done | `TRAPPED_01108_ACT_JSON` |
+| R12 | **01109** | The Barrier | — | act | `forced` | done | `THE_BARRIER_01109_ACT_JSON` |
+| R12 | **01110** | What Have You Done? | — | act | `forced` | done | `WHAT_HAVE_YOU_DONE_01110_ACT_JSON` |
+| R12 | **01123** | Uncovering the Conspiracy | — | act | `action+forced` | done | `UNCOVERING_THE_CONSPIRACY_01123_ACTION_JSON` · … |
+| R12 | **01146** | Investigating the Trail | — | act | `forced` | done | `INVESTIGATING_THE_TRAIL_01146_ACT_JSON` |
+| R12 | **01147** | Into the Darkness | — | act | `forced` | done | `INTO_THE_DARKNESS_01147_ACT_JSON` |
+| R12 | **01148** | Disrupting the Ritual | — | act | `action+forced` | done | `DISRUPTING_THE_RITUAL_01148_ACTION_JSON` · … |
+| R12 | **01104** | The Gathering | — | scenario | — | grant | ScenarioReferenceDefinition（冒险参考卡） |
+| R12 | **01120** | The Midnight Masks | — | scenario | — | grant | ScenarioReferenceDefinition（冒险参考卡） |
+| R12 | **01142** | The Devourer Below | — | scenario | — | grant | ScenarioReferenceDefinition（冒险参考卡） |
 
 R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.md)
 
@@ -10358,6 +10399,2663 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 > 额外 Tome 手部槽位 = Grant mount（同 Charisma / Relic Hunter）；**无** AbilitySpecIr。
 
+
+## R12 · 原文 + 短 IR（剩余全部遭遇卡 · 38 IR + 3 冒险参考卡 grant · 全盒 100% 清零）
+
+### 01117 Lita Chantler · `constant` + `reaction` · story asset
+
+**EN**
+
+> While you control Lita Chantler, she gains:
+> "Each investigator at your location gets +1 [combat].
+> [reaction] When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage."
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "each_in": {
+              "investigators_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`reaction:0`**
+
+```json
+{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "attack"
+      },
+      {
+        "eq": [
+          {
+            "location_of": {
+              "ref": "performing"
+            }
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
+      },
+      {
+        "includes": [
+          {
+            "proj": {
+              "of": {
+                "step": "target"
+              },
+              "field": "traits"
+            }
+          },
+          {
+            "lit": "Monster"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "performing",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "plan_kind": "attack_damage",
+          "op": "add",
+          "value": 1,
+          "apply_mode": "consume_choose_one_leg"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01132 Easttown · `constant`
+
+**EN**
+
+> While you are in Easttown, reduce the cost of each [[Ally]] asset you play by 2.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "each_in": {
+              "investigators_at": {
+                "ref": "source"
+              }
+            }
+          },
+          "lifetime": "while_in_play",
+          "play_cost_delta": -2,
+          "card_type": "asset",
+          "trait": "Ally"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01152 Arkham Woods · `constant` · willpower
+
+**EN**
+
+> This location is investigated using [willpower] instead of the skill indicated by the investigation attempt.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "willpower"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01153 Arkham Woods · `constant` · agility
+
+**EN**
+
+> This location is investigated using [agility] instead of the skill indicated by the investigation attempt.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "agility"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01154 Arkham Woods · `constant` · combat
+
+**EN**
+
+> This location is investigated using [combat] instead of the skill indicated by the investigation attempt.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "combat"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01156 Ritual Site · `forced`
+
+**EN**
+
+> <b>Forced</b> - At the end of the round, if there are fewer than 2 clues per investigator on Ritual Site: Add clues to it until it has 2 clues per investigator on it.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_clue",
+        "env": {
+          "to": {
+            "ref": "source"
+          },
+          "fill_to_per_investigator": 2
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01158 Umôrdhoth's Wrath · `revelation` · on_fail_by_each
+
+**EN**
+
+> <b>Revelation</b> - Test [willpower] (5). For each point you fail by, you must either (choose one): Choose and discard a card from your hand, or take 1 damage and 1 horror.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 5,
+          "investigator": "triggerer"
+        },
+        "on_fail_by_each": [
+          {
+            "ask": {
+              "ask_id": "01158:fail_point",
+              "kind": "choose_branch",
+              "bind_key": "wrath_choice",
+              "candidates": {
+                "options": [
+                  "discard_hand",
+                  "damage_and_horror"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "wrath_choice"
+                        }
+                      },
+                      {
+                        "lit": "discard_hand"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01158:discard_card",
+                      "kind": "target_entity",
+                      "bind_key": "picked_card",
+                      "candidates": {
+                        "filter": {
+                          "entity": "card",
+                          "zones": [
+                            "hand"
+                          ],
+                          "owned_by": {
+                            "ref": "triggerer"
+                          }
+                        }
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": "memory:picked_card"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_damage",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "triggerer"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "triggerer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01164 Frozen in Fear · `revelation` + `constant` + `forced`
+
+**EN**
+
+> <b>Revelation</b> - Put Frozen in Fear into play in your threat area.
+> The first time you perform one of the following actions (move, fight, or evade) each round, it costs 1 additional action.
+> <b>Forced</b> - At the end of your turn: Test [willpower] (3). If you succeed, discard Frozen in Fear.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "first_action_extra_cost": "move,fight,evade",
+          "extra_actions": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "triggerer"
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01165 Dissonant Voices · `revelation` + `constant` + `forced`
+
+**EN**
+
+> <b>Revelation</b> - Put Dissonant Voices into play in your threat area.
+> You cannot play assets or events.
+> <b>Forced</b> - At the end of the round: Discard Dissonant Voices.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "forbid_intent": "play_asset_or_event"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01167 Crypt Chill · `revelation`
+
+**EN**
+
+> <b>Revelation</b> - Test [willpower] (4). If you fail, choose and discard 1 asset you control (if you cannot, take 2 damage instead).
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "ask": {
+              "ask_id": "01167:discard_asset",
+              "kind": "target_entity",
+              "bind_key": "picked_asset",
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "zones": [
+                    "play"
+                  ],
+                  "card_types": [
+                    "asset"
+                  ],
+                  "owned_by": {
+                    "ref": "triggerer"
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": "memory:picked_asset",
+                    "fallback_damage": 2,
+                    "investigator": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01168 Obscuring Fog · `revelation` + `constant` + `forced`
+
+**EN**
+
+> <b>Revelation</b> - Attach to your location. Limit 1 per location.
+> Attached location gets +2 shroud.
+> <b>Forced</b> - After attached location is successfully investigated: Discard Obscuring Fog.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target": {
+            "location_of": {
+              "ref": "triggerer"
+            }
+          },
+          "limit_per_location": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "stat": "shroud",
+          "op": "add",
+          "value": 2
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      },
+      {
+        "eq": [
+          {
+            "step": "location"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01171 Mysterious Chanting · `revelation`
+
+**EN**
+
+> <b>Revelation</b> - Place 2 doom on the nearest [[Cultist]] enemy. If there are no [[Cultist]] enemies in play, search the encounter deck and discard pile for a [[Cultist]] enemy and draw it. Shuffle the encounter deck.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 2,
+          "target_nearest_trait": "Cultist",
+          "fallback_search_draw": "Cultist"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01173 On Wings of Darkness · `revelation` · **Then** + **And**
+
+**EN**
+
+> <b>Revelation</b> - Test [agility] (4). If you fail, take 1 damage and 1 horror. Then, disengage from each non-[[Nightgaunt]] enemy engaged with you and move to a [[Central]] location.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "then": {
+              "before": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.disengage",
+                      "env": {
+                        "investigator": "triggerer",
+                        "exclude_trait": "Nightgaunt"
+                      }
+                    }
+                  },
+                  "right": {
+                    "ask": {
+                      "ask_id": "01173:central_loc",
+                      "kind": "target_entity",
+                      "bind_key": "picked_location",
+                      "candidates": {
+                        "filter": {
+                          "entity": "location",
+                          "traits": [
+                            "Central"
+                          ]
+                        }
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.effect.move",
+                          "env": {
+                            "move_kind": "move_to",
+                            "subject": "triggerer",
+                            "destination": "memory:picked_location"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01174 Locked Door · `revelation` + `constant` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Attach to the location with the most clues, and without a Locked Door attached.
+> The attached location cannot be investigated.
+> [action]: Test [combat] (4) to break down the door or [agility] (4) to pick the locks. If you succeed, discard Locked Door.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target_most_clues_without": "01174"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "investigate"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01174:skill_choice",
+        "kind": "choose_branch",
+        "bind_key": "door_skill",
+        "candidates": {
+          "options": [
+            "combat",
+            "agility"
+          ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:door_skill",
+              "difficulty": 4,
+              "investigator": "triggerer"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01176 The Yellow Sign · `revelation` · **And**
+
+**EN**
+
+> <b>Revelation</b> - Test [willpower] (4). If you fail, take 2 horror and search your deck for a [[Madness]] weakness. Draw that card and shuffle your deck.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.take_horror",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "triggerer"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "investigator": "triggerer",
+                    "deck": "investigator_deck",
+                    "trait": "Madness",
+                    "weakness": "true",
+                    "pick": 1,
+                    "outcome": "draw",
+                    "shuffle": "true"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01178 Offer of Power · `revelation` · **And** + **Then**
+
+**EN**
+
+> Peril.
+> <b>Revelation</b> - You must either (choose one): draw 2 cards and place 2 doom on the current agenda (this effect can cause the current agenda to advance), or take 2 horror.
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01178:choice",
+        "kind": "choose_branch",
+        "bind_key": "power_choice",
+        "candidates": {
+          "options": [
+            "draw_and_doom",
+            "take_horror"
+          ]
+        },
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "power_choice"
+                  }
+                },
+                {
+                  "lit": "draw_and_doom"
+                }
+              ]
+            },
+            "then": {
+              "and": {
+                "left": {
+                  "flow": {
+                    "flow_id": "seq.draw.investigator",
+                    "env": {
+                      "amount": 2,
+                      "investigator": "triggerer"
+                    }
+                  }
+                },
+                "right": {
+                  "then": {
+                    "before": {
+                      "flow": {
+                        "flow_id": "seq.effect.place_doom",
+                        "env": {
+                          "amount": 2,
+                          "target": "current_agenda"
+                        }
+                      }
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.agenda.advance",
+                        "env": {}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 2,
+                  "investigator": "triggerer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01182 Dreams of R'lyeh · `revelation` + `constant` + `action`
+
+**EN**
+
+> <b>Revelation</b> - Put Dreams of R'lyeh into play in your threat area.
+> You get -1 [willpower] and -1 sanity.
+> [action]: Test [willpower] (3). If you succeed, Discard Dreams of R'lyeh.
+
+**`revelation:0`**
+
+```json
+{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "stat": "skill_willpower",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "stat": "sanity",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "triggerer"
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01121b The Masked Hunter · `constant`
+
+**EN**
+
+> <b>Spawn</b> - Engaged with Prey.
+> <b>Prey</b> - Most clues.
+> Hunter.
+> The Masked Hunter gets +2 health per investigator.
+> While you are engaged with The Masked Hunter, you cannot discover or spend clues.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "forbid_engaged_intent": "discover_or_spend_clues"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01138 Herman Collins · `action` · Parley
+
+**EN**
+
+> <b>Spawn</b> - Graveyard.
+> [action] Choose and discard 4 cards from your hand: <b>Parley.</b> Add Herman Collins to the victory display.
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": "triggerer",
+          "zone": "hand",
+          "amount": 4
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01157 Umôrdhoth · `forced` + `action`
+
+**EN**
+
+> Hunter. Massive.
+> Umôrdhoth gets +4 health per investigator.
+> <b>Forced</b> - At the end of each investigator's turn: Ready Umôrdhoth.
+> [action] If you control Lita Chantler: "It's only after her!" You throw Lita to Umôrdhoth in order to spare your lives. <b>(→R3)</b>
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.ready",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R3",
+          "require_control": "01117"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01170 Wizard of the Order · `forced`
+
+**EN**
+
+> <b>Spawn</b> - Any empty location.
+> Retaliate.
+> <b>Forced</b> - At the end of the mythos phase: Place 1 doom on Wizard of the Order.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01172 Hunting Nightgaunt · `constant`
+
+**EN**
+
+> Hunter.
+> While attempting to evade Hunting Nightgaunt, double the negative modifier of each revealed chaos token.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "test_kind": "evasion_attempt"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "double_negative_chaos_modifiers": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01175 Screeching Byakhee · `constant`
+
+**EN**
+
+> <b>Prey</b> - Lowest remaining sanity.
+> Hunter.
+> While engaged with an investigator with remaining sanity 4 or fewer, Screeching Byakhee gets +1 fight and +1 evade.
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "stat": "enemy_fight",
+          "op": "add",
+          "value": 1,
+          "if_engaged_sanity_le": 4
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "stat": "enemy_evade",
+          "op": "add",
+          "value": 1,
+          "if_engaged_sanity_le": 4
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01177 Yithian Observer · `forced`
+
+**EN**
+
+> <b>Prey</b> - Fewest cards in hand.
+> <b>Forced</b> - When Yithian Observer attacks you: Discard 1 card at random from your hand. If you cannot, Yithian Observer deals +1 damage and +1 horror for this attack.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": {
+            "step": "target"
+          },
+          "zone": "hand",
+          "amount": 1,
+          "random": "true",
+          "fallback_attack_bonus_damage": 1,
+          "fallback_attack_bonus_horror": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01179 Relentless Dark Young · `forced`
+
+**EN**
+
+> <b>Prey</b> - Lowest [agility].
+> <b>Forced</b> - At the end of the round: Heal 2 damage from Relentless Dark Young.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01105 What's Going On?! · `forced` · agenda advance
+
+**EN**
+
+> The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01105:lead_choice",
+        "kind": "choose_branch",
+        "bind_key": "agenda_choice",
+        "candidates": {
+          "options": [
+            "all_discard_random",
+            "lead_horror_2"
+          ]
+        },
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "agenda_choice"
+                  }
+                },
+                {
+                  "lit": "all_discard_random"
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "investigator": {
+                    "each_in": "investigators_in_game"
+                  },
+                  "zone": "hand",
+                  "amount": 1,
+                  "random": "true"
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 2,
+                  "investigator": "lead_investigator"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01106 Rise of the Ghouls · `forced` · agenda advance
+
+**EN**
+
+> Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "lead_investigator",
+          "deck": "encounter_deck",
+          "include_discard": "true",
+          "discard_until_trait": "Ghoul",
+          "outcome": "draw",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01107 They're Getting Out! · `forced`×2 + agenda advance
+
+**EN**
+
+> <b>Forced</b> - At the end of the enemy phase: Each unengaged [[Ghoul]] enemy moves 1 location towards the Parlor.
+> <b>Forced</b> - At the end of the round: Place 1 doom on this agenda for each [[Ghoul]] enemy in the Hallway or Parlor.
+> - If the investigators are at Act 1 or 2, they are trapped inside the house as the ghouls tear them apart. <b>(→R3)</b>
+> - If the investigators are at Act 3, they barely escape with their lives, allowing the ghouls to run rampant. Each investigator who has not resigned is defeated and suffers 1 physical trauma.
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.move",
+        "env": {
+          "move_kind": "move",
+          "subject_unengaged_trait": "Ghoul",
+          "towards": "01115"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:1`**
+
+```json
+{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "target": {
+            "ref": "source"
+          },
+          "per_ghoul_in": "01112,01115"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:2`**
+
+```json
+{
+  "ability_id": "forced:2",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution_act_1_2": "R3",
+          "act_3_trauma": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01143 Arkham Woods (Agenda 1) · `forced` · agenda advance
+
+**EN**
+
+> Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.search",
+            "env": {
+              "deck": "encounter_deck",
+              "include_discard": "true",
+              "discard_until_trait": "Monster",
+              "spawn_at": "01149",
+              "bind_picked": "spawned_monster"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "memory:spawned_monster"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01144 The Ritual Begins · `constant` + agenda advance
+
+**EN**
+
+> Each enemy gets +1 fight and +1 evade.
+> In player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.
+
+**`constant:0`**
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "all_enemies",
+          "lifetime": "while_in_play",
+          "stat": "enemy_fight",
+          "op": "add",
+          "value": 1
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "all_enemies",
+          "lifetime": "while_in_play",
+          "stat": "enemy_evade",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 6,
+          "investigator": {
+            "each_in": "investigators_in_game"
+          }
+        },
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "deck": "collection",
+                "trait": "Madness",
+                "weakness": "true",
+                "outcome": "add_to_hand"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01145 Vengeance Awaits · `forced` · agenda advance
+
+**EN**
+
+> <b>Forced</b> - When this agenda advances:
+> - If the investigators are at Act 1, put the set-aside Ritual Site into play and spawn the set-aside Umôrdhoth there.
+> - If the investigators are at Act 2 or 3, discard all enemies at the Ritual Site and spawn the set-aside Umôrdhoth there.
+> <b>Revelation</b> - Replace the current Act and Agenda with The Devourer Below. This card is both the current Act and the current Agenda.
+> <b>Objective</b> - If Umôrdhoth is defeated, <b>(→R2)</b>
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01157",
+          "destination": "01156",
+          "ensure_location": "01156",
+          "on_defeat_resolution": "R2"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01108 Trapped · `forced` · act advance
+
+**EN**
+
+> Put into play the set-aside Hallway, Cellar, Attic, and Parlor.
+> Discard each enemy in the Study.
+> Place each investigator in the Hallway.
+> Remove the Study from the game.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subjects": "01112,01113,01114,01115",
+          "destination": "in_play"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "enemies_at": "01111"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.move",
+        "env": {
+          "move_kind": "move_to",
+          "subject": {
+            "each_in": "investigators_in_game"
+          },
+          "destination": "01112"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.remove_from_game",
+        "env": {
+          "card": "01111"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01109 The Barrier · `forced` · act advance
+
+**EN**
+
+> <b>Objective</b> - When the round ends, investigators in the hallway may, as a group, spend the requisite number of clues to advance.
+> The barrier blocking passage into the parlor has vanished. Reveal the Parlor.
+> Put the set-aside Lita Chantler into play in the Parlor.
+> Spawn the set-aside Ghoul Priest in the Hallway.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01117",
+          "destination": "01115"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01116",
+          "destination": "01112"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01110 What Have You Done? · `forced` · act advance
+
+**EN**
+
+> <b>Objective</b> - If the Ghoul Priest is Defeated, advance.
+> The lead investigator must decide (choose one):
+> - It was never much of a home. Burn it down! <b>(→R1)</b>
+> - This hell-pit is my home! No way are we burning it! <b>(→R2)</b>
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01110:resolution",
+        "kind": "choose_branch",
+        "bind_key": "res_choice",
+        "candidates": {
+          "options": [
+            "R1",
+            "R2"
+          ]
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.scenario.resolution",
+            "env": {
+              "resolution": "memory:res_choice"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01123 Uncovering the Conspiracy · `action` + act advance
+
+**EN**
+
+> [action] The investigators spend 2 clues per investigator, as a group: Draw the top card of the Cultist deck.
+> <b>Objective</b> - Find as many unique [[Cultist]] enemies as you can and add them to the victory display. If there are 6 unique [[Cultist]] enemies in the victory display, advance. (Note: Not all 6 of them are in the Cultist deck.)
+> <b>(→R1)</b>
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "per_investigator": 2,
+          "group": "true"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.encounter",
+        "env": {
+          "amount": 1,
+          "deck": "cultist_deck"
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R1"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01146 Investigating the Trail · `forced` · act advance
+
+**EN**
+
+> Put the set-aside Ritual Site into play if it is not already in play.
+> Search the collection for each enemy recorded in your Campaign Log under "Cultists Who Got Away," and spawn those enemies at the Main Path.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01156",
+          "destination": "in_play"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "deck": "collection",
+          "campaign_log_key": "cultists_who_got_away",
+          "spawn_at": "01149"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01147 Into the Darkness · `forced` · act advance
+
+**EN**
+
+> <b>Objective</b> - If an investigator enters the Ritual Site, advance.
+> Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "deck": "encounter_deck",
+          "include_discard": "true",
+          "discard_until_enemy_count": "1_or_2_if_3p",
+          "spawn_at": "01156"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01148 Disrupting the Ritual · `action` + act advance
+
+**EN**
+
+> [action] Spend 1 clue: Test [willpower] (3) or [agility] (3). If you succeed, place 1 clue on this Act.
+> <b>Objective</b> - If there are 2 clues per investigator on this Act, advance.
+> <b>(→R1)</b>
+
+**`action:0`**
+
+```json
+{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01148:skill_choice",
+        "kind": "choose_branch",
+        "bind_key": "ritual_skill",
+        "candidates": {
+          "options": [
+            "willpower",
+            "agility"
+          ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:ritual_skill",
+              "difficulty": 3,
+              "investigator": "triggerer"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.place_clue",
+                  "env": {
+                    "amount": 1,
+                    "to": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R1"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01104 / 01120 / 01142 · grant（冒险参考卡）
+
+The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Below（`01142`）= `ScenarioReferenceDefinition` 符号效果表挂载；**无** AbilitySpecIr。
+
 ## 维护约定
 
 1. **每批落地后立刻**更新本文件：进度条 + 索引 + **每卡 EN 原文** + 短 IR。  
@@ -10409,6 +13107,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |
 | 2026-12-13 | **R10**：铸造 `AbilityKind::Skill` + 扩 `seq.effect.search`/`look_at`/`disengage` 等白名单；落地 9 技能卡 + 01593 grant + 5 调查员（含 `[elder_sign]`）+ 9 搜寻/看牌/典籍卡（含补齐 R5 01686/01690）；累计 **108**/189 剩 **81** |
 | 2026-12-13 | **R9**：玩家基础支援与弱点敌人 20 张（01559/517/534/549/562/577/528/519/530/540/544/547/545/582/527/535/558/573/601/602）；累计 **85**/189 剩 **104** |

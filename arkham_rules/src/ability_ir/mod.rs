@@ -10997,6 +10997,2269 @@ pub const STUBBORN_DETECTIVE_01603_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
+
+/// === Revised Core R12 — remaining NotZ encounter cards (38 IR + 3 scenario grants -> 100% Revised Core!) ===
+
+/// 01117 Lita Chantler — `constant` + `reaction` · story asset.
+pub const LITA_CHANTLER_01117_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "each_in": {
+              "investigators_at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01117 Lita Chantler — `constant` + `reaction` · story asset.
+pub const LITA_CHANTLER_01117_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "attack"
+      },
+      {
+        "eq": [
+          {
+            "location_of": {
+              "ref": "performing"
+            }
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
+      },
+      {
+        "includes": [
+          {
+            "proj": {
+              "of": {
+                "step": "target"
+              },
+              "field": "traits"
+            }
+          },
+          {
+            "lit": "Monster"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "performing",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "plan_kind": "attack_damage",
+          "op": "add",
+          "value": 1,
+          "apply_mode": "consume_choose_one_leg"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01132 Easttown — `constant`.
+pub const EASTTOWN_01132_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "each_in": {
+              "investigators_at": {
+                "ref": "source"
+              }
+            }
+          },
+          "lifetime": "while_in_play",
+          "play_cost_delta": -2,
+          "card_type": "asset",
+          "trait": "Ally"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01152 Arkham Woods — `constant` · willpower.
+pub const ARKHAM_WOODS_01152_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "willpower"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01153 Arkham Woods — `constant` · agility.
+pub const ARKHAM_WOODS_01153_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "agility"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01154 Arkham Woods — `constant` · combat.
+pub const ARKHAM_WOODS_01154_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "investigation_skill_override": "combat"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01156 Ritual Site — `forced`.
+pub const RITUAL_SITE_01156_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_clue",
+        "env": {
+          "to": {
+            "ref": "source"
+          },
+          "fill_to_per_investigator": 2
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01158 Umôrdhoth's Wrath — `revelation` · on_fail_by_each.
+pub const UMORDHOTHS_WRATH_01158_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 5,
+          "investigator": "triggerer"
+        },
+        "on_fail_by_each": [
+          {
+            "ask": {
+              "ask_id": "01158:fail_point",
+              "kind": "choose_branch",
+              "bind_key": "wrath_choice",
+              "candidates": {
+                "options": [
+                  "discard_hand",
+                  "damage_and_horror"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "wrath_choice"
+                        }
+                      },
+                      {
+                        "lit": "discard_hand"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01158:discard_card",
+                      "kind": "target_entity",
+                      "bind_key": "picked_card",
+                      "candidates": {
+                        "filter": {
+                          "entity": "card",
+                          "zones": [
+                            "hand"
+                          ],
+                          "owned_by": {
+                            "ref": "triggerer"
+                          }
+                        }
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": "memory:picked_card"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_damage",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "triggerer"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "investigator": "triggerer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01164 Frozen in Fear — `revelation` + `constant` + `forced`.
+pub const FROZEN_IN_FEAR_01164_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01164 Frozen in Fear — `revelation` + `constant` + `forced`.
+pub const FROZEN_IN_FEAR_01164_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "first_action_extra_cost": "move,fight,evade",
+          "extra_actions": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01164 Frozen in Fear — `revelation` + `constant` + `forced`.
+pub const FROZEN_IN_FEAR_01164_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "triggerer"
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01165 Dissonant Voices — `revelation` + `constant` + `forced`.
+pub const DISSONANT_VOICES_01165_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01165 Dissonant Voices — `revelation` + `constant` + `forced`.
+pub const DISSONANT_VOICES_01165_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "forbid_intent": "play_asset_or_event"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01165 Dissonant Voices — `revelation` + `constant` + `forced`.
+pub const DISSONANT_VOICES_01165_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01167 Crypt Chill — `revelation`.
+pub const CRYPT_CHILL_01167_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "ask": {
+              "ask_id": "01167:discard_asset",
+              "kind": "target_entity",
+              "bind_key": "picked_asset",
+              "candidates": {
+                "filter": {
+                  "entity": "card",
+                  "zones": [
+                    "play"
+                  ],
+                  "card_types": [
+                    "asset"
+                  ],
+                  "owned_by": {
+                    "ref": "triggerer"
+                  }
+                }
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": "memory:picked_asset",
+                    "fallback_damage": 2,
+                    "investigator": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01168 Obscuring Fog — `revelation` + `constant` + `forced`.
+pub const OBSCURING_FOG_01168_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target": {
+            "location_of": {
+              "ref": "triggerer"
+            }
+          },
+          "limit_per_location": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01168 Obscuring Fog — `revelation` + `constant` + `forced`.
+pub const OBSCURING_FOG_01168_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "stat": "shroud",
+          "op": "add",
+          "value": 2
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01168 Obscuring Fog — `revelation` + `constant` + `forced`.
+pub const OBSCURING_FOG_01168_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      },
+      {
+        "eq": [
+          {
+            "step": "location"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01171 Mysterious Chanting — `revelation`.
+pub const MYSTERIOUS_CHANTING_01171_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 2,
+          "target_nearest_trait": "Cultist",
+          "fallback_search_draw": "Cultist"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01173 On Wings of Darkness — `revelation` · **Then** + **And**.
+pub const ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "agility",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "then": {
+              "before": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.disengage",
+                      "env": {
+                        "investigator": "triggerer",
+                        "exclude_trait": "Nightgaunt"
+                      }
+                    }
+                  },
+                  "right": {
+                    "ask": {
+                      "ask_id": "01173:central_loc",
+                      "kind": "target_entity",
+                      "bind_key": "picked_location",
+                      "candidates": {
+                        "filter": {
+                          "entity": "location",
+                          "traits": [
+                            "Central"
+                          ]
+                        }
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.effect.move",
+                          "env": {
+                            "move_kind": "move_to",
+                            "subject": "triggerer",
+                            "destination": "memory:picked_location"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01174 Locked Door — `revelation` + `constant` + `action`.
+pub const LOCKED_DOOR_01174_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.attach",
+        "env": {
+          "card": {
+            "ref": "source"
+          },
+          "target_most_clues_without": "01174"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01174 Locked Door — `revelation` + `constant` + `action`.
+pub const LOCKED_DOOR_01174_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "location_of": {
+              "ref": "source"
+            }
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "investigate"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01174 Locked Door — `revelation` + `constant` + `action`.
+pub const LOCKED_DOOR_01174_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01174:skill_choice",
+        "kind": "choose_branch",
+        "bind_key": "door_skill",
+        "candidates": {
+          "options": [
+            "combat",
+            "agility"
+          ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:door_skill",
+              "difficulty": 4,
+              "investigator": "triggerer"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01176 The Yellow Sign — `revelation` · **And**.
+pub const THE_YELLOW_SIGN_01176_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "on_fail": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.take_horror",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "triggerer"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "investigator": "triggerer",
+                    "deck": "investigator_deck",
+                    "trait": "Madness",
+                    "weakness": "true",
+                    "pick": 1,
+                    "outcome": "draw",
+                    "shuffle": "true"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01178 Offer of Power — `revelation` · **And** + **Then**.
+pub const OFFER_OF_POWER_01178_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01178:choice",
+        "kind": "choose_branch",
+        "bind_key": "power_choice",
+        "candidates": {
+          "options": [
+            "draw_and_doom",
+            "take_horror"
+          ]
+        },
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "power_choice"
+                  }
+                },
+                {
+                  "lit": "draw_and_doom"
+                }
+              ]
+            },
+            "then": {
+              "and": {
+                "left": {
+                  "flow": {
+                    "flow_id": "seq.draw.investigator",
+                    "env": {
+                      "amount": 2,
+                      "investigator": "triggerer"
+                    }
+                  }
+                },
+                "right": {
+                  "then": {
+                    "before": {
+                      "flow": {
+                        "flow_id": "seq.effect.place_doom",
+                        "env": {
+                          "amount": 2,
+                          "target": "current_agenda"
+                        }
+                      }
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.agenda.advance",
+                        "env": {}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 2,
+                  "investigator": "triggerer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01182 Dreams of R'lyeh — `revelation` + `constant` + `action`.
+pub const DREAMS_OF_RLYEH_01182_REVELATION_JSON: &str = r#"{
+  "ability_id": "revelation:0",
+  "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.encounter.revelation",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": {
+            "threat_area_of": {
+              "ref": "triggerer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01182 Dreams of R'lyeh — `revelation` + `constant` + `action`.
+pub const DREAMS_OF_RLYEH_01182_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "stat": "skill_willpower",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "triggerer",
+          "lifetime": "while_in_play",
+          "stat": "sanity",
+          "op": "sub",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01182 Dreams of R'lyeh — `revelation` + `constant` + `action`.
+pub const DREAMS_OF_RLYEH_01182_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 3,
+          "investigator": "triggerer"
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01121b The Masked Hunter — `constant`.
+pub const THE_MASKED_HUNTER_01121B_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "forbid_engaged_intent": "discover_or_spend_clues"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01138 Herman Collins — `action` · Parley.
+pub const HERMAN_COLLINS_01138_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": "triggerer",
+          "zone": "hand",
+          "amount": 4
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "victory_display"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01157 Umôrdhoth — `forced` + `action`.
+pub const UMORDHOTH_01157_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.ready",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01157 Umôrdhoth — `forced` + `action`.
+pub const UMORDHOTH_01157_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R3",
+          "require_control": "01117"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01170 Wizard of the Order — `forced`.
+pub const WIZARD_OF_THE_ORDER_01170_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01172 Hunting Nightgaunt — `constant`.
+pub const HUNTING_NIGHTGAUNT_01172_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "test_kind": "evasion_attempt"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "double_negative_chaos_modifiers": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01175 Screeching Byakhee — `constant`.
+pub const SCREECHING_BYAKHEE_01175_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "stat": "enemy_fight",
+          "op": "add",
+          "value": 1,
+          "if_engaged_sanity_le": 4
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "stat": "enemy_evade",
+          "op": "add",
+          "value": 1,
+          "if_engaged_sanity_le": 4
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01177 Yithian Observer — `forced`.
+pub const YITHIAN_OBSERVER_01177_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "investigator": {
+            "step": "target"
+          },
+          "zone": "hand",
+          "amount": 1,
+          "random": "true",
+          "fallback_attack_bonus_damage": 1,
+          "fallback_attack_bonus_horror": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01179 Relentless Dark Young — `forced`.
+pub const RELENTLESS_DARK_YOUNG_01179_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.heal",
+        "env": {
+          "kind": "damage",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01105 What's Going On?! — `forced` · agenda advance.
+pub const WHATS_GOING_ON_01105_AGENDA_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01105:lead_choice",
+        "kind": "choose_branch",
+        "bind_key": "agenda_choice",
+        "candidates": {
+          "options": [
+            "all_discard_random",
+            "lead_horror_2"
+          ]
+        },
+        "cont": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "memory": {
+                    "key": "agenda_choice"
+                  }
+                },
+                {
+                  "lit": "all_discard_random"
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "investigator": {
+                    "each_in": "investigators_in_game"
+                  },
+                  "zone": "hand",
+                  "amount": 1,
+                  "random": "true"
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.take_horror",
+                "env": {
+                  "amount": 2,
+                  "investigator": "lead_investigator"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01106 Rise of the Ghouls — `forced` · agenda advance.
+pub const RISE_OF_THE_GHOULS_01106_AGENDA_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "investigator": "lead_investigator",
+          "deck": "encounter_deck",
+          "include_discard": "true",
+          "discard_until_trait": "Ghoul",
+          "outcome": "draw",
+          "shuffle": "true"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01107 They're Getting Out! — `forced`×2 + agenda advance.
+pub const THEYRE_GETTING_OUT_01107_FORCED_0_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.move",
+        "env": {
+          "move_kind": "move",
+          "subject_unengaged_trait": "Ghoul",
+          "towards": "01115"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01107 They're Getting Out! — `forced`×2 + agenda advance.
+pub const THEYRE_GETTING_OUT_01107_FORCED_1_JSON: &str = r#"{
+  "ability_id": "forced:1",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "target": {
+            "ref": "source"
+          },
+          "per_ghoul_in": "01112,01115"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01107 They're Getting Out! — `forced`×2 + agenda advance.
+pub const THEYRE_GETTING_OUT_01107_ADVANCE_JSON: &str = r#"{
+  "ability_id": "forced:2",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution_act_1_2": "R3",
+          "act_3_trauma": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01143 Arkham Woods (Agenda 1) — `forced` · agenda advance.
+pub const ARKHAM_WOODS_01143_AGENDA_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.search",
+            "env": {
+              "deck": "encounter_deck",
+              "include_discard": "true",
+              "discard_until_trait": "Monster",
+              "spawn_at": "01149",
+              "bind_picked": "spawned_monster"
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 1,
+              "target": "memory:spawned_monster"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01144 The Ritual Begins — `constant` + agenda advance.
+pub const THE_RITUAL_BEGINS_01144_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "all_enemies",
+          "lifetime": "while_in_play",
+          "stat": "enemy_fight",
+          "op": "add",
+          "value": 1
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "all_enemies",
+          "lifetime": "while_in_play",
+          "stat": "enemy_evade",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01144 The Ritual Begins — `constant` + agenda advance.
+pub const THE_RITUAL_BEGINS_01144_ADVANCE_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "difficulty": 6,
+          "investigator": {
+            "each_in": "investigators_in_game"
+          }
+        },
+        "on_fail": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "deck": "collection",
+                "trait": "Madness",
+                "weakness": "true",
+                "outcome": "add_to_hand"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}"#;
+
+/// 01145 Vengeance Awaits — `forced` · agenda advance.
+pub const VENGEANCE_AWAITS_01145_AGENDA_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.agenda.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01157",
+          "destination": "01156",
+          "ensure_location": "01156",
+          "on_defeat_resolution": "R2"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01108 Trapped — `forced` · act advance.
+pub const TRAPPED_01108_ACT_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subjects": "01112,01113,01114,01115",
+          "destination": "in_play"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "enemies_at": "01111"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.move",
+        "env": {
+          "move_kind": "move_to",
+          "subject": {
+            "each_in": "investigators_in_game"
+          },
+          "destination": "01112"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.remove_from_game",
+        "env": {
+          "card": "01111"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01109 The Barrier — `forced` · act advance.
+pub const THE_BARRIER_01109_ACT_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01117",
+          "destination": "01115"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01116",
+          "destination": "01112"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01110 What Have You Done? — `forced` · act advance.
+pub const WHAT_HAVE_YOU_DONE_01110_ACT_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01110:resolution",
+        "kind": "choose_branch",
+        "bind_key": "res_choice",
+        "candidates": {
+          "options": [
+            "R1",
+            "R2"
+          ]
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.scenario.resolution",
+            "env": {
+              "resolution": "memory:res_choice"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01123 Uncovering the Conspiracy — `action` + act advance.
+pub const UNCOVERING_THE_CONSPIRACY_01123_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "per_investigator": 2,
+          "group": "true"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.encounter",
+        "env": {
+          "amount": 1,
+          "deck": "cultist_deck"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01123 Uncovering the Conspiracy — `action` + act advance.
+pub const UNCOVERING_THE_CONSPIRACY_01123_ADVANCE_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R1"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01146 Investigating the Trail — `forced` · act advance.
+pub const INVESTIGATING_THE_TRAIL_01146_ACT_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": "01156",
+          "destination": "in_play"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "deck": "collection",
+          "campaign_log_key": "cultists_who_got_away",
+          "spawn_at": "01149"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01147 Into the Darkness — `forced` · act advance.
+pub const INTO_THE_DARKNESS_01147_ACT_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.search",
+        "env": {
+          "deck": "encounter_deck",
+          "include_discard": "true",
+          "discard_until_enemy_count": "1_or_2_if_3p",
+          "spawn_at": "01156"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01148 Disrupting the Ritual — `action` + act advance.
+pub const DISRUPTING_THE_RITUAL_01148_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_clue",
+        "env": {
+          "amount": 1,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01148:skill_choice",
+        "kind": "choose_branch",
+        "bind_key": "ritual_skill",
+        "candidates": {
+          "options": [
+            "willpower",
+            "agility"
+          ]
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "memory:ritual_skill",
+              "difficulty": 3,
+              "investigator": "triggerer"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.place_clue",
+                  "env": {
+                    "amount": 1,
+                    "to": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01148 Disrupting the Ritual — `action` + act advance.
+pub const DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.act.advance",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R1"
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -18486,6 +20749,72 @@ mod tests {
             HYPOCHONDRIA_01600_FORCED_JSON,
             HYPOCHONDRIA_01600_ACTION_JSON,
             STUBBORN_DETECTIVE_01603_CONSTANT_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+
+    #[test]
+    fn rcore_r12_remaining_encounter_cards_load() {
+        for json in [
+            LITA_CHANTLER_01117_CONSTANT_JSON,
+            LITA_CHANTLER_01117_REACTION_JSON,
+            EASTTOWN_01132_CONSTANT_JSON,
+            ARKHAM_WOODS_01152_CONSTANT_JSON,
+            ARKHAM_WOODS_01153_CONSTANT_JSON,
+            ARKHAM_WOODS_01154_CONSTANT_JSON,
+            RITUAL_SITE_01156_FORCED_JSON,
+            UMORDHOTHS_WRATH_01158_REVELATION_JSON,
+            FROZEN_IN_FEAR_01164_REVELATION_JSON,
+            FROZEN_IN_FEAR_01164_CONSTANT_JSON,
+            FROZEN_IN_FEAR_01164_FORCED_JSON,
+            DISSONANT_VOICES_01165_REVELATION_JSON,
+            DISSONANT_VOICES_01165_CONSTANT_JSON,
+            DISSONANT_VOICES_01165_FORCED_JSON,
+            CRYPT_CHILL_01167_REVELATION_JSON,
+            OBSCURING_FOG_01168_REVELATION_JSON,
+            OBSCURING_FOG_01168_CONSTANT_JSON,
+            OBSCURING_FOG_01168_FORCED_JSON,
+            MYSTERIOUS_CHANTING_01171_REVELATION_JSON,
+            ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON,
+            LOCKED_DOOR_01174_REVELATION_JSON,
+            LOCKED_DOOR_01174_CONSTANT_JSON,
+            LOCKED_DOOR_01174_ACTION_JSON,
+            THE_YELLOW_SIGN_01176_REVELATION_JSON,
+            OFFER_OF_POWER_01178_REVELATION_JSON,
+            DREAMS_OF_RLYEH_01182_REVELATION_JSON,
+            DREAMS_OF_RLYEH_01182_CONSTANT_JSON,
+            DREAMS_OF_RLYEH_01182_ACTION_JSON,
+            THE_MASKED_HUNTER_01121B_CONSTANT_JSON,
+            HERMAN_COLLINS_01138_ACTION_JSON,
+            UMORDHOTH_01157_FORCED_JSON,
+            UMORDHOTH_01157_ACTION_JSON,
+            WIZARD_OF_THE_ORDER_01170_FORCED_JSON,
+            HUNTING_NIGHTGAUNT_01172_CONSTANT_JSON,
+            SCREECHING_BYAKHEE_01175_CONSTANT_JSON,
+            YITHIAN_OBSERVER_01177_FORCED_JSON,
+            RELENTLESS_DARK_YOUNG_01179_FORCED_JSON,
+            WHATS_GOING_ON_01105_AGENDA_JSON,
+            RISE_OF_THE_GHOULS_01106_AGENDA_JSON,
+            THEYRE_GETTING_OUT_01107_FORCED_0_JSON,
+            THEYRE_GETTING_OUT_01107_FORCED_1_JSON,
+            THEYRE_GETTING_OUT_01107_ADVANCE_JSON,
+            ARKHAM_WOODS_01143_AGENDA_JSON,
+            THE_RITUAL_BEGINS_01144_CONSTANT_JSON,
+            THE_RITUAL_BEGINS_01144_ADVANCE_JSON,
+            VENGEANCE_AWAITS_01145_AGENDA_JSON,
+            TRAPPED_01108_ACT_JSON,
+            THE_BARRIER_01109_ACT_JSON,
+            WHAT_HAVE_YOU_DONE_01110_ACT_JSON,
+            UNCOVERING_THE_CONSPIRACY_01123_ACTION_JSON,
+            UNCOVERING_THE_CONSPIRACY_01123_ADVANCE_JSON,
+            INVESTIGATING_THE_TRAIL_01146_ACT_JSON,
+            INTO_THE_DARKNESS_01147_ACT_JSON,
+            DISRUPTING_THE_RITUAL_01148_ACTION_JSON,
+            DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
