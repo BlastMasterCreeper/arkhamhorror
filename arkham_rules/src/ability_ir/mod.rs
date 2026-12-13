@@ -15009,14 +15009,30 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
           }
         },
         "candidates": {
-          "filter": {
-            "entity": "investigator_or_ally_asset",
-            "at": {
-              "location_of": {
-                "ref": "source"
+          "any_of": [
+            {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            },
+            {
+              "entity": "card",
+              "card_types": [
+                "asset"
+              ],
+              "traits": [
+                "Ally"
+              ],
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
               }
             }
-          }
+          ]
         }
       }
     }
@@ -15119,14 +15135,30 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
           }
         },
         "candidates": {
-          "filter": {
-            "entity": "investigator_or_ally_asset",
-            "at": {
-              "location_of": {
-                "ref": "source"
+          "any_of": [
+            {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            },
+            {
+              "entity": "card",
+              "card_types": [
+                "asset"
+              ],
+              "traits": [
+                "Ally"
+              ],
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
               }
             }
-          }
+          ]
         }
       }
     }
