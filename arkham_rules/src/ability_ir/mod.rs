@@ -5683,6 +5683,1411 @@ pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
   ]
 }"#;
 
+
+/// === Revised Core R9 — player assets + weakness enemies (20 IR) ===
+
+/// 01559 Holy Rosary — `constant`.
+pub const HOLY_ROSARY_01559_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_willpower",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01517 Physical Training — `free`×2.
+pub const PHYSICAL_TRAINING_01517_FREE_0_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_willpower",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01517 Physical Training — `free`×2.
+pub const PHYSICAL_TRAINING_01517_FREE_1_JSON: &str = r#"{
+  "ability_id": "free:1",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01534 Hyperawareness — `free`×2.
+pub const HYPERAWARENESS_01534_FREE_0_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01534 Hyperawareness — `free`×2.
+pub const HYPERAWARENESS_01534_FREE_1_JSON: &str = r#"{
+  "ability_id": "free:1",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01549 Hard Knocks — `free`×2.
+pub const HARD_KNOCKS_01549_FREE_0_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01549 Hard Knocks — `free`×2.
+pub const HARD_KNOCKS_01549_FREE_1_JSON: &str = r#"{
+  "ability_id": "free:1",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01562 Arcane Studies — `free`×2.
+pub const ARCANE_STUDIES_01562_FREE_0_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_willpower",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01562 Arcane Studies — `free`×2.
+pub const ARCANE_STUDIES_01562_FREE_1_JSON: &str = r#"{
+  "ability_id": "free:1",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01577 Dig Deep — `free`×2.
+pub const DIG_DEEP_01577_FREE_0_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_willpower",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01577 Dig Deep — `free`×2.
+pub const DIG_DEEP_01577_FREE_1_JSON: &str = r#"{
+  "ability_id": "free:1",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "duration",
+          "duration": "this_skill_test",
+          "stat": "skill_agility",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01528 Beat Cop↑ — `constant` + `free`.
+pub const BEAT_COP_01528_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01528 Beat Cop↑ — `constant` + `free`.
+pub const BEAT_COP_01528_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_damage",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01528:enemy",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.effect.take_damage",
+            "env": {
+              "amount": 1,
+              "enemy": "memory:picked_enemy"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01519 First Aid — `action`.
+pub const FIRST_AID_01519_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "supply",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01519:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "ask": {
+            "ask_id": "01519:heal_kind",
+            "kind": "choose_branch",
+            "bind_key": "heal_choice",
+            "candidates": {
+              "options": [
+                "damage",
+                "horror"
+              ]
+            },
+            "cont": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "memory": {
+                        "key": "heal_choice"
+                      }
+                    },
+                    {
+                      "lit": "damage"
+                    }
+                  ]
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "damage",
+                      "amount": 1,
+                      "investigator": "memory:picked_investigator"
+                    }
+                  }
+                },
+                "else": {
+                  "flow": {
+                    "flow_id": "seq.effect.heal",
+                    "env": {
+                      "kind": "horror",
+                      "amount": 1,
+                      "investigator": "memory:picked_investigator"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01530 Magnifying Glass — `constant`.
+pub const MAGNIFYING_GLASS_01530_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "test_kind": "investigation"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01540 Magnifying Glass↑ — `constant` + `free`.
+pub const MAGNIFYING_GLASS_01540_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "test_kind": "investigation"
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01540 Magnifying Glass↑ — `constant` + `free`.
+pub const MAGNIFYING_GLASS_01540_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "location_of": {
+              "ref": "controller"
+            }
+          },
+          "name": "clues"
+        }
+      },
+      "op": "eq",
+      "right": {
+        "lit": 0
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.zone.move",
+        "env": {
+          "subject": {
+            "ref": "source"
+          },
+          "destination": "hand"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01544 Switchblade — `action` · Fight.
+pub const SWITCHBLADE_01544_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01544:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_success": [
+              {
+                "if": {
+                  "pred": {
+                    "succeed_by_at_least": 2
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01547 .41 Derringer — `action` · Fight.
+pub const DERRINGER_41_01547_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "fight",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_token",
+        "env": {
+          "token": "ammo",
+          "amount": 1,
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01547:implicit_attack",
+        "kind": "target_entity",
+        "bind_key": "picked_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "combat",
+              "test_kind": "attack",
+              "investigator": "controller",
+              "enemy": "memory:picked_enemy"
+            },
+            "on_begin": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_combat",
+                    "op": "add",
+                    "value": 2
+                  }
+                }
+              }
+            ],
+            "on_success": [
+              {
+                "if": {
+                  "pred": {
+                    "succeed_by_at_least": 2
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "controller",
+                    "enemy": "memory:picked_enemy"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01545 Burglary — `action` · Investigate.
+pub const BURGLARY_01545_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "investigate",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01545:implicit_investigate",
+        "kind": "target_entity",
+        "bind_key": "picked_location",
+        "candidates": {
+          "filter": {
+            "entity": "location",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "test_kind": "investigation",
+              "investigator": "controller",
+              "location": "memory:picked_location"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.replace.instead",
+                  "env": {
+                    "target_kind": "default_discover_clue",
+                    "replacement": "seq.effect.gain_resource",
+                    "amount": 3,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01582 Aquinnah — `reaction` · attack WOULD.
+pub const AQUINNAH_01582_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "WOULD"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "target"
+      },
+      {
+        "ref": "controller"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01582:enemy",
+        "kind": "target_entity",
+        "bind_key": "divert_enemy",
+        "candidates": {
+          "filter": {
+            "entity": "enemy",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            },
+            "other_than": {
+              "step": "subject"
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.replace.instead",
+            "env": {
+              "target_kind": "attack_damage",
+              "sequence": "current",
+              "replacement": "seq.effect.take_damage",
+              "amount": {
+                "step": "attack_damage"
+              },
+              "enemy": "memory:divert_enemy"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01527 Police Badge — `constant` + `free`.
+pub const POLICE_BADGE_01527_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_willpower",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01527 Police Badge — `constant` + `free`.
+pub const POLICE_BADGE_01527_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "eq": [
+      {
+        "location_of": {
+          "ref": "active_investigator"
+        }
+      },
+      {
+        "location_of": {
+          "ref": "controller"
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.gain_action",
+        "env": {
+          "amount": 2,
+          "investigator": "active_investigator"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01535 Medical Texts — `action`.
+pub const MEDICAL_TEXTS_01535_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01535:investigator",
+        "kind": "target_entity",
+        "bind_key": "picked_investigator",
+        "candidates": {
+          "filter": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        },
+        "cont": {
+          "skill_test": {
+            "flow_id": "seq.skill_test",
+            "env": {
+              "skill": "intellect",
+              "difficulty": 2,
+              "investigator": "controller"
+            },
+            "on_success": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.heal",
+                  "env": {
+                    "kind": "damage",
+                    "amount": 1,
+                    "investigator": "memory:picked_investigator"
+                  }
+                }
+              }
+            ],
+            "on_fail": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.take_damage",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "memory:picked_investigator"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01558 Forbidden Knowledge — `free`.
+pub const FORBIDDEN_KNOWLEDGE_01558_FREE_JSON: &str = r#"{
+  "ability_id": "free:0",
+  "ability_kind": "free",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.effect.take_horror",
+        "env": {
+          "amount": 1,
+          "investigator": "controller"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "flow": {
+            "flow_id": "seq.effect.remove_token",
+            "env": {
+              "token": "secret",
+              "amount": 1,
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.gain_resource",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01573 Scavenging — `reaction` · ST.6 AFTER.
+pub const SCAVENGING_01573_REACTION_JSON: &str = r#"{
+  "ability_id": "reaction:0",
+  "ability_kind": "reaction",
+  "hook": {
+    "flow_id": "seq.skill_test.st_6_determine",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "success": true,
+    "test_kind": "investigation",
+    "performing_is": "controller",
+    "succeed_by_at_least": 2
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.exhaust",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "ask": {
+        "ask_id": "01573:item",
+        "kind": "target_entity",
+        "bind_key": "picked_item",
+        "candidates": {
+          "filter": {
+            "entity": "card",
+            "zones": [
+              "discard"
+            ],
+            "traits": [
+              "Item"
+            ],
+            "owned_by": {
+              "ref": "controller"
+            }
+          }
+        },
+        "cont": {
+          "flow": {
+            "flow_id": "seq.zone.move",
+            "env": {
+              "subject": "memory:picked_item",
+              "destination": "hand"
+            }
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01601 Mob Enforcer — `action` · Parley.
+pub const MOB_ENFORCER_01601_ACTION_JSON: &str = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.spend_resources",
+        "env": {
+          "amount": 4,
+          "investigator": "triggerer"
+        }
+      }
+    }
+  ],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.discard_card",
+        "env": {
+          "card": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01602 Silver Twilight Acolyte — `forced`.
+pub const SILVER_TWILIGHT_ACOLYTE_01602_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.enemy.attack",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_doom",
+        "env": {
+          "amount": 1,
+          "target": "current_agenda"
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -13035,6 +14440,45 @@ mod tests {
             GOAT_SPAWN_01180_FORCED_JSON,
             YOUNG_DEEP_ONE_01181_FORCED_JSON,
             ARKHAM_WOODS_01151_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+
+    #[test]
+    fn rcore_r9_player_assets_and_weakness_enemies_load() {
+        for json in [
+            HOLY_ROSARY_01559_CONSTANT_JSON,
+            PHYSICAL_TRAINING_01517_FREE_0_JSON,
+            PHYSICAL_TRAINING_01517_FREE_1_JSON,
+            HYPERAWARENESS_01534_FREE_0_JSON,
+            HYPERAWARENESS_01534_FREE_1_JSON,
+            HARD_KNOCKS_01549_FREE_0_JSON,
+            HARD_KNOCKS_01549_FREE_1_JSON,
+            ARCANE_STUDIES_01562_FREE_0_JSON,
+            ARCANE_STUDIES_01562_FREE_1_JSON,
+            DIG_DEEP_01577_FREE_0_JSON,
+            DIG_DEEP_01577_FREE_1_JSON,
+            BEAT_COP_01528_CONSTANT_JSON,
+            BEAT_COP_01528_FREE_JSON,
+            FIRST_AID_01519_ACTION_JSON,
+            MAGNIFYING_GLASS_01530_CONSTANT_JSON,
+            MAGNIFYING_GLASS_01540_CONSTANT_JSON,
+            MAGNIFYING_GLASS_01540_FREE_JSON,
+            SWITCHBLADE_01544_ACTION_JSON,
+            DERRINGER_41_01547_ACTION_JSON,
+            BURGLARY_01545_ACTION_JSON,
+            AQUINNAH_01582_REACTION_JSON,
+            POLICE_BADGE_01527_CONSTANT_JSON,
+            POLICE_BADGE_01527_FREE_JSON,
+            MEDICAL_TEXTS_01535_ACTION_JSON,
+            FORBIDDEN_KNOWLEDGE_01558_FREE_JSON,
+            SCAVENGING_01573_REACTION_JSON,
+            MOB_ENFORCER_01601_ACTION_JSON,
+            SILVER_TWILIGHT_ACOLYTE_01602_FORCED_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();
