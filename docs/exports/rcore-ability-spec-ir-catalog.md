@@ -880,8 +880,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -1789,8 +1789,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -2142,8 +2142,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -3002,8 +3002,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -4480,8 +4480,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -5267,8 +5267,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -5568,8 +5568,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -5693,8 +5693,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -6641,8 +6641,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -8007,8 +8007,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -9029,8 +9029,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -9412,8 +9412,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -9596,8 +9596,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -9860,8 +9860,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -10033,8 +10033,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
@@ -10159,8 +10159,8 @@
     ]
   },
   {
-    "ability_id": "constant:uses",
-    "ability_kind": "constant",
+    "ability_id": "keyword:uses",
+    "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.zone.move",
       "slot": "AFTER"
