@@ -13,7 +13,7 @@
 | 口径 | 数 |
 |---|---:|
 | 分母（有正文） | **189** |
-| 已交付卡（≥1 条 AbilitySpecIr） | **177**（+ **12** grant = **189 / 189**） |
+| 已交付卡（≥1 条 AbilitySpecIr） | **178**（+ **11** grant = **189 / 189**） |
 | 仍未完成 | **0** 🎉 |
 | 最新批次 | **R12** ✅（38 IR · 3 冒险参考卡 grant · Revised Core 100% 清零） |
 
@@ -141,7 +141,7 @@
 | R10 | **01570** | Book of Shadows | 01070 | asset | `action` | done | `BOOK_OF_SHADOWS_01570_ACTION_JSON` |
 | R10 | **01127** | Southside | — | location | `action` | done | `SOUTHSIDE_01127_ACTION_JSON` |
 | R10 | **01129** | Miskatonic University | — | location | `action` | done | `MISKATONIC_UNIVERSITY_01129_ACTION_JSON` |
-| R10 | **01593** | Unexpected Courage | 01093 | skill | — | grant | Max 1 committed per skill test |
+| R10 | **01593** | Unexpected Courage | 01093 | skill | `constant` | done | `UNEXPECTED_COURAGE_01593_MAX_COMMIT_CONSTANT_JSON` |
 | R11 | **01506** | Roland's .38 Special | 01006 | asset | `action` | done | `ROLANDS_38_SPECIAL_01506_ACTION_JSON` |
 | R11 | **01507** | Cover Up | 01007 | treachery | `revelation+reaction+forced` | done | `COVER_UP_01507_REVELATION_JSON` · … |
 | R11 | **01509** | The Necronomicon | 01009 | asset | `revelation+constant+action` | done | `NECRONOMICON_01509_REVELATION_JSON` · … |
@@ -1685,6 +1685,74 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01586 Knife · `action`×2
 
 粗体 **Fight.** → `action_type: fight`；effects = Ask（隐式 Fight 目标）→ `skill_test` + `on_begin` Register FoldStat（`skill_combat` +1/+2；第 2 条另加 `attack_damage` +1）+ ST.7 deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
@@ -1968,6 +2036,74 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01518 Beat Cop · `constant` + `free`
 
@@ -2414,6 +2550,107 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
+**`constant:discard_if_empty`**
+
+```json
+{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01684 "I've had worse…" · `play`
 
 **EN**
@@ -2685,6 +2922,107 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
+**`constant:discard_if_empty`**
+
+```json
+{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01688 .41 Derringer · `action`
 
 粗体 **Fight.** → `action_type: fight`；*+1 damage if succeed by 1+* → Fold/门闩（**禁** env `damage_bonus`）；额外行动 Ask 挂 `skill_test.on_success`。**禁** `seq.action.fight`。
@@ -2858,6 +3196,74 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01689 Rite of Seeking · `action`
 
 **EN**
@@ -2964,6 +3370,74 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01691 Aquinnah · `reaction`
 
@@ -3427,6 +3901,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01135 Hunting Shadow · `revelation` · arkham
 
+> **关键词挂载**：Peril
+
 **EN**
 
 > Peril.
@@ -3682,12 +4158,16 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01116 / 01118 / 01119 · grant
 
+> **关键词挂载**：Hunter · Retaliate · Prey: Highest [combat]
+
 Ghoul Priest = Hunter/Retaliate/Prey mounts；Flesh-Eater / Icy Ghoul = Spawn 挂载。**无** AbilitySpecIr。
 
 
 ## R7 · 关键词-only 挂载登记（2 张）
 
 ### 01159 / 01161 · grant
+
+> **关键词挂载**：Hunter
 
 Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey 挂载。**无** AbilitySpecIr。
 
@@ -3960,6 +4440,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01137 "Wolf-Man" Drew · `forced` · arkham
 
+> **关键词挂载**：Spawn: Downtown
+
 **EN**
 
 > <b>Spawn</b> - Downtown.
@@ -4003,6 +4485,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01139 Peter Warren · `action` · Parley · arkham
+
+> **关键词挂载**：Spawn: Miskatonic University
 
 **EN**
 
@@ -4051,6 +4535,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01140 Victoria Devereux · `action` · Parley · arkham
 
+> **关键词挂载**：Spawn: Northside
+
 **EN**
 
 > <b>Spawn</b> - Northside.
@@ -4098,6 +4584,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01141 Ruth Turner · `forced` · arkham
 
+> **关键词挂载**：Spawn: St. Mary's Hospital
+
 **EN**
 
 > <b>Spawn</b> - St. Mary's Hospital.
@@ -4140,6 +4628,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01169 Acolyte · `forced` · pentagram
+
+> **关键词挂载**：Spawn: Any empty location
 
 **EN**
 
@@ -4212,6 +4702,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01180 Goat Spawn · `forced` · agents_of_shub
 
+> **关键词挂载**：Hunter · Retaliate
+
 **EN**
 
 > Hunter. Retaliate.
@@ -4260,6 +4752,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01181 Young Deep One · `forced` · agents_of_cthulhu
+
+> **关键词挂载**：Hunter · Prey: Lowest [combat]
 
 **EN**
 
@@ -5072,6 +5566,107 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
+**`constant:discard_if_empty`**
+
+```json
+{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01530 Magnifying Glass · `constant`
 
 **EN**
@@ -5108,6 +5703,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`play:0`**
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}
+```
+
 
 ### 01540 Magnifying Glass↑ · `constant` + `free`
 
@@ -5194,6 +5814,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`play:0`**
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}
+```
+
 
 ### 01544 Switchblade · `action` · Fight
 
@@ -5285,6 +5930,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`play:0`**
+
+```json
+{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}
+```
+
 
 ### 01547 .41 Derringer · `action` · Fight
 
@@ -5404,6 +6074,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01545 Burglary · `action` · Investigate
 
@@ -5803,6 +6541,107 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "secret",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
+**`constant:discard_if_empty`**
+
+```json
+{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "secret"
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01573 Scavenging · `reaction` · ST.6 AFTER
 
 **EN**
@@ -5873,6 +6712,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01601 Mob Enforcer · `action` · Parley
 
+> **关键词挂载**：Hunter · Prey: Bearer only
+
 **EN**
 
 > <b>Prey</b> - Bearer only.
@@ -5919,6 +6760,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01602 Silver Twilight Acolyte · `forced`
+
+> **关键词挂载**：Hunter · Prey: Bearer only
 
 **EN**
 
@@ -6078,6 +6921,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:commit_only`**
+
+```json
+{
+  "ability_id": "constant:commit_only",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "commit_only": "performing_is_controller"
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01567 Fearless · `skill` · ST.7
 
@@ -6278,6 +7154,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:max_committed`**
+
+```json
+{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01590 Perception · `skill` · ST.7
 
 **EN**
@@ -6311,6 +7220,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:max_committed`**
+
+```json
+{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01591 Overpower · `skill` · ST.7
 
@@ -6346,6 +7288,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:max_committed`**
+
+```json
+{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01592 Manual Dexterity · `skill` · ST.7
 
 **EN**
@@ -6379,6 +7354,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:max_committed`**
+
+```json
+{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01501 Roland Banks · `reaction` + `elder_sign`
 
@@ -7131,6 +8139,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "secret",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01532 Research Librarian · `reaction` · search
 
 **EN**
@@ -7263,6 +8339,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01690 Scrying↑ · `free` · look_at
 
 **EN**
@@ -7322,6 +8466,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01563 Arcane Initiate · `forced` + `free` · search
 
@@ -7588,13 +8800,41 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
-### 01593 Unexpected Courage · grant
+### 01593 Unexpected Courage · `constant`（投入限制）
 
 **EN**
 
 > Max 1 committed per skill test.
 
-> 仅投入约束（Max 1 committed）；**无** AbilitySpecIr。
+```json
+{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}
+```
 
 
 ## R11 · 原文 + 短 IR（剩余全部玩家卡 · 31 IR + 1 grant · 玩家池 100% 完成）
@@ -7743,6 +8983,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01507 Cover Up · `revelation` + `reaction` + `forced`
 
@@ -8595,6 +9903,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01536 Mind over Matter · `play` · Fast
 
 **EN**
@@ -9395,6 +10771,74 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
 ### 01566 Blinding Light · `play` · Evade
 
 **EN**
@@ -9803,6 +11247,107 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ]
 }
 ```
+
+**`constant:uses`**
+
+```json
+{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+
+**`constant:discard_if_empty`**
+
+```json
+{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "charge"
+        }
+      }
+    }
+  ]
+}
+```
+
 
 ### 01574 Baseball Bat · `action` · Fight
 
@@ -10346,6 +11891,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01603 Stubborn Detective · `constant`
+
+> **关键词挂载**：Hunter · Prey: Bearer only
 
 **EN**
 
@@ -11562,6 +13109,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01178 Offer of Power · `revelation` · **And** + **Then**
 
+> **关键词挂载**：Peril
+
 **EN**
 
 > Peril.
@@ -11786,6 +13335,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01121b The Masked Hunter · `constant`
 
+> **关键词挂载**：Hunter · Prey: Most clues · Spawn: Engaged with Prey
+
 **EN**
 
 > <b>Spawn</b> - Engaged with Prey.
@@ -11825,6 +13376,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01138 Herman Collins · `action` · Parley
+
+> **关键词挂载**：Spawn: Graveyard
 
 **EN**
 
@@ -11873,6 +13426,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01157 Umôrdhoth · `forced` + `action`
+
+> **关键词挂载**：Hunter · Massive
 
 **EN**
 
@@ -11942,6 +13497,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01170 Wizard of the Order · `forced`
 
+> **关键词挂载**：Retaliate · Spawn: Any empty location
+
 **EN**
 
 > <b>Spawn</b> - Any empty location.
@@ -11979,6 +13536,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01172 Hunting Nightgaunt · `constant`
 
+> **关键词挂载**：Hunter
+
 **EN**
 
 > Hunter.
@@ -12015,6 +13574,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01175 Screeching Byakhee · `constant`
+
+> **关键词挂载**：Hunter · Prey: Lowest remaining sanity
 
 **EN**
 
@@ -12072,6 +13633,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ### 01177 Yithian Observer · `forced`
 
+> **关键词挂载**：Prey: Fewest cards in hand
+
 **EN**
 
 > <b>Prey</b> - Fewest cards in hand.
@@ -12118,6 +13681,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 ### 01179 Relentless Dark Young · `forced`
+
+> **关键词挂载**：Prey: Lowest [agility]
 
 **EN**
 
@@ -13109,6 +14674,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |
 | 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |
 | 2026-12-13 | **R10**：铸造 `AbilityKind::Skill` + 扩 `seq.effect.search`/`look_at`/`disengage` 等白名单；落地 9 技能卡 + 01593 grant + 5 调查员（含 `[elder_sign]`）+ 9 搜寻/看牌/典籍卡（含补齐 R5 01686/01690）；累计 **108**/189 剩 **81** |
