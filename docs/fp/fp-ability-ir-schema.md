@@ -31,6 +31,7 @@
 AbilitySpecIr {
   ability_id:     AbilityId          // 非空稳定 id，如 "reaction:0" / "play:0"
   ability_kind:   AbilityKind        // 封闭枚举（含 play；同级）
+  active_zone:    ActiveZoneIr?      // 可选；仅场外生效能力显式标明（hand / committed / discard / out_of_play；省略 = 默认 in_play）
   action_type:    ActionTypeIr?      // 可选；粗体标示词 Fight./Evade./… → 能力属性（≠ 自动挂 seq.action.*）
   play_form:      PlayForm           // 默认 play_action；仅 play 可 fast_*（省略 = play_action）
   hook:           AbilityHookIr      // L0 订阅键
