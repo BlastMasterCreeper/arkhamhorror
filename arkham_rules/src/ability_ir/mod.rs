@@ -1476,6 +1476,21 @@ fn validate_cast_flow_env(
     if env.contains_key("buff_type") {
         return Err(AbilityIrError::NestEnvBadRef("buff_type".into()));
     }
+    // seq.effect.evade kernel binds `enemy_id` — stamp `env.enemy` (Val / memory / each_in).
+    // Ban generic `target` here (confuses place_doom-style targets; hides enemy set shape).
+    if flow_id == "seq.effect.evade" {
+        if env.contains_key("target") {
+            return Err(AbilityIrError::NestEnvBadRef(
+                "seq.effect.evade env.target (use env.enemy)".into(),
+            ));
+        }
+        if !env.contains_key("enemy") {
+            return Err(AbilityIrError::Serde(
+                "seq.effect.evade must stamp env.enemy (EvadeSpec.enemy_id; each_in ok for multi)"
+                    .into(),
+            ));
+        }
+    }
     for v in env.values() {
         match v {
             EnvValue::Int(_) => {}
@@ -2711,6 +2726,12 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
 
 /// 01578 Cunning Distraction — bold **Evade.** → `action_type`; effects = automatic
 /// evade all enemies here (no default evasion attempt / `seq.action.evade`).
+///
+/// Target structure (hard rules): silence-eats attempt → **no** Ask / no
+/// `engaged_with` evade-candidate universe. Card text *all enemies at your
+/// location* → `env.enemy: each_in{enemies_at{location_of(controller)}}`
+/// (SetSpec; 21 §3.1.4 each≠choose). Kernel param is **`enemy`** (≠ generic
+/// `target`; aligns EvadeSpec.enemy_id / skill_test env.enemy).
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2730,7 +2751,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
         "flow_id": "seq.effect.evade",
         "env": {
           "mode": "automatic",
-          "target": {
+          "enemy": {
             "each_in": {
               "enemies_at": {
                 "location_of": {
@@ -3455,7 +3476,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.evade",
             "env": {
               "mode": "automatic",
-              "target": "memory:picked_enemy",
+              "enemy": "memory:picked_enemy",
               "investigator": "controller"
             }
           }
@@ -10154,7 +10175,7 @@ pub const BLINDING_LIGHT_01566_PLAY_JSON: &str = r#"{
                 "flow": {
                   "flow_id": "seq.effect.evade",
                   "env": {
-                    "target": "memory:picked_enemy",
+                    "enemy": "memory:picked_enemy",
                     "investigator": "controller"
                   }
                 }
@@ -10290,7 +10311,7 @@ pub const BLINDING_LIGHT_01569_PLAY_JSON: &str = r#"{
                 "flow": {
                   "flow_id": "seq.effect.evade",
                   "env": {
-                    "target": "memory:picked_enemy",
+                    "enemy": "memory:picked_enemy",
                     "investigator": "controller"
                   }
                 }
@@ -19798,12 +19819,20 @@ mod tests {
             )),
             "01578 must not nest default evasion attempt"
         );
+        assert!(
+            cunning.effects.steps.iter().all(|s| !matches!(s, EffIr::Ask { .. })),
+            "01578 silence-eats attempt → no Ask / no engaged evade candidates"
+        );
         match &cunning.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.evade");
                 assert_eq!(env.get("mode"), Some(&EnvValue::Str("automatic".into())));
+                assert!(
+                    !env.contains_key("target"),
+                    "01578 evade must use env.enemy not env.target"
+                );
                 assert_eq!(
-                    env.get("target"),
+                    env.get("enemy"),
                     Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }

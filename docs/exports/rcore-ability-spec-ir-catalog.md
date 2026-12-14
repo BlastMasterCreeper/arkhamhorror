@@ -5463,7 +5463,7 @@
                   "flow": {
                     "flow_id": "seq.effect.evade",
                     "env": {
-                      "target": "memory:picked_enemy",
+                      "enemy": "memory:picked_enemy",
                       "investigator": "controller"
                     }
                   }
@@ -5711,7 +5711,7 @@
                   "flow": {
                     "flow_id": "seq.effect.evade",
                     "env": {
-                      "target": "memory:picked_enemy",
+                      "enemy": "memory:picked_enemy",
                       "investigator": "controller"
                     }
                   }
@@ -6253,7 +6253,7 @@
               "flow_id": "seq.effect.evade",
               "env": {
                 "mode": "automatic",
-                "target": "memory:picked_enemy",
+                "enemy": "memory:picked_enemy",
                 "investigator": "controller"
               }
             }
@@ -6399,7 +6399,7 @@
           "flow_id": "seq.effect.evade",
           "env": {
             "mode": "automatic",
-            "target": {
+            "enemy": {
               "each_in": {
                 "enemies_at": {
                   "location_of": {

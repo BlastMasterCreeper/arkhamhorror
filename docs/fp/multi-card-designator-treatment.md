@@ -26,7 +26,7 @@
 **IR**
 - `action_type: evade`
 - perform×1（打出本事件）
-- effects：`seq.effect.evade` `automatic` + 目标=地点全部敌人  
+- effects：`seq.effect.evade` `automatic` + **`env.enemy: each_in{enemies_at{location_of(controller)}}`**（无 Ask；非 engaged 默认宇宙；禁 `env.target`）  
 - **禁止**注入躲避尝试 / `seq.action.evade` 检定骨架
 
 **描述：** 可不改（静默吃掉默认躲避尝试）；IR 不挂尝试壳。

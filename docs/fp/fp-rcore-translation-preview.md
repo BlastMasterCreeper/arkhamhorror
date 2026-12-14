@@ -1311,6 +1311,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 粗体 **Evade.** → `action_type: evade`（能力属性）；描述可不改。effects 只填 **`seq.effect.evade`** `automatic`；**禁止**默认躲避尝试 / `seq.action.evade`。
 
+**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{enemies_at{location_of(controller)}}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
+
 **EN**
 
 > **Evade.** Automatically evade all enemies at your location.
@@ -1335,7 +1337,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "flow_id": "seq.effect.evade",
         "env": {
           "mode": "automatic",
-          "target": {
+          "enemy": {
             "each_in": {
               "enemies_at": {
                 "location_of": {
@@ -2106,7 +2108,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "flow_id": "seq.effect.evade",
             "env": {
               "mode": "automatic",
-              "target": "memory:picked_enemy",
+              "enemy": "memory:picked_enemy",
               "investigator": "controller"
             }
           }
@@ -9441,7 +9443,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow": {
                   "flow_id": "seq.effect.evade",
                   "env": {
-                    "target": "memory:picked_enemy",
+                    "enemy": "memory:picked_enemy",
                     "investigator": "controller"
                   }
                 }
@@ -9584,7 +9586,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow": {
                   "flow_id": "seq.effect.evade",
                   "env": {
-                    "target": "memory:picked_enemy",
+                    "enemy": "memory:picked_enemy",
                     "investigator": "controller"
                   }
                 }
@@ -13116,6 +13118,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
+| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in enemies_at`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
 | 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | **Lean Ask**：无 `Ask.role`；无 wire `exclude_aloof_unengaged`（V 收口）；Evade 默认 `engaged_with:controller`；Fold 可扩 |
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段。自动失败＝技能视为 0；**只改成败** → fail_by 无意义 |
