@@ -58,9 +58,10 @@
 | 检定难度 | **绑定 = QueryQty id**（FAQ 1.38）。常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`。禁发起钉死整数；**ST.6** 锁定读取。引擎：`difficulty_bind` + `resolve_difficulty`。见 [04 §3.6.1](../design/04-skill-test-engine.md) |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
 | Evade 候选 | **仅** `evasion_attempt` Ask：默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员。**不**套到自动躲避 / 静默 REPLACE |
-| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{enemies_at{location_of(controller)}}`（21 §3.1.4 非 choose；无 Ask）。`enemies_at`＝规则「在该地点」含威胁区交战敌 |
+| **目标类通用格式** | 实体目标宇宙一律 **`CandidateFilter`**（`entity` + `at` / `engaged_with` / `traits`…）：**Ask** → `candidates.filter`（或 `any_of`）；**each 非 choose** → `each_in: { "filter": CandidateFilter }`（与 Ask 同形；**勿**另起 `enemies_at`/`investigators_at` SetSpec 当第一遍）。单指称 → `memory:` / `ref` |
+| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** 泛 `env.target`）。单选 Ask（01576）=`candidates.filter` + `enemy:memory:`；*all enemies at your location*（01578）=**无 Ask** + `enemy: each_in{filter:{entity:enemy,at:location_of(controller)}}`（21 §3.1.4） |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
-| 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`）；01578 属此（`action_type:evade` + 仅 automatic `enemy:each_in`） |
+| 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`）；01578 属此（`action_type:evade` + automatic + `each_in.filter`） |
 | `fail_by` / `succeed_by` | **有意义时 ≥ 0**（成功 `fail_by=0`；禁负）。**自动失败**＝技能视为 0，`fail_by` 仍有意义。**只改成败、不改技能值** → `fail_by` **无意义**（禁用难度/0 冒充）。**不**开 IR 下限字段；*fail by X or less*（01579）=`success:false` ∧ `fail_by ≤ X`（依赖有意义的差值；**禁止**叠 `fail_by ≥ 1` 当地板）。`fail_by_at_least` 只校验阈值 **n≥1** |
 
 Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。  
