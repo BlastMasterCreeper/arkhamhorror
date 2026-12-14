@@ -13260,6 +13260,1415 @@ pub const DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON: &str = r#"{
   ]
 }"#;
 
+
+/// === Revised Core Keyword Abilities — Uses (16), Discard-if-empty (5), Fast assets (3), Skill commit constraints (6) ===
+
+/// 01506 Uses (4 ammo) — constant enter-play place_token.
+pub const ROLANDS_38_SPECIAL_01506_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01516 Uses (4 ammo) — constant enter-play place_token.
+pub const AUTOMATIC_45_01516_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01519 Uses (3 supply) — constant enter-play place_token.
+pub const FIRST_AID_01519_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01519 If no supply, discard it — constant.
+pub const FIRST_AID_01519_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01529 Uses (2 ammo) — constant enter-play place_token.
+pub const SHOTGUN_01529_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01547 Uses (3 ammo) — constant enter-play place_token.
+pub const DERRINGER_41_01547_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01558 Uses (4 secret) — constant enter-play place_token.
+pub const FORBIDDEN_KNOWLEDGE_01558_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "secret",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01558 If no secret, discard it — constant.
+pub const FORBIDDEN_KNOWLEDGE_01558_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "secret"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01560 Uses (4 charge) — constant enter-play place_token.
+pub const SHRIVELLING_01560_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01561 Uses (3 charge) — constant enter-play place_token.
+pub const SCRYING_01561_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01571 Uses (4 charge) — constant enter-play place_token.
+pub const GROTESQUE_STATUE_01571_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01571 If no charge, discard it — constant.
+pub const GROTESQUE_STATUE_01571_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "charge"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01587 Uses (3 supply) — constant enter-play place_token.
+pub const FLASHLIGHT_01587_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01683 Uses (4 supply) — constant enter-play place_token.
+pub const FIRST_AID_01683_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 4,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01683 If no supply, discard it — constant.
+pub const FIRST_AID_01683_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01686 Uses (2 secret) — constant enter-play place_token.
+pub const OLD_BOOK_OF_LORE_01686_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "secret",
+          "amount": 2,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01687 Uses (3 supply) — constant enter-play place_token.
+pub const LOCKPICKS_01687_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "supply",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01687 If no supply, discard it — constant.
+pub const LOCKPICKS_01687_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:discard_if_empty",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "discard_if_zero_token": "supply"
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01688 Uses (3 ammo) — constant enter-play place_token.
+pub const DERRINGER_41_01688_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "ammo",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01689 Uses (3 charge) — constant enter-play place_token.
+pub const RITE_OF_SEEKING_01689_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01690 Uses (3 charge) — constant enter-play place_token.
+pub const SCRYING_01690_USES_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:uses",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.zone.move",
+    "slot": "AFTER"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "source"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "origin"
+            }
+          },
+          {
+            "lit": "out_of_play"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "step": "destination"
+            }
+          },
+          {
+            "lit": "in_play"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.place_token",
+        "env": {
+          "token": "charge",
+          "amount": 3,
+          "target": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01530 Fast. — play_form fast_window.
+pub const MAGNIFYING_GLASS_01530_FAST_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}"#;
+
+/// 01540 Fast. — play_form fast_window.
+pub const MAGNIFYING_GLASS_01540_FAST_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}"#;
+
+/// 01544 Fast. — play_form fast_window.
+pub const SWITCHBLADE_01544_FAST_PLAY_JSON: &str = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_window",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "empty": null
+    }
+  ]
+}"#;
+
+/// 01589 Max 1 committed per skill test — constant.
+pub const GUTS_01589_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01590 Max 1 committed per skill test — constant.
+pub const PERCEPTION_01590_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01591 Max 1 committed per skill test — constant.
+pub const OVERPOWER_01591_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01592 Max 1 committed per skill test — constant.
+pub const MANUAL_DEXTERITY_01592_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01593 Max 1 committed per skill test — constant.
+pub const UNEXPECTED_COURAGE_01593_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:max_committed",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "max_committed_per_test": 1
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01553 Commit only to a skill test you are performing — constant.
+pub const OPPORTUNIST_01553_COMMIT_ONLY_CONSTANT_JSON: &str = r#"{
+  "ability_id": "constant:commit_only",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_hand",
+          "commit_only": "performing_is_controller"
+        }
+      }
+    }
+  ]
+}"#;
+
 /// 12158 Downpour — agility (3); ST.7 fail-by-each: lose 1 action **or** place clue.
 pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
@@ -20847,6 +22256,47 @@ mod tests {
             INTO_THE_DARKNESS_01147_ACT_JSON,
             DISRUPTING_THE_RITUAL_01148_ACTION_JSON,
             DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            let again = serde_json::to_string(&spec).unwrap();
+            assert_eq!(load_ability_json(&again).unwrap(), spec);
+        }
+    }
+
+
+    #[test]
+    fn rcore_keywords_uses_fast_commit_load() {
+        for json in [
+            ROLANDS_38_SPECIAL_01506_USES_CONSTANT_JSON,
+            AUTOMATIC_45_01516_USES_CONSTANT_JSON,
+            FIRST_AID_01519_USES_CONSTANT_JSON,
+            FIRST_AID_01519_DISCARD_EMPTY_CONSTANT_JSON,
+            SHOTGUN_01529_USES_CONSTANT_JSON,
+            DERRINGER_41_01547_USES_CONSTANT_JSON,
+            FORBIDDEN_KNOWLEDGE_01558_USES_CONSTANT_JSON,
+            FORBIDDEN_KNOWLEDGE_01558_DISCARD_EMPTY_CONSTANT_JSON,
+            SHRIVELLING_01560_USES_CONSTANT_JSON,
+            SCRYING_01561_USES_CONSTANT_JSON,
+            GROTESQUE_STATUE_01571_USES_CONSTANT_JSON,
+            GROTESQUE_STATUE_01571_DISCARD_EMPTY_CONSTANT_JSON,
+            FLASHLIGHT_01587_USES_CONSTANT_JSON,
+            FIRST_AID_01683_USES_CONSTANT_JSON,
+            FIRST_AID_01683_DISCARD_EMPTY_CONSTANT_JSON,
+            OLD_BOOK_OF_LORE_01686_USES_CONSTANT_JSON,
+            LOCKPICKS_01687_USES_CONSTANT_JSON,
+            LOCKPICKS_01687_DISCARD_EMPTY_CONSTANT_JSON,
+            DERRINGER_41_01688_USES_CONSTANT_JSON,
+            RITE_OF_SEEKING_01689_USES_CONSTANT_JSON,
+            SCRYING_01690_USES_CONSTANT_JSON,
+            MAGNIFYING_GLASS_01530_FAST_PLAY_JSON,
+            MAGNIFYING_GLASS_01540_FAST_PLAY_JSON,
+            SWITCHBLADE_01544_FAST_PLAY_JSON,
+            GUTS_01589_MAX_COMMIT_CONSTANT_JSON,
+            PERCEPTION_01590_MAX_COMMIT_CONSTANT_JSON,
+            OVERPOWER_01591_MAX_COMMIT_CONSTANT_JSON,
+            MANUAL_DEXTERITY_01592_MAX_COMMIT_CONSTANT_JSON,
+            UNEXPECTED_COURAGE_01593_MAX_COMMIT_CONSTANT_JSON,
+            OPPORTUNIST_01553_COMMIT_ONLY_CONSTANT_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();

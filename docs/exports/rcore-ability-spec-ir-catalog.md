@@ -1,12 +1,12 @@
 # Revised Core · AbilitySpecIr 原文对照
 
-> 生成日期：2026-12-13  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+> 生成日期：2026-12-15  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
 >
 > 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
 > 计划：[`docs/fp/fp-notz-translation-plan.md`](../fp/fp-notz-translation-plan.md)
 
-**已镜像卡数**：177（rcore 109 + encounter 68）
+**已镜像卡数**：178（rcore 110 + encounter 68）
 
 ## 索引
 
@@ -17,7 +17,7 @@
 | rcore | **01503** | "Skids" O'Toole | 01003 | 2 |
 | rcore | **01504** | Agnes Baker | 01004 | 2 |
 | rcore | **01505** | Wendy Adams | 01005 | 2 |
-| rcore | **01506** | Roland's .38 Special | 01006 | 1 |
+| rcore | **01506** | Roland's .38 Special | 01006 | 2 |
 | rcore | **01507** | Cover Up | 01007 | 3 |
 | rcore | **01509** | The Necronomicon | 01009 | 3 |
 | rcore | **01510** | On the Lam | 01010 | 1 |
@@ -26,10 +26,10 @@
 | rcore | **01513** | Dark Memory | 01013 | 1 |
 | rcore | **01514** | Wendy's Amulet | 01014 | 2 |
 | rcore | **01515** | Abandoned and Alone | 01015 | 1 |
-| rcore | **01516** | .45 Automatic | 01016 | 1 |
+| rcore | **01516** | .45 Automatic | 01016 | 2 |
 | rcore | **01517** | Physical Training | 01017 | 2 |
 | rcore | **01518** | Beat Cop | 01018 | 2 |
-| rcore | **01519** | First Aid | 01019 | 1 |
+| rcore | **01519** | First Aid | 01019 | 3 |
 | rcore | **01520** | Machete | 01020 | 1 |
 | rcore | **01521** | Guard Dog | 01021 | 1 |
 | rcore | **01522** | Evidence! | 01022 | 1 |
@@ -39,8 +39,8 @@
 | rcore | **01526** | Extra Ammunition | 01026 | 1 |
 | rcore | **01527** | Police Badge | 01027 | 2 |
 | rcore | **01528** | Beat Cop | 01028 | 2 |
-| rcore | **01529** | Shotgun | 01029 | 1 |
-| rcore | **01530** | Magnifying Glass | 01030 | 1 |
+| rcore | **01529** | Shotgun | 01029 | 2 |
+| rcore | **01530** | Magnifying Glass | 01030 | 2 |
 | rcore | **01531** | Old Book of Lore | 01031 | 1 |
 | rcore | **01532** | Research Librarian | 01032 | 1 |
 | rcore | **01533** | Dr. Milan Christopher | 01033 | 2 |
@@ -50,28 +50,28 @@
 | rcore | **01537** | Working a Hunch | 01037 | 1 |
 | rcore | **01538** | Barricade | 01038 | 3 |
 | rcore | **01539** | Deduction | 01039 | 1 |
-| rcore | **01540** | Magnifying Glass | 01040 | 2 |
+| rcore | **01540** | Magnifying Glass | 01040 | 3 |
 | rcore | **01541** | Disc of Itzamna | 01041 | 1 |
 | rcore | **01542** | Encyclopedia | 01042 | 1 |
 | rcore | **01543** | Cryptic Research | 01043 | 1 |
-| rcore | **01544** | Switchblade | 01044 | 1 |
+| rcore | **01544** | Switchblade | 01044 | 2 |
 | rcore | **01545** | Burglary | 01045 | 1 |
 | rcore | **01546** | Pickpocketing | 01046 | 1 |
-| rcore | **01547** | .41 Derringer | 01047 | 1 |
+| rcore | **01547** | .41 Derringer | 01047 | 2 |
 | rcore | **01548** | Leo De Luca | 01048 | 1 |
 | rcore | **01549** | Hard Knocks | 01049 | 2 |
 | rcore | **01550** | Elusive | 01050 | 1 |
 | rcore | **01551** | Backstab | 01051 | 1 |
 | rcore | **01552** | Sneak Attack | 01052 | 1 |
-| rcore | **01553** | Opportunist | 01053 | 1 |
+| rcore | **01553** | Opportunist | 01053 | 2 |
 | rcore | **01554** | Leo De Luca | 01054 | 1 |
 | rcore | **01555** | Cat Burglar | 01055 | 2 |
 | rcore | **01556** | Sure Gamble | 01056 | 1 |
 | rcore | **01557** | Hot Streak | 01057 | 1 |
-| rcore | **01558** | Forbidden Knowledge | 01058 | 1 |
+| rcore | **01558** | Forbidden Knowledge | 01058 | 3 |
 | rcore | **01559** | Holy Rosary | 01059 | 1 |
-| rcore | **01560** | Shrivelling | 01060 | 1 |
-| rcore | **01561** | Scrying | 01061 | 1 |
+| rcore | **01560** | Shrivelling | 01060 | 2 |
+| rcore | **01561** | Scrying | 01061 | 2 |
 | rcore | **01562** | Arcane Studies | 01062 | 2 |
 | rcore | **01563** | Arcane Initiate | 01063 | 2 |
 | rcore | **01564** | Drawn to the Flame | 01064 | 1 |
@@ -81,7 +81,7 @@
 | rcore | **01568** | Mind Wipe | 01068 | 1 |
 | rcore | **01569** | Blinding Light | 01069 | 1 |
 | rcore | **01570** | Book of Shadows | 01070 | 1 |
-| rcore | **01571** | Grotesque Statue | 01071 | 1 |
+| rcore | **01571** | Grotesque Statue | 01071 | 3 |
 | rcore | **01573** | Scavenging | 01073 | 1 |
 | rcore | **01574** | Baseball Bat | 01074 | 1 |
 | rcore | **01575** | Rabbit's Foot | 01075 | 1 |
@@ -96,12 +96,13 @@
 | rcore | **01584** | Lucky! | 01084 | 1 |
 | rcore | **01585** | Will to Survive | 01085 | 1 |
 | rcore | **01586** | Knife | 01086 | 2 |
-| rcore | **01587** | Flashlight | 01087 | 1 |
+| rcore | **01587** | Flashlight | 01087 | 2 |
 | rcore | **01588** | Emergency Cache | 01088 | 1 |
-| rcore | **01589** | Guts | 01089 | 1 |
-| rcore | **01590** | Perception | 01090 | 1 |
-| rcore | **01591** | Overpower | 01091 | 1 |
-| rcore | **01592** | Manual Dexterity | 01092 | 1 |
+| rcore | **01589** | Guts | 01089 | 2 |
+| rcore | **01590** | Perception | 01090 | 2 |
+| rcore | **01591** | Overpower | 01091 | 2 |
+| rcore | **01592** | Manual Dexterity | 01092 | 2 |
+| rcore | **01593** | Unexpected Courage | 01093 | 1 |
 | rcore | **01596** | Amnesia | 01096 | 1 |
 | rcore | **01597** | Paranoia | 01097 | 1 |
 | rcore | **01598** | Haunted | 01098 | 3 |
@@ -110,14 +111,14 @@
 | rcore | **01601** | Mob Enforcer | 01101 | 1 |
 | rcore | **01602** | Silver Twilight Acolyte | 01102 | 1 |
 | rcore | **01603** | Stubborn Detective | 01103 | 1 |
-| rcore | **01683** | First Aid | 03230 | 1 |
+| rcore | **01683** | First Aid | 03230 | 3 |
 | rcore | **01684** | "I've had worse…" | 02261 | 1 |
 | rcore | **01685** | Seeking Answers | 60227 | 1 |
-| rcore | **01686** | Old Book of Lore | 06279 | 1 |
-| rcore | **01687** | Lockpicks | 03031 | 1 |
-| rcore | **01688** | .41 Derringer | 03234 | 1 |
-| rcore | **01689** | Rite of Seeking | 51007 | 1 |
-| rcore | **01690** | Scrying | 03236 | 1 |
+| rcore | **01686** | Old Book of Lore | 06279 | 2 |
+| rcore | **01687** | Lockpicks | 03031 | 3 |
+| rcore | **01688** | .41 Derringer | 03234 | 2 |
+| rcore | **01689** | Rite of Seeking | 51007 | 2 |
+| rcore | **01690** | Scrying | 03236 | 2 |
 | rcore | **01691** | Aquinnah | 02308 | 1 |
 | rcore | **01692** | Eucatastrophe | 05324 | 1 |
 | rcore | **01693** | Emergency Cache | 02194 | 1 |
@@ -872,6 +873,68 @@
                   }
                 }
               ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 4,
+            "target": {
+              "ref": "source"
             }
           }
         }
@@ -1662,6 +1725,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 4,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -1949,6 +2074,95 @@
                 }
               }
             }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "supply",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:discard_if_empty",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_play",
+            "discard_if_zero_token": "supply"
           }
         }
       }
@@ -2724,6 +2938,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 2,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -2763,6 +3039,25 @@
             "value": 1
           }
         }
+      }
+    ]
+  },
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_window",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "empty": null
       }
     ]
   }
@@ -3488,6 +3783,25 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_window",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "empty": null
+      }
+    ]
   }
 ]
 ```
@@ -3824,6 +4138,25 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "play:0",
+    "ability_kind": "play",
+    "play_form": "fast_window",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "empty": null
+      }
+    ]
   }
 ]
 ```
@@ -4078,6 +4411,68 @@
                   }
                 }
               ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 3,
+            "target": {
+              "ref": "source"
             }
           }
         }
@@ -4471,6 +4866,33 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:commit_only",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "commit_only": "performing_is_controller"
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -4781,6 +5203,95 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "secret",
+            "amount": 4,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:discard_if_empty",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_play",
+            "discard_if_zero_token": "secret"
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -4993,6 +5504,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "charge",
+            "amount": 4,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -5052,6 +5625,68 @@
             "deck_scope": "any_investigator_or_encounter",
             "top": 3,
             "reorder": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "charge",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
           }
         }
       }
@@ -5938,6 +6573,95 @@
             "amount": 2,
             "pick_resolve": 1,
             "ignore_rest": "true"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "charge",
+            "amount": 4,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:discard_if_empty",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_play",
+            "discard_if_zero_token": "charge"
           }
         }
       }
@@ -7219,6 +7943,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "supply",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -7294,6 +8080,33 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:max_committed",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "max_committed_per_test": 1
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -7328,6 +8141,33 @@
           "env": {
             "amount": 1,
             "investigator": "controller"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:max_committed",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "max_committed_per_test": 1
           }
         }
       }
@@ -7370,6 +8210,33 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:max_committed",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "max_committed_per_test": 1
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -7404,6 +8271,73 @@
           "env": {
             "amount": 1,
             "investigator": "controller"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:max_committed",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "max_committed_per_test": 1
+          }
+        }
+      }
+    ]
+  }
+]
+```
+
+## 01593 · Unexpected Courage
+
+原码 `01093` · pack `rcore`
+
+**EN**
+
+> Max 1 committed per skill test.
+
+```json
+[
+  {
+    "ability_id": "constant:max_committed",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_hand",
+            "max_committed_per_test": 1
           }
         }
       }
@@ -8031,6 +8965,95 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "supply",
+            "amount": 4,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:discard_if_empty",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_play",
+            "discard_if_zero_token": "supply"
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -8325,6 +9348,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "secret",
+            "amount": 2,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -8443,6 +9528,95 @@
                 }
               ]
             }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "supply",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:discard_if_empty",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": {
+              "ref": "source"
+            },
+            "lifetime": "while_in_play",
+            "discard_if_zero_token": "supply"
           }
         }
       }
@@ -8622,6 +9796,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "ammo",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -8733,6 +9969,68 @@
         }
       }
     ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "charge",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    ]
   }
 ]
 ```
@@ -8793,6 +10091,68 @@
             "top": 3,
             "reorder": "true",
             "horror_if_traits": "Terror,Omen"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "constant:uses",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.zone.move",
+      "slot": "AFTER"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.place_token",
+          "env": {
+            "token": "charge",
+            "amount": 3,
+            "target": {
+              "ref": "source"
+            }
           }
         }
       }
