@@ -1765,6 +1765,67 @@
             }
           }
         ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.turn.end",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "ref": "source"
+                  }
+                },
+                {
+                  "lit": "hand"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "ref": "controller"
+                },
+                {
+                  "ref": "active_investigator"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.effect.reveal",
+                  "env": {
+                    "card": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.take_horror",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     ],
     "ability_spec_ir_source": "arkham_rules::ability_ir"

@@ -1182,6 +1182,7 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.play_card",
     "seq.scenario.resolution",
     "seq.act.advance",
+    "seq.effect.reveal",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3616,7 +3617,6 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
 }"#;
 
 /// 01513 Dark Memory — play: place 1 doom; **Then** threshold advance.
-/// End-of-turn Forced (hand) is a turn-end hook gap — deferred.
 pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -3645,6 +3645,69 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
           "flow": {
             "flow_id": "seq.agenda.advance",
             "env": {}
+          }
+        }
+      }
+    }
+  ]
+}"#;
+
+/// 01513 Dark Memory — Forced at end of your turn if in hand: reveal it and take 2 horror.
+pub const DARK_MEMORY_01513_FORCED_JSON: &str = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "ref": "source"
+            }
+          },
+          {
+            "lit": "hand"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "ref": "controller"
+          },
+          {
+            "ref": "active_investigator"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.reveal",
+            "env": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 2,
+              "investigator": "controller"
+            }
           }
         }
       }
@@ -21617,6 +21680,12 @@ mod tests {
             other => panic!("expected Then place→advance, got {other:?}"),
         }
 
+        let dark_forced = load_ability_json(DARK_MEMORY_01513_FORCED_JSON).expect("01513 forced");
+        assert_eq!(dark_forced.ability_kind, AbilityKind::Forced);
+        assert_eq!(dark_forced.hook.flow_id, "seq.turn.end");
+        assert_eq!(dark_forced.hook.slot, HookSlot::When);
+        assert!(matches!(&dark_forced.effects.steps[0], EffIr::And { .. }));
+
         for json in [
             AUTOMATIC_45_01516_ACTION_JSON,
             KNIFE_01586_ACTION_JSON,
@@ -21629,6 +21698,7 @@ mod tests {
             DR_MILAN_01533_REACTION_JSON,
             GUARD_DOG_01521_REACTION_JSON,
             DARK_MEMORY_01513_PLAY_JSON,
+            DARK_MEMORY_01513_FORCED_JSON,
         ] {
             let spec = load_ability_json(json).unwrap();
             let again = serde_json::to_string(&spec).unwrap();

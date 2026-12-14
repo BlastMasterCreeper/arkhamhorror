@@ -59,7 +59,7 @@
 | R4 | **01576** | Stray Cat | 01076 | asset | `free` | done | `STRAY_CAT_01576_FREE_JSON` |
 | R4 | **01533** | Dr. Milan Christopher | 01033 | asset | `constant`+`reaction` | done | `DR_MILAN_01533_CONSTANT_JSON` · `…_REACTION_JSON` |
 | R4 | **01521** | Guard Dog | 01021 | asset | `reaction` | done | `GUARD_DOG_01521_REACTION_JSON` |
-| R4 | **01513** | Dark Memory | 01013 | event | `play` | done | `DARK_MEMORY_01513_PLAY_JSON` |
+| R4 | **01513** | Dark Memory | 01013 | event | `play`+`forced` | done | `DARK_MEMORY_01513_PLAY_JSON` · `…_FORCED_JSON` |
 | R5 | **01683** | First Aid | 03230 | asset | `action` | done | `FIRST_AID_01683_ACTION_JSON` |
 | R5 | **01684** | "I've had worse…" | 02261 | event | `play` | done | `IVE_HAD_WORSE_01684_PLAY_JSON` |
 | R5 | **01685** | Seeking Answers | 60227 | event | `play` | done | `SEEKING_ANSWERS_01685_PLAY_JSON` |
@@ -2404,14 +2404,16 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-### 01513 Dark Memory · `play` · **Then**
+### 01513 Dark Memory · `play` + `forced` · **Then** + **And**
 
 **EN**
 
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
-放置成功才推进：`Then(place → agenda.advance)`（Forced 手牌句另立缺口）。
+放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：`hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, take_horror 2)`。
+
+**`play:0`**
 
 ```json
 {
@@ -2442,6 +2444,72 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "flow": {
             "flow_id": "seq.agenda.advance",
             "env": {}
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+**`forced:0`**
+
+```json
+{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "zone_of": {
+              "ref": "source"
+            }
+          },
+          {
+            "lit": "hand"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "ref": "controller"
+          },
+          {
+            "ref": "active_investigator"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "and": {
+        "left": {
+          "flow": {
+            "flow_id": "seq.effect.reveal",
+            "env": {
+              "card": {
+                "ref": "source"
+              }
+            }
+          }
+        },
+        "right": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 2,
+              "investigator": "controller"
+            }
           }
         }
       }
@@ -14674,6 +14742,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, WHEN)` → `And(seq.effect.reveal, take_horror 2)`） |
 | 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |
 | 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |
