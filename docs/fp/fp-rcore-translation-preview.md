@@ -55,9 +55,9 @@
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
 | R4 | **01586** | Knife | 01086 | asset | `action`×2 | done | `KNIFE_01586_ACTION_*` |
 | R4 | **01587** | Flashlight | 01087 | asset | `action` | done | `FLASHLIGHT_01587_ACTION_JSON` |
-| R4 | **01518** | Beat Cop | 01018 | asset | `free` | done | `BEAT_COP_01518_FREE_JSON` |
+| R4 | **01518** | Beat Cop | 01018 | asset | `constant`+`free` | done | `BEAT_COP_01518_CONSTANT_JSON` · `…_FREE_JSON` |
 | R4 | **01576** | Stray Cat | 01076 | asset | `free` | done | `STRAY_CAT_01576_FREE_JSON` |
-| R4 | **01533** | Dr. Milan Christopher | 01033 | asset | `reaction` | done | `DR_MILAN_01533_REACTION_JSON` |
+| R4 | **01533** | Dr. Milan Christopher | 01033 | asset | `constant`+`reaction` | done | `DR_MILAN_01533_CONSTANT_JSON` · `…_REACTION_JSON` |
 | R4 | **01521** | Guard Dog | 01021 | asset | `reaction` | done | `GUARD_DOG_01521_REACTION_JSON` |
 | R4 | **01513** | Dark Memory | 01013 | event | `play` | done | `DARK_MEMORY_01513_PLAY_JSON` |
 | R5 | **01683** | First Aid | 03230 | asset | `action` | done | `FIRST_AID_01683_ACTION_JSON` |
@@ -903,7 +903,6 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 2,
@@ -1511,7 +1510,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 1,
@@ -1679,7 +1677,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "controller",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "plan_kind": "attack_damage",
                     "op": "add",
                     "value": 1,
@@ -1765,7 +1762,6 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "bearer": "memory:picked_location",
                     "lifetime": "duration",
                     "duration": "this_skill_test",
-                    "buff_type": "modifier",
                     "stat": "shroud",
                     "op": "sub",
                     "value": 2
@@ -1793,12 +1789,48 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-### 01518 Beat Cop · `free`
+### 01518 Beat Cop · `constant` + `free`
 
 **EN**
 
 > You get +1 [combat].
 > [fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.
+
+**Constant**（持续能力 · `ability_kind: constant`）
+
+> *You get +1 [combat]* = 同形 AbilitySpecIr。**生效区：肯定在场上** → Register **`lifetime: while_in_play`**。effects = 展开 FoldStat（`stat:skill_combat` · `op:add` · `value:1` · `bearer:controller`）→ **MOD-Q-SKILL**。**禁** `buff_type`（那是 Store `BuffType` 判别，不是卡面字段）。≠ Charisma Permanent slot Grant。见 schema §2.2。
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_combat",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`[free]`**
 
 ```json
 {
@@ -1909,7 +1941,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "ref": "controller"
               }
             },
-            "elite": false
+            "traits": { "none": ["Elite"] }
           }
         }
       }
@@ -1918,14 +1950,48 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-### 01533 Dr. Milan Christopher · `reaction`
+> *non-[[Elite]]* → `traits: { "none": ["Elite"] }`（极性，与 `all`/`any` 同字段）。**禁** `elite` bool；**禁**平行 `trait_exclude` 糖。
 
-Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 ST.6）。
+### 01533 Dr. Milan Christopher · `constant` + `reaction`
 
 **EN**
 
 > You get +1 [intellect].
 > [reaction] After you successfully investigate: Gain 1 resource.
+
+**Constant**（同 01518）
+
+```json
+{
+  "ability_id": "constant:0",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": "controller",
+          "lifetime": "while_in_play",
+          "stat": "skill_intellect",
+          "op": "add",
+          "value": 1
+        }
+      }
+    }
+  ]
+}
+```
+
+**`[reaction]`** · Hook = `(seq.skill_test.st_6_determine, AFTER)`
 
 ```json
 {
@@ -1979,12 +2045,26 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "target"
+        "includes": [
+          {
+            "step": "subjects"
+          },
+          {
+            "ref": "source"
+          }
+        ]
       },
       {
-        "ref": "source"
+        "eq": [
+          {
+            "step": "causing_flow"
+          },
+          {
+            "lit": "seq.enemy.attack"
+          }
+        ]
       }
     ]
   },
@@ -2651,7 +2731,7 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)`（成功调查 *After*；可拆 
 > Permanent.
 > You have 1 additional ally slot.
 
-> Permanent 额外 ally slot = Grant mount（与 Beat Cop Constant 同列）；**无** AbilitySpecIr。
+> Permanent 额外 ally slot = Grant mount（characteristic / slot）；**无** AbilitySpecIr。≠ Constant *You get +N [skill]*（01518 = `ability_kind: constant`）。
 
 ### 01695 Relic Hunter · grant
 

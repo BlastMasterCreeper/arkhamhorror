@@ -267,10 +267,10 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 | **01516** .45 Automatic | ammo Fight +1/+1 |
 | **01586** Knife | Fight +1；DiscardSelf Fight +2/+1 |
 | **01587** Flashlight | supply Investigate；`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
-| **01518** Beat Cop | free DiscardSelf → Ask 敌伤 1（Constant 另案） |
-| **01576** Stray Cat | free DiscardSelf → Ask 非 Elite 自动躲避 |
-| **01533** Dr. Milan | investigate success AFTER → gain 1（Constant 另案） |
-| **01521** Guard Dog | take_damage WHEN target=source → 伤 attack_subject |
+| **01518** Beat Cop | Constant +1 combat = `register` FoldStat `WHILE_IN_PLAY`；free DiscardSelf → Ask 敌伤 1 |
+| **01576** Stray Cat | free DiscardSelf → Ask `traits:{none:[Elite]}` 自动躲避（**禁** `elite`/`trait_exclude`） |
+| **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success AFTER → gain 1 |
+| **01521** Guard Dog | take_damage WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` → 伤 attack_subject |
 | **01513** Dark Memory | `Then(place_doom@agenda → agenda.advance)`（回合末 Forced 缺口） |
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。

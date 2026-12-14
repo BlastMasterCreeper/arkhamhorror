@@ -55,7 +55,7 @@ ChoiceBind → RulesMemory
 | `entity` | `enemy` / `investigator` / `location` / `card` | 候选实体类（必填） |
 | `zones` | `hand` / `play` / `threat` / `encounter_discard` / … | 卡牌所在区（`card` 用） |
 | `at` | 寻址规格 | 地点约束：`controller_location` / `source_location` / `connecting` / `memory:<key>` / 具名地点 |
-| `traits` / `trait_exclude` | `StringName[]` | 须含 / 须不含 |
+| `traits` | `StringName[]` \| `{ all?, any?, none? }` | 特性极性：数组=`all`；`none`=*non-[[Elite]]* 等。**禁**平行 `trait_exclude` / `traits_any` / bool `elite` |
 | `keywords` / `keyword_exclude` | `StringName[]` | 印刷或 gained keyword |
 | `card_types` | `asset` / `event` / `skill` / … | 卡牌类型 |
 | `exhausted` | `bool?` | `true`=仅横置；`false`=仅未横置；省略=不限 |

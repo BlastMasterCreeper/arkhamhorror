@@ -14,12 +14,12 @@
 |---|---|---|---|---:|
 | rcore | **01513** | Dark Memory | 01013 | 1 |
 | rcore | **01516** | .45 Automatic | 01016 | 1 |
-| rcore | **01518** | Beat Cop | 01018 | 1 |
+| rcore | **01518** | Beat Cop | 01018 | 2 |
 | rcore | **01521** | Guard Dog | 01021 | 1 |
 | rcore | **01522** | Evidence! | 01022 | 1 |
 | rcore | **01523** | Dodge | 01023 | 1 |
 | rcore | **01526** | Extra Ammunition | 01026 | 1 |
-| rcore | **01533** | Dr. Milan Christopher | 01033 | 1 |
+| rcore | **01533** | Dr. Milan Christopher | 01033 | 2 |
 | rcore | **01537** | Working a Hunch | 01037 | 1 |
 | rcore | **01543** | Cryptic Research | 01043 | 1 |
 | rcore | **01546** | Pickpocketing | 01046 | 1 |
@@ -179,6 +179,33 @@
 ```json
 [
   {
+    "ability_id": "constant:0",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "while_in_play",
+            "stat": "skill_combat",
+            "op": "add",
+            "value": 1
+          }
+        }
+      }
+    ]
+  },
+  {
     "ability_id": "free:0",
     "ability_kind": "free",
     "hook": {
@@ -251,12 +278,26 @@
       "slot": "WHEN"
     },
     "condition": {
-      "eq": [
+      "all": [
         {
-          "step": "target"
+          "includes": [
+            {
+              "step": "subjects"
+            },
+            {
+              "ref": "source"
+            }
+          ]
         },
         {
-          "ref": "source"
+          "eq": [
+            {
+              "step": "causing_flow"
+            },
+            {
+              "lit": "seq.enemy.attack"
+            }
+          ]
         }
       ]
     },
@@ -451,6 +492,33 @@
 
 ```json
 [
+  {
+    "ability_id": "constant:0",
+    "ability_kind": "constant",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.register",
+          "env": {
+            "bearer": "controller",
+            "lifetime": "while_in_play",
+            "stat": "skill_intellect",
+            "op": "add",
+            "value": 1
+          }
+        }
+      }
+    ]
+  },
   {
     "ability_id": "reaction:0",
     "ability_kind": "reaction",
@@ -690,7 +758,6 @@
                       "bearer": "controller",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "plan_kind": "attack_damage",
                       "op": "add",
                       "value": 2,
@@ -1055,7 +1122,11 @@
                   "ref": "controller"
                 }
               },
-              "elite": false
+              "traits": {
+                "none": [
+                  "Elite"
+                ]
+              }
             }
           }
         }
@@ -1323,7 +1394,6 @@
                       "bearer": "memory:picked_location",
                       "lifetime": "duration",
                       "duration": "this_skill_test",
-                      "buff_type": "modifier",
                       "stat": "shroud",
                       "op": "sub",
                       "value": 2

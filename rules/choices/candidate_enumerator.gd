@@ -279,11 +279,23 @@ static func _location_universe(
 static func _traits_ok(
 	game_ctx: GameContext, entity_id: StringName, filter: CandidateFilter
 ) -> bool:
-	if filter.traits.is_empty() and filter.trait_exclude.is_empty():
+	if (
+		filter.traits.is_empty()
+		and filter.traits_any.is_empty()
+		and filter.trait_exclude.is_empty()
+	):
 		return true
 	var have := _traits_of(game_ctx, entity_id)
 	for t in filter.traits:
 		if not have.has(t):
+			return false
+	if not filter.traits_any.is_empty():
+		var any_hit := false
+		for t in filter.traits_any:
+			if have.has(t):
+				any_hit = true
+				break
+		if not any_hit:
 			return false
 	for t in filter.trait_exclude:
 		if have.has(t):

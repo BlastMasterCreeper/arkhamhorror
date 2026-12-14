@@ -117,8 +117,27 @@ AbilitySpecIr {
 | `free` | 否（规则；IR 短名） | `[free]`（ArkhamDB 文本常标 `[fast]`） | 装载映射 `FreeTriggered`（runtime 长名；IR 只认 `free`） |
 | `action` | 否（规则） | 激活触发 `[action]` | Activate / 行动窗 |
 | **`play`** | 否（规则） | **打出正文**（asset/event；Initiation=`PLAY_CARD`） | 卡面打出描述即本能力；Fast 只改窗/花费，**kind 仍是 `play`** |
-| `constant` | 否（规则） | Constant | 无 timing 窗时 hook 可另规；本版保留枚举 |
+| `constant` | 否（规则） | Constant（持续能力） | **同形** AbilitySpecIr。*You get +N [skill]* → effects = `seq.effect.register` FoldStat（`lifetime` 见 §2.2 · `stat:skill_*` · MOD-Q-SKILL）；kind 驱动挂载策略（同 `play`→事件外壳）。**≠** Permanent 额外 slot Grant（01694；无 AbilitySpec）。锚 **01518** / **01533** / **12018** / **12046** |
 | `revelation` | 否（规则） | 显现（Revelation） | 入口 nest 体；hook 常订显现 RESOLVE |
+
+### 2.2 Constant 生效区 / lifetime（翻译硬门槛）
+
+**默认**：持续能力只在 **场上** 生效 → Register / 能力挂载 **`lifetime: while_in_play`**（进场 ENTER_PLAY 武装，离场 LEAVE_PLAY 卸）。对照 [06 §3.2.6 能力表](../design/06-registration-buff-model.md)。
+
+| 纸面 | IR lifetime | 武装时 zone |
+|---|---|---|
+| **默认**（无场外说明）· 资产/敌人/地点/密谋·场景 Constant | `while_in_play` | PLAY |
+| 明文 **手牌** 生效（含隐秘牌上的 Constant） | `while_hidden_in_hand` / 手牌 lifetime | HAND |
+| 明文 **弃牌堆** / 其它场外区生效 | 对应 zone lifetime（须卡面写明；禁默认） | 该区 |
+| 明文 **牌库** 等 | 对应 lifetime（须卡面写明） | 该区 |
+
+| 规则 | |
+|---|---|
+| **01518** 等「You get +N [skill]」资产 Constant | **肯定在场** → 必须 `while_in_play`；禁止省略 lifetime、禁止写成 `duration`/`this_*` |
+| 翻译时 | **先判生效区**再写 Register env；多数卡 = 在场；**仅**卡面特说场外区才换 lifetime |
+| 禁止 | 把默认在场 Constant 译成无 lifetime / 真空常驻；用 Permanent slot Grant 顶替 *You get +N*；在 Register env 写 **`buff_type`**（见下） |
+
+**`buff_type` ≠ 卡面 IR**：design/06 `BuffType`（MODIFIER / RESTRICTION / LISTENER）是 **RegistrationStore 载荷判别**，结算面不按它拆原语。卡面只展尽 FoldStat / Restriction 字段（`stat`/`plan_kind`/`op`/`value`/`lifetime`…）；装载映射到 `BuffSpec`。**禁止**把 `buff_type: modifier` 写进 AbilitySpecIr env（与 `shroud_modifier` 同级糖）。
 
 **禁止** IR 字面 `free_triggered`（旧稿）；只认 `free`。
 
@@ -219,6 +238,7 @@ Cond =
 CondTagged =
   | Always | All [Cond] | Any [Cond] | Not Cond
   | Eq (Val, Val)
+  | Includes (Val, Val)      # set ⊇ elem；JSON `{"includes":[set, elem]}`
   | Cmp { left: Val, op, right: Val }
   | CreatedEq { step: prev|self_step, n: u32 }
   | Success bool | TestKind | FailByAtLeast n | SucceedByAtLeast n | PerformingIs EntityRef
@@ -226,7 +246,7 @@ CondTagged =
 Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
-  | Step StepField           # … | fail_by | succeed_by | cause_source（defeat 来源卡）| …
+  | Step StepField           # … | fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿集合）| …
   | Proj { of: Val, field }  # field: card_type（world::CardType）
   | LocationOf Val
   | ControllerOf Val         # 卡的控制器；you defeat 用
@@ -241,6 +261,7 @@ Val =
 | 变体 | JSON 形 | 读什么 |
 |---|---|---|
 | `eq` | `{ "eq": [Val, Val] }` | 两读头相等 |
+| `includes` | `{ "includes": [set, elem] }` | elem ∈ set（承伤多腿：`source ∈ step.subjects`） |
 | `cmp` | `{ "cmp": { "left", "op", "right" } }` | `op` ∈ `eq\|le\|ge\|lt\|gt` |
 | `created_eq` | `{ "created_eq": { "step": "prev"\|"self_step", "n" } }` | 效应帧 CREATED 计数 |
 | `success` / `test_kind` / `fail_by_at_least` / `performing_is` | 单键标签 | 检定事实（亦可 Flat 糖） |
@@ -257,6 +278,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
+| *enemy attack deals damage to this card*（01521） | `All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN；**腿集合**含本卡（禁 `eq(target,source)`：分配帧多腿，`target` 常是被 deal 的调查员）；**上溯** `causing_flow` 确认敌人攻击（禁只靠 cause 卡种） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -322,6 +344,8 @@ Val =
 | `succeed_by` | schema `StepField::SucceedBy`；有意义时 ≥ 0（与 fail_by 对偶）；只改成败时同理可无意义；世界字段对齐后置 |
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
+| `causing_flow` | schema `StepField::CausingFlow`；**多跳** nest / `provenance_flow_id` 上溯，跳过纯效果叶，落在场合信封（如 `seq.enemy.attack`）。01521 Guard Dog：承伤 hook + `eq(causing_flow, seq.enemy.attack)`；**禁止**用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合 |
+| `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。01521：`includes(subjects, source)` |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
 
@@ -353,7 +377,9 @@ EffIr =
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
   // ST.7 slots **only** on SkillTest (**ban** flow.on_success / nested `"st7"` / `env.st7_plan`)
 CandidatesIr = Filter(CandidateFilter) | Options [String]
-CandidateFilter = { entity, at?: Val, zones?, exhausted?, elite?, owned_by?: Val, … }
+CandidateFilter = { entity, at?: Val, zones?, exhausted?, traits?, owned_by?: Val, … }
+// traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
+// *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
 
 | 构造 | 对照 `eff::Eff` | 说明 |
@@ -504,7 +530,7 @@ EnvValue =
 | `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
-| `seq.effect.register` | Buff/关键词 Register（12126） |
+| `seq.effect.register` | Register（12126）。Constant *+N [skill]*（01518）→ **展开 FoldStat**：`lifetime:while_in_play`（§2.2）· `stat:skill_combat` · `op:add` · `value:N` · `bearer:controller`；查询站 **MOD-Q-SKILL**。装载器由 Fold 字段推导 Store `BuffSpec`（MODIFIER）。**禁** env `buff_type`（Store 判别，非卡面 IR）；**禁** factory template 糖；**禁**降成 grant 另案；**禁**省略在场 lifetime |
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
@@ -520,8 +546,8 @@ EnvValue =
 | `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
-| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** `RegistrationTemplate`（`lifetime:duration` · `duration:this_skill_test` · `buff_type:modifier` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；待分配用 `deal.assignable` |
-| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁**进 ST 前快照 |
+| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
+| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
@@ -792,3 +818,9 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段；运行时 clamp |
 | 2026-12-12 | **裁决**：**自动失败**＝技能视为 0（fail_by 仍有意义）。**只改成败、不改技能值** → fail_by **失去意义**（≠ auto_fail） |
 | 2026-12-12 | 文档同步：能力禁 `seq.action.fight` 糖；伤 bonus = register Fold；基本外壳只框架拆 nest |
+| 2026-12-12 | **Constant *You get +N [skill]***：`ability_kind: constant` + `seq.effect.register` FoldStat `WHILE_IN_PLAY`（MOD-Q-SKILL）；锚 01518；≠ Permanent slot Grant |
+| 2026-12-12 | **§2.2 Constant 生效区**：默认 `while_in_play`；仅卡面特说手牌/弃牌堆等场外区才换 lifetime；01518 肯定在场 |
+| 2026-12-12 | **禁 `buff_type` env**：BuffType=Store 判别；卡面 Register 只展 FoldStat 字段；锚 01518 / 01587 / 01551 |
+| 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |
+| 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
+| 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
