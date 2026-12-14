@@ -35,6 +35,8 @@ pub enum AbilityKind {
     Revelation,
     /// Skill card committed effect (e.g. *If this test is successful…* at ST.7).
     Skill,
+    /// Printed keyword ability (e.g. `Uses (N ammo/charges/supplies/secrets)`).
+    Keyword,
 }
 
 /// Bold action designator on an ability (`Fight.` / `Evade.` / …) — ability **attribute**.
@@ -13365,10 +13367,10 @@ pub const DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON: &str = r#"{
 
 /// === Revised Core Keyword Abilities — Uses (16), Discard-if-empty (5), Fast assets (3), Skill commit constraints (6) ===
 
-/// 01506 Uses (4 ammo) — constant enter-play place_token.
-pub const ROLANDS_38_SPECIAL_01506_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01506 Uses (4 ammo) — keyword enter-play place_token.
+pub const ROLANDS_38_SPECIAL_01506_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13429,10 +13431,10 @@ pub const ROLANDS_38_SPECIAL_01506_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01516 Uses (4 ammo) — constant enter-play place_token.
-pub const AUTOMATIC_45_01516_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01516 Uses (4 ammo) — keyword enter-play place_token.
+pub const AUTOMATIC_45_01516_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13493,10 +13495,10 @@ pub const AUTOMATIC_45_01516_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01519 Uses (3 supply) — constant enter-play place_token.
-pub const FIRST_AID_01519_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01519 Uses (3 supply) — keyword enter-play place_token.
+pub const FIRST_AID_01519_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13586,10 +13588,10 @@ pub const FIRST_AID_01519_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01529 Uses (2 ammo) — constant enter-play place_token.
-pub const SHOTGUN_01529_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01529 Uses (2 ammo) — keyword enter-play place_token.
+pub const SHOTGUN_01529_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13650,10 +13652,10 @@ pub const SHOTGUN_01529_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01547 Uses (3 ammo) — constant enter-play place_token.
-pub const DERRINGER_41_01547_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01547 Uses (3 ammo) — keyword enter-play place_token.
+pub const DERRINGER_41_01547_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13714,10 +13716,10 @@ pub const DERRINGER_41_01547_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01558 Uses (4 secret) — constant enter-play place_token.
-pub const FORBIDDEN_KNOWLEDGE_01558_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01558 Uses (4 secret) — keyword enter-play place_token.
+pub const FORBIDDEN_KNOWLEDGE_01558_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13807,10 +13809,10 @@ pub const FORBIDDEN_KNOWLEDGE_01558_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01560 Uses (4 charge) — constant enter-play place_token.
-pub const SHRIVELLING_01560_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01560 Uses (4 charge) — keyword enter-play place_token.
+pub const SHRIVELLING_01560_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13871,10 +13873,10 @@ pub const SHRIVELLING_01560_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01561 Uses (3 charge) — constant enter-play place_token.
-pub const SCRYING_01561_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01561 Uses (3 charge) — keyword enter-play place_token.
+pub const SCRYING_01561_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -13935,10 +13937,10 @@ pub const SCRYING_01561_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01571 Uses (4 charge) — constant enter-play place_token.
-pub const GROTESQUE_STATUE_01571_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01571 Uses (4 charge) — keyword enter-play place_token.
+pub const GROTESQUE_STATUE_01571_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14028,10 +14030,10 @@ pub const GROTESQUE_STATUE_01571_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01587 Uses (3 supply) — constant enter-play place_token.
-pub const FLASHLIGHT_01587_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01587 Uses (3 supply) — keyword enter-play place_token.
+pub const FLASHLIGHT_01587_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14092,10 +14094,10 @@ pub const FLASHLIGHT_01587_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01683 Uses (4 supply) — constant enter-play place_token.
-pub const FIRST_AID_01683_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01683 Uses (4 supply) — keyword enter-play place_token.
+pub const FIRST_AID_01683_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14185,10 +14187,10 @@ pub const FIRST_AID_01683_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01686 Uses (2 secret) — constant enter-play place_token.
-pub const OLD_BOOK_OF_LORE_01686_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01686 Uses (2 secret) — keyword enter-play place_token.
+pub const OLD_BOOK_OF_LORE_01686_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14249,10 +14251,10 @@ pub const OLD_BOOK_OF_LORE_01686_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01687 Uses (3 supply) — constant enter-play place_token.
-pub const LOCKPICKS_01687_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01687 Uses (3 supply) — keyword enter-play place_token.
+pub const LOCKPICKS_01687_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14342,10 +14344,10 @@ pub const LOCKPICKS_01687_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01688 Uses (3 ammo) — constant enter-play place_token.
-pub const DERRINGER_41_01688_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01688 Uses (3 ammo) — keyword enter-play place_token.
+pub const DERRINGER_41_01688_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14406,10 +14408,10 @@ pub const DERRINGER_41_01688_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01689 Uses (3 charge) — constant enter-play place_token.
-pub const RITE_OF_SEEKING_01689_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01689 Uses (3 charge) — keyword enter-play place_token.
+pub const RITE_OF_SEEKING_01689_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -14470,10 +14472,10 @@ pub const RITE_OF_SEEKING_01689_USES_CONSTANT_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01690 Uses (3 charge) — constant enter-play place_token.
-pub const SCRYING_01690_USES_CONSTANT_JSON: &str = r#"{
-  "ability_id": "constant:uses",
-  "ability_kind": "constant",
+/// 01690 Uses (3 charge) — keyword enter-play place_token.
+pub const SCRYING_01690_USES_KEYWORD_JSON: &str = r#"{
+  "ability_id": "keyword:uses",
+  "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "AFTER"
@@ -22385,27 +22387,27 @@ mod tests {
     #[test]
     fn rcore_keywords_uses_fast_commit_load() {
         for json in [
-            ROLANDS_38_SPECIAL_01506_USES_CONSTANT_JSON,
-            AUTOMATIC_45_01516_USES_CONSTANT_JSON,
-            FIRST_AID_01519_USES_CONSTANT_JSON,
+            ROLANDS_38_SPECIAL_01506_USES_KEYWORD_JSON,
+            AUTOMATIC_45_01516_USES_KEYWORD_JSON,
+            FIRST_AID_01519_USES_KEYWORD_JSON,
             FIRST_AID_01519_DISCARD_EMPTY_CONSTANT_JSON,
-            SHOTGUN_01529_USES_CONSTANT_JSON,
-            DERRINGER_41_01547_USES_CONSTANT_JSON,
-            FORBIDDEN_KNOWLEDGE_01558_USES_CONSTANT_JSON,
+            SHOTGUN_01529_USES_KEYWORD_JSON,
+            DERRINGER_41_01547_USES_KEYWORD_JSON,
+            FORBIDDEN_KNOWLEDGE_01558_USES_KEYWORD_JSON,
             FORBIDDEN_KNOWLEDGE_01558_DISCARD_EMPTY_CONSTANT_JSON,
-            SHRIVELLING_01560_USES_CONSTANT_JSON,
-            SCRYING_01561_USES_CONSTANT_JSON,
-            GROTESQUE_STATUE_01571_USES_CONSTANT_JSON,
+            SHRIVELLING_01560_USES_KEYWORD_JSON,
+            SCRYING_01561_USES_KEYWORD_JSON,
+            GROTESQUE_STATUE_01571_USES_KEYWORD_JSON,
             GROTESQUE_STATUE_01571_DISCARD_EMPTY_CONSTANT_JSON,
-            FLASHLIGHT_01587_USES_CONSTANT_JSON,
-            FIRST_AID_01683_USES_CONSTANT_JSON,
+            FLASHLIGHT_01587_USES_KEYWORD_JSON,
+            FIRST_AID_01683_USES_KEYWORD_JSON,
             FIRST_AID_01683_DISCARD_EMPTY_CONSTANT_JSON,
-            OLD_BOOK_OF_LORE_01686_USES_CONSTANT_JSON,
-            LOCKPICKS_01687_USES_CONSTANT_JSON,
+            OLD_BOOK_OF_LORE_01686_USES_KEYWORD_JSON,
+            LOCKPICKS_01687_USES_KEYWORD_JSON,
             LOCKPICKS_01687_DISCARD_EMPTY_CONSTANT_JSON,
-            DERRINGER_41_01688_USES_CONSTANT_JSON,
-            RITE_OF_SEEKING_01689_USES_CONSTANT_JSON,
-            SCRYING_01690_USES_CONSTANT_JSON,
+            DERRINGER_41_01688_USES_KEYWORD_JSON,
+            RITE_OF_SEEKING_01689_USES_KEYWORD_JSON,
+            SCRYING_01690_USES_KEYWORD_JSON,
             MAGNIFYING_GLASS_01530_FAST_PLAY_JSON,
             MAGNIFYING_GLASS_01540_FAST_PLAY_JSON,
             SWITCHBLADE_01544_FAST_PLAY_JSON,
