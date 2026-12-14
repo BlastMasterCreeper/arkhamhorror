@@ -447,8 +447,7 @@ CandidateFilter = { entity, at?: Val, zones?, exhausted?, traits?, owned_by?: Va
 - **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask（candidates + bind），并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
   - **candidates**：只 stamp 效果自身约束；最终选项仍走 U–S–N–V（冷漠等靠 V，不 stamp `exclude_aloof_unengaged`）。
   - **Evade 默认宇宙**（**仅** `evasion_attempt` Ask）：`engaged_with: controller`（仅交战敌人）；**不是**同地点全员。**Fold** 可扩展候选范围。
-  - **目标类通用格式**：实体宇宙 = **`CandidateFilter`**。Ask → `candidates.filter`；each 非 choose → `each_in: { "filter": CandidateFilter }`（与 Ask 同形；优先于 SetSpec `enemies_at` / `investigators_at`）。
-  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** 泛 `target`）。自动躲避单选（01576）= Ask `filter` + `memory:`；*all enemies at your location*（01578）→ 无 Ask + `enemy: each_in{filter:{entity:enemy,at:location_of(controller)}}`。
+  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{enemies_at{location_of(controller)}}`（无 Ask；`enemies_at`＝规则同地点，含威胁区）。
   - **Fight 默认宇宙**：同地点敌人；`exclude_massive` 默认勿误剔庞大（preset / 装载层）。
 - **ST.7**：仅在 `skill_test` 叶写 `on_success` / `on_fail` / `on_fail_by_each` / `after`（各为 EffectBody 数组）——与 `flow_id`/`env` 同级。**禁止** `flow.on_success`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `on_fail` + `amount: { "step": "fail_by" }`（单次累计）；**不要**写成 `on_fail_by_each`×`amount:1`。逐点 Ask 才用 `on_fail_by_each`。
@@ -482,7 +481,7 @@ EnvValue =
 | `"controller_location"` | `{ "location_of": { "ref": "controller" } }` |
 | `"source_location"` | `{ "location_of": { "ref": "source" } }` |
 | `"each_at_controller_location"` | `{ "each_in": { "investigators_at": { "location_of": { "ref": "controller" } } } }` |
-| `"each_enemy_at_controller_location"` | `{ "each_in": { "filter": { "entity": "enemy", "at": { "location_of": { "ref": "controller" } } } } }`（目标类通用；旧 `enemies_at` SetSpec 仍可加载） |
+| `"each_enemy_at_controller_location"` | `{ "each_in": { "enemies_at": { "location_of": { "ref": "controller" } } } }` |
 | `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
 | `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
 
@@ -827,4 +826,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
-| 2026-12-14 | **目标类通用格式**：Ask / each 共用 `CandidateFilter`；01578 = `each_in.filter`（无 Ask）；`seq.effect.evade` 钉 `env.enemy` |
+| 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |

@@ -6401,12 +6401,9 @@
             "mode": "automatic",
             "enemy": {
               "each_in": {
-                "filter": {
-                  "entity": "enemy",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+                "enemies_at": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               }

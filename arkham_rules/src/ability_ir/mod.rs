@@ -264,10 +264,6 @@ pub enum CharName {
 ///
 /// Location / hand seats are **composable [`Val`]s** — do **not** bake
 /// `*_controller_location` into the set name.
-///
-/// **Target-class generic form** (preferred for「each」effect targets):
-/// [`SetSpec::Filter`] — same [`CandidateFilter`] shape as Ask `candidates.filter`.
-/// Legacy `enemies_at` / `investigators_at` remain loadable aliases.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SetSpec {
@@ -278,8 +274,6 @@ pub enum SetSpec {
     InvestigatorsAt(Box<Val>),
     /// Cards in an investigator's hand (`ref` controller / …).
     CardsInHandOf(Box<Val>),
-    /// Same shape as Ask `candidates.filter` — **preferred** for each-targets.
-    Filter(Box<CandidateFilter>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1428,7 +1422,6 @@ fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
         SetSpec::InvestigatorsInGame => Ok(()),
         SetSpec::EnemiesAt(loc) | SetSpec::InvestigatorsAt(loc) => validate_val(loc),
         SetSpec::CardsInHandOf(who) => validate_val(who),
-        SetSpec::Filter(f) => validate_filter(f),
     }
 }
 
@@ -2734,11 +2727,11 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
 /// 01578 Cunning Distraction — bold **Evade.** → `action_type`; effects = automatic
 /// evade all enemies here (no default evasion attempt / `seq.action.evade`).
 ///
-/// **Target-class generic form** (hard rules): silence-eats attempt → **no** Ask /
-/// no `engaged_with` universe. *all enemies at your location* →
-/// `env.enemy: each_in{ filter: CandidateFilter }` — **same filter shape** as Ask
-/// `candidates.filter` (21 §3.1.4 each≠choose; not SetSpec `enemies_at` sugar).
-/// Kernel param **`enemy`** (EvadeSpec.enemy_id).
+/// Target structure (hard rules): silence-eats attempt → **no** Ask / no
+/// `engaged_with` evade-candidate universe. Card text *all enemies at your
+/// location* → `env.enemy: each_in{enemies_at{location_of(controller)}}`
+/// (SetSpec; 21 §3.1.4 each≠choose). Kernel param is **`enemy`** (≠ generic
+/// `target`; aligns EvadeSpec.enemy_id / skill_test env.enemy).
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2760,12 +2753,9 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "filter": {
-                "entity": "enemy",
-                "at": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
+              "enemies_at": {
+                "location_of": {
+                  "ref": "controller"
                 }
               }
             }
@@ -19841,22 +19831,10 @@ mod tests {
                     !env.contains_key("target"),
                     "01578 evade must use env.enemy not env.target"
                 );
-                let want = Val::each_in(SetSpec::Filter(Box::new(CandidateFilter {
-                    entity: FilterEntity::Enemy,
-                    at: Some(Val::location_of(Val::entity(EntityRef::Controller))),
-                    zones: Vec::new(),
-                    exhausted: None,
-                    owned_by: None,
-                    card_types: Vec::new(),
-                    traits: None,
-                    revealed: None,
-                    other_than: None,
-                    max_level: None,
-                    story: None,
-                    exclude_massive: None,
-                    engaged_with: None,
-                })));
-                assert_eq!(env.get("enemy"), Some(&EnvValue::Val(want)));
+                assert_eq!(
+                    env.get("enemy"),
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
+                );
             }
             other => panic!("expected effect.evade flow, got {other:?}"),
         }

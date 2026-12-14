@@ -419,7 +419,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | 句 | 译法 |
 |---|---|
 | **Evade.** | `action_type: evade`（能力属性）；**禁止**默认挂 `seq.action.evade` |
-| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + **`enemy: each_in{ filter: {entity:enemy, at:location_of(controller)} }`**（目标类通用 `CandidateFilter`；**无** Ask；**非** `engaged_with`） |
+| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + **`enemy:`** `each_in{enemies_at{location_of(controller)}}`（**无** Ask；**非** `engaged_with`；**禁** `env.target`） |
 
 01078 同文；本批 rcore 只落 01578 IR（01078 imported 尚无 `ability_spec_ir`）。
 
@@ -429,7 +429,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-14 | 01078 / 01578 Cunning | 目标类通用：`each_in.filter` CandidateFilter（同 Ask）；无 Ask / 非 engaged |
+| 2026-12-14 | 01078 / 01578 Cunning | 目标键 `env.enemy`（非 `target`）；无 Ask / 非 engaged 候选；`each_in enemies_at` |
 | 2026-12-11 | 01078 / 01578 Cunning | 不改描述；`action_type: evade` + 仅 automatic evade；禁默认躲避尝试 |
 | 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
 | 2026-12-10 | 01078 / 01578 Cunning Distraction | Action=能力属性；IR `seq.effect.evade` `automatic` |
