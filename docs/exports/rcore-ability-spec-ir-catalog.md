@@ -23,7 +23,7 @@
 | rcore | **01510** | On the Lam | 01010 | 1 |
 | rcore | **01511** | Hospital Debts | 01011 | 3 |
 | rcore | **01512** | Heirloom of Hyperborea | 01012 | 1 |
-| rcore | **01513** | Dark Memory | 01013 | 1 |
+| rcore | **01513** | Dark Memory | 01013 | 2 |
 | rcore | **01514** | Wendy's Amulet | 01014 | 2 |
 | rcore | **01515** | Abandoned and Alone | 01015 | 1 |
 | rcore | **01516** | .45 Automatic | 01016 | 2 |
@@ -1459,6 +1459,67 @@
             "flow": {
               "flow_id": "seq.agenda.advance",
               "env": {}
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "forced:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.turn.end",
+      "slot": "WHEN"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "zone_of": {
+                "ref": "source"
+              }
+            },
+            {
+              "lit": "hand"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "ref": "controller"
+            },
+            {
+              "ref": "active_investigator"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "and": {
+          "left": {
+            "flow": {
+              "flow_id": "seq.effect.reveal",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          },
+          "right": {
+            "flow": {
+              "flow_id": "seq.effect.take_horror",
+              "env": {
+                "amount": 2,
+                "investigator": "controller"
+              }
             }
           }
         }
