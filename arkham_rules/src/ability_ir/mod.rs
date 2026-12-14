@@ -1065,12 +1065,29 @@ impl<'de> Deserialize<'de> for PayBody {
     }
 }
 
+/// Explicit active zone when an ability is mounted outside play (06 §3.2.6 / schema §2.2).
+///
+/// Default when omitted = `in_play` (or `play`/`revelation` channel default).
+/// Only set explicitly when card text specifies an out-of-play active zone (e.g. `01513` Dark Memory in `hand`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActiveZoneIr {
+    InPlay,
+    Hand,
+    Committed,
+    Discard,
+    OutOfPlay,
+}
+
 /// Full loadable ability spec.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilitySpecIr {
     pub ability_id: AbilityId,
     pub ability_kind: AbilityKind,
+    /// Explicit active zone when mounted outside play (omit = default `in_play`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_zone: Option<ActiveZoneIr>,
     /// Bold designator (`Fight.` / `Evade.` / …). Attribute only — not a default flow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_type: Option<ActionTypeIr>,
@@ -3656,6 +3673,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
 pub const DARK_MEMORY_01513_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
+  "active_zone": "hand",
   "hook": {
     "flow_id": "seq.turn.end",
     "slot": "WHEN"
@@ -21682,6 +21700,7 @@ mod tests {
 
         let dark_forced = load_ability_json(DARK_MEMORY_01513_FORCED_JSON).expect("01513 forced");
         assert_eq!(dark_forced.ability_kind, AbilityKind::Forced);
+        assert_eq!(dark_forced.active_zone, Some(ActiveZoneIr::Hand));
         assert_eq!(dark_forced.hook.flow_id, "seq.turn.end");
         assert_eq!(dark_forced.hook.slot, HookSlot::When);
         assert!(matches!(&dark_forced.effects.steps[0], EffIr::And { .. }));

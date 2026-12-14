@@ -1468,6 +1468,7 @@
   {
     "ability_id": "forced:0",
     "ability_kind": "forced",
+    "active_zone": "hand",
     "hook": {
       "flow_id": "seq.turn.end",
       "slot": "WHEN"

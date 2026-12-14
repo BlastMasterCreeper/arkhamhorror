@@ -2411,7 +2411,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
-放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：`hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, take_horror 2)`。
+放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：**`active_zone: "hand"`**（入手挂载 `WHILE_IN_HAND`、离手卸下）+ `hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, take_horror 2)`。
 
 **`play:0`**
 
@@ -2458,6 +2458,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 {
   "ability_id": "forced:0",
   "ability_kind": "forced",
+  "active_zone": "hand",
   "hook": {
     "flow_id": "seq.turn.end",
     "slot": "WHEN"
