@@ -536,7 +536,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -2482,7 +2482,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               },
@@ -2942,7 +2942,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "enemy": {
+                "target": {
                   "causing": {
                     "land": {
                       "flow_id": "seq.enemy.attack"
@@ -3174,7 +3174,7 @@
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 3,
-                        "enemy": {
+                        "target": {
                           "each_in": {
                             "enemies_at": {
                               "memory": {
@@ -3191,7 +3191,7 @@
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 3,
-                        "investigator": {
+                        "target": {
                           "each_in": {
                             "investigators_at": {
                               "memory": {
@@ -3596,7 +3596,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -4442,7 +4442,7 @@
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 1,
-                          "investigator": "memory:picked_investigator"
+                          "target": "memory:picked_investigator"
                         }
                       }
                     }
@@ -6291,7 +6291,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 2,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               },
@@ -7965,7 +7965,7 @@
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 1,
-                          "enemy": "memory:picked_enemy"
+                          "target": "memory:picked_enemy"
                         }
                       }
                     }
@@ -8268,7 +8268,7 @@
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 2,
-                          "enemy": "memory:picked_enemy"
+                          "target": "memory:picked_enemy"
                         }
                       }
                     }
@@ -11362,7 +11362,7 @@
               "env": {
                 "amount": 1,
                 "direct": "true",
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }

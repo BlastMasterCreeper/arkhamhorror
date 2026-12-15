@@ -274,7 +274,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 | **01518** Beat Cop | Constant +1 combat = `register` FoldStat `WHILE_IN_PLAY`；free DiscardSelf → Ask 敌伤 1 |
 | **01576** Stray Cat | free DiscardSelf → Ask `traits:{none:[Elite]}` 自动躲避（**禁** `elite`/`trait_exclude`） |
 | **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success AFTER → gain 1 |
-| **01521** Guard Dog | take_damage WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` → 伤 `enemy:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封） |
+| **01521** Guard Dog | take_damage WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` → 伤 `target:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封；承受键统一 `target`） |
 | **01513** Dark Memory | `Then(place_doom@agenda → agenda.advance)` + 回合末手牌 `forced:0`（reveal & 2 horror） |
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。

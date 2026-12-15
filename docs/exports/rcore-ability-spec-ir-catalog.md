@@ -546,7 +546,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "enemy": "memory:picked_enemy"
+                "target": "memory:picked_enemy"
               }
             }
           }
@@ -2015,7 +2015,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "enemy": "memory:picked_enemy"
+                "target": "memory:picked_enemy"
               }
             }
           },
@@ -2382,7 +2382,7 @@
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "enemy": {
+            "target": {
               "causing": {
                 "land": {
                   "flow_id": "seq.enemy.attack"
@@ -2558,7 +2558,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 3,
-                    "enemy": {
+                    "target": {
                       "each_in": {
                         "enemies_at": {
                           "memory": {
@@ -2575,7 +2575,7 @@
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 3,
-                    "investigator": {
+                    "target": {
                       "each_in": {
                         "investigators_at": {
                           "memory": {
@@ -2886,7 +2886,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "enemy": "memory:picked_enemy"
+                "target": "memory:picked_enemy"
               }
             }
           }
@@ -3514,7 +3514,7 @@
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 1,
-                      "investigator": "memory:picked_investigator"
+                      "target": "memory:picked_investigator"
                     }
                   }
                 }
@@ -4902,7 +4902,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 2,
-                "enemy": "memory:picked_enemy"
+                "target": "memory:picked_enemy"
               }
             }
           },
@@ -6219,7 +6219,7 @@
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 1,
-                      "enemy": "memory:picked_enemy"
+                      "target": "memory:picked_enemy"
                     }
                   }
                 }
@@ -6467,7 +6467,7 @@
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 2,
-                      "enemy": "memory:picked_enemy"
+                      "target": "memory:picked_enemy"
                     }
                   }
                 }
@@ -8739,7 +8739,7 @@
           "env": {
             "amount": 1,
             "direct": "true",
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       }
@@ -8841,7 +8841,7 @@
           "env": {
             "amount": 1,
             "direct": "true",
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       }
@@ -11050,7 +11050,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "investigator": "mover"
+            "target": "mover"
           }
         }
       }
@@ -11960,7 +11960,7 @@ source `HUNTING_SHADOW_01135_REVELATION_JSON` · pack `core_encounter`
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 2,
-                    "investigator": "triggerer"
+                    "target": "triggerer"
                   }
                 }
               }
@@ -12818,7 +12818,7 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 1,
-                      "investigator": "mover"
+                      "target": "mover"
                     }
                   }
                 },
@@ -13292,7 +13292,7 @@ pack `core_encounter`
                             "flow_id": "seq.effect.take_damage",
                             "env": {
                               "amount": 1,
-                              "investigator": "triggerer"
+                              "target": "triggerer"
                             }
                           }
                         },
@@ -13357,7 +13357,7 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
                   "amount": {
                     "step": "fail_by"
                   },
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -14097,7 +14097,7 @@ pack `core_encounter`
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 1,
-                          "investigator": "triggerer"
+                          "target": "triggerer"
                         }
                       }
                     },

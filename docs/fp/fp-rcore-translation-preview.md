@@ -512,7 +512,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -977,7 +977,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "investigator": "mover"
+          "target": "mover"
         }
       }
     }
@@ -1442,7 +1442,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "amount": {
                   "step": "fail_by"
                 },
-                "investigator": "triggerer"
+                "target": "triggerer"
               }
             }
           }
@@ -2189,7 +2189,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -2402,7 +2402,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "enemy": {
+          "target": {
             "causing": {
               "land": {
                 "flow_id": "seq.enemy.attack"
@@ -4061,7 +4061,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 2,
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -4240,7 +4240,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "investigator": "mover"
+                    "target": "mover"
                   }
                 }
               },
@@ -4333,7 +4333,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 3,
-                  "enemy": {
+                  "target": {
                     "each_in": {
                       "enemies_at": {
                         "memory": {
@@ -4350,7 +4350,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 3,
-                  "investigator": {
+                  "target": {
                     "each_in": {
                       "investigators_at": {
                         "memory": {
@@ -5570,7 +5570,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         }
@@ -6592,7 +6592,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "investigator": "memory:picked_investigator"
+                    "target": "memory:picked_investigator"
                   }
                 }
               }
@@ -7935,7 +7935,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         }
@@ -11081,7 +11081,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -11224,7 +11224,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 2,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -11926,7 +11926,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "amount": 1,
           "direct": "true",
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -12036,7 +12036,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "amount": 1,
           "direct": "true",
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -12525,7 +12525,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "flow_id": "seq.effect.take_damage",
                           "env": {
                             "amount": 1,
-                            "investigator": "triggerer"
+                            "target": "triggerer"
                           }
                         }
                       },
@@ -13038,7 +13038,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 1,
-                        "investigator": "triggerer"
+                        "target": "triggerer"
                       }
                     }
                   },
@@ -14858,6 +14858,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **take_damage**：`investigator`/`enemy` → 统一 `target`（含 01521 causing） |
 | 2026-12-15 | **01521**：`causing.land.flow_id=seq.enemy.attack` + `step.subject`（最近祖先攻击信封） |
 | 2026-12-15 | **01521**：`attacker` → `causing.subject`（时点 Cond 溯源攻击发起者，非当前帧） |
 | 2026-12-15 | **01521**：`cause_source` → `step.attacker`（可读 *attacking enemy*） |

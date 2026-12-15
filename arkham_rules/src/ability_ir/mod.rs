@@ -1547,6 +1547,19 @@ fn validate_cast_flow_env(
             ));
         }
     }
+    // seq.effect.take_damage receiver is a single `target` Val/ref — not typed investigator/enemy axes.
+    if flow_id == "seq.effect.take_damage" {
+        if env.contains_key("investigator") {
+            return Err(AbilityIrError::NestEnvBadRef(
+                "seq.effect.take_damage env.investigator (use env.target)".into(),
+            ));
+        }
+        if env.contains_key("enemy") {
+            return Err(AbilityIrError::NestEnvBadRef(
+                "seq.effect.take_damage env.enemy (use env.target)".into(),
+            ));
+        }
+    }
     for v in env.values() {
         match v {
             EnvValue::Int(_) => {}
@@ -2094,7 +2107,7 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -2491,7 +2504,7 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "investigator": "mover"
+          "target": "mover"
         }
       }
     }
@@ -2902,7 +2915,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
                 "amount": {
                   "step": "fail_by"
                 },
-                "investigator": "triggerer"
+                "target": "triggerer"
               }
             }
           }
@@ -2921,7 +2934,7 @@ pub const GRASPING_HANDS_01162_ST7_FAIL_BY_EACH_JSON: &str = r#"[
         "amount": {
           "step": "fail_by"
         },
-        "investigator": "triggerer"
+        "target": "triggerer"
       }
     }
   }
@@ -3488,7 +3501,7 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -3679,7 +3692,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "enemy": {
+          "target": {
             "causing": {
               "land": {
                 "flow_id": "seq.enemy.attack"
@@ -5007,7 +5020,7 @@ pub const HUNTING_SHADOW_01135_REVELATION_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 2,
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -5158,7 +5171,7 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "investigator": "mover"
+                    "target": "mover"
                   }
                 }
               },
@@ -5188,7 +5201,7 @@ pub const ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "investigator": "mover"
+            "target": "mover"
           }
         }
       },
@@ -5393,7 +5406,7 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 3,
-                  "enemy": {
+                  "target": {
                     "each_in": {
                       "enemies_at": {
                         "memory": {
@@ -5410,7 +5423,7 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 3,
-                  "investigator": {
+                  "target": {
                     "each_in": {
                       "investigators_at": {
                         "memory": {
@@ -6443,7 +6456,7 @@ pub const BEAT_COP_01528_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         }
@@ -7141,7 +7154,7 @@ pub const MEDICAL_TEXTS_01535_ACTION_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "investigator": "memory:picked_investigator"
+                    "target": "memory:picked_investigator"
                   }
                 }
               }
@@ -8052,7 +8065,7 @@ pub const AGNES_BAKER_01504_REACTION_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         }
@@ -10452,7 +10465,7 @@ pub const BLINDING_LIGHT_01566_PLAY_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -10588,7 +10601,7 @@ pub const BLINDING_LIGHT_01569_PLAY_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 2,
-                    "enemy": "memory:picked_enemy"
+                    "target": "memory:picked_enemy"
                   }
                 }
               }
@@ -11120,7 +11133,7 @@ pub const PSYCHOSIS_01599_FORCED_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "direct": "true",
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -11213,7 +11226,7 @@ pub const HYPOCHONDRIA_01600_FORCED_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "direct": "true",
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -11623,7 +11636,7 @@ pub const UMORDHOTHS_WRATH_01158_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_damage",
                           "env": {
                             "amount": 1,
-                            "investigator": "triggerer"
+                            "target": "triggerer"
                           }
                         }
                       },
@@ -12064,7 +12077,7 @@ pub const ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 1,
-                        "investigator": "triggerer"
+                        "target": "triggerer"
                       }
                     }
                   },
@@ -15120,7 +15133,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "investigator": {
+                "target": {
                   "each_in": {
                     "investigators_at": {
                       "location_of": {
@@ -15145,7 +15158,7 @@ pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"[
       "flow_id": "seq.effect.take_damage",
       "env": {
         "amount": 1,
-        "investigator": {
+        "target": {
           "each_in": {
             "investigators_at": {
               "location_of": {
@@ -15801,7 +15814,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
                     "amount": {
                       "step": "fail_by"
                     },
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               }
@@ -15828,7 +15841,7 @@ pub const NOXIOUS_SMOKE_12130_ST7_FAIL_BY_EACH_JSON: &str = r#"[
         "amount": {
           "step": "fail_by"
         },
-        "investigator": "controller"
+        "target": "controller"
       }
     }
   }
@@ -16173,7 +16186,7 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -16223,7 +16236,7 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 2,
-              "enemy": "memory:picked_enemy"
+              "target": "memory:picked_enemy"
             }
           }
         },
@@ -16318,7 +16331,7 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 2,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   }
@@ -16393,7 +16406,7 @@ pub const UNNATURAL_DECAY_12191_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 2,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -17051,8 +17064,8 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 2,
-                        "investigator": "controller",
-                        "direct": "true"
+                        "direct": "true",
+                        "target": "controller"
                       }
                     }
                   },
@@ -17107,8 +17120,8 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 2,
-                "investigator": "controller",
-                "direct": "true"
+                "direct": "true",
+                "target": "controller"
               }
             }
           },
@@ -17633,7 +17646,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_damage",
                           "env": {
                             "amount": 2,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       },
@@ -17699,7 +17712,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_damage",
                           "env": {
                             "amount": 2,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       },
@@ -17763,7 +17776,7 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 2,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           },
@@ -18276,7 +18289,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "enemy": {
+              "target": {
                 "step": "subject"
               }
             }
@@ -18857,7 +18870,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 1,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   },
@@ -18896,7 +18909,7 @@ pub const EXTRAPLANAR_VISIONS_12127_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       },
@@ -19789,8 +19802,8 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "investigator": "controller",
-              "direct": "true"
+              "direct": "true",
+              "target": "controller"
             }
           }
         },
@@ -19817,8 +19830,8 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 1,
-                  "investigator": "controller",
-                  "direct": "true"
+                  "direct": "true",
+                  "target": "controller"
                 }
               }
             },
@@ -19850,8 +19863,8 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_damage",
                 "env": {
                   "amount": 1,
-                  "investigator": "controller",
-                  "direct": "true"
+                  "direct": "true",
+                  "target": "controller"
                 }
               }
             },
@@ -20414,7 +20427,7 @@ pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -20445,7 +20458,7 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -20514,8 +20527,8 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 1,
-                      "investigator": "controller",
-                      "direct": "true"
+                      "direct": "true",
+                      "target": "controller"
                     }
                   }
                 },
@@ -21311,7 +21324,7 @@ mod tests {
         match &cellar.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
-                assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
+                assert_eq!(env.get("target"), Some(&EnvValue::Str("mover".into())));
             }
             other => panic!("expected damage, got {other:?}"),
         }
@@ -21871,13 +21884,14 @@ mod tests {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
-                    env.get("enemy"),
+                    env.get("target"),
                     Some(&EnvValue::Val(Val::causing(
                         "seq.enemy.attack",
                         StepField::Subject
                     )))
                 );
-                assert!(env.get("target").is_none());
+                assert!(env.get("enemy").is_none());
+                assert!(env.get("investigator").is_none());
             }
             other => panic!("expected take_damage to causing.land+subject, got {other:?}"),
         }
@@ -22749,7 +22763,7 @@ mod tests {
                         assert_eq!(flow_id, "seq.effect.take_damage");
                         assert_eq!(env.get("amount"), Some(&EnvValue::Int(2)));
                         assert_eq!(
-                            env.get("enemy"),
+                            env.get("target"),
                             Some(&EnvValue::Str("memory:picked_enemy".into()))
                         );
                     }
@@ -22826,7 +22840,7 @@ mod tests {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
-                    env.get("investigator"),
+                    env.get("target"),
                     Some(&EnvValue::Val(Val::each_in(SetSpec::InvestigatorsAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }

@@ -282,7 +282,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
-| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN。效果 *attacking enemy* → `enemy: { causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`（最近祖先攻击信封；禁无 land / `attack_subject` / 用 `cause_source` 顶替） |
+| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN。效果 *attacking enemy* → `target: { causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`（最近祖先攻击信封；`take_damage` 只用 `target`） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -558,7 +558,7 @@ EnvValue =
 | `seq.effect.take_horror` | 承受恐惧 |
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
 | `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
-| `seq.effect.take_damage` | 承受伤害 |
+| `seq.effect.take_damage` | 承受伤害。env：**`target`**（唯一承受者 Val/ref/`memory:`/`causing`/`each_in`…）+ `amount` + 可选 `direct`。**禁**并列 `investigator` / `enemy` 轴（类型写进 Val，不写进键名）。≠ `seq.effect.evade` 的强制 `env.enemy` |
 | `seq.effect.place_doom` | 放毁灭；`target: current_agenda`。**无** `may_advance`；**不**默认推进 |
 | `seq.agenda.advance` | 密谋推进核：阈值检测，达标才推进（无授权门闩；IR **无** env）。卡文推进句用 **`Then(place_doom → agenda.advance)`**（01166 / 01513 / 12124） |
 | `seq.effect.lose_resources` | 失去资源（效果叶；12128 fail-by） |
@@ -858,6 +858,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
 | 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |
