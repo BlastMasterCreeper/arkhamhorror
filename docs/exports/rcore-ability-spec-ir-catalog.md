@@ -2383,7 +2383,9 @@
           "env": {
             "amount": 1,
             "enemy": {
-              "step": "attacker"
+              "causing": {
+                "step": "subject"
+              }
             }
           }
         }

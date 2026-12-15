@@ -220,19 +220,14 @@ pub enum StepField {
     /// World field alignment pending.
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
-    /// General provenance — **not** the readable *attacking enemy* seat (use [`Self::Attacker`]).
+    /// General provenance — for *attacking enemy* on damage hooks prefer
+    /// [`Val::Causing`] `{ causing: { step: subject } }` (timing Cond's attack frame).
     CauseSource,
     /// Typed causing named-flow id for the current effect frame, resolved by **multi-hop**
     /// nest / `provenance_flow_id` ancestry walk (same discipline as [`Self::CauseSource`]).
     /// Skip pure effect leaves (`take_damage` / `deal.assignable` / …); land on the occasion
     /// envelope (e.g. `seq.enemy.attack`). Guard Dog: damage WHEN under enemy attack.
     CausingFlow,
-    /// *The attacking enemy* — readable attack-frame / attack-caused affliction referent.
-    /// On `seq.enemy.attack` ≡ [`Self::Subject`]; on `take_damage`/`take_horror` under
-    /// `causing_flow == seq.enemy.attack` ≡ that attack's enemy (resolved attacker).
-    /// Prefer over [`Self::CauseSource`] in card IR when the paper says *attacking enemy*.
-    /// **Not** env seat sugar `attack_subject`.
-    Attacker,
     /// Affliction **leg recipients** on the current damage/horror frame (set).
     /// Assignable deals may stamp many legs (investigator + assets); singleton when
     /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
@@ -312,6 +307,15 @@ pub enum Val {
     Ref(EntityRef),
     #[serde(rename = "step")]
     Step(StepField),
+    /// Read a [`StepField`] from the **timing Cond's causing occasion frame**
+    /// (same multi-hop provenance as [`StepField::CausingFlow`] / [`StepField::CauseSource`]).
+    /// **Not** “whatever is on the current hooked leaf”.
+    /// Guard Dog *attacking enemy*: `{ "causing": { "step": "subject" } }` under
+    /// Cond `causing_flow == seq.enemy.attack` → subject of that attack envelope.
+    #[serde(rename = "causing")]
+    Causing {
+        step: StepField,
+    },
     #[serde(rename = "proj")]
     Proj {
         of: Box<Val>,
@@ -478,6 +482,10 @@ impl Val {
         Self::Step(f)
     }
 
+    pub fn causing(step: StepField) -> Self {
+        Self::Causing { step }
+    }
+
     pub fn proj(of: Val, field: ProjField) -> Self {
         Self::Proj {
             of: Box::new(of),
@@ -541,7 +549,7 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
-    // Invented attack-frame seat — use step.attacker (or step.subject on attack hooks).
+    // Invented attack-frame seat — use causing.subject (Cond provenance) or step.subject on attack hooks.
     "attack_subject",
 ];
 
@@ -1466,7 +1474,9 @@ fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
         | Val::ThreatAreaOf(of) => validate_val(of),
         Val::Count { set } => validate_set_spec(set),
         Val::EachIn(set) => validate_set_spec(set.as_ref()),
-        Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Memory { .. } => Ok(()),
+        Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Causing { .. } | Val::Memory { .. } => {
+            Ok(())
+        }
     }
 }
 
@@ -3610,8 +3620,9 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 /// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
 /// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
 /// addressed party (often the investigator), not “this card got a leg”.
-/// *the attacking enemy* → `enemy: { step: attacker }` (readable attack referent; **ban**
-/// invented seat `attack_subject`; prefer over opaque `cause_source` in card IR).
+/// *the attacking enemy* → `enemy: { causing: { step: subject } }` — subject of the
+/// **timing Cond's causing attack frame** (`causing_flow == seq.enemy.attack`), **not**
+/// a free-floating field on the current take_damage leaf. Ban seat `attack_subject`.
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3652,7 +3663,9 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "enemy": {
-            "step": "attacker"
+            "causing": {
+              "step": "subject"
+            }
           }
         }
       }
@@ -18244,7 +18257,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "enemy": {
-                "step": "attacker"
+                "step": "subject"
               }
             }
           }
@@ -21839,11 +21852,11 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("enemy"),
-                    Some(&EnvValue::Val(Val::step(StepField::Attacker)))
+                    Some(&EnvValue::Val(Val::causing(StepField::Subject)))
                 );
                 assert!(env.get("target").is_none());
             }
-            other => panic!("expected take_damage to step.attacker, got {other:?}"),
+            other => panic!("expected take_damage to causing.subject, got {other:?}"),
         }
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
