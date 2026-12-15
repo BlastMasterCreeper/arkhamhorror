@@ -220,12 +220,19 @@ pub enum StepField {
     /// World field alignment pending.
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
+    /// General provenance — **not** the readable *attacking enemy* seat (use [`Self::Attacker`]).
     CauseSource,
     /// Typed causing named-flow id for the current effect frame, resolved by **multi-hop**
     /// nest / `provenance_flow_id` ancestry walk (same discipline as [`Self::CauseSource`]).
     /// Skip pure effect leaves (`take_damage` / `deal.assignable` / …); land on the occasion
     /// envelope (e.g. `seq.enemy.attack`). Guard Dog: damage WHEN under enemy attack.
     CausingFlow,
+    /// *The attacking enemy* — readable attack-frame / attack-caused affliction referent.
+    /// On `seq.enemy.attack` ≡ [`Self::Subject`]; on `take_damage`/`take_horror` under
+    /// `causing_flow == seq.enemy.attack` ≡ that attack's enemy (resolved attacker).
+    /// Prefer over [`Self::CauseSource`] in card IR when the paper says *attacking enemy*.
+    /// **Not** env seat sugar `attack_subject`.
+    Attacker,
     /// Affliction **leg recipients** on the current damage/horror frame (set).
     /// Assignable deals may stamp many legs (investigator + assets); singleton when
     /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
@@ -534,7 +541,7 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
-    // Invented attack-frame seat — use step.cause_source (damage) or step.subject (attack).
+    // Invented attack-frame seat — use step.attacker (or step.subject on attack hooks).
     "attack_subject",
 ];
 
@@ -3603,8 +3610,8 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 /// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
 /// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
 /// addressed party (often the investigator), not “this card got a leg”.
-/// *the attacking enemy* → `enemy: { step: cause_source }` (damage-frame attribution; **ban**
-/// invented seat `attack_subject`).
+/// *the attacking enemy* → `enemy: { step: attacker }` (readable attack referent; **ban**
+/// invented seat `attack_subject`; prefer over opaque `cause_source` in card IR).
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3645,7 +3652,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
         "env": {
           "amount": 1,
           "enemy": {
-            "step": "cause_source"
+            "step": "attacker"
           }
         }
       }
@@ -18237,7 +18244,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
             "env": {
               "amount": 1,
               "enemy": {
-                "step": "subject"
+                "step": "attacker"
               }
             }
           }
@@ -21832,11 +21839,11 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("enemy"),
-                    Some(&EnvValue::Val(Val::step(StepField::CauseSource)))
+                    Some(&EnvValue::Val(Val::step(StepField::Attacker)))
                 );
                 assert!(env.get("target").is_none());
             }
-            other => panic!("expected take_damage to cause_source, got {other:?}"),
+            other => panic!("expected take_damage to step.attacker, got {other:?}"),
         }
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");

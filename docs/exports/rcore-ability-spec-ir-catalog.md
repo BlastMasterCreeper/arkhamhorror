@@ -2383,7 +2383,7 @@
           "env": {
             "amount": 1,
             "enemy": {
-              "step": "cause_source"
+              "step": "attacker"
             }
           }
         }
