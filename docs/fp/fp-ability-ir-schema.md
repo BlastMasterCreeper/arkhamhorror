@@ -363,7 +363,8 @@ Val =
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 | `causing_flow` | schema `StepField::CausingFlow`；**多跳** nest / `provenance_flow_id` 上溯，跳过纯效果叶，落在场合信封（如 `seq.enemy.attack`）。01521 Guard Dog：承伤 hook + `eq(causing_flow, seq.enemy.attack)`；**禁止**用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合 |
-| `phase` / `boundary` | schema `StepField::Phase` / `Boundary`；`seq.framework.phase_boundary` 帧参数（01156：end of round = upkeep+ends） |
+| `phase` / `boundary` | schema `StepField::Phase` / `Boundary`；`seq.framework.phase_boundary`（`phase` + `boundary`）与 `seq.framework.round_boundary`（仅 `boundary`；与阶段边界解耦，避免跳过阶段丢失一轮时点） |
+| `token_modifier` | schema `StepField::TokenModifier`；ST.3 揭示混沌标记的数值修正值（01556 稳操胜券：`cmp(step.token_modifier, lt, 0)`） |
 | `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
 | `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。01521：`includes(subjects, source)` |
 
@@ -867,3 +868,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **01521 Guard Dog**：`attack_subject` → `enemy:{step:cause_source}`；禁发明攻击座位字面 |
 | 2026-12-15 | **succeed_by → cmp**：样例 `{succeed_by_at_least:n}` → `cmp(step.succeed_by, ge, lit n)`；机器保留；锚 01544/547/553/573/687/688 |
 | 2026-12-15 | **CondFlat 政策**：保留 schema/normalize；转译优先 tagged/`all`/`cmp`；延后用糖缩短文本；样例去多键 Flat |
+| 2026-12-15 | **`seq.framework.round_boundary` + 条件审计收口**：新增独立轮次边界（解耦阶段跳过），迁 01156/01107/01165/01179；新增 `StepField::TokenModifier`、`CharName::{Resources,Horror}`、`SetSpec::Matching(CandidateFilter)`、`CandidateFilter::{card_code,no_enemies,max_remaining_sanity}`；补全 27 张卡的时点钩子、条件与 `If` 分支 |

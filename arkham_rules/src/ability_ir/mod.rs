@@ -244,8 +244,10 @@ pub enum StepField {
     RevealedSymbols,
     /// `seq.framework.phase_boundary` params: `mythos` / `investigation` / `enemy` / `upkeep`.
     Phase,
-    /// `seq.framework.phase_boundary` params: `begins` / `ends`.
+    /// `seq.framework.phase_boundary` / `seq.framework.round_boundary` params: `begins` / `ends`.
     Boundary,
+    /// Numeric modifier of the revealed chaos token on ST.3 (e.g. `< 0` for Sure Gamble 01556).
+    TokenModifier,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -266,6 +268,8 @@ pub enum ProjField {
 pub enum CharName {
     Clues,
     RemainingSanity,
+    Resources,
+    Horror,
 }
 
 /// Closed set language for [`Val::Count`] / [`Val::EachIn`].
@@ -282,6 +286,8 @@ pub enum SetSpec {
     InvestigatorsAt(Box<Val>),
     /// Cards in an investigator's hand (`ref` controller / …).
     CardsInHandOf(Box<Val>),
+    /// Entities matching a structured [`CandidateFilter`] (composable set; no phrase sugar).
+    Matching(Box<CandidateFilter>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -998,6 +1004,15 @@ pub struct CandidateFilter {
     /// Evade universe: engaged with this seat (usually controller).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engaged_with: Option<Val>,
+    /// Match a specific card code (e.g. `"01117"` Lita Chantler, `"01514"` Wendy's Amulet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_code: Option<String>,
+    /// Location constraint: location currently has no enemies (`01550` Elusive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_enemies: Option<bool>,
+    /// Investigator constraint: remaining sanity ≤ N (`01175` Screeching Byakhee).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_remaining_sanity: Option<i32>,
 }
 
 /// Limit rule — closed. Runtime remaining count is not stored here.
@@ -1482,6 +1497,7 @@ fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
         SetSpec::InvestigatorsInGame => Ok(()),
         SetSpec::EnemiesAt(loc) | SetSpec::InvestigatorsAt(loc) => validate_val(loc),
         SetSpec::CardsInHandOf(who) => validate_val(who),
+        SetSpec::Matching(f) => validate_filter(f),
     }
 }
 
@@ -2461,14 +2477,33 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -2496,14 +2531,33 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -5152,14 +5206,33 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -5238,14 +5311,33 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -5912,14 +6004,33 @@ pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
     "slot": "WOULD"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "origin"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "origin"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -8234,16 +8345,51 @@ pub const WENDY_ADAMS_01505_ELDER_SIGN_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.register",
-        "env": {
-          "bearer": "controller",
-          "lifetime": "duration",
-          "duration": "this_skill_test",
-          "stat": "skill_value",
-          "op": "add",
-          "value": 0,
-          "auto_succeed_if_in_play": "01514"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "card",
+                    "zones": [
+                      "play"
+                    ],
+                    "card_code": "01514"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "auto_succeed": "true"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "stat": "skill_value",
+              "op": "add",
+              "value": 0
+            }
+          }
         }
       }
     }
@@ -8591,8 +8737,60 @@ pub const SCRYING_01690_FREE_JSON: &str = r#"{
           "deck_scope": "any_investigator_or_encounter",
           "top": 3,
           "reorder": "true",
-          "horror_if_traits": "Terror,Omen"
+          "bind_key": "looked_cards"
         }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "any": [
+            {
+              "includes": [
+                {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "looked_cards"
+                      }
+                    },
+                    "field": "traits"
+                  }
+                },
+                {
+                  "lit": "Terror"
+                }
+              ]
+            },
+            {
+              "includes": [
+                {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "looked_cards"
+                      }
+                    },
+                    "field": "traits"
+                  }
+                },
+                {
+                  "lit": "Omen"
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        },
+        "else": "empty"
       }
     }
   ]
@@ -9020,12 +9218,28 @@ pub const COVER_UP_01507_REACTION_JSON: &str = r#"{
     "slot": "WOULD"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "actor"
+        "eq": [
+          {
+            "step": "actor"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
       },
       {
-        "ref": "controller"
+        "eq": [
+          {
+            "step": "location"
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
       }
     ]
   },
@@ -9162,6 +9376,48 @@ pub const NECRONOMICON_01509_CONSTANT_JSON: &str = r#"{
 }"#;
 
 /// 01509 The Necronomicon — `revelation` + `constant` + `action`.
+/// 01509 The Necronomicon — `constant:1`: cannot leave play while it has 1 or more horror on it.
+pub const NECRONOMICON_01509_CONSTANT_1_JSON: &str = r#"{
+  "ability_id": "constant:1",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "horror"
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "leave_play"
+        }
+      }
+    }
+  ]
+}"#;
+
 pub const NECRONOMICON_01509_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
@@ -9193,14 +9449,33 @@ pub const NECRONOMICON_01509_ACTION_JSON: &str = r#"{
           }
         },
         "then": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "card": {
-                "ref": "source"
-              },
-              "if_no_token": "horror"
-            }
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "char": {
+                    "of": {
+                      "ref": "source"
+                    },
+                    "name": "horror"
+                  }
+                },
+                {
+                  "lit": 0
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": {
+                    "ref": "source"
+                  }
+                }
+              }
+            },
+            "else": "empty"
           }
         }
       }
@@ -9214,7 +9489,7 @@ pub const ON_THE_LAM_01510_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.ability.resolve",
+    "flow_id": "seq.turn.begin",
     "slot": "AFTER"
   },
   "condition": {
@@ -9321,7 +9596,20 @@ pub const HOSPITAL_DEBTS_01511_FORCED_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "resources"
+        }
+      },
+      "op": "lt",
+      "right": {
+        "lit": 6
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -9331,8 +9619,7 @@ pub const HOSPITAL_DEBTS_01511_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.modify_xp",
         "env": {
           "amount": -2,
-          "investigator": "controller",
-          "if_source_resources_lt": 6
+          "investigator": "controller"
         }
       }
     }
@@ -9571,18 +9858,71 @@ pub const MACHETE_01520_ACTION_JSON: &str = r#"{
                 }
               },
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "only_engaged_enemy": "memory:picked_enemy",
-                    "apply_mode": "consume_choose_one_leg"
-                  }
+                "if": {
+                  "pred": {
+                    "all": [
+                      {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "matching": {
+                                  "entity": "enemy",
+                                  "engaged_with": {
+                                    "ref": "controller"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "eq",
+                          "right": {
+                            "lit": 1
+                          }
+                        }
+                      },
+                      {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "matching": {
+                                  "entity": "enemy",
+                                  "engaged_with": {
+                                    "ref": "controller"
+                                  },
+                                  "other_than": {
+                                    "memory": {
+                                      "key": "picked_enemy"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "eq",
+                          "right": {
+                            "lit": 0
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
+                  },
+                  "else": "empty"
                 }
               }
             ],
@@ -9824,14 +10164,33 @@ pub const BARRICADE_01538_FORCED_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "origin"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "origin"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -10106,7 +10465,8 @@ pub const ELUSIVE_01550_PLAY_JSON: &str = r#"{
             "candidates": {
               "filter": {
                 "entity": "location",
-                "revealed": true
+                "revealed": true,
+                "no_enemies": true
               }
             },
             "cont": {
@@ -10115,8 +10475,7 @@ pub const ELUSIVE_01550_PLAY_JSON: &str = r#"{
                 "env": {
                   "move_kind": "move_to",
                   "subject": "controller",
-                  "destination": "memory:picked_location",
-                  "require_no_enemies": "true"
+                  "destination": "memory:picked_location"
                 }
               }
             }
@@ -10247,7 +10606,22 @@ pub const SURE_GAMBLE_01556_PLAY_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "performing_is": "controller"
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "cmp": {
+          "left": {
+            "step": "token_modifier"
+          },
+          "op": "lt",
+          "right": {
+            "lit": 0
+          }
+        }
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -10715,11 +11089,18 @@ pub const MIND_WIPE_01568_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.ability.resolve",
+    "flow_id": "seq.framework.phase_boundary",
     "slot": "AFTER"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "begins"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -11540,28 +11921,18 @@ pub const ARKHAM_WOODS_01154_CONSTANT_JSON: &str = r#"{
 
 /// 01156 Ritual Site — `forced`.
 ///
-/// *At the end of the round* → `(seq.framework.phase_boundary, WHEN)` +
-/// `phase=upkeep ∧ boundary=ends` (upkeep ends formalizes end of round).
+/// *At the end of the round* → `(seq.framework.round_boundary, WHEN)` +
+/// `boundary=ends` (distinct from phase_boundary so skipped phases do not lose round timing).
 /// Cond: fewer than 2 clues per investigator on this location.
 pub const RITUAL_SITE_01156_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.framework.phase_boundary",
+    "flow_id": "seq.framework.round_boundary",
     "slot": "WHEN"
   },
   "condition": {
     "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "upkeep"
-          }
-        ]
-      },
       {
         "eq": [
           {
@@ -11787,11 +12158,18 @@ pub const FROZEN_IN_FEAR_01164_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "ref": "triggerer"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -11885,11 +12263,18 @@ pub const DISSONANT_VOICES_01165_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -11931,31 +12316,68 @@ pub const CRYPT_CHILL_01167_REVELATION_JSON: &str = r#"{
         },
         "on_fail": [
           {
-            "ask": {
-              "ask_id": "01167:discard_asset",
-              "kind": "target_entity",
-              "bind_key": "picked_asset",
-              "candidates": {
-                "filter": {
-                  "entity": "card",
-                  "zones": [
-                    "play"
-                  ],
-                  "card_types": [
-                    "asset"
-                  ],
-                  "owned_by": {
-                    "ref": "triggerer"
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "matching": {
+                          "entity": "card",
+                          "zones": [
+                            "play"
+                          ],
+                          "card_types": [
+                            "asset"
+                          ],
+                          "owned_by": {
+                            "ref": "triggerer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
                   }
                 }
               },
-              "cont": {
+              "then": {
+                "ask": {
+                  "ask_id": "01167:discard_asset",
+                  "kind": "target_entity",
+                  "bind_key": "picked_asset",
+                  "candidates": {
+                    "filter": {
+                      "entity": "card",
+                      "zones": [
+                        "play"
+                      ],
+                      "card_types": [
+                        "asset"
+                      ],
+                      "owned_by": {
+                        "ref": "triggerer"
+                      }
+                    }
+                  },
+                  "cont": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": "memory:picked_asset"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
                 "flow": {
-                  "flow_id": "seq.effect.discard_card",
+                  "flow_id": "seq.effect.take_damage",
                   "env": {
-                    "card": "memory:picked_asset",
-                    "fallback_damage": 2,
-                    "investigator": "triggerer"
+                    "amount": 2,
+                    "target": "triggerer"
                   }
                 }
               }
@@ -12094,12 +12516,50 @@ pub const MYSTERIOUS_CHANTING_01171_REVELATION_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.place_doom",
-        "env": {
-          "amount": 2,
-          "target_nearest_trait": "Cultist",
-          "fallback_search_draw": "Cultist"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 2,
+              "target_nearest_trait": "Cultist"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.effect.search",
+            "env": {
+              "area": "encounter_deck_and_discard",
+              "filter_trait": "Cultist",
+              "take_count": 1,
+              "then_draw": "true",
+              "shuffle": "encounter_deck"
+            }
+          }
         }
       }
     }
@@ -12639,8 +13099,8 @@ pub const UMORDHOTH_01157_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
   },
   "condition": {
     "always": null
@@ -12670,7 +13130,28 @@ pub const UMORDHOTH_01157_ACTION_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "count": {
+          "set": {
+            "matching": {
+              "entity": "card",
+              "zones": [
+                "play"
+              ],
+              "owned_by": {
+                "ref": "triggerer"
+              },
+              "card_code": "01117"
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -12679,8 +13160,7 @@ pub const UMORDHOTH_01157_ACTION_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.scenario.resolution",
         "env": {
-          "resolution": "R3",
-          "require_control": "01117"
+          "resolution": "R3"
         }
       }
     }
@@ -12692,11 +13172,32 @@ pub const WIZARD_OF_THE_ORDER_01170_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "mythos"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -12753,7 +13254,25 @@ pub const SCREECHING_BYAKHEE_01175_CONSTANT_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "count": {
+          "set": {
+            "matching": {
+              "entity": "investigator",
+              "engaged_with": {
+                "ref": "source"
+              },
+              "max_remaining_sanity": 4
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -12768,8 +13287,7 @@ pub const SCREECHING_BYAKHEE_01175_CONSTANT_JSON: &str = r#"{
           "lifetime": "while_in_play",
           "stat": "enemy_fight",
           "op": "add",
-          "value": 1,
-          "if_engaged_sanity_le": 4
+          "value": 1
         }
       }
     },
@@ -12783,8 +13301,7 @@ pub const SCREECHING_BYAKHEE_01175_CONSTANT_JSON: &str = r#"{
           "lifetime": "while_in_play",
           "stat": "enemy_evade",
           "op": "add",
-          "value": 1,
-          "if_engaged_sanity_le": 4
+          "value": 1
         }
       }
     }
@@ -12813,17 +13330,70 @@ pub const YITHIAN_OBSERVER_01177_FORCED_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "investigator": {
-            "step": "target"
-          },
-          "zone": "hand",
-          "amount": 1,
-          "random": "true",
-          "fallback_attack_bonus_damage": 1,
-          "fallback_attack_bonus_horror": 1
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "cards_in_hand_of": {
+                    "step": "target"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "investigator": {
+                "step": "target"
+              },
+              "zone": "hand",
+              "amount": 1,
+              "random": "true"
+            }
+          }
+        },
+        "else": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": {
+                    "ref": "source"
+                  },
+                  "lifetime": "duration",
+                  "duration": "this_attack",
+                  "plan_kind": "attack_damage",
+                  "op": "add",
+                  "value": 1
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": {
+                    "ref": "source"
+                  },
+                  "lifetime": "duration",
+                  "duration": "this_attack",
+                  "plan_kind": "attack_horror",
+                  "op": "add",
+                  "value": 1
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -12835,11 +13405,18 @@ pub const RELENTLESS_DARK_YOUNG_01179_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -12976,11 +13553,32 @@ pub const THEYRE_GETTING_OUT_01107_FORCED_0_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "enemy"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -13003,11 +13601,18 @@ pub const THEYRE_GETTING_OUT_01107_FORCED_1_JSON: &str = r#"{
   "ability_id": "forced:1",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -22552,6 +23157,7 @@ mod tests {
             COVER_UP_01507_FORCED_JSON,
             NECRONOMICON_01509_REVELATION_JSON,
             NECRONOMICON_01509_CONSTANT_JSON,
+            NECRONOMICON_01509_CONSTANT_1_JSON,
             NECRONOMICON_01509_ACTION_JSON,
             ON_THE_LAM_01510_PLAY_JSON,
             HOSPITAL_DEBTS_01511_REVELATION_JSON,
@@ -22604,21 +23210,17 @@ mod tests {
     #[test]
     fn rcore_r12_remaining_encounter_cards_load() {
         let ritual = load_ability_json(RITUAL_SITE_01156_FORCED_JSON).expect("01156");
-        assert_eq!(ritual.hook.flow_id, "seq.framework.phase_boundary");
+        assert_eq!(ritual.hook.flow_id, "seq.framework.round_boundary");
         assert_eq!(ritual.hook.slot, HookSlot::When);
         match ritual.condition.normalize() {
             Cond::Tagged(CondTagged::All(parts)) => {
-                assert_eq!(parts.len(), 3);
+                assert_eq!(parts.len(), 2);
                 assert_eq!(
                     parts[0],
-                    Cond::eq(Val::step(StepField::Phase), Val::lit_str("upkeep"))
-                );
-                assert_eq!(
-                    parts[1],
                     Cond::eq(Val::step(StepField::Boundary), Val::lit_str("ends"))
                 );
                 assert_eq!(
-                    parts[2],
+                    parts[1],
                     Cond::Tagged(CondTagged::Cmp {
                         left: Val::Char {
                             of: Box::new(Val::entity(EntityRef::Source)),
@@ -24850,5 +25452,60 @@ mod tests {
         let again_eff = serde_json::to_string(&eff).unwrap();
         let eff2 = load_eff_json(&again_eff).unwrap();
         assert_eq!(eff, eff2);
+    }
+
+    #[test]
+    fn condition_audit_round_boundary_and_new_primitives() {
+        // Round boundary is distinct from phase_boundary (phases can be skipped).
+        for json in [
+            RITUAL_SITE_01156_FORCED_JSON,
+            THEYRE_GETTING_OUT_01107_FORCED_1_JSON,
+            DISSONANT_VOICES_01165_FORCED_JSON,
+            RELENTLESS_DARK_YOUNG_01179_FORCED_JSON,
+        ] {
+            let spec = load_ability_json(json).unwrap();
+            assert_eq!(spec.hook.flow_id, "seq.framework.round_boundary");
+            assert_eq!(spec.hook.slot, HookSlot::When);
+        }
+
+        // Phase & turn hooks replaced placeholder seq.ability.resolve.
+        assert_eq!(
+            load_ability_json(ON_THE_LAM_01510_PLAY_JSON).unwrap().hook.flow_id,
+            "seq.turn.begin"
+        );
+        assert_eq!(
+            load_ability_json(MIND_WIPE_01568_PLAY_JSON).unwrap().hook.flow_id,
+            "seq.framework.phase_boundary"
+        );
+        assert_eq!(
+            load_ability_json(THEYRE_GETTING_OUT_01107_FORCED_0_JSON).unwrap().hook.flow_id,
+            "seq.framework.phase_boundary"
+        );
+        assert_eq!(
+            load_ability_json(WIZARD_OF_THE_ORDER_01170_FORCED_JSON).unwrap().hook.flow_id,
+            "seq.framework.phase_boundary"
+        );
+        assert_eq!(
+            load_ability_json(UMORDHOTH_01157_FORCED_JSON).unwrap().hook.flow_id,
+            "seq.turn.end"
+        );
+        assert_eq!(
+            load_ability_json(FROZEN_IN_FEAR_01164_FORCED_JSON).unwrap().hook.flow_id,
+            "seq.turn.end"
+        );
+
+        // New primitives: TokenModifier, CharName::{Resources,Horror}, SetSpec::Matching, CandidateFilter fields.
+        let sure = load_ability_json(SURE_GAMBLE_01556_PLAY_JSON).unwrap();
+        assert!(format!("{sure:?}").contains("TokenModifier"));
+        let debts = load_ability_json(HOSPITAL_DEBTS_01511_FORCED_JSON).unwrap();
+        assert!(format!("{debts:?}").contains("Resources"));
+        let necro_c1 = load_ability_json(NECRONOMICON_01509_CONSTANT_1_JSON).unwrap();
+        assert!(format!("{necro_c1:?}").contains("Horror"));
+        let byakhee = load_ability_json(SCREECHING_BYAKHEE_01175_CONSTANT_JSON).unwrap();
+        assert!(format!("{byakhee:?}").contains("max_remaining_sanity: Some(4)"));
+        let elusive = load_ability_json(ELUSIVE_01550_PLAY_JSON).unwrap();
+        assert!(format!("{elusive:?}").contains("no_enemies: Some(true)"));
+        let umor_act = load_ability_json(UMORDHOTH_01157_ACTION_JSON).unwrap();
+        assert!(format!("{umor_act:?}").contains("card_code: Some(\"01117\")"));
     }
 }

@@ -240,6 +240,7 @@
 | `seq.ability.resolve` | Initiation / Forced 效果体装载帧 | 禁真空：树在此 RESOLVE 内解释 |
 | `seq.skill_test` | Skill Test Timing（**一条**；`params.skill`） | 显现内检定、行动检定 nest |
 | `seq.framework.phase_boundary` | 阶段 begins/ends（G6 · 单条） | `phase`+`boundary`；TC.kind=`{phase}_phase_{boundary}` |
+| `seq.framework.round_boundary` | 轮次 begins/ends（与阶段边界独立，阶段可跳过） | `boundary`（`begins`/`ends`）；不污染 `phase_boundary` |
 | `seq.framework.investigation_phase_ends` | 上条别名（调查结束） | Fire! / 地点 Forced |
 
 **已有横切**：`ResolutionSequenceStack`、`RulesMemory`、`ApplicationContext`（gain）、`TimingBus`+LISTENER、`EnterHandTimingPolicy`（仅 SOURCE_ORDER）。

@@ -735,16 +735,51 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": "controller",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "stat": "skill_value",
-                "op": "add",
-                "value": 0,
-                "auto_succeed_if_in_play": "01514"
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "matching": {
+                          "entity": "card",
+                          "zones": [
+                            "play"
+                          ],
+                          "card_code": "01514"
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "auto_succeed": "true"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_value",
+                    "op": "add",
+                    "value": 0
+                  }
+                }
               }
             }
           }
@@ -1106,12 +1141,28 @@
           "slot": "WOULD"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "actor"
+              "eq": [
+                {
+                  "step": "actor"
+                },
+                {
+                  "ref": "controller"
+                }
+              ]
             },
             {
-              "ref": "controller"
+              "eq": [
+                {
+                  "step": "location"
+                },
+                {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1327,6 +1378,46 @@
         ]
       },
       {
+        "ability_id": "constant:1",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "source"
+                },
+                "name": "horror"
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "forbid_intent": "leave_play"
+              }
+            }
+          }
+        ]
+      },
+      {
         "ability_id": "action:0",
         "ability_kind": "action",
         "hook": {
@@ -1357,14 +1448,33 @@
                 }
               },
               "then": {
-                "flow": {
-                  "flow_id": "seq.effect.discard_card",
-                  "env": {
-                    "card": {
-                      "ref": "source"
-                    },
-                    "if_no_token": "horror"
-                  }
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "char": {
+                          "of": {
+                            "ref": "source"
+                          },
+                          "name": "horror"
+                        }
+                      },
+                      {
+                        "lit": 0
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
+                    }
+                  },
+                  "else": "empty"
                 }
               }
             }
@@ -1409,7 +1519,7 @@
         "ability_kind": "play",
         "play_form": "fast_timing",
         "hook": {
-          "flow_id": "seq.ability.resolve",
+          "flow_id": "seq.turn.begin",
           "slot": "AFTER"
         },
         "condition": {
@@ -1570,7 +1680,20 @@
           "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "source"
+                },
+                "name": "resources"
+              }
+            },
+            "op": "lt",
+            "right": {
+              "lit": 6
+            }
+          }
         },
         "limit": "unlimited",
         "costs": [],
@@ -1580,8 +1703,7 @@
               "flow_id": "seq.effect.modify_xp",
               "env": {
                 "amount": -2,
-                "investigator": "controller",
-                "if_source_resources_lt": 6
+                "investigator": "controller"
               }
             }
           }
@@ -2826,18 +2948,71 @@
                       }
                     },
                     {
-                      "flow": {
-                        "flow_id": "seq.effect.register",
-                        "env": {
-                          "bearer": "controller",
-                          "lifetime": "duration",
-                          "duration": "this_skill_test",
-                          "plan_kind": "attack_damage",
-                          "op": "add",
-                          "value": 1,
-                          "only_engaged_enemy": "memory:picked_enemy",
-                          "apply_mode": "consume_choose_one_leg"
-                        }
+                      "if": {
+                        "pred": {
+                          "all": [
+                            {
+                              "cmp": {
+                                "left": {
+                                  "count": {
+                                    "set": {
+                                      "matching": {
+                                        "entity": "enemy",
+                                        "engaged_with": {
+                                          "ref": "controller"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "op": "eq",
+                                "right": {
+                                  "lit": 1
+                                }
+                              }
+                            },
+                            {
+                              "cmp": {
+                                "left": {
+                                  "count": {
+                                    "set": {
+                                      "matching": {
+                                        "entity": "enemy",
+                                        "engaged_with": {
+                                          "ref": "controller"
+                                        },
+                                        "other_than": {
+                                          "memory": {
+                                            "key": "picked_enemy"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "op": "eq",
+                                "right": {
+                                  "lit": 0
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.register",
+                            "env": {
+                              "bearer": "controller",
+                              "lifetime": "duration",
+                              "duration": "this_skill_test",
+                              "plan_kind": "attack_damage",
+                              "op": "add",
+                              "value": 1,
+                              "apply_mode": "consume_choose_one_leg"
+                            }
+                          }
+                        },
+                        "else": "empty"
                       }
                     }
                   ],
@@ -4712,14 +4887,33 @@
           "slot": "WHEN"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "origin"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "origin"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -6110,7 +6304,8 @@
                   "candidates": {
                     "filter": {
                       "entity": "location",
-                      "revealed": true
+                      "revealed": true,
+                      "no_enemies": true
                     }
                   },
                   "cont": {
@@ -6119,8 +6314,7 @@
                       "env": {
                         "move_kind": "move_to",
                         "subject": "controller",
-                        "destination": "memory:picked_location",
-                        "require_no_enemies": "true"
+                        "destination": "memory:picked_location"
                       }
                     }
                   }
@@ -6662,7 +6856,22 @@
           "slot": "AFTER"
         },
         "condition": {
-          "performing_is": "controller"
+          "all": [
+            {
+              "performing_is": "controller"
+            },
+            {
+              "cmp": {
+                "left": {
+                  "step": "token_modifier"
+                },
+                "op": "lt",
+                "right": {
+                  "lit": 0
+                }
+              }
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -8141,11 +8350,18 @@
         "ability_kind": "play",
         "play_form": "fast_timing",
         "hook": {
-          "flow_id": "seq.ability.resolve",
+          "flow_id": "seq.framework.phase_boundary",
           "slot": "AFTER"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "begins"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -11531,7 +11747,7 @@
               "env": {
                 "amount": 1,
                 "direct": "true",
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -13299,8 +13515,60 @@
                 "deck_scope": "any_investigator_or_encounter",
                 "top": 3,
                 "reorder": "true",
-                "horror_if_traits": "Terror,Omen"
+                "bind_key": "looked_cards"
               }
+            }
+          },
+          {
+            "if": {
+              "pred": {
+                "any": [
+                  {
+                    "includes": [
+                      {
+                        "proj": {
+                          "of": {
+                            "memory": {
+                              "key": "looked_cards"
+                            }
+                          },
+                          "field": "traits"
+                        }
+                      },
+                      {
+                        "lit": "Terror"
+                      }
+                    ]
+                  },
+                  {
+                    "includes": [
+                      {
+                        "proj": {
+                          "of": {
+                            "memory": {
+                              "key": "looked_cards"
+                            }
+                          },
+                          "field": "traits"
+                        }
+                      },
+                      {
+                        "lit": "Omen"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.take_horror",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "controller"
+                  }
+                }
+              },
+              "else": "empty"
             }
           }
         ]

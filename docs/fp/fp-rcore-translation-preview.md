@@ -916,14 +916,33 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -958,14 +977,33 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -3881,14 +3919,33 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -4210,14 +4267,33 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     "slot": "AFTER"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "destination"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -4930,14 +5006,33 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WOULD"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "origin"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "origin"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -8112,16 +8207,51 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.register",
-        "env": {
-          "bearer": "controller",
-          "lifetime": "duration",
-          "duration": "this_skill_test",
-          "stat": "skill_value",
-          "op": "add",
-          "value": 0,
-          "auto_succeed_if_in_play": "01514"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "card",
+                    "zones": [
+                      "play"
+                    ],
+                    "card_code": "01514"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "auto_succeed": "true"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.effect.register",
+            "env": {
+              "bearer": "controller",
+              "lifetime": "duration",
+              "duration": "this_skill_test",
+              "stat": "skill_value",
+              "op": "add",
+              "value": 0
+            }
+          }
         }
       }
     }
@@ -8643,8 +8773,60 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "deck_scope": "any_investigator_or_encounter",
           "top": 3,
           "reorder": "true",
-          "horror_if_traits": "Terror,Omen"
+          "bind_key": "looked_cards"
         }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "any": [
+            {
+              "includes": [
+                {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "looked_cards"
+                      }
+                    },
+                    "field": "traits"
+                  }
+                },
+                {
+                  "lit": "Terror"
+                }
+              ]
+            },
+            {
+              "includes": [
+                {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "looked_cards"
+                      }
+                    },
+                    "field": "traits"
+                  }
+                },
+                {
+                  "lit": "Omen"
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.take_horror",
+            "env": {
+              "amount": 1,
+              "investigator": "controller"
+            }
+          }
+        },
+        "else": "empty"
       }
     }
   ]
@@ -9302,12 +9484,28 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WOULD"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "actor"
+        "eq": [
+          {
+            "step": "actor"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
       },
       {
-        "ref": "controller"
+        "eq": [
+          {
+            "step": "location"
+          },
+          {
+            "location_of": {
+              "ref": "controller"
+            }
+          }
+        ]
       }
     ]
   },
@@ -9461,6 +9659,51 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
+**`constant:1`**
+
+```json
+{
+  "ability_id": "constant:1",
+  "ability_kind": "constant",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "horror"
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.effect.register",
+        "env": {
+          "bearer": {
+            "ref": "source"
+          },
+          "lifetime": "while_in_play",
+          "forbid_intent": "leave_play"
+        }
+      }
+    }
+  ]
+}
+```
+
 **`action:0`**
 
 ```json
@@ -9495,14 +9738,33 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "then": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "card": {
-                "ref": "source"
-              },
-              "if_no_token": "horror"
-            }
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "char": {
+                    "of": {
+                      "ref": "source"
+                    },
+                    "name": "horror"
+                  }
+                },
+                {
+                  "lit": 0
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": {
+                    "ref": "source"
+                  }
+                }
+              }
+            },
+            "else": "empty"
           }
         }
       }
@@ -9525,7 +9787,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.ability.resolve",
+    "flow_id": "seq.turn.begin",
     "slot": "AFTER"
   },
   "condition": {
@@ -9649,7 +9911,20 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "char": {
+          "of": {
+            "ref": "source"
+          },
+          "name": "resources"
+        }
+      },
+      "op": "lt",
+      "right": {
+        "lit": 6
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -9659,8 +9934,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "flow_id": "seq.effect.modify_xp",
         "env": {
           "amount": -2,
-          "investigator": "controller",
-          "if_source_resources_lt": 6
+          "investigator": "controller"
         }
       }
     }
@@ -9935,18 +10209,71 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 }
               },
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "only_engaged_enemy": "memory:picked_enemy",
-                    "apply_mode": "consume_choose_one_leg"
-                  }
+                "if": {
+                  "pred": {
+                    "all": [
+                      {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "matching": {
+                                  "entity": "enemy",
+                                  "engaged_with": {
+                                    "ref": "controller"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "eq",
+                          "right": {
+                            "lit": 1
+                          }
+                        }
+                      },
+                      {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "matching": {
+                                  "entity": "enemy",
+                                  "engaged_with": {
+                                    "ref": "controller"
+                                  },
+                                  "other_than": {
+                                    "memory": {
+                                      "key": "picked_enemy"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "eq",
+                          "right": {
+                            "lit": 0
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
+                  },
+                  "else": "empty"
                 }
               }
             ],
@@ -10289,14 +10616,33 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "all": [
       {
-        "step": "origin"
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_type"
+            }
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
       },
       {
-        "location_of": {
-          "ref": "source"
-        }
+        "eq": [
+          {
+            "step": "origin"
+          },
+          {
+            "location_of": {
+              "ref": "source"
+            }
+          }
+        ]
       }
     ]
   },
@@ -10607,7 +10953,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "candidates": {
               "filter": {
                 "entity": "location",
-                "revealed": true
+                "revealed": true,
+                "no_enemies": true
               }
             },
             "cont": {
@@ -10616,8 +10963,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "env": {
                   "move_kind": "move_to",
                   "subject": "controller",
-                  "destination": "memory:picked_location",
-                  "require_no_enemies": "true"
+                  "destination": "memory:picked_location"
                 }
               }
             }
@@ -10769,7 +11115,22 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "AFTER"
   },
   "condition": {
-    "performing_is": "controller"
+    "all": [
+      {
+        "performing_is": "controller"
+      },
+      {
+        "cmp": {
+          "left": {
+            "step": "token_modifier"
+          },
+          "op": "lt",
+          "right": {
+            "lit": 0
+          }
+        }
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -11335,11 +11696,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.ability.resolve",
+    "flow_id": "seq.framework.phase_boundary",
     "slot": "AFTER"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "begins"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -12414,21 +12782,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.framework.phase_boundary",
+    "flow_id": "seq.framework.round_boundary",
     "slot": "WHEN"
   },
   "condition": {
     "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "upkeep"
-          }
-        ]
-      },
       {
         "eq": [
           {
@@ -12678,11 +13036,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "ref": "triggerer"
+      },
+      {
+        "ref": "active_investigator"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -12793,11 +13158,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -12846,31 +13218,68 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         },
         "on_fail": [
           {
-            "ask": {
-              "ask_id": "01167:discard_asset",
-              "kind": "target_entity",
-              "bind_key": "picked_asset",
-              "candidates": {
-                "filter": {
-                  "entity": "card",
-                  "zones": [
-                    "play"
-                  ],
-                  "card_types": [
-                    "asset"
-                  ],
-                  "owned_by": {
-                    "ref": "triggerer"
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "matching": {
+                          "entity": "card",
+                          "zones": [
+                            "play"
+                          ],
+                          "card_types": [
+                            "asset"
+                          ],
+                          "owned_by": {
+                            "ref": "triggerer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
                   }
                 }
               },
-              "cont": {
+              "then": {
+                "ask": {
+                  "ask_id": "01167:discard_asset",
+                  "kind": "target_entity",
+                  "bind_key": "picked_asset",
+                  "candidates": {
+                    "filter": {
+                      "entity": "card",
+                      "zones": [
+                        "play"
+                      ],
+                      "card_types": [
+                        "asset"
+                      ],
+                      "owned_by": {
+                        "ref": "triggerer"
+                      }
+                    }
+                  },
+                  "cont": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": "memory:picked_asset"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
                 "flow": {
-                  "flow_id": "seq.effect.discard_card",
+                  "flow_id": "seq.effect.take_damage",
                   "env": {
-                    "card": "memory:picked_asset",
-                    "fallback_damage": 2,
-                    "investigator": "triggerer"
+                    "amount": 2,
+                    "target": "triggerer"
                   }
                 }
               }
@@ -13033,12 +13442,50 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.place_doom",
-        "env": {
-          "amount": 2,
-          "target_nearest_trait": "Cultist",
-          "fallback_search_draw": "Cultist"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.place_doom",
+            "env": {
+              "amount": 2,
+              "target_nearest_trait": "Cultist"
+            }
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.effect.search",
+            "env": {
+              "area": "encounter_deck_and_discard",
+              "filter_trait": "Cultist",
+              "take_count": 1,
+              "then_draw": "true",
+              "shuffle": "encounter_deck"
+            }
+          }
         }
       }
     }
@@ -13673,8 +14120,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.turn.end",
+    "slot": "WHEN"
   },
   "condition": {
     "always": null
@@ -13707,7 +14154,28 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "count": {
+          "set": {
+            "matching": {
+              "entity": "card",
+              "zones": [
+                "play"
+              ],
+              "owned_by": {
+                "ref": "triggerer"
+              },
+              "card_code": "01117"
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -13716,8 +14184,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.scenario.resolution",
         "env": {
-          "resolution": "R3",
-          "require_control": "01117"
+          "resolution": "R3"
         }
       }
     }
@@ -13740,11 +14207,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "mythos"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -13822,7 +14310,25 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "RESOLVE"
   },
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "count": {
+          "set": {
+            "matching": {
+              "entity": "investigator",
+              "engaged_with": {
+                "ref": "source"
+              },
+              "max_remaining_sanity": 4
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -13837,8 +14343,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "lifetime": "while_in_play",
           "stat": "enemy_fight",
           "op": "add",
-          "value": 1,
-          "if_engaged_sanity_le": 4
+          "value": 1
         }
       }
     },
@@ -13852,8 +14357,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "lifetime": "while_in_play",
           "stat": "enemy_evade",
           "op": "add",
-          "value": 1,
-          "if_engaged_sanity_le": 4
+          "value": 1
         }
       }
     }
@@ -13892,17 +14396,70 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "investigator": {
-            "step": "target"
-          },
-          "zone": "hand",
-          "amount": 1,
-          "random": "true",
-          "fallback_attack_bonus_damage": 1,
-          "fallback_attack_bonus_horror": 1
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "cards_in_hand_of": {
+                    "step": "target"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.discard_card",
+            "env": {
+              "investigator": {
+                "step": "target"
+              },
+              "zone": "hand",
+              "amount": 1,
+              "random": "true"
+            }
+          }
+        },
+        "else": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": {
+                    "ref": "source"
+                  },
+                  "lifetime": "duration",
+                  "duration": "this_attack",
+                  "plan_kind": "attack_damage",
+                  "op": "add",
+                  "value": 1
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.register",
+                "env": {
+                  "bearer": {
+                    "ref": "source"
+                  },
+                  "lifetime": "duration",
+                  "duration": "this_attack",
+                  "plan_kind": "attack_horror",
+                  "op": "add",
+                  "value": 1
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -13924,11 +14481,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -14091,11 +14655,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "enemy"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -14121,11 +14706,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:1",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.round_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "eq": [
+      {
+        "step": "boundary"
+      },
+      {
+        "lit": "ends"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],

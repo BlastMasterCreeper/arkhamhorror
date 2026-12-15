@@ -227,6 +227,7 @@
 | `seq.agenda.advance` / `seq.act.advance` | Agenda/Act advance | **保留** |
 | `seq.act_agenda.resolve_back` | 背面结算 | **保留** |
 | `seq.framework.phase_boundary` | 各阶段 begins/ends | **已铸**（G6 · **一条**）；`phase`+`boundary` params；TC.kind 仍细分；旧 `investigation_phase_ends` 别名 |
+| `seq.framework.round_boundary` | 轮次 begins/ends | **已铸**（与 `phase_boundary` 独立）；`boundary` param（`begins`/`ends`）；阶段可跳过（如 R1 跳过神话），轮次时点不绑定具体阶段 |
 | `seq.interrupt.cancel` / `ignore` | Cancel / Ignore | **保留** |
 | `seq.replace.instead` | Instead / Would | **保留** |
 | `seq.ability.resolve` | Initiation 装载 | **保留**（工程帧，非词条） |

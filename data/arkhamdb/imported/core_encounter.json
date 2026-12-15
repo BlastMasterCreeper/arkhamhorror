@@ -266,11 +266,32 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.phase_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "phase"
+                },
+                {
+                  "lit": "enemy"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -291,11 +312,18 @@
         "ability_id": "forced:1",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -690,14 +718,33 @@
           "slot": "AFTER"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "destination"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -776,14 +823,33 @@
           "slot": "AFTER"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "destination"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -795,7 +861,7 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "investigator": "mover"
+                "target": "mover"
               }
             }
           }
@@ -2223,14 +2289,33 @@
           "slot": "AFTER"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "destination"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -2463,7 +2548,7 @@
                       "flow_id": "seq.effect.take_damage",
                       "env": {
                         "amount": 2,
-                        "investigator": "triggerer"
+                        "target": "triggerer"
                       }
                     }
                   }
@@ -3700,14 +3785,33 @@
           "slot": "AFTER"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "destination"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -3730,7 +3834,7 @@
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 1,
-                          "investigator": "mover"
+                          "target": "mover"
                         }
                       }
                     },
@@ -3800,14 +3904,33 @@
           "slot": "WOULD"
         },
         "condition": {
-          "eq": [
+          "all": [
             {
-              "step": "origin"
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
             },
             {
-              "location_of": {
-                "ref": "source"
-              }
+              "eq": [
+                {
+                  "step": "origin"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
             }
           ]
         },
@@ -4163,21 +4286,11 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.framework.phase_boundary",
+          "flow_id": "seq.framework.round_boundary",
           "slot": "WHEN"
         },
         "condition": {
           "all": [
-            {
-              "eq": [
-                {
-                  "step": "phase"
-                },
-                {
-                  "lit": "upkeep"
-                }
-              ]
-            },
             {
               "eq": [
                 {
@@ -4291,8 +4404,8 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.turn.end",
+          "slot": "WHEN"
         },
         "condition": {
           "always": null
@@ -4320,7 +4433,28 @@
           "slot": "RESOLVE"
         },
         "condition": {
-          "always": null
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "card",
+                    "zones": [
+                      "play"
+                    ],
+                    "owned_by": {
+                      "ref": "triggerer"
+                    },
+                    "card_code": "01117"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
         },
         "limit": "unlimited",
         "costs": [],
@@ -4329,8 +4463,7 @@
             "flow": {
               "flow_id": "seq.scenario.resolution",
               "env": {
-                "resolution": "R3",
-                "require_control": "01117"
+                "resolution": "R3"
               }
             }
           }
@@ -4453,7 +4586,7 @@
                                 "flow_id": "seq.effect.take_damage",
                                 "env": {
                                   "amount": 1,
-                                  "investigator": "triggerer"
+                                  "target": "triggerer"
                                 }
                               }
                             },
@@ -4649,7 +4782,7 @@
                       "amount": {
                         "step": "fail_by"
                       },
-                      "investigator": "triggerer"
+                      "target": "triggerer"
                     }
                   }
                 }
@@ -4863,11 +4996,18 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.turn.end",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "ref": "triggerer"
+            },
+            {
+              "ref": "active_investigator"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -5017,11 +5157,18 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -5170,31 +5317,68 @@
               },
               "on_fail": [
                 {
-                  "ask": {
-                    "ask_id": "01167:discard_asset",
-                    "kind": "target_entity",
-                    "bind_key": "picked_asset",
-                    "candidates": {
-                      "filter": {
-                        "entity": "card",
-                        "zones": [
-                          "play"
-                        ],
-                        "card_types": [
-                          "asset"
-                        ],
-                        "owned_by": {
-                          "ref": "triggerer"
+                  "if": {
+                    "pred": {
+                      "cmp": {
+                        "left": {
+                          "count": {
+                            "set": {
+                              "matching": {
+                                "entity": "card",
+                                "zones": [
+                                  "play"
+                                ],
+                                "card_types": [
+                                  "asset"
+                                ],
+                                "owned_by": {
+                                  "ref": "triggerer"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 1
                         }
                       }
                     },
-                    "cont": {
+                    "then": {
+                      "ask": {
+                        "ask_id": "01167:discard_asset",
+                        "kind": "target_entity",
+                        "bind_key": "picked_asset",
+                        "candidates": {
+                          "filter": {
+                            "entity": "card",
+                            "zones": [
+                              "play"
+                            ],
+                            "card_types": [
+                              "asset"
+                            ],
+                            "owned_by": {
+                              "ref": "triggerer"
+                            }
+                          }
+                        },
+                        "cont": {
+                          "flow": {
+                            "flow_id": "seq.effect.discard_card",
+                            "env": {
+                              "card": "memory:picked_asset"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
                       "flow": {
-                        "flow_id": "seq.effect.discard_card",
+                        "flow_id": "seq.effect.take_damage",
                         "env": {
-                          "card": "memory:picked_asset",
-                          "fallback_damage": 2,
-                          "investigator": "triggerer"
+                          "amount": 2,
+                          "target": "triggerer"
                         }
                       }
                     }
@@ -5541,11 +5725,32 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.phase_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "phase"
+                },
+                {
+                  "lit": "mythos"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
@@ -5614,12 +5819,50 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.effect.place_doom",
-              "env": {
-                "amount": 2,
-                "target_nearest_trait": "Cultist",
-                "fallback_search_draw": "Cultist"
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "matching": {
+                          "entity": "enemy",
+                          "zones": [
+                            "play"
+                          ],
+                          "traits": [
+                            "Cultist"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.place_doom",
+                  "env": {
+                    "amount": 2,
+                    "target_nearest_trait": "Cultist"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "area": "encounter_deck_and_discard",
+                    "filter_trait": "Cultist",
+                    "take_count": 1,
+                    "then_draw": "true",
+                    "shuffle": "encounter_deck"
+                  }
+                }
               }
             }
           }
@@ -5755,7 +5998,7 @@
                             "flow_id": "seq.effect.take_damage",
                             "env": {
                               "amount": 1,
-                              "investigator": "triggerer"
+                              "target": "triggerer"
                             }
                           }
                         },
@@ -6014,7 +6257,25 @@
           "slot": "RESOLVE"
         },
         "condition": {
-          "always": null
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "investigator",
+                    "engaged_with": {
+                      "ref": "source"
+                    },
+                    "max_remaining_sanity": 4
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
         },
         "limit": "unlimited",
         "costs": [],
@@ -6029,8 +6290,7 @@
                 "lifetime": "while_in_play",
                 "stat": "enemy_fight",
                 "op": "add",
-                "value": 1,
-                "if_engaged_sanity_le": 4
+                "value": 1
               }
             }
           },
@@ -6044,8 +6304,7 @@
                 "lifetime": "while_in_play",
                 "stat": "enemy_evade",
                 "op": "add",
-                "value": 1,
-                "if_engaged_sanity_le": 4
+                "value": 1
               }
             }
           }
@@ -6208,17 +6467,70 @@
         "costs": [],
         "effects": [
           {
-            "flow": {
-              "flow_id": "seq.effect.discard_card",
-              "env": {
-                "investigator": {
-                  "step": "target"
-                },
-                "zone": "hand",
-                "amount": 1,
-                "random": "true",
-                "fallback_attack_bonus_damage": 1,
-                "fallback_attack_bonus_horror": 1
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "cards_in_hand_of": {
+                          "step": "target"
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "investigator": {
+                      "step": "target"
+                    },
+                    "zone": "hand",
+                    "amount": 1,
+                    "random": "true"
+                  }
+                }
+              },
+              "else": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": {
+                          "ref": "source"
+                        },
+                        "lifetime": "duration",
+                        "duration": "this_attack",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": {
+                          "ref": "source"
+                        },
+                        "lifetime": "duration",
+                        "duration": "this_attack",
+                        "plan_kind": "attack_horror",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -6403,11 +6715,18 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],
