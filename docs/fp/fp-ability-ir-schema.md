@@ -250,7 +250,7 @@ Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
   | Step StepField           # … | fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿集合）| …
-  | Causing { step: StepField }  # 从时点 Cond 的 causing 场合帧读字段（非当前叶）
+  | Causing { land: { flow_id }, step: StepField }  # 逆向 nest 最近匹配 land；读该帧字段
   | Proj { of: Val, field }  # field: card_type（world::CardType）
   | LocationOf Val
   | ControllerOf Val         # 卡的控制器；you defeat 用
@@ -282,7 +282,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
-| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN；**腿集合**含本卡（禁 `eq(target,source)`）；**上溯** `causing_flow` 确认敌人攻击。效果 *attacking enemy* → `enemy: { causing: { step: subject } }`（溯源攻击帧的 subject；禁当前帧 `attacker`/`cause_source`/`attack_subject`） |
+| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN。效果 *attacking enemy* → `enemy: { causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`（最近祖先攻击信封；禁无 land / `attack_subject` / 用 `cause_source` 顶替） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -363,7 +363,7 @@ Val =
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 | `causing_flow` | schema `StepField::CausingFlow`；**多跳** nest / `provenance_flow_id` 上溯，跳过纯效果叶，落在场合信封（如 `seq.enemy.attack`）。01521 Guard Dog：承伤 hook + `eq(causing_flow, seq.enemy.attack)`；**禁止**用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合 |
-| `causing`（Val） | 现行短捷径 `{ "causing": { "step": <StepField> } }`：与 `causing_flow` 同一溯源读字段。**待确认**：升为通用 nest 链 `{ causing: { land: { flow_id }, step } }`（可多跳；与 `cause_source` 实体链正交）。草案 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)；确认前 01521 不改卡 |
+| `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
 | `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。01521：`includes(subjects, source)` |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
@@ -502,7 +502,7 @@ EnvValue =
 | `"each_enemy_at_controller_location"` | `{ "each_in": { "enemies_at": { "location_of": { "ref": "controller" } } } }` |
 | `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
 | `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
-| `"attack_subject"` | 承伤+Cond 溯源攻击：`{ "causing": { "step": "subject" } }`（01521）；已在攻击帧上：`{ "step": "subject" }` |
+| `"attack_subject"` | 承伤溯源攻击：`{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`；已在攻击帧上：`{ "step": "subject" }` |
 
 简单座位仍可用短字面：`controller` · `performing` · `source` · `active_investigator` · `triggerer` · `memory:<key>`（非空）。  
 **12004**：`amount: Int(1)` + `investigator: "controller"`。糖字面 / 空 memory key → 装载失败。
@@ -858,6 +858,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
 | 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |
 | 2026-12-15 | **01521 Guard Dog**：`attack_subject` → `enemy:{step:cause_source}`；禁发明攻击座位字面 |

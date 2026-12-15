@@ -2384,6 +2384,9 @@
             "amount": 1,
             "enemy": {
               "causing": {
+                "land": {
+                  "flow_id": "seq.enemy.attack"
+                },
                 "step": "subject"
               }
             }

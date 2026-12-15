@@ -2404,6 +2404,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "amount": 1,
           "enemy": {
             "causing": {
+              "land": {
+                "flow_id": "seq.enemy.attack"
+              },
               "step": "subject"
             }
           }
@@ -14855,6 +14858,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **01521**：`causing.land.flow_id=seq.enemy.attack` + `step.subject`（最近祖先攻击信封） |
 | 2026-12-15 | **01521**：`attacker` → `causing.subject`（时点 Cond 溯源攻击发起者，非当前帧） |
 | 2026-12-15 | **01521**：`cause_source` → `step.attacker`（可读 *attacking enemy*） |
 | 2026-12-15 | **01521**：`target:attack_subject` → `enemy:{step:cause_source}`（*attacking enemy*） |

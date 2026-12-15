@@ -102,11 +102,11 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。检定 Cond：**保留** CondFlat / `*_at_least` 机器；转译优先显式 `cmp`（`step.succeed_by`/`fail_by` + `ge`）与 `all`（见 §0）；**不要**为短而写 `{ "succeed_by_at_least": n }`。
 - **承伤钩「敌人攻击造成」**（01521）：hook 可在 `seq.effect.take_damage` WHEN；Cond = `includes(step.subjects, ref.source)` ∧ `eq(step.causing_flow, lit seq.enemy.attack)`。承伤帧可多腿（调查员+支援同包），**禁止** `eq(target, source)`（`target` 是 deal 寻址方）。**禁止**只用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」；Aquinnah 等直接挂 `seq.enemy.attack` 的不在此列。
-  - *the attacking enemy* = **时点 Cond 溯源链上发起攻击的敌人**（与 Cond 的 `causing_flow=seq.enemy.attack` 同一场合信封），**不是**承伤叶「当前帧」上的浮动字段。
-  - 效果 env（现行短捷径）：**`enemy: { "causing": { "step": "subject" } }`**（与 `causing_flow` 同一溯源读 subject）。
-  - **待确认 · causing 通用链**（未改卡）：`causing` 应做成沿 nest 可多跳的场合帧链（规则信封 ↔ 可读 `land.flow_id` + `step`），与 `cause_source` 实体归因链正交；01521 拟对读为 `enemy:{causing:{land:{flow_id:seq.enemy.attack},step:subject}}`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)。确认前勿批量改样例。
-  - **禁止**写成 `{ "step": "attacker" }` / `{ "step": "cause_source" }` / 座位字面 `attack_subject`（前两者要么像当前帧、要么是泛化归因，翻译对不上「溯源攻击发起者」）。
-  - 直接挂在 `seq.enemy.attack` 上的能力（Aquinnah / Counterattack）：当前帧即攻击帧 → 可用 `{ "step": "subject" }`。
+  - *the attacking enemy* = 逆向 nest 溯源链上 **最近** `land.flow_id` 匹配的场合信封的 `subject`（默认跳过纯效果/分配叶），**不是**承伤叶「当前帧」浮动字段。
+  - 效果 env：**`enemy: { "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`**（`Val::Causing`；与 `cause_source` 实体归因链正交）。Cond 资格仍可保留 `eq(causing_flow, seq.enemy.attack)` + `includes(subjects,source)`。
+  - 额外溯源过滤（depth / same-deal / card）**仅**歧义时再白名单增长。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)。
+  - **禁止**写成 `{ "step": "attacker" }` / `{ "step": "cause_source" }` / 座位字面 `attack_subject` / 无 `land` 的隐式 Causing。
+  - 直接挂在 `seq.enemy.attack` 上的能力（Aquinnah / Counterattack）：当前帧即攻击帧 → 可用 `{ "step": "subject" }`（不必 Causing）。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。

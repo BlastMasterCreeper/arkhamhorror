@@ -221,7 +221,7 @@ pub enum StepField {
     SucceedBy,
     /// Card that caused the damage/effect leading to this defeat frame (`seq.enemy.defeat`).
     /// General provenance — for *attacking enemy* on damage hooks prefer
-    /// [`Val::Causing`] `{ causing: { step: subject } }` (timing Cond's attack frame).
+    /// [`Val::Causing`] `{ causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`.
     CauseSource,
     /// Typed causing named-flow id for the current effect frame, resolved by **multi-hop**
     /// nest / `provenance_flow_id` ancestry walk (same discipline as [`Self::CauseSource`]).
@@ -297,6 +297,13 @@ pub enum CreatedStep {
     SelfStep,
 }
 
+/// Land target for [`Val::Causing`]: nearest ancestor occasion envelope by `flow_id`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CausingLand {
+    pub flow_id: FlowId,
+}
+
 /// Closed value / read-head language for [`CondTagged::Eq`] / [`CondTagged::Cmp`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -307,13 +314,17 @@ pub enum Val {
     Ref(EntityRef),
     #[serde(rename = "step")]
     Step(StepField),
-    /// Read a [`StepField`] from the **timing Cond's causing occasion frame**
-    /// (same multi-hop provenance as [`StepField::CausingFlow`] / [`StepField::CauseSource`]).
-    /// **Not** “whatever is on the current hooked leaf”.
-    /// Guard Dog *attacking enemy*: `{ "causing": { "step": "subject" } }` under
-    /// Cond `causing_flow == seq.enemy.attack` → subject of that attack envelope.
+    /// Reverse nest / provenance walk from the current leaf to a named-flow envelope,
+    /// then read a [`StepField`] on that frame. Orthogonal to [`StepField::CauseSource`]
+    /// (entity terminal). **Not** “whatever is on the current hooked leaf”.
+    ///
+    /// Default land = **nearest ancestor** whose `flow_id` matches [`CausingLand::flow_id`]
+    /// (skip pure effect / assign leaves). Extra filters only when ambiguous (later).
+    ///
+    /// Guard Dog: `{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`.
     #[serde(rename = "causing")]
     Causing {
+        land: CausingLand,
         step: StepField,
     },
     #[serde(rename = "proj")]
@@ -482,8 +493,13 @@ impl Val {
         Self::Step(f)
     }
 
-    pub fn causing(step: StepField) -> Self {
-        Self::Causing { step }
+    pub fn causing(land_flow_id: impl Into<FlowId>, step: StepField) -> Self {
+        Self::Causing {
+            land: CausingLand {
+                flow_id: land_flow_id.into(),
+            },
+            step,
+        }
     }
 
     pub fn proj(of: Val, field: ProjField) -> Self {
@@ -549,7 +565,7 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
-    // Invented attack-frame seat — use causing.subject (Cond provenance) or step.subject on attack hooks.
+    // Invented attack-frame seat — use causing.land+step (reverse nest) or step.subject on attack hooks.
     "attack_subject",
 ];
 
@@ -1465,6 +1481,7 @@ fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
 fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
     match v {
         Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
+        Val::Causing { land, .. } if land.flow_id.is_empty() => Err(AbilityIrError::EmptyFlowId),
         Val::Proj { of, .. }
         | Val::LocationOf(of)
         | Val::ControllerOf(of)
@@ -3620,9 +3637,9 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 /// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
 /// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
 /// addressed party (often the investigator), not “this card got a leg”.
-/// *the attacking enemy* → `enemy: { causing: { step: subject } }` — subject of the
-/// **timing Cond's causing attack frame** (`causing_flow == seq.enemy.attack`), **not**
-/// a free-floating field on the current take_damage leaf. Ban seat `attack_subject`.
+/// *the attacking enemy* → `enemy: { causing: { land: seq.enemy.attack, step: subject } }` —
+/// reverse nest to nearest `seq.enemy.attack` ancestor, read that envelope's subject.
+/// Cond eligibility keeps `causing_flow` + subjects. Ban seat `attack_subject`.
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3664,6 +3681,9 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
           "amount": 1,
           "enemy": {
             "causing": {
+              "land": {
+                "flow_id": "seq.enemy.attack"
+              },
               "step": "subject"
             }
           }
@@ -21852,11 +21872,14 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(
                     env.get("enemy"),
-                    Some(&EnvValue::Val(Val::causing(StepField::Subject)))
+                    Some(&EnvValue::Val(Val::causing(
+                        "seq.enemy.attack",
+                        StepField::Subject
+                    )))
                 );
                 assert!(env.get("target").is_none());
             }
-            other => panic!("expected take_damage to causing.subject, got {other:?}"),
+            other => panic!("expected take_damage to causing.land+subject, got {other:?}"),
         }
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
