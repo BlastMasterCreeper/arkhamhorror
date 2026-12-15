@@ -723,8 +723,14 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
     "slot": "AFTER"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -4350,8 +4356,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WOULD"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -4390,8 +4402,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WOULD"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -6726,10 +6744,20 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "AFTER"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation",
-    "performing_is": "controller",
-    "succeed_by_at_least": 2
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      },
+      {
+        "succeed_by_at_least": 2
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -6890,8 +6918,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "attack"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "attack"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -6929,8 +6963,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -6968,8 +7008,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "WOULD"
   },
   "condition": {
-    "performing_is": "controller",
-    "succeed_by_at_least": 3
+    "all": [
+      {
+        "succeed_by_at_least": 3
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -7073,8 +7119,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "evasion_attempt"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "evasion_attempt"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -14743,6 +14795,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **CondFlat 少糖**：01525/539/553/573/575/580/581/584 等多键检定 Cond → tagged `all`；schema 保留 CondFlat |
 | 2026-12-15 | **关键词种类裁决**：新增 `AbilityKind::Keyword`（`"keyword"`）；全部 16 张 `Uses` 能力由 `constant:uses` 改为 `keyword:uses`（`ability_kind: "keyword"`） |
 | 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, WHEN)` → `And(seq.effect.reveal, take_horror 2)`） |
 | 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |

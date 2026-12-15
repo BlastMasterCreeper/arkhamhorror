@@ -1760,8 +1760,14 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      }
+    ]
   },
   "limit": {
     "once_per": "round"
@@ -2235,8 +2241,14 @@ pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -5333,8 +5345,14 @@ pub const LUCKY_01580_PLAY_JSON: &str = r#"{
     "slot": "WOULD"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -5365,8 +5383,14 @@ pub const LUCKY_01584_PLAY_JSON: &str = r#"{
     "slot": "WOULD"
   },
   "condition": {
-    "success": false,
-    "performing_is": "controller"
+    "all": [
+      {
+        "success": false
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -7090,10 +7114,20 @@ pub const SCAVENGING_01573_REACTION_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation",
-    "performing_is": "controller",
-    "succeed_by_at_least": 2
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      },
+      {
+        "succeed_by_at_least": 2
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -7225,8 +7259,14 @@ pub const VICIOUS_BLOW_01525_SKILL_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "attack"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "attack"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -7257,8 +7297,14 @@ pub const DEDUCTION_01539_SKILL_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "investigation"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -7288,8 +7334,14 @@ pub const OPPORTUNIST_01553_SKILL_JSON: &str = r#"{
     "slot": "WOULD"
   },
   "condition": {
-    "performing_is": "controller",
-    "succeed_by_at_least": 3
+    "all": [
+      {
+        "succeed_by_at_least": 3
+      },
+      {
+        "performing_is": "controller"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -7346,8 +7398,14 @@ pub const SURVIVAL_INSTINCT_01581_SKILL_JSON: &str = r#"{
     "slot": "RESOLVE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "evasion_attempt"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "evasion_attempt"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -19920,8 +19978,14 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "success": true,
-    "test_kind": "evasion_attempt"
+    "all": [
+      {
+        "success": true
+      },
+      {
+        "test_kind": "evasion_attempt"
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [
@@ -23716,8 +23780,10 @@ mod tests {
     "slot": "ST_6_DETERMINE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      { "success": true },
+      { "test_kind": "investigation" }
+    ]
   },
   "limit": {
     "once_per": "round"
@@ -23746,7 +23812,7 @@ mod tests {
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {{ "flow_id": "seq.skill_test", "slot": "ST_6_DETERMINE" }},
-  "condition": {{ "success": false, "performing_is": "controller" }},
+  "condition": {{ "all": [ {{ "success": false }}, {{ "performing_is": "controller" }} ] }},
   "limit": "unlimited",
   "costs": [ {cost} ],
   "effects": [ {{ "flow": {{ "flow_id": "seq.draw.investigator", "env": {{ "amount": 1, "investigator": "controller" }} }} }} ]
@@ -23816,8 +23882,10 @@ mod tests {
     "slot": "ST_6_RESOLVE_RESULT"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      { "success": true },
+      { "test_kind": "investigation" }
+    ]
   },
   "limit": {
     "once_per": "round"
@@ -23900,8 +23968,10 @@ mod tests {
     "slot": "ST_6_DETERMINE"
   },
   "condition": {
-    "success": true,
-    "test_kind": "investigation"
+    "all": [
+      { "success": true },
+      { "test_kind": "investigation" }
+    ]
   },
   "limit": {
     "once_per": "round"

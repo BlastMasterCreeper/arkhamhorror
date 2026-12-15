@@ -197,9 +197,9 @@
 |---|---|
 | **CondTagged** | `all`/`any`/`not` + `eq`/`cmp`/`created_eq` + 检定标签 |
 | **Val** | `lit`/`ref`/`step`/`proj`/`location_of`/`zone_of`/`char`/`count`/`memory` |
-| **CondFlat** | **仅**检定糖（`success`/`test_kind`/`fail_by_at_least`/`succeed_by_at_least`/`performing_is`） |
+| **CondFlat** | **仅**检定糖（`success`/`test_kind`/`fail_by_at_least`/`succeed_by_at_least`/`performing_is`）；**保留** normalize；**转译少用**——优先 tagged/`cmp`/`all`；等测试验证后再考虑用糖缩短文本 |
 
-详见 schema §4 · `internal/cond-composable-redesign-12102.md`。
+详见 schema §4 · hard-rules §0 · `internal/cond-composable-redesign-12102.md`。
 
 ### 现行进度（纠正后 · Revised Core）
 

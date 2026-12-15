@@ -17,6 +17,9 @@
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
 | `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.on_success` | `EffIr::SkillTest` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
+| **CondFlat 多键检定糖**（同对象塞 `success`+`test_kind`+…） | **优先**单键 tagged（`{ "success": true }` / `{ "succeed_by_at_least": n }`）或显式 `all` / `cmp`；schema **保留** CondFlat+normalize，**转译少用** |
+
+**CondFlat 政策（已钉）**：schema / normalize **不删** CondFlat；装载多键检定糖仍合法。转译实践：**少用糖**——优先 tagged / `cmp` / 显式 `Cond` 节点。**等测试验证后再考虑用糖缩短 IR 文本**；在此之前不要为了短而写 Flat。
 
 编译期若仍见短语 DSL → **装载失败**，不算译完。
 
@@ -96,7 +99,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
 - **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `on_fail`（或对应槽）。**禁止**拆成 `on_fail_by_each` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ 才用 `on_fail_by_each`。例：01162/01163 合并；12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
-- Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。
+- Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。检定 Cond：**保留** CondFlat 机器；转译优先 tagged / `cmp` / 显式 `all`（见 §0 CondFlat 政策）；单键 `{ "succeed_by_at_least": n }` 已是 tagged，不必再包 Flat。
 - **承伤钩「敌人攻击造成」**（01521）：hook 可在 `seq.effect.take_damage` WHEN；Cond = `includes(step.subjects, ref.source)` ∧ `eq(step.causing_flow, lit seq.enemy.attack)`。承伤帧可多腿（调查员+支援同包），**禁止** `eq(target, source)`（`target` 是 deal 寻址方）。**禁止**只用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」；Aquinnah 等直接挂 `seq.enemy.attack` 的不在此列。
 - Env/指称禁糖字面 → 可组合 Val。
 - **通道费 vs perform（硬）**：

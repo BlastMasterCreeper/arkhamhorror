@@ -2607,8 +2607,14 @@
       "slot": "RESOLVE"
     },
     "condition": {
-      "success": true,
-      "test_kind": "attack"
+      "all": [
+        {
+          "success": true
+        },
+        {
+          "test_kind": "attack"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -3742,8 +3748,14 @@
       "slot": "RESOLVE"
     },
     "condition": {
-      "success": true,
-      "test_kind": "investigation"
+      "all": [
+        {
+          "success": true
+        },
+        {
+          "test_kind": "investigation"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -4908,8 +4920,14 @@
       "slot": "WOULD"
     },
     "condition": {
-      "performing_is": "controller",
-      "succeed_by_at_least": 3
+      "all": [
+        {
+          "succeed_by_at_least": 3
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -6750,10 +6768,20 @@
       "slot": "AFTER"
     },
     "condition": {
-      "success": true,
-      "test_kind": "investigation",
-      "performing_is": "controller",
-      "succeed_by_at_least": 2
+      "all": [
+        {
+          "success": true
+        },
+        {
+          "test_kind": "investigation"
+        },
+        {
+          "succeed_by_at_least": 2
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [
@@ -6964,8 +6992,14 @@
       "slot": "AFTER"
     },
     "condition": {
-      "success": false,
-      "performing_is": "controller"
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [
@@ -7288,8 +7322,14 @@
       "slot": "WOULD"
     },
     "condition": {
-      "success": false,
-      "performing_is": "controller"
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -7330,8 +7370,14 @@
       "slot": "RESOLVE"
     },
     "condition": {
-      "success": true,
-      "test_kind": "evasion_attempt"
+      "all": [
+        {
+          "success": true
+        },
+        {
+          "test_kind": "evasion_attempt"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -7647,8 +7693,14 @@
       "slot": "WOULD"
     },
     "condition": {
-      "success": false,
-      "performing_is": "controller"
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "performing_is": "controller"
+        }
+      ]
     },
     "limit": "unlimited",
     "costs": [],
