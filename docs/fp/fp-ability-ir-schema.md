@@ -363,7 +363,7 @@ Val =
 | `Val` 求值 | 评估器后置；装载期只校验结构 / 空 memory key |
 | 纸面「you defeat」 | `Eq(controller_of(step:cause_source), ref:controller)`。伤变/血变归因见设计文；**基本 Fight 无卡** → `cause_source=inv id`，`controller_of(inv)→inv`（禁虚拟卡）。帧上 `cause_source` 须经 **多跳 provenance** `resolve_cause_source(seed)`（禁一层 lookup）。见 [fp-you-defeat-cond-design.md](../internal/fp-you-defeat-cond-design.md) §0.1 / §5 |
 | `causing_flow` | schema `StepField::CausingFlow`；**多跳** nest / `provenance_flow_id` 上溯，跳过纯效果叶，落在场合信封（如 `seq.enemy.attack`）。01521 Guard Dog：承伤 hook + `eq(causing_flow, seq.enemy.attack)`；**禁止**用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」场合 |
-| `causing`（Val） | `{ "causing": { "step": <StepField> } }`：从 **时点 Cond 的 causing 场合帧**读字段（与 `causing_flow` 同一溯源）。01521 *attacking enemy* = `causing.subject`。**≠** 当前承伤叶上的 `step.*` |
+| `causing`（Val） | 现行短捷径 `{ "causing": { "step": <StepField> } }`：与 `causing_flow` 同一溯源读字段。**待确认**：升为通用 nest 链 `{ causing: { land: { flow_id }, step } }`（可多跳；与 `cause_source` 实体链正交）。草案 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)；确认前 01521 不改卡 |
 | `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。01521：`includes(subjects, source)` |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
