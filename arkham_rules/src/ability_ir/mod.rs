@@ -4108,7 +4108,15 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
                 "if": {
                   "pred": {
                     "not": {
-                      "succeed_by_at_least": 2
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 2
+                        }
+                      }
                     }
                   },
                   "then": {
@@ -4142,7 +4150,15 @@ pub const LOCKPICKS_01687_ST7_AFTER_JSON: &str = r#"[
     "if": {
       "pred": {
         "not": {
-          "succeed_by_at_least": 2
+          "cmp": {
+            "left": {
+              "step": "succeed_by"
+            },
+            "op": "ge",
+            "right": {
+              "lit": 2
+            }
+          }
         }
       },
       "then": {
@@ -4235,7 +4251,15 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 1
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -4270,7 +4294,15 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 3
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 3
+                      }
+                    }
                   },
                   "then": {
                     "ask": {
@@ -4332,7 +4364,15 @@ pub const DERRINGER_41_01688_ST7_ON_SUCCESS_JSON: &str = r#"[
   {
     "if": {
       "pred": {
-        "succeed_by_at_least": 1
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 1
+          }
+        }
       },
       "then": {
         "flow": {
@@ -4367,7 +4407,15 @@ pub const DERRINGER_41_01688_ST7_ON_SUCCESS_JSON: &str = r#"[
   {
     "if": {
       "pred": {
-        "succeed_by_at_least": 3
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 3
+          }
+        }
       },
       "then": {
         "ask": {
@@ -6598,7 +6646,15 @@ pub const SWITCHBLADE_01544_ACTION_JSON: &str = r#"{
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 2
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 2
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -6709,7 +6765,15 @@ pub const DERRINGER_41_01547_ACTION_JSON: &str = r#"{
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 2
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 2
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -7122,7 +7186,15 @@ pub const SCAVENGING_01573_REACTION_JSON: &str = r#"{
         "test_kind": "investigation"
       },
       {
-        "succeed_by_at_least": 2
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 2
+          }
+        }
       },
       {
         "performing_is": "controller"
@@ -7336,7 +7408,15 @@ pub const OPPORTUNIST_01553_SKILL_JSON: &str = r#"{
   "condition": {
     "all": [
       {
-        "succeed_by_at_least": 3
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 3
+          }
+        }
       },
       {
         "performing_is": "controller"
@@ -21920,9 +22000,11 @@ mod tests {
             EffIr::If { pred, then, .. } => {
                 assert_eq!(
                     pred.normalize(),
-                    Cond::Tagged(CondTagged::Not(Box::new(Cond::Tagged(
-                        CondTagged::SucceedByAtLeast(2)
-                    ))))
+                    Cond::Tagged(CondTagged::Not(Box::new(Cond::Tagged(CondTagged::Cmp {
+                        left: Val::step(StepField::SucceedBy),
+                        op: CmpOp::Ge,
+                        right: Val::lit_int(2),
+                    }))))
                 );
                 match then.as_ref() {
                     EffIr::Flow { flow_id, .. } => {

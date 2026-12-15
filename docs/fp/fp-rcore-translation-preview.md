@@ -2968,7 +2968,15 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "if": {
                   "pred": {
                     "not": {
-                      "succeed_by_at_least": 2
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 2
+                        }
+                      }
                     }
                   },
                   "then": {
@@ -3178,7 +3186,15 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 1
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -3213,7 +3229,15 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 3
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 3
+                      }
+                    }
                   },
                   "then": {
                     "ask": {
@@ -5977,7 +6001,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 2
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 2
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -6121,7 +6153,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               {
                 "if": {
                   "pred": {
-                    "succeed_by_at_least": 2
+                    "cmp": {
+                      "left": {
+                        "step": "succeed_by"
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 2
+                      }
+                    }
                   },
                   "then": {
                     "flow": {
@@ -6752,7 +6792,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "test_kind": "investigation"
       },
       {
-        "succeed_by_at_least": 2
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 2
+          }
+        }
       },
       {
         "performing_is": "controller"
@@ -7010,7 +7058,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "condition": {
     "all": [
       {
-        "succeed_by_at_least": 3
+        "cmp": {
+          "left": {
+            "step": "succeed_by"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 3
+          }
+        }
       },
       {
         "performing_is": "controller"
@@ -14795,6 +14851,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **succeed_by_at_least → cmp**：01544/547/553/573/687/688 样例改显式 `cmp`；标签机器保留 |
 | 2026-12-15 | **CondFlat 少糖**：01525/539/553/573/575/580/581/584 等多键检定 Cond → tagged `all`；schema 保留 CondFlat |
 | 2026-12-15 | **关键词种类裁决**：新增 `AbilityKind::Keyword`（`"keyword"`）；全部 16 张 `Uses` 能力由 `constant:uses` 改为 `keyword:uses`（`ability_kind: "keyword"`） |
 | 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, WHEN)` → `And(seq.effect.reveal, take_horror 2)`） |

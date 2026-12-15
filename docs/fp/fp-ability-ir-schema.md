@@ -327,7 +327,19 @@ Val =
 
 新区划 / 攻击 / 神智 / memory **不得**再进 Flat。
 
-**转译偏好（硬规则对齐）**：CondFlat **保留**（schema + normalize 不删）。新译 / 修订样例 **优先** tagged 单键、`all:[…]` 或 `cmp`（例：`{ "succeed_by_at_least": 2 }` 或 `All[success, test_kind, …]`），**少用**多键 Flat 糖。用糖缩短 IR 文本 **延后**到测试验证之后。
+**转译偏好（硬规则对齐）**：CondFlat 与 `SucceedByAtLeast`/`FailByAtLeast` **保留**（schema + normalize 不删）。新译 / 修订样例 **优先**显式 `cmp` 与 `all`：
+
+```json
+{
+  "cmp": {
+    "left": { "step": "succeed_by" },
+    "op": "ge",
+    "right": { "lit": 2 }
+  }
+}
+```
+
+**少用**多键 Flat 与 `{ "succeed_by_at_least": n }` 标签糖。用糖缩短 IR 文本 **延后**到测试验证之后。
 
 ### 4.4 `TestKind`（封闭）
 
@@ -646,18 +658,25 @@ Pay 叶例（perform only）：
 
 **Cond**
 
-- 检定 Cond：**转译优先** tagged / 显式 `all`（亦可单键 `succeed_by_at_least` / `fail_by_at_least`）：
+- 检定 Cond：**转译优先**显式 `cmp` / tagged / `all`：
 
 ```json
 {
   "all": [
     { "success": true },
-    { "test_kind": "investigation" }
+    { "test_kind": "investigation" },
+    {
+      "cmp": {
+        "left": { "step": "succeed_by" },
+        "op": "ge",
+        "right": { "lit": 2 }
+      }
+    }
   ]
 }
 ```
 
-- CondFlat 多键糖（仅 `success` / `test_kind` / `fail_by_at_least` / `succeed_by_at_least` / `performing_is`）**仍合法**，normalize ≡ 上形；**不要**把 Flat 当首选写法（见 §4.3 / hard-rules §0）。
+- CondFlat 多键糖与 `{ "succeed_by_at_least": n }` **仍合法**（normalize / tagged ≡ `cmp succeed_by ≥ n`）；**不要**当首选写法（见 §4.3 / hard-rules §0）。
 
 - 关系 / 组合一律 tagged（`eq` / `cmp` / `all` / …）；见 §4.2。
 
@@ -836,4 +855,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
 | 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-15 | **succeed_by → cmp**：样例 `{succeed_by_at_least:n}` → `cmp(step.succeed_by, ge, lit n)`；机器保留；锚 01544/547/553/573/687/688 |
 | 2026-12-15 | **CondFlat 政策**：保留 schema/normalize；转译优先 tagged/`all`/`cmp`；延后用糖缩短文本；样例去多键 Flat |

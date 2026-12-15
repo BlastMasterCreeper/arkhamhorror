@@ -4174,7 +4174,15 @@
                 {
                   "if": {
                     "pred": {
-                      "succeed_by_at_least": 2
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 2
+                        }
+                      }
                     },
                     "then": {
                       "flow": {
@@ -4452,7 +4460,15 @@
                 {
                   "if": {
                     "pred": {
-                      "succeed_by_at_least": 2
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 2
+                        }
+                      }
                     },
                     "then": {
                       "flow": {
@@ -4922,7 +4938,15 @@
     "condition": {
       "all": [
         {
-          "succeed_by_at_least": 3
+          "cmp": {
+            "left": {
+              "step": "succeed_by"
+            },
+            "op": "ge",
+            "right": {
+              "lit": 3
+            }
+          }
         },
         {
           "performing_is": "controller"
@@ -6776,7 +6800,15 @@
           "test_kind": "investigation"
         },
         {
-          "succeed_by_at_least": 2
+          "cmp": {
+            "left": {
+              "step": "succeed_by"
+            },
+            "op": "ge",
+            "right": {
+              "lit": 2
+            }
+          }
         },
         {
           "performing_is": "controller"
@@ -9620,7 +9652,15 @@
                   "if": {
                     "pred": {
                       "not": {
-                        "succeed_by_at_least": 2
+                        "cmp": {
+                          "left": {
+                            "step": "succeed_by"
+                          },
+                          "op": "ge",
+                          "right": {
+                            "lit": 2
+                          }
+                        }
                       }
                     },
                     "then": {
@@ -9820,7 +9860,15 @@
                 {
                   "if": {
                     "pred": {
-                      "succeed_by_at_least": 1
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 1
+                        }
+                      }
                     },
                     "then": {
                       "flow": {
@@ -9855,7 +9903,15 @@
                 {
                   "if": {
                     "pred": {
-                      "succeed_by_at_least": 3
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 3
+                        }
+                      }
                     },
                     "then": {
                       "ask": {

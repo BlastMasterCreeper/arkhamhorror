@@ -197,7 +197,7 @@
 |---|---|
 | **CondTagged** | `all`/`any`/`not` + `eq`/`cmp`/`created_eq` + 检定标签 |
 | **Val** | `lit`/`ref`/`step`/`proj`/`location_of`/`zone_of`/`char`/`count`/`memory` |
-| **CondFlat** | **仅**检定糖（`success`/`test_kind`/`fail_by_at_least`/`succeed_by_at_least`/`performing_is`）；**保留** normalize；**转译少用**——优先 tagged/`cmp`/`all`；等测试验证后再考虑用糖缩短文本 |
+| **CondFlat** / `*_at_least` | **仅**检定糖（含 `succeed_by_at_least`）；**保留** normalize/标签；**转译少用**——优先显式 `cmp(step.succeed_by, ge, lit n)` / `all`；等测试验证后再考虑用糖缩短文本 |
 
 详见 schema §4 · hard-rules §0 · `internal/cond-composable-redesign-12102.md`。
 
@@ -297,7 +297,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | **01694** Charisma | **grant** 额外 ally slot |
 | **01695** Relic Hunter | **grant** 额外 accessory slot |
 
-Schema：`StepField::SucceedBy`；`succeed_by_at_least` CondFlat/Tagged。测 `rcore_r5_replacement_cards_load`。
+Schema：`StepField::SucceedBy`；转译样例用显式 `cmp`（`succeed_by_at_least` 机器仍保留）。测 `rcore_r5_replacement_cards_load`。
 
 ### R6 ✅ · NotZ 遭遇续 torch→arkham→tentacles（2026-12-10）
 
