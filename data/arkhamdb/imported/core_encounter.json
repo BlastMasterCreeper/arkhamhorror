@@ -4163,11 +4163,57 @@
         "ability_id": "forced:0",
         "ability_kind": "forced",
         "hook": {
-          "flow_id": "seq.ability.resolve",
-          "slot": "AFTER"
+          "flow_id": "seq.framework.phase_boundary",
+          "slot": "WHEN"
         },
         "condition": {
-          "always": null
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "phase"
+                },
+                {
+                  "lit": "upkeep"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            },
+            {
+              "cmp": {
+                "left": {
+                  "char": {
+                    "of": {
+                      "ref": "source"
+                    },
+                    "name": "clues"
+                  }
+                },
+                "op": "lt",
+                "right": {
+                  "mul": [
+                    {
+                      "count": {
+                        "set": "investigators_in_game"
+                      }
+                    },
+                    {
+                      "lit": 2
+                    }
+                  ]
+                }
+              }
+            }
+          ]
         },
         "limit": "unlimited",
         "costs": [],

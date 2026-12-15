@@ -12414,11 +12414,57 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "upkeep"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "char": {
+              "of": {
+                "ref": "source"
+              },
+              "name": "clues"
+            }
+          },
+          "op": "lt",
+          "right": {
+            "mul": [
+              {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              {
+                "lit": 2
+              }
+            ]
+          }
+        }
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -14858,6 +14904,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
 | 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-15 | **01156**：hook → `phase_boundary` WHEN + Cond clues&lt;2×PI |
 | 2026-12-15 | **take_damage**：`investigator`/`enemy` → 统一 `target`（含 01521 causing） |
 | 2026-12-15 | **01521**：`causing.land.flow_id=seq.enemy.attack` + `step.subject`（最近祖先攻击信封） |
 | 2026-12-15 | **01521**：`attacker` → `causing.subject`（时点 Cond 溯源攻击发起者，非当前帧） |

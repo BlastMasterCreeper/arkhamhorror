@@ -242,6 +242,10 @@ pub enum StepField {
     AttackDamage,
     /// Revealed chaos token symbol set during the current skill test.
     RevealedSymbols,
+    /// `seq.framework.phase_boundary` params: `mythos` / `investigation` / `enemy` / `upkeep`.
+    Phase,
+    /// `seq.framework.phase_boundary` params: `begins` / `ends`.
+    Boundary,
 }
 
 /// Structural / token projections off a [`Val`] (world `CardType`, etc.).
@@ -349,6 +353,9 @@ pub enum Val {
     Char { of: Box<Val>, name: CharName },
     #[serde(rename = "count")]
     Count { set: SetSpec },
+    /// Integer product of two numeric Vals (e.g. `2 × investigators_in_game`).
+    #[serde(rename = "mul")]
+    Mul(Box<Val>, Box<Val>),
     /// Every entity in a [`SetSpec`] (Flow env “each …” targets).
     #[serde(rename = "each_in")]
     EachIn(Box<SetSpec>),
@@ -1490,6 +1497,10 @@ fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
         | Val::Char { of, .. }
         | Val::ThreatAreaOf(of) => validate_val(of),
         Val::Count { set } => validate_set_spec(set),
+        Val::Mul(a, b) => {
+            validate_val(a)?;
+            validate_val(b)
+        }
         Val::EachIn(set) => validate_set_spec(set.as_ref()),
         Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Causing { .. } | Val::Memory { .. } => {
             Ok(())
@@ -11528,15 +11539,65 @@ pub const ARKHAM_WOODS_01154_CONSTANT_JSON: &str = r#"{
 }"#;
 
 /// 01156 Ritual Site — `forced`.
+///
+/// *At the end of the round* → `(seq.framework.phase_boundary, WHEN)` +
+/// `phase=upkeep ∧ boundary=ends` (upkeep ends formalizes end of round).
+/// Cond: fewer than 2 clues per investigator on this location.
 pub const RITUAL_SITE_01156_FORCED_JSON: &str = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.ability.resolve",
-    "slot": "AFTER"
+    "flow_id": "seq.framework.phase_boundary",
+    "slot": "WHEN"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "phase"
+          },
+          {
+            "lit": "upkeep"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "boundary"
+          },
+          {
+            "lit": "ends"
+          }
+        ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "char": {
+              "of": {
+                "ref": "source"
+              },
+              "name": "clues"
+            }
+          },
+          "op": "lt",
+          "right": {
+            "mul": [
+              {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              {
+                "lit": 2
+              }
+            ]
+          }
+        }
+      }
+    ]
   },
   "limit": "unlimited",
   "costs": [],
@@ -22542,6 +22603,40 @@ mod tests {
 
     #[test]
     fn rcore_r12_remaining_encounter_cards_load() {
+        let ritual = load_ability_json(RITUAL_SITE_01156_FORCED_JSON).expect("01156");
+        assert_eq!(ritual.hook.flow_id, "seq.framework.phase_boundary");
+        assert_eq!(ritual.hook.slot, HookSlot::When);
+        match ritual.condition.normalize() {
+            Cond::Tagged(CondTagged::All(parts)) => {
+                assert_eq!(parts.len(), 3);
+                assert_eq!(
+                    parts[0],
+                    Cond::eq(Val::step(StepField::Phase), Val::lit_str("upkeep"))
+                );
+                assert_eq!(
+                    parts[1],
+                    Cond::eq(Val::step(StepField::Boundary), Val::lit_str("ends"))
+                );
+                assert_eq!(
+                    parts[2],
+                    Cond::Tagged(CondTagged::Cmp {
+                        left: Val::Char {
+                            of: Box::new(Val::entity(EntityRef::Source)),
+                            name: CharName::Clues,
+                        },
+                        op: CmpOp::Lt,
+                        right: Val::Mul(
+                            Box::new(Val::Count {
+                                set: SetSpec::InvestigatorsInGame,
+                            }),
+                            Box::new(Val::lit_int(2)),
+                        ),
+                    })
+                );
+            }
+            other => panic!("01156 expected All(phase, boundary, clues lt), got {other:?}"),
+        }
+
         for json in [
             LITA_CHANTLER_01117_CONSTANT_JSON,
             LITA_CHANTLER_01117_REACTION_JSON,

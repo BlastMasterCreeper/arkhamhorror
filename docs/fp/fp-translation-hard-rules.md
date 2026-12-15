@@ -4,6 +4,7 @@
 形与细则镜像：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) §5.0 / §5.0.1。
 
 ## 0. 初版禁糖（硬）
+- **At the end of the round**（01156）：hook=`(seq.framework.phase_boundary, WHEN)`；Cond 钉 `phase=upkeep` ∧ `boundary=ends` + 线索 &lt; 2×调查员数。**禁** `seq.ability.resolve` AFTER 冒充。
 
 **第一遍转译不要写糖。** 能拆成 Val / CandidateFilter / 显式字段的，一律展尽。
 
