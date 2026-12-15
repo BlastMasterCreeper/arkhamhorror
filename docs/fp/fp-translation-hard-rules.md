@@ -109,7 +109,13 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - 额外溯源过滤（depth / same-deal / card）**仅**歧义时再白名单增长。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)。
   - **禁止**写成 `{ "step": "attacker" }` / `{ "step": "cause_source" }` / 座位字面 `attack_subject` / 无 `land` 的隐式 Causing。
   - 直接挂在 `seq.enemy.attack` 上的能力（Aquinnah / Counterattack）：当前帧即攻击帧 → 可用 `{ "step": "subject" }`（不必 Causing）。
-- Env/指称禁糖字面 → 可组合 Val。
+- **效果指代与溯源链条（通用四档口诀，禁发明一次性指代词）**：
+  - 1）**同能力跨步骤**（`ask` → `cont`、`look_at` → `if`）：用 `{"memory": {"key": "..."}}`（或 `memory:...`）。
+  - 2）**当前挂钩帧上的实体**（如 `seq.effect.move` 移动者、`seq.enemy.attack` 攻击者/目标、ST.3 揭示标记、`g1_draw` 抽到的卡）：直接用 `{"step": "subject"}` / `{"step": "target"}` 等通用 `Val::Step`；**禁止**发明 `"mover"`、`"step_subject"`、`"attack_subject"` 等一次性字面量。
+  - 3）**跨出当前效果叶，读上层场合帧**：用 `{"causing": {"land": {"flow_id": "..."}, "step": "..."}}`（场合轴，与 `cause_source` 归因轴正交）。
+  - 4）**问因果归属（是谁干的 / 什么牌造成的）**：用 `{"step": "cause_source"}`（配合 `controller_of` / `proj`）；多跳归因由运行时回溯，IR 不写特判。
+  - **集合指代**：用 `{"each_in": ...}` / `SetSpec::Matching(CandidateFilter)`，**禁止** `"all_enemies"` 等短语字面量。
+  - **延续原链 vs 另起新链**：伤害分摊/替代承伤延续原 `causing` 与 `cause_source`；触发出的新能力（如看门狗反伤）另起新 `cause_source` 且不继承原 `seq.enemy.attack`。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。
   - **激活印刷行动费**（`[action]` / `[action][action]` / N actions）= Activate 通道固定费 FoldCost → **不进** AbilitySpec（与单行动同列）。

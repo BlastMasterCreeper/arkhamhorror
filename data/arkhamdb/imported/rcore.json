@@ -682,7 +682,9 @@
                   "flow_id": "seq.interrupt.cancel",
                   "env": {
                     "target_kind": "chaos_token",
-                    "token": "step_subject"
+                    "token": {
+                      "step": "subject"
+                    }
                   }
                 }
               },
@@ -690,7 +692,9 @@
                 "flow": {
                   "flow_id": "seq.effect.return_chaos_token",
                   "env": {
-                    "token": "step_subject"
+                    "token": {
+                      "step": "subject"
+                    }
                   }
                 }
               }
@@ -6880,7 +6884,9 @@
             "flow": {
               "flow_id": "seq.effect.modify_chaos_token",
               "env": {
-                "token": "step_subject",
+                "token": {
+                  "step": "subject"
+                },
                 "op": "negate_negative_to_positive"
               }
             }
@@ -8073,7 +8079,9 @@
                   "flow_id": "seq.interrupt.cancel",
                   "env": {
                     "target_kind": "revelation",
-                    "card": "step_subject"
+                    "card": {
+                      "step": "subject"
+                    }
                   }
                 }
               },
@@ -13836,7 +13844,9 @@
               "flow_id": "seq.interrupt.cancel",
               "env": {
                 "target_kind": "chaos_token",
-                "token": "step_subject",
+                "token": {
+                  "step": "subject"
+                },
                 "treat_as": "elder_sign"
               }
             }

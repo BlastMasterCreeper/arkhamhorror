@@ -662,7 +662,9 @@
               "flow_id": "seq.interrupt.cancel",
               "env": {
                 "target_kind": "chaos_token",
-                "token": "step_subject"
+                "token": {
+                  "step": "subject"
+                }
               }
             }
           },
@@ -670,7 +672,9 @@
             "flow": {
               "flow_id": "seq.effect.return_chaos_token",
               "env": {
-                "token": "step_subject"
+                "token": {
+                  "step": "subject"
+                }
               }
             }
           }
@@ -5406,7 +5410,9 @@
         "flow": {
           "flow_id": "seq.effect.modify_chaos_token",
           "env": {
-            "token": "step_subject",
+            "token": {
+              "step": "subject"
+            },
             "op": "negate_negative_to_positive"
           }
         }
@@ -6347,7 +6353,9 @@
               "flow_id": "seq.interrupt.cancel",
               "env": {
                 "target_kind": "revelation",
-                "card": "step_subject"
+                "card": {
+                  "step": "subject"
+                }
               }
             }
           },
@@ -10753,7 +10761,9 @@
           "flow_id": "seq.interrupt.cancel",
           "env": {
             "target_kind": "chaos_token",
-            "token": "step_subject",
+            "token": {
+              "step": "subject"
+            },
             "treat_as": "elder_sign"
           }
         }
@@ -11319,7 +11329,9 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": "mover"
+            "investigator": {
+              "step": "subject"
+            }
           }
         }
       }
@@ -11384,7 +11396,9 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "target": "mover"
+            "target": {
+              "step": "subject"
+            }
           }
         }
       }
@@ -12147,7 +12161,9 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
           "env": {
             "skill": "willpower",
             "difficulty": 3,
-            "investigator": "mover"
+            "investigator": {
+              "step": "subject"
+            }
           },
           "on_fail": [
             {
@@ -12174,7 +12190,9 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
                         "flow_id": "seq.effect.take_horror",
                         "env": {
                           "amount": 2,
-                          "investigator": "mover"
+                          "investigator": {
+                            "step": "subject"
+                          }
                         }
                       }
                     },
@@ -12183,7 +12201,9 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
                         "flow_id": "seq.effect.move",
                         "env": {
                           "move_kind": "move_to",
-                          "subject": "mover",
+                          "subject": {
+                            "step": "subject"
+                          },
                           "destination": "01125"
                         }
                       }
@@ -12755,7 +12775,16 @@ pack `core_encounter`
         "flow": {
           "flow_id": "seq.effect.register",
           "env": {
-            "bearer": "all_enemies",
+            "bearer": {
+              "each_in": {
+                "matching": {
+                  "entity": "enemy",
+                  "zones": [
+                    "play"
+                  ]
+                }
+              }
+            },
             "lifetime": "while_in_play",
             "stat": "enemy_fight",
             "op": "add",
@@ -12767,7 +12796,16 @@ pack `core_encounter`
         "flow": {
           "flow_id": "seq.effect.register",
           "env": {
-            "bearer": "all_enemies",
+            "bearer": {
+              "each_in": {
+                "matching": {
+                  "entity": "enemy",
+                  "zones": [
+                    "play"
+                  ]
+                }
+              }
+            },
             "lifetime": "while_in_play",
             "stat": "enemy_evade",
             "op": "add",
@@ -13180,7 +13218,9 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
           "env": {
             "skill": "willpower",
             "difficulty": 4,
-            "investigator": "mover"
+            "investigator": {
+              "step": "subject"
+            }
           },
           "on_fail": [
             {
@@ -13190,7 +13230,9 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                     "flow_id": "seq.effect.take_damage",
                     "env": {
                       "amount": 1,
-                      "target": "mover"
+                      "target": {
+                        "step": "subject"
+                      }
                     }
                   }
                 },
@@ -13199,7 +13241,9 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                     "flow_id": "seq.effect.take_horror",
                     "env": {
                       "amount": 1,
-                      "investigator": "mover"
+                      "investigator": {
+                        "step": "subject"
+                      }
                     }
                   }
                 }
@@ -13270,7 +13314,9 @@ pack `core_encounter`
           "env": {
             "skill": "intellect",
             "difficulty": 3,
-            "investigator": "mover"
+            "investigator": {
+              "step": "subject"
+            }
           },
           "on_fail": [
             {

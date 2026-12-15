@@ -756,7 +756,9 @@
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "mover"
+                "investigator": {
+                  "step": "subject"
+                }
               }
             }
           }
@@ -861,7 +863,9 @@
               "flow_id": "seq.effect.take_damage",
               "env": {
                 "amount": 1,
-                "target": "mover"
+                "target": {
+                  "step": "subject"
+                }
               }
             }
           }
@@ -2328,7 +2332,9 @@
               "env": {
                 "skill": "willpower",
                 "difficulty": 3,
-                "investigator": "mover"
+                "investigator": {
+                  "step": "subject"
+                }
               },
               "on_fail": [
                 {
@@ -2355,7 +2361,9 @@
                             "flow_id": "seq.effect.take_horror",
                             "env": {
                               "amount": 2,
-                              "investigator": "mover"
+                              "investigator": {
+                                "step": "subject"
+                              }
                             }
                           }
                         },
@@ -2364,7 +2372,9 @@
                             "flow_id": "seq.effect.move",
                             "env": {
                               "move_kind": "move_to",
-                              "subject": "mover",
+                              "subject": {
+                                "step": "subject"
+                              },
                               "destination": "01125"
                             }
                           }
@@ -3242,7 +3252,16 @@
             "flow": {
               "flow_id": "seq.effect.register",
               "env": {
-                "bearer": "all_enemies",
+                "bearer": {
+                  "each_in": {
+                    "matching": {
+                      "entity": "enemy",
+                      "zones": [
+                        "play"
+                      ]
+                    }
+                  }
+                },
                 "lifetime": "while_in_play",
                 "stat": "enemy_fight",
                 "op": "add",
@@ -3254,7 +3273,16 @@
             "flow": {
               "flow_id": "seq.effect.register",
               "env": {
-                "bearer": "all_enemies",
+                "bearer": {
+                  "each_in": {
+                    "matching": {
+                      "entity": "enemy",
+                      "zones": [
+                        "play"
+                      ]
+                    }
+                  }
+                },
                 "lifetime": "while_in_play",
                 "stat": "enemy_evade",
                 "op": "add",
@@ -3824,7 +3852,9 @@
               "env": {
                 "skill": "willpower",
                 "difficulty": 4,
-                "investigator": "mover"
+                "investigator": {
+                  "step": "subject"
+                }
               },
               "on_fail": [
                 {
@@ -3834,7 +3864,9 @@
                         "flow_id": "seq.effect.take_damage",
                         "env": {
                           "amount": 1,
-                          "target": "mover"
+                          "target": {
+                            "step": "subject"
+                          }
                         }
                       }
                     },
@@ -3843,7 +3875,9 @@
                         "flow_id": "seq.effect.take_horror",
                         "env": {
                           "amount": 1,
-                          "investigator": "mover"
+                          "investigator": {
+                            "step": "subject"
+                          }
                         }
                       }
                     }
@@ -3943,7 +3977,9 @@
               "env": {
                 "skill": "intellect",
                 "difficulty": 3,
-                "investigator": "mover"
+                "investigator": {
+                  "step": "subject"
+                }
               },
               "on_fail": [
                 {

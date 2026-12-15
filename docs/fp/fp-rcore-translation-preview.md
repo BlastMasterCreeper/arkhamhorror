@@ -954,7 +954,9 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         }
       }
     }
@@ -1015,7 +1017,9 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "target": "mover"
+          "target": {
+            "step": "subject"
+          }
         }
       }
     }
@@ -1332,7 +1336,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "flow_id": "seq.interrupt.cancel",
             "env": {
               "target_kind": "revelation",
-              "card": "step_subject"
+              "card": {
+                "step": "subject"
+              }
             }
           }
         },
@@ -3723,7 +3729,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "flow_id": "seq.interrupt.cancel",
         "env": {
           "target_kind": "chaos_token",
-          "token": "step_subject",
+          "token": {
+            "step": "subject"
+          },
           "treat_as": "elder_sign"
         }
       }
@@ -3958,7 +3966,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "env": {
           "skill": "willpower",
           "difficulty": 3,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -3985,7 +3995,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 2,
-                        "investigator": "mover"
+                        "investigator": {
+                          "step": "subject"
+                        }
                       }
                     }
                   },
@@ -3994,7 +4006,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                       "flow_id": "seq.effect.move",
                       "env": {
                         "move_kind": "move_to",
-                        "subject": "mover",
+                        "subject": {
+                          "step": "subject"
+                        },
                         "destination": "01125"
                       }
                     }
@@ -4306,7 +4320,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "env": {
           "skill": "willpower",
           "difficulty": 4,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -4316,7 +4332,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "target": "mover"
+                    "target": {
+                      "step": "subject"
+                    }
                   }
                 }
               },
@@ -4325,7 +4343,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": "mover"
+                    "investigator": {
+                      "step": "subject"
+                    }
                   }
                 }
               }
@@ -5045,7 +5065,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "skill": "intellect",
           "difficulty": 3,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -8149,7 +8171,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "flow_id": "seq.interrupt.cancel",
             "env": {
               "target_kind": "chaos_token",
-              "token": "step_subject"
+              "token": {
+                "step": "subject"
+              }
             }
           }
         },
@@ -8157,7 +8181,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "flow": {
             "flow_id": "seq.effect.return_chaos_token",
             "env": {
-              "token": "step_subject"
+              "token": {
+                "step": "subject"
+              }
             }
           }
         }
@@ -11139,7 +11165,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.effect.modify_chaos_token",
         "env": {
-          "token": "step_subject",
+          "token": {
+            "step": "subject"
+          },
           "op": "negate_negative_to_positive"
         }
       }
@@ -14856,7 +14884,16 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.effect.register",
         "env": {
-          "bearer": "all_enemies",
+          "bearer": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "zones": [
+                  "play"
+                ]
+              }
+            }
+          },
           "lifetime": "while_in_play",
           "stat": "enemy_fight",
           "op": "add",
@@ -14868,7 +14905,16 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.effect.register",
         "env": {
-          "bearer": "all_enemies",
+          "bearer": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "zones": [
+                  "play"
+                ]
+              }
+            }
+          },
           "lifetime": "while_in_play",
           "stat": "enemy_evade",
           "op": "add",

@@ -578,8 +578,11 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
-    // Invented attack-frame seat — use causing.land+step (reverse nest) or step.subject on attack hooks.
+    // Invented attack-frame / step / set seat sugars — use Val::Step / Val::Causing / Val::EachIn.
     "attack_subject",
+    "mover",
+    "step_subject",
+    "all_enemies",
 ];
 
 impl EnvValue {
@@ -2515,7 +2518,9 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         }
       }
     }
@@ -2569,7 +2574,9 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "target": "mover"
+          "target": {
+            "step": "subject"
+          }
         }
       }
     }
@@ -2852,7 +2859,9 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
             "flow_id": "seq.interrupt.cancel",
             "env": {
               "target_kind": "revelation",
-              "card": "step_subject"
+              "card": {
+                "step": "subject"
+              }
             }
           }
         },
@@ -4834,7 +4843,9 @@ pub const EUCATASTROPHE_01692_PLAY_JSON: &str = r#"{
         "flow_id": "seq.interrupt.cancel",
         "env": {
           "target_kind": "chaos_token",
-          "token": "step_subject",
+          "token": {
+            "step": "subject"
+          },
           "treat_as": "elder_sign"
         }
       }
@@ -5245,7 +5256,9 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
         "env": {
           "skill": "willpower",
           "difficulty": 4,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -5255,7 +5268,9 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_damage",
                   "env": {
                     "amount": 1,
-                    "target": "mover"
+                    "target": {
+                      "step": "subject"
+                    }
                   }
                 }
               },
@@ -5264,7 +5279,9 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": "mover"
+                    "investigator": {
+                      "step": "subject"
+                    }
                   }
                 }
               }
@@ -5285,7 +5302,9 @@ pub const ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "target": "mover"
+            "target": {
+              "step": "subject"
+            }
           }
         }
       },
@@ -5294,7 +5313,9 @@ pub const ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": "mover"
+            "investigator": {
+              "step": "subject"
+            }
           }
         }
       }
@@ -5350,7 +5371,9 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
         "env": {
           "skill": "willpower",
           "difficulty": 3,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -5377,7 +5400,9 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 2,
-                        "investigator": "mover"
+                        "investigator": {
+                          "step": "subject"
+                        }
                       }
                     }
                   },
@@ -5386,7 +5411,9 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
                       "flow_id": "seq.effect.move",
                       "env": {
                         "move_kind": "move_to",
-                        "subject": "mover",
+                        "subject": {
+                          "step": "subject"
+                        },
                         "destination": "01125"
                       }
                     }
@@ -5433,7 +5460,9 @@ pub const GRAVEYARD_01133_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 2,
-                "investigator": "mover"
+                "investigator": {
+                  "step": "subject"
+                }
               }
             }
           },
@@ -5442,7 +5471,9 @@ pub const GRAVEYARD_01133_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.move",
               "env": {
                 "move_kind": "move_to",
-                "subject": "mover",
+                "subject": {
+                  "step": "subject"
+                },
                 "destination": "01125"
               }
             }
@@ -6043,7 +6074,9 @@ pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
         "env": {
           "skill": "intellect",
           "difficulty": 3,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         },
         "on_fail": [
           {
@@ -8290,7 +8323,9 @@ pub const WENDY_ADAMS_01505_REACTION_JSON: &str = r#"{
             "flow_id": "seq.interrupt.cancel",
             "env": {
               "target_kind": "chaos_token",
-              "token": "step_subject"
+              "token": {
+                "step": "subject"
+              }
             }
           }
         },
@@ -8298,7 +8333,9 @@ pub const WENDY_ADAMS_01505_REACTION_JSON: &str = r#"{
           "flow": {
             "flow_id": "seq.effect.return_chaos_token",
             "env": {
-              "token": "step_subject"
+              "token": {
+                "step": "subject"
+              }
             }
           }
         }
@@ -10630,7 +10667,9 @@ pub const SURE_GAMBLE_01556_PLAY_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.effect.modify_chaos_token",
         "env": {
-          "token": "step_subject",
+          "token": {
+            "step": "subject"
+          },
           "op": "negate_negative_to_positive"
         }
       }
@@ -13731,7 +13770,16 @@ pub const THE_RITUAL_BEGINS_01144_CONSTANT_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.effect.register",
         "env": {
-          "bearer": "all_enemies",
+          "bearer": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "zones": [
+                  "play"
+                ]
+              }
+            }
+          },
           "lifetime": "while_in_play",
           "stat": "enemy_fight",
           "op": "add",
@@ -13743,7 +13791,16 @@ pub const THE_RITUAL_BEGINS_01144_CONSTANT_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.effect.register",
         "env": {
-          "bearer": "all_enemies",
+          "bearer": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "zones": [
+                  "play"
+                ]
+              }
+            }
+          },
           "lifetime": "while_in_play",
           "stat": "enemy_evade",
           "op": "add",
@@ -20234,7 +20291,9 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.lose_action",
         "env": {
           "amount": 1,
-          "investigator": "mover"
+          "investigator": {
+            "step": "subject"
+          }
         }
       }
     }
@@ -21981,7 +22040,7 @@ mod tests {
         match &attic.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
-                assert_eq!(env.get("investigator"), Some(&EnvValue::Str("mover".into())));
+                assert_eq!(env.get("investigator"), Some(&EnvValue::Val(Val::step(StepField::Subject))));
             }
             other => panic!("expected horror, got {other:?}"),
         }
@@ -21990,7 +22049,7 @@ mod tests {
         match &cellar.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
-                assert_eq!(env.get("target"), Some(&EnvValue::Str("mover".into())));
+                assert_eq!(env.get("target"), Some(&EnvValue::Val(Val::step(StepField::Subject))));
             }
             other => panic!("expected damage, got {other:?}"),
         }
