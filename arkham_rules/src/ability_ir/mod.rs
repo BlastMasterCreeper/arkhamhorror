@@ -534,6 +534,8 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
+    // Invented attack-frame seat — use step.cause_source (damage) or step.subject (attack).
+    "attack_subject",
 ];
 
 impl EnvValue {
@@ -3601,6 +3603,8 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
 /// `includes(subjects, source)` ∧ `causing_flow == seq.enemy.attack` (multi-hop).
 /// **Ban** `eq(target, source)` — affliction frames are multi-leg; `target` is the deal
 /// addressed party (often the investigator), not “this card got a leg”.
+/// *the attacking enemy* → `enemy: { step: cause_source }` (damage-frame attribution; **ban**
+/// invented seat `attack_subject`).
 pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
@@ -3640,7 +3644,9 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
         "flow_id": "seq.effect.take_damage",
         "env": {
           "amount": 1,
-          "target": "attack_subject"
+          "enemy": {
+            "step": "cause_source"
+          }
         }
       }
     }
@@ -18230,7 +18236,9 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
             "flow_id": "seq.effect.take_damage",
             "env": {
               "amount": 1,
-              "target": "attack_subject"
+              "enemy": {
+                "step": "subject"
+              }
             }
           }
         }
@@ -21819,6 +21827,17 @@ mod tests {
                 ),
             ])
         );
+        match &dog.effects.steps[0] {
+            EffIr::Flow { flow_id, env, .. } => {
+                assert_eq!(flow_id, "seq.effect.take_damage");
+                assert_eq!(
+                    env.get("enemy"),
+                    Some(&EnvValue::Val(Val::step(StepField::CauseSource)))
+                );
+                assert!(env.get("target").is_none());
+            }
+            other => panic!("expected take_damage to cause_source, got {other:?}"),
+        }
 
         let dark = load_ability_json(DARK_MEMORY_01513_PLAY_JSON).expect("01513");
         match &dark.effects.steps[0] {

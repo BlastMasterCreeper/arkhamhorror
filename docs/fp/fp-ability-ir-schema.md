@@ -281,7 +281,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
-| *enemy attack deals damage to this card*（01521） | `All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN；**腿集合**含本卡（禁 `eq(target,source)`：分配帧多腿，`target` 常是被 deal 的调查员）；**上溯** `causing_flow` 确认敌人攻击（禁只靠 cause 卡种） |
+| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN；**腿集合**含本卡（禁 `eq(target,source)`）；**上溯** `causing_flow` 确认敌人攻击。效果 *attacking enemy* → `enemy: { step: cause_source }`（禁座位字面 `attack_subject`） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -500,6 +500,7 @@ EnvValue =
 | `"each_enemy_at_controller_location"` | `{ "each_in": { "enemies_at": { "location_of": { "ref": "controller" } } } }` |
 | `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
 | `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
+| `"attack_subject"` | 承伤帧：`{ "step": "cause_source" }`（01521）；攻击帧：`{ "step": "subject" }`（12026） |
 
 简单座位仍可用短字面：`controller` · `performing` · `source` · `active_investigator` · `triggerer` · `memory:<key>`（非空）。  
 **12004**：`amount: Int(1)` + `investigator: "controller"`。糖字面 / 空 memory key → 装载失败。
@@ -855,5 +856,6 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
 | 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-15 | **01521 Guard Dog**：`attack_subject` → `enemy:{step:cause_source}`；禁发明攻击座位字面 |
 | 2026-12-15 | **succeed_by → cmp**：样例 `{succeed_by_at_least:n}` → `cmp(step.succeed_by, ge, lit n)`；机器保留；锚 01544/547/553/573/687/688 |
 | 2026-12-15 | **CondFlat 政策**：保留 schema/normalize；转译优先 tagged/`all`/`cmp`；延后用糖缩短文本；样例去多键 Flat |

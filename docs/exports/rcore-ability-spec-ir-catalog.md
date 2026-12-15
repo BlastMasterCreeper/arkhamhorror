@@ -2382,7 +2382,9 @@
           "flow_id": "seq.effect.take_damage",
           "env": {
             "amount": 1,
-            "target": "attack_subject"
+            "enemy": {
+              "step": "cause_source"
+            }
           }
         }
       }
