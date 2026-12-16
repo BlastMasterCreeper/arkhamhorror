@@ -244,16 +244,16 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return LocationEnterRules.reveal_and_place_clues(game_ctx, params)
 	)
-	## 旧 id 别名（敌人卡面 nest）；resolve 强制 subject=enemy。
+	## 旧 id 别名（敌人卡面 nest）；resolve 强制 subject_kind=enemy。
 	catalog.register_run(
 		&"seq.enemy.move",
 		func(params: Dictionary) -> TriggeringCondition:
 			var p := params.duplicate()
-			p["subject"] = MoveFlow.SUBJECT_ENEMY
+			p["subject_kind"] = MoveFlow.SUBJECT_ENEMY
 			return TriggeringCondition.move(p),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var p := params.duplicate()
-			p["subject"] = MoveFlow.SUBJECT_ENEMY
+			p["subject_kind"] = MoveFlow.SUBJECT_ENEMY
 			if not p.has("destination_id") and p.has("target_location"):
 				p["destination_id"] = p["target_location"]
 			return MoveFlow.run(game_ctx, p)

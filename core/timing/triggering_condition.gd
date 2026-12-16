@@ -598,37 +598,33 @@ static func release_seal(
 
 
 ## 狭义移动（seq.effect.move）：调查员 / 敌人 / 附属 / 标记。
-## 订阅用 tags（subject）二次过滤；勿再按主体拆 flow_id。
+## 订阅用 tags（subject_kind）二次过滤；勿再按主体拆 flow_id。
+## payload 对齐 IR：`subject_kind`=类，`subject`/`entity_id`=实体。
 static func move(
 	params: Dictionary,
 	after_timing: StringName = &"after_move"
 ) -> TriggeringCondition:
-	var subject := MoveFlow.resolve_subject(params)
+	var subject_kind := MoveFlow.resolve_subject_kind(params)
 	var dest: StringName = params.get(
 		"destination_id",
 		params.get("to", params.get("target_location", &""))
 	) as StringName
-	var entity: StringName = params.get(
-		"enemy_id",
-		params.get(
-			"investigator_id",
-			params.get(
-				"inv_id",
-				params.get("attachment_id", params.get("card_id", &""))
-			)
-		)
-	) as StringName
+	var entity: StringName = MoveFlow.resolve_entity_id(params, subject_kind)
 	var move_kind := MoveFlow.resolve_move_kind(params)
 	var t := TriggeringCondition.new()
 	t.id = StringName(
-		"move_%s_%s_%s_%s_%d" % [move_kind, subject, entity, dest, Time.get_ticks_msec()]
+		"move_%s_%s_%s_%s_%d" % [move_kind, subject_kind, entity, dest, Time.get_ticks_msec()]
 	)
 	t.kind = &"move"
-	t.tags = [&"move", subject, move_kind]
+	t.tags = [&"move", subject_kind, move_kind]
 	t.after_timing = after_timing
 	t.payload = params.duplicate()
 	t.payload["move_kind"] = move_kind
-	if subject == MoveFlow.SUBJECT_INVESTIGATOR and entity != &"":
+	t.payload["subject_kind"] = subject_kind
+	if entity != &"":
+		t.payload["subject"] = entity
+		t.payload["entity_id"] = entity
+	if subject_kind == MoveFlow.SUBJECT_INVESTIGATOR and entity != &"":
 		t.controller_id = entity
 	return t
 
@@ -637,7 +633,7 @@ static func enemy_move(
 	enemy_id: StringName,
 	after_timing: StringName = &"after_move"
 ) -> TriggeringCondition:
-	return move({"subject": MoveFlow.SUBJECT_ENEMY, "enemy_id": enemy_id}, after_timing)
+	return move({"subject_kind": MoveFlow.SUBJECT_ENEMY, "enemy_id": enemy_id}, after_timing)
 
 
 static func investigator_move(
@@ -647,7 +643,7 @@ static func investigator_move(
 ) -> TriggeringCondition:
 	return move(
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": investigator_id,
 			"destination_id": destination_id,
 		},

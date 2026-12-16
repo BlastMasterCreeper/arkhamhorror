@@ -389,7 +389,7 @@ Val =
 | `token_modifier` | schema `StepField::TokenModifier`；ST.3 揭示混沌标记的数值修正值（01556 稳操胜券：`cmp(step.token_modifier, lt, 0)`） |
 | `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
 | `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。**≠** `subject`（单实体）。01521：`includes(subjects, source)` |
-| `subject_kind`（狭义移动） | schema `StepField::SubjectKind`：`seq.effect.move` 上 MoveFlow 主体类 `investigator\|enemy\|attachment\|marker`。**≠** 印刷 `proj(..., card_type)`。`step.subject` = 移动**实体**；席位 `data.seats` **不是**移动主体（仅经调查员卡 id 同键关联） |
+| `subject_kind`（狭义移动） | schema `StepField::SubjectKind`：`seq.effect.move` 上 MoveFlow 主体类 `investigator\|enemy\|attachment\|marker`。**≠** 印刷 `proj(..., card_type)`。`step.subject` = 移动**实体**（GD 结果同字段；`entity_id` 同义）。席位 `data.seats` **不是**移动主体（仅经调查员卡 id 同键关联） |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
 
@@ -893,3 +893,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **CondFlat 政策**：保留 schema/normalize；转译优先 tagged/`all`/`cmp`；延后用糖缩短文本；样例去多键 Flat |
 | 2026-12-15 | **`seq.framework.round_boundary` + 条件审计收口**：新增独立轮次边界（解耦阶段跳过），迁 01156/01107/01165/01179；新增 `StepField::TokenModifier`、`CharName::{Resources,Horror}`、`SetSpec::Matching(CandidateFilter)`、`CandidateFilter::{card_code,no_enemies,max_remaining_sanity}`；补全 27 张卡的时点钩子、条件与 `If` 分支 |
 | 2026-12-16 | **`StepField::subject_kind`**：`seq.effect.move` 主体类（MoveFlow `SUBJECT_*`）；01113/01114/01133/01150/01151/01538 从误用 `proj(card_type)` 迁出；`card_type` 仅印刷类型；席位≠移动主体 |
+| 2026-12-16 | **GD MoveFlow 字段对齐 IR**：结果/入参 `subject_kind`=类，`subject`/`entity_id`=实体；废止 GD `subject` 表示类 |

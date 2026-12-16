@@ -60,7 +60,7 @@ static func resolve_basic_action(
 					game_ctx,
 					&"seq.effect.move",
 					{
-						"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+						"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 						"investigator_id": inv_id,
 						"destination_id": dest_id,
 						"move_kind": MoveFlow.KIND_MOVE,

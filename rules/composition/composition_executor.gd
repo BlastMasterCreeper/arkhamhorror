@@ -819,7 +819,7 @@ func _execute_nest_enemy_move(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": _last_resolved_location,
 			"target_location": _last_resolved_location,
@@ -1302,7 +1302,7 @@ func _execute_move_enemy_to_inline(node: CompositionNode) -> bool:
 	var result := MoveFlow.nest_or_run(
 		_game_ctx,
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": dest,
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -1372,7 +1372,7 @@ func _execute_nest_enemy_move_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": dest,
 			"target_location": dest,
@@ -1583,7 +1583,7 @@ func _execute_nest_move_attachment_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ATTACHMENT,
+			"subject_kind": MoveFlow.SUBJECT_ATTACHMENT,
 			"attachment_id": card_id,
 			"card_id": card_id,
 			"destination_id": dest,
@@ -1626,7 +1626,7 @@ func _execute_nest_move_marker_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_MARKER,
+			"subject_kind": MoveFlow.SUBJECT_MARKER,
 			"from_location": from_id,
 			"destination_id": dest,
 			"amount": maxi(1, node.amount),
@@ -1660,7 +1660,7 @@ func _perform_investigator_move(inv_id: StringName, dest_id: StringName) -> bool
 			_game_ctx,
 			&"seq.effect.move",
 			{
-				"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+				"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 				"investigator_id": inv_id,
 				"destination_id": dest_id,
 				"move_kind": MoveFlow.KIND_MOVE,

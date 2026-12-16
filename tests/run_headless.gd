@@ -9137,7 +9137,7 @@ func _test_g1_effect_move_registered() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9149,7 +9149,9 @@ func _test_g1_effect_move_registered() -> bool:
 		res.ok
 		and inv.location_tag == &"loc_b"
 		and res.get("from", &"") == &"test_loc"
-		and res.get("subject", &"") == MoveFlow.SUBJECT_INVESTIGATOR
+		and res.get("subject_kind", &"") == MoveFlow.SUBJECT_INVESTIGATOR
+		and res.get("subject", &"") == &"inv_1"
+		and res.get("entity_id", &"") == &"inv_1"
 		and res.get("move_kind", &"") == MoveFlow.KIND_MOVE
 	)
 
@@ -9163,7 +9165,7 @@ func _test_g1_effect_move_enemy() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9195,7 +9197,7 @@ func _test_g1_effect_move_attachment() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ATTACHMENT,
+			"subject_kind": MoveFlow.SUBJECT_ATTACHMENT,
 			"attachment_id": card_id,
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9225,7 +9227,7 @@ func _test_g1_effect_move_marker() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_MARKER,
+			"subject_kind": MoveFlow.SUBJECT_MARKER,
 			"from_location": &"loc_a",
 			"destination_id": &"loc_b",
 			"amount": 2,
@@ -9238,7 +9240,7 @@ func _test_g1_effect_move_marker() -> bool:
 		and loc_a.clues == 1
 		and loc_b.clues == 2
 		and int(res.get("amount", 0)) == 2
-		and res.get("subject", &"") == MoveFlow.SUBJECT_MARKER
+		and res.get("subject_kind", &"") == MoveFlow.SUBJECT_MARKER
 		and res.get("move_kind", &"") == MoveFlow.KIND_MOVE_TO
 	)
 
@@ -9250,7 +9252,7 @@ func _test_g1_effect_move_enemy_move_to() -> bool:
 	var res := MoveFlow.nest_or_run(
 		h.ctx,
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9303,7 +9305,7 @@ func _test_g1_move_rejects_disconnected() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_far",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9326,7 +9328,7 @@ func _test_g1_move_to_ignores_connections() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_far",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9374,7 +9376,7 @@ func _test_l02_move_unrevealed() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_dark",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9406,7 +9408,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_once",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9420,7 +9422,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"test_loc",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9431,7 +9433,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_once",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9458,7 +9460,7 @@ func _test_l02c_enemy_move_no_reveal() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_enemy",
 			"move_kind": MoveFlow.KIND_MOVE,
