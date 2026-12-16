@@ -249,9 +249,9 @@ CondTagged =
 Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
-  | Step StepField           # … | fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿集合）| …
+  | Step StepField           # … | subject | subject_kind（MoveFlow 主体类）| fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿集合）| …
   | Causing { land: { flow_id }, step: StepField }  # 逆向 nest 最近匹配 land；读该帧字段
-  | Proj { of: Val, field }  # field: card_type（world::CardType）
+  | Proj { of: Val, field }  # field: card_type = **印刷** CardType（asset/event/…）；≠ subject_kind
   | LocationOf Val
   | ControllerOf Val         # 卡的控制器；you defeat 用
   | ZoneOf Val               # lit in_play | out_of_play（place_is_in_play）
@@ -276,7 +276,8 @@ Val =
 
 | 旧短语 flat（已删） | 组合 |
 |---|---|
-| `moved_card_is_enemy` | `Eq(Proj(Step(subject), card_type), Lit(enemy))` |
+| *investigator/enemy/… moved*（`seq.effect.move`） | `Eq(Step(subject_kind), Lit(investigator\|enemy\|attachment\|marker))` — 对齐 MoveFlow `SUBJECT_*`；**禁止** `proj(subject, card_type)` |
+| `moved_card_is_enemy`（**卡**区划转移 / 印刷身份，如 `seq.zone.move`） | `Eq(Proj(Step(subject), card_type), Lit(enemy))` — 此处 `card_type` = 印刷类型 |
 | `destination_is_controller_location` | `Eq(Step(destination), LocationOf(Ref(controller)))` |
 | `destination_is_source_location` | `Eq(Step(destination), LocationOf(Ref(source)))` |
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
@@ -293,7 +294,7 @@ Val =
 | `previous_step_not_created` | `CreatedEq { prev, 0 }` |
 | `memory_eq` | `Eq(Memory{key}, Lit(value))` |
 
-锚例 **12102 Forced / 12036**：
+锚例 **12036 / zone 卡身份**（印刷 `card_type`，非 MoveFlow kind）：
 
 ```json
 "condition": {
@@ -308,6 +309,27 @@ Val =
       "eq": [
         { "step": "destination" },
         { "location_of": { "ref": "controller" } }
+      ]
+    }
+  ]
+}
+```
+
+锚例 **01113 / `seq.effect.move` 主体类**（`subject_kind`；`step.subject` 仍是移动实体）：
+
+```json
+"condition": {
+  "all": [
+    {
+      "eq": [
+        { "step": "subject_kind" },
+        { "lit": "investigator" }
+      ]
+    },
+    {
+      "eq": [
+        { "step": "destination" },
+        { "location_of": { "ref": "source" } }
       ]
     }
   ]
@@ -366,7 +388,8 @@ Val =
 | `phase` / `boundary` | schema `StepField::Phase` / `Boundary`；`seq.framework.phase_boundary`（`phase` + `boundary`）与 `seq.framework.round_boundary`（仅 `boundary`；与阶段边界解耦，避免跳过阶段丢失一轮时点） |
 | `token_modifier` | schema `StepField::TokenModifier`；ST.3 揭示混沌标记的数值修正值（01556 稳操胜券：`cmp(step.token_modifier, lt, 0)`） |
 | `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
-| `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。01521：`includes(subjects, source)` |
+| `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。**≠** `subject`（单实体）。01521：`includes(subjects, source)` |
+| `subject_kind`（狭义移动） | schema `StepField::SubjectKind`：`seq.effect.move` 上 MoveFlow 主体类 `investigator\|enemy\|attachment\|marker`。**≠** 印刷 `proj(..., card_type)`。`step.subject` = 移动**实体**；席位 `data.seats` **不是**移动主体（仅经调查员卡 id 同键关联） |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
 
@@ -869,3 +892,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **succeed_by → cmp**：样例 `{succeed_by_at_least:n}` → `cmp(step.succeed_by, ge, lit n)`；机器保留；锚 01544/547/553/573/687/688 |
 | 2026-12-15 | **CondFlat 政策**：保留 schema/normalize；转译优先 tagged/`all`/`cmp`；延后用糖缩短文本；样例去多键 Flat |
 | 2026-12-15 | **`seq.framework.round_boundary` + 条件审计收口**：新增独立轮次边界（解耦阶段跳过），迁 01156/01107/01165/01179；新增 `StepField::TokenModifier`、`CharName::{Resources,Horror}`、`SetSpec::Matching(CandidateFilter)`、`CandidateFilter::{card_code,no_enemies,max_remaining_sanity}`；补全 27 张卡的时点钩子、条件与 `If` 分支 |
+| 2026-12-16 | **`StepField::subject_kind`**：`seq.effect.move` 主体类（MoveFlow `SUBJECT_*`）；01113/01114/01133/01150/01151/01538 从误用 `proj(card_type)` 迁出；`card_type` 仅印刷类型；席位≠移动主体 |

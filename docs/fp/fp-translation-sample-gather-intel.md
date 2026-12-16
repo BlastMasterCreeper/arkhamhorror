@@ -40,8 +40,8 @@
 | Play 通道 | Fast → **不收** 1 action；**禁止**写入 `costs` |
 | `costs` | 仅 `{ resource: 1 }` |
 | hook | `(seq.zone.move, WHEN)` — 生成/移动均经区划安置；印刷 *when* → **WHEN** |
-| condition | `moved_card_is_enemy ∧ destination_is_controller_location` |
-| effect | Nest `seq.draw.investigator` amount=2 |
+| condition | `proj(step.subject, card_type)=enemy` ∧ `destination=location_of(controller)` — **印刷**类型（`seq.zone.move`）；**不是** `subject_kind` |
+| effect | `seq.draw.investigator` amount=2 |
 
 与弱点 12102 Forced 同一步（敌人进入地点），但 Forced 印刷 *After* → 槽 **AFTER**（见 [fp-translation-sample-pursued.md](fp-translation-sample-pursued.md)）。
 
@@ -53,27 +53,37 @@
 {
   "ability_id": "play:0",
   "ability_kind": "play",
+  "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.zone.move",
     "slot": "WHEN"
   },
   "condition": {
-    "moved_card_is_enemy": true,
-    "destination_is_controller_location": true
+    "all": [
+      {
+        "eq": [
+          { "proj": { "of": { "step": "subject" }, "field": "card_type" } },
+          { "lit": "enemy" }
+        ]
+      },
+      {
+        "eq": [
+          { "step": "destination" },
+          { "location_of": { "ref": "controller" } }
+        ]
+      }
+    ]
   },
   "limit": "unlimited",
-  "costs": [
-    { "resource": { "amount": 1 } }
-  ],
-  "effect": {
-    "nest": {
-      "flow_id": "seq.draw.investigator",
-      "env": {
-        "amount": 2,
-        "investigator": "controller"
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.draw.investigator",
+        "env": { "amount": 2, "investigator": "controller" }
       }
     }
-  }
+  ]
 }
 ```
 

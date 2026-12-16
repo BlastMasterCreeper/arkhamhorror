@@ -920,12 +920,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -983,12 +978,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -3931,12 +3921,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -4285,12 +4270,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -5030,12 +5010,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -10646,12 +10621,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -15552,6 +15522,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-15 | **CondFlat 少糖**：01525/539/553/573/575/580/581/584 等多键检定 Cond → tagged `all`；schema 保留 CondFlat |
 | 2026-12-15 | **关键词种类裁决**：新增 `AbilityKind::Keyword`（`"keyword"`）；全部 16 张 `Uses` 能力由 `constant:uses` 改为 `keyword:uses`（`ability_kind: "keyword"`） |
 | 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, WHEN)` → `And(seq.effect.reveal, take_horror 2)`） |
+| 2026-12-16 | **`subject_kind`**：`seq.effect.move` 主体类（MoveFlow）；01113/01114/01133/01150/01151/01538 告别误用 `proj(card_type)`；印刷 `card_type` 保留给区划/弃抽等 |
 | 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |
 | 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |

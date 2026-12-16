@@ -3891,12 +3891,7 @@
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"
@@ -11295,12 +11290,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"
@@ -11362,12 +11352,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"
@@ -12126,12 +12111,7 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"
@@ -13183,12 +13163,7 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"
@@ -13279,12 +13254,7 @@ pack `core_encounter`
         {
           "eq": [
             {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "card_type"
-              }
+              "step": "subject_kind"
             },
             {
               "lit": "investigator"

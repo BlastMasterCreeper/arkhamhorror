@@ -722,12 +722,7 @@
             {
               "eq": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "card_type"
-                  }
+                  "step": "subject_kind"
                 },
                 {
                   "lit": "investigator"
@@ -829,12 +824,7 @@
             {
               "eq": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "card_type"
-                  }
+                  "step": "subject_kind"
                 },
                 {
                   "lit": "investigator"
@@ -2297,12 +2287,7 @@
             {
               "eq": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "card_type"
-                  }
+                  "step": "subject_kind"
                 },
                 {
                   "lit": "investigator"
@@ -3817,12 +3802,7 @@
             {
               "eq": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "card_type"
-                  }
+                  "step": "subject_kind"
                 },
                 {
                   "lit": "investigator"
@@ -3942,12 +3922,7 @@
             {
               "eq": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "card_type"
-                  }
+                  "step": "subject_kind"
                 },
                 {
                   "lit": "investigator"

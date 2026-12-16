@@ -204,7 +204,14 @@ pub enum EntityRef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StepField {
+    /// Moved / acted-on **entity** id (investigator card, enemy, attachment, …).
+    /// On `seq.effect.move`, pair with [`Self::SubjectKind`] — do **not** infer kind via
+    /// [`ProjField::CardType`] (printed type ≠ MoveFlow participant class).
     Subject,
+    /// MoveFlow participant class on `seq.effect.move`:
+    /// `investigator` | `enemy` | `attachment` | `marker`.
+    /// Closed set matches `MoveFlow.SUBJECT_*`. **Not** printed [`ProjField::CardType`].
+    SubjectKind,
     Destination,
     Origin,
     Target,
@@ -254,7 +261,9 @@ pub enum StepField {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjField {
-    /// [`crate::world::CardType`] on a card entity.
+    /// Printed [`crate::world::CardType`] on a **card** entity
+    /// (asset/event/skill/treachery/enemy/location/investigator/…).
+    /// **Not** MoveFlow subject class — use [`StepField::SubjectKind`] on `seq.effect.move`.
     CardType,
     /// Weakness subtype / flag on a card entity (`true` / `false` lit).
     IsWeakness,
@@ -2484,12 +2493,7 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -2540,12 +2544,7 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -5221,12 +5220,7 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -5336,12 +5330,7 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -6039,12 +6028,7 @@ pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -10205,12 +10189,7 @@ pub const BARRICADE_01538_FORCED_JSON: &str = r#"{
       {
         "eq": [
           {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
+            "step": "subject_kind"
           },
           {
             "lit": "investigator"
@@ -21171,7 +21150,28 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
     "slot": "AFTER"
   },
   "condition": {
-    "always": null
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject_kind"
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "subject"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
+      }
+    ]
   },
   "limit": {
     "once_per": "turn"
@@ -21808,6 +21808,20 @@ mod tests {
                 once_per: LimitPeriod::Turn
             }
         );
+        assert_eq!(
+            w.condition.normalize(),
+            Cond::all(vec![
+                Cond::eq(
+                    Val::step(StepField::SubjectKind),
+                    Val::lit_str("investigator"),
+                ),
+                Cond::eq(
+                    Val::step(StepField::Subject),
+                    Val::entity(EntityRef::Controller),
+                ),
+            ]),
+            "12104 you-move → subject_kind + subject=controller"
+        );
         let again = serde_json::to_string(&w).unwrap();
         assert_eq!(load_ability_json(&again).unwrap(), w);
     }
@@ -22037,6 +22051,20 @@ mod tests {
 
         let attic = load_ability_json(ATTIC_01113_FORCED_JSON).expect("01113");
         assert_eq!(attic.hook.flow_id, "seq.effect.move");
+        assert_eq!(
+            attic.condition.normalize(),
+            Cond::all(vec![
+                Cond::eq(
+                    Val::step(StepField::SubjectKind),
+                    Val::lit_str("investigator"),
+                ),
+                Cond::eq(
+                    Val::step(StepField::Destination),
+                    Val::location_of(Val::entity(EntityRef::Source)),
+                ),
+            ]),
+            "move filters use subject_kind, not proj(card_type)"
+        );
         match &attic.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
