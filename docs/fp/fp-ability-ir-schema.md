@@ -580,7 +580,7 @@ EnvValue =
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
-| `seq.effect.take_horror` | 承受恐惧 |
+| `seq.effect.take_horror` | 承受恐惧。env：**`target`**（唯一承受者 Val/ref/`memory:`/`causing`/`each_in`…）+ `amount` + 可选 `direct`。**禁**并列 `investigator` / `enemy` 轴（同 `take_damage`；类型写进 Val，不写进键名） |
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
 | `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
 | `seq.effect.take_damage` | 承受伤害。env：**`target`**（唯一承受者 Val/ref/`memory:`/`causing`/`each_in`…）+ `amount` + 可选 `direct`。**禁**并列 `investigator` / `enemy` 轴（类型写进 Val，不写进键名）。≠ `seq.effect.evade` 的强制 `env.enemy` |
@@ -885,6 +885,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
 | 2026-12-15 | **01156**：`(seq.framework.phase_boundary, WHEN)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
+| 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |

@@ -953,7 +953,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "step": "subject"
           }
         }
@@ -1341,7 +1341,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         }
@@ -1528,7 +1528,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "amount": {
                   "step": "fail_by"
                 },
-                "investigator": "triggerer"
+                "target": "triggerer"
               }
             }
           }
@@ -2560,7 +2560,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 2,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         }
@@ -3984,7 +3984,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 2,
-                        "investigator": {
+                        "target": {
                           "step": "subject"
                         }
                       }
@@ -4327,7 +4327,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": {
+                    "target": {
                       "step": "subject"
                     }
                   }
@@ -4933,7 +4933,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "each_in": {
               "investigators_at": {
                 "location_of": {
@@ -4985,7 +4985,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "step": "target"
           }
         }
@@ -6736,7 +6736,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -8827,7 +8827,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         },
@@ -10135,7 +10135,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "env": {
               "amount": 2,
               "direct": "true",
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         },
@@ -11300,7 +11300,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   },
@@ -11665,7 +11665,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       }
@@ -12940,7 +12940,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "triggerer"
+                            "target": "triggerer"
                           }
                         }
                       }
@@ -13542,7 +13542,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "triggerer"
+                        "target": "triggerer"
                       }
                     }
                   }
@@ -13759,7 +13759,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 2,
-                    "investigator": "triggerer"
+                    "target": "triggerer"
                   }
                 }
               },
@@ -13871,7 +13871,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow_id": "seq.effect.take_horror",
                 "env": {
                   "amount": 2,
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -14585,7 +14585,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "flow_id": "seq.effect.take_horror",
                 "env": {
                   "amount": 2,
-                  "investigator": "lead_investigator"
+                  "target": "lead_investigator"
                 }
               }
             }

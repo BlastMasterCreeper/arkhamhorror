@@ -79,7 +79,7 @@
     {
       "flow": {
         "flow_id": "seq.effect.take_horror",
-        "env": { "amount": 1, "investigator": "controller" }
+        "env": { "amount": 1, "target": "controller" }
       }
     }
   ]

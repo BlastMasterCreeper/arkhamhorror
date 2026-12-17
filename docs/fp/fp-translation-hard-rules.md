@@ -110,7 +110,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **承伤钩「敌人攻击造成」**（01521）：hook 可在 `seq.effect.take_damage` WHEN；Cond = `includes(step.subjects, ref.source)` ∧ `eq(step.causing_flow, lit seq.enemy.attack)`。承伤帧可多腿（调查员+支援同包），**禁止** `eq(target, source)`（`target` 是 deal 寻址方）。**禁止**只用 `proj(cause_source, card_type)=enemy` 顶替「敌人攻击」；Aquinnah 等直接挂 `seq.enemy.attack` 的不在此列。`subjects`（腿集合）**≠** `subject`（单实体）。
   - *the attacking enemy* = 逆向 nest 溯源链上 **最近** `land.flow_id` 匹配的场合信封的 `subject`（默认跳过纯效果/分配叶），**不是**承伤叶「当前帧」浮动字段。
   - 效果 env：**`target: { "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`**（`seq.effect.take_damage` 唯一承受键 `target`；`Val::Causing` 与 `cause_source` 实体链正交）。Cond 资格仍可保留 `eq(causing_flow, seq.enemy.attack)` + `includes(subjects,source)`。
-  - **`take_damage` env 承受者**：只许 **`target`**；**禁** `investigator` / `enemy` 假平级轴（≠ evade 的 `env.enemy`）。
+  - **`take_damage` / `take_horror` env 承受者**：只许 **`target`**；**禁** `investigator` / `enemy` 假平级轴（≠ evade 的 `env.enemy`）。
   - 额外溯源过滤（depth / same-deal / card）**仅**歧义时再白名单增长。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md)。
   - **禁止**写成 `{ "step": "attacker" }` / `{ "step": "cause_source" }` / 座位字面 `attack_subject` / 无 `land` 的隐式 Causing。
   - 直接挂在 `seq.enemy.attack` 上的能力（Aquinnah / Counterattack）：当前帧即攻击帧 → 可用 `{ "step": "subject" }`（不必 Causing）。

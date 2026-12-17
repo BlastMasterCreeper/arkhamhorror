@@ -1946,7 +1946,7 @@
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 2,
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               }
@@ -2149,7 +2149,7 @@
                   "env": {
                     "amount": 2,
                     "direct": "true",
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               },
@@ -7021,7 +7021,7 @@
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -7390,7 +7390,7 @@
                             "flow_id": "seq.effect.take_horror",
                             "env": {
                               "amount": 1,
-                              "investigator": "controller"
+                              "target": "controller"
                             }
                           }
                         },
@@ -8089,7 +8089,7 @@
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               }
@@ -8569,7 +8569,7 @@
                                 "flow_id": "seq.effect.take_horror",
                                 "env": {
                                   "amount": 1,
-                                  "investigator": "controller"
+                                  "target": "controller"
                                 }
                               }
                             }
@@ -13571,7 +13571,7 @@
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               },

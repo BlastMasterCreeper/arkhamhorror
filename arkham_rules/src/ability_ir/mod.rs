@@ -422,6 +422,10 @@ pub enum CondTagged {
     SucceedByAtLeast(i32),
     #[serde(rename = "performing_is")]
     PerformingIs(EntityRef),
+    /// Card controlled by a player investigator (≠ adventure/scenario sentinel).
+    /// Arg = card Val (`ref:source` / lit / …). Own≠control.
+    #[serde(rename = "controlled_by_player")]
+    ControlledByPlayer(Val),
 }
 
 impl Cond {
@@ -1509,6 +1513,7 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
             validate_val(left)?;
             validate_val(right)
         }
+        Cond::Tagged(CondTagged::ControlledByPlayer(card)) => validate_val(card),
         Cond::Tagged(_) => Ok(()),
     }
 }
@@ -1595,17 +1600,18 @@ fn validate_cast_flow_env(
             ));
         }
     }
-    // seq.effect.take_damage receiver is a single `target` Val/ref — not typed investigator/enemy axes.
-    if flow_id == "seq.effect.take_damage" {
+    // seq.effect.take_damage / take_horror receiver is a single `target` Val/ref —
+    // not typed investigator/enemy axes (type lives in the Val, not the env key).
+    if flow_id == "seq.effect.take_damage" || flow_id == "seq.effect.take_horror" {
         if env.contains_key("investigator") {
-            return Err(AbilityIrError::NestEnvBadRef(
-                "seq.effect.take_damage env.investigator (use env.target)".into(),
-            ));
+            return Err(AbilityIrError::NestEnvBadRef(format!(
+                "{flow_id} env.investigator (use env.target)"
+            )));
         }
         if env.contains_key("enemy") {
-            return Err(AbilityIrError::NestEnvBadRef(
-                "seq.effect.take_damage env.enemy (use env.target)".into(),
-            ));
+            return Err(AbilityIrError::NestEnvBadRef(format!(
+                "{flow_id} env.enemy (use env.target)"
+            )));
         }
     }
     for v in env.values() {
@@ -2541,7 +2547,7 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "step": "subject"
           }
         }
@@ -2888,7 +2894,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         }
@@ -3061,7 +3067,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
                 "amount": {
                   "step": "fail_by"
                 },
-                "investigator": "triggerer"
+                "target": "triggerer"
               }
             }
           }
@@ -3080,7 +3086,7 @@ pub const ROTTING_REMAINS_01163_ST7_FAIL_BY_EACH_JSON: &str = r#"[
         "amount": {
           "step": "fail_by"
         },
-        "investigator": "triggerer"
+        "target": "triggerer"
       }
     }
   }
@@ -3889,7 +3895,7 @@ pub const DARK_MEMORY_01513_FORCED_JSON: &str = r#"{
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 2,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         }
@@ -5292,7 +5298,7 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": {
+                    "target": {
                       "step": "subject"
                     }
                   }
@@ -5326,7 +5332,7 @@ pub const ARKHAM_WOODS_01150_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": {
+            "target": {
               "step": "subject"
             }
           }
@@ -5408,7 +5414,7 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 2,
-                        "investigator": {
+                        "target": {
                           "step": "subject"
                         }
                       }
@@ -5468,7 +5474,7 @@ pub const GRAVEYARD_01133_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 2,
-                "investigator": {
+                "target": {
                   "step": "subject"
                 }
               }
@@ -5984,7 +5990,7 @@ pub const GOAT_SPAWN_01180_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "each_in": {
               "investigators_at": {
                 "location_of": {
@@ -6025,7 +6031,7 @@ pub const YOUNG_DEEP_ONE_01181_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "step": "target"
           }
         }
@@ -7352,7 +7358,7 @@ pub const FORBIDDEN_KNOWLEDGE_01558_FREE_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -8826,7 +8832,7 @@ pub const SCRYING_01690_FREE_JSON: &str = r#"{
             "flow_id": "seq.effect.take_horror",
             "env": {
               "amount": 1,
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         },
@@ -9826,7 +9832,7 @@ pub const ABANDONED_AND_ALONE_01515_REVELATION_JSON: &str = r#"{
             "env": {
               "amount": 2,
               "direct": "true",
-              "investigator": "controller"
+              "target": "controller"
             }
           }
         },
@@ -10818,7 +10824,7 @@ pub const SHRIVELLING_01560_ACTION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   },
@@ -11101,7 +11107,7 @@ pub const BLINDING_LIGHT_01569_PLAY_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       }
@@ -12161,7 +12167,7 @@ pub const UMORDHOTHS_WRATH_01158_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "triggerer"
+                            "target": "triggerer"
                           }
                         }
                       }
@@ -12691,7 +12697,7 @@ pub const ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "triggerer"
+                        "target": "triggerer"
                       }
                     }
                   }
@@ -12884,7 +12890,7 @@ pub const THE_YELLOW_SIGN_01176_REVELATION_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 2,
-                    "investigator": "triggerer"
+                    "target": "triggerer"
                   }
                 }
               },
@@ -12986,7 +12992,7 @@ pub const OFFER_OF_POWER_01178_REVELATION_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_horror",
                 "env": {
                   "amount": 2,
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -13584,7 +13590,7 @@ pub const WHATS_GOING_ON_01105_AGENDA_JSON: &str = r#"{
                 "flow_id": "seq.effect.take_horror",
                 "env": {
                   "amount": 2,
-                  "investigator": "lead_investigator"
+                  "target": "lead_investigator"
                 }
               }
             }
@@ -16517,7 +16523,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -16644,7 +16650,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 1,
-                    "investigator": "controller"
+                    "target": "controller"
                   }
                 }
               },
@@ -16698,7 +16704,7 @@ pub const PUTRID_VAPORS_12192_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       },
@@ -17690,7 +17696,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   },
@@ -17728,7 +17734,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 1,
-                        "investigator": "controller"
+                        "target": "controller"
                       }
                     }
                   },
@@ -17764,7 +17770,7 @@ pub const RED_HERRING_12161_ST7_ON_FAIL_JSON: &str = r#"[
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       },
@@ -17842,7 +17848,7 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
                       "flow_id": "seq.effect.take_horror",
                       "env": {
                         "amount": 2,
-                        "investigator": "controller",
+                        "target": "controller",
                         "direct": "true"
                       }
                     }
@@ -17898,7 +17904,7 @@ pub const ASHEN_REBIRTH_12176_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 2,
-                "investigator": "controller",
+                "target": "controller",
                 "direct": "true"
               }
             }
@@ -18423,7 +18429,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": {
+                            "target": {
                               "each_in": {
                                 "investigators_at": {
                                   "location_of": {
@@ -18489,7 +18495,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": {
+                            "target": {
                               "each_in": {
                                 "investigators_at": {
                                   "location_of": {
@@ -18553,7 +18559,7 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": {
+                "target": {
                   "each_in": {
                     "investigators_at": {
                       "location_of": {
@@ -20434,7 +20440,7 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": {
+          "target": {
             "each_in": {
               "investigators_at": {
                 "location_of": {
@@ -20797,7 +20803,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       }
@@ -20860,7 +20866,7 @@ pub const FORBIDDEN_SECRETS_12126_ST7_FAIL_BY_EACH_JSON: &str = r#"[
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -21141,7 +21147,7 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
         "flow_id": "seq.effect.take_horror",
         "env": {
           "amount": 1,
-          "investigator": "controller"
+          "target": "controller"
         }
       }
     }
@@ -21328,7 +21334,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
                     "flow_id": "seq.effect.take_horror",
                     "env": {
                       "amount": 1,
-                      "investigator": "controller",
+                      "target": "controller",
                       "direct": "true"
                     }
                   }
@@ -22141,7 +22147,12 @@ mod tests {
         match &attic.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_horror");
-                assert_eq!(env.get("investigator"), Some(&EnvValue::Val(Val::step(StepField::Subject))));
+                assert_eq!(
+                    env.get("target"),
+                    Some(&EnvValue::Val(Val::step(StepField::Subject))),
+                    "take_horror uses env.target (aligned with take_damage)"
+                );
+                assert!(env.get("investigator").is_none());
             }
             other => panic!("expected horror, got {other:?}"),
         }
@@ -22151,6 +22162,7 @@ mod tests {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.effect.take_damage");
                 assert_eq!(env.get("target"), Some(&EnvValue::Val(Val::step(StepField::Subject))));
+                assert!(env.get("investigator").is_none());
             }
             other => panic!("expected damage, got {other:?}"),
         }
@@ -23462,6 +23474,7 @@ mod tests {
             assert_eq!(load_ability_json(&again).unwrap(), spec);
         }
     }
+
 
 
     #[test]
@@ -25233,6 +25246,34 @@ mod tests {
         assert!(
             err.to_string().contains("buff_type"),
             "expected buff_type rejection, got {err}"
+        );
+    }
+
+    #[test]
+    fn rejects_take_horror_investigator_axis() {
+        // take_horror env receiver = target only (aligned with take_damage).
+        let json = r#"{
+  "ability_id": "forced:0",
+  "ability_kind": "forced",
+  "hook": { "flow_id": "seq.effect.move", "slot": "AFTER" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "flow": {
+      "flow_id": "seq.effect.take_horror",
+      "env": {
+        "amount": 1,
+        "investigator": { "step": "subject" }
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("investigator axis");
+        assert!(
+            err.to_string().contains("env.investigator")
+                && err.to_string().contains("take_horror"),
+            "expected take_horror investigator rejection, got {err}"
         );
     }
 

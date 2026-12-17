@@ -80,7 +80,7 @@
             "else": {
               "seq": [
                 { "flow": { "flow_id": "seq.effect.take_damage", "env": { "amount": 1, "investigator": "controller", "direct": true } } },
-                { "flow": { "flow_id": "seq.effect.take_horror", "env": { "amount": 1, "investigator": "controller", "direct": true } } },
+                { "flow": { "flow_id": "seq.effect.take_horror", "env": { "amount": 1, "target": "controller", "direct": true } } },
                 { "flow": { "flow_id": "seq.effect.register", "env": { "template": "keyword_surge", "bearer": "self" } } }
               ]
             }

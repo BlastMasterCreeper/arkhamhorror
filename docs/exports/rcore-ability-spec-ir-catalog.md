@@ -1645,7 +1645,7 @@
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 2,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -1784,7 +1784,7 @@
               "env": {
                 "amount": 2,
                 "direct": "true",
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           },
@@ -5496,7 +5496,7 @@
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": "controller"
+            "target": "controller"
           }
         }
       }
@@ -5814,7 +5814,7 @@
                         "flow_id": "seq.effect.take_horror",
                         "env": {
                           "amount": 1,
-                          "investigator": "controller"
+                          "target": "controller"
                         }
                       }
                     },
@@ -6363,7 +6363,7 @@
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           }
@@ -6768,7 +6768,7 @@
                             "flow_id": "seq.effect.take_horror",
                             "env": {
                               "amount": 1,
-                              "investigator": "controller"
+                              "target": "controller"
                             }
                           }
                         }
@@ -10539,7 +10539,7 @@
               "flow_id": "seq.effect.take_horror",
               "env": {
                 "amount": 1,
-                "investigator": "controller"
+                "target": "controller"
               }
             }
           },
@@ -10895,7 +10895,7 @@ pack `core_encounter`
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 2,
-                    "investigator": "lead_investigator"
+                    "target": "lead_investigator"
                   }
                 }
               }
@@ -11323,7 +11323,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": {
+            "target": {
               "step": "subject"
             }
           }
@@ -12174,7 +12174,7 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
                         "flow_id": "seq.effect.take_horror",
                         "env": {
                           "amount": 2,
-                          "investigator": {
+                          "target": {
                             "step": "subject"
                           }
                         }
@@ -13220,7 +13220,7 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                     "flow_id": "seq.effect.take_horror",
                     "env": {
                       "amount": 1,
-                      "investigator": {
+                      "target": {
                         "step": "subject"
                       }
                     }
@@ -13768,7 +13768,7 @@ pack `core_encounter`
                             "flow_id": "seq.effect.take_horror",
                             "env": {
                               "amount": 1,
-                              "investigator": "triggerer"
+                              "target": "triggerer"
                             }
                           }
                         }
@@ -13874,7 +13874,7 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
                   "amount": {
                     "step": "fail_by"
                   },
-                  "investigator": "triggerer"
+                  "target": "triggerer"
                 }
               }
             }
@@ -14683,7 +14683,7 @@ pack `core_encounter`
                         "flow_id": "seq.effect.take_horror",
                         "env": {
                           "amount": 1,
-                          "investigator": "triggerer"
+                          "target": "triggerer"
                         }
                       }
                     }
@@ -14972,7 +14972,7 @@ pack `core_encounter`
                     "flow_id": "seq.effect.take_horror",
                     "env": {
                       "amount": 2,
-                      "investigator": "triggerer"
+                      "target": "triggerer"
                     }
                   }
                 },
@@ -15190,7 +15190,7 @@ pack `core_encounter`
                   "flow_id": "seq.effect.take_horror",
                   "env": {
                     "amount": 2,
-                    "investigator": "triggerer"
+                    "target": "triggerer"
                   }
                 }
               }
@@ -15287,7 +15287,7 @@ pack `core_encounter`
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": {
+            "target": {
               "each_in": {
                 "investigators_at": {
                   "location_of": {
@@ -15341,7 +15341,7 @@ pack `core_encounter`
           "flow_id": "seq.effect.take_horror",
           "env": {
             "amount": 1,
-            "investigator": {
+            "target": {
               "step": "target"
             }
           }

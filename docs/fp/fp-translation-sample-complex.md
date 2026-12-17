@@ -140,7 +140,7 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
                           "flow_id": "seq.effect.take_horror",
                           "env": {
                             "amount": 1,
-                            "investigator": "controller"
+                            "target": "controller"
                           }
                         }
                       }
