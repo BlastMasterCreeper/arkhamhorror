@@ -1062,6 +1062,27 @@ static func attach_card(
 	)
 
 
+## 夺取控制（seq.effect.take_control）。
+static func take_control(
+	params: Dictionary,
+	after_timing: StringName = &"after_take_control"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("card", &"")
+	) as StringName
+	var new_ctrl: StringName = params.get(
+		"controller_id", params.get("controller", params.get("investigator", &""))
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("take_control_%s_%d" % [card_id, Time.get_ticks_msec()])
+	t.kind = &"take_control"
+	t.controller_id = new_ctrl if new_ctrl != &"controller" else &""
+	t.tags = [&"effect", &"take_control"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
 static func deal_damage(
 	controller_id: StringName,
 	amount: int = 1,

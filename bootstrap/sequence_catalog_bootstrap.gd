@@ -399,6 +399,14 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return EffectFlowHandlers.attach(game_ctx, params)
 	)
+	## 夺取控制（own≠control：只改 controller_id）。
+	catalog.register_run(
+		&"seq.effect.take_control",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.take_control(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return TakeControlFlow.take_control(game_ctx, params)
+	)
 	catalog.register_run(
 		&"seq.effect.resign",
 		func(params: Dictionary) -> TriggeringCondition:

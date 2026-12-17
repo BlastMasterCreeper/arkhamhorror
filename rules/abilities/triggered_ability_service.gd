@@ -329,6 +329,7 @@ func _install_handler(descriptor: TriggeredAbilityDescriptor) -> void:
 	handler.ability_id = descriptor.id
 	handler.player_initiated = descriptor.is_player_initiated()
 	handler.collect_condition = descriptor.collect_condition
+	handler.ir_condition = descriptor.ir_condition
 	if descriptor.affliction_filter != &"":
 		handler.affliction_filter = descriptor.affliction_filter
 	handler.take_self = descriptor.take_self

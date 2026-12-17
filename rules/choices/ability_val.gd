@@ -4,6 +4,10 @@ extends RefCounted
 ## IR Val 子集求值（控制轴 / 地点 / 集合）。见 docs/design/21-selection-spec.md · fp-ability-ir-schema。
 ## `controller_of`：卡 → `controller_id`；调查员 id → 自身（基本行动无卡归因）。**≠** `owner_id`。
 
+## 非玩家控制者哨兵（冒险 / 遭遇区划）。空串亦视为无玩家控制。
+const CONTROLLER_ENCOUNTER := &"encounter"
+const CONTROLLER_SCENARIO := &"scenario"
+
 
 ## 求值结果：标量 `StringName`、集合 `Array[StringName]`、或空 `&""` / `[]`。
 static func eval(
@@ -59,6 +63,28 @@ static func controller_of(of_id: StringName, game_ctx: GameContext) -> StringNam
 	if game_ctx.state.registry.get_investigator(of_id) != null:
 		return of_id
 	return &""
+
+
+## id 是否为在册调查员（玩家控制者）。
+static func is_player_controller(controller_id: StringName, game_ctx: GameContext) -> bool:
+	if controller_id == &"" or game_ctx == null or game_ctx.state == null:
+		return false
+	if (
+		controller_id == CONTROLLER_ENCOUNTER
+		or controller_id == CONTROLLER_SCENARIO
+	):
+		return false
+	return game_ctx.state.registry.get_investigator(controller_id) != null
+
+
+## 卡是否由玩家控制（*controlled by a player* / Lita 反面）。
+static func is_controlled_by_player(card_id: StringName, game_ctx: GameContext) -> bool:
+	if card_id == &"" or game_ctx == null or game_ctx.state == null:
+		return false
+	var card := game_ctx.state.registry.get_card(card_id)
+	if card == null:
+		return false
+	return is_player_controller(card.controller_id, game_ctx)
 
 
 static func location_of(of_id: StringName, game_ctx: GameContext) -> StringName:

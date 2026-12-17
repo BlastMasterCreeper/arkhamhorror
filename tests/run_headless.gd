@@ -217,6 +217,10 @@ func _initialize() -> void:
 	_run_test("ADB-66b controller_of card vs investigator", _test_adb_controller_of_val)
 	_run_test("ADB-66c controlled_by uses controller_id not owner", _test_adb_controlled_by_not_owned)
 	_run_test("ADB-66d controlled_by investigators_at your location", _test_adb_controlled_by_at_location)
+	_run_test("ADB-66e AbilityCond you-defeat controller_of", _test_adb_ability_cond_you_defeat)
+	_run_test("ADB-66f COLLECT L3 ir_condition you-defeat", _test_adb_ir_condition_collect_l3)
+	_run_test("ADB-66g seq.effect.take_control keeps owner", _test_adb_take_control_keeps_owner)
+	_run_test("ADB-66h adventure controller not player", _test_adb_adventure_controller_sentinel)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5291,6 +5295,95 @@ func _test_adb_controlled_by_at_location() -> bool:
 		and hit.has(near_b)
 		and not hit.has(far)
 		and not hit.has(enc)
+	)
+
+
+func _test_adb_ability_cond_you_defeat() -> bool:
+	## Cond：controller_of(cause_source)==controller；基本 Fight cause=inv；他控卡失败。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var weapon := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_you_df_wep")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_you_df_fx")
+	var cond := AbilityCond.you_defeat_eq()
+	var ok_inv := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": &"inv_1"}
+	)
+	var ok_card := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": weapon}
+	)
+	var no_foreign := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": foreign}
+	)
+	return ok_inv and ok_card and not no_foreign
+
+
+func _test_adb_ir_condition_collect_l3() -> bool:
+	## Eligibility L3：ir_condition 读 app_ctx.payload.cause_source。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_l3_foreign")
+	var handler := SequenceHandler.after_reaction(
+		&"enemy_defeated", &"src_l3", &"inv_1", func() -> void: pass
+	)
+	handler.ir_condition = AbilityCond.you_defeat_eq()
+	var app_ok := ApplicationContext.new()
+	app_ok.payload = {"cause_source": &"inv_1"}
+	var app_bad := ApplicationContext.new()
+	app_bad.payload = {"cause_source": foreign}
+	var pass := EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
+	var fail := EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
+	return pass and not fail
+
+
+func _test_adb_take_control_keeps_owner() -> bool:
+	## take_control：controller 变、owner 不变；play_area 搬迁。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.take_control"):
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_take_ctrl")
+	## 先落到冒险控制（空 / scenario）。
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv1.play_area.erase(asset_id)
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": asset_id, "controller_id": &"inv_2", "inv_id": &"inv_2"}
+	)
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and card.owner_id == &"inv_1"
+		and card.controller_id == &"inv_2"
+		and inv2.play_area.has(asset_id)
+		and AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+	)
+
+
+func _test_adb_adventure_controller_sentinel() -> bool:
+	## 冒险/遭遇哨兵 ≠ 玩家控制；take_control 后变为玩家。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_adv_ctrl")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.controller_id = AbilityVal.CONTROLLER_ENCOUNTER
+	if AbilityVal.is_controlled_by_player(asset_id, h.ctx):
+		return false
+	h.ctx.mutator.take_control(asset_id, &"inv_1")
+	return (
+		AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+		and card.owner_id == &"inv_1"
+		and card.controller_id == &"inv_1"
 	)
 
 

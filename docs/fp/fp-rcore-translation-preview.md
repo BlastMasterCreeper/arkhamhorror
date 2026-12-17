@@ -15530,6 +15530,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-16 | **GD↔IR 对齐**：MoveFlow `subject_kind`=类、`subject`/`entity_id`=实体（不再用 `subject` 表示类） |
 | 2026-12-17 | **01526**：`controlled_by: each_in investigators_at(location_of(controller))`；own≠control；禁 `owned_by` / 仅 `at` |
 | 2026-12-17 | **GD 控制轴**：`AbilityVal.controller_of` + `CandidateFilter.controlled_by` 已接线 Enumerator（`controller_id`） |
+| 2026-12-17 | **GD 续**：`AbilityCond` you-defeat → L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 / `is_controlled_by_player` |
 | 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |
 | 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |
