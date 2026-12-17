@@ -54,6 +54,16 @@ static func from_spec(
 	desc.controller_id = controller_id
 	desc.ability_kind = TriggeredAbilityDescriptor._parse_kind(spec.get("ability_kind", "forced"))
 	desc.play_form = StringName(str(spec.get("play_form", "")))
+	## action_type / action_types（Parley 等）。
+	if spec.has("action_type"):
+		var at := TriggeredAbilityDescriptor.action_type_from_raw(spec.get("action_type"))
+		if at >= 0:
+			desc.action_types = [at]
+	elif spec.has("action_types"):
+		desc.action_types = TriggeredAbilityDescriptor._parse_action_types(spec.get("action_types"))
+	## ACTION 默认耗 1 行动（印刷 [action]；非 costs）。
+	if desc.ability_kind == TriggeredAbilityDescriptor.AbilityKind.ACTION and desc.action_cost <= 0:
+		desc.action_cost = 1
 	var hook: Variant = spec.get("hook", {})
 	if typeof(hook) == TYPE_DICTIONARY:
 		var hd: Dictionary = hook

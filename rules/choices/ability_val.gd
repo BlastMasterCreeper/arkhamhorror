@@ -470,6 +470,8 @@ static func _eval_causing_flow(game_ctx: GameContext, step_fields: Dictionary) -
 		"seq.effect.take_damage": true,
 		"seq.effect.deal": true,
 		"seq.effect.deal.assignable": true,
+		"seq.effect.damage": true,
+		"seq.effect.damage.assignable": true,
 		"seq.effect.take_horror": true,
 		"seq.effect.heal": true,
 	}

@@ -1022,7 +1022,8 @@
     "location": {},
     "encounter_code": "torch",
     "ability_hints": [
-      "reaction"
+      "reaction",
+      "action"
     ],
     "text": "While you control Lita Chantler, she gains:\n\"Each investigator at your location gets +1 [combat].\n[reaction] When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage.\"",
     "ability_segments": [
@@ -1129,6 +1130,49 @@
                 "value": 1,
                 "apply_mode": "consume_choose_one_leg"
               }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "action:parley",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "not": {
+            "controlled_by_player": {
+              "ref": "source"
+            }
+          }
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "difficulty": 4,
+                "test_kind": "parley"
+              },
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.take_control",
+                    "env": {
+                      "card": {
+                        "ref": "source"
+                      },
+                      "controller": "controller"
+                    }
+                  }
+                }
+              ]
             }
           }
         ]

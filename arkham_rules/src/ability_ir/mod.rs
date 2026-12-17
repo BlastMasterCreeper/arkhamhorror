@@ -4875,7 +4875,7 @@ pub const EUCATASTROPHE_01692_PLAY_JSON: &str = r#"{
 
 /// 01115 Parlor — `[action]` Resign.
 ///
-/// Lita Parley / barrier Constant are separate mounts (not this AbilitySpec).
+/// Lita Parley mounts on **01117** (`LITA_CHANTLER_01117_PARLEY_JSON`); barrier Constant 另案。
 pub const PARLOR_01115_ACTION_JSON: &str = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
@@ -11829,6 +11829,53 @@ pub const LITA_CHANTLER_01117_REACTION_JSON: &str = r#"{
           "value": 1,
           "apply_mode": "consume_choose_one_leg"
         }
+      }
+    }
+  ]
+}"#;
+
+/// 01117 Lita Chantler — Parley while not controlled by a player (printed on Parlor).
+///
+/// Cond = `not controlled_by_player(source)`；成功 → `take_control` 源卡。
+pub const LITA_CHANTLER_01117_PARLEY_JSON: &str = r#"{
+  "ability_id": "action:parley",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.ability.resolve",
+    "slot": "RESOLVE"
+  },
+  "condition": {
+    "not": {
+      "controlled_by_player": {
+        "ref": "source"
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "difficulty": 4,
+          "test_kind": "parley"
+        },
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.take_control",
+              "env": {
+                "card": {
+                  "ref": "source"
+                },
+                "controller": "controller"
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -23355,6 +23402,7 @@ mod tests {
         for json in [
             LITA_CHANTLER_01117_CONSTANT_JSON,
             LITA_CHANTLER_01117_REACTION_JSON,
+            LITA_CHANTLER_01117_PARLEY_JSON,
             EASTTOWN_01132_CONSTANT_JSON,
             ARKHAM_WOODS_01152_CONSTANT_JSON,
             ARKHAM_WOODS_01153_CONSTANT_JSON,

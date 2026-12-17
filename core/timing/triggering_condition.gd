@@ -700,7 +700,12 @@ static func enemy_attack(
 	t.controller_id = target_investigator
 	t.tags = [&"enemy", &"attack"]
 	t.after_timing = after_timing
-	t.payload = {"enemy_id": enemy_id, "target_investigator": target_investigator}
+	## subject = 攻击敌人（Val causing.step / Guard Dog 等）。
+	t.payload = {
+		"enemy_id": enemy_id,
+		"subject": enemy_id,
+		"target_investigator": target_investigator,
+	}
 	return t
 
 

@@ -238,6 +238,9 @@ func _initialize() -> void:
 	_run_test("ADB-66w Cond If + created_eq branch", _test_adb_loader_if_exec)
 	_run_test("ADB-66x spend_token Initiation cost", _test_adb_spend_token_cost)
 	_run_test("ADB-66y skill_test ST.7 take_control plan", _test_adb_skill_test_st7_take_control)
+	_run_test("ADB-66z Lita Parlor Parley IR bind", _test_adb_lita_parley_ir)
+	_run_test("ADB-66aa Guard Dog 01521 E2E", _test_adb_guard_dog_e2e)
+	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -6035,6 +6038,175 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 		lita.controller_id == &"inv_1"
 		and AbilityVal.is_controlled_by_player(lita_id, h.ctx)
 		and inv.play_area.has(lita_id)
+	)
+
+
+func _test_adb_lita_parley_ir() -> bool:
+	## 01117 Parley IR：not controlled_by_player → ST.7 take_control。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01117", &"inv_1", &"lita_card")
+	var parley: TriggeredAbilityDescriptor = null
+	for d in descs:
+		if d != null and d.id == &"action:parley":
+			parley = d
+			break
+	if parley == null or parley.composition == null:
+		return false
+	var types := parley.resolved_action_types()
+	if types.is_empty() or int(types[0]) != AhcEnums.ActionType.PARLEY:
+		return false
+	## 场景控制 Lita → Cond 过；玩家控制 → Cond 否。
+	var lita_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"01117", {"health": 3})
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	var cond_open := AbilityCond.matches(
+		parley.ir_condition, h.ctx, &"inv_1", {}, lita_id
+	)
+	## 装能力并以场景控制者挂载；共享 Activate → 活跃调查员。
+	h.ctx.triggered_abilities.install_card(AbilityVal.CONTROLLER_SCENARIO, lita_id)
+	## 智力抬到可过难度 4（袋 0）。
+	inv.skill_intellect = 5
+	## 重绑 composition 到真卡 id。
+	var bound := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "action:parley",
+			"ability_kind": "action",
+			"action_type": "parley",
+			"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+			"condition": parley.ir_condition,
+			"costs": [],
+			"effects": [
+				{
+					"skill_test": {
+						"flow_id": "seq.skill_test",
+						"env": {"skill": "intellect", "difficulty": 4, "test_kind": "parley"},
+						"on_success": [
+							{
+								"flow": {
+									"flow_id": "seq.effect.take_control",
+									"env": {"card": {"ref": "source"}, "controller": "controller"},
+								}
+							}
+						],
+					}
+				}
+			],
+		},
+		&"inv_1",
+		lita_id,
+		&"01117"
+	)
+	CompositionTestHelper.new(h.ctx).execute(bound.composition)
+	var took := (
+		lita.controller_id == &"inv_1"
+		and AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and inv.play_area.has(lita_id)
+	)
+	## 玩家控制后 Cond 关。
+	var cond_closed := not AbilityCond.matches(
+		parley.ir_condition, h.ctx, &"inv_1", {}, lita_id
+	)
+	return cond_open and took and cond_closed
+
+
+func _test_adb_guard_dog_e2e() -> bool:
+	## 01521：敌人攻击 → 伤分到狗 → WHEN 反应 → causing 打回攻击敌。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01521"):
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"gd_enemy", &"test_loc", 2, 2)
+	var enemy := h.ctx.state.registry.get_enemy(&"gd_enemy")
+	enemy.attack_damage = 1
+	enemy.attack_horror = 0
+	enemy.health = 5
+	enemy.damage = 0
+	var dog_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01521", {"health": 3}
+	)
+	h.ctx.triggered_abilities.install_card(&"inv_1", dog_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	## WOULD：把 1 伤分到 Guard Dog（subjects 供 Cond）。
+	var would_h := SequenceHandler.would_forced(&"damage", func() -> void: pass)
+	would_h.callback = func() -> void:
+		DamagePipeline.reassign_pending_legs(
+			h.ctx,
+			&"inv_1",
+			[{"bearer": &"card", "id": dog_id, "amount": 1}]
+		)
+	h.ctx.sequences.register_handler(would_h)
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.enemy.attack",
+		{
+			"enemy_id": &"gd_enemy",
+			"target_investigator": &"inv_1",
+			"attack_kind": AhcEnums.AttackKind.PHASE,
+		}
+	)
+	var dog := h.ctx.state.registry.get_card(dog_id)
+	var enemy_after := h.ctx.state.registry.get_enemy(&"gd_enemy")
+	return (
+		bool(res.get("ok", true))
+		and dog != null
+		and int(dog.tokens.damage) >= 1
+		and enemy_after != null
+		and enemy_after.damage >= 1
+	)
+
+
+func _test_adb_story_asset_zone_control() -> bool:
+	## 剧情支援：场景控制、不在 play_area → take_control 进场；release 归场景。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	## 开局「放入 Parlor」形：无主 / 场景控制 / 仍 PLAY_AREA。
+	lita.owner_id = &""
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	lita.zone = AhcEnums.Zone.PLAY_AREA
+	if AbilityVal.is_controlled_by_player(lita_id, h.ctx):
+		return false
+	var take := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": lita_id, "controller_id": &"inv_1", "inv_id": &"inv_1"}
+	)
+	if not (
+		bool(take.get("ok", false))
+		and lita.controller_id == &"inv_1"
+		and inv.play_area.has(lita_id)
+		and lita.owner_id == &""
+	):
+		return false
+	var rel := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": lita_id, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(rel.get("ok", false))
+		and lita.controller_id == AbilityVal.CONTROLLER_SCENARIO
+		and not inv.play_area.has(lita_id)
+		and not AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and lita.zone == AhcEnums.Zone.PLAY_AREA
 	)
 
 

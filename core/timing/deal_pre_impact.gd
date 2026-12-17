@@ -30,7 +30,7 @@ static func apply_legs(
 		return {"ok": false, "amount": 0, "legs": [], "kind": kind}
 	var sid := scope_id if scope_id != &"" else &"deal_out"
 	_set_pending(game_ctx, sid, kind, total, normalized, [], 0)
-	_offer_preimpact(game_ctx)
+	_offer_preimpact(game_ctx, sid)
 	var final_amt := pending_amount(game_ctx, sid)
 	var final_legs := pending_legs(game_ctx, sid)
 	_clear_pending(game_ctx, sid)
@@ -68,7 +68,7 @@ static func apply_bundle(
 		return {"ok": false, "amount": 0, "damage": 0, "horror": 0}
 	var sid := scope_id if scope_id != &"" else &"deal_out"
 	_set_pending(game_ctx, sid, &"damage" if d_tot > 0 else &"horror", d_tot, d_norm, h_norm, h_tot)
-	_offer_preimpact(game_ctx)
+	_offer_preimpact(game_ctx, sid)
 	var final_d := 0
 	var final_d_legs: Array = []
 	var final_h := 0
@@ -151,10 +151,16 @@ static func prevent_pending(game_ctx: GameContext, scope_id: StringName) -> void
 	reduce_pending(game_ctx, scope_id, pending_amount(game_ctx, scope_id))
 
 
-static func _offer_preimpact(game_ctx: GameContext) -> void:
+static func _offer_preimpact(game_ctx: GameContext, scope_id: StringName = &"") -> void:
 	if game_ctx.sequences == null:
 		return
+	if scope_id != &"":
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, pending_legs(game_ctx, scope_id))
 	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
+	if scope_id != &"":
+		var legs: Array = pending_legs(game_ctx, scope_id)
+		legs.append_array(pending_horror_legs(game_ctx, scope_id))
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, legs)
 	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 
 

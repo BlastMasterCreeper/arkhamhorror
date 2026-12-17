@@ -116,7 +116,15 @@ func is_action_eligible(descriptor: TriggeredAbilityDescriptor) -> bool:
 	var inv := _ctx.state.registry.get_investigator(activator)
 	if inv == null or inv.actions_remaining < maxi(descriptor.action_cost, 1):
 		return false
-	return _source_playable(descriptor)
+	if not _source_playable(descriptor):
+		return false
+	## AbilitySpec IR Cond（Lita：not controlled_by_player）。
+	if descriptor.ir_condition != null:
+		if not AbilityCond.matches(
+			descriptor.ir_condition, _ctx, activator, {}, descriptor.source_id
+		):
+			return false
+	return true
 
 
 func list_action_abilities(controller_id: StringName) -> Array[TriggeredAbilityDescriptor]:
@@ -152,6 +160,9 @@ func _is_shared_activate_source(descriptor: TriggeredAbilityDescriptor) -> bool:
 	match card.zone:
 		AhcEnums.Zone.CURRENT_AGENDA, AhcEnums.Zone.CURRENT_ACT, AhcEnums.Zone.LOCATION_AREA:
 			return true
+		AhcEnums.Zone.PLAY_AREA, AhcEnums.Zone.THREAT_AREA:
+			## 非玩家控制剧情支援（Lita Parley）：活跃调查员可 Activate。
+			return not AbilityVal.is_controlled_by_player(descriptor.source_id, _ctx)
 		_:
 			return false
 
@@ -226,6 +237,18 @@ func _rebind_descriptor(
 			descriptor.definition_id,
 			bind
 		)
+	## AbilitySpec IR：按 ability_id 重绑（共享 Activate / Lita Parley）。
+	for raw in CardRegistry.ability_spec_ir(descriptor.definition_id):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var spec: Dictionary = raw
+		if StringName(str(spec.get("ability_id", ""))) != descriptor.id:
+			continue
+		var rebound := AbilitySpecIrLoader.from_spec(
+			spec, controller_id, descriptor.source_id, descriptor.definition_id
+		)
+		if rebound != null:
+			return rebound
 	descriptor.controller_id = controller_id
 	return descriptor
 
