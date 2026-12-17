@@ -2778,6 +2778,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
+*Cancel up to 5 damage and/or horror* → Ask `assign_amount`（伤/恐份额）+ cancel `max_total:5`；**禁** `max_amount` 糖吞 PI。
+
 ```json
 {
   "ability_id": "play:0",
@@ -2803,13 +2805,27 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     {
       "then": {
         "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "damage_and_horror",
-              "max_amount": 5,
-              "target": "controller",
-              "bind_cancelled": "cancelled_amount"
+          "ask": {
+            "ask_id": "01684:cancel_split",
+            "kind": "assign_amount",
+            "bind_key": "cancel_shares",
+            "candidates": {
+              "options": [
+                "damage",
+                "horror"
+              ]
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "damage_and_horror",
+                  "amount_plan": "memory:cancel_shares",
+                  "max_total": 5,
+                  "target": "controller",
+                  "bind_cancelled": "cancelled_amount"
+                }
+              }
             }
           }
         },
