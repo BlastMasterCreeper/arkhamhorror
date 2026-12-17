@@ -27,6 +27,9 @@ var exclude_aloof: bool = false
 ## Fight：剔除 aloof 且未与任何人交战（engaged aloof 仍合法）。
 var exclude_aloof_unengaged: bool = false
 var owned_by: StringName = &"any"
+## 动态 **控制**（`controller_id`）；IR Val（标量 / `each_in` 集合）或短名 `"controller"`。
+## **≠** `owned_by`（所有权 / `owner_id`）。null = 不限。
+var controlled_by: Variant = null
 var preset: StringName = &""
 ## N 层数值谓词（§3.1.2）；元素为 Dictionary：on/field/op/value 或 stat_query。
 var preds: Array = []
@@ -92,6 +95,8 @@ static func _merge_dict(f: CandidateFilter, d: Dictionary) -> void:
 		f.at = StringName(str(d["at"]))
 	if d.has("owned_by"):
 		f.owned_by = StringName(str(d["owned_by"]))
+	if d.has("controlled_by"):
+		f.controlled_by = d["controlled_by"]
 	if d.has("exclude_massive"):
 		f.exclude_massive = bool(d["exclude_massive"])
 	if d.has("exclude_aloof"):

@@ -895,3 +895,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-16 | **`StepField::subject_kind`**：`seq.effect.move` 主体类（MoveFlow `SUBJECT_*`）；01113/01114/01133/01150/01151/01538 从误用 `proj(card_type)` 迁出；`card_type` 仅印刷类型；席位≠移动主体 |
 | 2026-12-16 | **GD MoveFlow 字段对齐 IR**：结果/入参 `subject_kind`=类，`subject`/`entity_id`=实体；废止 GD `subject` 表示类 |
 | 2026-12-17 | **01526 *controlled by***：`controlled_by: each_in investigators_at(location_of(controller))`；**禁** `owned_by`（所有权≠控制）；禁仅 `at` |
+| 2026-12-17 | **GD 控制轴落地**：`AbilityVal.controller_of` / `controlled_by` → `CandidateFilter`+`CandidateEnumerator`（比 `controller_id`）；空控制者不入选 |

@@ -214,6 +214,9 @@ func _initialize() -> void:
 	_run_test("ADB-64 V empty set fizzles choose exhaust when all exhausted", _test_adb_viability_exhaust_all_exhausted)
 	_run_test("ADB-65 N preds fight le filters weak enemy", _test_adb_preds_fight_le)
 	_run_test("ADB-66 N preds controller resources gate", _test_adb_preds_controller_resources)
+	_run_test("ADB-66b controller_of card vs investigator", _test_adb_controller_of_val)
+	_run_test("ADB-66c controlled_by uses controller_id not owner", _test_adb_controlled_by_not_owned)
+	_run_test("ADB-66d controlled_by investigators_at your location", _test_adb_controlled_by_at_location)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5183,6 +5186,112 @@ func _test_adb_preds_controller_resources() -> bool:
 	inv.resource_pool = 2
 	var ok := CandidateEnumerator.enumerate(filter, h.ctx, &"inv_1")
 	return ok.size() == 1 and ok[0] == &"enemy_1"
+
+
+func _test_adb_controller_of_val() -> bool:
+	## Val::controller_of：卡 → controller_id；调查员 → 自身；空控制者不匹配。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_ctrl_of")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.owner_id = &"inv_1"
+	card.controller_id = &"inv_1"
+	var of_card: StringName = AbilityVal.controller_of(asset_id, h.ctx)
+	var of_inv: StringName = AbilityVal.controller_of(&"inv_1", h.ctx)
+	var via_val: Variant = AbilityVal.eval(
+		{"controller_of": {"lit": str(asset_id)}}, h.ctx, &"inv_1"
+	)
+	card.controller_id = &""
+	var empty_ctrl: StringName = AbilityVal.controller_of(asset_id, h.ctx)
+	return (
+		of_card == &"inv_1"
+		and of_inv == &"inv_1"
+		and StringName(str(via_val)) == &"inv_1"
+		and empty_ctrl == &""
+	)
+
+
+func _test_adb_controlled_by_not_owned() -> bool:
+	## own≠control：owner=inv_1 但 controller=inv_2 → controlled_by 收、owned_by 不收。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	inv1.location_tag = &"test_loc"
+	inv2.location_tag = &"test_loc"
+	var asset_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_firearm_ctrl", {"traits": ["Firearm"]}
+	)
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.owner_id = &"inv_1"
+	card.controller_id = &"inv_2"
+	var by_control := CandidateFilter.from_variant({
+		"entity": "card",
+		"card_types": ["asset"],
+		"traits": ["Firearm"],
+		"controlled_by": {"ref": "controller"},
+	})
+	var hit := CandidateEnumerator.enumerate(by_control, h.ctx, &"inv_2")
+	var by_owner := CandidateFilter.from_variant({
+		"entity": "card",
+		"zones": ["play"],
+		"card_types": ["asset"],
+		"owned_by": "controller",
+	})
+	var miss := CandidateEnumerator.enumerate(by_owner, h.ctx, &"inv_2")
+	return hit.size() == 1 and hit[0] == asset_id and miss.is_empty()
+
+
+func _test_adb_controlled_by_at_location() -> bool:
+	## 01526 形：controlled_by each_in investigators_at(location_of(controller))。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_3")
+	GameBootstrap.setup_test_location(h.ctx, &"loc_far")
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	var inv3 := h.ctx.state.registry.get_investigator(&"inv_3")
+	inv1.location_tag = &"test_loc"
+	inv2.location_tag = &"test_loc"
+	inv3.location_tag = &"loc_far"
+	var near_a := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_fire_near_a", {"traits": ["Firearm"]}
+	)
+	var near_b := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_2", &"tst_fire_near_b", {"traits": ["Firearm"]}
+	)
+	var far := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_3", &"tst_fire_far", {"traits": ["Firearm"]}
+	)
+	var enc := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_fire_enc", {"traits": ["Firearm"]}
+	)
+	h.ctx.state.registry.get_card(enc).controller_id = &""
+	var filter := CandidateFilter.from_variant({
+		"entity": "card",
+		"card_types": ["asset"],
+		"traits": ["Firearm"],
+		"controlled_by": {
+			"each_in": {
+				"investigators_at": {
+					"location_of": {"ref": "controller"}
+				}
+			}
+		},
+	})
+	var hit := CandidateEnumerator.enumerate(filter, h.ctx, &"inv_1")
+	return (
+		hit.size() == 2
+		and hit.has(near_a)
+		and hit.has(near_b)
+		and not hit.has(far)
+		and not hit.has(enc)
+	)
 
 
 func _test_adb_pick_multi_default() -> bool:
