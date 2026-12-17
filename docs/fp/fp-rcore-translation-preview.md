@@ -2778,7 +2778,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5 damage and/or horror* → cancel **`effect_shape: assign`** + `max_total:5`（**AmountPlan Assign PI**，带数量；同族 `deal.assignable`）；**禁** `max_amount`；**禁** Ask `options:[damage,horror]`。
+*Cancel up to 5* → **显式** Ask `assign_amount`（AmountPlan Assign PI，伤/恐通道带数量）→ cancel **只 settle**；**禁** `effect_shape:assign` / `max_amount` 吞 PI。
 
 ```json
 {
@@ -2805,14 +2805,27 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     {
       "then": {
         "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "damage_and_horror",
-              "target": "controller",
-              "effect_shape": "assign",
-              "max_total": 5,
-              "bind_cancelled": "cancelled_amount"
+          "ask": {
+            "ask_id": "01684:cancel_assign",
+            "kind": "assign_amount",
+            "bind_key": "cancel_shares",
+            "candidates": {
+              "options": [
+                "damage",
+                "horror"
+              ]
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "damage_and_horror",
+                  "target": "controller",
+                  "amount_plan": "memory:cancel_shares",
+                  "max_total": 5,
+                  "bind_cancelled": "cancelled_amount"
+                }
+              }
             }
           }
         },

@@ -4000,14 +4000,13 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 /// Hook uses `take_damage` as the dealt packet seat; horror co-dealt is the same initiation packet
 /// at runtime (not a second AbilitySpec).
 ///
-/// *Cancel up to 5 damage and/or horror* = **AmountPlan Assign PI** (quantity confirmation on the
-/// pending damage|horror channels of this take packet) — same family as `deal.assignable` Assign,
-/// **not** settle, **not** Ask `options:[damage,horror]` (that is choose_branch vocabulary),
-/// **not** silent `max_amount` sugar. Prefs: Assign is PI before settle.
-///
-/// Runtime: build cancel AmountPlan (`effect_shape=assign`, budget `max_total=5` / up-to) → Gate
-/// confirm quantities (each channel capped by pending of that kind; sum ≤ 5) → settle cancel →
-/// `bind_cancelled` for Then gain.
+/// Tree (prefs: AmountPlan Assign = PI ≠ settle):
+/// 1. **Ask `assign_amount`** — interaction layer; confirm quantities on pending **damage|horror**
+///    channels (options = amount-bearing receivers under Assign, **not** choose_branch picks);
+///    budget `max_total: 5` (up to).
+/// 2. **cont cancel** — settle only: consume `memory:cancel_shares` (already Assigned / DETERMINED);
+///    **no** `effect_shape:assign` / `max_amount` sugar swallowing PI into cancel env.
+/// 3. **Then gain** — `bind_cancelled` total resources.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -4032,14 +4031,27 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
     {
       "then": {
         "before": {
-          "flow": {
-            "flow_id": "seq.interrupt.cancel",
-            "env": {
-              "target_kind": "damage_and_horror",
-              "target": "controller",
-              "effect_shape": "assign",
-              "max_total": 5,
-              "bind_cancelled": "cancelled_amount"
+          "ask": {
+            "ask_id": "01684:cancel_assign",
+            "kind": "assign_amount",
+            "bind_key": "cancel_shares",
+            "candidates": {
+              "options": [
+                "damage",
+                "horror"
+              ]
+            },
+            "cont": {
+              "flow": {
+                "flow_id": "seq.interrupt.cancel",
+                "env": {
+                  "target_kind": "damage_and_horror",
+                  "target": "controller",
+                  "amount_plan": "memory:cancel_shares",
+                  "max_total": 5,
+                  "bind_cancelled": "cancelled_amount"
+                }
+              }
             }
           }
         },
@@ -22845,23 +22857,50 @@ mod tests {
         match &worse.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match &before.group[0] {
-                    EffIr::Flow { flow_id, env, .. } => {
-                        assert_eq!(flow_id, "seq.interrupt.cancel");
-                        assert_eq!(
-                            env.get("effect_shape"),
-                            Some(&EnvValue::Str("assign".into())),
-                            "AmountPlan Assign PI (quantity confirm), not choose_branch Ask"
-                        );
-                        assert_eq!(env.get("max_total"), Some(&EnvValue::Int(5)));
-                        assert!(
-                            !env.contains_key("max_amount"),
-                            "ban max_amount sugar burying Assign PI"
-                        );
+                    EffIr::Ask {
+                        ask_id,
+                        kind,
+                        bind_key,
+                        candidates,
+                        cont,
+                        ..
+                    } => {
+                        assert_eq!(ask_id, "01684:cancel_assign");
+                        assert_eq!(kind, "assign_amount");
+                        assert_eq!(bind_key, "cancel_shares");
+                        match candidates {
+                            CandidatesIr::Options(opts) => {
+                                assert_eq!(
+                                    opts.as_slice(),
+                                    ["damage".to_string(), "horror".to_string()].as_slice()
+                                );
+                            }
+                            other => panic!("expected damage|horror amount channels, got {other:?}"),
+                        }
+                        match cont.as_ref() {
+                            EffIr::Flow { flow_id, env, .. } => {
+                                assert_eq!(flow_id, "seq.interrupt.cancel");
+                                assert_eq!(
+                                    env.get("amount_plan"),
+                                    Some(&EnvValue::Str("memory:cancel_shares".into()))
+                                );
+                                assert_eq!(env.get("max_total"), Some(&EnvValue::Int(5)));
+                                assert!(
+                                    !env.contains_key("effect_shape"),
+                                    "PI is Ask assign_amount; ban effect_shape sugar on cancel"
+                                );
+                                assert!(
+                                    !env.contains_key("max_amount"),
+                                    "ban max_amount sugar burying Assign PI"
+                                );
+                            }
+                            other => panic!("expected cancel settle cont, got {other:?}"),
+                        }
                     }
-                    EffIr::Ask { .. } => panic!(
-                        "01684 must not wrap cancel in Ask options; use AmountPlan Assign on cancel"
-                    ),
-                    other => panic!("expected cancel AmountPlan Assign flow, got {other:?}"),
+                    EffIr::Flow { env, .. } if env.contains_key("effect_shape") => {
+                        panic!("PI must not be swallowed as effect_shape on cancel")
+                    }
+                    other => panic!("expected explicit Ask assign_amount PI, got {other:?}"),
                 }
                 match &then.group[0] {
                     EffIr::Flow { flow_id, env, .. } => {

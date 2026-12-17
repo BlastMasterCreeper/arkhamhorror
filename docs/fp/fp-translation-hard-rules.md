@@ -136,7 +136,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
 - Ask：`kind` + **结构化** `candidates`（filter/options）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
-- ***Cancel up to N damage and/or horror***（01684）：cancel 叶钉 **`effect_shape: "assign"`** + **`max_total: N`**（**AmountPlan Assign PI**——对当前承伤包的 damage|horror 通道做**带数量**确认；与 `deal.assignable` Assign 同族；prefs：Assign≠settle）。`bind_cancelled` 供 Then 获资源。运行时候选=该 take 包两通道（各有 pending cap）。**禁** `max_amount` 糖；**禁** Ask `options:[damage,horror]` 冒充 choose_branch；**禁**把数量分配写成无量分支选择。
+- ***Cancel up to N damage and/or horror***（01684）：**显式** Ask **`assign_amount`**（交互层 AmountPlan Assign：对 pending **damage|horror** 通道确认数量；`options` 在此 kind 下=带量接收通道，**不是** choose_branch）→ cont cancel **只 settle**（`amount_plan: memory:cancel_shares` + `max_total: N` + `bind_cancelled`）→ Then 获资源。prefs：Assign≠settle。**禁**把 PI 吞进 cancel env（**禁** `effect_shape:assign` / **禁** `max_amount` 糖）。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式
