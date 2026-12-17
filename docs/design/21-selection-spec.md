@@ -95,7 +95,7 @@ ChoiceBind → RulesMemory
 
 ```text
 U  Universe     粗宇宙：entity + zones/at → 原始 id 集
-S  Structural   结构谓词：traits / keywords / exhausted / engaged / card_types / owned_by
+S  Structural   结构谓词：traits / keywords / exhausted / engaged / card_types / owned_by（所有权）/ controlled_by（控制）
 N  Numeric      数值谓词：字段比较 + StatQuery
 V  Viability    L7 dry-run：绑定候选 → 跑依赖该目标的效果（内含 Restriction 入口）
                  → 对该目标能否 CREATED（改变局面）
