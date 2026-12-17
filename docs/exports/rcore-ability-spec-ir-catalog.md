@@ -2871,9 +2871,13 @@
               "traits": [
                 "Firearm"
               ],
-              "at": {
-                "location_of": {
-                  "ref": "controller"
+              "owned_by": {
+                "each_in": {
+                  "investigators_at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
                 }
               }
             }

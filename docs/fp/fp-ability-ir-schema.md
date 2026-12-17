@@ -894,3 +894,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **`seq.framework.round_boundary` + 条件审计收口**：新增独立轮次边界（解耦阶段跳过），迁 01156/01107/01165/01179；新增 `StepField::TokenModifier`、`CharName::{Resources,Horror}`、`SetSpec::Matching(CandidateFilter)`、`CandidateFilter::{card_code,no_enemies,max_remaining_sanity}`；补全 27 张卡的时点钩子、条件与 `If` 分支 |
 | 2026-12-16 | **`StepField::subject_kind`**：`seq.effect.move` 主体类（MoveFlow `SUBJECT_*`）；01113/01114/01133/01150/01151/01538 从误用 `proj(card_type)` 迁出；`card_type` 仅印刷类型；席位≠移动主体 |
 | 2026-12-16 | **GD MoveFlow 字段对齐 IR**：结果/入参 `subject_kind`=类，`subject`/`entity_id`=实体；废止 GD `subject` 表示类 |
+| 2026-12-17 | **01526 *controlled by***：`owned_by: each_in investigators_at(location_of(controller))`；禁仅 `at` 冒充控制 |

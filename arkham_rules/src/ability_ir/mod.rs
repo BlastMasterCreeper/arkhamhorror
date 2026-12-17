@@ -2168,7 +2168,9 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
 
 /// === Revised Core R2 — easy player + NotZ location leaves ===
 
-/// 01526 Extra Ammunition — place 3 ammo on a Firearm asset at your location.
+/// 01526 Extra Ammunition — place 3 ammo on a Firearm **controlled by** an
+/// investigator at your location. Location-only `at` is **not** enough (story /
+/// encounter assets can sit at a location without a player controller).
 pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2206,9 +2208,13 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
             "traits": [
               "Firearm"
             ],
-            "at": {
-              "location_of": {
-                "ref": "controller"
+            "owned_by": {
+              "each_in": {
+                "investigators_at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
               }
             }
           }
@@ -21955,10 +21961,16 @@ mod tests {
                         assert_eq!(f.entity, FilterEntity::Card);
                         let traits = f.traits.as_ref().expect("Firearm trait");
                         assert_eq!(traits.all_list(), &["Firearm".to_string()]);
-                        assert!(f.owned_by.is_none(), "any investigator at your location");
                         assert_eq!(
-                            f.at.as_ref(),
-                            Some(&Val::location_of(Val::entity(EntityRef::Controller)))
+                            f.owned_by.as_ref(),
+                            Some(&Val::each_in(SetSpec::InvestigatorsAt(Box::new(
+                                Val::location_of(Val::entity(EntityRef::Controller))
+                            )))),
+                            "controlled by an investigator at your location"
+                        );
+                        assert!(
+                            f.at.is_none(),
+                            "control is owned_by set; do not use location-only at"
                         );
                     }
                     other => panic!("expected filter, got {other:?}"),
