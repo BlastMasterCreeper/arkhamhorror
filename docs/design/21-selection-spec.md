@@ -62,7 +62,8 @@ ChoiceBind → RulesMemory
 | `engaged` | `bool?` | 敌人交战态 |
 | `exclude_massive` | `bool` | 默认 true（非巨大交战选敌时常排除） |
 | `exclude_aloof` | `bool` | 可选；Fight 入口等 |
-| `owned_by` | `controller` / `any` / inv id 规格 | 控制者约束 |
+| `owned_by` | `controller` / `any` / inv id 规格 | **所有权**（牌组/弱点归属）；**≠** 动态控制 |
+| `controlled_by` | Val（标量或 `each_in` 集合） | 动态 **控制**（`controller_id`）；*controlled by investigator at your location* → `each_in{investigators_at{location_of(…)}}` |
 | `preset` | 短 id | 糖：展开为上表字段（如 `enemy_at_connecting`） |
 
 **预设（兼容旧 `pick_target.filter` 字符串）**：

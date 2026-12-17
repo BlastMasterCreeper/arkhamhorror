@@ -994,8 +994,15 @@ pub struct CandidateFilter {
     pub at: Option<Val>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exhausted: Option<bool>,
+    /// Deckbuilding / permanent **owner** (who owns the card in their deck / as bearer
+    /// of a weakness). **Not** dynamic in-play control — use [`Self::controlled_by`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owned_by: Option<Val>,
+    /// Dynamic in-play **controller** (`controller_id`). Scalar Val = exact controller;
+    /// set Val (`each_in` / …) = controller ∈ set. 01526: investigators at your location.
+    /// **Not** [`Self::owned_by`] (ownership ≠ control).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controlled_by: Option<Val>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub card_types: Vec<String>,
     /// Trait polarity (`all` / `any` / `none`); array shorthand = all.
@@ -1805,6 +1812,9 @@ fn validate_filter(f: &CandidateFilter) -> Result<(), AbilityIrError> {
     if let Some(ob) = &f.owned_by {
         validate_val(ob)?;
     }
+    if let Some(cb) = &f.controlled_by {
+        validate_val(cb)?;
+    }
     if let Some(ot) = &f.other_than {
         validate_val(ot)?;
     }
@@ -2169,8 +2179,9 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
 /// === Revised Core R2 — easy player + NotZ location leaves ===
 
 /// 01526 Extra Ammunition — place 3 ammo on a Firearm **controlled by** an
-/// investigator at your location. Location-only `at` is **not** enough (story /
-/// encounter assets can sit at a location without a player controller).
+/// investigator at your location. Use [`CandidateFilter::controlled_by`] (dynamic
+/// control), **not** [`CandidateFilter::owned_by`] (deck ownership). Location-only
+/// `at` is also insufficient (assets can sit at a location without a player controller).
 pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -2208,7 +2219,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
             "traits": [
               "Firearm"
             ],
-            "owned_by": {
+            "controlled_by": {
               "each_in": {
                 "investigators_at": {
                   "location_of": {
@@ -21961,8 +21972,9 @@ mod tests {
                         assert_eq!(f.entity, FilterEntity::Card);
                         let traits = f.traits.as_ref().expect("Firearm trait");
                         assert_eq!(traits.all_list(), &["Firearm".to_string()]);
+                        assert!(f.owned_by.is_none(), "owned_by is ownership, not control");
                         assert_eq!(
-                            f.owned_by.as_ref(),
+                            f.controlled_by.as_ref(),
                             Some(&Val::each_in(SetSpec::InvestigatorsAt(Box::new(
                                 Val::location_of(Val::entity(EntityRef::Controller))
                             )))),
@@ -21970,7 +21982,7 @@ mod tests {
                         );
                         assert!(
                             f.at.is_none(),
-                            "control is owned_by set; do not use location-only at"
+                            "control is controlled_by; do not use location-only at"
                         );
                     }
                     other => panic!("expected filter, got {other:?}"),

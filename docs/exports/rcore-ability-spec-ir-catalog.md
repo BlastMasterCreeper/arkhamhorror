@@ -2871,7 +2871,7 @@
               "traits": [
                 "Firearm"
               ],
-              "owned_by": {
+              "controlled_by": {
                 "each_in": {
                   "investigators_at": {
                     "location_of": {
