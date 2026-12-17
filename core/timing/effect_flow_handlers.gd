@@ -386,17 +386,26 @@ static func place_clue(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 static func register_buff(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.registrations == null:
 		return {"ok": false, "error": "no_store"}
+	var templates: Array[RegistrationTemplate] = []
 	var template: Variant = params.get("template", null)
-	if template is not RegistrationTemplate:
+	if template is RegistrationTemplate:
+		templates.append(template as RegistrationTemplate)
+	else:
+		## AbilitySpec IR Fold env（stat/plan_kind/lifetime…）→ template。
+		templates = IrRegisterTemplate.templates_from_params(game_ctx, params)
+	if templates.is_empty():
 		return {"ok": false, "error": "invalid_template"}
-	var reg_id := game_ctx.registrations.register(template as RegistrationTemplate)
-	_log(game_ctx, "effect:register", {"reg": reg_id})
-	if game_ctx.memory != null:
-		game_ctx.memory.set_referent(
-			(template as RegistrationTemplate).controller_id,
-			&"last_register_id",
-			reg_id
-		)
+	var reg_ids: Array[StringName] = []
+	var last_ctrl: StringName = &""
+	for t in templates:
+		var reg_id := game_ctx.registrations.register(t)
+		if reg_id != &"":
+			reg_ids.append(reg_id)
+			last_ctrl = t.controller_id
+	var primary := reg_ids[0] if not reg_ids.is_empty() else &""
+	_log(game_ctx, "effect:register", {"reg": primary, "count": reg_ids.size()})
+	if game_ctx.memory != null and last_ctrl != &"" and primary != &"":
+		game_ctx.memory.set_referent(last_ctrl, &"last_register_id", primary)
 	## 可选：注册后血变 recheck（params 显式给出敌人 + 新血量 / 仅 recheck）。
 	## 种子优先 reg_id（多跳 → 挂载卡），否则 card_id / controller。
 	var recheck_enemy: StringName = params.get(
@@ -404,11 +413,11 @@ static func register_buff(game_ctx: GameContext, params: Dictionary) -> Dictiona
 	) as StringName
 	var defeat_res := {}
 	if recheck_enemy != &"":
-		var seed: StringName = reg_id
+		var seed: StringName = primary
 		if seed == &"":
 			seed = params.get(
 				"cause_source",
-				params.get("card_id", (template as RegistrationTemplate).controller_id)
+				params.get("card_id", last_ctrl)
 			) as StringName
 		if params.has("new_health"):
 			defeat_res = DefeatFlow.apply_enemy_health_change(
@@ -419,8 +428,9 @@ static func register_buff(game_ctx: GameContext, params: Dictionary) -> Dictiona
 				game_ctx, recheck_enemy, seed
 			)
 	return {
-		"ok": reg_id != &"",
-		"reg_id": reg_id,
+		"ok": not reg_ids.is_empty(),
+		"reg_id": primary,
+		"reg_ids": reg_ids,
 		"defeat": defeat_res,
 	}
 

@@ -419,6 +419,9 @@ func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:
 	if _stack.is_empty():
 		_state.chaos_bag.on_resolved_reveal = Callable()
 	_sync_stack(game_ctx)
+	## ST.8：卸 THIS_SKILL_TEST lasting。
+	if game_ctx != null and game_ctx.registrations != null:
+		game_ctx.registrations.tick_duration(AhcEnums.DurationAnchorKind.THIS_SKILL_TEST)
 	_advance_step(AhcEnums.SkillTestStep.ST_8_END, ctx)
 	if _timing:
 		_timing.emit_timing(&"skill_test_ends", {"test_id": ctx.id})
@@ -427,8 +430,22 @@ func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:
 	_drain_pending_nested(game_ctx)
 
 
-func run_full_test(ctx: SkillTestContext, game_ctx: GameContext = null, commits: Array[CommittedCard] = []) -> SkillTestResult:
+func run_full_test(
+	ctx: SkillTestContext,
+	game_ctx: GameContext = null,
+	commits: Array[CommittedCard] = [],
+	on_begin: CompositionNode = null
+) -> SkillTestResult:
 	begin_test(ctx, game_ctx)
+	## ST.1：检定已存在 → 装载 on_begin（THIS_SKILL_TEST Register）。
+	if on_begin != null and game_ctx != null:
+		CompositionMount.resolve_ability(
+			game_ctx,
+			on_begin,
+			ctx.performing_investigator,
+			&"skill_test:on_begin",
+			&""
+		)
 	step_commit(ctx, commits)
 	close_player_window(ctx)
 	resolve_reveal_chain(ctx)

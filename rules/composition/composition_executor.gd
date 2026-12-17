@@ -739,6 +739,7 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 		"skill": skill,
 		"card_id": node.card_id,
 		"st7_plan": node.st7_plan,
+		"on_begin": node.on_begin,
 		"if_revealed_specs": node.if_revealed_specs,
 	}
 	if node.test_difficulty_source != &"":
@@ -2217,14 +2218,9 @@ func _resolve_ir_val_deep(
 		for item in raw as Array:
 			arr.append(_resolve_ir_val_deep(item, inv_id, source_card_id, steps))
 		return arr
-	## 字面 "controller" / "source" / "triggerer"。
+	## 字面 ref（controller / source / performing / …）。
 	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
-		var s := str(raw)
-		match s:
-			"controller", "triggerer":
-				return inv_id
-			"source":
-				return source_card_id if source_card_id != &"" else raw
+		return AbilityVal.eval(raw, _game_ctx, inv_id, steps, source_card_id)
 	return raw
 
 

@@ -39,6 +39,30 @@ func install_card(controller_id: StringName, card_id: StringName) -> void:
 	## AbilitySpec IR（01522 / 01526 等）：hook + ir_condition + effects。
 	for desc in AbilitySpecIrLoader.load_definition(definition_id, controller_id, card_id):
 		register(desc)
+	## Constant：玩家控制下场上武装（WHILE_IN_PLAY）；场景控制跳过（Lita「while you control」）。
+	arm_constants(card_id)
+
+
+## 执行已装载 Constant 的 effects（进场 / take_control 后）。
+func arm_constants(card_id: StringName) -> void:
+	if _ctx == null or card_id == &"":
+		return
+	if not AbilityVal.is_controlled_by_player(card_id, _ctx):
+		return
+	for desc in _descriptors:
+		if desc == null or desc.source_id != card_id:
+			continue
+		if desc.ability_kind != TriggeredAbilityDescriptor.AbilityKind.CONSTANT:
+			continue
+		if desc.composition == null:
+			continue
+		CompositionMount.resolve_ability(
+			_ctx,
+			desc.composition,
+			_effective_controller(desc),
+			desc.id,
+			desc.source_id
+		)
 
 
 func uninstall_by_source(source_id: StringName) -> void:
@@ -49,6 +73,9 @@ func uninstall_by_source(source_id: StringName) -> void:
 	for i in range(_descriptors.size() - 1, -1, -1):
 		if _descriptors[i].source_id == source_id:
 			_descriptors.remove_at(i)
+	## Constant WHILE_IN_PLAY 随源卡卸（控制权变更 / 退场）。
+	if _ctx.registrations != null:
+		_ctx.registrations.on_card_leave_play(source_id)
 
 
 func list_free_abilities(controller_id: StringName) -> Array[TriggeredAbilityDescriptor]:

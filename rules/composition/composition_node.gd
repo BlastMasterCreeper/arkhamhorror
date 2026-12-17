@@ -42,6 +42,8 @@ var test_difficulty: int = 0
 ## 动态难度：空=用 test_difficulty；`hand_count` = 调查员手牌张数（12127）。
 var test_difficulty_source: StringName = &""
 var st7_plan: SkillTestSt7Plan = null
+## skill_test.on_begin：ST.1 检定已存在后装载（THIS_SKILL_TEST）；禁先验 Seq sibling。
+var on_begin: CompositionNode = null
 ## nest skill_test：*If … is revealed* 规格（见 SkillTestIfRevealed）。
 var if_revealed_specs: Array = []
 var repeat_count_source: StringName = &""
@@ -329,7 +331,8 @@ static func nest_skill_test(
 	st7_plan: SkillTestSt7Plan = null,
 	difficulty_source: StringName = &"",
 	skill_spec: StringName = &"",
-	if_revealed_specs: Array = []
+	if_revealed_specs: Array = [],
+	on_begin: CompositionNode = null
 ) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
@@ -342,6 +345,7 @@ static func nest_skill_test(
 	n.test_difficulty_source = difficulty_source
 	n.st7_plan = st7_plan
 	n.if_revealed_specs = if_revealed_specs
+	n.on_begin = on_begin
 	return n
 
 

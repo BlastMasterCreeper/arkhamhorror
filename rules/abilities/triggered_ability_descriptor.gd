@@ -8,6 +8,8 @@ enum AbilityKind {
 	ACTION,
 	## Play asset/event (`PLAY_CARD`); FP Ability IR treats play as a kind symmetric with triggered.
 	PLAY,
+	## Constant：进场 / 玩家夺取控制时武装 effects（WHILE_IN_PLAY Register）；非时点 handler。
+	CONSTANT,
 }
 
 var id: StringName = &""
@@ -222,6 +224,8 @@ static func _parse_kind(raw: Variant) -> AbilityKind:
 			return AbilityKind.ACTION
 		"play":
 			return AbilityKind.PLAY
+		"constant":
+			return AbilityKind.CONSTANT
 		_:
 			return AbilityKind.FORCED
 

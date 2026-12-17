@@ -54,6 +54,10 @@ static func take_control(game_ctx: GameContext, params: Dictionary) -> Dictionar
 			return {"ok": false, "error": "mutator_failed", "created": false}
 	else:
 		_apply_controller(game_ctx, card, old_ctrl, new_ctrl)
+	## 控制权变更：重装能力（Constant 武装 / 反应 handler 控制者刷新）。
+	if game_ctx.triggered_abilities != null:
+		game_ctx.triggered_abilities.uninstall_by_source(card_id)
+		game_ctx.triggered_abilities.install_card(new_ctrl, card_id)
 	return {
 		"ok": true,
 		"created": true,

@@ -202,7 +202,7 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 	plan.on_success = _build_st7_body(d.get("on_success", null), bind)
 	plan.on_fail = _build_st7_body(d.get("on_fail", null), bind)
 	plan.on_fail_by_each = _build_st7_body(d.get("on_fail_by_each", null), bind)
-	## on_begin：THIS_SKILL_TEST Register — 并入 nest 前 Seq（ST.1 前装载近似）。
+	## on_begin：ST.1 检定已存在后挂 THIS_SKILL_TEST（禁先验 Seq sibling）。
 	var on_begin_n := _build_st7_body(d.get("on_begin", null), bind)
 	var test_n := CompositionNode.nest_skill_test(
 		bind.controller_id,
@@ -210,7 +210,10 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 		difficulty,
 		bind.card_id,
 		plan if not plan.is_empty() else null,
-		difficulty_bind
+		difficulty_bind,
+		&"",
+		[],
+		on_begin_n
 	)
 	## 透传 test_kind / enemy / location 至 nest params（经 nest_env）。
 	test_n.nest_env = env.duplicate(true)
@@ -218,8 +221,6 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 		test_n.nest_env["test_kind"] = env["test_kind"]
 	## enemy / location memory 指称。
 	_stamp_skill_test_target(test_n, env)
-	if on_begin_n != null:
-		return CompositionNode.seq([on_begin_n, test_n])
 	return test_n
 
 

@@ -241,6 +241,9 @@ func _initialize() -> void:
 	_run_test("ADB-66z Lita Parlor Parley IR bind", _test_adb_lita_parley_ir)
 	_run_test("ADB-66aa Guard Dog 01521 E2E", _test_adb_guard_dog_e2e)
 	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
+	_run_test("ADB-66ac skill_test on_begin THIS_SKILL_TEST", _test_adb_on_begin_this_skill_test)
+	_run_test("ADB-66ad Lita constant combat while controlled", _test_adb_lita_constant_vertical)
+	_run_test("ADB-66ae Lita reaction Monster +1 damage", _test_adb_lita_reaction_vertical)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -6207,6 +6210,138 @@ func _test_adb_story_asset_zone_control() -> bool:
 		and not inv.play_area.has(lita_id)
 		and not AbilityVal.is_controlled_by_player(lita_id, h.ctx)
 		and lita.zone == AhcEnums.Zone.PLAY_AREA
+	)
+
+
+func _test_adb_on_begin_this_skill_test() -> bool:
+	## skill_test.on_begin → ST.1 Register THIS_SKILL_TEST；禁先验 Seq；ST.8 tick 卸。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var spec := {
+		"ability_id": "action:on_begin",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"costs": [],
+		"effects": [
+			{
+				"skill_test": {
+					"flow_id": "seq.skill_test",
+					"env": {"skill": "combat", "difficulty": 0, "test_kind": "attack"},
+					"on_begin": [
+						{
+							"flow": {
+								"flow_id": "seq.effect.register",
+								"env": {
+									"bearer": "controller",
+									"lifetime": "duration",
+									"duration": "this_skill_test",
+									"stat": "skill_combat",
+									"op": "add",
+									"value": 4,
+								},
+							}
+						}
+					],
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"ob_card", &"tst_ob")
+	if desc == null or desc.composition == null:
+		return false
+	## 禁先验 Seq sibling：根须为 nest_skill_test 且挂 on_begin。
+	if desc.composition.atom_name != &"nest_skill_test":
+		return false
+	if desc.composition.on_begin == null:
+		return false
+	var q := ModifierQuery.new()
+	q.controller_id = &"inv_1"
+	q.stat = AhcEnums.StatRef.SKILL_COMBAT
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## 仅跑 on_begin 体（同 ST.1 装载）：IR env → template → +4；再 ST.8 tick 卸。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition.on_begin)
+	if h.ctx.modifiers.compute(0, q) != 4:
+		return false
+	h.ctx.registrations.tick_duration(AhcEnums.DurationAnchorKind.THIS_SKILL_TEST)
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## 完整 nest：ST.1 装载 → ST.8 卸净。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	return h.ctx.modifiers.compute(0, q) == 0
+
+
+func _test_adb_lita_constant_vertical() -> bool:
+	## 01117 Constant：玩家控制时同地点 +1 combat；场景控制不武装。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var q := ModifierQuery.new()
+	q.controller_id = &"inv_1"
+	q.stat = AhcEnums.StatRef.SKILL_COMBAT
+	## 场景控制：install 不武装 Constant。
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	h.ctx.triggered_abilities.install_card(AbilityVal.CONTROLLER_SCENARIO, lita_id)
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## take_control → 重装 + arm Constant。
+	var take := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": lita_id, "controller_id": &"inv_1", "inv_id": &"inv_1"}
+	)
+	if not bool(take.get("ok", false)):
+		return false
+	if h.ctx.modifiers.compute(0, q) != 1:
+		return false
+	## release → 卸 WHILE_IN_PLAY。
+	var rel := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": lita_id, "inv_id": &"inv_1"}
+	)
+	return bool(rel.get("ok", false)) and h.ctx.modifiers.compute(0, q) == 0
+
+
+func _test_adb_lita_reaction_vertical() -> bool:
+	## 01117 Reaction：同地点成功攻击 Monster → +1 攻击伤害（THIS_SKILL_TEST）。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	CardRegistry.register_definition(
+		&"lita_mon", {"card_type": &"enemy", "traits": [&"Monster"], "title": "Test Monster"}
+	)
+	GameBootstrap.setup_test_enemy(h.ctx, &"lita_mon", &"test_loc", 2, 2)
+	var enemy := h.ctx.state.registry.get_enemy(&"lita_mon")
+	enemy.health = 5
+	enemy.damage = 0
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	h.ctx.triggered_abilities.install_card(&"inv_1", lita_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var res := h.fight_action({"enemy_id": &"lita_mon"})
+	enemy = h.ctx.state.registry.get_enemy(&"lita_mon")
+	return (
+		res.ok
+		and res.success
+		and enemy != null
+		and enemy.damage >= 2
 	)
 
 
