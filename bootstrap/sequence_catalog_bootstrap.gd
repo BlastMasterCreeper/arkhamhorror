@@ -423,6 +423,14 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return PlaceTokenFlow.place_token(game_ctx, params)
 	)
+	## 花费 Uses / ammo（Pay / 效果叶）。
+	catalog.register_run(
+		&"seq.effect.spend_token",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.spend_token(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return SpendTokenFlow.spend_token(game_ctx, params)
+	)
 	catalog.register_run(
 		&"seq.effect.resign",
 		func(params: Dictionary) -> TriggeringCondition:

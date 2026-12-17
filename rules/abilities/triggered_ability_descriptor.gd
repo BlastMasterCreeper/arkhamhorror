@@ -20,6 +20,8 @@ var definition_id: StringName = &""
 var composition: CompositionNode = null
 var resource_cost: int = 0
 var action_cost: int = 0
+## Uses 支付条目（见 InitiationIntent.token_costs）。
+var token_costs: Array = []
 var optional: bool = false
 ## COLLECT L3 情景（可空）；装入 SequenceHandler.collect_condition。
 var collect_condition: Condition = null

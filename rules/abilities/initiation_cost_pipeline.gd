@@ -47,6 +47,8 @@ func can_pay(intent: InitiationIntent) -> bool:
 	## Seal 关键词：额外费用门槛（袋内须有指定标记）；支付在进场序列。
 	if not _can_pay_seal_keyword(intent):
 		return false
+	if not _can_pay_token_costs(intent):
+		return false
 	return true
 
 
@@ -66,7 +68,59 @@ func pay(intent: InitiationIntent) -> bool:
 		):
 			return false
 	inv.actions_remaining -= intent.modified_action_cost
+	if not _pay_token_costs(intent):
+		return false
 	## Seal 关键词不在 L6 扣袋：进场后 `SealFlow.pay_keyword_on_enter`。
+	return true
+
+
+func _token_cost_card_id(intent: InitiationIntent, entry: Dictionary) -> StringName:
+	var cid := StringName(str(entry.get("card_id", "")))
+	if cid != &"":
+		return cid
+	if intent.source_id != &"":
+		return intent.source_id
+	return intent.card_id
+
+
+func _can_pay_token_costs(intent: InitiationIntent) -> bool:
+	if intent == null or intent.token_costs.is_empty():
+		return true
+	## 构造假 GameContext 不足；直接读 registry。
+	for raw in intent.token_costs:
+		if typeof(raw) != TYPE_DICTIONARY:
+			return false
+		var d: Dictionary = raw
+		var token := StringName(str(d.get("token", d.get("use_type", ""))))
+		var amount := maxi(int(d.get("amount", 1)), 0)
+		var card_id := _token_cost_card_id(intent, d)
+		if token == &"" or amount <= 0 or card_id == &"":
+			return false
+		var card := _state.registry.get_card(card_id)
+		if card == null:
+			return false
+		if int(card.tokens.uses.get(token, 0)) < amount:
+			return false
+	return true
+
+
+func _pay_token_costs(intent: InitiationIntent) -> bool:
+	if intent == null or intent.token_costs.is_empty():
+		return true
+	for raw in intent.token_costs:
+		if typeof(raw) != TYPE_DICTIONARY:
+			return false
+		var d: Dictionary = raw
+		var token := StringName(str(d.get("token", d.get("use_type", ""))))
+		var amount := maxi(int(d.get("amount", 1)), 0)
+		var card_id := _token_cost_card_id(intent, d)
+		var card := _state.registry.get_card(card_id)
+		if card == null:
+			return false
+		var have := int(card.tokens.uses.get(token, 0))
+		if have < amount:
+			return false
+		card.tokens.uses[token] = have - amount
 	return true
 
 

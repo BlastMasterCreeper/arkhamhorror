@@ -234,6 +234,10 @@ func _initialize() -> void:
 	_run_test("ADB-66s ST.6 stamp success/test_kind payload", _test_adb_st6_frame_stamp)
 	_run_test("ADB-66t 01522 Evidence play E2E after you-defeat", _test_adb_01522_play_e2e)
 	_run_test("ADB-66u Loader Then/And + costs resource", _test_adb_loader_then_costs)
+	_run_test("ADB-66v Val causing multi-hop ancestor", _test_adb_val_causing_ancestor)
+	_run_test("ADB-66w Cond If + created_eq branch", _test_adb_loader_if_exec)
+	_run_test("ADB-66x spend_token Initiation cost", _test_adb_spend_token_cost)
+	_run_test("ADB-66y skill_test ST.7 take_control plan", _test_adb_skill_test_st7_take_control)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5806,6 +5810,231 @@ func _test_adb_loader_then_costs() -> bool:
 		desc.resource_cost == 2
 		and desc.composition.kind == AhcEnums.CompositionNodeKind.SEQ
 		and desc.composition.children.size() >= 2
+	)
+
+
+func _test_adb_val_causing_ancestor() -> bool:
+	## causing：内层 take_damage 帧向上读外层 seq.enemy.attack.subject。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"atk_enemy", &"test_loc", 3, 2)
+	var got: Array = [&""]
+	var flow_got: Array = [&""]
+	var attack := TriggeringCondition.custom(&"enemy_attack", &"inv_1")
+	attack.flow_id = &"seq.enemy.attack"
+	attack.payload = {
+		"flow_id": &"seq.enemy.attack",
+		"subject": &"atk_enemy",
+		"enemy_id": &"atk_enemy",
+	}
+	var dmg := TriggeringCondition.custom(&"damage", &"inv_1")
+	dmg.flow_id = &"seq.effect.take_damage"
+	dmg.payload = {"flow_id": &"seq.effect.take_damage", "subjects": [&"dog_card"]}
+	h.ctx.sequences.run(
+		attack,
+		func() -> void:
+			h.ctx.sequences.nest(
+				dmg,
+				func() -> void:
+					got[0] = AbilityVal.eval(
+						{
+							"causing": {
+								"land": {"flow_id": "seq.enemy.attack"},
+								"step": "subject",
+							}
+						},
+						h.ctx,
+						&"inv_1"
+					)
+					flow_got[0] = AbilityVal.eval({"step": "causing_flow"}, h.ctx, &"inv_1")
+			)
+	)
+	var cond_ok := AbilityCond.matches(
+		{
+			"eq": [
+				{"step": "causing_flow"},
+				{"lit": "seq.enemy.attack"},
+			]
+		},
+		h.ctx,
+		&"inv_1",
+		{"causing_flow": &"seq.enemy.attack"}
+	)
+	return (
+		got[0] == &"atk_enemy"
+		and flow_got[0] == &"seq.enemy.attack"
+		and cond_ok
+	)
+
+
+func _test_adb_loader_if_exec() -> bool:
+	## Loader If → ir_branch；执行器按 Cond 走 then/else。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	var spec := {
+		"ability_id": "forced:if",
+		"ability_kind": "forced",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [],
+		"effects": [
+			{
+				"if": {
+					"pred": {
+						"cmp": {
+							"left": {"char": {"of": {"ref": "controller"}, "name": "resources"}},
+							"op": "ge",
+							"right": {"lit": 0},
+						}
+					},
+					"then": {
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 1, "investigator": "controller"},
+						}
+					},
+					"else": {
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 3, "investigator": "controller"},
+						}
+					},
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"c_if", &"tst_if")
+	if desc == null or desc.composition == null:
+		return false
+	if desc.composition.kind != AhcEnums.CompositionNodeKind.IF:
+		return false
+	if desc.composition.ir_branch_condition == null:
+		return false
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	## resources>=0 → then +1（非 else +3）。
+	return inv.resource_pool == res_before + 1
+
+
+func _test_adb_spend_token_cost() -> bool:
+	## spend_token 费用：Loader → token_costs；InitiationCost 扣 Uses。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.spend_token"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_spend_ammo")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.tokens.uses[&"ammo"] = 2
+	var spec := {
+		"ability_id": "action:ammo",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.spend_token",
+					"env": {"token": "ammo", "amount": 1, "card": {"ref": "source"}},
+				}
+			}
+		],
+		"effects": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.gain_resource",
+					"env": {"amount": 1, "investigator": "controller"},
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", asset_id, &"tst_spend")
+	if desc == null or desc.token_costs.is_empty():
+		return false
+	var intent := InitiationIntent.ability(&"inv_1", desc.composition)
+	intent.source_id = asset_id
+	intent.card_id = asset_id
+	intent.token_costs = desc.token_costs.duplicate(true)
+	var pipe := InitiationCostPipeline.new(h.ctx.state, h.ctx.modifiers, h.ctx.mutator)
+	pipe.apply_modifiers(intent, h.ctx)
+	if not pipe.can_pay(intent):
+		return false
+	if not pipe.pay(intent):
+		return false
+	## Catalog 叶亦可扣。
+	var res2 := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.spend_token",
+		{"card_id": asset_id, "token": &"ammo", "amount": 1, "inv_id": &"inv_1"}
+	)
+	return (
+		int(card.tokens.uses.get(&"ammo", 0)) == 0
+		and bool(res2.get("ok", false))
+		and bool(res2.get("created", false))
+	)
+
+
+func _test_adb_skill_test_st7_take_control() -> bool:
+	## skill_test on_success → ST.7 plan nest take_control（Parlor Parley 形）。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var lita_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_lita")
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.play_area.erase(lita_id)
+	var spec := {
+		"ability_id": "action:parley",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"not": {"controlled_by_player": {"lit": str(lita_id)}}},
+		"costs": [],
+		"effects": [
+			{
+				"skill_test": {
+					"flow_id": "seq.skill_test",
+					"env": {"skill": "intellect", "difficulty": 0, "test_kind": "parley"},
+					"on_success": [
+						{
+							"flow": {
+								"flow_id": "seq.effect.take_control",
+								"env": {
+									"card": {"lit": str(lita_id)},
+									"controller": "controller",
+								},
+							}
+						}
+					],
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"parlor_act", &"01115")
+	if desc == null or desc.composition == null:
+		return false
+	## 树：nest_skill_test + 非空 ST.7 plan.on_success。
+	var test_n: CompositionNode = desc.composition
+	if test_n.atom_name != &"nest_skill_test":
+		## 可能包 Seq（on_begin）；取含 nest_skill_test 的子。
+		if test_n.kind == AhcEnums.CompositionNodeKind.SEQ:
+			for ch in test_n.children:
+				if ch is CompositionNode and (ch as CompositionNode).atom_name == &"nest_skill_test":
+					test_n = ch as CompositionNode
+					break
+	if test_n.atom_name != &"nest_skill_test" or test_n.st7_plan == null:
+		return false
+	if test_n.st7_plan.on_success == null or test_n.st7_plan.is_empty():
+		return false
+	## 难度 0 + 自动成功袋 → ST.7 take_control。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	return (
+		lita.controller_id == &"inv_1"
+		and AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and inv.play_area.has(lita_id)
 	)
 
 

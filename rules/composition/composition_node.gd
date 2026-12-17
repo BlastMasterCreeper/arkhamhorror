@@ -28,6 +28,8 @@ var interrupt_mode: StringName = &""
 var interrupt_target: InterruptTarget = null
 var replace_target: ReplacementTarget = null
 var branch_condition: Condition = null
+## AbilitySpec IR Cond（If 全量）；与 branch_condition 互斥优先：有 ir 用 AbilityCond。
+var ir_branch_condition: Variant = null
 var then_branch: CompositionNode = null
 var else_branch: CompositionNode = null
 var choice_must: bool = false
@@ -641,6 +643,24 @@ static func if_else(
 	n.then_branch = then_node
 	n.else_branch = else_node
 	n.inv_id = controller_id
+	return n
+
+
+## IR Cond 分支（AbilityCond）；卡面 If created_eq / eq / …
+static func if_ir(
+	ir_cond: Variant,
+	then_node: CompositionNode,
+	else_node: CompositionNode,
+	controller_id: StringName,
+	card_id: StringName = &""
+) -> CompositionNode:
+	var n := CompositionNode.new()
+	n.kind = AhcEnums.CompositionNodeKind.IF
+	n.ir_branch_condition = ir_cond
+	n.then_branch = then_node
+	n.else_branch = else_node
+	n.inv_id = controller_id
+	n.card_id = card_id
 	return n
 
 

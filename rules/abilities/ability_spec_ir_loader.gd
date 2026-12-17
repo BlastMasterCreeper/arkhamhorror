@@ -103,7 +103,7 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 	if eff.has("ask"):
 		return build_ask(eff["ask"], bind)
 	if eff.has("skill_test"):
-		return build_flow(eff["skill_test"], bind)
+		return build_skill_test(eff["skill_test"], bind)
 	if eff.has("then"):
 		## Grimoire Then：右结合两侧序 → Seq。
 		return _build_then(eff["then"], bind)
@@ -111,7 +111,11 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 		## And：同时结算包装 → 现实现为 Seq（同帧顺序）。
 		return _build_and(eff["and"], bind)
 	if eff.has("if"):
-		return _build_if(eff, bind)
+		## 形：`{ "if": { "pred", "then", "else" } }`
+		var inner: Variant = eff["if"]
+		if typeof(inner) == TYPE_DICTIONARY:
+			return _build_if(inner as Dictionary, bind)
+		return null
 	return null
 
 
@@ -153,24 +157,101 @@ static func _build_and(and_raw: Variant, bind: AbilityBindContext) -> Compositio
 	return CompositionNode.seq(nodes)
 
 
-static func _build_if(eff: Dictionary, bind: AbilityBindContext) -> CompositionNode:
-	## 最小 If：仅展开 then/else 子树；条件保留在节点上供执行器（若支持）。
+static func _build_if(inner: Dictionary, bind: AbilityBindContext) -> CompositionNode:
+	## IR If 体：`{ "pred": Cond, "then": Eff, "else": Eff }`
+	var cond: Variant = inner.get("pred", inner.get("condition", null))
 	var then_n: CompositionNode = null
 	var else_n: CompositionNode = null
-	if typeof(eff.get("then", null)) == TYPE_DICTIONARY:
-		then_n = build_eff(eff["then"] as Dictionary, bind)
-	elif typeof(eff.get("then", null)) == TYPE_ARRAY:
-		then_n = build_effects(eff["then"] as Array, bind)
-	if typeof(eff.get("else", null)) == TYPE_DICTIONARY:
-		else_n = build_eff(eff["else"] as Dictionary, bind)
-	elif typeof(eff.get("else", null)) == TYPE_ARRAY:
-		else_n = build_effects(eff["else"] as Array, bind)
-	if then_n == null:
+	if typeof(inner.get("then", null)) == TYPE_DICTIONARY:
+		then_n = build_eff(inner["then"] as Dictionary, bind)
+	elif typeof(inner.get("then", null)) == TYPE_ARRAY:
+		then_n = build_effects(inner["then"] as Array, bind)
+	if typeof(inner.get("else", null)) == TYPE_DICTIONARY:
+		else_n = build_eff(inner["else"] as Dictionary, bind)
+	elif typeof(inner.get("else", null)) == TYPE_ARRAY:
+		else_n = build_effects(inner["else"] as Array, bind)
+	if cond == null:
+		if then_n != null:
+			return then_n
 		return else_n
-	if else_n == null:
-		return then_n
-	## 无完整 If 原子时退化为 then（条件执行留给后续）。
-	return then_n
+	return CompositionNode.if_ir(cond, then_n, else_n, bind.controller_id, bind.card_id)
+
+
+static func build_skill_test(st: Variant, bind: AbilityBindContext) -> CompositionNode:
+	## `{ "skill_test": { "flow_id", "env", "on_success"?, "on_fail"?, … } }`
+	if typeof(st) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = st
+	var env: Dictionary = {}
+	if typeof(d.get("env", null)) == TYPE_DICTIONARY:
+		env = (d["env"] as Dictionary).duplicate(true)
+	var skill := _parse_skill(env.get("skill", "willpower"))
+	var difficulty := int(env.get("difficulty", 0))
+	var difficulty_bind := StringName(str(env.get("difficulty_bind", "")))
+	var plan := SkillTestSt7Plan.new()
+	plan.on_success = _build_st7_body(d.get("on_success", null), bind)
+	plan.on_fail = _build_st7_body(d.get("on_fail", null), bind)
+	plan.on_fail_by_each = _build_st7_body(d.get("on_fail_by_each", null), bind)
+	## on_begin：THIS_SKILL_TEST Register — 并入 nest 前 Seq（ST.1 前装载近似）。
+	var on_begin_n := _build_st7_body(d.get("on_begin", null), bind)
+	var test_n := CompositionNode.nest_skill_test(
+		bind.controller_id,
+		skill,
+		difficulty,
+		bind.card_id,
+		plan if not plan.is_empty() else null,
+		difficulty_bind
+	)
+	## 透传 test_kind / enemy / location 至 nest params（经 nest_env）。
+	test_n.nest_env = env.duplicate(true)
+	if env.has("test_kind"):
+		test_n.nest_env["test_kind"] = env["test_kind"]
+	## enemy / location memory 指称。
+	_stamp_skill_test_target(test_n, env)
+	if on_begin_n != null:
+		return CompositionNode.seq([on_begin_n, test_n])
+	return test_n
+
+
+static func _build_st7_body(raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	if raw == null:
+		return null
+	if raw is Array:
+		return build_effects(raw as Array, bind)
+	if typeof(raw) == TYPE_DICTIONARY:
+		return build_eff(raw as Dictionary, bind)
+	return null
+
+
+static func _stamp_skill_test_target(node: CompositionNode, env: Dictionary) -> void:
+	var enemy: Variant = env.get("enemy", null)
+	if typeof(enemy) == TYPE_STRING or typeof(enemy) == TYPE_STRING_NAME:
+		var es := str(enemy)
+		if es.begins_with("memory:"):
+			node.memory_key = StringName(es.substr(7))
+			node.nest_env["target_enemy_memory"] = node.memory_key
+		elif es != "":
+			node.nest_env["target_enemy_id"] = StringName(es)
+	var loc: Variant = env.get("location", null)
+	if typeof(loc) == TYPE_STRING or typeof(loc) == TYPE_STRING_NAME:
+		var ls := str(loc)
+		if ls.begins_with("memory:"):
+			node.nest_env["location_memory"] = StringName(ls.substr(7))
+		elif ls != "":
+			node.nest_env["location_id"] = StringName(ls)
+
+
+static func _parse_skill(raw: Variant) -> AhcEnums.SkillType:
+	var s := str(raw).to_lower()
+	match s:
+		"intellect":
+			return AhcEnums.SkillType.INTELLECT
+		"combat":
+			return AhcEnums.SkillType.COMBAT
+		"agility":
+			return AhcEnums.SkillType.AGILITY
+		_:
+			return AhcEnums.SkillType.WILLPOWER
 
 
 static func _apply_costs(costs: Variant, desc: TriggeredAbilityDescriptor) -> void:
@@ -180,6 +261,15 @@ static func _apply_costs(costs: Variant, desc: TriggeredAbilityDescriptor) -> vo
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var d: Dictionary = raw
+		## 扁平糖 `{ "spend_token": { "token", "amount" } }`
+		if d.has("spend_token") and typeof(d["spend_token"]) == TYPE_DICTIONARY:
+			var st: Dictionary = d["spend_token"]
+			desc.token_costs.append({
+				"token": StringName(str(st.get("token", "charges"))),
+				"amount": int(st.get("amount", 1)),
+				"card_id": desc.source_id,
+			})
+			continue
 		## PayBody 形：`{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": N }}}`
 		var flow: Variant = d.get("flow", d)
 		if typeof(flow) != TYPE_DICTIONARY:
@@ -194,6 +284,12 @@ static func _apply_costs(costs: Variant, desc: TriggeredAbilityDescriptor) -> vo
 				desc.resource_cost += int(env.get("amount", 1))
 			"seq.effect.spend_action", "seq.effect.lose_action":
 				desc.action_cost += int(env.get("amount", 1))
+			"seq.effect.spend_token":
+				desc.token_costs.append({
+					"token": StringName(str(env.get("token", env.get("use_type", "charges")))),
+					"amount": int(env.get("amount", 1)),
+					"card_id": desc.source_id,
+				})
 			_:
 				pass
 

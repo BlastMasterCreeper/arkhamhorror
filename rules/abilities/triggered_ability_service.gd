@@ -333,6 +333,8 @@ func _build_intent(descriptor: TriggeredAbilityDescriptor) -> InitiationIntent:
 		intent.action_types = action_types
 	intent.source_id = descriptor.source_id
 	intent.ability_id = descriptor.id
+	if not descriptor.token_costs.is_empty():
+		intent.token_costs = descriptor.token_costs.duplicate(true)
 	return intent
 
 

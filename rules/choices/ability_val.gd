@@ -34,9 +34,13 @@ static func eval(
 		return _eval_ref_or_lit(str(d["ref"]), game_ctx, controller_id, source_card_id, step_fields)
 	if d.has("step"):
 		var key := str(d["step"])
+		if key == "causing_flow":
+			return _eval_causing_flow(game_ctx, step_fields)
 		if step_fields.has(key):
 			return StringName(str(step_fields[key]))
 		return &""
+	if d.has("causing"):
+		return _eval_causing(d["causing"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("memory"):
 		return _eval_memory(str(d["memory"]), game_ctx, controller_id)
 	if d.has("controller_of"):
@@ -402,6 +406,97 @@ static func _is_known_place(place: StringName) -> bool:
 
 
 ## 地点 → 连结地点 id 集。
+## `{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`
+## 自当前栈帧向上找最近 land.flow_id 祖先，再读该帧 step 字段。
+static func _eval_causing(
+	raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	step_fields: Dictionary,
+	source_card_id: StringName
+) -> Variant:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return &""
+	var d: Dictionary = raw
+	var land_flow := &""
+	var land_raw: Variant = d.get("land", null)
+	if typeof(land_raw) == TYPE_DICTIONARY:
+		land_flow = StringName(str((land_raw as Dictionary).get("flow_id", "")))
+	elif typeof(land_raw) == TYPE_STRING or typeof(land_raw) == TYPE_STRING_NAME:
+		land_flow = StringName(str(land_raw))
+	var step_name := str(d.get("step", "subject"))
+	if land_flow == &"":
+		return &""
+	var ancestor := _nearest_land_trigger(game_ctx, land_flow)
+	if ancestor == null:
+		## 测试 / 无栈：允许 step_fields 直接带 causing_* 或嵌套 payload。
+		if step_fields.has("causing_%s" % step_name):
+			return StringName(str(step_fields["causing_%s" % step_name]))
+		if step_fields.has(step_name) and StringName(str(step_fields.get("flow_id", ""))) == land_flow:
+			return StringName(str(step_fields[step_name]))
+		return &""
+	var payload := ancestor.payload
+	if payload.has(step_name):
+		return StringName(str(payload[step_name]))
+	## 常见别名。
+	match step_name:
+		"subject":
+			return StringName(
+				str(
+					payload.get(
+						"subject",
+						payload.get("enemy_id", payload.get("entity_id", payload.get("card_id", &"")))
+					)
+				)
+			)
+		"actor", "performing":
+			return StringName(
+				str(
+					payload.get(
+						"performing",
+						payload.get("actor", payload.get("inv_id", ancestor.controller_id))
+					)
+				)
+			)
+		_:
+			return &""
+
+
+static func _eval_causing_flow(game_ctx: GameContext, step_fields: Dictionary) -> StringName:
+	if step_fields.has("causing_flow"):
+		return StringName(str(step_fields["causing_flow"]))
+	## 跳过纯效果叶，落在最近 occasion 信封（攻击等）。
+	var skip := {
+		"seq.effect.take_damage": true,
+		"seq.effect.deal": true,
+		"seq.effect.deal.assignable": true,
+		"seq.effect.take_horror": true,
+		"seq.effect.heal": true,
+	}
+	if game_ctx == null or game_ctx.sequences == null:
+		return &""
+	if not game_ctx.sequences.has_method("frame_triggers_top_down"):
+		return &""
+	for t in game_ctx.sequences.frame_triggers_top_down():
+		var fid := t.flow_id
+		if fid == &"":
+			fid = StringName(str(t.payload.get("flow_id", "")))
+		if fid == &"" or skip.has(str(fid)):
+			continue
+		return fid
+	return &""
+
+
+static func _nearest_land_trigger(
+	game_ctx: GameContext, land_flow_id: StringName
+) -> TriggeringCondition:
+	if game_ctx == null or game_ctx.sequences == null:
+		return null
+	if game_ctx.sequences.has_method("nearest_ancestor_trigger"):
+		return game_ctx.sequences.nearest_ancestor_trigger(land_flow_id)
+	return null
+
+
 static func connecting_to(of_id: StringName, game_ctx: GameContext) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if of_id == &"" or game_ctx == null or game_ctx.state == null:

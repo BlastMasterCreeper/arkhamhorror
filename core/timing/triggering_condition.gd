@@ -7,6 +7,8 @@ var controller_id: StringName = &""
 var tags: Array[StringName] = []
 var after_timing: StringName = &""
 var payload: Dictionary = {}
+## 命名流程 id（Catalog 压栈时戳记）；Val `causing` / step `causing_flow` 多跳祖先用。
+var flow_id: StringName = &""
 
 
 static func gain_resource(
@@ -1132,6 +1134,25 @@ static func place_token(
 	t.kind = &"place_token"
 	t.controller_id = params.get("controller_id", params.get("inv_id", &"")) as StringName
 	t.tags = [&"effect", &"place_token", token]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
+## 花费 Uses token（seq.effect.spend_token）。
+static func spend_token(
+	params: Dictionary,
+	after_timing: StringName = &"after_spend_token"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("source_card_id", params.get("card", &""))
+	) as StringName
+	var token := StringName(str(params.get("token", params.get("use_type", ""))))
+	var t := TriggeringCondition.new()
+	t.id = StringName("spend_token_%s_%s_%d" % [token, card_id, Time.get_ticks_msec()])
+	t.kind = &"spend_token"
+	t.controller_id = params.get("controller_id", params.get("inv_id", &"")) as StringName
+	t.tags = [&"effect", &"spend_token", &"pay", token]
 	t.after_timing = after_timing
 	t.payload = params.duplicate()
 	return t
