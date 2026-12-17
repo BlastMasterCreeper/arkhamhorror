@@ -224,6 +224,12 @@ func _initialize() -> void:
 	_run_test("ADB-66i IR loader 01522 you-defeat cond", _test_adb_ir_load_01522)
 	_run_test("ADB-66j IR loader 01526 controlled_by bind", _test_adb_ir_load_01526)
 	_run_test("ADB-66k install 01522 COLLECT L3 you-defeat", _test_adb_ir_install_01522_collect)
+	_run_test("ADB-66l seq.effect.place_token ammo", _test_adb_place_token_ammo)
+	_run_test("ADB-66m seq.effect.release_control to scenario", _test_adb_release_control_scenario)
+	_run_test("ADB-66n Cond success/performing_is flat", _test_adb_cond_success_performing)
+	_run_test("ADB-66o Val zone_of in_play/hand", _test_adb_val_zone_of)
+	_run_test("ADB-66p Cond controlled_by_player", _test_adb_cond_controlled_by_player)
+	_run_test("ADB-66q Val memory + threat_area_of", _test_adb_val_memory_threat)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5483,6 +5489,149 @@ func _test_adb_ir_install_01522_collect() -> bool:
 	return (
 		EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
 		and not EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
+	)
+
+
+func _test_adb_place_token_ammo() -> bool:
+	## place_token：写入 CardInstance.tokens.uses[ammo]。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.place_token"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_ammo_gun")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.tokens.uses[&"ammo"] = 1
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.place_token",
+		{"card_id": asset_id, "token": &"ammo", "amount": 3, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and int(card.tokens.uses.get(&"ammo", 0)) == 4
+		and int(res.get("total", 0)) == 4
+	)
+
+
+func _test_adb_release_control_scenario() -> bool:
+	## release_control：controller→scenario；owner 不变；移出 play_area。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.release_control"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_rel_ctrl")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": asset_id, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and card.owner_id == &"inv_1"
+		and card.controller_id == AbilityVal.CONTROLLER_SCENARIO
+		and not inv.play_area.has(asset_id)
+		and not AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+	)
+
+
+func _test_adb_cond_success_performing() -> bool:
+	## Cond：success + performing_is Flat；fail_by_at_least。
+	var steps_ok := {"success": true, "performing": &"inv_1", "fail_by": 0, "test_kind": "attack"}
+	var steps_fail := {"success": false, "performing": &"inv_2", "fail_by": 2, "test_kind": "attack"}
+	var flat := {"success": true, "performing_is": "controller"}
+	var tagged_fail := {"all": [{"success": false}, {"performing_is": "controller"}]}
+	var fb := {"fail_by_at_least": 2}
+	return (
+		AbilityCond.matches(flat, null, &"inv_1", steps_ok)
+		and not AbilityCond.matches(flat, null, &"inv_1", steps_fail)
+		and AbilityCond.matches(tagged_fail, null, &"inv_2", steps_fail)
+		and AbilityCond.matches(fb, null, &"inv_1", steps_fail)
+		and not AbilityCond.matches(fb, null, &"inv_1", steps_ok)
+		and AbilityCond.matches({"test_kind": "attack"}, null, &"inv_1", steps_ok)
+	)
+
+
+func _test_adb_val_zone_of() -> bool:
+	## zone_of(card)→place；place→in_play/out；eq 特判 in_play。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_zone_of")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var z_play: StringName = AbilityVal.zone_of(asset_id, h.ctx)
+	card.zone = AhcEnums.Zone.HAND
+	var z_hand: StringName = AbilityVal.zone_of(asset_id, h.ctx)
+	var coarse_hand: StringName = AbilityVal.zone_of(&"hand", h.ctx)
+	var coarse_play: StringName = AbilityVal.zone_of(&"play_area", h.ctx)
+	var eq_in := AbilityCond.matches(
+		{"eq": [{"zone_of": {"lit": str(asset_id)}}, {"lit": "hand"}]},
+		h.ctx,
+		&"inv_1"
+	)
+	card.zone = AhcEnums.Zone.PLAY_AREA
+	var eq_ip := AbilityCond.matches(
+		{
+			"eq": [
+				{"zone_of": {"step": "destination"}},
+				{"lit": "in_play"},
+			]
+		},
+		h.ctx,
+		&"inv_1",
+		{"destination": &"play_area"}
+	)
+	return (
+		z_play == &"play_area"
+		and z_hand == &"hand"
+		and coarse_hand == AbilityVal.PLACE_OUT_OF_PLAY
+		and coarse_play == AbilityVal.PLACE_IN_PLAY
+		and eq_in
+		and eq_ip
+	)
+
+
+func _test_adb_cond_controlled_by_player() -> bool:
+	## controlled_by_player Cond；not → 冒险控制。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_cbp")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var yes := AbilityCond.matches(
+		{"controlled_by_player": {"ref": "source"}}, h.ctx, &"inv_1", {}, asset_id
+	)
+	card.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var no := AbilityCond.matches(
+		{"not": {"controlled_by_player": {"ref": "source"}}}, h.ctx, &"inv_1", {}, asset_id
+	)
+	return yes and no
+
+
+func _test_adb_val_memory_threat() -> bool:
+	## memory Val + threat_area_of 集合。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"enemy_ta", &"test_loc", 2, 2)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.threat_area.append(&"enemy_ta")
+	h.ctx.memory.set_referent(&"inv_1", &"picked_firearm", &"gun_x")
+	var mem: Variant = AbilityVal.eval({"memory": "picked_firearm"}, h.ctx, &"inv_1")
+	var mem_ref: Variant = AbilityVal.eval("memory:picked_firearm", h.ctx, &"inv_1")
+	var ta: Variant = AbilityVal.eval(
+		{"threat_area_of": {"ref": "controller"}}, h.ctx, &"inv_1"
+	)
+	var ids := AbilityVal.as_id_set(ta)
+	return (
+		StringName(str(mem)) == &"gun_x"
+		and StringName(str(mem_ref)) == &"gun_x"
+		and ids.has(&"enemy_ta")
 	)
 
 

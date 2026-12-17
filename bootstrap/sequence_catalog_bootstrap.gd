@@ -407,6 +407,22 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return TakeControlFlow.take_control(game_ctx, params)
 	)
+	## 归还冒险控制（→ scenario / encounter 哨兵）。
+	catalog.register_run(
+		&"seq.effect.release_control",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.release_control(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return TakeControlFlow.release_control(game_ctx, params)
+	)
+	## 放置 Uses / ammo 等（01526 等）。
+	catalog.register_run(
+		&"seq.effect.place_token",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.place_token(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return PlaceTokenFlow.place_token(game_ctx, params)
+	)
 	catalog.register_run(
 		&"seq.effect.resign",
 		func(params: Dictionary) -> TriggeringCondition:

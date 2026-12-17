@@ -1272,6 +1272,8 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     "seq.effect.suffer_trauma",
     "seq.effect.modify_xp",
     "seq.effect.take_control",
+    // Return control to adventure sentinel (scenario / encounter).
+    "seq.effect.release_control",
     "seq.play_card",
     "seq.scenario.resolution",
     "seq.act.advance",

@@ -1083,6 +1083,42 @@ static func take_control(
 	return t
 
 
+## 归还冒险控制（seq.effect.release_control）。
+static func release_control(
+	params: Dictionary,
+	after_timing: StringName = &"after_release_control"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("card", &"")
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("release_control_%s_%d" % [card_id, Time.get_ticks_msec()])
+	t.kind = &"release_control"
+	t.tags = [&"effect", &"release_control", &"take_control"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
+## 放置 Uses token（seq.effect.place_token）。
+static func place_token(
+	params: Dictionary,
+	after_timing: StringName = &"after_place_token"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("target", params.get("card", &""))
+	) as StringName
+	var token := StringName(str(params.get("token", "")))
+	var t := TriggeringCondition.new()
+	t.id = StringName("place_token_%s_%s_%d" % [token, card_id, Time.get_ticks_msec()])
+	t.kind = &"place_token"
+	t.controller_id = params.get("controller_id", params.get("inv_id", &"")) as StringName
+	t.tags = [&"effect", &"place_token", token]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
 static func deal_damage(
 	controller_id: StringName,
 	amount: int = 1,

@@ -254,6 +254,7 @@ func set_exhausted(card_id: StringName, exhausted: bool) -> bool:
 
 
 ## 夺取控制：写 `controller_id`；**不**改 `owner_id`。场上支援在调查员 play_area 间搬迁。
+## 新控制者为冒险哨兵（scenario/encounter）时：移出原 play_area，不加入任何调查员区。
 func take_control(card_id: StringName, new_controller_id: StringName) -> bool:
 	if new_controller_id == &"":
 		return false
@@ -268,6 +269,7 @@ func take_control(card_id: StringName, new_controller_id: StringName) -> bool:
 		var new_inv := _state.registry.get_investigator(new_controller_id)
 		if old_inv != null:
 			old_inv.play_area.erase(card_id)
+		## 仅玩家控制者接收 play_area；哨兵归还不挂调查员区。
 		if new_inv != null and not new_inv.play_area.has(card_id):
 			new_inv.play_area.append(card_id)
 	card.controller_id = new_controller_id

@@ -8,6 +8,10 @@ extends RefCounted
 const CONTROLLER_ENCOUNTER := &"encounter"
 const CONTROLLER_SCENARIO := &"scenario"
 
+## 粗粒度在场类（对齐 Rust `place_is_in_play`）。
+const PLACE_IN_PLAY := &"in_play"
+const PLACE_OUT_OF_PLAY := &"out_of_play"
+
 
 ## 求值结果：标量 `StringName`、集合 `Array[StringName]`、或空 `&""` / `[]`。
 static func eval(
@@ -20,19 +24,21 @@ static func eval(
 	if val == null:
 		return &""
 	if typeof(val) == TYPE_STRING or typeof(val) == TYPE_STRING_NAME:
-		return _eval_ref_or_lit(str(val), game_ctx, controller_id, source_card_id)
+		return _eval_ref_or_lit(str(val), game_ctx, controller_id, source_card_id, step_fields)
 	if typeof(val) != TYPE_DICTIONARY:
 		return &""
 	var d: Dictionary = val
 	if d.has("lit"):
 		return _eval_lit(d["lit"])
 	if d.has("ref"):
-		return _eval_ref_or_lit(str(d["ref"]), game_ctx, controller_id, source_card_id)
+		return _eval_ref_or_lit(str(d["ref"]), game_ctx, controller_id, source_card_id, step_fields)
 	if d.has("step"):
 		var key := str(d["step"])
 		if step_fields.has(key):
 			return StringName(str(step_fields[key]))
 		return &""
+	if d.has("memory"):
+		return _eval_memory(str(d["memory"]), game_ctx, controller_id)
 	if d.has("controller_of"):
 		var of_id := _as_scalar_id(
 			eval(d["controller_of"], game_ctx, controller_id, step_fields, source_card_id)
@@ -43,12 +49,24 @@ static func eval(
 			eval(d["location_of"], game_ctx, controller_id, step_fields, source_card_id)
 		)
 		return location_of(of_id2, game_ctx)
+	if d.has("zone_of"):
+		var of_id3 := _as_scalar_id(
+			eval(d["zone_of"], game_ctx, controller_id, step_fields, source_card_id)
+		)
+		return zone_of(of_id3, game_ctx)
+	if d.has("threat_area_of"):
+		var of_id4 := _as_scalar_id(
+			eval(d["threat_area_of"], game_ctx, controller_id, step_fields, source_card_id)
+		)
+		return threat_area_of(of_id4, game_ctx)
 	if d.has("each_in"):
 		return eval_set(d["each_in"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("investigators_at"):
 		## 裸 SetSpec 亦可直接求值。
 		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("enemies_at"):
+		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("cards_in_hand_of"):
 		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
 	return &""
 
@@ -107,6 +125,85 @@ static func location_of(of_id: StringName, game_ctx: GameContext) -> StringName:
 	return &""
 
 
+## 卡 → 区划 place 名；place 字面 → `in_play` / `out_of_play`（对齐 schema ZoneOf）。
+static func zone_of(of_id: StringName, game_ctx: GameContext) -> StringName:
+	if of_id == &"":
+		return &""
+	if of_id == PLACE_IN_PLAY or of_id == PLACE_OUT_OF_PLAY:
+		return of_id
+	if game_ctx != null and game_ctx.state != null:
+		var card := game_ctx.state.registry.get_card(of_id)
+		if card != null:
+			return zone_enum_to_place(card.zone)
+	## step origin/destination 等已是 place 名 → 粗粒度。
+	if _is_known_place(of_id):
+		return PLACE_IN_PLAY if place_is_in_play(of_id) else PLACE_OUT_OF_PLAY
+	return of_id
+
+
+## 调查员威胁区实体 id 集。
+static func threat_area_of(of_id: StringName, game_ctx: GameContext) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if of_id == &"" or game_ctx == null or game_ctx.state == null:
+		return out
+	var inv_id := of_id
+	if game_ctx.state.registry.get_investigator(of_id) == null:
+		## 卡 → 其控制者威胁区。
+		inv_id = controller_of(of_id, game_ctx)
+	var inv := game_ctx.state.registry.get_investigator(inv_id)
+	if inv == null:
+		return out
+	for eid in inv.threat_area:
+		out.append(eid)
+	return out
+
+
+static func zone_enum_to_place(zone: AhcEnums.Zone) -> StringName:
+	match zone:
+		AhcEnums.Zone.DECK:
+			return &"deck"
+		AhcEnums.Zone.HAND:
+			return &"hand"
+		AhcEnums.Zone.DISCARD:
+			return &"discard"
+		AhcEnums.Zone.SET_ASIDE:
+			return &"set_aside"
+		AhcEnums.Zone.REMOVED_FROM_GAME:
+			return &"removed_from_game"
+		AhcEnums.Zone.VICTORY_DISPLAY:
+			return &"victory_display"
+		AhcEnums.Zone.PLAY_AREA:
+			return &"play_area"
+		AhcEnums.Zone.THREAT_AREA:
+			return &"threat_area"
+		AhcEnums.Zone.LOCATION_AREA:
+			return &"location_area"
+		AhcEnums.Zone.ATTACHED:
+			return &"attached"
+		AhcEnums.Zone.CURRENT_ACT:
+			return &"current_act"
+		AhcEnums.Zone.CURRENT_AGENDA:
+			return &"current_agenda"
+		AhcEnums.Zone.SCENARIO_REFERENCE:
+			return &"scenario_reference"
+		AhcEnums.Zone.LIMBO:
+			return &"limbo"
+		_:
+			return &""
+
+
+static func place_is_in_play(place: StringName) -> bool:
+	return (
+		place == &"play_area"
+		or place == &"threat_area"
+		or place == &"attached"
+		or place == &"on"
+		or place == &"current_agenda"
+		or place == &"current_act"
+		or place == PLACE_IN_PLAY
+	)
+
+
 ## SetSpec 字典 → `Array[StringName]`。
 static func eval_set(
 	set_spec: Variant,
@@ -150,6 +247,23 @@ static func eval_set(
 			var enemy := game_ctx.state.registry.get_enemy(enemy_id)
 			if enemy != null and enemy.location_tag == eloc:
 				out.append(enemy_id)
+		return out
+	if d.has("threat_area_of"):
+		return threat_area_of(
+			_as_scalar_id(
+				eval(d["threat_area_of"], game_ctx, controller_id, step_fields, source_card_id)
+			),
+			game_ctx
+		)
+	if d.has("cards_in_hand_of"):
+		var hid := _as_scalar_id(
+			eval(d["cards_in_hand_of"], game_ctx, controller_id, step_fields, source_card_id)
+		)
+		var hinv := game_ctx.state.registry.get_investigator(hid)
+		if hinv == null:
+			return out
+		for cid in hinv.hand:
+			out.append(cid)
 		return out
 	return out
 
@@ -199,6 +313,10 @@ static func _eval_lit(raw: Variant) -> StringName:
 			return StringName(str(d["str"]))
 		if d.has("int"):
 			return StringName(str(d["int"]))
+		if d.has("bool"):
+			return StringName("true" if bool(d["bool"]) else "false")
+	if typeof(raw) == TYPE_BOOL:
+		return StringName("true" if raw else "false")
 	return StringName(str(raw))
 
 
@@ -206,23 +324,66 @@ static func _eval_ref_or_lit(
 	token: String,
 	game_ctx: GameContext,
 	controller_id: StringName,
-	source_card_id: StringName
+	source_card_id: StringName,
+	step_fields: Dictionary = {}
 ) -> StringName:
 	match token:
 		"controller":
 			return controller_id
 		"source":
 			return source_card_id
-		"performing", "active_investigator", "triggerer":
+		"performing", "triggerer":
+			if step_fields.has("performing"):
+				return StringName(str(step_fields["performing"]))
+			if step_fields.has("performing_investigator"):
+				return StringName(str(step_fields["performing_investigator"]))
+			if step_fields.has("triggerer"):
+				return StringName(str(step_fields["triggerer"]))
+			return controller_id
+		"active_investigator":
 			if game_ctx != null and game_ctx.state != null:
+				var aid := game_ctx.state.active_investigator_id
+				if aid != &"":
+					return aid
 				var lead := game_ctx.state.lead_investigator_id
-				if token == "active_investigator" and lead != &"":
+				if lead != &"":
 					return lead
 			return controller_id
 		_:
 			if token.begins_with("memory:"):
-				return &""
+				return _eval_memory(token.substr(7), game_ctx, controller_id)
 			return StringName(token)
+
+
+static func _eval_memory(
+	key: String, game_ctx: GameContext, controller_id: StringName
+) -> StringName:
+	if key == "" or game_ctx == null or game_ctx.memory == null or controller_id == &"":
+		return &""
+	var v: Variant = game_ctx.memory.get_referent(controller_id, StringName(key))
+	if v == null or str(v) == "":
+		return &""
+	return StringName(str(v))
+
+
+static func _is_known_place(place: StringName) -> bool:
+	return (
+		place == &"deck"
+		or place == &"hand"
+		or place == &"discard"
+		or place == &"set_aside"
+		or place == &"removed_from_game"
+		or place == &"victory_display"
+		or place == &"play_area"
+		or place == &"threat_area"
+		or place == &"location_area"
+		or place == &"attached"
+		or place == &"current_act"
+		or place == &"current_agenda"
+		or place == &"scenario_reference"
+		or place == &"limbo"
+		or place == &"on"
+	)
 
 
 static func _as_scalar_id(resolved: Variant) -> StringName:

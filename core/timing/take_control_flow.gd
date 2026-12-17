@@ -4,6 +4,18 @@ extends RefCounted
 ## 夺取控制 · `seq.effect.take_control`。
 ## 改卡的动态 `controller_id`；**不**改 `owner_id`（own≠control）。
 ## 若新旧控制者均为调查员且卡在 PLAY_AREA，则在双方 play_area 间搬实例。
+## 归还冒险控制 · `seq.effect.release_control` → 哨兵 `scenario`（可覆盖 encounter）。
+
+
+static func release_control(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+	var p := params.duplicate()
+	var to := StringName(str(p.get("to", p.get("controller", AbilityVal.CONTROLLER_SCENARIO))))
+	if to == &"" or to == &"controller":
+		to = AbilityVal.CONTROLLER_SCENARIO
+	p["controller_id"] = to
+	p["controller"] = to
+	p.erase("inv_id")  ## 勿把发起者误当作新控制者
+	return take_control(game_ctx, p)
 
 
 static func take_control(game_ctx: GameContext, params: Dictionary) -> Dictionary:
@@ -64,6 +76,7 @@ static func _apply_controller(
 		var new_inv := game_ctx.state.registry.get_investigator(new_ctrl)
 		if old_inv != null:
 			old_inv.play_area.erase(card_id)
+		## 哨兵控制者不入调查员 play_area。
 		if new_inv != null and not new_inv.play_area.has(card_id):
 			new_inv.play_area.append(card_id)
 	card.controller_id = new_ctrl
