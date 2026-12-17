@@ -443,6 +443,8 @@ func _execute_atom(node: CompositionNode) -> bool:
 			return _execute_nest_evade(node)
 		&"nest_discover_clue":
 			return _execute_nest_discover_clue(node)
+		&"nest_ir_flow":
+			return _execute_nest_ir_flow(node)
 		&"exhaust_card":
 			return _execute_exhaust_card(node)
 		&"exhaust_enemy":
@@ -2109,6 +2111,32 @@ func _execute_nest_attach(node: CompositionNode) -> bool:
 			}
 		).get("ok", false)
 	)
+
+
+func _execute_nest_ir_flow(node: CompositionNode) -> bool:
+	if node.nest_flow_id == &"":
+		return false
+	var inv_id := _ability_controller(_resolve_inv(node))
+	var params: Dictionary = node.nest_env.duplicate(true) if not node.nest_env.is_empty() else {}
+	params["controller_id"] = inv_id
+	params["inv_id"] = inv_id
+	if node.card_id != &"" and not params.has("source_card_id"):
+		params["source_card_id"] = node.card_id
+	if node.marker_delta > 0 and not params.has("amount"):
+		params["amount"] = node.marker_delta
+	if node.use_type != &"" and not params.has("token"):
+		params["token"] = node.use_type
+	if node.memory_key != &"":
+		var mem: Variant = (
+			_game_ctx.memory.get_referent(inv_id, node.memory_key)
+			if _game_ctx != null and _game_ctx.memory != null
+			else null
+		)
+		if mem != null and str(mem) != "":
+			params["card_id"] = StringName(str(mem))
+			params["target"] = StringName(str(mem))
+	var result := _nest_or_direct(node.nest_flow_id, params)
+	return bool(result.get("ok", false)) or bool(result.get("created", false))
 
 
 func _nest_or_direct(flow_id: StringName, params: Dictionary) -> Dictionary:

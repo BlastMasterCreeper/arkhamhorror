@@ -221,6 +221,9 @@ func _initialize() -> void:
 	_run_test("ADB-66f COLLECT L3 ir_condition you-defeat", _test_adb_ir_condition_collect_l3)
 	_run_test("ADB-66g seq.effect.take_control keeps owner", _test_adb_take_control_keeps_owner)
 	_run_test("ADB-66h adventure controller not player", _test_adb_adventure_controller_sentinel)
+	_run_test("ADB-66i IR loader 01522 you-defeat cond", _test_adb_ir_load_01522)
+	_run_test("ADB-66j IR loader 01526 controlled_by bind", _test_adb_ir_load_01526)
+	_run_test("ADB-66k install 01522 COLLECT L3 you-defeat", _test_adb_ir_install_01522_collect)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5384,6 +5387,102 @@ func _test_adb_adventure_controller_sentinel() -> bool:
 		AbilityVal.is_controlled_by_player(asset_id, h.ctx)
 		and card.owner_id == &"inv_1"
 		and card.controller_id == &"inv_1"
+	)
+
+
+func _test_adb_ir_load_01522() -> bool:
+	## AbilitySpec IR → Descriptor：01522 hook/cond/discover；timed Fast 挂 timing。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01522"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01522", &"inv_1", &"card_01522")
+	if descs.is_empty():
+		return false
+	var d := descs[0]
+	var cond_ok := (
+		typeof(d.ir_condition) == TYPE_DICTIONARY
+		and (d.ir_condition as Dictionary).has("eq")
+	)
+	return (
+		d.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY
+		and d.play_form == &"fast_timing"
+		and d.match_kind == &"enemy_defeated"
+		and d.phase == AhcEnums.SequencePhase.AFTER
+		and d.uses_timing_handler()
+		and cond_ok
+		and AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"cause_source": &"inv_1"}
+		)
+		and d.composition != null
+		and d.composition.atom_name == &"nest_discover_clue"
+	)
+
+
+func _test_adb_ir_load_01526() -> bool:
+	## 01526 Ask 候选带 controlled_by（控制轴，非 owned_by）。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01526"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01526", &"inv_1", &"card_01526")
+	if descs.is_empty():
+		return false
+	var root := descs[0].composition
+	if root == null or root.kind != AhcEnums.CompositionNodeKind.SEQ or root.children.size() < 1:
+		return false
+	var select_n: CompositionNode = root.children[0]
+	if select_n.selection_spec == null or select_n.selection_spec.filter == null:
+		return false
+	var f: CandidateFilter = select_n.selection_spec.filter
+	return (
+		f.controlled_by != null
+		and typeof(f.controlled_by) == TYPE_DICTIONARY
+		and (f.controlled_by as Dictionary).has("each_in")
+		and f.owned_by == &"any"
+	)
+
+
+func _test_adb_ir_install_01522_collect() -> bool:
+	## 入手装载 01522 → COLLECT L3 ir_condition 过滤非 you-defeat。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_ir_foreign")
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01522")
+	var card := h.ctx.state.registry.get_card(card_id)
+	## 入手路径：区划 HAND + 装能力。
+	card.zone = AhcEnums.Zone.HAND
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	var found: TriggeredAbilityDescriptor = null
+	for desc in h.ctx.triggered_abilities._descriptors:
+		if desc != null and desc.definition_id == &"01522":
+			found = desc
+			break
+	if found == null or found.ir_condition == null:
+		## 回退显式 install（若 notify 未走手牌装载）。
+		h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+		for desc2 in h.ctx.triggered_abilities._descriptors:
+			if desc2 != null and desc2.definition_id == &"01522":
+				found = desc2
+				break
+	if found == null:
+		return false
+	var handler := SequenceHandler.after_reaction(
+		&"enemy_defeated", card_id, &"inv_1", func() -> void: pass, found.id, &"01522"
+	)
+	handler.ir_condition = found.ir_condition
+	var app_ok := ApplicationContext.new()
+	app_ok.payload = {"cause_source": &"inv_1", "enemy_id": &"en_x"}
+	var app_bad := ApplicationContext.new()
+	app_bad.payload = {"cause_source": foreign, "enemy_id": &"en_x"}
+	return (
+		EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
+		and not EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
 	)
 
 

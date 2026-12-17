@@ -56,6 +56,8 @@ var atom_count: int = -1
 var scenario_resolution: int = -1
 var for_each_source: StringName = &"player_order"
 var nest_flow_id: StringName = &""
+## IR 装载的 nest 参数（env）；`nest_ir_flow` 执行时并入 catalog.nest params。
+var nest_env: Dictionary = {}
 var is_direct: bool = false
 var place_doom_target: StringName = &""
 ## PI / 步间指称：RulesMemory key（如 picked_enemy）。
@@ -929,6 +931,20 @@ static func _nest_leaf(atom_name: StringName, flow_id: StringName) -> Compositio
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
 	n.atom_name = atom_name
 	n.nest_flow_id = flow_id
+	return n
+
+
+## IR 装载通用 nest（env 进 nest_env；执行走 catalog.nest）。
+static func nest_ir_flow(
+	flow_id: StringName,
+	controller_id: StringName = &"",
+	env: Dictionary = {},
+	source_card_id: StringName = &""
+) -> CompositionNode:
+	var n := _nest_leaf(&"nest_ir_flow", flow_id)
+	n.inv_id = controller_id
+	n.card_id = source_card_id
+	n.nest_env = env.duplicate(true)
 	return n
 
 

@@ -36,6 +36,9 @@ func install_card(controller_id: StringName, card_id: StringName) -> void:
 				unit, controller_id, card_id, definition_id, bind
 			)
 		)
+	## AbilitySpec IR（01522 / 01526 等）：hook + ir_condition + effects。
+	for desc in AbilitySpecIrLoader.load_definition(definition_id, controller_id, card_id):
+		register(desc)
 
 
 func uninstall_by_source(source_id: StringName) -> void:
@@ -365,10 +368,16 @@ func _trigger_applies(descriptor: TriggeredAbilityDescriptor) -> bool:
 	var trigger := _ctx.sequences.current_trigger()
 	if trigger == null:
 		return true
-	## 敌人击败 Forced：仅本实例源卡响应。
+	## 敌人击败：敌卡 Forced 仅本实例；玩家反应/时点 Fast（you defeat）听任意击败。
 	if descriptor.match_kind == &"enemy_defeated":
 		var defeated_id: StringName = trigger.payload.get("enemy_id", &"") as StringName
-		return defeated_id != &"" and defeated_id == descriptor.source_id
+		if defeated_id == &"":
+			return false
+		if _ctx.state != null and _ctx.state.registry.get_enemy(descriptor.source_id) != null:
+			return defeated_id == descriptor.source_id
+		if CardRegistry.card_type(descriptor.definition_id) == &"enemy":
+			return defeated_id == descriptor.source_id
+		return true
 	## 敌人攻击 AFTER：仅本实例攻击源。
 	if descriptor.match_kind == &"enemy_attack":
 		var attacker_id: StringName = trigger.payload.get("enemy_id", &"") as StringName

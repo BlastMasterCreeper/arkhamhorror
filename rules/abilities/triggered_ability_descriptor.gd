@@ -25,6 +25,10 @@ var optional: bool = false
 var collect_condition: Condition = null
 ## COLLECT L3 · AbilitySpec IR Cond（可空）；装入 SequenceHandler.ir_condition。
 var ir_condition: Variant = null
+## AbilitySpec IR `play_form`（`fast_timing` / `fast_window` / `play_action` / 空）。
+var play_form: StringName = &""
+## AbilitySpec IR `hook.flow_id`（审计 / 装载溯源）。
+var hook_flow_id: StringName = &""
 ## Free：`during_your_turn` | `any_player_window`（空 = any）。
 var window: StringName = &""
 ## 玩家窗意图池是否允许入池次数 n>1（16 §7.3.2）；默认否。
@@ -68,10 +72,15 @@ func resolved_action_types() -> Array:
 
 
 func uses_timing_handler() -> bool:
-	return (
-		ability_kind == AbilityKind.FORCED
-		or ability_kind == AbilityKind.REACTION
-	)
+	if ability_kind == AbilityKind.FORCED or ability_kind == AbilityKind.REACTION:
+		return true
+	## 有时点 Fast 打出：对称反应，挂 SequenceHandler（01522 Evidence!）。
+	if ability_kind == AbilityKind.PLAY:
+		return (
+			play_form == &"fast_timing"
+			or play_form == &"fast_window"
+		)
+	return false
 
 
 static func forced(
