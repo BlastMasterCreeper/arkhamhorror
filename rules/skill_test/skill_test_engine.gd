@@ -348,7 +348,44 @@ func step_determine_success(ctx: SkillTestContext) -> bool:
 	else:
 		ctx.fail_by = maxi(ctx.difficulty - ctx.modified_value, 0)
 	_advance_step(AhcEnums.SkillTestStep.ST_6_RESOLVE_RESULT, ctx)
+	## 可拆 ST.6 信封：AFTER 窗 Cond 读 success / performing / test_kind（Lita 等）。
+	_nest_st6_determine(ctx)
 	return ctx.success
+
+
+## 压 `seq.skill_test.st_6_determine`，payload 灌 IR step 字段。
+func _nest_st6_determine(ctx: SkillTestContext) -> void:
+	if ctx == null or _game_ctx == null or _game_ctx.sequence_catalog == null:
+		return
+	if not _game_ctx.sequence_catalog.has_flow(&"seq.skill_test.st_6_determine"):
+		return
+	var succeed_by := 0
+	if ctx.success:
+		succeed_by = maxi(ctx.modified_value - ctx.difficulty, 0)
+	var target: StringName = ctx.target_enemy_id
+	if target == &"":
+		target = ctx.target_location_id
+	var params := {
+		"inv_id": ctx.performing_investigator,
+		"controller_id": ctx.performing_investigator,
+		"performing": ctx.performing_investigator,
+		"performing_investigator": ctx.performing_investigator,
+		"actor": ctx.performing_investigator,
+		"success": ctx.success,
+		"fail_by": ctx.fail_by,
+		"succeed_by": succeed_by,
+		"test_kind": ctx.test_kind,
+		"skill": ctx.skill,
+		"test_id": ctx.id,
+		"target": target,
+		"target_enemy_id": ctx.target_enemy_id,
+		"location_id": ctx.target_location_id,
+		"modified_value": ctx.modified_value,
+		"difficulty": ctx.difficulty,
+	}
+	_game_ctx.sequence_catalog.nest(
+		_game_ctx, &"seq.skill_test.st_6_determine", params
+	)
 
 
 func step_apply_results(ctx: SkillTestContext) -> Dictionary:

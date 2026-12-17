@@ -230,6 +230,10 @@ func _initialize() -> void:
 	_run_test("ADB-66o Val zone_of in_play/hand", _test_adb_val_zone_of)
 	_run_test("ADB-66p Cond controlled_by_player", _test_adb_cond_controlled_by_player)
 	_run_test("ADB-66q Val memory + threat_area_of", _test_adb_val_memory_threat)
+	_run_test("ADB-66r Val proj traits/card_type + count/char", _test_adb_val_proj_char_count)
+	_run_test("ADB-66s ST.6 stamp success/test_kind payload", _test_adb_st6_frame_stamp)
+	_run_test("ADB-66t 01522 Evidence play E2E after you-defeat", _test_adb_01522_play_e2e)
+	_run_test("ADB-66u Loader Then/And + costs resource", _test_adb_loader_then_costs)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -5632,6 +5636,176 @@ func _test_adb_val_memory_threat() -> bool:
 		StringName(str(mem)) == &"gun_x"
 		and StringName(str(mem_ref)) == &"gun_x"
 		and ids.has(&"enemy_ta")
+	)
+
+
+func _test_adb_val_proj_char_count() -> bool:
+	## proj traits/card_type；char resources；count investigators_in_game。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_proj_fire", {"traits": ["Firearm", "Weapon"], "card_type": "asset"}
+	)
+	CardRegistry.patch_definition(
+		&"tst_proj_fire", {"traits": ["Firearm", "Weapon"], "card_type": "asset"}
+	)
+	var traits_v: Variant = AbilityVal.eval(
+		{"proj": {"of": {"lit": str(asset_id)}, "field": "traits"}}, h.ctx, &"inv_1"
+	)
+	var ctype: Variant = AbilityVal.eval(
+		{"proj": {"of": {"lit": str(asset_id)}, "field": "card_type"}}, h.ctx, &"inv_1"
+	)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.resource_pool = 5
+	var res_v: Variant = AbilityVal.eval(
+		{"char": {"of": {"ref": "controller"}, "name": "resources"}}, h.ctx, &"inv_1"
+	)
+	var cnt: Variant = AbilityVal.eval(
+		{"count": {"set": {"investigators_in_game": null}}}, h.ctx, &"inv_1"
+	)
+	var includes_ok := AbilityCond.matches(
+		{
+			"includes": [
+				{"proj": {"of": {"lit": str(asset_id)}, "field": "traits"}},
+				{"lit": "Firearm"},
+			]
+		},
+		h.ctx,
+		&"inv_1"
+	)
+	return (
+		traits_v is Array
+		and AbilityVal.as_id_set(traits_v).has(&"Firearm")
+		and StringName(str(ctype)) == &"asset"
+		and StringName(str(res_v)) == &"5"
+		and StringName(str(cnt)) == &"1"
+		and includes_ok
+	)
+
+
+func _test_adb_st6_frame_stamp() -> bool:
+	## ST.6 nest 信封：payload 含 success / performing / test_kind；Cond 可过。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.skill_test.st_6_determine"):
+		return false
+	var seen: Array = []
+	var handler := SequenceHandler.after_forced(
+		&"skill_test_st6", func() -> void: seen.append(1)
+	)
+	handler.controller_id = &"inv_1"
+	handler.source_id = &"src_st6"
+	handler.ir_condition = {
+		"all": [{"success": true}, {"test_kind": "attack"}, {"performing_is": "controller"}]
+	}
+	h.ctx.sequences.register_handler(handler)
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.COMBAT
+	test.test_kind = &"attack"
+	test.difficulty = 0
+	test.difficulty_bind = &"literal"
+	var result := h.ctx.skill_tests.run_full_test(test, h.ctx, [])
+	return result.success and seen.size() == 1
+
+
+func _test_adb_01522_play_e2e() -> bool:
+	## 01522：you-defeat AFTER → 时点 Fast 打出 → discover 1；事件进弃牌。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01522"):
+		return false
+	var loc := h.ctx.state.registry.get_location(&"test_loc")
+	if loc == null:
+		GameBootstrap.setup_test_location(h.ctx, &"test_loc", 2, 2)
+		loc = h.ctx.state.registry.get_location(&"test_loc")
+	elif loc.clues < 1 and h.ctx.mutator != null:
+		h.ctx.mutator.transfer_marker(
+			AhcEnums.MarkerKind.CLUE,
+			2,
+			MarkerSlot.supply(AhcEnums.MarkerKind.CLUE),
+			MarkerSlot.location(&"test_loc", AhcEnums.MarkerKind.CLUE)
+		)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.location_tag = &"test_loc"
+	var clues_before := loc.clues if loc != null else 0
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01522")
+	var card := h.ctx.state.registry.get_card(card_id)
+	card.zone = AhcEnums.Zone.HAND
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_01522_e2e", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"":
+		return false
+	var res := DefeatFlow.defeat_enemy_effect(h.ctx, enemy_id, &"inv_1")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_after := h.ctx.state.registry.get_card(card_id)
+	var loc_after := h.ctx.state.registry.get_location(&"test_loc")
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == &"inv_1"
+		and not inv_after.hand.has(card_id)
+		and card_after != null
+		and card_after.zone == AhcEnums.Zone.DISCARD
+		and loc_after != null
+		and loc_after.clues == clues_before - 1
+		and inv_after.clues_on_card >= 1
+	)
+
+
+func _test_adb_loader_then_costs() -> bool:
+	## Then → Seq；spend_resources → resource_cost。
+	var spec := {
+		"ability_id": "play:cost_then",
+		"ability_kind": "play",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.spend_resources",
+					"env": {"amount": 2, "investigator": "controller"},
+				}
+			}
+		],
+		"effects": [
+			{
+				"then": [
+					{
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 1, "investigator": "controller"},
+						}
+					},
+					{
+						"flow": {
+							"flow_id": "seq.effect.place_token",
+							"env": {"token": "ammo", "amount": 1, "target": "source"},
+						}
+					},
+				]
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"c_then", &"tst_then")
+	if desc == null or desc.composition == null:
+		return false
+	return (
+		desc.resource_cost == 2
+		and desc.composition.kind == AhcEnums.CompositionNodeKind.SEQ
+		and desc.composition.children.size() >= 2
 	)
 
 

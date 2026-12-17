@@ -3,6 +3,8 @@ extends RefCounted
 
 var id: StringName = &""
 var performing_investigator: StringName = &""
+## IR Cond `test_kind`：`attack` / `investigation` / `evasion_attempt`（空=未标）。
+var test_kind: StringName = &""
 var skill: AhcEnums.SkillType = AhcEnums.SkillType.WILLPOWER
 ## 难度派生缓存。权威源是 `difficulty_bind`（FAQ 1.38 / OQ-04-DIFF-BIND）；
 ## ST.5/ST.6 经 `SkillTestEngine.resolve_difficulty` 刷新；ST.6 锁定成败读取。

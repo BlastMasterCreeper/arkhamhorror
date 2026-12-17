@@ -153,6 +153,24 @@ static func skill_test_revelation(
 	return t
 
 
+## 可拆 ST.6 判定信封（seq.skill_test.st_6_determine）；payload 含 success 等。
+static func skill_test_st6(
+	params: Dictionary,
+	after_timing: StringName = &"after_skill_test_st6"
+) -> TriggeringCondition:
+	var inv_id: StringName = params.get(
+		"performing", params.get("inv_id", params.get("controller_id", &""))
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("skill_test_st6_%s_%d" % [inv_id, Time.get_ticks_msec()])
+	t.kind = &"skill_test_st6"
+	t.controller_id = inv_id
+	t.tags = [&"skill_test", &"st6", &"determine"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate(true)
+	return t
+
+
 ## ST.3「将要揭示混沌标记」：WHEN 窗挂 Olive / Mask of Silenus 等替换体。
 static func reveal_chaos_token(
 	inv_id: StringName,

@@ -15533,6 +15533,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-17 | **GD 续**：`AbilityCond` you-defeat → L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 / `is_controlled_by_player` |
 | 2026-12-17 | **GD IR 装载器**：01522/01526 控制谓词可绑（`AbilitySpecIrLoader` + install / 入手 timed Fast） |
 | 2026-12-17 | **GD 续**：`seq.effect.place_token` / `release_control`；Cond `success`·`performing_is`·`controlled_by_player`；Val `zone_of`·`memory`·`threat_area_of` |
+| 2026-12-17 | **GD 续**：Val `proj`/`char`/`count`；ST.6 `st_6_determine` stamp；Loader Then/And/costs；01522 打出 E2E；PLAY→`PLAY_CARD` |
 | 2026-12-14 | **关键词补齐**：`Uses (N ...)`（16 张）与用尽弃置（5 张）补为 `constant` AbilitySpecIr；支援 `Fast.`（01530/540/544）补 `play_form: fast_window`；技能投入限制（01553/589–593）补为 `constant`（01593 升格 IR → **178 IR + 11 grant = 189/189**）；`preview.md` 补齐 Peril/Hunter/Retaliate/Massive/Prey/Spawn 挂载标注 |
 | 2026-12-13 | **R12**：剩余全部 NotZ 遭遇卡 38 IR + 3 冒险参考卡 grant（01104/1120/1142），**Revised Core 全盒 189/189（177 IR + 12 grant）100% 清零** |
 | 2026-12-13 | **R11**：剩余全部玩家事件/支援/弱点 31 IR + 01508 grant，**玩家池 `rcore.json` 113/113 清零**；累计 **139**/189 剩 **50** |

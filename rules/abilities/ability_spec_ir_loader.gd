@@ -67,7 +67,8 @@ static func from_spec(
 	var effects: Variant = spec.get("effects", [])
 	if effects is Array:
 		desc.composition = build_effects(effects as Array, bind)
-	## 费用暂不进 Composition（通道 / Pay）；控制谓词不依赖。
+	## 费用：最小展开（resource / spend_token）；空 costs 跳过。
+	_apply_costs(spec.get("costs", []), desc)
 	return desc
 
 
@@ -101,16 +102,100 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 		return build_flow(eff["flow"], bind)
 	if eff.has("ask"):
 		return build_ask(eff["ask"], bind)
+	if eff.has("skill_test"):
+		return build_flow(eff["skill_test"], bind)
 	if eff.has("then"):
-		## Grimoire Then：两侧序；最小展开为 Seq。
-		var then_raw: Variant = eff["then"]
-		if then_raw is Array and (then_raw as Array).size() >= 2:
-			var tarr: Array = then_raw
-			return CompositionNode.seq([
-				build_eff(tarr[0] as Dictionary, bind) if typeof(tarr[0]) == TYPE_DICTIONARY else CompositionNode.seq([]),
-				build_eff(tarr[1] as Dictionary, bind) if typeof(tarr[1]) == TYPE_DICTIONARY else CompositionNode.seq([]),
-			])
+		## Grimoire Then：右结合两侧序 → Seq。
+		return _build_then(eff["then"], bind)
+	if eff.has("and"):
+		## And：同时结算包装 → 现实现为 Seq（同帧顺序）。
+		return _build_and(eff["and"], bind)
+	if eff.has("if"):
+		return _build_if(eff, bind)
 	return null
+
+
+static func _build_then(then_raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	if then_raw is Array and (then_raw as Array).size() >= 2:
+		var tarr: Array = then_raw
+		var left := (
+			build_eff(tarr[0] as Dictionary, bind)
+			if typeof(tarr[0]) == TYPE_DICTIONARY
+			else CompositionNode.seq([])
+		)
+		var right_raw: Variant = tarr[1]
+		## 右结合：其余元素再包 then。
+		var right: CompositionNode
+		if tarr.size() > 2:
+			right = _build_then(tarr.slice(1), bind)
+		elif typeof(right_raw) == TYPE_DICTIONARY:
+			right = build_eff(right_raw as Dictionary, bind)
+		else:
+			right = CompositionNode.seq([])
+		return CompositionNode.seq([left, right])
+	return null
+
+
+static func _build_and(and_raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	if not (and_raw is Array):
+		return null
+	var nodes: Array = []
+	for item in and_raw as Array:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var n := build_eff(item as Dictionary, bind)
+		if n != null:
+			nodes.append(n)
+	if nodes.is_empty():
+		return CompositionNode.seq([])
+	if nodes.size() == 1:
+		return nodes[0] as CompositionNode
+	return CompositionNode.seq(nodes)
+
+
+static func _build_if(eff: Dictionary, bind: AbilityBindContext) -> CompositionNode:
+	## 最小 If：仅展开 then/else 子树；条件保留在节点上供执行器（若支持）。
+	var then_n: CompositionNode = null
+	var else_n: CompositionNode = null
+	if typeof(eff.get("then", null)) == TYPE_DICTIONARY:
+		then_n = build_eff(eff["then"] as Dictionary, bind)
+	elif typeof(eff.get("then", null)) == TYPE_ARRAY:
+		then_n = build_effects(eff["then"] as Array, bind)
+	if typeof(eff.get("else", null)) == TYPE_DICTIONARY:
+		else_n = build_eff(eff["else"] as Dictionary, bind)
+	elif typeof(eff.get("else", null)) == TYPE_ARRAY:
+		else_n = build_effects(eff["else"] as Array, bind)
+	if then_n == null:
+		return else_n
+	if else_n == null:
+		return then_n
+	## 无完整 If 原子时退化为 then（条件执行留给后续）。
+	return then_n
+
+
+static func _apply_costs(costs: Variant, desc: TriggeredAbilityDescriptor) -> void:
+	if not (costs is Array):
+		return
+	for raw in costs as Array:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = raw
+		## PayBody 形：`{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": N }}}`
+		var flow: Variant = d.get("flow", d)
+		if typeof(flow) != TYPE_DICTIONARY:
+			continue
+		var fd: Dictionary = flow
+		var fid := str(fd.get("flow_id", ""))
+		var env: Dictionary = {}
+		if typeof(fd.get("env", null)) == TYPE_DICTIONARY:
+			env = fd["env"] as Dictionary
+		match fid:
+			"seq.effect.spend_resources", "seq.effect.lose_resources":
+				desc.resource_cost += int(env.get("amount", 1))
+			"seq.effect.spend_action", "seq.effect.lose_action":
+				desc.action_cost += int(env.get("amount", 1))
+			_:
+				pass
 
 
 static func build_ask(ask: Variant, bind: AbilityBindContext) -> CompositionNode:

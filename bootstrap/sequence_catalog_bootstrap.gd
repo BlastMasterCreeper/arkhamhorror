@@ -612,6 +612,20 @@ static func _register_skill_test_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return SkillTestFlowHandlers.run_revelation_test(game_ctx, params)
 	)
+	## 可拆 ST.6：判定已在引擎内完成；本信封只开 WHEN/AFTER 时点槽（灌 payload）。
+	catalog.register_run(
+		&"seq.skill_test.st_6_determine",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.skill_test_st6(params),
+		func(_game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return {
+				"ok": true,
+				"created": false,
+				"success": bool(params.get("success", false)),
+				"fail_by": int(params.get("fail_by", 0)),
+				"test_kind": params.get("test_kind", &""),
+			}
+	)
 
 
 static func _register_chaos_flows(catalog: SequenceCatalog) -> void:

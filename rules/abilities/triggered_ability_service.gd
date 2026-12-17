@@ -312,6 +312,20 @@ func _build_intent(descriptor: TriggeredAbilityDescriptor) -> InitiationIntent:
 		)
 		## 类型层判定；卡面「does not provoke…」靠限制类 SKIP_AOO（INIT_2B 读取分支）。
 		intent.provokes_aoo = descriptor.provokes_aoo()
+	elif descriptor.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY:
+		## 打出通道：PLAY_CARD（01522 timed Fast 等）— 支付/离手/弃置走 Initiation。
+		intent = InitiationIntent.play_card(
+			controller_id,
+			descriptor.source_id,
+			descriptor.resource_cost,
+			descriptor.action_cost,
+			descriptor.composition
+		)
+		## Fast 有时点：不耗行动、不借机（对称反应）。
+		if descriptor.play_form == &"fast_timing" or descriptor.play_form == &"fast_window":
+			intent.action_cost = 0
+			intent.provokes_aoo = false
+			intent.action_types = []
 	else:
 		intent = InitiationIntent.ability(controller_id, descriptor.composition)
 		intent.resource_cost = descriptor.resource_cost

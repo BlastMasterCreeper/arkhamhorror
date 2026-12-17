@@ -46,6 +46,7 @@ func investigate(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.skill = AhcEnums.SkillType.INTELLECT
+	test.test_kind = &"investigation"
 	## 绑定地点有效 shroud；禁发起钉死整数（OQ-04-DIFF-BIND）。
 	test.difficulty_bind = &"shroud"
 	test.target_location_id = location_id
@@ -136,6 +137,7 @@ func fight(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	test.performing_investigator = inv_id
 	test.target_enemy_id = enemy_id
 	test.skill = AhcEnums.SkillType.COMBAT
+	test.test_kind = &"attack"
 	test.difficulty_bind = &"enemy_fight"
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id
@@ -197,6 +199,7 @@ func evade(game_ctx: GameContext, inv_id: StringName, extra: Dictionary) -> Dict
 	test.performing_investigator = inv_id
 	test.target_enemy_id = enemy_id
 	test.skill = AhcEnums.SkillType.AGILITY
+	test.test_kind = &"evasion_attempt"
 	test.difficulty_bind = &"enemy_evade"
 	var enemy_id_copy := enemy_id
 	var inv_copy := inv_id

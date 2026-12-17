@@ -898,4 +898,5 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-17 | **GD 控制轴落地**：`AbilityVal.controller_of` / `controlled_by` → `CandidateFilter`+`CandidateEnumerator`（比 `controller_id`）；空控制者不入选 |
 | 2026-12-17 | **GD 续**：`AbilityCond`（you-defeat `eq`）→ COLLECT L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 `encounter`/`scenario` + `is_controlled_by_player` |
 | 2026-12-17 | **GD 续**：`seq.effect.place_token` / `release_control`；Cond Flat/`success`/`performing_is`/`controlled_by_player`；Val `zone_of`/`memory`/`threat_area_of` |
+| 2026-12-17 | **GD 续**：Val `proj`/`char`/`count`；ST.6 envelope stamp；Loader Then/And/costs；01522 play E2E |
 | 2026-12-17 | **GD IR 装载器**：`AbilitySpecIrLoader` → Descriptor（hook/cond/effects·ask）；`install_card`+入手 timed Fast；01522/01526 控制谓词可绑 |

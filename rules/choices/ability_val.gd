@@ -59,6 +59,21 @@ static func eval(
 			eval(d["threat_area_of"], game_ctx, controller_id, step_fields, source_card_id)
 		)
 		return threat_area_of(of_id4, game_ctx)
+	if d.has("proj"):
+		return _eval_proj(d["proj"], game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("char"):
+		return _eval_char(d["char"], game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("count"):
+		return _eval_count(d["count"], game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("connecting_to"):
+		return connecting_to(
+			_as_scalar_id(
+				eval(d["connecting_to"], game_ctx, controller_id, step_fields, source_card_id)
+			),
+			game_ctx
+		)
+	if d.has("mul"):
+		return _eval_mul(d["mul"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("each_in"):
 		return eval_set(d["each_in"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("investigators_at"):
@@ -384,6 +399,159 @@ static func _is_known_place(place: StringName) -> bool:
 		or place == &"limbo"
 		or place == &"on"
 	)
+
+
+## 地点 → 连结地点 id 集。
+static func connecting_to(of_id: StringName, game_ctx: GameContext) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if of_id == &"" or game_ctx == null or game_ctx.state == null:
+		return out
+	var loc_id := location_of(of_id, game_ctx)
+	if loc_id == &"":
+		loc_id = of_id
+	var loc := game_ctx.state.registry.get_location(loc_id)
+	if loc == null:
+		return out
+	for c in loc.connections:
+		out.append(c)
+	return out
+
+
+static func _eval_proj(
+	raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	step_fields: Dictionary,
+	source_card_id: StringName
+) -> Variant:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return &""
+	var d: Dictionary = raw
+	var of_id := _as_scalar_id(
+		eval(d.get("of", null), game_ctx, controller_id, step_fields, source_card_id)
+	)
+	var field := str(d.get("field", ""))
+	if of_id == &"" or field == "":
+		return &""
+	match field:
+		"card_type":
+			var card := game_ctx.state.registry.get_card(of_id) if game_ctx != null else null
+			if card != null:
+				return CardRegistry.card_type_of(card)
+			## 敌人实例：经同 id 卡或印刷类型回退。
+			if game_ctx != null and game_ctx.state.registry.get_enemy(of_id) != null:
+				var ecard := game_ctx.state.registry.get_card(of_id)
+				if ecard != null:
+					return CardRegistry.card_type_of(ecard)
+				return &"enemy"
+			return CardRegistry.card_type(of_id)
+		"is_weakness":
+			var card2 := game_ctx.state.registry.get_card(of_id) if game_ctx != null else null
+			var def2 := card2.id.definition_id if card2 != null and card2.id != null else of_id
+			return StringName("true" if CardRegistry.is_weakness(def2) else "false")
+		"traits":
+			var card3 := game_ctx.state.registry.get_card(of_id) if game_ctx != null else null
+			var traits: Array = []
+			if card3 != null:
+				traits = CardRegistry.traits_of_card(card3)
+			else:
+				traits = CardRegistry.traits(of_id)
+			var out: Array[StringName] = []
+			for t in traits:
+				out.append(StringName(str(t)))
+			return out
+		_:
+			return &""
+
+
+static func _eval_char(
+	raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	step_fields: Dictionary,
+	source_card_id: StringName
+) -> StringName:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return &""
+	var d: Dictionary = raw
+	var of_id := _as_scalar_id(
+		eval(d.get("of", null), game_ctx, controller_id, step_fields, source_card_id)
+	)
+	var name := str(d.get("name", ""))
+	if of_id == &"" or name == "" or game_ctx == null or game_ctx.state == null:
+		return &""
+	var inv := game_ctx.state.registry.get_investigator(of_id)
+	var card := game_ctx.state.registry.get_card(of_id)
+	var loc := game_ctx.state.registry.get_location(of_id)
+	match name:
+		"clues":
+			if inv != null:
+				return StringName(str(inv.clues_on_card))
+			if loc != null:
+				return StringName(str(loc.clues))
+			if card != null:
+				return StringName(str(int(card.tokens.clue)))
+			return &"0"
+		"resources":
+			if inv != null:
+				return StringName(str(inv.resource_pool))
+			return &"0"
+		"horror":
+			if inv != null:
+				return StringName(str(inv.horror_taken))
+			if card != null:
+				return StringName(str(int(card.tokens.horror)))
+			return &"0"
+		"remaining_sanity":
+			if inv != null:
+				return StringName(str(maxi(inv.sanity - inv.horror_taken, 0)))
+			if card != null and card.id != null:
+				var san := CardRegistry.printed_sanity(card.id.definition_id)
+				return StringName(str(maxi(san - int(card.tokens.horror), 0)))
+			return &"0"
+		_:
+			return &""
+
+
+static func _eval_count(
+	raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	step_fields: Dictionary,
+	source_card_id: StringName
+) -> StringName:
+	## `{ "count": { "set": SetSpec } }` 或直接 SetSpec。
+	var set_spec: Variant = raw
+	if typeof(raw) == TYPE_DICTIONARY and (raw as Dictionary).has("set"):
+		set_spec = (raw as Dictionary)["set"]
+	var ids := eval_set(set_spec, game_ctx, controller_id, step_fields, source_card_id)
+	return StringName(str(ids.size()))
+
+
+static func _eval_mul(
+	raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	step_fields: Dictionary,
+	source_card_id: StringName
+) -> StringName:
+	## `{ "mul": [left, right] }` 或 `{ "mul": { "left", "right" } }`。
+	var left_v: Variant = null
+	var right_v: Variant = null
+	if raw is Array and (raw as Array).size() >= 2:
+		left_v = (raw as Array)[0]
+		right_v = (raw as Array)[1]
+	elif typeof(raw) == TYPE_DICTIONARY:
+		var d: Dictionary = raw
+		left_v = d.get("left", d.get("0", null))
+		right_v = d.get("right", d.get("1", null))
+	else:
+		return &"0"
+	var left := eval(left_v, game_ctx, controller_id, step_fields, source_card_id)
+	var right := eval(right_v, game_ctx, controller_id, step_fields, source_card_id)
+	var li := int(str(left)) if str(left).is_valid_int() else 0
+	var ri := int(str(right)) if str(right).is_valid_int() else 0
+	return StringName(str(li * ri))
 
 
 static func _as_scalar_id(resolved: Variant) -> StringName:

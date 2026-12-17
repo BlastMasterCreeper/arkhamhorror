@@ -17,6 +17,7 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 	var test := SkillTestContext.new()
 	test.performing_investigator = inv_id
 	test.skill = skill
+	test.test_kind = StringName(str(params.get("test_kind", &"")))
 	## 有绑定则跟踪依赖量；字面 difficulty 仅 literal 路径（OQ-04-DIFF-BIND）。
 	test.difficulty_bind = difficulty_bind
 	if difficulty_bind == &"" or difficulty_bind == &"literal":
