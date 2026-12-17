@@ -9443,7 +9443,7 @@
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → Ask `assign_amount`（damage|horror）+ cancel `max_total:5`；禁 `max_amount` 糖。
+*Cancel up to 5* → cancel `effect_shape:assign` + `max_total:5`（AmountPlan Assign 带数量）；禁 `max_amount`；禁 Ask options 冒充。
 
 ```json
 [
@@ -9471,27 +9471,14 @@
       {
         "then": {
           "before": {
-            "ask": {
-              "ask_id": "01684:cancel_split",
-              "kind": "assign_amount",
-              "bind_key": "cancel_shares",
-              "candidates": {
-                "options": [
-                  "damage",
-                  "horror"
-                ]
-              },
-              "cont": {
-                "flow": {
-                  "flow_id": "seq.interrupt.cancel",
-                  "env": {
-                    "target_kind": "damage_and_horror",
-                    "amount_plan": "memory:cancel_shares",
-                    "max_total": 5,
-                    "target": "controller",
-                    "bind_cancelled": "cancelled_amount"
-                  }
-                }
+            "flow": {
+              "flow_id": "seq.interrupt.cancel",
+              "env": {
+                "target_kind": "damage_and_horror",
+                "target": "controller",
+                "effect_shape": "assign",
+                "max_total": 5,
+                "bind_cancelled": "cancelled_amount"
               }
             }
           },

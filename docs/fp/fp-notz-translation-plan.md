@@ -284,7 +284,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | 卡 | 要点 |
 |---|---|
 | **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
-| **01684** I've had worse | Fast take_damage WHEN；Ask `assign_amount` 伤/恐≤5 → cancel Then gain `amount_plan` |
+| **01684** I've had worse | Fast take_damage WHEN；cancel `effect_shape:assign` ≤5（AmountPlan Assign）Then gain |
 | **01685** Seeking Answers | Investigate + ST.7 replace discover 2 among connecting |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
 | **01687** Lockpicks | exhaust Investigate；`skill_add_characteristic:agility`；ST.7 not succeed-by≥2 → remove supply |
