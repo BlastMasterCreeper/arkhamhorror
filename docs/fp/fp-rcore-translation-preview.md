@@ -2778,7 +2778,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal.assignable` WHEN**（伤和/或恐 AmountPlan 将承窗）→ 通用 Ask **`assign_amount`**（同 Uptown：`any_of` + `CandidateFilter.in: step.subjects`）由 AmountPlan Assign 确认 ≤5 点 → cancel settle。纸面 **Then** 仅获资源。
+*Cancel up to 5* → hook **`seq.effect.deal.assignable` WHEN**（伤和/或恐 AmountPlan 将承窗）→ 通用 Ask **`assign_amount`**：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs`），**≠** `subjects` 接收者 → AmountPlan Assign 确认 ≤5 → cancel settle。纸面 **Then** 仅获资源。
 
 ```json
 {
@@ -2810,20 +2810,12 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "kind": "assign_amount",
             "bind_key": "cancel_shares",
             "candidates": {
-              "any_of": [
-                {
-                  "entity": "investigator",
-                  "in": {
-                    "step": "subjects"
-                  }
-                },
-                {
-                  "entity": "card",
-                  "in": {
-                    "step": "subjects"
-                  }
+              "filter": {
+                "entity": "amount_leg",
+                "in": {
+                  "step": "legs"
                 }
-              ]
+              }
             },
             "cont": {
               "flow": {
@@ -15502,7 +15494,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
-| 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`；`CandidateFilter.in`。01684 = `assign_amount` + `any_of`/`in:subjects` |
+| 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`；`amount_leg` + `in: step.legs`。01684 点数宇宙 ≠ `subjects` |
 | 2026-12-09 | 初建；收入 **R1**（7） |
 | 2026-12-09 | **R2**（10）；累计 **17**/189 剩 **172** |
 | 2026-12-09 | 每卡补 **EN 原文**（R1+R2）；后续批次同格式 |

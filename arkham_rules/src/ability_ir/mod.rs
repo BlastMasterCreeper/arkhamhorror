@@ -238,7 +238,12 @@ pub enum StepField {
     /// Affliction **leg recipients** on the current damage/horror frame (set).
     /// Assignable deals may stamp many legs (investigator + assets); singleton when
     /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
+    /// Recipients only — **not** assigned amounts. Point PI uses [`Self::Legs`].
     Subjects,
+    /// AmountPlan **assigned legs** on the current affliction frame: each leg is
+    /// `(subject, affliction kind, amount)` after Assign (or DETERMINED ≡ assigned).
+    /// Cancel / reduce ≤N **points** reads this scene — **not** [`Self::Subjects`].
+    Legs,
     /// Acting investigator of the hooked effect/draw/evade frame (e.g. evader / drawer).
     Actor,
     /// Projected modified skill value after revealing a chaos token (ST.3).
@@ -928,6 +933,9 @@ pub enum FilterEntity {
     Investigator,
     Location,
     Card,
+    /// AmountPlan assigned leg: `(subject, damage|horror, amount)` — a **point
+    /// bucket**, not a world entity. Universe is typically `{ "step": "legs" }`.
+    AmountLeg,
 }
 
 /// Trait polarity on [`CandidateFilter`] — one field, not twin include/exclude sugars.
@@ -1036,8 +1044,10 @@ pub struct CandidateFilter {
     /// Investigator constraint: remaining sanity ≤ N (`01175` Screeching Byakhee).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_remaining_sanity: Option<i32>,
-    /// Membership: candidate id ∈ evaluated set Val (`step.subjects`, `each_in`, …).
-    /// Multi-target Ask / `assign_amount` reuse this; **not** a card-specific candidates kind.
+    /// Membership: candidate id ∈ evaluated set Val (`step.subjects`, `step.legs`,
+    /// `each_in`, …). Multi-target Ask / `assign_amount` reuse this; **not** a
+    /// card-specific candidates kind. For [`FilterEntity::AmountLeg`], `in` is the
+    /// assigned-amount universe (must not be `step.subjects` — recipients ≠ points).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#in: Option<Val>,
 }
@@ -1835,6 +1845,23 @@ fn validate_filter(f: &CandidateFilter) -> Result<(), AbilityIrError> {
     }
     if let Some(inn) = &f.r#in {
         validate_val(inn)?;
+    }
+    if f.entity == FilterEntity::AmountLeg {
+        match f.r#in.as_ref() {
+            None => {
+                return Err(AbilityIrError::Serde(
+                    "ask candidates filter entity amount_leg requires in (assigned AmountPlan legs)"
+                        .into(),
+                ));
+            }
+            Some(Val::Step(StepField::Subjects)) => {
+                return Err(AbilityIrError::Serde(
+                    "ask candidates filter entity amount_leg cannot use in: step.subjects (recipients ≠ assigned amounts)"
+                        .into(),
+                ));
+            }
+            Some(_) => {}
+        }
     }
     Ok(())
 }
@@ -4004,10 +4031,10 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 
 /// 01684 "I've had worse…" — Fast when dealt damage/horror: cancel ≤5, Then gain that many resources.
 ///
-/// Same multi-target PI as Uptown/Southside/Bank Job: Ask **`assign_amount`** +
-/// structured [`CandidateFilter`] (`any_of` + general `in` membership). Runtime AmountPlan
-/// Assign confirms **quantities** on those candidates (caps from the current assigned
-/// packet). **No** card-specific `candidates.assigned` / `step.legs`.
+/// Same Ask **`assign_amount`** + structured [`CandidateFilter`] as other multi-target cards.
+/// PI universe = current AmountPlan **assigned amounts** (`entity: amount_leg`,
+/// `in: step.legs`), **not** recipients (`step.subjects`). AmountPlan Assign confirms
+/// cancel quantities (≤5). **No** card-specific `candidates.assigned`.
 ///
 /// Hook `seq.effect.deal.assignable` WHEN — damage **and/or** horror, after Assign.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
@@ -4039,20 +4066,12 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             "kind": "assign_amount",
             "bind_key": "cancel_shares",
             "candidates": {
-              "any_of": [
-                {
-                  "entity": "investigator",
-                  "in": {
-                    "step": "subjects"
-                  }
-                },
-                {
-                  "entity": "card",
-                  "in": {
-                    "step": "subjects"
-                  }
+              "filter": {
+                "entity": "amount_leg",
+                "in": {
+                  "step": "legs"
                 }
-              ]
+              }
             },
             "cont": {
               "flow": {
@@ -22883,21 +22902,15 @@ mod tests {
                         assert_eq!(kind, "assign_amount");
                         assert_eq!(bind_key, "cancel_shares");
                         match candidates {
-                            CandidatesIr::AnyOf(fs) => {
-                                assert_eq!(fs.len(), 2);
-                                assert_eq!(fs[0].entity, FilterEntity::Investigator);
+                            CandidatesIr::Filter(f) => {
+                                assert_eq!(f.entity, FilterEntity::AmountLeg);
                                 assert_eq!(
-                                    fs[0].r#in.as_ref(),
-                                    Some(&Val::step(StepField::Subjects))
-                                );
-                                assert_eq!(fs[1].entity, FilterEntity::Card);
-                                assert_eq!(
-                                    fs[1].r#in.as_ref(),
-                                    Some(&Val::step(StepField::Subjects))
+                                    f.r#in.as_ref(),
+                                    Some(&Val::step(StepField::Legs))
                                 );
                             }
                             other => panic!(
-                                "01684 multi-target PI must use general any_of+in filter, got {other:?}"
+                                "01684 PI universe must be amount_leg in step.legs (assigned amounts), got {other:?}"
                             ),
                         }
                         match cont.as_ref() {
@@ -25392,6 +25405,39 @@ mod tests {
         assert!(
             err.to_string().contains("assigned") || err.to_string().to_lowercase().contains("unknown"),
             "expected unknown candidates.assigned rejection, got {err}"
+        );
+    }
+
+    #[test]
+    fn rejects_amount_leg_in_subjects() {
+        // subjects = recipients; assigned-amount PI must read step.legs (points).
+        let json = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WHEN" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "t",
+      "kind": "assign_amount",
+      "bind_key": "shares",
+      "candidates": { "filter": { "entity": "amount_leg", "in": { "step": "subjects" } } },
+      "cont": {
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": { "target_kind": "damage_and_horror" }
+        }
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("amount_leg in subjects");
+        assert!(
+            err.to_string().contains("subjects") && err.to_string().contains("amount"),
+            "expected amount_leg subjects rejection, got {err}"
         );
     }
 

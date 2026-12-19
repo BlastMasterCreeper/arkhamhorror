@@ -249,7 +249,7 @@ CondTagged =
 Val =
   | Lit (bool|int|string)
   | Ref EntityRef            # controller | source | performing | active_investigator | triggerer
-  | Step StepField           # … | subject | subject_kind（MoveFlow 主体类）| fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿集合）| …
+  | Step StepField           # … | subject | subject_kind（MoveFlow 主体类）| fail_by | succeed_by | cause_source | causing_flow | subjects（承伤腿**接收者**）| legs（AmountPlan 已分配腿：subject+种类+点数）| …
   | Causing { land: { flow_id }, step: StepField }  # 逆向 nest 最近匹配 land；读该帧字段
   | Proj { of: Val, field }  # field: card_type = **印刷** CardType（asset/event/…）；≠ subject_kind
   | LocationOf Val
@@ -388,7 +388,8 @@ Val =
 | `phase` / `boundary` | schema `StepField::Phase` / `Boundary`；`seq.framework.phase_boundary`（`phase` + `boundary`）与 `seq.framework.round_boundary`（仅 `boundary`；与阶段边界解耦，避免跳过阶段丢失一轮时点） |
 | `token_modifier` | schema `StepField::TokenModifier`；ST.3 揭示混沌标记的数值修正值（01556 稳操胜券：`cmp(step.token_modifier, lt, 0)`） |
 | `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
-| `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。**≠** `subject`（单实体）。01521：`includes(subjects, source)` |
+| `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。**≠** `subject`（单实体）。**≠** `legs`（带点数的已分配腿）。01521：`includes(subjects, source)` |
+| `legs`（AmountPlan） | schema `StepField::Legs`：当前承伤帧 **已 Assign 腿**，每腿 `(subject, damage\|horror, amount)`。取消/改 ≤N **点**读此；**禁**用 `subjects` 冒充点数 |
 | `subject_kind`（狭义移动） | schema `StepField::SubjectKind`：`seq.effect.move` 上 MoveFlow 主体类 `investigator\|enemy\|attachment\|marker`。**≠** 印刷 `proj(..., card_type)`。`step.subject` = 移动**实体**（GD 结果同字段；`entity_id` 同义）。席位 `data.seats` **不是**移动主体（仅经调查员卡 id 同键关联） |
 
 评估器不在本 schema 文档范围；无 `test_kind` 时 condition 不得用 tag 糖绕过。
@@ -423,7 +424,10 @@ EffIr =
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
 // **禁**卡面私货 `candidates.assigned`。多目标 / `assign_amount` 与其它卡同形：结构化 filter。
 CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
-// `in`：候选 id ∈ 求值集合（如 `{ "step": "subjects" }`）。01684 用 `any_of` + `in`，点数由运行时 AmountPlan Assign 确认。
+// entity ∈ enemy|investigator|location|card|**amount_leg**
+// `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
+// `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
+// 01684 = `assign_amount` + filter `amount_leg`/`in: step.legs`；份额由 AmountPlan Assign 确认。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -888,7 +892,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **01156**：`(seq.framework.phase_boundary, WHEN)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
-| 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned` / `StepField::Legs`。`CandidateFilter.in` 成员约束。01684 = 同 Uptown 的 `assign_amount` + `any_of`/`in: step.subjects`；AmountPlan Assign 确认点数 |
+| 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`。`CandidateFilter.in` + `FilterEntity::AmountLeg`。01684 点数宇宙 = `amount_leg`/`in: step.legs`（**≠** `subjects` 接收者）；AmountPlan Assign 确认份额 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |
