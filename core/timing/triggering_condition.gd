@@ -7,6 +7,8 @@ var controller_id: StringName = &""
 var tags: Array[StringName] = []
 var after_timing: StringName = &""
 var payload: Dictionary = {}
+## 命名流程 id（Catalog 压栈时戳记）；Val `causing` / step `causing_flow` 多跳祖先用。
+var flow_id: StringName = &""
 
 
 static func gain_resource(
@@ -150,6 +152,24 @@ static func skill_test_revelation(
 		"difficulty": difficulty,
 		"card_id": card_id,
 	}
+	return t
+
+
+## 可拆 ST.6 判定信封（seq.skill_test.st_6_determine）；payload 含 success 等。
+static func skill_test_st6(
+	params: Dictionary,
+	after_timing: StringName = &"after_skill_test_st6"
+) -> TriggeringCondition:
+	var inv_id: StringName = params.get(
+		"performing", params.get("inv_id", params.get("controller_id", &""))
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("skill_test_st6_%s_%d" % [inv_id, Time.get_ticks_msec()])
+	t.kind = &"skill_test_st6"
+	t.controller_id = inv_id
+	t.tags = [&"skill_test", &"st6", &"determine"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate(true)
 	return t
 
 
@@ -330,7 +350,6 @@ static func phase_boundary_from_params(
 
 static func agenda_advance(
 	source: StringName = &"unknown",
-	explicit: bool = false,
 	after_timing: StringName = &"after_agenda_advance"
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
@@ -338,7 +357,7 @@ static func agenda_advance(
 	t.kind = &"agenda_advance"
 	t.tags = [&"agenda", &"scenario"]
 	t.after_timing = after_timing
-	t.payload = {"source": source, "explicit": explicit}
+	t.payload = {"source": source}
 	return t
 
 
@@ -599,37 +618,33 @@ static func release_seal(
 
 
 ## 狭义移动（seq.effect.move）：调查员 / 敌人 / 附属 / 标记。
-## 订阅用 tags（subject）二次过滤；勿再按主体拆 flow_id。
+## 订阅用 tags（subject_kind）二次过滤；勿再按主体拆 flow_id。
+## payload 对齐 IR：`subject_kind`=类，`subject`/`entity_id`=实体。
 static func move(
 	params: Dictionary,
 	after_timing: StringName = &"after_move"
 ) -> TriggeringCondition:
-	var subject := MoveFlow.resolve_subject(params)
+	var subject_kind := MoveFlow.resolve_subject_kind(params)
 	var dest: StringName = params.get(
 		"destination_id",
 		params.get("to", params.get("target_location", &""))
 	) as StringName
-	var entity: StringName = params.get(
-		"enemy_id",
-		params.get(
-			"investigator_id",
-			params.get(
-				"inv_id",
-				params.get("attachment_id", params.get("card_id", &""))
-			)
-		)
-	) as StringName
+	var entity: StringName = MoveFlow.resolve_entity_id(params, subject_kind)
 	var move_kind := MoveFlow.resolve_move_kind(params)
 	var t := TriggeringCondition.new()
 	t.id = StringName(
-		"move_%s_%s_%s_%s_%d" % [move_kind, subject, entity, dest, Time.get_ticks_msec()]
+		"move_%s_%s_%s_%s_%d" % [move_kind, subject_kind, entity, dest, Time.get_ticks_msec()]
 	)
 	t.kind = &"move"
-	t.tags = [&"move", subject, move_kind]
+	t.tags = [&"move", subject_kind, move_kind]
 	t.after_timing = after_timing
 	t.payload = params.duplicate()
 	t.payload["move_kind"] = move_kind
-	if subject == MoveFlow.SUBJECT_INVESTIGATOR and entity != &"":
+	t.payload["subject_kind"] = subject_kind
+	if entity != &"":
+		t.payload["subject"] = entity
+		t.payload["entity_id"] = entity
+	if subject_kind == MoveFlow.SUBJECT_INVESTIGATOR and entity != &"":
 		t.controller_id = entity
 	return t
 
@@ -638,7 +653,7 @@ static func enemy_move(
 	enemy_id: StringName,
 	after_timing: StringName = &"after_move"
 ) -> TriggeringCondition:
-	return move({"subject": MoveFlow.SUBJECT_ENEMY, "enemy_id": enemy_id}, after_timing)
+	return move({"subject_kind": MoveFlow.SUBJECT_ENEMY, "enemy_id": enemy_id}, after_timing)
 
 
 static func investigator_move(
@@ -648,7 +663,7 @@ static func investigator_move(
 ) -> TriggeringCondition:
 	return move(
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": investigator_id,
 			"destination_id": destination_id,
 		},
@@ -685,16 +700,24 @@ static func enemy_attack(
 	t.controller_id = target_investigator
 	t.tags = [&"enemy", &"attack"]
 	t.after_timing = after_timing
-	t.payload = {"enemy_id": enemy_id, "target_investigator": target_investigator}
+	## subject = 攻击敌人（Val causing.step / Guard Dog 等）。
+	t.payload = {
+		"enemy_id": enemy_id,
+		"subject": enemy_id,
+		"target_investigator": target_investigator,
+	}
 	return t
 
 
 ## 敌人被击败（defeat）· WHEN/AFTER 在离场前收集（06 §3.2.4）。
+## `cause_source` = 本次过线归因卡；`cap_trigger` = damage_write|health_change|…。
 static func enemy_defeated(
 	enemy_id: StringName,
 	location_id: StringName = &"",
 	definition_id: StringName = &"",
-	after_timing: StringName = &"after_enemy_defeated"
+	after_timing: StringName = &"after_enemy_defeated",
+	cause_source: StringName = &"",
+	cap_trigger: StringName = &""
 ) -> TriggeringCondition:
 	var t := TriggeringCondition.new()
 	t.id = StringName("enemy_defeated_%s_%d" % [enemy_id, Time.get_ticks_msec()])
@@ -705,6 +728,9 @@ static func enemy_defeated(
 		"enemy_id": enemy_id,
 		"location_id": location_id,
 		"definition_id": definition_id,
+		## 解析后的终端归因（卡或调查员）；Cond 读此字段。
+		"cause_source": cause_source,
+		"cap_trigger": cap_trigger,
 	}
 	return t
 
@@ -721,7 +747,9 @@ static func defeat(
 			enemy_id,
 			params.get("location_id", &"") as StringName,
 			params.get("definition_id", &"") as StringName,
-			after_timing
+			after_timing,
+			params.get("cause_source", &"") as StringName,
+			params.get("cap_trigger", &"") as StringName
 		)
 	var inv_id: StringName = params.get(
 		"investigator_id", params.get("inv_id", &"")
@@ -1057,6 +1085,82 @@ static func attach_card(
 		after_timing,
 		{"card_id": card_id, "target": target}
 	)
+
+
+## 夺取控制（seq.effect.take_control）。
+static func take_control(
+	params: Dictionary,
+	after_timing: StringName = &"after_take_control"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("card", &"")
+	) as StringName
+	var new_ctrl: StringName = params.get(
+		"controller_id", params.get("controller", params.get("investigator", &""))
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("take_control_%s_%d" % [card_id, Time.get_ticks_msec()])
+	t.kind = &"take_control"
+	t.controller_id = new_ctrl if new_ctrl != &"controller" else &""
+	t.tags = [&"effect", &"take_control"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
+## 归还冒险控制（seq.effect.release_control）。
+static func release_control(
+	params: Dictionary,
+	after_timing: StringName = &"after_release_control"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("card", &"")
+	) as StringName
+	var t := TriggeringCondition.new()
+	t.id = StringName("release_control_%s_%d" % [card_id, Time.get_ticks_msec()])
+	t.kind = &"release_control"
+	t.tags = [&"effect", &"release_control", &"take_control"]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
+## 放置 Uses token（seq.effect.place_token）。
+static func place_token(
+	params: Dictionary,
+	after_timing: StringName = &"after_place_token"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("target", params.get("card", &""))
+	) as StringName
+	var token := StringName(str(params.get("token", "")))
+	var t := TriggeringCondition.new()
+	t.id = StringName("place_token_%s_%s_%d" % [token, card_id, Time.get_ticks_msec()])
+	t.kind = &"place_token"
+	t.controller_id = params.get("controller_id", params.get("inv_id", &"")) as StringName
+	t.tags = [&"effect", &"place_token", token]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
+
+
+## 花费 Uses token（seq.effect.spend_token）。
+static func spend_token(
+	params: Dictionary,
+	after_timing: StringName = &"after_spend_token"
+) -> TriggeringCondition:
+	var card_id: StringName = params.get(
+		"card_id", params.get("source_card_id", params.get("card", &""))
+	) as StringName
+	var token := StringName(str(params.get("token", params.get("use_type", ""))))
+	var t := TriggeringCondition.new()
+	t.id = StringName("spend_token_%s_%s_%d" % [token, card_id, Time.get_ticks_msec()])
+	t.kind = &"spend_token"
+	t.controller_id = params.get("controller_id", params.get("inv_id", &"")) as StringName
+	t.tags = [&"effect", &"spend_token", &"pay", token]
+	t.after_timing = after_timing
+	t.payload = params.duplicate()
+	return t
 
 
 static func deal_damage(

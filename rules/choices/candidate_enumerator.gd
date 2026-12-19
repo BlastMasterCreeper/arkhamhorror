@@ -212,9 +212,21 @@ static func _enum_cards(
 	controller_id: StringName,
 	out: Array[StringName]
 ) -> void:
-	## v0.1：仅手牌（后续按 zones 扩展）。
-	var want_hand := filter.zones.is_empty() or filter.zones.has(&"hand")
-	if not want_hand:
+	## zones 空：默认手牌；若写了 `controlled_by`（01526 等在场控制）→ 场上。
+	var want_hand := false
+	var want_play := false
+	if filter.zones.is_empty():
+		if filter.controlled_by != null:
+			want_play = true
+		else:
+			want_hand = true
+	else:
+		want_hand = filter.zones.has(&"hand")
+		want_play = (
+			filter.zones.has(&"play")
+			or filter.zones.has(&"play_area")
+		)
+	if not want_hand and not want_play:
 		return
 	for card_id in game_ctx.state.registry.all_card_ids():
 		var card := game_ctx.state.registry.get_card(card_id)
@@ -223,7 +235,15 @@ static func _enum_cards(
 		if filter.owned_by == &"controller" or filter.owned_by == &"any":
 			if card.owner_id != controller_id and filter.owned_by == &"controller":
 				continue
-		if not _card_in_hand(game_ctx, card_id, controller_id):
+		## 动态控制轴：比 `controller_id`，**不是** `owner_id`。
+		if filter.controlled_by != null:
+			if not AbilityVal.controller_matches(
+				card.controller_id, filter.controlled_by, game_ctx, controller_id
+			):
+				continue
+		var in_hand := want_hand and _card_in_hand(game_ctx, card_id, controller_id)
+		var in_play := want_play and card.zone == AhcEnums.Zone.PLAY_AREA
+		if not in_hand and not in_play:
 			continue
 		if filter.exhausted != null and bool(card.exhausted) != bool(filter.exhausted):
 			continue
@@ -279,11 +299,23 @@ static func _location_universe(
 static func _traits_ok(
 	game_ctx: GameContext, entity_id: StringName, filter: CandidateFilter
 ) -> bool:
-	if filter.traits.is_empty() and filter.trait_exclude.is_empty():
+	if (
+		filter.traits.is_empty()
+		and filter.traits_any.is_empty()
+		and filter.trait_exclude.is_empty()
+	):
 		return true
 	var have := _traits_of(game_ctx, entity_id)
 	for t in filter.traits:
 		if not have.has(t):
+			return false
+	if not filter.traits_any.is_empty():
+		var any_hit := false
+		for t in filter.traits_any:
+			if have.has(t):
+				any_hit = true
+				break
+		if not any_hit:
 			return false
 	for t in filter.trait_exclude:
 		if have.has(t):

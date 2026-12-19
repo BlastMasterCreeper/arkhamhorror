@@ -52,18 +52,20 @@ ChoiceBind → RulesMemory
 
 | 字段 | 类型 | 含义 |
 |---|---|---|
-| `entity` | `enemy` / `investigator` / `location` / `card` | 候选实体类（必填） |
+| `entity` | `enemy` / `investigator` / `location` / `card` / `amount_leg` | 候选类（必填）。`amount_leg` = AmountPlan 已分配腿（subject+种类+点数），**≠** 世界实体 |
 | `zones` | `hand` / `play` / `threat` / `encounter_discard` / … | 卡牌所在区（`card` 用） |
 | `at` | 寻址规格 | 地点约束：`controller_location` / `source_location` / `connecting` / `memory:<key>` / 具名地点 |
-| `traits` / `trait_exclude` | `StringName[]` | 须含 / 须不含 |
+| `traits` | `StringName[]` \| `{ all?, any?, none? }` | 特性极性：数组=`all`；`none`=*non-[[Elite]]* 等。**禁**平行 `trait_exclude` / `traits_any` / bool `elite` |
 | `keywords` / `keyword_exclude` | `StringName[]` | 印刷或 gained keyword |
 | `card_types` | `asset` / `event` / `skill` / … | 卡牌类型 |
 | `exhausted` | `bool?` | `true`=仅横置；`false`=仅未横置；省略=不限 |
 | `engaged` | `bool?` | 敌人交战态 |
 | `exclude_massive` | `bool` | 默认 true（非巨大交战选敌时常排除） |
 | `exclude_aloof` | `bool` | 可选；Fight 入口等 |
-| `owned_by` | `controller` / `any` / inv id 规格 | 控制者约束 |
+| `owned_by` | `controller` / `any` / inv id 规格 | **所有权**（牌组/弱点归属）；**≠** 动态控制 |
+| `controlled_by` | Val（标量或 `each_in` 集合） | 动态 **控制**（`controller_id`）；*controlled by investigator at your location* → `each_in{investigators_at{location_of(…)}}`。GD：`AbilityVal` + `CandidateEnumerator` 已求值；空 `controller_id` 不入选；**≠** `owned_by`/`owner_id` |
 | `preset` | 短 id | 糖：展开为上表字段（如 `enemy_at_connecting`） |
+| `in` | Val（集合） | 候选 ∈ 该集合（如 `step.subjects`、`step.legs`、`each_in`）。点数宇宙用 `step.legs`；**禁**用 `subjects` 冒充已分配点数。多目标 / `assign_amount` 收窄宇宙；**通用**，非单卡 candidates 种类 |
 
 **预设（兼容旧 `pick_target.filter` 字符串）**：
 
@@ -94,7 +96,7 @@ ChoiceBind → RulesMemory
 
 ```text
 U  Universe     粗宇宙：entity + zones/at → 原始 id 集
-S  Structural   结构谓词：traits / keywords / exhausted / engaged / card_types / owned_by
+S  Structural   结构谓词：traits / keywords / exhausted / engaged / card_types / owned_by（所有权）/ controlled_by（控制）
 N  Numeric      数值谓词：字段比较 + StatQuery
 V  Viability    L7 dry-run：绑定候选 → 跑依赖该目标的效果（内含 Restriction 入口）
                  → 对该目标能否 CREATED（改变局面）
@@ -229,12 +231,14 @@ must 多支选一：支级 dry-run（已有）与目标级 V **同引擎、不�
 | 行动 / 能力 | 衍生结算 | 隐式目标 | 默认宇宙（U） |
 |---|---|---|---|
 | **Fight**（基础或 bold Fight） | **攻击（Attack）** → 通常为 combat 检定 | 被攻击的敌人 | 同地点敌人（含自己/他人威胁区、同地点 unengaged）；见 [03 §6.8](03-action-system.md) |
-| **Evade**（基础或 bold Evade） | **躲避尝试（evasion attempt）** → 通常为 agility 检定 | 被躲避的敌人 | 默认仅与自己交战的敌人；见 [03 §6.7](03-action-system.md) |
+| **Evade**（基础或 bold Evade） | **躲避尝试（evasion attempt）** → 通常为 agility 检定 | 被躲避的敌人 | **默认**仅与自己交战的敌人（Ask `candidates`: `engaged_with: controller`；**不是**同地点全员）；**Fold** 可扩展候选范围；见 [03 §6.7](03-action-system.md) |
 
 | 裁决 | |
 |---|---|
+| **选取时点（已锚定 2026-12-12）** | 隐式目标的 **选取**在 **perform 对应行动效果**时开始（Fight / Investigate / Evade 结算叶上的 Ask / PI）；发起（L7）只检「能否有合法目标」——无则不能发起、不能付费。**不是**悬空的先验独立步 |
+| **静默吃检定** | 带行动标示词、但正文**静默吃掉**默认检定/尝试的能力 → **没有**该隐式目标流程（无衍生检定叶则无目标 Ask）。与「自动躲避」例外同构：无尝试/无检定则无此管线 |
 | **与明示 Target 同构** | 仍走 U–N → V（dry-run / CREATED）；Restriction 间接挡；可 PI 确认或唯一候选默认 |
-| **文本无 choose** | 不因此跳过目标规格；编译为隐式 `SelectionSpec`（`role: implicit_attack` / `implicit_evade`）或行动内核内建 filter |
+| **文本无 choose** | 不因此跳过目标规格；编译为隐式 `SelectionSpec`（filter preset / 行动内核内建）+ Ask；**无**单独 `role` 字段 |
 | **自动躲避例外** | 「automatically evade」= **包装基础躲避效果**（解除交战 + 横置）：**不**做躲避尝试、不做检定，**≠** 自动成功的 evasion attempt（Grimoire）。此类 **无** 衍生检定隐式目标管线 |
 | **极少无衍生检定的 Evade** | 卡面显式取消检定或改写步骤时，按文本；默认躲避行动 **伴随** 躲避尝试 |
 | **Aloof 等** | 未交战 aloof 非法 Fight 目标：活路/dry-run 同入口 → 无 CREATED → 不进合法集 |
@@ -301,7 +305,6 @@ Fight / Evade 能力（多步）Initiation（L7）
 | `deadline_ms` | 有限期；`-1` = 策略默认 |
 | `bind` | `ChoiceBind`（§5） |
 | `options` | 仅 `PICK_OPTION`：编译期分支 id / 子树（非实体枚举） |
-| `role` | 可选：`explicit_choose` / `implicit_attack` / `implicit_evade` / `implicit_investigate`（§3.2） |
 
 ### 4.1 翻译层 template
 

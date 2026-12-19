@@ -39,7 +39,7 @@ static func _try_flee(
 		var move_res := MoveFlow.nest_or_run(
 			game_ctx,
 			{
-				"subject": MoveFlow.SUBJECT_ENEMY,
+				"subject_kind": MoveFlow.SUBJECT_ENEMY,
 				"enemy_id": enemy_id,
 				"destination_id": dest,
 				## 飘忽目标已从连接中选取 → 移动（遵守连接），邻接直达。

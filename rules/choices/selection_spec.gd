@@ -19,8 +19,6 @@ var bind_shape: StringName = &"entity"
 var viability_tail: CompositionNode = null
 ## true = 显式跳过 V（即使有后续 SEQ 兄弟 / 已标注 tail）。
 var skip_viability: bool = false
-## explicit_choose / implicit_attack / implicit_evade / implicit_investigate
-var role: StringName = &"explicit_choose"
 
 
 static func pick_entity(
@@ -67,7 +65,6 @@ static func implicit_attack(controller_id: StringName = &"") -> SelectionSpec:
 		&"pick:fight_enemy",
 		&"picked_enemy"
 	)
-	s.role = &"implicit_attack"
 	s.viability_tail = CompositionNode.deal_damage_enemy(
 		controller_id, &"memory:picked_enemy", 1
 	)
@@ -81,7 +78,6 @@ static func implicit_evade(controller_id: StringName = &"") -> SelectionSpec:
 		&"pick:evade_enemy",
 		&"picked_enemy"
 	)
-	s.role = &"implicit_evade"
 	## V：躲避效果核能 CREATED（横置或脱离）；禁止拆成 exhaust+disengage 糖；≠ 检定本身。
 	s.viability_tail = CompositionNode.nest_evade(
 		controller_id, &"memory:picked_enemy", EvadeFlow.MODE_ATTEMPT
@@ -96,7 +92,6 @@ static func implicit_investigate(controller_id: StringName = &"") -> SelectionSp
 		&"pick:investigate_location",
 		&"picked_location"
 	)
-	s.role = &"implicit_investigate"
 	## 0 clue 仍可调查；V 仅确认地点存在即可（skip：由 resolve_investigate 结构校验）。
 	s.skip_viability = true
 	return s

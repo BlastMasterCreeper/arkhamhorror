@@ -52,9 +52,7 @@ static func check_doom_threshold(game_ctx: GameContext) -> Dictionary:
 			"advanced": false,
 			"doom_in_play": AgendaDoomPolicy.doom_in_play(game_ctx.state),
 		}
-	var advance := AgendaDoomPolicy.try_nest_advance_if_needed(
-		game_ctx, &"mythos_1_3", false
-	)
+	var advance := AgendaDoomPolicy.try_nest_advance_if_needed(game_ctx, &"mythos_1_3")
 	if game_ctx.log != null:
 		game_ctx.log.log(
 			AhcEnums.LogCategory.SCENARIO,

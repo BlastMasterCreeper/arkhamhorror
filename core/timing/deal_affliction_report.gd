@@ -14,3 +14,22 @@ static func patch_current(game_ctx: GameContext, damage: int, horror: int) -> vo
 			"amount": maxi(damage, 0) + maxi(horror, 0),
 		}
 	)
+
+
+## WHEN 前：从 pending 腿戳 `subjects`（Guard Dog includes(step:subjects, source)）。
+static func patch_subjects_from_legs(game_ctx: GameContext, legs: Array) -> void:
+	if game_ctx == null or game_ctx.sequences == null:
+		return
+	var subjects: Array[StringName] = []
+	for raw in legs:
+		if not (raw is Dictionary):
+			continue
+		var d: Dictionary = raw
+		var sid: StringName = d.get("id", &"") as StringName
+		if sid == &"":
+			continue
+		if not subjects.has(sid):
+			subjects.append(sid)
+	if subjects.is_empty():
+		return
+	game_ctx.sequences.patch_trigger_payload({"subjects": subjects})

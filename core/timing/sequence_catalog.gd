@@ -51,6 +51,7 @@ func run(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) ->
 	var build_trigger: Callable = entry.get("build_trigger", Callable())
 	if game_ctx != null and game_ctx.sequences != null and build_trigger.is_valid():
 		var trigger: TriggeringCondition = build_trigger.call(params)
+		_stamp_flow_id(trigger, flow_id)
 		game_ctx.sequences.run(
 			trigger,
 			resolve_fn,
@@ -92,6 +93,7 @@ func nest(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) -
 	var build_trigger: Callable = entry.get("build_trigger", Callable())
 	if game_ctx != null and game_ctx.sequences != null and build_trigger.is_valid():
 		var trigger: TriggeringCondition = build_trigger.call(params)
+		_stamp_flow_id(trigger, flow_id)
 		game_ctx.sequences.nest(
 			trigger,
 			resolve_fn,
@@ -101,3 +103,11 @@ func nest(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) -
 	else:
 		resolve_fn.call()
 	return resolved[0]
+
+
+static func _stamp_flow_id(trigger: TriggeringCondition, flow_id: StringName) -> void:
+	if trigger == null or flow_id == &"":
+		return
+	trigger.flow_id = flow_id
+	if not trigger.payload.has("flow_id"):
+		trigger.payload["flow_id"] = flow_id

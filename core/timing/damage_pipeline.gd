@@ -62,7 +62,15 @@ static func deal_investigator_bundle(
 		game_ctx, inv_id, d_req, direct_damage, d_legs, h_req, direct_horror, h_legs
 	)
 	if game_ctx.sequences != null:
+		var subj0: Array = []
+		subj0.append_array(d_legs)
+		subj0.append_array(h_legs)
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, subj0)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
+		var when0: Array = []
+		when0.append_array(pending_legs(game_ctx, inv_id))
+		when0.append_array(pending_horror_legs(game_ctx, inv_id))
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, when0)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	## 分通道读回（伤=PRIMARY 当 d_req>0；恐=HORROR 通道）。
 	var final_d := 0
@@ -147,7 +155,21 @@ static func apply_investigator_bundle_legs(
 		horror_legs if h_req > 0 else []
 	)
 	if game_ctx.sequences != null:
+		## WHEN 前戳 subjects（含资产腿），供 Guard Dog 等 Cond。
+		var subj_legs: Array = []
+		if d_req > 0:
+			subj_legs.append_array(damage_legs)
+		if h_req > 0:
+			subj_legs.append_array(horror_legs)
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, subj_legs)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
+		## WOULD 可能 reassign：WHEN 前再戳一次。
+		var when_legs: Array = []
+		if d_req > 0:
+			when_legs.append_array(pending_legs(game_ctx, inv_id))
+		if h_req > 0:
+			when_legs.append_array(pending_horror_legs(game_ctx, inv_id))
+		DealAfflictionReport.patch_subjects_from_legs(game_ctx, when_legs)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	var final_d := 0
 	var final_d_legs: Array = []

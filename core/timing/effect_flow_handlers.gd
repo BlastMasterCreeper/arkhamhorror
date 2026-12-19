@@ -188,7 +188,10 @@ static func _damage_legs(
 ) -> Dictionary:
 	## 已定主体腿：PreImpact WOULD→WHEN→Apply（与承伤对称）。
 	var scope: StringName = inv_id if inv_id != &"" else &"deal_out"
-	var pre := DealPreImpact.apply_legs(game_ctx, kind, legs, scope)
+	var cause_source: StringName = params.get(
+		"cause_source", params.get("source", params.get("card_id", &""))
+	) as StringName
+	var pre := DealPreImpact.apply_legs(game_ctx, kind, legs, scope, cause_source)
 	var applied := int(pre.get("amount", 0))
 	var final_legs: Array = pre.get("legs", []) as Array
 	var subjects: Array[StringName] = []
@@ -206,7 +209,8 @@ static func _damage_legs(
 			"amount": applied,
 			"multi": true,
 			"subjects": subjects,
-			"source": params.get("source", params.get("card_id", &"")),
+			"source": cause_source,
+			"cause_source": cause_source,
 			"direct": is_direct,
 			"preimpact": true,
 		}
@@ -247,12 +251,18 @@ static func _damage_one(
 				sid = params.get(
 					"enemy_id", params.get("card_id", params.get("primary_id", &""))
 				)
-			return DealSubject.apply(game_ctx, kind, sid, amount)
+			var cs: StringName = params.get(
+				"cause_source", params.get("source", params.get("card_id", &""))
+			) as StringName
+			return DealSubject.apply(game_ctx, kind, sid, amount, cs)
 		&"asset", &"card":
 			var asset_id: StringName = override_id
 			if asset_id == &"":
 				asset_id = params.get("card_id", params.get("asset_id", &""))
-			return DealSubject.apply(game_ctx, kind, asset_id, amount)
+			var asset_cs: StringName = params.get(
+				"cause_source", params.get("source", params.get("card_id", &""))
+			) as StringName
+			return DealSubject.apply(game_ctx, kind, asset_id, amount, asset_cs)
 		_:
 			## 调查员承伤无 legs = 待分配，无分配帧不写。
 			return 0
@@ -376,19 +386,53 @@ static func place_clue(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 static func register_buff(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.registrations == null:
 		return {"ok": false, "error": "no_store"}
+	var templates: Array[RegistrationTemplate] = []
 	var template: Variant = params.get("template", null)
-	if template is not RegistrationTemplate:
+	if template is RegistrationTemplate:
+		templates.append(template as RegistrationTemplate)
+	else:
+		## AbilitySpec IR Fold env（stat/plan_kind/lifetime…）→ template。
+		templates = IrRegisterTemplate.templates_from_params(game_ctx, params)
+	if templates.is_empty():
 		return {"ok": false, "error": "invalid_template"}
-	var reg_id := game_ctx.registrations.register(template as RegistrationTemplate)
-	_log(game_ctx, "effect:register", {"reg": reg_id})
-	if game_ctx.memory != null:
-		game_ctx.memory.set_referent(
-			(template as RegistrationTemplate).controller_id,
-			&"last_register_id",
-			reg_id
-		)
-	return {"ok": reg_id != &"", "reg_id": reg_id}
-
+	var reg_ids: Array[StringName] = []
+	var last_ctrl: StringName = &""
+	for t in templates:
+		var reg_id := game_ctx.registrations.register(t)
+		if reg_id != &"":
+			reg_ids.append(reg_id)
+			last_ctrl = t.controller_id
+	var primary := reg_ids[0] if not reg_ids.is_empty() else &""
+	_log(game_ctx, "effect:register", {"reg": primary, "count": reg_ids.size()})
+	if game_ctx.memory != null and last_ctrl != &"" and primary != &"":
+		game_ctx.memory.set_referent(last_ctrl, &"last_register_id", primary)
+	## 可选：注册后血变 recheck（params 显式给出敌人 + 新血量 / 仅 recheck）。
+	## 种子优先 reg_id（多跳 → 挂载卡），否则 card_id / controller。
+	var recheck_enemy: StringName = params.get(
+		"health_recheck_enemy_id", params.get("recheck_enemy_id", &"")
+	) as StringName
+	var defeat_res := {}
+	if recheck_enemy != &"":
+		var seed: StringName = primary
+		if seed == &"":
+			seed = params.get(
+				"cause_source",
+				params.get("card_id", last_ctrl)
+			) as StringName
+		if params.has("new_health"):
+			defeat_res = DefeatFlow.apply_enemy_health_change(
+				game_ctx, recheck_enemy, int(params.get("new_health", 0)), seed
+			)
+		else:
+			defeat_res = DefeatFlow.recheck_enemy_after_stat_change(
+				game_ctx, recheck_enemy, seed
+			)
+	return {
+		"ok": not reg_ids.is_empty(),
+		"reg_id": primary,
+		"reg_ids": reg_ids,
+		"defeat": defeat_res,
+	}
 
 static func unregister_buff(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.registrations == null:
@@ -644,6 +688,7 @@ static func _deal_non_elite_with_health_at_attached(
 	amount: int
 ) -> int:
 	var source: StringName = params.get("source", params.get("card_id", &""))
+	var cause_source: StringName = params.get("cause_source", source) as StringName
 	var loc_id := _attached_location_id(game_ctx, source)
 	if loc_id == &"":
 		return 0
@@ -662,7 +707,9 @@ static func _deal_non_elite_with_health_at_attached(
 		var card := game_ctx.state.registry.get_card(enemy_id)
 		if card != null and _has_elite_trait(card.id.definition_id):
 			continue
-		var result := EnemyDefeatResolver.deal_damage(game_ctx, enemy_id, amount)
+		var result := EnemyDefeatResolver.deal_damage(
+			game_ctx, enemy_id, amount, cause_source
+		)
 		if bool(result.get("ok", false)):
 			dealt += amount
 	return dealt

@@ -5,6 +5,11 @@ extends RefCounted
 ## 已位于地点的调查员 / 敌人 / 地点附属 / 地点标记 → 新地点（leave+enter 同时）。
 ## 不含：场内外区域广义转移；两地点实体交换（原子、不可 nest、不触发移动时点）。
 ##
+## 字段对齐 AbilitySpecIr（`step.subject` / `step.subject_kind`）：
+## - `subject_kind`：主体类 — `investigator` | `enemy` | `attachment` | `marker`
+## - `subject` / `entity_id`：被移动**实体** id（同义；标记移动可用 `"clue"` 等载荷标）
+## 禁止再用 `subject` 表示主体类。
+##
 ## `move_kind`（连接规则 · 一等语义）：
 ## - `move`：**移动** — 必须沿地点连接（调查员邻接；敌人寻路步进 / 邻接直达）
 ## - `move_to`：**移动到地点** — 无视连接，一次落到目标地点
@@ -36,8 +41,9 @@ static func nest_or_run(game_ctx: GameContext, params: Dictionary) -> Dictionary
 static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.state == null:
 		return {"ok": false, "error": "no_context"}
-	var subject := resolve_subject(params)
-	match subject:
+	var subject_kind := resolve_subject_kind(params)
+	_stamp_frame_fields(params, subject_kind)
+	match subject_kind:
 		SUBJECT_INVESTIGATOR:
 			return _move_investigator(game_ctx, params)
 		SUBJECT_ENEMY:
@@ -46,7 +52,11 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return _move_attachment(game_ctx, params)
 		SUBJECT_MARKER:
 			return _move_marker(game_ctx, params)
-	return {"ok": false, "error": "unknown_subject", "subject": subject}
+	return {
+		"ok": false,
+		"error": "unknown_subject_kind",
+		"subject_kind": subject_kind,
+	}
 
 
 static func resolve_move_kind(params: Dictionary) -> StringName:
@@ -59,15 +69,17 @@ static func resolve_move_kind(params: Dictionary) -> StringName:
 	## 兼容旧敌人 mode=direct 且未声明 kind → 视为移动到地点。
 	if (
 		params.get("mode", &"") == MODE_DIRECT
-		and resolve_subject(params) == SUBJECT_ENEMY
+		and resolve_subject_kind(params) == SUBJECT_ENEMY
 	):
 		return KIND_MOVE_TO
 	return KIND_MOVE
 
 
-static func resolve_subject(params: Dictionary) -> StringName:
-	var explicit: StringName = params.get("subject", &"") as StringName
-	if explicit != &"":
+## 解析 MoveFlow 主体类（IR `step.subject_kind`）。
+## 优先读 `subject_kind`；否则从实体键推断。**不**把 `subject` 当类名。
+static func resolve_subject_kind(params: Dictionary) -> StringName:
+	var explicit: StringName = params.get("subject_kind", &"") as StringName
+	if _is_subject_kind(explicit):
 		return explicit
 	if params.get("enemy_id", &"") != &"":
 		return SUBJECT_ENEMY
@@ -82,6 +94,9 @@ static func resolve_subject(params: Dictionary) -> StringName:
 		if (
 			params.get("card_id", &"") == &""
 			and params.get("attachment_id", &"") == &""
+			and params.get("investigator_id", &"") == &""
+			and params.get("inv_id", &"") == &""
+			and params.get("enemy_id", &"") == &""
 		):
 			return SUBJECT_MARKER
 	if (
@@ -94,7 +109,62 @@ static func resolve_subject(params: Dictionary) -> StringName:
 		or params.get("inv_id", &"") != &""
 	):
 		return SUBJECT_INVESTIGATOR
+	## 仅当 `subject` 已是实体 id、且带其它线索时不猜类；空则失败。
 	return &""
+
+
+## @deprecated 用 [`resolve_subject_kind`]；保留别名以免漏改调用。
+static func resolve_subject(params: Dictionary) -> StringName:
+	return resolve_subject_kind(params)
+
+
+static func resolve_entity_id(params: Dictionary, subject_kind: StringName = &"") -> StringName:
+	var kind := subject_kind
+	if kind == &"":
+		kind = resolve_subject_kind(params)
+	match kind:
+		SUBJECT_INVESTIGATOR:
+			var inv: StringName = params.get(
+				"investigator_id", params.get("inv_id", &"")
+			) as StringName
+			if inv != &"":
+				return inv
+		SUBJECT_ENEMY:
+			var enemy: StringName = params.get("enemy_id", &"") as StringName
+			if enemy != &"":
+				return enemy
+		SUBJECT_ATTACHMENT:
+			var att: StringName = params.get(
+				"attachment_id", params.get("card_id", &"")
+			) as StringName
+			if att != &"":
+				return att
+		SUBJECT_MARKER:
+			## 无单一卡实体；结果里用载荷标（与历史 entity_id=`clue` 对齐）。
+			return params.get("subject", params.get("entity_id", &"clue")) as StringName
+	## 通用：`subject` 仅当**不是**主体类字面时视为实体。
+	var subj: StringName = params.get("subject", &"") as StringName
+	if subj != &"" and not _is_subject_kind(subj):
+		return subj
+	var eid: StringName = params.get("entity_id", &"") as StringName
+	return eid
+
+
+static func _is_subject_kind(v: StringName) -> bool:
+	return (
+		v == SUBJECT_INVESTIGATOR
+		or v == SUBJECT_ENEMY
+		or v == SUBJECT_ATTACHMENT
+		or v == SUBJECT_MARKER
+	)
+
+
+static func _stamp_frame_fields(params: Dictionary, subject_kind: StringName) -> void:
+	params["subject_kind"] = subject_kind
+	var entity := resolve_entity_id(params, subject_kind)
+	if entity != &"":
+		params["subject"] = entity
+		params["entity_id"] = entity
 
 
 static func _destination(params: Dictionary) -> StringName:
@@ -105,9 +175,7 @@ static func _destination(params: Dictionary) -> StringName:
 
 
 static func _move_investigator(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-	var inv_id: StringName = params.get(
-		"investigator_id", params.get("inv_id", &"")
-	)
+	var inv_id: StringName = resolve_entity_id(params, SUBJECT_INVESTIGATOR)
 	var dest_id := _destination(params)
 	var move_kind := resolve_move_kind(params)
 	if inv_id == &"" or dest_id == &"":
@@ -152,7 +220,7 @@ static func _move_investigator(game_ctx: GameContext, params: Dictionary) -> Dic
 
 
 static func _move_enemy(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-	var enemy_id: StringName = params.get("enemy_id", &"")
+	var enemy_id: StringName = resolve_entity_id(params, SUBJECT_ENEMY)
 	var target_loc := _destination(params)
 	var move_kind := resolve_move_kind(params)
 	if enemy_id == &"" or target_loc == &"":
@@ -183,7 +251,9 @@ static func _move_enemy(game_ctx: GameContext, params: Dictionary) -> Dictionary
 	var steps: int = maxi(1, int(params.get("steps", 1)))
 	var last := {
 		"ok": true,
-		"subject": SUBJECT_ENEMY,
+		"subject_kind": SUBJECT_ENEMY,
+		"subject": enemy_id,
+		"entity_id": enemy_id,
 		"enemy_id": enemy_id,
 		"from": from_id,
 		"to": from_id,
@@ -258,9 +328,7 @@ static func _move_enemy_direct(
 
 
 static func _move_attachment(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-	var card_id: StringName = params.get(
-		"attachment_id", params.get("card_id", &"")
-	)
+	var card_id: StringName = resolve_entity_id(params, SUBJECT_ATTACHMENT)
 	var dest_id := _destination(params)
 	var move_kind := resolve_move_kind(params)
 	if card_id == &"" or dest_id == &"":
@@ -332,8 +400,10 @@ static func _move_marker(game_ctx: GameContext, params: Dictionary) -> Dictionar
 		var conn_err := _reject_if_not_connected(game_ctx, from_id, dest_id)
 		if conn_err != &"":
 			return {"ok": false, "error": conn_err, "move_kind": move_kind}
+	## 标记无卡实体；结果 subject 用稳定载荷标。
+	var marker_subj: StringName = &"clue"
 	if from_id == dest_id:
-		return _ok_skipped(SUBJECT_MARKER, &"", from_id, dest_id, {
+		return _ok_skipped(SUBJECT_MARKER, marker_subj, from_id, dest_id, {
 			"marker_kind": kind,
 			"amount": amount,
 			"move_kind": move_kind,
@@ -352,11 +422,11 @@ static func _move_marker(game_ctx: GameContext, params: Dictionary) -> Dictionar
 		MarkerSlot.location(dest_id, AhcEnums.MarkerKind.CLUE)
 	):
 		return {"ok": false, "error": "transfer_failed"}
-	_log_move(game_ctx, SUBJECT_MARKER, &"clue", from_id, dest_id, {
+	_log_move(game_ctx, SUBJECT_MARKER, marker_subj, from_id, dest_id, {
 		"amount": amount,
 		"move_kind": move_kind,
 	})
-	return _ok_moved(SUBJECT_MARKER, &"clue", from_id, dest_id, {
+	return _ok_moved(SUBJECT_MARKER, marker_subj, from_id, dest_id, {
 		"marker_kind": kind,
 		"amount": amount,
 		"from_location": from_id,
@@ -403,7 +473,7 @@ static func _reject_if_not_connected(
 
 
 static func _ok_skipped(
-	subject: StringName,
+	subject_kind: StringName,
 	entity_id: StringName,
 	from_id: StringName,
 	dest_id: StringName,
@@ -413,20 +483,20 @@ static func _ok_skipped(
 		"ok": true,
 		"skipped": true,
 		"moved": false,
-		"subject": subject,
+		"subject_kind": subject_kind,
+		"subject": entity_id,
+		"entity_id": entity_id,
 		"from": from_id,
 		"to": dest_id,
 		"destination_id": dest_id,
 	}
-	if entity_id != &"":
-		out["entity_id"] = entity_id
 	for k in extra:
 		out[k] = extra[k]
 	return out
 
 
 static func _ok_moved(
-	subject: StringName,
+	subject_kind: StringName,
 	entity_id: StringName,
 	from_id: StringName,
 	dest_id: StringName,
@@ -435,7 +505,8 @@ static func _ok_moved(
 	var out := {
 		"ok": true,
 		"moved": true,
-		"subject": subject,
+		"subject_kind": subject_kind,
+		"subject": entity_id,
 		"entity_id": entity_id,
 		"from": from_id,
 		"to": dest_id,
@@ -448,7 +519,7 @@ static func _ok_moved(
 
 static func _log_move(
 	game_ctx: GameContext,
-	subject: StringName,
+	subject_kind: StringName,
 	entity_id: StringName,
 	from_id: StringName,
 	to_id: StringName,
@@ -457,7 +528,8 @@ static func _log_move(
 	if game_ctx.log == null:
 		return
 	var payload := {
-		"subject": subject,
+		"subject_kind": subject_kind,
+		"subject": entity_id,
 		"entity_id": entity_id,
 		"from": from_id,
 		"to": to_id,

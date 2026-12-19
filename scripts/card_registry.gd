@@ -109,6 +109,19 @@ static func compiled_abilities(definition_id: StringName) -> Array:
 	return []
 
 
+## AbilitySpec IR 数组（imported `ability_spec_ir`）；空 = 未译。
+static func ability_spec_ir(definition_id: StringName) -> Array:
+	var data := definition_data(definition_id)
+	var ir: Variant = data.get("ability_spec_ir", [])
+	if ir is Array:
+		return ir.duplicate(true)
+	return []
+
+
+static func has_ability_spec_ir(definition_id: StringName) -> bool:
+	return not ability_spec_ir(definition_id).is_empty()
+
+
 ## Uses (X type) · Domain 进场规格；空 = 无 Uses。
 static func uses_spec(definition_id: StringName) -> Dictionary:
 	var data := definition_data(definition_id)

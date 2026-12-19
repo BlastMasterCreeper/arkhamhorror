@@ -12,7 +12,8 @@ extends RefCounted
 static func deal_damage(
 	game_ctx: GameContext,
 	enemy_id: StringName,
-	amount: int
+	amount: int,
+	cause_source: StringName = &""
 ) -> Dictionary:
 	if game_ctx == null or game_ctx.state == null or enemy_id == &"" or amount <= 0:
 		return {"ok": false, "defeated": false}
@@ -22,25 +23,27 @@ static func deal_damage(
 	enemy.damage += amount
 	if enemy.damage < enemy.health:
 		return {"ok": true, "defeated": false, "damage": enemy.damage}
-	return DefeatFlow.check_enemy_damage_cap(game_ctx, enemy_id)
+	return DefeatFlow.check_enemy_damage_cap(game_ctx, enemy_id, cause_source)
 
 
 ## 默认按伤害上限检测；卡面击败传 `DefeatFlow.CAUSE_EFFECT`。
+## `cause_source` = 导致击败的来源卡（「you defeat」读 step:cause_source）。
 static func defeat(
 	game_ctx: GameContext,
 	enemy_id: StringName,
-	cause: StringName = DefeatFlow.CAUSE_DAMAGE_CAP
+	cause: StringName = DefeatFlow.CAUSE_DAMAGE_CAP,
+	cause_source: StringName = &""
 ) -> Dictionary:
 	if cause == DefeatFlow.CAUSE_EFFECT:
-		return DefeatFlow.defeat_enemy_effect(game_ctx, enemy_id)
-	return DefeatFlow.nest_or_run(
-		game_ctx,
-		{
-			"subject": DefeatFlow.SUBJECT_ENEMY,
-			"enemy_id": enemy_id,
-			"cause": cause,
-		}
-	)
+		return DefeatFlow.defeat_enemy_effect(game_ctx, enemy_id, cause_source)
+	var params := {
+		"subject": DefeatFlow.SUBJECT_ENEMY,
+		"enemy_id": enemy_id,
+		"cause": cause,
+	}
+	if cause_source != &"":
+		params["cause_source"] = cause_source
+	return DefeatFlow.nest_or_run(game_ctx, params)
 
 
 ## 击败成功后的退场（由 `seq.defeat.leave_play` nest 调用）。

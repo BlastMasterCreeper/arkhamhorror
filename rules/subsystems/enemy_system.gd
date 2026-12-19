@@ -355,12 +355,33 @@ func ready_all_exhausted_enemies(game_ctx: GameContext) -> Dictionary:
 	return ExhaustReadyFlow.ready_all_in_play(game_ctx)
 
 
-func deal_damage(game_ctx: GameContext, enemy_id: StringName, amount: int) -> Dictionary:
-	return EnemyDefeatResolver.deal_damage(game_ctx, enemy_id, amount)
+func deal_damage(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	amount: int,
+	cause_source: StringName = &""
+) -> Dictionary:
+	return EnemyDefeatResolver.deal_damage(game_ctx, enemy_id, amount, cause_source)
 
 
-func defeat_enemy(game_ctx: GameContext, enemy_id: StringName) -> Dictionary:
-	return EnemyDefeatResolver.defeat(game_ctx, enemy_id)
+func defeat_enemy(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName = &""
+) -> Dictionary:
+	return EnemyDefeatResolver.defeat(
+		game_ctx, enemy_id, DefeatFlow.CAUSE_DAMAGE_CAP, cause_source
+	)
+
+
+func defeat_enemy_effect(
+	game_ctx: GameContext,
+	enemy_id: StringName,
+	cause_source: StringName = &""
+) -> Dictionary:
+	return EnemyDefeatResolver.defeat(
+		game_ctx, enemy_id, DefeatFlow.CAUSE_EFFECT, cause_source
+	)
 
 
 func discard_enemy_from_play(game_ctx: GameContext, enemy_id: StringName) -> Dictionary:

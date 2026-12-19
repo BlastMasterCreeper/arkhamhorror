@@ -27,11 +27,13 @@ static func classify(game_ctx: GameContext, subject_id: StringName) -> StringNam
 
 
 ## 写入 amount 点（kind=damage|horror）；返回实际写入量。
+## `cause_source` = 导致伤害的来源卡（敌人过线击败时写入 defeat 帧）。
 static func apply(
 	game_ctx: GameContext,
 	kind: StringName,
 	subject_id: StringName,
-	amount: int
+	amount: int,
+	cause_source: StringName = &""
 ) -> int:
 	if game_ctx == null or amount <= 0 or subject_id == &"":
 		return 0
@@ -41,7 +43,9 @@ static func apply(
 			if kind == &"horror":
 				## 敌人通常无神智通道；明确 horror 腿跳过。
 				return 0
-			var er := EnemyDefeatResolver.deal_damage(game_ctx, subject_id, amount)
+			var er := EnemyDefeatResolver.deal_damage(
+				game_ctx, subject_id, amount, cause_source
+			)
 			return amount if bool(er.get("ok", false)) else 0
 		KIND_CARD:
 			var cr: Dictionary

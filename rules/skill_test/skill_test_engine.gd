@@ -254,8 +254,57 @@ func _initiate_symbol_ability(ctx: SkillTestContext, token: ChaosToken) -> void:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_4_SYMBOL
 
 
+## FAQ 1.38 / OQ-04-DIFF-BIND：按绑定解析当前难度并写入 `ctx.difficulty` 缓存。
+## 可变难度在检定中跟踪依赖量；ST.6 读取后该次成败不再因后续变化重算。
+func resolve_difficulty(ctx: SkillTestContext) -> int:
+	var value := 0
+	match ctx.difficulty_bind:
+		&"shroud":
+			var loc_id := ctx.target_location_id
+			if loc_id == &"":
+				var inv_sh := _state.registry.get_investigator(ctx.performing_investigator)
+				if inv_sh != null:
+					loc_id = inv_sh.location_tag
+			var loc := _state.registry.get_location(loc_id)
+			var printed := loc.shroud if loc != null else 0
+			if _modifiers != null:
+				var shroud_q := ModifierQuery.new()
+				shroud_q.controller_id = ctx.performing_investigator
+				shroud_q.stat = AhcEnums.StatRef.SHROUD
+				value = _modifiers.compute(printed, shroud_q)
+			else:
+				value = printed
+		&"enemy_fight":
+			var enemy_f := _state.registry.get_enemy(ctx.target_enemy_id)
+			value = enemy_f.fight if enemy_f != null else 0
+		&"enemy_evade":
+			var enemy_e := _state.registry.get_enemy(ctx.target_enemy_id)
+			value = enemy_e.evade if enemy_e != null else 0
+		&"hand_count":
+			## 投入牌多在 ST.8 才出手牌区；FAQ Empyrean：ST.2 投入即计入手牌减少。
+			var inv_h := _state.registry.get_investigator(ctx.performing_investigator)
+			if inv_h == null:
+				value = 0
+			else:
+				value = inv_h.hand.size()
+				for commit in ctx.committed:
+					if (
+						commit.from_investigator == ctx.performing_investigator
+						and inv_h.hand.has(commit.card_id)
+					):
+						value -= 1
+		_:
+			## literal / 空：沿用已写入的字面难度。
+			value = ctx.difficulty
+	value = maxi(value, 0)
+	ctx.difficulty = value
+	return value
+
+
 func step_calculate_modified_value(ctx: SkillTestContext) -> int:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_5_CALCULATE
+	## 自动成功比较前先按绑定刷新难度（跟踪至 ST.6 锁定）。
+	resolve_difficulty(ctx)
 	var inv := _state.registry.get_investigator(ctx.performing_investigator)
 	var base := inv.get_skill(ctx.skill) if inv else 0
 	var commit_bonus := 0
@@ -279,17 +328,64 @@ func step_calculate_modified_value(ctx: SkillTestContext) -> int:
 
 func step_determine_success(ctx: SkillTestContext) -> bool:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_6_RESOLVE_RESULT
+	## ST.6：锁定本效果对可变难度的读取（FAQ 1.38）。
+	resolve_difficulty(ctx)
 	var effective_difficulty := 0 if ctx.auto_success else ctx.difficulty
 	if ctx.auto_fail:
 		ctx.success = false
 	else:
 		ctx.success = ctx.modified_value >= effective_difficulty
-	if not ctx.success and not ctx.auto_fail:
-		ctx.fail_by = maxi(ctx.difficulty - ctx.modified_value, 0)
+	## fail_by 域：有意义时 ≥ 0（成功=0；禁负）。无 IR 下限字段。
+	## - 数值失败：difficulty−modified（持平算成功 → 通常 ≥1）。
+	## - auto_fail：ST.5 已将 modified 视为 0 → fail_by=difficulty，**仍有意义**（≠ 只改成败）。
+	## - **只改成败、不改技能值**：fail_by **失去意义**——禁止用难度/0 冒充差值；读 fail_by 的 Cond 不得当真。
+	## fail_by_at_least 的 n≥1 只是条件阈值，不是值域地板。
+	if ctx.success:
+		ctx.fail_by = 0
+	elif ctx.auto_fail:
+		## ST.5 已把技能视为 0；与 maxi(difficulty − 0, 0) 同构。难度 0 时仍强制失败。
+		ctx.fail_by = maxi(ctx.difficulty, 0)
 	else:
-		ctx.fail_by = ctx.difficulty if ctx.auto_fail else maxi(ctx.difficulty - ctx.modified_value, 0)
+		ctx.fail_by = maxi(ctx.difficulty - ctx.modified_value, 0)
 	_advance_step(AhcEnums.SkillTestStep.ST_6_RESOLVE_RESULT, ctx)
+	## 可拆 ST.6 信封：AFTER 窗 Cond 读 success / performing / test_kind（Lita 等）。
+	_nest_st6_determine(ctx)
 	return ctx.success
+
+
+## 压 `seq.skill_test.st_6_determine`，payload 灌 IR step 字段。
+func _nest_st6_determine(ctx: SkillTestContext) -> void:
+	if ctx == null or _game_ctx == null or _game_ctx.sequence_catalog == null:
+		return
+	if not _game_ctx.sequence_catalog.has_flow(&"seq.skill_test.st_6_determine"):
+		return
+	var succeed_by := 0
+	if ctx.success:
+		succeed_by = maxi(ctx.modified_value - ctx.difficulty, 0)
+	var target: StringName = ctx.target_enemy_id
+	if target == &"":
+		target = ctx.target_location_id
+	var params := {
+		"inv_id": ctx.performing_investigator,
+		"controller_id": ctx.performing_investigator,
+		"performing": ctx.performing_investigator,
+		"performing_investigator": ctx.performing_investigator,
+		"actor": ctx.performing_investigator,
+		"success": ctx.success,
+		"fail_by": ctx.fail_by,
+		"succeed_by": succeed_by,
+		"test_kind": ctx.test_kind,
+		"skill": ctx.skill,
+		"test_id": ctx.id,
+		"target": target,
+		"target_enemy_id": ctx.target_enemy_id,
+		"location_id": ctx.target_location_id,
+		"modified_value": ctx.modified_value,
+		"difficulty": ctx.difficulty,
+	}
+	_game_ctx.sequence_catalog.nest(
+		_game_ctx, &"seq.skill_test.st_6_determine", params
+	)
 
 
 func step_apply_results(ctx: SkillTestContext) -> Dictionary:
@@ -323,6 +419,9 @@ func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:
 	if _stack.is_empty():
 		_state.chaos_bag.on_resolved_reveal = Callable()
 	_sync_stack(game_ctx)
+	## ST.8：卸 THIS_SKILL_TEST lasting。
+	if game_ctx != null and game_ctx.registrations != null:
+		game_ctx.registrations.tick_duration(AhcEnums.DurationAnchorKind.THIS_SKILL_TEST)
 	_advance_step(AhcEnums.SkillTestStep.ST_8_END, ctx)
 	if _timing:
 		_timing.emit_timing(&"skill_test_ends", {"test_id": ctx.id})
@@ -331,8 +430,22 @@ func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:
 	_drain_pending_nested(game_ctx)
 
 
-func run_full_test(ctx: SkillTestContext, game_ctx: GameContext = null, commits: Array[CommittedCard] = []) -> SkillTestResult:
+func run_full_test(
+	ctx: SkillTestContext,
+	game_ctx: GameContext = null,
+	commits: Array[CommittedCard] = [],
+	on_begin: CompositionNode = null
+) -> SkillTestResult:
 	begin_test(ctx, game_ctx)
+	## ST.1：检定已存在 → 装载 on_begin（THIS_SKILL_TEST Register）。
+	if on_begin != null and game_ctx != null:
+		CompositionMount.resolve_ability(
+			game_ctx,
+			on_begin,
+			ctx.performing_investigator,
+			&"skill_test:on_begin",
+			&""
+		)
 	step_commit(ctx, commits)
 	close_player_window(ctx)
 	resolve_reveal_chain(ctx)

@@ -55,6 +55,29 @@ func current_trigger() -> TriggeringCondition:
 	return _frames[_frames.size() - 1].trigger
 
 
+## 栈帧自顶（当前）到底（最外）；Val `causing` 多跳祖先遍历用。
+func frame_triggers_top_down() -> Array[TriggeringCondition]:
+	var out: Array[TriggeringCondition] = []
+	for i in range(_frames.size() - 1, -1, -1):
+		var frame: ResolutionSequenceFrame = _frames[i]
+		if frame != null and frame.trigger != null:
+			out.append(frame.trigger)
+	return out
+
+
+## 自当前帧向上找最近 `flow_id` 匹配的祖先信封（含当前）。
+func nearest_ancestor_trigger(land_flow_id: StringName) -> TriggeringCondition:
+	if land_flow_id == &"":
+		return null
+	for t in frame_triggers_top_down():
+		if t.flow_id == land_flow_id:
+			return t
+		## 兼容未戳 flow_id 时 payload / kind 回退。
+		if StringName(str(t.payload.get("flow_id", ""))) == land_flow_id:
+			return t
+	return null
+
+
 func build_application_context(phase: AhcEnums.SequencePhase = AhcEnums.SequencePhase.RESOLVE) -> ApplicationContext:
 	var trigger := current_trigger()
 	if trigger == null or _game_ctx == null:

@@ -137,7 +137,7 @@ static func resolve_location(game_ctx: GameContext, params: Dictionary) -> Dicti
 static func move(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	## 薄封装 → 统一狭义移动核（subject=enemy）。
 	var p := params.duplicate()
-	p["subject"] = MoveFlow.SUBJECT_ENEMY
+	p["subject_kind"] = MoveFlow.SUBJECT_ENEMY
 	if not p.has("destination_id") and p.has("target_location"):
 		p["destination_id"] = p["target_location"]
 	return MoveFlow.run(game_ctx, p)
