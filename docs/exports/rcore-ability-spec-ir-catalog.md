@@ -9443,7 +9443,7 @@
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → Ask 从已 Assign 腿（`candidates.assigned` ← `step.subjects`）选 ≤5 → cancel settle；Then 仅获资源。
+*Cancel up to 5* → hook `deal.assignable` WHEN；Ask 从 `step.legs` 点数选 ≤5 → cancel；Then 仅获资源。`subjects` ≠ 点数。
 
 ```json
 [
@@ -9452,7 +9452,7 @@
     "ability_kind": "play",
     "play_form": "fast_timing",
     "hook": {
-      "flow_id": "seq.effect.take_damage",
+      "flow_id": "seq.effect.deal.assignable",
       "slot": "WHEN"
     },
     "condition": {
@@ -9477,7 +9477,7 @@
               "bind_key": "cancel_shares",
               "candidates": {
                 "assigned": {
-                  "step": "subjects"
+                  "step": "legs"
                 }
               },
               "cont": {

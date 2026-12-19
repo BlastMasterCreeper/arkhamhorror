@@ -238,7 +238,12 @@ pub enum StepField {
     /// Affliction **leg recipients** on the current damage/horror frame (set).
     /// Assignable deals may stamp many legs (investigator + assets); singleton when
     /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
+    /// Recipients only — **not** assigned amounts. Point PI uses [`Self::Legs`].
     Subjects,
+    /// AmountPlan **assigned legs** on the current affliction frame: each leg is
+    /// `(subject, affliction kind, amount)` after Assign (or DETERMINED ≡ assigned).
+    /// 01684 cancel ≤N points reads this scene — **not** [`Self::Subjects`].
+    Legs,
     /// Acting investigator of the hooked effect/draw/evade frame (e.g. evader / drawer).
     Actor,
     /// Projected modified skill value after revealing a chaos token (ST.3).
@@ -918,10 +923,10 @@ pub enum CandidatesIr {
     AnyOf(Vec<CandidateFilter>),
     #[serde(rename = "options")]
     Options(Vec<String>),
-    /// Amount-bearing receivers **already assigned** on the hooked affliction frame.
-    /// Val is typically `{ "step": "subjects" }` (leg recipients). Runtime enumerates
-    /// only legs that exist on this take/deal packet — **ban** inventing
-    /// `options: ["damage","horror"]` channels from thin air.
+    /// AmountPlan **assigned legs** (points) on the hooked affliction frame.
+    /// Must be `{ "step": "legs" }` — each candidate is a pending assigned
+    /// `(subject, kind, amount)`. **Ban** `{ "step": "subjects" }` (recipients ≠ points)
+    /// and inventing `options: ["damage","horror"]`.
     #[serde(rename = "assigned")]
     Assigned(Box<Val>),
 }
@@ -1860,7 +1865,18 @@ fn validate_candidates(c: &CandidatesIr) -> Result<(), AbilityIrError> {
             }
             Ok(())
         }
-        CandidatesIr::Assigned(v) => validate_val(v),
+        CandidatesIr::Assigned(v) => {
+            validate_val(v)?;
+            match v.as_ref() {
+                Val::Step(StepField::Legs) => Ok(()),
+                Val::Step(StepField::Subjects) => Err(AbilityIrError::Serde(
+                    "ask candidates.assigned must be step.legs (assigned AmountPlan points); subjects are recipients only".into(),
+                )),
+                _ => Err(AbilityIrError::Serde(
+                    "ask candidates.assigned must be { \"step\": \"legs\" }".into(),
+                )),
+            }
+        }
     }
 }
 
@@ -4004,19 +4020,19 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 
 /// 01684 "I've had worse…" — Fast when dealt damage/horror: cancel ≤5, Then gain that many resources.
 ///
-/// Hook uses `take_damage` as the dealt packet seat; horror co-dealt is the same initiation packet
-/// at runtime (not a second AbilitySpec).
+/// Hook is the assigned AmountPlan will-take window on `seq.effect.deal.assignable` WHEN
+/// (damage **and/or** horror share one packet after Assign). **Not** `take_damage` alone.
 ///
-/// *Cancel up to 5 damage and/or horror just dealt* = PI picks **≤5 from legs already Assigned**
-/// on this affliction scene (`candidates.assigned` ← `step.subjects`). **Ban** inventing
-/// `options: [damage, horror]` channels. Printed **Then** is only for *gain that many resources*
-/// (not the PI vehicle). Cancel settle consumes `memory:cancel_shares`.
+/// *Cancel up to 5* = PI picks **≤5 points** from AmountPlan assigned legs
+/// (`candidates.assigned` ← `step.legs`: subject + kind + amount). **Ban** `step.subjects`
+/// (recipients ≠ points) and inventing `options: [damage, horror]`. Printed **Then** is
+/// only for *gain that many resources*.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.effect.take_damage",
+    "flow_id": "seq.effect.deal.assignable",
     "slot": "WHEN"
   },
   "condition": {
@@ -4041,7 +4057,7 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             "bind_key": "cancel_shares",
             "candidates": {
               "assigned": {
-                "step": "subjects"
+                "step": "legs"
               }
             },
             "cont": {
@@ -22856,7 +22872,8 @@ mod tests {
 
         let worse = load_ability_json(IVE_HAD_WORSE_01684_PLAY_JSON).expect("01684");
         assert_eq!(worse.play_form, PlayForm::FastTiming);
-        assert_eq!(worse.hook.flow_id, "seq.effect.take_damage");
+        assert_eq!(worse.hook.flow_id, "seq.effect.deal.assignable");
+        assert_eq!(worse.hook.slot, HookSlot::When);
         match &worse.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match &before.group[0] {
@@ -22873,12 +22890,12 @@ mod tests {
                         assert_eq!(bind_key, "cancel_shares");
                         match candidates {
                             CandidatesIr::Assigned(v) => {
-                                assert_eq!(v.as_ref(), &Val::step(StepField::Subjects));
+                                assert_eq!(v.as_ref(), &Val::step(StepField::Legs));
                             }
                             CandidatesIr::Options(_) => panic!(
-                                "01684 must not invent options:[damage,horror]; use assigned scene legs"
+                                "01684 must not invent options:[damage,horror]; use assigned AmountPlan legs"
                             ),
-                            other => panic!("expected assigned step.subjects, got {other:?}"),
+                            other => panic!("expected assigned step.legs (points), got {other:?}"),
                         }
                         match cont.as_ref() {
                             EffIr::Flow { flow_id, env, .. } => {
@@ -25339,6 +25356,39 @@ mod tests {
             err.to_string().contains("env.investigator")
                 && err.to_string().contains("take_horror"),
             "expected take_horror investigator rejection, got {err}"
+        );
+    }
+
+    #[test]
+    fn rejects_assigned_candidates_step_subjects() {
+        // subjects = recipients; assigned PI must read AmountPlan legs (points).
+        let json = r#"{
+  "ability_id": "play:0",
+  "ability_kind": "play",
+  "play_form": "fast_timing",
+  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WHEN" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "ask": {
+      "ask_id": "t",
+      "kind": "assign_amount",
+      "bind_key": "shares",
+      "candidates": { "assigned": { "step": "subjects" } },
+      "cont": {
+        "flow": {
+          "flow_id": "seq.interrupt.cancel",
+          "env": { "target_kind": "damage_and_horror" }
+        }
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("subjects as assigned");
+        assert!(
+            err.to_string().contains("step.legs") && err.to_string().contains("subjects"),
+            "expected assigned subjects rejection, got {err}"
         );
     }
 

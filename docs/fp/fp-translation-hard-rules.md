@@ -136,7 +136,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
 - Ask：`kind` + **结构化** `candidates`（filter/options/**assigned**）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
-- ***Cancel up to N damage and/or horror***（01684）：PI = 从**本帧已 Assign 的承伤场面**选最多 N 点（Ask **`assign_amount`** + **`candidates: { assigned: { step: subjects } }`**）。只取消场面**已有**腿上的量；**禁**凭空 `options:["damage","horror"]`。cont cancel **只 settle**（`amount_plan: memory:cancel_shares` + `max_total: N`）。纸面 **Then** 仅用于 *gain that many resources*，**不是** PI 载体。**禁**把 PI 吞进 cancel env（`effect_shape`/`max_amount`）。
+- ***Cancel up to N damage and/or horror***（01684）：hook **`seq.effect.deal.assignable` WHEN**（Assign 后将承窗；伤**和/或**恐同一包）。PI = 从 AmountPlan **已分配腿的点数**选最多 N（Ask **`assign_amount`** + **`candidates: { assigned: { step: legs } }`**；每腿 = subject + 种类 + amount）。**`subjects` = 接收者集合，≠ 点数**；**禁** `assigned: { step: subjects }`；**禁**凭空 `options:["damage","horror"]`；**禁**只钩 `take_damage`（漏恐惧）。cont cancel **只 settle**。纸面 **Then** 仅 *gain that many resources*。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式

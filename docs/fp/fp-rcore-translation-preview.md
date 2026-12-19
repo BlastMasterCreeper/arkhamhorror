@@ -2778,7 +2778,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → Ask `assign_amount` 从本帧**已 Assign** 腿（`candidates.assigned` ← `step.subjects`）选 ≤5 → cancel settle。纸面 **Then** 仅获资源。**禁** `options:[damage,horror]` 凭空通道。
+*Cancel up to 5* → hook **`seq.effect.deal.assignable` WHEN**（伤和/或恐 AmountPlan 将承窗）→ Ask 从 **`step.legs`** 已分配**点数**选 ≤5 → cancel settle。`subjects` 只是接收者。纸面 **Then** 仅获资源。
 
 ```json
 {
@@ -2786,7 +2786,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.effect.take_damage",
+    "flow_id": "seq.effect.deal.assignable",
     "slot": "WHEN"
   },
   "condition": {
@@ -2811,7 +2811,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "bind_key": "cancel_shares",
             "candidates": {
               "assigned": {
-                "step": "subjects"
+                "step": "legs"
               }
             },
             "cont": {

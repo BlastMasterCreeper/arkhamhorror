@@ -12290,7 +12290,7 @@
         "ability_kind": "play",
         "play_form": "fast_timing",
         "hook": {
-          "flow_id": "seq.effect.take_damage",
+          "flow_id": "seq.effect.deal.assignable",
           "slot": "WHEN"
         },
         "condition": {
@@ -12315,7 +12315,7 @@
                   "bind_key": "cancel_shares",
                   "candidates": {
                     "assigned": {
-                      "step": "subjects"
+                      "step": "legs"
                     }
                   },
                   "cont": {
