@@ -12294,9 +12294,9 @@
           "slot": "WHEN"
         },
         "condition": {
-          "eq": [
+          "includes": [
             {
-              "step": "target"
+              "step": "subjects"
             },
             {
               "ref": "controller"
@@ -12314,10 +12314,9 @@
                   "kind": "assign_amount",
                   "bind_key": "cancel_shares",
                   "candidates": {
-                    "options": [
-                      "damage",
-                      "horror"
-                    ]
+                    "assigned": {
+                      "step": "subjects"
+                    }
                   },
                   "cont": {
                     "flow": {

@@ -9443,7 +9443,7 @@
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → Ask `assign_amount`（PI）→ cancel settle；禁 `effect_shape:assign`/`max_amount` 吞 PI。
+*Cancel up to 5* → Ask 从已 Assign 腿（`candidates.assigned` ← `step.subjects`）选 ≤5 → cancel settle；Then 仅获资源。
 
 ```json
 [
@@ -9456,9 +9456,9 @@
       "slot": "WHEN"
     },
     "condition": {
-      "eq": [
+      "includes": [
         {
-          "step": "target"
+          "step": "subjects"
         },
         {
           "ref": "controller"
@@ -9476,10 +9476,9 @@
               "kind": "assign_amount",
               "bind_key": "cancel_shares",
               "candidates": {
-                "options": [
-                  "damage",
-                  "horror"
-                ]
+                "assigned": {
+                  "step": "subjects"
+                }
               },
               "cont": {
                 "flow": {

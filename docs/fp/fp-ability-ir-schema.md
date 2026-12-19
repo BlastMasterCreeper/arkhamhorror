@@ -420,7 +420,8 @@ EffIr =
   | If { pred: Cond, then: EffIr, else: EffIr }
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
   // ST.7 slots **only** on SkillTest (**ban** flow.on_success / nested `"st7"` / `env.st7_plan`)
-CandidatesIr = Filter(CandidateFilter) | Options [String]
+CandidatesIr = Filter(CandidateFilter) | Options [String] | Assigned(Val)
+// Assigned = 本钩帧已 Assign 的腿（常 `{ "step": "subjects" }`）；运行时只枚举场面已有腿。**禁**凭空 `options:["damage","horror"]`
 CandidateFilter = { entity, at?: Val, zones?, exhausted?, traits?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
@@ -886,7 +887,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **01156**：`(seq.framework.phase_boundary, WHEN)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
-| 2026-12-17 | **01684 Cancel up to N**：显式 Ask `assign_amount`（PI）→ cancel settle（`amount_plan`+`max_total`）；禁 `effect_shape:assign`/`max_amount` 吞 PI |
+| 2026-12-17 | **01684 Cancel up to N**：Ask `assign_amount` 从本帧 **已 Assign** 腿（`candidates.assigned`←`step.subjects`）选 ≤N；cancel settle；Then 仅纸面获资源。禁 `options:[damage,horror]` 凭空通道；禁 `effect_shape`/`max_amount` 吞 PI |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |

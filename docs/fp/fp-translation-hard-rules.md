@@ -135,8 +135,8 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁止** `costs` 直写 `lose_resources` / `lose_action` 顶替 spend 信封。
   - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
-- Ask：`kind` + **结构化** `candidates`（filter/options）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
-- ***Cancel up to N damage and/or horror***（01684）：**显式** Ask **`assign_amount`**（交互层 AmountPlan Assign：对 pending **damage|horror** 通道确认数量；`options` 在此 kind 下=带量接收通道，**不是** choose_branch）→ cont cancel **只 settle**（`amount_plan: memory:cancel_shares` + `max_total: N` + `bind_cancelled`）→ Then 获资源。prefs：Assign≠settle。**禁**把 PI 吞进 cancel env（**禁** `effect_shape:assign` / **禁** `max_amount` 糖）。
+- Ask：`kind` + **结构化** `candidates`（filter/options/**assigned**）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
+- ***Cancel up to N damage and/or horror***（01684）：PI = 从**本帧已 Assign 的承伤场面**选最多 N 点（Ask **`assign_amount`** + **`candidates: { assigned: { step: subjects } }`**）。只取消场面**已有**腿上的量；**禁**凭空 `options:["damage","horror"]`。cont cancel **只 settle**（`amount_plan: memory:cancel_shares` + `max_total: N`）。纸面 **Then** 仅用于 *gain that many resources*，**不是** PI 载体。**禁**把 PI 吞进 cancel env（`effect_shape`/`max_amount`）。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式

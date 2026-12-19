@@ -918,6 +918,12 @@ pub enum CandidatesIr {
     AnyOf(Vec<CandidateFilter>),
     #[serde(rename = "options")]
     Options(Vec<String>),
+    /// Amount-bearing receivers **already assigned** on the hooked affliction frame.
+    /// Val is typically `{ "step": "subjects" }` (leg recipients). Runtime enumerates
+    /// only legs that exist on this take/deal packet — **ban** inventing
+    /// `options: ["damage","horror"]` channels from thin air.
+    #[serde(rename = "assigned")]
+    Assigned(Box<Val>),
 }
 
 /// Entity class for [`CandidateFilter`].
@@ -1854,6 +1860,7 @@ fn validate_candidates(c: &CandidatesIr) -> Result<(), AbilityIrError> {
             }
             Ok(())
         }
+        CandidatesIr::Assigned(v) => validate_val(v),
     }
 }
 
@@ -4000,13 +4007,10 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 /// Hook uses `take_damage` as the dealt packet seat; horror co-dealt is the same initiation packet
 /// at runtime (not a second AbilitySpec).
 ///
-/// Tree (prefs: AmountPlan Assign = PI ≠ settle):
-/// 1. **Ask `assign_amount`** — interaction layer; confirm quantities on pending **damage|horror**
-///    channels (options = amount-bearing receivers under Assign, **not** choose_branch picks);
-///    budget `max_total: 5` (up to).
-/// 2. **cont cancel** — settle only: consume `memory:cancel_shares` (already Assigned / DETERMINED);
-///    **no** `effect_shape:assign` / `max_amount` sugar swallowing PI into cancel env.
-/// 3. **Then gain** — `bind_cancelled` total resources.
+/// *Cancel up to 5 damage and/or horror just dealt* = PI picks **≤5 from legs already Assigned**
+/// on this affliction scene (`candidates.assigned` ← `step.subjects`). **Ban** inventing
+/// `options: [damage, horror]` channels. Printed **Then** is only for *gain that many resources*
+/// (not the PI vehicle). Cancel settle consumes `memory:cancel_shares`.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -4016,9 +4020,9 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
     "slot": "WHEN"
   },
   "condition": {
-    "eq": [
+    "includes": [
       {
-        "step": "target"
+        "step": "subjects"
       },
       {
         "ref": "controller"
@@ -4036,10 +4040,9 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             "kind": "assign_amount",
             "bind_key": "cancel_shares",
             "candidates": {
-              "options": [
-                "damage",
-                "horror"
-              ]
+              "assigned": {
+                "step": "subjects"
+              }
             },
             "cont": {
               "flow": {
@@ -22869,13 +22872,13 @@ mod tests {
                         assert_eq!(kind, "assign_amount");
                         assert_eq!(bind_key, "cancel_shares");
                         match candidates {
-                            CandidatesIr::Options(opts) => {
-                                assert_eq!(
-                                    opts.as_slice(),
-                                    ["damage".to_string(), "horror".to_string()].as_slice()
-                                );
+                            CandidatesIr::Assigned(v) => {
+                                assert_eq!(v.as_ref(), &Val::step(StepField::Subjects));
                             }
-                            other => panic!("expected damage|horror amount channels, got {other:?}"),
+                            CandidatesIr::Options(_) => panic!(
+                                "01684 must not invent options:[damage,horror]; use assigned scene legs"
+                            ),
+                            other => panic!("expected assigned step.subjects, got {other:?}"),
                         }
                         match cont.as_ref() {
                             EffIr::Flow { flow_id, env, .. } => {
@@ -22913,7 +22916,7 @@ mod tests {
                     other => panic!("expected gain, got {other:?}"),
                 }
             }
-            other => panic!("expected then, got {other:?}"),
+            other => panic!("expected printed Then (gain), got {other:?}"),
         }
 
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
