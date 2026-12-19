@@ -238,12 +238,7 @@ pub enum StepField {
     /// Affliction **leg recipients** on the current damage/horror frame (set).
     /// Assignable deals may stamp many legs (investigator + assets); singleton when
     /// single-target. **Not** [`Self::Target`] (deal addressed party — often the inv).
-    /// Recipients only — **not** assigned amounts. Point PI uses [`Self::Legs`].
     Subjects,
-    /// AmountPlan **assigned legs** on the current affliction frame: each leg is
-    /// `(subject, affliction kind, amount)` after Assign (or DETERMINED ≡ assigned).
-    /// 01684 cancel ≤N points reads this scene — **not** [`Self::Subjects`].
-    Legs,
     /// Acting investigator of the hooked effect/draw/evade frame (e.g. evader / drawer).
     Actor,
     /// Projected modified skill value after revealing a chaos token (ST.3).
@@ -923,12 +918,6 @@ pub enum CandidatesIr {
     AnyOf(Vec<CandidateFilter>),
     #[serde(rename = "options")]
     Options(Vec<String>),
-    /// AmountPlan **assigned legs** (points) on the hooked affliction frame.
-    /// Must be `{ "step": "legs" }` — each candidate is a pending assigned
-    /// `(subject, kind, amount)`. **Ban** `{ "step": "subjects" }` (recipients ≠ points)
-    /// and inventing `options: ["damage","horror"]`.
-    #[serde(rename = "assigned")]
-    Assigned(Box<Val>),
 }
 
 /// Entity class for [`CandidateFilter`].
@@ -1047,6 +1036,10 @@ pub struct CandidateFilter {
     /// Investigator constraint: remaining sanity ≤ N (`01175` Screeching Byakhee).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_remaining_sanity: Option<i32>,
+    /// Membership: candidate id ∈ evaluated set Val (`step.subjects`, `each_in`, …).
+    /// Multi-target Ask / `assign_amount` reuse this; **not** a card-specific candidates kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#in: Option<Val>,
 }
 
 /// Limit rule — closed. Runtime remaining count is not stored here.
@@ -1840,6 +1833,9 @@ fn validate_filter(f: &CandidateFilter) -> Result<(), AbilityIrError> {
     if let Some(ew) = &f.engaged_with {
         validate_val(ew)?;
     }
+    if let Some(inn) = &f.r#in {
+        validate_val(inn)?;
+    }
     Ok(())
 }
 
@@ -1864,18 +1860,6 @@ fn validate_candidates(c: &CandidatesIr) -> Result<(), AbilityIrError> {
                 validate_filter(f)?;
             }
             Ok(())
-        }
-        CandidatesIr::Assigned(v) => {
-            validate_val(v)?;
-            match v.as_ref() {
-                Val::Step(StepField::Legs) => Ok(()),
-                Val::Step(StepField::Subjects) => Err(AbilityIrError::Serde(
-                    "ask candidates.assigned must be step.legs (assigned AmountPlan points); subjects are recipients only".into(),
-                )),
-                _ => Err(AbilityIrError::Serde(
-                    "ask candidates.assigned must be { \"step\": \"legs\" }".into(),
-                )),
-            }
         }
     }
 }
@@ -4020,13 +4004,12 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 
 /// 01684 "I've had worse…" — Fast when dealt damage/horror: cancel ≤5, Then gain that many resources.
 ///
-/// Hook is the assigned AmountPlan will-take window on `seq.effect.deal.assignable` WHEN
-/// (damage **and/or** horror share one packet after Assign). **Not** `take_damage` alone.
+/// Same multi-target PI as Uptown/Southside/Bank Job: Ask **`assign_amount`** +
+/// structured [`CandidateFilter`] (`any_of` + general `in` membership). Runtime AmountPlan
+/// Assign confirms **quantities** on those candidates (caps from the current assigned
+/// packet). **No** card-specific `candidates.assigned` / `step.legs`.
 ///
-/// *Cancel up to 5* = PI picks **≤5 points** from AmountPlan assigned legs
-/// (`candidates.assigned` ← `step.legs`: subject + kind + amount). **Ban** `step.subjects`
-/// (recipients ≠ points) and inventing `options: [damage, horror]`. Printed **Then** is
-/// only for *gain that many resources*.
+/// Hook `seq.effect.deal.assignable` WHEN — damage **and/or** horror, after Assign.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -4056,9 +4039,20 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             "kind": "assign_amount",
             "bind_key": "cancel_shares",
             "candidates": {
-              "assigned": {
-                "step": "legs"
-              }
+              "any_of": [
+                {
+                  "entity": "investigator",
+                  "in": {
+                    "step": "subjects"
+                  }
+                },
+                {
+                  "entity": "card",
+                  "in": {
+                    "step": "subjects"
+                  }
+                }
+              ]
             },
             "cont": {
               "flow": {
@@ -22889,13 +22883,22 @@ mod tests {
                         assert_eq!(kind, "assign_amount");
                         assert_eq!(bind_key, "cancel_shares");
                         match candidates {
-                            CandidatesIr::Assigned(v) => {
-                                assert_eq!(v.as_ref(), &Val::step(StepField::Legs));
+                            CandidatesIr::AnyOf(fs) => {
+                                assert_eq!(fs.len(), 2);
+                                assert_eq!(fs[0].entity, FilterEntity::Investigator);
+                                assert_eq!(
+                                    fs[0].r#in.as_ref(),
+                                    Some(&Val::step(StepField::Subjects))
+                                );
+                                assert_eq!(fs[1].entity, FilterEntity::Card);
+                                assert_eq!(
+                                    fs[1].r#in.as_ref(),
+                                    Some(&Val::step(StepField::Subjects))
+                                );
                             }
-                            CandidatesIr::Options(_) => panic!(
-                                "01684 must not invent options:[damage,horror]; use assigned AmountPlan legs"
+                            other => panic!(
+                                "01684 multi-target PI must use general any_of+in filter, got {other:?}"
                             ),
-                            other => panic!("expected assigned step.legs (points), got {other:?}"),
                         }
                         match cont.as_ref() {
                             EffIr::Flow { flow_id, env, .. } => {
@@ -25360,8 +25363,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_assigned_candidates_step_subjects() {
-        // subjects = recipients; assigned PI must read AmountPlan legs (points).
+    fn rejects_candidates_assigned_kind() {
+        // Multi-target PI uses filter/any_of/options — no card-specific `assigned` kind.
         let json = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -25375,7 +25378,7 @@ mod tests {
       "ask_id": "t",
       "kind": "assign_amount",
       "bind_key": "shares",
-      "candidates": { "assigned": { "step": "subjects" } },
+      "candidates": { "assigned": { "step": "legs" } },
       "cont": {
         "flow": {
           "flow_id": "seq.interrupt.cancel",
@@ -25385,10 +25388,10 @@ mod tests {
     }
   }]
 }"#;
-        let err = load_ability_json(json).expect_err("subjects as assigned");
+        let err = load_ability_json(json).expect_err("assigned candidates kind");
         assert!(
-            err.to_string().contains("step.legs") && err.to_string().contains("subjects"),
-            "expected assigned subjects rejection, got {err}"
+            err.to_string().contains("assigned") || err.to_string().to_lowercase().contains("unknown"),
+            "expected unknown candidates.assigned rejection, got {err}"
         );
     }
 

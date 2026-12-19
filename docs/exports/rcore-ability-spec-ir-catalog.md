@@ -1,6 +1,6 @@
 # Revised Core · AbilitySpecIr 原文对照
 
-> 生成日期：2026-12-15  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+> 生成日期：2026-12-19  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
 >
 > 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
@@ -131,7 +131,7 @@
 | core_encounter | **01113** | Attic | — | 1 |
 | core_encounter | **01114** | Cellar | — | 1 |
 | core_encounter | **01115** | Parlor | — | 1 |
-| core_encounter | **01117** | Lita Chantler | — | 2 |
+| core_encounter | **01117** | Lita Chantler | — | 3 |
 | core_encounter | **01121a** | Predator or Prey? | — | 1 |
 | core_encounter | **01121b** | The Masked Hunter | — | 1 |
 | core_encounter | **01122** | Time Is Running Short | — | 1 |
@@ -9443,8 +9443,6 @@
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook `deal.assignable` WHEN；Ask 从 `step.legs` 点数选 ≤5 → cancel；Then 仅获资源。`subjects` ≠ 点数。
-
 ```json
 [
   {
@@ -9476,9 +9474,20 @@
               "kind": "assign_amount",
               "bind_key": "cancel_shares",
               "candidates": {
-                "assigned": {
-                  "step": "legs"
-                }
+                "any_of": [
+                  {
+                    "entity": "investigator",
+                    "in": {
+                      "step": "subjects"
+                    }
+                  },
+                  {
+                    "entity": "card",
+                    "in": {
+                      "step": "subjects"
+                    }
+                  }
+                ]
               },
               "cont": {
                 "flow": {
@@ -11558,6 +11567,49 @@ pack `core_encounter`
             "value": 1,
             "apply_mode": "consume_choose_one_leg"
           }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "action:parley",
+    "ability_kind": "action",
+    "action_type": "parley",
+    "hook": {
+      "flow_id": "seq.ability.resolve",
+      "slot": "RESOLVE"
+    },
+    "condition": {
+      "not": {
+        "controlled_by_player": {
+          "ref": "source"
+        }
+      }
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "skill_test": {
+          "flow_id": "seq.skill_test",
+          "env": {
+            "skill": "intellect",
+            "difficulty": 4,
+            "test_kind": "parley"
+          },
+          "on_success": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.take_control",
+                "env": {
+                  "card": {
+                    "ref": "source"
+                  },
+                  "controller": "controller"
+                }
+              }
+            }
+          ]
         }
       }
     ]

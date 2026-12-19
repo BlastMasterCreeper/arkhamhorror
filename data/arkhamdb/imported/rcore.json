@@ -12314,9 +12314,20 @@
                   "kind": "assign_amount",
                   "bind_key": "cancel_shares",
                   "candidates": {
-                    "assigned": {
-                      "step": "legs"
-                    }
+                    "any_of": [
+                      {
+                        "entity": "investigator",
+                        "in": {
+                          "step": "subjects"
+                        }
+                      },
+                      {
+                        "entity": "card",
+                        "in": {
+                          "step": "subjects"
+                        }
+                      }
+                    ]
                   },
                   "cont": {
                     "flow": {

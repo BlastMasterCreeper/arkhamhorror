@@ -135,8 +135,9 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **禁止** `costs` 直写 `lose_resources` / `lose_action` 顶替 spend 信封。
   - perform 的 `spend_*` amount 0：可声明；fold 后仍 0 → 不 settle（≠ Spend(0)）。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
-- Ask：`kind` + **结构化** `candidates`（filter/options/**assigned**）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role`。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
-- ***Cancel up to N damage and/or horror***（01684）：hook **`seq.effect.deal.assignable` WHEN**（Assign 后将承窗；伤**和/或**恐同一包）。PI = 从 AmountPlan **已分配腿的点数**选最多 N（Ask **`assign_amount`** + **`candidates: { assigned: { step: legs } }`**；每腿 = subject + 种类 + amount）。**`subjects` = 接收者集合，≠ 点数**；**禁** `assigned: { step: subjects }`；**禁**凭空 `options:["damage","horror"]`；**禁**只钩 `take_damage`（漏恐惧）。cont cancel **只 settle**。纸面 **Then** 仅 *gain that many resources*。
+- Ask：`kind` + **结构化** `candidates`（filter / any_of / options）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role` / 卡面私货 **`assigned`**。`candidates` = 效果自身约束；最终选项走 U–S–N–V。
+- **多目标 PI / `assign_amount`（通用）**：与 Uptown / Southside / Bank Job 同形——Ask `assign_amount` + `CandidateFilter`（可 `any_of`）。动态宇宙用通用 **`in: Val`**（候选 ∈ 集合）。**点数**由运行时 **AmountPlan Assign** 确认（prefs：Assign≠settle），不另开 candidates 种类。
+- ***Cancel up to N damage and/or horror***（01684）：hook **`seq.effect.deal.assignable` WHEN**。PI = 同上通用 `assign_amount`：`any_of` 调查员/卡且 **`in: { step: subjects }`**（本包已分配承受者）；`max_total: N`；cancel settle `memory:cancel_shares`。纸面 **Then** 仅获资源。**禁** `take_damage` 单钩；**禁** `candidates.assigned`。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式
