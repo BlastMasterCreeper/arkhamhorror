@@ -300,6 +300,23 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		false,
 		true
 	)
+	## IR 承受伤害/恐惧（Guard Dog 等）：已定 target，走无分配 deal 叶。
+	catalog.register_run(
+		&"seq.effect.take_damage",
+		deal_tc,
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return EffectFlowHandlers.take_damage(game_ctx, params),
+		false,
+		true
+	)
+	catalog.register_run(
+		&"seq.effect.take_horror",
+		deal_tc,
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return EffectFlowHandlers.take_horror(game_ctx, params),
+		false,
+		true
+	)
 	## 取消伤害/恐惧（01684 纸面 Cancel ≤N）。handler 拆封为减少已分配点数。
 	## ≠ interrupt.cancel。内部 reduce 不对外登记。
 	catalog.register_run(

@@ -92,8 +92,11 @@ static func eval(
 
 ## 卡 → 动态控制者；调查员 → 自身；未知 / 空 → `&""`。
 static func controller_of(of_id: StringName, game_ctx: GameContext) -> StringName:
-	if of_id == &"" or game_ctx == null or game_ctx.state == null:
+	if of_id == &"":
 		return &""
+	## 无局面（装载竖切 matches(..., null)）：无法查卡，id 视为自身控制者。
+	if game_ctx == null or game_ctx.state == null:
+		return of_id
 	var card := game_ctx.state.registry.get_card(of_id)
 	if card != null:
 		return card.controller_id

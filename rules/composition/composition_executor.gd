@@ -1102,7 +1102,13 @@ func _execute_nest_discover_clue(node: CompositionNode) -> bool:
 	if _game_ctx == null:
 		return false
 	var inv_id := _ability_controller(_resolve_inv(node))
-	var location_id := node.location_target
+	var inv := (
+		_game_ctx.state.registry.get_investigator(inv_id)
+		if _game_ctx.state != null
+		else null
+	)
+	## IR 占位 `controller_location` 须解析成真实地点 id。
+	var location_id := _resolve_location_spec(node, inv)
 	if inv_id == &"" or location_id == &"":
 		return false
 	var amount := maxi(node.marker_delta, 0)

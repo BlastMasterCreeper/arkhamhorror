@@ -48,6 +48,9 @@ func arm_constants(card_id: StringName) -> void:
 	if _ctx == null or card_id == &"":
 		return
 	if not AbilityVal.is_controlled_by_player(card_id, _ctx):
+		## 场景/遭遇控制：不武装，并卸掉此前玩家控制时挂上的 WHILE_IN_PLAY。
+		if _ctx.registrations != null:
+			_ctx.registrations.on_card_leave_play(card_id)
 		return
 	for desc in _descriptors:
 		if desc == null or desc.source_id != card_id:

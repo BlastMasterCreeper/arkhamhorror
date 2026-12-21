@@ -638,6 +638,29 @@ func _simulate_atom(node: CompositionNode, sim: GameSimulator) -> bool:
 			if sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null:
 				return true
 			return not sim.state.registry.all_investigator_ids().is_empty()
+		&"nest_discover_clue":
+			var disc_inv := sim.state.registry.get_investigator(_resolve_sim_inv(node, sim))
+			if disc_inv == null:
+				return false
+			if (
+				sim.registrations != null
+				and RestrictionEvaluator.blocks_discover_clue(disc_inv.id, sim.registrations)
+			):
+				return false
+			var disc_loc_id := _resolve_sim_location_spec(node, sim, disc_inv)
+			var disc_loc := sim.state.registry.get_location(disc_loc_id)
+			return (
+				disc_loc != null
+				and disc_loc.clues > 0
+				and maxi(node.marker_delta, 0) > 0
+			)
+		&"nest_ir_flow":
+			if node.nest_flow_id == &"":
+				return false
+			return (
+				sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null
+				or node.card_id != &""
+			)
 		&"take_horror", &"take_damage", &"nest_take_horror", &"nest_take_damage", &"nest_deal_damage", &"nest_damage":
 			return (
 				sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null
