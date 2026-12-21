@@ -277,7 +277,7 @@ static func prevent_pending(game_ctx: GameContext, inv_id: StringName) -> void:
 	reduce_pending(game_ctx, inv_id, pending_amount(game_ctx, inv_id))
 
 
-## 从**已分配**腿上减点（01684 `seq.effect.reduce`）。不重建默认分配。
+## 从**已分配**腿上减点（`seq.effect.cancel_damage_horror` 拆封核）。不重建默认分配。
 ## shares：`[{id, kind, amount}]` 或 `{id: "subject|kind", amount}`。
 static func reduce_assigned_legs(
 	game_ctx: GameContext,

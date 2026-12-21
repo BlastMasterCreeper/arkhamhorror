@@ -9486,11 +9486,8 @@
               },
               "cont": {
                 "flow": {
-                  "flow_id": "seq.effect.reduce",
+                  "flow_id": "seq.effect.cancel_damage_horror",
                   "env": {
-                    "legs": {
-                      "step": "legs"
-                    },
                     "amount_plan": "memory:cancel_shares",
                     "max_total": 5,
                     "bind_cancelled": "cancelled_amount"

@@ -2778,7 +2778,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal.assignable` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 通用 Ask **`assign_amount`**：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者 → 信封 **`seq.effect.reduce`**（减已分配点数；≠ `seq.interrupt.cancel`）≤5 → Then 获 `cancelled_amount` 资源。0 点不结算。
+*Cancel up to 5* → hook **`seq.effect.deal.assignable` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 通用 Ask **`assign_amount`**：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者 → 命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。翻译只写这一条；handler 拆封为减少已分配点数。env：`amount_plan` / `max_total: 5` / `bind_cancelled`。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
 
 ```json
 {
@@ -2822,11 +2822,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             },
             "cont": {
               "flow": {
-                "flow_id": "seq.effect.reduce",
+                "flow_id": "seq.effect.cancel_damage_horror",
                 "env": {
-                  "legs": {
-                    "step": "legs"
-                  },
                   "amount_plan": "memory:cancel_shares",
                   "max_total": 5,
                   "bind_cancelled": "cancelled_amount"
@@ -15498,6 +15495,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-21 | **01684**：命名流程改 `seq.effect.cancel_damage_horror`；handler 拆封减少已分配点数。hook 仍 `deal.assignable` WOULD。信封无 `legs` 抄写 |
 | 2026-12-21 | **01684**：hook WOULD；信封 `seq.effect.reduce`；FAQ 2.12 `controlled_by`；0 点不跑 Then |
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`；`amount_leg` + `in: step.legs`。01684 点数宇宙 ≠ `subjects` |
 | 2026-12-09 | 初建；收入 **R1**（7） |

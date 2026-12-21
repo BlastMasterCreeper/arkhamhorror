@@ -300,13 +300,14 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		false,
 		true
 	)
-	## 减少已分配伤/恐点数（01684 纸面 Cancel ≤N；≠ interrupt.cancel）。
+	## 取消伤害/恐惧（01684 纸面 Cancel ≤N）。handler 拆封为减少已分配点数。
+	## ≠ interrupt.cancel。内部 reduce 不对外登记。
 	catalog.register_run(
-		&"seq.effect.reduce",
+		&"seq.effect.cancel_damage_horror",
 		func(params: Dictionary) -> TriggeringCondition:
 			return TriggeringCondition.damage_from_params(params),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return ReduceFlow.run(game_ctx, params)
+			return CancelDamageHorrorFlow.run(game_ctx, params)
 	)
 	catalog.register_run(
 		&"seq.effect.lose_resources",

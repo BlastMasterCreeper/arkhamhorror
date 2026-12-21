@@ -410,7 +410,7 @@ pub enum ResponseFireBody {
         key: String,
         remember_as: String,
     },
-    /// Reduce already-assigned pending points (`seq.effect.reduce` stand-in).
+    /// Reduce already-assigned pending points (`seq.effect.cancel_damage_horror` unwrap stand-in).
     ReduceAssigned {
         shares: Vec<serde_json::Value>,
         max_total: i32,

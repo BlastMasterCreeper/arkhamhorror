@@ -1,8 +1,8 @@
 class_name ReduceFlow
 extends RefCounted
 
-## seq.effect.reduce · 减少**已分配**的伤害和/或恐惧点数。
-## 纸面 *Cancel up to N* 的结算信封（01684）；≠ `seq.interrupt.cancel`；≠ IMPACT。
+## 内部核：减少**已分配**的伤害和/或恐惧点数。
+## 仅供 `seq.effect.cancel_damage_horror` 拆封调用；**不**对外登记 Catalog / IR 白名单。
 ## 0 点 → CREATED 0（Then 不跑）。
 
 

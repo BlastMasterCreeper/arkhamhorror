@@ -1266,8 +1266,9 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // Attack damage leaf (Fight-derived ST.7 / ability settlement; ≠ seq.action.fight).
     "seq.effect.deal",
     "seq.effect.deal.assignable",
-    // Assigned damage/horror point reduction (01684 paper "cancel ≤N"; ≠ interrupt.cancel).
-    "seq.effect.reduce",
+    // Cancel assigned damage/horror (01684 paper "Cancel ≤N"). Handler unwraps to
+    // internal point reduction; translation writes this named flow only. ≠ interrupt.cancel.
+    "seq.effect.cancel_damage_horror",
     // Place doom then threshold advance (01166 / 01513 / 12124) —
     // place_doom does **not** default-advance; nest real FP `seq.agenda.advance`.
     "seq.agenda.advance",
@@ -4032,17 +4033,20 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 }"#;
 
 /// 01684 "I've had worse…" — Fast when you would take damage/horror:
-/// reduce ≤5 assigned points, Then gain that many resources.
+/// cancel ≤5 assigned points, Then gain that many resources.
 ///
-/// Paper *Cancel* here is an umbrella: this layer **reduces** already-assigned
-/// damage and/or horror points (`seq.effect.reduce`), not kernel
+/// Translation writes the named flow **`seq.effect.cancel_damage_horror`**
+/// (cancel damage/horror). The handler unwraps to reducing already-assigned
+/// points; that unwrap is **not** written in IR. **Not** kernel
 /// [`seq.interrupt.cancel`] and not IMPACT.
 ///
 /// Same Ask **`assign_amount`** + structured [`CandidateFilter`] as other multi-target cards.
 /// PI universe = current AmountPlan **assigned amounts** (`entity: amount_leg`,
 /// `in: step.legs`), **not** recipients (`step.subjects`). FAQ 2.12: *dealt to you*
 /// includes cards you control → `controlled_by: controller`. AmountPlan Assign
-/// confirms reduce quantities (≤5). **No** card-specific `candidates.assigned`.
+/// confirms cancel quantities (≤5). **No** card-specific `candidates.assigned`.
+/// Envelope env: `amount_plan` / `max_total` / `bind_cancelled` only. Handler
+/// reads assigned legs from the current frame; **no** `legs: {step: legs}` copy.
 ///
 /// Hook `seq.effect.deal.assignable` WOULD — after Assign, before Apply.
 /// Assign PI itself is not a timing slot. `step.legs` must be readable before WOULD opens.
@@ -4087,11 +4091,8 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             },
             "cont": {
               "flow": {
-                "flow_id": "seq.effect.reduce",
+                "flow_id": "seq.effect.cancel_damage_horror",
                 "env": {
-                  "legs": {
-                    "step": "legs"
-                  },
                   "amount_plan": "memory:cancel_shares",
                   "max_total": 5,
                   "bind_cancelled": "cancelled_amount"
@@ -22932,7 +22933,7 @@ mod tests {
                         }
                         match cont.as_ref() {
                             EffIr::Flow { flow_id, env, .. } => {
-                                assert_eq!(flow_id, "seq.effect.reduce");
+                                assert_eq!(flow_id, "seq.effect.cancel_damage_horror");
                                 assert_eq!(
                                     env.get("amount_plan"),
                                     Some(&EnvValue::Str("memory:cancel_shares".into()))
@@ -22943,24 +22944,28 @@ mod tests {
                                     Some(&EnvValue::Str("cancelled_amount".into()))
                                 );
                                 assert!(
-                                    env.get("legs").is_some(),
-                                    "reduce envelope reads assigned step.legs"
+                                    !env.contains_key("legs"),
+                                    "cancel_damage_horror reads current-frame assigned legs; ban env legs copy"
                                 );
                                 assert!(
                                     !env.contains_key("target_kind"),
-                                    "reduce is not interrupt.cancel; ban target_kind"
+                                    "cancel_damage_horror is not interrupt.cancel; ban target_kind"
                                 );
                                 assert!(
                                     !env.contains_key("target"),
-                                    "reduce uses legs, not target: controller"
+                                    "cancel_damage_horror uses assigned legs, not target: controller"
                                 );
                                 assert!(
                                     !env.contains_key("effect_shape"),
-                                    "PI is Ask assign_amount; ban effect_shape sugar on reduce"
+                                    "PI is Ask assign_amount; ban effect_shape sugar on cancel_damage_horror"
                                 );
                                 assert!(
                                     !env.contains_key("max_amount"),
                                     "ban max_amount sugar burying Assign PI"
+                                );
+                                assert!(
+                                    !env.contains_key("inner"),
+                                    "translation must not nest reduce unwrap"
                                 );
                             }
                             other => panic!("expected cancel settle cont, got {other:?}"),
@@ -25427,7 +25432,7 @@ mod tests {
       "candidates": { "assigned": { "step": "legs" } },
       "cont": {
         "flow": {
-          "flow_id": "seq.effect.reduce",
+          "flow_id": "seq.effect.cancel_damage_horror",
           "env": { "max_total": 5 }
         }
       }
@@ -25460,7 +25465,7 @@ mod tests {
       "candidates": { "filter": { "entity": "amount_leg", "in": { "step": "subjects" } } },
       "cont": {
         "flow": {
-          "flow_id": "seq.effect.reduce",
+          "flow_id": "seq.effect.cancel_damage_horror",
           "env": { "max_total": 5 }
         }
       }

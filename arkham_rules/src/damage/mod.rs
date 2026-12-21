@@ -43,8 +43,9 @@ use crate::zone::LeaveRoutes;
 pub const DEAL_FLOW: &str = "seq.effect.deal";
 /// Named flow: assignable deal — Assign → will-take → Apply.
 pub const DEAL_ASSIGNABLE_FLOW: &str = "seq.effect.deal.assignable";
-/// Reduce already-assigned damage and/or horror points (paper *Cancel ≤N* on 01684).
-pub const REDUCE_FLOW: &str = "seq.effect.reduce";
+/// Named flow: cancel assigned damage and/or horror (paper *Cancel ≤N* on 01684).
+/// Handler unwraps to [`reduce_assigned_pending`]; translation writes this id only.
+pub const CANCEL_DAMAGE_HORROR_FLOW: &str = "seq.effect.cancel_damage_horror";
 
 fn stamp_assignable_payload(
     rt: &mut SeqRuntime,
