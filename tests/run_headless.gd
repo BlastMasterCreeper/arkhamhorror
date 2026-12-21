@@ -5360,9 +5360,9 @@ func _test_adb_ir_condition_collect_l3() -> bool:
 	app_ok.payload = {"cause_source": &"inv_1"}
 	var app_bad := ApplicationContext.new()
 	app_bad.payload = {"cause_source": foreign}
-	var pass := EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
+	var collect_ok := EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
 	var fail := EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
-	return pass and not fail
+	return collect_ok and not fail
 
 
 func _test_adb_take_control_keeps_owner() -> bool:
