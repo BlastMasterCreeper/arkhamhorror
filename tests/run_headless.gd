@@ -240,6 +240,9 @@ func _initialize() -> void:
 	_run_test("ADB-66y skill_test ST.7 take_control plan", _test_adb_skill_test_st7_take_control)
 	_run_test("ADB-66z Lita Parlor Parley IR bind", _test_adb_lita_parley_ir)
 	_run_test("ADB-66aa Guard Dog 01521 E2E", _test_adb_guard_dog_e2e)
+	_run_test("ADB-66ae IR loader 01684 I've had worse", _test_adb_ir_load_01684)
+	_run_test("ADB-66af 01684 reduce assigned + Then gain", _test_adb_01684_e2e)
+	_run_test("ADB-66ag 01684 zero reduce skips Then", _test_adb_01684_zero_skip_then)
 	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
 	_run_test("ADB-66ac skill_test on_begin THIS_SKILL_TEST", _test_adb_on_begin_this_skill_test)
 	_run_test("ADB-66ad Lita constant combat while controlled", _test_adb_lita_constant_vertical)
@@ -6167,6 +6170,129 @@ func _test_adb_guard_dog_e2e() -> bool:
 		and enemy_after != null
 		and enemy_after.damage >= 1
 	)
+
+
+func _test_adb_ir_load_01684() -> bool:
+	## 01684：WOULD hook + assign_amount + seq.effect.reduce（禁 interrupt.cancel）。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01684", &"inv_1", &"card_01684")
+	if descs.is_empty():
+		return false
+	var d := descs[0]
+	var hook_ok := (
+		d.hook_flow_id == &"seq.effect.deal.assignable"
+		and d.phase == AhcEnums.SequencePhase.WOULD
+		and d.match_kind == &"damage"
+	)
+	var then_ok := (
+		d.composition != null
+		and d.composition.kind == AhcEnums.CompositionNodeKind.SEQ
+		and d.composition.then_created_gate
+		and d.composition.children.size() >= 2
+	)
+	return (
+		d.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY
+		and d.play_form == &"fast_timing"
+		and hook_ok
+		and then_ok
+		and AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"target": &"inv_1"}
+		)
+		and not AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"target": &"inv_2"}
+		)
+	)
+
+
+func _install_01684_in_hand(h: RuleTestHarness) -> StringName:
+	ArkhamDbCardLoader.load_revised_core()
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01684")
+	var card := h.ctx.state.registry.get_card(card_id)
+	card.zone = AhcEnums.Zone.HAND
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+	return card_id
+
+
+func _test_adb_01684_e2e() -> bool:
+	## 01684：WOULD 窗打出 → 从已分配腿减点 → Then 获等量资源。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	var card_id := _install_01684_in_hand(h)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var saw_legs := {"ok": false}
+	var probe := SequenceHandler.new()
+	probe.match_kind = &"damage"
+	probe.phase = AhcEnums.SequencePhase.WOULD
+	probe.tier = SequenceHandler.Tier.FORCED
+	probe.callback = func() -> void:
+		var payload: Dictionary = h.ctx.sequences.merged_payload()
+		var legs: Variant = payload.get("legs", [])
+		saw_legs["ok"] = legs is Array and not (legs as Array).is_empty()
+	h.ctx.sequences.register_handler(probe)
+	h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.deal.assignable",
+		{
+			"controller_id": &"inv_1",
+			"damage": 3,
+			"horror": 0,
+			"target": &"controller",
+		}
+	)
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_after := h.ctx.state.registry.get_card(card_id)
+	return (
+		bool(saw_legs["ok"])
+		and inv_after.damage_taken == 0
+		and inv_after.resource_pool == res_before + 3
+		and card_after != null
+		and card_after.zone == AhcEnums.Zone.DISCARD
+	)
+
+
+func _test_adb_01684_zero_skip_then() -> bool:
+	## 0 点减少 → CREATED 0 → Then 不获资源；伤害仍写入。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	_install_01684_in_hand(h)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+		{"prompt_id": &"01684:cancel_assign", "pick": []},
+	])
+	h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.deal.assignable",
+		{
+			"controller_id": &"inv_1",
+			"damage": 2,
+			"horror": 0,
+			"target": &"controller",
+		}
+	)
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return inv_after.damage_taken == 2 and inv_after.resource_pool == res_before
 
 
 func _test_adb_story_asset_zone_control() -> bool:

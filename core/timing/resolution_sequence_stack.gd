@@ -146,6 +146,20 @@ func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 	frame.phase = previous_phase
 
 
+## 当前帧 payload，缺键时向祖先补（能力 nest 后仍可读 deal.assignable 的 legs）。
+func merged_payload() -> Dictionary:
+	var out: Dictionary = {}
+	var frames := frame_triggers_top_down()
+	## 自底向上：祖先先写，当前覆盖。
+	for i in range(frames.size() - 1, -1, -1):
+		var t: TriggeringCondition = frames[i]
+		if t == null:
+			continue
+		for k in t.payload.keys():
+			out[k] = t.payload[k]
+	return out
+
+
 ## 合并写入当前帧 trigger.payload（如 deal 结算后的 damage/horror，供 AFTER 条件读）。
 func patch_trigger_payload(patch: Dictionary) -> void:
 	var t := current_trigger()

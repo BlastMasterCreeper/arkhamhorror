@@ -44,6 +44,25 @@ static func pick_entity(
 	return s
 
 
+## 多目标点数分配（`assign_amount`）：候选 = amount_leg；bind = 份额表。
+static func assign_amount(
+	filter: CandidateFilter,
+	prompt_id: StringName,
+	bind_key: StringName = &"cancel_shares"
+) -> SelectionSpec:
+	var s := SelectionSpec.new()
+	s.choice_kind = AhcEnums.ChoiceKind.ASSIGN_AMOUNT
+	s.filter = filter
+	s.prompt_id = prompt_id
+	s.bind_key = bind_key
+	s.bind_shape = &"amount_shares"
+	s.min_picks = 0
+	s.max_picks = 0
+	s.default_policy = &"first_option"
+	s.skip_viability = true
+	return s
+
+
 ## 糖：多选实体 → PICK_MULTI + entity_list（21 §4.1）。
 static func pick_multi(
 	filter: CandidateFilter,

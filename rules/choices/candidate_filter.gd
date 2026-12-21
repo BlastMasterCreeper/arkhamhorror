@@ -30,6 +30,8 @@ var owned_by: StringName = &"any"
 ## 动态 **控制**（`controller_id`）；IR Val（标量 / `each_in` 集合）或短名 `"controller"`。
 ## **≠** `owned_by`（所有权 / `owner_id`）。null = 不限。
 var controlled_by: Variant = null
+## 动态宇宙：候选 ∈ 求值集合（`{ "step": "legs" }` 等）。null = 不限。
+var in_set: Variant = null
 var preset: StringName = &""
 ## N 层数值谓词（§3.1.2）；元素为 Dictionary：on/field/op/value 或 stat_query。
 var preds: Array = []
@@ -97,6 +99,8 @@ static func _merge_dict(f: CandidateFilter, d: Dictionary) -> void:
 		f.owned_by = StringName(str(d["owned_by"]))
 	if d.has("controlled_by"):
 		f.controlled_by = d["controlled_by"]
+	if d.has("in"):
+		f.in_set = d["in"]
 	if d.has("exclude_massive"):
 		f.exclude_massive = bool(d["exclude_massive"])
 	if d.has("exclude_aloof"):

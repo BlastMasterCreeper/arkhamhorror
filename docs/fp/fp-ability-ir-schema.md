@@ -427,7 +427,7 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 // entity ∈ enemy|investigator|location|card|**amount_leg**
 // `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
 // `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
-// 01684 = `assign_amount` + filter `amount_leg`/`in: step.legs`；份额由 AmountPlan Assign 确认。
+// 01684 = hook `seq.effect.deal.assignable` **WOULD** + `assign_amount` + filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。结算信封 **`seq.effect.reduce`**（减已分配点数；≠ `seq.interrupt.cancel`）。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -601,6 +601,7 @@ EnvValue =
 | `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
 | `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
+| `seq.effect.reduce` | 减少**已分配**伤害和/或恐惧点数（01684 纸面 *Cancel ≤N*）。env：`legs`、`amount_plan`、`max_total`、`bind_cancelled`。**≠** `seq.interrupt.cancel`；**≠** IMPACT。0 点 → CREATED 0 |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
 | `seq.effect.discover_clue` | 发现线索（12022） |
@@ -893,6 +894,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`。`CandidateFilter.in` + `FilterEntity::AmountLeg`。01684 点数宇宙 = `amount_leg`/`in: step.legs`（**≠** `subjects` 接收者）；AmountPlan Assign 确认份额 |
+| 2026-12-21 | **01684**：hook **WOULD**（非 WHEN）。纸面 Cancel 统称 → 信封 **`seq.effect.reduce`**。候选腿 = 你或你控制的卡（FAQ 2.12）。Then 获 `cancelled_amount`；0 点不结算 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |
 | 2026-12-15 | **StepField::Attacker**：*attacking enemy*；01521 `enemy:{step:attacker}`（优先于 `cause_source`） |

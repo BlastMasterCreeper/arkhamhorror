@@ -1,6 +1,6 @@
 # Revised Core · AbilitySpecIr 原文对照
 
-> 生成日期：2026-12-19  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
+> 生成日期：2026-12-21  ·  数据源：`data/arkhamdb/imported/{rcore,core_encounter}.json`
 >
 > 仅列出 **已有** `ability_spec_ir` 的卡；本表跟随 PR [#198](https://github.com/BlastMasterCreeper/arkhamhorror/pull/198) 分支转译进度。
 > 活预览（每批同步）：[`docs/fp/fp-rcore-translation-preview.md`](../fp/fp-rcore-translation-preview.md)
@@ -9451,12 +9451,12 @@
     "play_form": "fast_timing",
     "hook": {
       "flow_id": "seq.effect.deal.assignable",
-      "slot": "WHEN"
+      "slot": "WOULD"
     },
     "condition": {
-      "includes": [
+      "eq": [
         {
-          "step": "subjects"
+          "step": "target"
         },
         {
           "ref": "controller"
@@ -9478,15 +9478,19 @@
                   "entity": "amount_leg",
                   "in": {
                     "step": "legs"
+                  },
+                  "controlled_by": {
+                    "ref": "controller"
                   }
                 }
               },
               "cont": {
                 "flow": {
-                  "flow_id": "seq.interrupt.cancel",
+                  "flow_id": "seq.effect.reduce",
                   "env": {
-                    "target_kind": "damage_and_horror",
-                    "target": "controller",
+                    "legs": {
+                      "step": "legs"
+                    },
                     "amount_plan": "memory:cancel_shares",
                     "max_total": 5,
                     "bind_cancelled": "cancelled_amount"

@@ -300,6 +300,14 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		false,
 		true
 	)
+	## 减少已分配伤/恐点数（01684 纸面 Cancel ≤N；≠ interrupt.cancel）。
+	catalog.register_run(
+		&"seq.effect.reduce",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.damage_from_params(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return ReduceFlow.run(game_ctx, params)
+	)
 	catalog.register_run(
 		&"seq.effect.lose_resources",
 		func(params: Dictionary) -> TriggeringCondition:
@@ -906,7 +914,22 @@ static func _resolve_gain_resource(
 	mutator: StateMutator
 ) -> Dictionary:
 	var controller_id: StringName = params.get("controller_id", &"")
-	var base_amount: int = int(params.get("base_amount", 0))
+	var base_amount: int = int(params.get("base_amount", params.get("amount", 0)))
+	var plan: Variant = params.get("amount_plan", null)
+	if plan != null:
+		if typeof(plan) == TYPE_INT or typeof(plan) == TYPE_FLOAT:
+			base_amount = int(plan)
+		elif typeof(plan) == TYPE_STRING or typeof(plan) == TYPE_STRING_NAME:
+			var ps := str(plan)
+			if ps.begins_with("memory:") and game_ctx != null and game_ctx.memory != null:
+				var mv: Variant = game_ctx.memory.get_referent(
+					controller_id, StringName(ps.substr(7))
+				)
+				base_amount = int(mv) if mv != null else 0
+			elif ps.is_valid_int():
+				base_amount = int(ps)
+		else:
+			base_amount = int(plan)
 	var amount := base_amount
 	if game_ctx != null and game_ctx.modifiers != null and game_ctx.sequences != null:
 		var app_ctx := game_ctx.sequences.build_application_context(AhcEnums.SequencePhase.RESOLVE)
@@ -923,4 +946,4 @@ static func _resolve_gain_resource(
 		)
 	if game_ctx != null and game_ctx.memory != null:
 		game_ctx.memory.set_referent(controller_id, &"last_gain_amount", amount)
-	return {"amount": amount}
+	return {"amount": amount, "ok": amount > 0, "created": amount > 0}

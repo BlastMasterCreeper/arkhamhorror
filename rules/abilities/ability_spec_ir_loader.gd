@@ -13,6 +13,7 @@ const FLOW_TO_MATCH := {
 	"seq.effect.take_damage": &"damage",
 	"seq.effect.take_horror": &"damage",
 	"seq.effect.deal": &"damage",
+	"seq.effect.deal.assignable": &"damage",
 	"seq.draw.investigator": &"draw_investigator",
 	"seq.draw.encounter": &"draw_encounter",
 	"seq.effect.move": &"move",
@@ -130,6 +131,13 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 
 
 static func _build_then(then_raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	## 规范形：`{ "before": Eff|group, "then": Eff|group }`。CREATED≥1 才跑后侧。
+	if typeof(then_raw) == TYPE_DICTIONARY:
+		var td: Dictionary = then_raw
+		if td.has("before") and td.has("then"):
+			var before_n := _build_then_side(td["before"], bind)
+			var then_n := _build_then_side(td["then"], bind)
+			return CompositionNode.then_gate(before_n, then_n)
 	if then_raw is Array and (then_raw as Array).size() >= 2:
 		var tarr: Array = then_raw
 		var left := (
@@ -146,8 +154,19 @@ static func _build_then(then_raw: Variant, bind: AbilityBindContext) -> Composit
 			right = build_eff(right_raw as Dictionary, bind)
 		else:
 			right = CompositionNode.seq([])
-		return CompositionNode.seq([left, right])
+		return CompositionNode.then_gate(left, right)
 	return null
+
+
+static func _build_then_side(raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	if raw is Array:
+		return build_effects(raw as Array, bind)
+	if typeof(raw) == TYPE_DICTIONARY:
+		var d: Dictionary = raw
+		if d.has("group") and d["group"] is Array:
+			return build_effects(d["group"] as Array, bind)
+		return build_eff(d, bind)
+	return CompositionNode.seq([])
 
 
 static func _build_and(and_raw: Variant, bind: AbilityBindContext) -> CompositionNode:
@@ -317,7 +336,12 @@ static func build_ask(ask: Variant, bind: AbilityBindContext) -> CompositionNode
 		var cd: Dictionary = cand
 		if cd.has("filter"):
 			filter = CandidateFilter.from_variant(cd["filter"])
-	var spec := SelectionSpec.pick_entity(filter, ask_id, bind_key)
+	var ask_kind := str(d.get("kind", "pick_entity"))
+	var spec: SelectionSpec
+	if ask_kind == "assign_amount":
+		spec = SelectionSpec.assign_amount(filter, ask_id, bind_key)
+	else:
+		spec = SelectionSpec.pick_entity(filter, ask_id, bind_key)
 	var select_n := CompositionNode.select_entities(bind.controller_id, spec, bind.card_id)
 	var cont_n: CompositionNode = null
 	if d.has("cont"):
@@ -345,6 +369,8 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 				bind.controller_id, loc, amount, bind.card_id
 			)
 		"seq.effect.gain_resource":
+			if env.has("amount_plan") or env.has("amount"):
+				return _nest_ir_flow(flow_id, bind, env)
 			return CompositionNode.nest_gain_resource(
 				bind.controller_id, int(env.get("amount", 1))
 			)

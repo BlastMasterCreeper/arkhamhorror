@@ -1266,6 +1266,8 @@ pub const NEST_FLOW_WHITELIST: &[&str] = &[
     // Attack damage leaf (Fight-derived ST.7 / ability settlement; ≠ seq.action.fight).
     "seq.effect.deal",
     "seq.effect.deal.assignable",
+    // Assigned damage/horror point reduction (01684 paper "cancel ≤N"; ≠ interrupt.cancel).
+    "seq.effect.reduce",
     // Place doom then threshold advance (01166 / 01513 / 12124) —
     // place_doom does **not** default-advance; nest real FP `seq.agenda.advance`.
     "seq.agenda.advance",
@@ -4029,26 +4031,33 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01684 "I've had worse…" — Fast when dealt damage/horror: cancel ≤5, Then gain that many resources.
+/// 01684 "I've had worse…" — Fast when you would take damage/horror:
+/// reduce ≤5 assigned points, Then gain that many resources.
+///
+/// Paper *Cancel* here is an umbrella: this layer **reduces** already-assigned
+/// damage and/or horror points (`seq.effect.reduce`), not kernel
+/// [`seq.interrupt.cancel`] and not IMPACT.
 ///
 /// Same Ask **`assign_amount`** + structured [`CandidateFilter`] as other multi-target cards.
 /// PI universe = current AmountPlan **assigned amounts** (`entity: amount_leg`,
-/// `in: step.legs`), **not** recipients (`step.subjects`). AmountPlan Assign confirms
-/// cancel quantities (≤5). **No** card-specific `candidates.assigned`.
+/// `in: step.legs`), **not** recipients (`step.subjects`). FAQ 2.12: *dealt to you*
+/// includes cards you control → `controlled_by: controller`. AmountPlan Assign
+/// confirms reduce quantities (≤5). **No** card-specific `candidates.assigned`.
 ///
-/// Hook `seq.effect.deal.assignable` WHEN — damage **and/or** horror, after Assign.
+/// Hook `seq.effect.deal.assignable` WOULD — after Assign, before Apply.
+/// Assign PI itself is not a timing slot. `step.legs` must be readable before WOULD opens.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.deal.assignable",
-    "slot": "WHEN"
+    "slot": "WOULD"
   },
   "condition": {
-    "includes": [
+    "eq": [
       {
-        "step": "subjects"
+        "step": "target"
       },
       {
         "ref": "controller"
@@ -4070,15 +4079,19 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
                 "entity": "amount_leg",
                 "in": {
                   "step": "legs"
+                },
+                "controlled_by": {
+                  "ref": "controller"
                 }
               }
             },
             "cont": {
               "flow": {
-                "flow_id": "seq.interrupt.cancel",
+                "flow_id": "seq.effect.reduce",
                 "env": {
-                  "target_kind": "damage_and_horror",
-                  "target": "controller",
+                  "legs": {
+                    "step": "legs"
+                  },
                   "amount_plan": "memory:cancel_shares",
                   "max_total": 5,
                   "bind_cancelled": "cancelled_amount"
@@ -22886,7 +22899,7 @@ mod tests {
         let worse = load_ability_json(IVE_HAD_WORSE_01684_PLAY_JSON).expect("01684");
         assert_eq!(worse.play_form, PlayForm::FastTiming);
         assert_eq!(worse.hook.flow_id, "seq.effect.deal.assignable");
-        assert_eq!(worse.hook.slot, HookSlot::When);
+        assert_eq!(worse.hook.slot, HookSlot::Would);
         match &worse.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match &before.group[0] {
@@ -22908,6 +22921,10 @@ mod tests {
                                     f.r#in.as_ref(),
                                     Some(&Val::step(StepField::Legs))
                                 );
+                                assert_eq!(
+                                    f.controlled_by.as_ref(),
+                                    Some(&Val::entity(EntityRef::Controller))
+                                );
                             }
                             other => panic!(
                                 "01684 PI universe must be amount_leg in step.legs (assigned amounts), got {other:?}"
@@ -22915,15 +22932,31 @@ mod tests {
                         }
                         match cont.as_ref() {
                             EffIr::Flow { flow_id, env, .. } => {
-                                assert_eq!(flow_id, "seq.interrupt.cancel");
+                                assert_eq!(flow_id, "seq.effect.reduce");
                                 assert_eq!(
                                     env.get("amount_plan"),
                                     Some(&EnvValue::Str("memory:cancel_shares".into()))
                                 );
                                 assert_eq!(env.get("max_total"), Some(&EnvValue::Int(5)));
+                                assert_eq!(
+                                    env.get("bind_cancelled"),
+                                    Some(&EnvValue::Str("cancelled_amount".into()))
+                                );
+                                assert!(
+                                    env.get("legs").is_some(),
+                                    "reduce envelope reads assigned step.legs"
+                                );
+                                assert!(
+                                    !env.contains_key("target_kind"),
+                                    "reduce is not interrupt.cancel; ban target_kind"
+                                );
+                                assert!(
+                                    !env.contains_key("target"),
+                                    "reduce uses legs, not target: controller"
+                                );
                                 assert!(
                                     !env.contains_key("effect_shape"),
-                                    "PI is Ask assign_amount; ban effect_shape sugar on cancel"
+                                    "PI is Ask assign_amount; ban effect_shape sugar on reduce"
                                 );
                                 assert!(
                                     !env.contains_key("max_amount"),
@@ -25382,7 +25415,7 @@ mod tests {
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
-  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WHEN" },
+  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WOULD" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -25394,8 +25427,8 @@ mod tests {
       "candidates": { "assigned": { "step": "legs" } },
       "cont": {
         "flow": {
-          "flow_id": "seq.interrupt.cancel",
-          "env": { "target_kind": "damage_and_horror" }
+          "flow_id": "seq.effect.reduce",
+          "env": { "max_total": 5 }
         }
       }
     }
@@ -25415,7 +25448,7 @@ mod tests {
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
-  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WHEN" },
+  "hook": { "flow_id": "seq.effect.deal.assignable", "slot": "WOULD" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -25427,8 +25460,8 @@ mod tests {
       "candidates": { "filter": { "entity": "amount_leg", "in": { "step": "subjects" } } },
       "cont": {
         "flow": {
-          "flow_id": "seq.interrupt.cancel",
-          "env": { "target_kind": "damage_and_horror" }
+          "flow_id": "seq.effect.reduce",
+          "env": { "max_total": 5 }
         }
       }
     }

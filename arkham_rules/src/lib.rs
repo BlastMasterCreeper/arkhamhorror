@@ -83,7 +83,7 @@ pub use damage::{
     deal_assignable_bundle, deal_assignable_with_opts, deal_direct, deal_then_defeat,
     deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
     register_assign_include_permit, Affliction, DamageError, DealAssignOpts, DealReport,
-    DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
+    DEAL_ASSIGNABLE_FLOW, DEAL_FLOW, REDUCE_FLOW, reduce_assigned_pending,
 };
 pub use defeat::{
     aftermath_after_defeat, cause_source_for_health_recheck, cause_source_for_sanity_recheck,

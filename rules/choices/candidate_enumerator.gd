@@ -22,6 +22,8 @@ static func enumerate(
 			_enum_investigators(filter, game_ctx, controller_id, out)
 		&"card":
 			_enum_cards(filter, game_ctx, controller_id, out)
+		&"amount_leg":
+			return _enum_amount_legs(filter, game_ctx, controller_id, source_card_id)
 		_:
 			pass
 	if not filter.preds.is_empty() and not out.is_empty():
@@ -373,3 +375,80 @@ static func _card_type_of(definition_id: StringName) -> StringName:
 	if definition_id == &"":
 		return &""
 	return CardRegistry.card_type(definition_id)
+
+
+## 已分配点数腿候选 id = `subject|kind`。宇宙 = filter.in（通常 `step.legs`）。
+static func _enum_amount_legs(
+	filter: CandidateFilter,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var steps := _current_step_fields(game_ctx)
+	var universe: Variant = null
+	if filter.in_set != null:
+		universe = AbilityVal.eval(
+			filter.in_set, game_ctx, controller_id, steps, source_card_id
+		)
+	elif steps.has("legs"):
+		universe = steps["legs"]
+	if not (universe is Array):
+		return out
+	for raw in universe as Array:
+		var parsed := _amount_leg_parts(raw)
+		var sid: StringName = parsed.get("id", &"")
+		var kind: StringName = parsed.get("kind", &"damage")
+		var amt := int(parsed.get("amount", 0))
+		if sid == &"" or amt <= 0:
+			continue
+		if filter.controlled_by != null:
+			var ctrl := AbilityVal.controller_of(sid, game_ctx)
+			if not AbilityVal.controller_matches(
+				ctrl, filter.controlled_by, game_ctx, controller_id, steps, source_card_id
+			):
+				continue
+		out.append(StringName("%s|%s" % [sid, kind]))
+	return out
+
+
+static func amount_leg_capacity(
+	leg_id: StringName, game_ctx: GameContext, controller_id: StringName
+) -> int:
+	var steps := _current_step_fields(game_ctx)
+	var universe: Variant = steps.get("legs", [])
+	if not (universe is Array):
+		return 0
+	for raw in universe as Array:
+		var parsed := _amount_leg_parts(raw)
+		var sid: StringName = parsed.get("id", &"")
+		var kind: StringName = parsed.get("kind", &"damage")
+		if StringName("%s|%s" % [sid, kind]) == leg_id:
+			return maxi(int(parsed.get("amount", 0)), 0)
+	var _c := controller_id
+	return 0
+
+
+static func _amount_leg_parts(raw: Variant) -> Dictionary:
+	if raw is Dictionary:
+		var d: Dictionary = raw
+		var sid: StringName = d.get("id", d.get("subject_id", &"")) as StringName
+		var kind: StringName = StringName(str(d.get("kind", "damage")))
+		if str(kind) == "":
+			kind = &"damage"
+		return {"id": sid, "kind": kind, "amount": int(d.get("amount", 0))}
+	var s := str(raw)
+	if s.contains("|"):
+		var parts := s.split("|")
+		return {
+			"id": StringName(parts[0]),
+			"kind": StringName(parts[1]) if parts.size() > 1 else &"damage",
+			"amount": 1,
+		}
+	return {"id": StringName(s), "kind": &"damage", "amount": 1}
+
+
+static func _current_step_fields(game_ctx: GameContext) -> Dictionary:
+	if game_ctx == null or game_ctx.sequences == null:
+		return {}
+	return game_ctx.sequences.merged_payload()

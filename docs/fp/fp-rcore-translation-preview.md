@@ -2778,7 +2778,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal.assignable` WHEN**（伤和/或恐 AmountPlan 将承窗）→ 通用 Ask **`assign_amount`**：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs`），**≠** `subjects` 接收者 → AmountPlan Assign 确认 ≤5 → cancel settle。纸面 **Then** 仅获资源。
+*Cancel up to 5* → hook **`seq.effect.deal.assignable` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 通用 Ask **`assign_amount`**：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者 → 信封 **`seq.effect.reduce`**（减已分配点数；≠ `seq.interrupt.cancel`）≤5 → Then 获 `cancelled_amount` 资源。0 点不结算。
 
 ```json
 {
@@ -2787,12 +2787,12 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.deal.assignable",
-    "slot": "WHEN"
+    "slot": "WOULD"
   },
   "condition": {
-    "includes": [
+    "eq": [
       {
-        "step": "subjects"
+        "step": "target"
       },
       {
         "ref": "controller"
@@ -2814,15 +2814,19 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "entity": "amount_leg",
                 "in": {
                   "step": "legs"
+                },
+                "controlled_by": {
+                  "ref": "controller"
                 }
               }
             },
             "cont": {
               "flow": {
-                "flow_id": "seq.interrupt.cancel",
+                "flow_id": "seq.effect.reduce",
                 "env": {
-                  "target_kind": "damage_and_horror",
-                  "target": "controller",
+                  "legs": {
+                    "step": "legs"
+                  },
                   "amount_plan": "memory:cancel_shares",
                   "max_total": 5,
                   "bind_cancelled": "cancelled_amount"
@@ -15494,6 +15498,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-21 | **01684**：hook WOULD；信封 `seq.effect.reduce`；FAQ 2.12 `controlled_by`；0 点不跑 Then |
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`；`amount_leg` + `in: step.legs`。01684 点数宇宙 ≠ `subjects` |
 | 2026-12-09 | 初建；收入 **R1**（7） |
 | 2026-12-09 | **R2**（10）；累计 **17**/189 剩 **172** |

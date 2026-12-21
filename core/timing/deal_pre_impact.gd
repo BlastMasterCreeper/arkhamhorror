@@ -155,13 +155,25 @@ static func _offer_preimpact(game_ctx: GameContext, scope_id: StringName = &"") 
 	if game_ctx.sequences == null:
 		return
 	if scope_id != &"":
-		DealAfflictionReport.patch_subjects_from_legs(game_ctx, pending_legs(game_ctx, scope_id))
+		## 外向 among：只戳 legs/subjects；target 保持 deal 寻址（勿写成 controller）。
+		_stamp_outbound_window(game_ctx, scope_id, &"")
 	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
 	if scope_id != &"":
-		var legs: Array = pending_legs(game_ctx, scope_id)
-		legs.append_array(pending_horror_legs(game_ctx, scope_id))
-		DealAfflictionReport.patch_subjects_from_legs(game_ctx, legs)
+		_stamp_outbound_window(game_ctx, scope_id, &"")
 	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
+
+
+static func _stamp_outbound_window(
+	game_ctx: GameContext, scope_id: StringName, target_id: StringName
+) -> void:
+	var kind: StringName = game_ctx.memory.get_referent(scope_id, PENDING_KIND) as StringName
+	var d_legs: Array = []
+	var h_legs: Array = pending_horror_legs(game_ctx, scope_id)
+	if kind == &"horror" and h_legs.is_empty():
+		h_legs = pending_legs(game_ctx, scope_id)
+	elif kind != &"horror":
+		d_legs = pending_legs(game_ctx, scope_id)
+	DealAfflictionReport.patch_assigned_window(game_ctx, target_id, d_legs, h_legs)
 
 
 static func _set_pending(

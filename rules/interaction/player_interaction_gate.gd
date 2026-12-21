@@ -185,6 +185,42 @@ func ask_pick_target(
 	return pick
 
 
+## 已分配点数上的份额确认（01684 `assign_amount`）。不是伤/恐 Assign PI。
+func ask_assign_amount(
+	game_ctx: GameContext,
+	inv_id: StringName,
+	legs: Array,
+	prompt_id: StringName = &"assign:amount"
+) -> Array:
+	var defaults: Array = []
+	var left := 5
+	for raw in legs:
+		if left <= 0:
+			break
+		if not (raw is Dictionary):
+			continue
+		var d: Dictionary = (raw as Dictionary).duplicate(true)
+		var take := mini(int(d.get("max", d.get("amount", 0))), left)
+		if take <= 0:
+			continue
+		d["amount"] = take
+		defaults.append(d)
+		left -= take
+	var req := ChoiceRequest.new()
+	req.kind = AhcEnums.ChoiceKind.ASSIGN_AMOUNT
+	req.decider_id = inv_id
+	req.prompt_id = prompt_id
+	req.options = defaults.duplicate(true)
+	req.context = {"candidates": legs.duplicate(true), "max_total": 5}
+	req.default_policy = &"first_option"
+	req.deadline_ms = -1
+	var pick: Variant = ask(req, game_ctx)
+	if pick is Array:
+		return (pick as Array).duplicate(true)
+	last_used_default = true
+	return defaults.duplicate(true)
+
+
 ## Assign 伤害：静态会话；确认腿表或逾期用默认（DamageAssigner）。
 func ask_assign_damage(
 	game_ctx: GameContext,

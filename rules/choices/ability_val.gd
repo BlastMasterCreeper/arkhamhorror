@@ -37,7 +37,7 @@ static func eval(
 		if key == "causing_flow":
 			return _eval_causing_flow(game_ctx, step_fields)
 		if step_fields.has(key):
-			return StringName(str(step_fields[key]))
+			return _preserve_step_value(step_fields[key])
 		return &""
 	if d.has("causing"):
 		return _eval_causing(d["causing"], game_ctx, controller_id, step_fields, source_card_id)
@@ -345,7 +345,7 @@ static func _eval_ref_or_lit(
 	controller_id: StringName,
 	source_card_id: StringName,
 	step_fields: Dictionary = {}
-) -> StringName:
+) -> Variant:
 	match token:
 		"controller":
 			return controller_id
@@ -376,13 +376,22 @@ static func _eval_ref_or_lit(
 
 static func _eval_memory(
 	key: String, game_ctx: GameContext, controller_id: StringName
-) -> StringName:
+) -> Variant:
 	if key == "" or game_ctx == null or game_ctx.memory == null or controller_id == &"":
 		return &""
 	var v: Variant = game_ctx.memory.get_referent(controller_id, StringName(key))
 	if v == null or str(v) == "":
 		return &""
-	return StringName(str(v))
+	return _preserve_step_value(v)
+
+
+## 集合 / 字典 / 数值保持原形；标量转 StringName（含 entity id）。
+static func _preserve_step_value(raw: Variant) -> Variant:
+	if raw is Array or raw is Dictionary:
+		return raw
+	if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT or typeof(raw) == TYPE_BOOL:
+		return raw
+	return StringName(str(raw))
 
 
 static func _is_known_place(place: StringName) -> bool:

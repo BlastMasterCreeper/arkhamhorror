@@ -6,6 +6,8 @@ const INV_EACH: StringName = &"each_investigator"
 
 var kind: AhcEnums.CompositionNodeKind = AhcEnums.CompositionNodeKind.SEQ
 var children: Array[CompositionNode] = []
+## Grimoire Then：before CREATED≥1 才跑 then。
+var then_created_gate: bool = false
 var inv_id: StringName = &""
 var card_id: StringName = &""
 var atom_op: AhcEnums.AtomOp = AhcEnums.AtomOp.MOVE_CARD
@@ -94,6 +96,12 @@ static func seq(nodes: Array) -> CompositionNode:
 	n.kind = AhcEnums.CompositionNodeKind.SEQ
 	for child in nodes:
 		n.children.append(child as CompositionNode)
+	return n
+
+
+static func then_gate(before: CompositionNode, then_n: CompositionNode) -> CompositionNode:
+	var n := seq([before, then_n])
+	n.then_created_gate = true
 	return n
 
 

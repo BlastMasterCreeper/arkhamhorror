@@ -404,6 +404,18 @@ pub enum ResponseFireBody {
         token_type: String,
         key: String,
     },
+    /// Read `snap.run.memory[ns][key]` → ChronicleRemember (Assign 后 legs 可读).
+    RememberRunMemory {
+        ns: String,
+        key: String,
+        remember_as: String,
+    },
+    /// Reduce already-assigned pending points (`seq.effect.reduce` stand-in).
+    ReduceAssigned {
+        shares: Vec<serde_json::Value>,
+        max_total: i32,
+        remember_as: String,
+    },
     /// Eff algebra leaf under the ability-resolve nest (Composition stand-in).
     Eff(Eff),
 }
@@ -706,6 +718,46 @@ fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), S
                 &[Intent::ChronicleRemember {
                     key: key.clone(),
                     value: n.to_string(),
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+        ResponseFireBody::RememberRunMemory {
+            ns,
+            key,
+            remember_as,
+        } => {
+            let value = snap
+                .run
+                .memory
+                .get(ns)
+                .and_then(|m| m.get(key))
+                .cloned()
+                .unwrap_or_default();
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::ChronicleRemember {
+                    key: remember_as.clone(),
+                    value,
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+        ResponseFireBody::ReduceAssigned {
+            shares,
+            max_total,
+            remember_as,
+        } => {
+            let cancelled = crate::damage::reduce_assigned_pending(snap, shares, *max_total);
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::ChronicleRemember {
+                    key: remember_as.clone(),
+                    value: cancelled.to_string(),
                 }],
             )
             .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;

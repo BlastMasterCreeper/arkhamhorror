@@ -97,6 +97,8 @@ func _run_node(node: CompositionNode) -> void:
 ## SEQ：select/pick_target 后的兄弟作为 viability_tail（未显式标注且未 skip）。
 func _run_seq(node: CompositionNode) -> void:
 	for i in node.children.size():
+		if node.then_created_gate and i > 0 and not _last_step_created:
+			return
 		var child: CompositionNode = node.children[i]
 		_maybe_attach_viability_tail(child, node.children, i)
 		_run_node(child)
@@ -1208,6 +1210,8 @@ func _execute_pick_target(node: CompositionNode) -> bool:
 	var spec := _selection_spec_of(node)
 	if spec == null or spec.filter == null:
 		return false
+	if spec.choice_kind == AhcEnums.ChoiceKind.ASSIGN_AMOUNT:
+		return _execute_assign_amount(node, spec, inv_id)
 	var candidates := CandidateEnumerator.enumerate(
 		spec.filter, _game_ctx, inv_id, node.card_id
 	)
@@ -1282,6 +1286,63 @@ func _selection_spec_of(node: CompositionNode) -> SelectionSpec:
 	)
 
 
+func _execute_assign_amount(
+	node: CompositionNode, spec: SelectionSpec, inv_id: StringName
+) -> bool:
+	var candidates := CandidateEnumerator.enumerate(
+		spec.filter, _game_ctx, inv_id, node.card_id
+	)
+	var legs: Array = []
+	for cid in candidates:
+		var cap := CandidateEnumerator.amount_leg_capacity(cid, _game_ctx, inv_id)
+		if cap <= 0:
+			continue
+		var parts := str(cid).split("|")
+		legs.append({
+			"id": cid,
+			"subject_id": StringName(parts[0]) if parts.size() > 0 else cid,
+			"kind": StringName(parts[1]) if parts.size() > 1 else &"damage",
+			"amount": 0,
+			"max": cap,
+		})
+	if legs.is_empty():
+		_last_step_created = false
+		return false
+	var picked: Variant = []
+	if _game_ctx.interaction != null:
+		picked = _game_ctx.interaction.ask_assign_amount(
+			_game_ctx, inv_id, legs, spec.prompt_id
+		)
+	else:
+		picked = _default_assign_amount(legs, 5)
+	if not (picked is Array):
+		picked = []
+	_apply_choice_bind(inv_id, spec, picked)
+	var total := 0
+	for raw in picked as Array:
+		if raw is Dictionary:
+			total += maxi(int((raw as Dictionary).get("amount", 0)), 0)
+	_last_step_created = total > 0
+	return true
+
+
+static func _default_assign_amount(legs: Array, max_total: int) -> Array:
+	var left := maxi(max_total, 0)
+	var out: Array = []
+	for raw in legs:
+		if left <= 0:
+			break
+		if not (raw is Dictionary):
+			continue
+		var d: Dictionary = (raw as Dictionary).duplicate(true)
+		var take := mini(int(d.get("max", 0)), left)
+		d["amount"] = take
+		left -= take
+		if take > 0:
+			out.append(d)
+	return out
+
+
 func _apply_choice_bind(
 	controller_id: StringName, spec: SelectionSpec, picked: Variant
 ) -> void:
@@ -1289,6 +1350,9 @@ func _apply_choice_bind(
 		return
 	var key := spec.bind_key if spec.bind_key != &"" else &"picked"
 	match spec.bind_shape:
+		&"amount_shares":
+			var shares: Array = picked as Array if picked is Array else []
+			_game_ctx.memory.set_referent(controller_id, key, shares)
 		&"entity_list", &"order":
 			var list: Array[StringName] = []
 			if picked is Array:
@@ -2162,6 +2226,8 @@ func _execute_nest_ir_flow(node: CompositionNode) -> bool:
 	## IR Val（causing / ref / lit / …）在 nest 前求值为标量。
 	_resolve_ir_env_vals(params, inv_id, node.card_id)
 	var result := _nest_or_direct(node.nest_flow_id, params)
+	if result.has("created"):
+		return bool(result.get("created", false))
 	return bool(result.get("ok", false)) or bool(result.get("created", false))
 
 
@@ -2171,9 +2237,7 @@ func _resolve_ir_env_vals(
 ) -> void:
 	var steps: Dictionary = {}
 	if _game_ctx != null and _game_ctx.sequences != null:
-		var trigger := _game_ctx.sequences.current_trigger()
-		if trigger != null:
-			steps = trigger.payload.duplicate()
+		steps = _game_ctx.sequences.merged_payload()
 	for k in params.keys():
 		params[k] = _resolve_ir_val_deep(params[k], inv_id, source_card_id, steps)
 	## 已定实体目标：补 primary_id / enemy_id / card_id，供 deal/take_control 读。

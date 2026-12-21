@@ -43,6 +43,210 @@ use crate::zone::LeaveRoutes;
 pub const DEAL_FLOW: &str = "seq.effect.deal";
 /// Named flow: assignable deal — Assign → will-take → Apply.
 pub const DEAL_ASSIGNABLE_FLOW: &str = "seq.effect.deal.assignable";
+/// Reduce already-assigned damage and/or horror points (paper *Cancel ≤N* on 01684).
+pub const REDUCE_FLOW: &str = "seq.effect.reduce";
+
+fn stamp_assignable_payload(
+    rt: &mut SeqRuntime,
+    primary: &str,
+    dmg_plan: &AmountPlan,
+    hor_plan: &AmountPlan,
+) {
+    let mut legs = Vec::new();
+    let mut subjects = Vec::new();
+    for leg in &dmg_plan.legs {
+        if leg.amount <= 0 {
+            continue;
+        }
+        legs.push(serde_json::json!({
+            "id": leg.subject_id,
+            "kind": "damage",
+            "amount": leg.amount,
+        }));
+        if !subjects.iter().any(|s| s == &leg.subject_id) {
+            subjects.push(leg.subject_id.clone());
+        }
+    }
+    for leg in &hor_plan.legs {
+        if leg.amount <= 0 {
+            continue;
+        }
+        legs.push(serde_json::json!({
+            "id": leg.subject_id,
+            "kind": "horror",
+            "amount": leg.amount,
+        }));
+        if !subjects.iter().any(|s| s == &leg.subject_id) {
+            subjects.push(leg.subject_id.clone());
+        }
+    }
+    rt.patch_current_payload([
+        ("target".into(), primary.to_string()),
+        ("legs".into(), serde_json::Value::Array(legs).to_string()),
+        (
+            "subjects".into(),
+            serde_json::to_string(&subjects).unwrap_or_else(|_| "[]".into()),
+        ),
+    ]);
+}
+
+fn store_pending_plans(snap: &mut Snapshot, dmg_plan: &AmountPlan, hor_plan: &AmountPlan) {
+    let mem = snap.run.memory.entry("deal".into()).or_default();
+    mem.insert(
+        "pending_damage".into(),
+        serde_json::to_string(&plan_legs_json(dmg_plan, "damage")).unwrap_or_else(|_| "[]".into()),
+    );
+    mem.insert(
+        "pending_horror".into(),
+        serde_json::to_string(&plan_legs_json(hor_plan, "horror")).unwrap_or_else(|_| "[]".into()),
+    );
+}
+
+fn plan_legs_json(plan: &AmountPlan, kind: &str) -> Vec<serde_json::Value> {
+    plan.legs
+        .iter()
+        .filter(|leg| leg.amount > 0)
+        .map(|leg| {
+            serde_json::json!({
+                "id": leg.subject_id,
+                "kind": kind,
+                "amount": leg.amount,
+            })
+        })
+        .collect()
+}
+
+fn reload_pending_plans(snap: &Snapshot, dmg_plan: &mut AmountPlan, hor_plan: &mut AmountPlan) {
+    let Some(mem) = snap.run.memory.get("deal") else {
+        return;
+    };
+    if let Some(raw) = mem.get("pending_damage") {
+        apply_pending_json(dmg_plan, raw);
+    }
+    if let Some(raw) = mem.get("pending_horror") {
+        apply_pending_json(hor_plan, raw);
+    }
+}
+
+fn apply_pending_json(plan: &mut AmountPlan, raw: &str) {
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return;
+    };
+    plan.legs.clear();
+    let mut total = 0;
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let amount = item.get("amount").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+        if id.is_empty() || amount <= 0 {
+            continue;
+        }
+        total += amount;
+        plan.legs.push(crate::amount::AmountLeg {
+            subject_id: id,
+            amount,
+        });
+    }
+    plan.amount = total;
+}
+
+/// Reduce already-assigned damage and/or horror points (pending AmountPlan legs).
+/// `shares` = `[{id, kind, amount}]` or `[{id: "subject|kind", amount}]`.
+/// Returns cancelled point total (0 = no CREATED).
+pub fn reduce_assigned_pending(
+    snap: &mut Snapshot,
+    shares: &[serde_json::Value],
+    max_total: i32,
+) -> i32 {
+    let cap = max_total.max(0);
+    if cap <= 0 {
+        return 0;
+    }
+    let mut dmg = pending_json(snap, "pending_damage");
+    let mut hor = pending_json(snap, "pending_horror");
+    let mut cancelled = 0;
+    for share in shares {
+        if cancelled >= cap {
+            break;
+        }
+        let (sid, kind, want) = parse_share(share);
+        if sid.is_empty() || want <= 0 {
+            continue;
+        }
+        let take = want.min(cap - cancelled);
+        let legs = if kind == "horror" { &mut hor } else { &mut dmg };
+        cancelled += subtract_json_leg(legs, &sid, take);
+    }
+    if cancelled > 0 {
+        let mem = snap.run.memory.entry("deal".into()).or_default();
+        mem.insert(
+            "pending_damage".into(),
+            serde_json::Value::Array(dmg).to_string(),
+        );
+        mem.insert(
+            "pending_horror".into(),
+            serde_json::Value::Array(hor).to_string(),
+        );
+    }
+    cancelled
+}
+
+fn pending_json(snap: &Snapshot, key: &str) -> Vec<serde_json::Value> {
+    snap.run
+        .memory
+        .get("deal")
+        .and_then(|m| m.get(key))
+        .and_then(|raw| serde_json::from_str::<Vec<serde_json::Value>>(raw).ok())
+        .unwrap_or_default()
+}
+
+fn parse_share(share: &serde_json::Value) -> (String, String, i32) {
+    let mut sid = share
+        .get("subject_id")
+        .or_else(|| share.get("id"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let mut kind = share
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if kind.is_empty() {
+        if let Some((left, right)) = sid.split_once('|') {
+            kind = right.to_string();
+            sid = left.to_string();
+        } else {
+            kind = "damage".into();
+        }
+    }
+    let amount = share.get("amount").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    (sid, kind, amount)
+}
+
+fn subtract_json_leg(legs: &mut Vec<serde_json::Value>, sid: &str, want: i32) -> i32 {
+    let mut got = 0;
+    for leg in legs.iter_mut() {
+        if got >= want {
+            break;
+        }
+        let id = leg.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        if id != sid {
+            continue;
+        }
+        let amt = leg.get("amount").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+        let cut = amt.min(want - got);
+        if let Some(obj) = leg.as_object_mut() {
+            obj.insert("amount".into(), serde_json::json!(amt - cut));
+        }
+        got += cut;
+    }
+    legs.retain(|leg| leg.get("amount").and_then(|v| v.as_i64()).unwrap_or(0) > 0);
+    got
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Affliction {
@@ -655,9 +859,14 @@ pub fn deal_assignable_bundle(
                 assign(&mut hor_plan, &h_parts)
                     .map_err(|e| SeqError::Halt(format!("assign_horror:{e:?}")))?;
             }
-            // Assign 完成 → 将承窗（WOULD 早档 / WHEN = when you take）。
+            // Assign 完成 → 戳 legs / subjects / target，再开将承窗。
+            store_pending_plans(snap, &dmg_plan, &hor_plan);
+            stamp_assignable_payload(rt, &primary, &dmg_plan, &hor_plan);
             rt.offer_slot(snap, TimingSlot::Would)?;
+            reload_pending_plans(snap, &mut dmg_plan, &mut hor_plan);
+            stamp_assignable_payload(rt, &primary, &dmg_plan, &hor_plan);
             rt.offer_slot(snap, TimingSlot::When)?;
+            reload_pending_plans(snap, &mut dmg_plan, &mut hor_plan);
             let at_will_take = snap.token_on_card(&primary, "damage");
             snap.run
                 .memory
@@ -1391,6 +1600,93 @@ mod tests {
         assert_eq!(snap.token_on_card("inv1", "damage"), 1);
         assert_eq!(snap.token_on_card("asset1", "damage"), 2);
         assert!(rt.fire_log.iter().any(|id| id == "will_take"));
+    }
+
+    #[test]
+    fn assignable_would_sees_legs_and_reduce_before_apply() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: crate::choice::AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced(
+                "would_legs",
+                DEAL_ASSIGNABLE_FLOW,
+                TimingSlot::Would,
+                "src_legs",
+            ),
+            ResponseFireBody::RememberRunMemory {
+                ns: "deal".into(),
+                key: "pending_damage".into(),
+                remember_as: "would_legs".into(),
+            },
+        ));
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::forced(
+                "would_reduce",
+                DEAL_ASSIGNABLE_FLOW,
+                TimingSlot::Would,
+                "src_reduce",
+            ),
+            ResponseFireBody::ReduceAssigned {
+                shares: vec![serde_json::json!({"id": "inv1", "kind": "damage", "amount": 2})],
+                max_total: 5,
+                remember_as: "cancelled".into(),
+            },
+        ));
+
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            3,
+            &[],
+        )
+        .unwrap();
+
+        let legs = snap
+            .data
+            .facts
+            .chronicle
+            .remembered
+            .get("would_legs")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            legs.contains("inv1") && legs.contains("damage"),
+            "WOULD must see assigned legs, got {legs}"
+        );
+        assert_eq!(
+            snap.data
+                .facts
+                .chronicle
+                .remembered
+                .get("cancelled")
+                .map(String::as_str),
+            Some("2")
+        );
+        assert_eq!(rep.dealt, 1);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+    }
+
+    #[test]
+    fn reduce_zero_points_is_noop() {
+        let mut snap = inv_assignable_snap();
+        snap.run.memory.entry("deal".into()).or_default().insert(
+            "pending_damage".into(),
+            r#"[{"id":"inv1","kind":"damage","amount":3}]"#.into(),
+        );
+        let cancelled = reduce_assigned_pending(
+            &mut snap,
+            &[serde_json::json!({"id": "inv1", "kind": "damage", "amount": 0})],
+            5,
+        );
+        assert_eq!(cancelled, 0);
     }
 
     #[test]
