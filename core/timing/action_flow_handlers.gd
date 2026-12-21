@@ -136,17 +136,8 @@ static func _nest_fight(
 	var enemy_id: StringName = gate.get("enemy_id", &"")
 	var source_card: StringName = extra.get("source_card_id", &"") as StringName
 	var cause_source: StringName = DefeatFlow.cause_source_for_actor(inv_id, source_card)
-	var dmg_plan := AmountPlan.attack_damage_single(enemy_id, 1)
-	if game_ctx.modifiers != null:
-		dmg_plan = game_ctx.modifiers.apply_to_amount_plan(dmg_plan, inv_id, game_ctx)
-	var deal_amt := maxi(dmg_plan.amount, 0)
-	var st7 := SkillTestSt7Plan.new()
-	if deal_amt > 0:
-		var deal := CompositionNode.nest_damage(
-			inv_id, &"damage", deal_amt, false, &"enemy", source_card
-		)
-		deal.enemy_ref_id = enemy_id
-		st7.on_success = deal
+	## ST.7 再折 ATTACK_DAMAGE：ST.6 AFTER 才挂上的 THIS_SKILL_TEST 修正此时才可见。
+	## 禁在 nest 检定前 apply_to_amount_plan 后把 deal 量烤进 Composition。
 	var fight_damage: int = int(extra.get("fight_damage", 1))
 	return catalog.nest(
 		game_ctx,
@@ -157,7 +148,12 @@ static func _nest_fight(
 			"difficulty_bind": &"enemy_fight",
 			"target_enemy_id": enemy_id,
 			"test_kind": &"attack",
-			"st7_plan": st7,
+			"fight_attack_damage": {
+				"inv_id": inv_id,
+				"enemy_id": enemy_id,
+				"base": 1,
+				"cause_source": cause_source,
+			},
 			"fight_fail_redirect": {
 				"inv_id": inv_id,
 				"enemy_id": enemy_id,

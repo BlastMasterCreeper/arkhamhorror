@@ -36,6 +36,32 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 		SkillTestSt7Composition.register_fail_by_loop(
 			test, game_ctx, st7_body as CompositionNode
 		)
+	## Fight 外壳：ST.7 success → AmountPlan(ATTACK_DAMAGE) 此时再折 THIS_SKILL_TEST 修正。
+	## 查询站 MOD-Q-ATTACK-DAMAGE：攻击成功后、伤害落点前（06 §16.3）。
+	var fight_dmg: Variant = params.get("fight_attack_damage", null)
+	if fight_dmg is Dictionary:
+		var atk: Dictionary = fight_dmg as Dictionary
+		var atk_inv: StringName = atk.get("inv_id", inv_id) as StringName
+		var atk_enemy: StringName = atk.get("enemy_id", target_enemy) as StringName
+		var atk_base: int = int(atk.get("base", 1))
+		var atk_cause: StringName = atk.get(
+			"cause_source", params.get("cause_source", &"")
+		) as StringName
+		test.enqueue_st7_success(
+			SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+			func(_ctx: SkillTestContext) -> void:
+				var plan := AmountPlan.attack_damage_single(atk_enemy, atk_base)
+				if game_ctx.modifiers != null:
+					plan = game_ctx.modifiers.apply_to_amount_plan(
+						plan, atk_inv, game_ctx
+					)
+				ModifierEngine.settle_amount_plan(
+					game_ctx,
+					plan,
+					{"cause_source": atk_cause, "inv_id": atk_inv}
+				),
+			&"fight.damage"
+		)
 	## Fight 外壳：ST.7 fail → 失败转嫁（仍在 ST.7 内，非 post-pop）。
 	var redirect: Variant = params.get("fight_fail_redirect", null)
 	if redirect is Dictionary:
