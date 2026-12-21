@@ -339,7 +339,9 @@ static func build_ask(ask: Variant, bind: AbilityBindContext) -> CompositionNode
 	var ask_kind := str(d.get("kind", "pick_entity"))
 	var spec: SelectionSpec
 	if ask_kind == "assign_amount":
-		spec = SelectionSpec.assign_amount(filter, ask_id, bind_key)
+		spec = SelectionSpec.assign_amount(
+			filter, ask_id, bind_key, int(d.get("max_total", -1))
+		)
 	else:
 		spec = SelectionSpec.pick_entity(filter, ask_id, bind_key)
 	var select_n := CompositionNode.select_entities(bind.controller_id, spec, bind.card_id)

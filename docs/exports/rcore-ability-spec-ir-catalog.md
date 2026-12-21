@@ -9473,6 +9473,7 @@
               "ask_id": "01684:cancel_assign",
               "kind": "assign_amount",
               "bind_key": "cancel_shares",
+              "max_total": 5,
               "candidates": {
                 "filter": {
                   "entity": "amount_leg",
@@ -9489,7 +9490,6 @@
                   "flow_id": "seq.effect.cancel_damage_horror",
                   "env": {
                     "amount_plan": "memory:cancel_shares",
-                    "max_total": 5,
                     "bind_cancelled": "cancelled_amount"
                   }
                 }

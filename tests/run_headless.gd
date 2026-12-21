@@ -6173,7 +6173,7 @@ func _test_adb_guard_dog_e2e() -> bool:
 
 
 func _test_adb_ir_load_01684() -> bool:
-	## 01684：WOULD hook + assign_amount + seq.effect.cancel_damage_horror（禁 interrupt.cancel / reduce 翻译）。
+	## 01684：WOULD hook + assign_amount max_total 5 + seq.effect.cancel_damage_horror。
 	ArkhamDbCardLoader.load_revised_core()
 	if not CardRegistry.has_ability_spec_ir(&"01684"):
 		return false

@@ -190,10 +190,11 @@ func ask_assign_amount(
 	game_ctx: GameContext,
 	inv_id: StringName,
 	legs: Array,
-	prompt_id: StringName = &"assign:amount"
+	prompt_id: StringName = &"assign:amount",
+	max_total: int = 5
 ) -> Array:
 	var defaults: Array = []
-	var left := 5
+	var left := maxi(max_total, 0)
 	for raw in legs:
 		if left <= 0:
 			break
@@ -211,7 +212,7 @@ func ask_assign_amount(
 	req.decider_id = inv_id
 	req.prompt_id = prompt_id
 	req.options = defaults.duplicate(true)
-	req.context = {"candidates": legs.duplicate(true), "max_total": 5}
+	req.context = {"candidates": legs.duplicate(true), "max_total": maxi(max_total, 0)}
 	req.default_policy = &"first_option"
 	req.deadline_ms = -1
 	var pick: Variant = ask(req, game_ctx)

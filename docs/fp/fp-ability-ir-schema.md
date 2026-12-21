@@ -419,7 +419,8 @@ EffIr =
   | Then { before: SeqGroup, then: SeqGroup } // Grimoire **Then**
   | And { left: SeqGroup, right: SeqGroup }   // Grimoire **And**
   | If { pred: Cond, then: EffIr, else: EffIr }
-  | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, cont: EffIr }
+  | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, max_total?: i32, cont: EffIr }
+  // `max_total`：`assign_amount` 点数上限（纸面 *up to N*）。Ask 约束份额；**不是** flow env。
   // ST.7 slots **only** on SkillTest (**ban** flow.on_success / nested `"st7"` / `env.st7_plan`)
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
 // **禁**卡面私货 `candidates.assigned`。多目标 / `assign_amount` 与其它卡同形：结构化 filter。
@@ -427,7 +428,7 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 // entity ∈ enemy|investigator|location|card|**amount_leg**
 // `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
 // `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
-// 01684 = hook `seq.effect.deal.assignable` **WOULD** + `assign_amount` + filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。翻译只写 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。handler 拆封为减少已分配点数；翻译层不写 reduce / inner。env：`amount_plan`、`max_total`、`bind_cancelled`。腿读当前帧；**禁** `legs: {step: legs}`。
+// 01684 = hook `seq.effect.deal.assignable` **WOULD** + `assign_amount` + Ask `max_total: 5` + filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。翻译只写 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。handler 拆封为减少已分配点数；翻译层不写 reduce / inner。env：`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -444,7 +445,7 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 | `Then` | 前后侧 + CREATED 门闩 | 例：`{ "then": { "before": {flow}, "then": {flow} } }`；**≠** `If.then` |
 | `And` | 两侧 + After 整组优先 | 例：`{ "and": { "left": {flow}, "right": {flow} } }` |
 | `If` | `If { pred, then, else }` | pred 用 `Cond`；求值只读世界 |
-| `Ask` | `Ask { … }` | 结构化 `candidates`；**无**短语 `candidates_spec`；**无** `default_spec` |
+| `Ask` | `Ask { … }` | 结构化 `candidates`；**无**短语 `candidates_spec`；**无** `default_spec`。`assign_amount` 上限用 **`max_total`** |
 
 ### 5.0 §Then / §And（Grimoire 连接词 · 一等）
 
@@ -601,7 +602,7 @@ EnvValue =
 | `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
 | `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.on_begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
-| `seq.effect.cancel_damage_horror` | 取消伤害/恐惧（01684 纸面 *Cancel ≤N*）。翻译只写此名。handler 拆封为减少**已分配**伤/恐点数；内部 reduce **不**进白名单。env：`amount_plan`、`max_total`、`bind_cancelled`。腿读当前帧；**禁** `legs: {step: legs}`。**≠** `seq.interrupt.cancel`；**≠** IMPACT。0 点 → CREATED 0 |
+| `seq.effect.cancel_damage_horror` | 取消伤害/恐惧（01684 纸面 *Cancel ≤N*）。翻译只写此名。handler 拆封为减少**已分配**伤/恐点数；内部 reduce **不**进白名单。env：`amount_plan`、`bind_cancelled`。上限 N 在 Ask `max_total`，**不**在 flow env。腿读当前帧；**禁** `legs: {step: legs}`。**≠** `seq.interrupt.cancel`；**≠** IMPACT。0 点 → CREATED 0 |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
 | `seq.engage` | 交战核（12113 mode=effect） |
 | `seq.effect.discover_clue` | 发现线索（12022） |
@@ -894,6 +895,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`。`CandidateFilter.in` + `FilterEntity::AmountLeg`。01684 点数宇宙 = `amount_leg`/`in: step.legs`（**≠** `subjects` 接收者）；AmountPlan Assign 确认份额 |
+| 2026-12-21 | **01684**：*up to 5* 挪到 Ask **`max_total`**；flow env 去掉 `max_total`。hook 仍 **WOULD** |
 | 2026-12-21 | **01684**：翻译命名流程 **`seq.effect.cancel_damage_horror`**；handler 拆封减少已分配点数。hook 仍 **WOULD**。信封无 `legs` 抄写 |
 | 2026-12-21 | **01684**：hook **WOULD**（非 WHEN）。纸面 Cancel 统称 → 信封 **`seq.effect.reduce`**。候选腿 = 你或你控制的卡（FAQ 2.12）。Then 获 `cancelled_amount`；0 点不结算 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |

@@ -14,10 +14,14 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	)
 	if inv_id == &"":
 		return {"ok": false, "created": false, "cancelled": 0}
-	var max_total := int(params.get("max_total", 5))
+	## 上限由 Ask.max_total 约束份额；流程只按已确认份额减点。
 	var shares: Array = _shares_of(game_ctx, inv_id, params)
+	var share_sum := 0
+	for raw in shares:
+		if raw is Dictionary:
+			share_sum += maxi(int((raw as Dictionary).get("amount", 0)), 0)
 	var cancelled := DamagePipeline.reduce_assigned_legs(
-		game_ctx, inv_id, shares, max_total
+		game_ctx, inv_id, shares, share_sum
 	)
 	var bind_key := StringName(str(params.get("bind_cancelled", "cancelled_amount")))
 	if bind_key == &"":

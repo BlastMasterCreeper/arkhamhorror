@@ -906,6 +906,9 @@ pub enum EffIr {
         kind: String,
         candidates: CandidatesIr,
         bind_key: String,
+        /// `assign_amount` 点数上限（纸面 *up to N*）。Ask 约束份额；**不是** flow env。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_total: Option<i32>,
         cont: Box<EffIr>,
     },
 }
@@ -1818,11 +1821,19 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
         EffIr::Ask {
             bind_key,
             candidates,
+            max_total,
             cont,
             ..
         } => {
             if bind_key.is_empty() {
                 return Err(AbilityIrError::AskEmptyBind);
+            }
+            if let Some(n) = max_total {
+                if *n < 0 {
+                    return Err(AbilityIrError::Serde(
+                        "ask max_total must be >= 0".into(),
+                    ));
+                }
             }
             validate_candidates(candidates)?;
             validate_eff(cont)
@@ -4044,9 +4055,10 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 /// PI universe = current AmountPlan **assigned amounts** (`entity: amount_leg`,
 /// `in: step.legs`), **not** recipients (`step.subjects`). FAQ 2.12: *dealt to you*
 /// includes cards you control → `controlled_by: controller`. AmountPlan Assign
-/// confirms cancel quantities (≤5). **No** card-specific `candidates.assigned`.
-/// Envelope env: `amount_plan` / `max_total` / `bind_cancelled` only. Handler
-/// reads assigned legs from the current frame; **no** `legs: {step: legs}` copy.
+/// confirms cancel quantities. Ask **`max_total: 5`** is the *up to 5* cap
+/// (**not** flow env). **No** card-specific `candidates.assigned`.
+/// Envelope env: `amount_plan` / `bind_cancelled` only. Handler reads assigned
+/// legs from the current frame and reduces the bound shares; **no** `legs: {step: legs}` copy.
 ///
 /// Hook `seq.effect.deal.assignable` WOULD — after Assign, before Apply.
 /// Assign PI itself is not a timing slot. `step.legs` must be readable before WOULD opens.
@@ -4078,6 +4090,7 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
             "ask_id": "01684:cancel_assign",
             "kind": "assign_amount",
             "bind_key": "cancel_shares",
+            "max_total": 5,
             "candidates": {
               "filter": {
                 "entity": "amount_leg",
@@ -4094,7 +4107,6 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
                 "flow_id": "seq.effect.cancel_damage_horror",
                 "env": {
                   "amount_plan": "memory:cancel_shares",
-                  "max_total": 5,
                   "bind_cancelled": "cancelled_amount"
                 }
               }
@@ -22909,12 +22921,14 @@ mod tests {
                         kind,
                         bind_key,
                         candidates,
+                        max_total,
                         cont,
                         ..
                     } => {
                         assert_eq!(ask_id, "01684:cancel_assign");
                         assert_eq!(kind, "assign_amount");
                         assert_eq!(bind_key, "cancel_shares");
+                        assert_eq!(*max_total, Some(5));
                         match candidates {
                             CandidatesIr::Filter(f) => {
                                 assert_eq!(f.entity, FilterEntity::AmountLeg);
@@ -22938,7 +22952,10 @@ mod tests {
                                     env.get("amount_plan"),
                                     Some(&EnvValue::Str("memory:cancel_shares".into()))
                                 );
-                                assert_eq!(env.get("max_total"), Some(&EnvValue::Int(5)));
+                                assert!(
+                                    !env.contains_key("max_total"),
+                                    "up to 5 is Ask.max_total, not cancel_damage_horror env"
+                                );
                                 assert_eq!(
                                     env.get("bind_cancelled"),
                                     Some(&EnvValue::Str("cancelled_amount".into()))

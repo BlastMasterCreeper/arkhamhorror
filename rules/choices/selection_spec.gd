@@ -8,6 +8,8 @@ var choice_kind: AhcEnums.ChoiceKind = AhcEnums.ChoiceKind.PICK_TARGET
 var filter: CandidateFilter = null
 var min_picks: int = 1
 var max_picks: int = 1
+## `assign_amount` 点数上限（Ask.max_total）。-1 = 未写。
+var max_total: int = -1
 var prompt_id: StringName = &"pick:target"
 var decider: StringName = &"controller"
 var default_policy: StringName = &"first_option"
@@ -48,7 +50,8 @@ static func pick_entity(
 static func assign_amount(
 	filter: CandidateFilter,
 	prompt_id: StringName,
-	bind_key: StringName = &"cancel_shares"
+	bind_key: StringName = &"cancel_shares",
+	max_total: int = -1
 ) -> SelectionSpec:
 	var s := SelectionSpec.new()
 	s.choice_kind = AhcEnums.ChoiceKind.ASSIGN_AMOUNT
@@ -58,6 +61,7 @@ static func assign_amount(
 	s.bind_shape = &"amount_shares"
 	s.min_picks = 0
 	s.max_picks = 0
+	s.max_total = max_total
 	s.default_policy = &"first_option"
 	s.skip_viability = true
 	return s

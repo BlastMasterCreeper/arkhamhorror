@@ -1308,13 +1308,14 @@ func _execute_assign_amount(
 	if legs.is_empty():
 		_last_step_created = false
 		return false
+	var cap := spec.max_total if spec.max_total >= 0 else 5
 	var picked: Variant = []
 	if _game_ctx.interaction != null:
 		picked = _game_ctx.interaction.ask_assign_amount(
-			_game_ctx, inv_id, legs, spec.prompt_id
+			_game_ctx, inv_id, legs, spec.prompt_id, cap
 		)
 	else:
-		picked = _default_assign_amount(legs, 5)
+		picked = _default_assign_amount(legs, cap)
 	if not (picked is Array):
 		picked = []
 	_apply_choice_bind(inv_id, spec, picked)

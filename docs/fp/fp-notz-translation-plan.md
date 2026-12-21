@@ -284,7 +284,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | 卡 | 要点 |
 |---|---|
 | **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
-| **01684** I've had worse | Fast `deal.assignable` **WOULD**；通用 `assign_amount` + `amount_leg`/`in:legs`/`controlled_by` ≤5 → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
+| **01684** I've had worse | Fast `deal.assignable` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
 | **01685** Seeking Answers | Investigate + ST.7 replace discover 2 among connecting |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
 | **01687** Lockpicks | exhaust Investigate；`skill_add_characteristic:agility`；ST.7 not succeed-by≥2 → remove supply |
@@ -360,6 +360,7 @@ Schema：`StepField::SucceedBy`；转译样例用显式 `cmp`（`succeed_by_at_l
 | 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（取消攻击 PreImpact） |
 | 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, WOULD)`；可拆 draw 步 + nest |
 | 2026-12-10 | **01578 Cunning**：不进行躲避尝试；Action=能力属性；IR `seq.effect.evade` `automatic` |
+| 2026-12-21 | **01684**：*up to 5* 在 Ask `max_total`；flow 不带上限。hook 仍 WOULD |
 | 2026-12-21 | **01684**：命名流程 `seq.effect.cancel_damage_horror`；handler 拆封减少。hook 仍 WOULD |
 | 2026-12-21 | **01684**：WOULD + `seq.effect.reduce`（纸面 Cancel 统称）；FAQ 2.12 候选含控制支援 |
 | 2026-12-19 | **多目标 PI 通用化**：01684 = `assign_amount` + `amount_leg`/`in:legs`（点数≠`subjects`）；禁 `candidates.assigned` |
