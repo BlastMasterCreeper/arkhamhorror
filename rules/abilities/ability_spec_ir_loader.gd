@@ -371,11 +371,12 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 		env = (d["env"] as Dictionary).duplicate(true)
 	match str(flow_id):
 		"seq.effect.discover_clue":
-			## 多地份额 / Val 地点 / 非 controller 调查员：走 nest_ir，运行时求值。
+			## 多地份额 / 运行时地点 Val / 非 controller 调查员：走 nest_ir。
+			## `location_of` 仍走既有 nest_discover_clue（01522 等）。
 			if (
 				env.has("amount_plan")
 				or env.has("legs")
-				or typeof(env.get("location", null)) == TYPE_DICTIONARY
+				or _discover_location_needs_ir(env.get("location", null))
 				or str(env.get("investigator", "controller")) != "controller"
 			):
 				return _nest_ir_flow(flow_id, bind, env)
@@ -415,6 +416,14 @@ static func _nest_ir_flow(
 	if env.has("token"):
 		n.use_type = StringName(str(env.get("token")))
 	return n
+
+
+static func _discover_location_needs_ir(raw: Variant) -> bool:
+	## nest_discover_clue 只收静态地点规格；`location_of` / `lit` 已有占位解析。
+	if typeof(raw) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = raw
+	return not (d.has("location_of") or d.has("lit"))
 
 
 static func _env_location_spec(raw: Variant, bind: AbilityBindContext) -> StringName:
