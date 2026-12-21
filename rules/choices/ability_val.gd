@@ -653,8 +653,8 @@ static func _eval_mul(
 		right_v = d.get("right", d.get("1", null))
 	else:
 		return &"0"
-	var left := eval(left_v, game_ctx, controller_id, step_fields, source_card_id)
-	var right := eval(right_v, game_ctx, controller_id, step_fields, source_card_id)
+	var left: Variant = eval(left_v, game_ctx, controller_id, step_fields, source_card_id)
+	var right: Variant = eval(right_v, game_ctx, controller_id, step_fields, source_card_id)
 	var li := int(str(left)) if str(left).is_valid_int() else 0
 	var ri := int(str(right)) if str(right).is_valid_int() else 0
 	return StringName(str(li * ri))
