@@ -10,6 +10,8 @@ enum AbilityKind {
 	PLAY,
 	## Constant：进场 / 玩家夺取控制时武装 effects（WHILE_IN_PLAY Register）；非时点 handler。
 	CONSTANT,
+	## 技能卡投入效果（ST.7 队列 COMMITTED；非 Forced handler）。
+	SKILL,
 }
 
 var id: StringName = &""
@@ -226,6 +228,8 @@ static func _parse_kind(raw: Variant) -> AbilityKind:
 			return AbilityKind.PLAY
 		"constant":
 			return AbilityKind.CONSTANT
+		"skill":
+			return AbilityKind.SKILL
 		_:
 			return AbilityKind.FORCED
 

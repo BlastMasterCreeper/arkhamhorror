@@ -18,6 +18,7 @@ const FLOW_TO_MATCH := {
 	"seq.draw.encounter": &"draw_encounter",
 	"seq.effect.move": &"move",
 	"seq.skill_test.st_6_determine": &"skill_test_st6",
+	"seq.skill_test.st_7_apply": &"skill_test_st7",
 	"seq.ability.resolve": &"ability_resolve",
 }
 
@@ -370,8 +371,13 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 		env = (d["env"] as Dictionary).duplicate(true)
 	match str(flow_id):
 		"seq.effect.discover_clue":
-			## 多地份额：`amount_plan` / `legs` 走 nest_ir，DiscoverClueFlow 读腿。
-			if env.has("amount_plan") or env.has("legs"):
+			## 多地份额 / Val 地点 / 非 controller 调查员：走 nest_ir，运行时求值。
+			if (
+				env.has("amount_plan")
+				or env.has("legs")
+				or typeof(env.get("location", null)) == TYPE_DICTIONARY
+				or str(env.get("investigator", "controller")) != "controller"
+			):
 				return _nest_ir_flow(flow_id, bind, env)
 			var amount := int(env.get("amount", 1))
 			var loc := _env_location_spec(env.get("location", null), bind)

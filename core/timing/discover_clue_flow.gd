@@ -18,10 +18,11 @@ static func run_params(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var raw_legs: Variant = params.get("legs", null)
 	if raw_legs is Array and not (raw_legs as Array).is_empty():
 		return _run_legs(game_ctx, inv_id, raw_legs as Array)
+	var loc_raw: Variant = params.get("location_id", params.get("location", &""))
 	return run(
 		game_ctx,
 		inv_id,
-		params.get("location_id", &"") as StringName,
+		StringName(str(loc_raw)),
 		int(params.get("amount", 1))
 	)
 

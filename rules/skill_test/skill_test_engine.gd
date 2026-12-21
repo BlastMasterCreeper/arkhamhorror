@@ -390,8 +390,27 @@ func _nest_st6_determine(ctx: SkillTestContext) -> void:
 
 func step_apply_results(ctx: SkillTestContext) -> Dictionary:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_7_APPLY
+	## 可拆 ST.7 信封：payload 供投入技能 Cond / 地点指称。
+	if (
+		_game_ctx != null
+		and _game_ctx.sequence_catalog != null
+		and _game_ctx.sequence_catalog.has_flow(&"seq.skill_test.st_7_apply")
+	):
+		_game_ctx.sequence_catalog.nest(
+			_game_ctx, &"seq.skill_test.st_7_apply", _st7_payload(ctx)
+		)
+	else:
+		apply_st7_inline(ctx)
+	_advance_step(AhcEnums.SkillTestStep.ST_7_APPLY, ctx)
+	return {"ok": true, "applied": ctx.st7_apply_log.duplicate()}
+
+
+func apply_st7_inline(ctx: SkillTestContext) -> Dictionary:
+	if ctx == null:
+		return {"ok": false, "error": "no_test", "applied": []}
 	## FAQ：本批效果先确定，再内联 one at a time（非 Simultaneous flush）。
 	SkillTestSt7Composition.bridge_legacy_callables(ctx)
+	SkillTestSt7Composition.enqueue_committed_skills(ctx, _game_ctx)
 	var batch: Array = SkillTestSt7Composition.collect_batch(ctx)
 	ctx.st7_apply_log.clear()
 	for raw in batch:
@@ -404,8 +423,35 @@ func step_apply_results(ctx: SkillTestContext) -> Dictionary:
 		ctx.success_applied = true
 	else:
 		ctx.fail_applied = true
-	_advance_step(AhcEnums.SkillTestStep.ST_7_APPLY, ctx)
 	return {"ok": true, "applied": ctx.st7_apply_log.duplicate()}
+
+
+func _st7_payload(ctx: SkillTestContext) -> Dictionary:
+	var succeed_by := 0
+	if ctx.success:
+		succeed_by = maxi(ctx.modified_value - ctx.difficulty, 0)
+	var target: StringName = ctx.target_enemy_id
+	if target == &"":
+		target = ctx.target_location_id
+	return {
+		"inv_id": ctx.performing_investigator,
+		"controller_id": ctx.performing_investigator,
+		"performing": ctx.performing_investigator,
+		"performing_investigator": ctx.performing_investigator,
+		"actor": ctx.performing_investigator,
+		"success": ctx.success,
+		"fail_by": ctx.fail_by,
+		"succeed_by": succeed_by,
+		"test_kind": ctx.test_kind,
+		"skill": ctx.skill,
+		"test_id": ctx.id,
+		"target": target,
+		"target_enemy_id": ctx.target_enemy_id,
+		"location_id": ctx.target_location_id,
+		"location": ctx.target_location_id,
+		"modified_value": ctx.modified_value,
+		"difficulty": ctx.difficulty,
+	}
 
 
 func step_end(ctx: SkillTestContext, game_ctx: GameContext = null) -> void:

@@ -660,6 +660,17 @@ static func _register_skill_test_flows(catalog: SequenceCatalog) -> void:
 				"test_kind": params.get("test_kind", &""),
 			}
 	)
+	## 可拆 ST.7：RESOLVE 内联结算默认后果 + 投入技能（非 AFTER 反应）。
+	catalog.register_run(
+		&"seq.skill_test.st_7_apply",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.skill_test_st7(params),
+		func(game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			if game_ctx == null or game_ctx.skill_tests == null:
+				return {"ok": false, "error": &"no_skill_test_engine"}
+			var ctx: SkillTestContext = game_ctx.skill_tests.current_context()
+			return game_ctx.skill_tests.apply_st7_inline(ctx)
+	)
 
 
 static func _register_chaos_flows(catalog: SequenceCatalog) -> void:

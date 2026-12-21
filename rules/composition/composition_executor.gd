@@ -2246,6 +2246,20 @@ func _execute_nest_ir_flow(node: CompositionNode) -> bool:
 			params["target"] = StringName(str(mem))
 	## IR Val（causing / ref / lit / …）在 nest 前求值为标量。
 	_resolve_ir_env_vals(params, inv_id, node.card_id)
+	if params.has("investigator"):
+		var resolved_inv := StringName(str(params.get("investigator", "")))
+		if (
+			resolved_inv != &""
+			and _state != null
+			and _state.registry.get_investigator(resolved_inv) != null
+		):
+			params["inv_id"] = resolved_inv
+	if node.nest_flow_id == &"seq.effect.discover_clue":
+		if (
+			(not params.has("location_id") or str(params.get("location_id", "")) == "")
+			and params.has("location")
+		):
+			params["location_id"] = StringName(str(params.get("location", "")))
 	var result := _nest_or_direct(node.nest_flow_id, params)
 	if result.has("created"):
 		return bool(result.get("created", false))

@@ -4988,14 +4988,13 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.register",
+              "flow_id": "seq.effect.discover_clue",
               "env": {
-                "bearer": "performing",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "plan_kind": "discover_clue_amount",
-                "op": "add",
-                "value": 1
+                "amount": 1,
+                "investigator": "performing",
+                "location": {
+                  "step": "location"
+                }
               }
             }
           }

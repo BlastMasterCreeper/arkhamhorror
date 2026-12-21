@@ -7664,6 +7664,9 @@ pub const VICIOUS_BLOW_01525_SKILL_JSON: &str = r#"{
 }"#;
 
 /// 01539 Deduction — `skill` · ST.7.
+///
+/// Discover 1 at the investigation location. Independent of any instead-assign
+/// total (01685 keeps its own `max_total: 2`).
 pub const DEDUCTION_01539_SKILL_JSON: &str = r#"{
   "ability_id": "skill:0",
   "ability_kind": "skill",
@@ -7686,14 +7689,13 @@ pub const DEDUCTION_01539_SKILL_JSON: &str = r#"{
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.register",
+        "flow_id": "seq.effect.discover_clue",
         "env": {
-          "bearer": "performing",
-          "lifetime": "duration",
-          "duration": "this_skill_test",
-          "plan_kind": "discover_clue_amount",
-          "op": "add",
-          "value": 1
+          "amount": 1,
+          "investigator": "performing",
+          "location": {
+            "step": "location"
+          }
         }
       }
     }

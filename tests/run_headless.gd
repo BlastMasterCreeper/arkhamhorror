@@ -246,6 +246,7 @@ func _initialize() -> void:
 	_run_test("ADB-66ah IR loader 01685 Seeking Answers", _test_adb_ir_load_01685)
 	_run_test("ADB-66ai 01685 assign 2 on one location", _test_adb_01685_assign_one_loc)
 	_run_test("ADB-66aj 01685 assign 1+1 across connecting", _test_adb_01685_assign_split)
+	_run_test("ADB-66ak 01685 + Deduction extra clue at investigate loc", _test_adb_01685_deduction_extra)
 	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
 	_run_test("ADB-66ac skill_test on_begin THIS_SKILL_TEST", _test_adb_on_begin_this_skill_test)
 	_run_test("ADB-66ad Lita constant combat while controlled", _test_adb_lita_constant_vertical)
@@ -6339,12 +6340,19 @@ func _setup_01685_locations(h: RuleTestHarness, here_clues: int, conn_clues: int
 		inv.location_tag = &"test_loc"
 
 
-func _01685_st7_body() -> CompositionNode:
+func _01685_play_body() -> CompositionNode:
 	ArkhamDbCardLoader.load_revised_core()
 	var descs := AbilitySpecIrLoader.load_definition(&"01685", &"inv_1", &"card_01685")
 	if descs.is_empty() or descs[0].composition == null:
 		return null
-	var skill := _find_comp_atom(descs[0].composition, &"nest_skill_test")
+	return descs[0].composition
+
+
+func _01685_st7_body() -> CompositionNode:
+	var play := _01685_play_body()
+	if play == null:
+		return null
+	var skill := _find_comp_atom(play, &"nest_skill_test")
 	if skill == null or skill.st7_plan == null:
 		return null
 	return skill.st7_plan.on_success
@@ -6440,6 +6448,51 @@ func _test_adb_01685_assign_split() -> bool:
 	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
 	return (
 		inv_after.clues_on_card == clues_before + 2
+		and here_after.clues == 0
+		and conn_after.clues == 0
+	)
+
+
+func _test_adb_01685_deduction_extra() -> bool:
+	## 01685 成功：2 全部分到连接地点；Deduction 仍在调查地点另发现 1。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 1, 2)
+	ArkhamDbCardLoader.load_revised_core()
+	var skill_id := GameBootstrap.add_skill_card_to_hand(
+		h.ctx, &"inv_1", AhcEnums.SkillType.INTELLECT, &"01539"
+	)
+	var body := _01685_play_body()
+	if body == null:
+		return false
+	var skill_n := _find_comp_atom(body, &"nest_skill_test")
+	if skill_n == null:
+		return false
+	skill_n.nest_env["commits"] = [CommittedCard.create(skill_id, &"inv_1")]
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{
+			"prompt_id": &"01685:clue_assign",
+			"pick": [
+				{
+					"id": &"test_loc_b",
+					"location_id": &"test_loc_b",
+					"subject_id": &"test_loc_b",
+					"kind": &"clue",
+					"amount": 2,
+					"max": 2,
+				},
+			],
+		},
+	])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 3
 		and here_after.clues == 0
 		and conn_after.clues == 0
 	)

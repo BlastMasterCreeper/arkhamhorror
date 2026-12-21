@@ -7126,6 +7126,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 > If this skill test is successful while investigating a location, discover 1 additional clue at that location.
 
+成功调查时在**调查目标地点**发现 1 线索。与 01685 等同批 ST.7：01685 仍只分配自己的 2，本条不进入 `max_total`。
+
 ```json
 {
   "ability_id": "skill:0",
@@ -7149,14 +7151,13 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.register",
+        "flow_id": "seq.effect.discover_clue",
         "env": {
-          "bearer": "performing",
-          "lifetime": "duration",
-          "duration": "this_skill_test",
-          "plan_kind": "discover_clue_amount",
-          "op": "add",
-          "value": 1
+          "amount": 1,
+          "investigator": "performing",
+          "location": {
+            "step": "location"
+          }
         }
       }
     }
@@ -15497,6 +15498,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |
 | 2026-12-21 | **01685**：ST.7 改为 Ask `assign_amount` `max_total: 2` + 地点 `any_of`（本地点∪连接）；份额 `memory:clue_shares`；废选单一地点发现 2 |
 | 2026-12-21 | **01684**：*up to 5* 写 Ask `max_total`；flow env 去掉上限。hook 仍 WOULD |
 | 2026-12-21 | **01684**：命名流程改 `seq.effect.cancel_damage_horror`；handler 拆封减少已分配点数。hook 仍 `deal.assignable` WOULD。信封无 `legs` 抄写 |
