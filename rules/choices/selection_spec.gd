@@ -46,7 +46,7 @@ static func pick_entity(
 	return s
 
 
-## 多目标点数分配（`assign_amount`）：候选 = amount_leg；bind = 份额表。
+## 多目标点数分配（`assign_amount`）：候选 = amount_leg 或地点等；bind = 份额表。
 static func assign_amount(
 	filter: CandidateFilter,
 	prompt_id: StringName,

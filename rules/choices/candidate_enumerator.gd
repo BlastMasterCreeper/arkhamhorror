@@ -13,6 +13,8 @@ static func enumerate(
 	var out: Array[StringName] = []
 	if filter == null or game_ctx == null or game_ctx.state == null:
 		return out
+	if not filter.any_of.is_empty():
+		return _enum_any_of(filter.any_of, game_ctx, controller_id, source_card_id)
 	match filter.entity:
 		&"enemy":
 			_enum_enemies(filter, game_ctx, controller_id, source_card_id, out)
@@ -48,6 +50,17 @@ static func enumerate_on_sim(
 ) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if filter == null or sim == null or sim.state == null:
+		return out
+	if not filter.any_of.is_empty():
+		var seen_sim: Dictionary = {}
+		for sub_sim in filter.any_of:
+			if sub_sim == null:
+				continue
+			for sid in enumerate_on_sim(sub_sim, sim, controller_id, source_card_id):
+				if seen_sim.has(sid):
+					continue
+				seen_sim[sid] = true
+				out.append(sid)
 		return out
 	match filter.entity:
 		&"enemy":
@@ -99,6 +112,10 @@ static func _location_universe_sim(
 	source_card_id: StringName
 ) -> Array[StringName]:
 	var out: Array[StringName] = []
+	if filter.at_raw != null:
+		return _locs_from_eval_sim(filter.at_raw, sim, controller_id, source_card_id)
+	if filter.in_set != null:
+		return _locs_from_in_set_sim(filter, sim)
 	var at := filter.at
 	if at == &"":
 		return out
@@ -268,6 +285,12 @@ static func _location_universe(
 	source_card_id: StringName
 ) -> Array[StringName]:
 	var out: Array[StringName] = []
+	if filter.at_raw != null:
+		return _locs_from_eval(
+			filter.at_raw, game_ctx, controller_id, source_card_id
+		)
+	if filter.in_set != null:
+		return _locs_from_in_set(filter, game_ctx, controller_id, source_card_id)
 	var at := filter.at
 	if at == &"":
 		return out
@@ -412,6 +435,20 @@ static func _enum_amount_legs(
 	return out
 
 
+## 地点线索上限，或已分配伤/恐腿容量。
+static func assign_capacity(
+	candidate_id: StringName, game_ctx: GameContext, controller_id: StringName
+) -> int:
+	if (
+		game_ctx != null
+		and game_ctx.state != null
+		and game_ctx.state.registry.get_location(candidate_id) != null
+	):
+		var loc := game_ctx.state.registry.get_location(candidate_id)
+		return maxi(int(loc.clues), 0) if loc != null else 0
+	return amount_leg_capacity(candidate_id, game_ctx, controller_id)
+
+
 static func amount_leg_capacity(
 	leg_id: StringName, game_ctx: GameContext, controller_id: StringName
 ) -> int:
@@ -452,3 +489,139 @@ static func _current_step_fields(game_ctx: GameContext) -> Dictionary:
 	if game_ctx == null or game_ctx.sequences == null:
 		return {}
 	return game_ctx.sequences.merged_payload()
+
+
+static func _enum_any_of(
+	filters: Array[CandidateFilter],
+	game_ctx: GameContext,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var seen: Dictionary = {}
+	for sub in filters:
+		if sub == null:
+			continue
+		for cid in enumerate(sub, game_ctx, controller_id, source_card_id):
+			if seen.has(cid):
+				continue
+			seen[cid] = true
+			out.append(cid)
+	return out
+
+
+static func _locs_from_eval(
+	at_raw: Variant,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Array[StringName]:
+	var steps := _current_step_fields(game_ctx)
+	var ev: Variant = AbilityVal.eval(
+		at_raw, game_ctx, controller_id, steps, source_card_id
+	)
+	return _location_ids_of(ev, game_ctx.state)
+
+
+static func _locs_from_in_set(
+	filter: CandidateFilter,
+	game_ctx: GameContext,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Array[StringName]:
+	var steps := _current_step_fields(game_ctx)
+	var ev: Variant = AbilityVal.eval(
+		filter.in_set, game_ctx, controller_id, steps, source_card_id
+	)
+	return _location_ids_of(ev, game_ctx.state)
+
+
+static func _locs_from_eval_sim(
+	at_raw: Variant,
+	sim: GameSimulator,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Array[StringName]:
+	return _location_ids_of(
+		_eval_at_on_sim(at_raw, sim, controller_id, source_card_id), sim.state
+	)
+
+
+static func _locs_from_in_set_sim(
+	filter: CandidateFilter, sim: GameSimulator
+) -> Array[StringName]:
+	var raw: Variant = filter.in_set
+	if raw is Array:
+		return _location_ids_of(raw, sim.state)
+	return []
+
+
+static func _eval_at_on_sim(
+	at_raw: Variant,
+	sim: GameSimulator,
+	controller_id: StringName,
+	source_card_id: StringName
+) -> Variant:
+	if typeof(at_raw) != TYPE_DICTIONARY or sim == null or sim.state == null:
+		return &""
+	var d: Dictionary = at_raw
+	var here := &""
+	var inv := sim.state.registry.get_investigator(controller_id)
+	if source_card_id != &"" and sim.state.registry.get_location(source_card_id) != null:
+		here = source_card_id
+	elif inv != null:
+		here = inv.location_tag
+	if d.has("location_of"):
+		var of_raw: Variant = d["location_of"]
+		var of_id := controller_id
+		if typeof(of_raw) == TYPE_DICTIONARY and (of_raw as Dictionary).has("ref"):
+			var ref_s := str((of_raw as Dictionary).get("ref", "controller"))
+			if ref_s == "source":
+				of_id = source_card_id
+			elif ref_s != "controller":
+				of_id = StringName(ref_s)
+		elif typeof(of_raw) == TYPE_STRING or typeof(of_raw) == TYPE_STRING_NAME:
+			var rs := str(of_raw)
+			of_id = source_card_id if rs == "source" else (
+				controller_id if rs == "controller" else StringName(rs)
+			)
+		if sim.state.registry.get_location(of_id) != null:
+			return of_id
+		var of_inv := sim.state.registry.get_investigator(of_id)
+		if of_inv != null:
+			return of_inv.location_tag
+		return here
+	if d.has("connecting_to"):
+		var origin: Variant = _eval_at_on_sim(
+			d["connecting_to"], sim, controller_id, source_card_id
+		)
+		var loc_id := StringName(str(origin))
+		if sim.state.registry.get_location(loc_id) == null:
+			var oinv := sim.state.registry.get_investigator(loc_id)
+			if oinv != null:
+				loc_id = oinv.location_tag
+		var loc := sim.state.registry.get_location(loc_id)
+		var conns: Array[StringName] = []
+		if loc != null:
+			for conn in loc.connections:
+				conns.append(conn)
+		return conns
+	return here
+
+
+static func _location_ids_of(raw: Variant, state: GameStateStore) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if state == null:
+		return out
+	if raw is Array:
+		for item in raw as Array:
+			var lid := StringName(str(item))
+			if lid != &"" and state.registry.get_location(lid) != null and not out.has(lid):
+				out.append(lid)
+		return out
+	if raw == null:
+		return out
+	var one := StringName(str(raw))
+	if one != &"" and state.registry.get_location(one) != null:
+		out.append(one)
+	return out

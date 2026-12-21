@@ -12423,9 +12423,10 @@
                   "on_success": [
                     {
                       "ask": {
-                        "ask_id": "01685:clue_locations",
-                        "kind": "target_entity",
-                        "bind_key": "picked_clue_location",
+                        "ask_id": "01685:clue_assign",
+                        "kind": "assign_amount",
+                        "bind_key": "clue_shares",
+                        "max_total": 2,
                         "candidates": {
                           "any_of": [
                             {
@@ -12454,9 +12455,8 @@
                             "env": {
                               "target_kind": "default_discover_clue",
                               "replacement": "seq.effect.discover_clue",
-                              "amount": 2,
-                              "investigator": "controller",
-                              "location": "memory:picked_clue_location"
+                              "amount_plan": "memory:clue_shares",
+                              "investigator": "controller"
                             }
                           }
                         }

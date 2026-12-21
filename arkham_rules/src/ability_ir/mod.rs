@@ -4127,7 +4127,7 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01685 Seeking Answers — Investigate; on success instead discover 2 among here + connecting.
+/// 01685 Seeking Answers — Investigate; on success assign 2 total clues among here + connecting.
 pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -4169,9 +4169,10 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
             "on_success": [
               {
                 "ask": {
-                  "ask_id": "01685:clue_locations",
-                  "kind": "target_entity",
-                  "bind_key": "picked_clue_location",
+                  "ask_id": "01685:clue_assign",
+                  "kind": "assign_amount",
+                  "bind_key": "clue_shares",
+                  "max_total": 2,
                   "candidates": {
                     "any_of": [
                       {
@@ -4200,9 +4201,8 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
                       "env": {
                         "target_kind": "default_discover_clue",
                         "replacement": "seq.effect.discover_clue",
-                        "amount": 2,
-                        "investigator": "controller",
-                        "location": "memory:picked_clue_location"
+                        "amount_plan": "memory:clue_shares",
+                        "investigator": "controller"
                       }
                     }
                   }
@@ -4216,13 +4216,14 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01685 ST.7 — replace default discover with 2 clues among location + connecting.
+/// 01685 ST.7 — assign 2 total clues among location + connecting, then instead-discover shares.
 pub const SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON: &str = r#"[
   {
     "ask": {
-      "ask_id": "01685:clue_locations",
-      "kind": "target_entity",
-      "bind_key": "picked_clue_location",
+      "ask_id": "01685:clue_assign",
+      "kind": "assign_amount",
+      "bind_key": "clue_shares",
+      "max_total": 2,
       "candidates": {
         "any_of": [
           {
@@ -4251,9 +4252,8 @@ pub const SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON: &str = r#"[
           "env": {
             "target_kind": "default_discover_clue",
             "replacement": "seq.effect.discover_clue",
-            "amount": 2,
-            "investigator": "controller",
-            "location": "memory:picked_clue_location"
+            "amount_plan": "memory:clue_shares",
+            "investigator": "controller"
           }
         }
       }
@@ -23034,7 +23034,36 @@ mod tests {
         }
         let seek_st7 =
             load_eff_json(SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON).expect("01685 st7");
-        assert!(matches!(&seek_st7.steps[0], EffIr::Ask { .. }));
+        match &seek_st7.steps[0] {
+            EffIr::Ask {
+                ask_id,
+                kind,
+                bind_key,
+                candidates,
+                max_total,
+                cont,
+                ..
+            } => {
+                assert_eq!(ask_id, "01685:clue_assign");
+                assert_eq!(kind, "assign_amount");
+                assert_eq!(bind_key, "clue_shares");
+                assert_eq!(*max_total, Some(2));
+                assert!(matches!(candidates, CandidatesIr::AnyOf(fs) if fs.len() == 2));
+                match cont.as_ref() {
+                    EffIr::Flow { flow_id, env, .. } => {
+                        assert_eq!(flow_id, "seq.replace.instead");
+                        assert_eq!(
+                            env.get("amount_plan"),
+                            Some(&EnvValue::Str("memory:clue_shares".into()))
+                        );
+                        assert!(!env.contains_key("location"));
+                        assert!(!env.contains_key("amount"));
+                    }
+                    other => panic!("expected instead-discover shares, got {other:?}"),
+                }
+            }
+            other => panic!("expected assign_amount Ask, got {other:?}"),
+        }
 
         let picks = load_ability_json(LOCKPICKS_01687_ACTION_JSON).expect("01687");
         assert_eq!(picks.action_type, Some(ActionTypeIr::Investigate));

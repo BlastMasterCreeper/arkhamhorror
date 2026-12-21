@@ -1300,8 +1300,22 @@ func _execute_assign_amount(
 	)
 	var legs: Array = []
 	for cid in candidates:
-		var cap := CandidateEnumerator.amount_leg_capacity(cid, _game_ctx, inv_id)
+		var cap := CandidateEnumerator.assign_capacity(cid, _game_ctx, inv_id)
 		if cap <= 0:
+			continue
+		var is_loc := (
+			_game_ctx.state != null
+			and _game_ctx.state.registry.get_location(cid) != null
+		)
+		if is_loc:
+			legs.append({
+				"id": cid,
+				"location_id": cid,
+				"subject_id": cid,
+				"kind": &"clue",
+				"amount": 0,
+				"max": cap,
+			})
 			continue
 		var parts := str(cid).split("|")
 		legs.append({

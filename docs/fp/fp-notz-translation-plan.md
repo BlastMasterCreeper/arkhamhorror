@@ -285,7 +285,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 |---|---|
 | **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
 | **01684** I've had worse | Fast `deal.assignable` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
-| **01685** Seeking Answers | Investigate + ST.7 replace discover 2 among connecting |
+| **01685** Seeking Answers | Investigate + ST.7 Ask `assign_amount` `max_total: 2`（本地点∪连接地点线索份额）→ instead discover `memory:clue_shares` |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
 | **01687** Lockpicks | exhaust Investigate；`skill_add_characteristic:agility`；ST.7 not succeed-by≥2 → remove supply |
 | **01688** .41 Derringer | ammo Fight +2；`damage_bonus_gate:succeed_by_at_least:1`；ST.7 succeed-by≥3 may additional action |

@@ -334,7 +334,12 @@ static func build_ask(ask: Variant, bind: AbilityBindContext) -> CompositionNode
 	var cand: Variant = d.get("candidates", {})
 	if typeof(cand) == TYPE_DICTIONARY:
 		var cd: Dictionary = cand
-		if cd.has("filter"):
+		if cd.has("any_of") and cd["any_of"] is Array:
+			for item in cd["any_of"] as Array:
+				filter.any_of.append(CandidateFilter.from_variant(item))
+			if not filter.any_of.is_empty():
+				filter.entity = filter.any_of[0].entity
+		elif cd.has("filter"):
 			filter = CandidateFilter.from_variant(cd["filter"])
 	var ask_kind := str(d.get("kind", "pick_entity"))
 	var spec: SelectionSpec
@@ -365,6 +370,9 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 		env = (d["env"] as Dictionary).duplicate(true)
 	match str(flow_id):
 		"seq.effect.discover_clue":
+			## 多地份额：`amount_plan` / `legs` 走 nest_ir，DiscoverClueFlow 读腿。
+			if env.has("amount_plan") or env.has("legs"):
+				return _nest_ir_flow(flow_id, bind, env)
 			var amount := int(env.get("amount", 1))
 			var loc := _env_location_spec(env.get("location", null), bind)
 			return CompositionNode.nest_discover_clue(

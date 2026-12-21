@@ -2853,6 +2853,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > <b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.
 
+成功后在本地点与连接地点之间分配**共计 2** 线索（可一地 2、或两地各 1）：Ask **`assign_amount`**，上限 **`max_total: 2`**，候选 = 本地点 ∪ 连接地点；份额写入 `clue_shares`，Instead 按份额发现。
+
 ```json
 {
   "ability_id": "play:0",
@@ -2895,9 +2897,10 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "on_success": [
               {
                 "ask": {
-                  "ask_id": "01685:clue_locations",
-                  "kind": "target_entity",
-                  "bind_key": "picked_clue_location",
+                  "ask_id": "01685:clue_assign",
+                  "kind": "assign_amount",
+                  "bind_key": "clue_shares",
+                  "max_total": 2,
                   "candidates": {
                     "any_of": [
                       {
@@ -2926,9 +2929,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                       "env": {
                         "target_kind": "default_discover_clue",
                         "replacement": "seq.effect.discover_clue",
-                        "amount": 2,
-                        "investigator": "controller",
-                        "location": "memory:picked_clue_location"
+                        "amount_plan": "memory:clue_shares",
+                        "investigator": "controller"
                       }
                     }
                   }
@@ -15495,6 +15497,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-21 | **01685**：ST.7 改为 Ask `assign_amount` `max_total: 2` + 地点 `any_of`（本地点∪连接）；份额 `memory:clue_shares`；废选单一地点发现 2 |
 | 2026-12-21 | **01684**：*up to 5* 写 Ask `max_total`；flow env 去掉上限。hook 仍 WOULD |
 | 2026-12-21 | **01684**：命名流程改 `seq.effect.cancel_damage_horror`；handler 拆封减少已分配点数。hook 仍 `deal.assignable` WOULD。信封无 `legs` 抄写 |
 | 2026-12-21 | **01684**：hook WOULD；信封 `seq.effect.reduce`；FAQ 2.12 `controlled_by`；0 点不跑 Then |

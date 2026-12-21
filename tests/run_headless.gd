@@ -243,6 +243,9 @@ func _initialize() -> void:
 	_run_test("ADB-66ae IR loader 01684 I've had worse", _test_adb_ir_load_01684)
 	_run_test("ADB-66af 01684 reduce assigned + Then gain", _test_adb_01684_e2e)
 	_run_test("ADB-66ag 01684 zero reduce skips Then", _test_adb_01684_zero_skip_then)
+	_run_test("ADB-66ah IR loader 01685 Seeking Answers", _test_adb_ir_load_01685)
+	_run_test("ADB-66ai 01685 assign 2 on one location", _test_adb_01685_assign_one_loc)
+	_run_test("ADB-66aj 01685 assign 1+1 across connecting", _test_adb_01685_assign_split)
 	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
 	_run_test("ADB-66ac skill_test on_begin THIS_SKILL_TEST", _test_adb_on_begin_this_skill_test)
 	_run_test("ADB-66ad Lita constant combat while controlled", _test_adb_lita_constant_vertical)
@@ -6293,6 +6296,153 @@ func _test_adb_01684_zero_skip_then() -> bool:
 	)
 	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
 	return inv_after.damage_taken == 2 and inv_after.resource_pool == res_before
+
+
+func _find_comp_atom(node: CompositionNode, atom: StringName) -> CompositionNode:
+	if node == null:
+		return null
+	if node.atom_name == atom:
+		return node
+	for child in node.children:
+		var hit := _find_comp_atom(child, atom)
+		if hit != null:
+			return hit
+	if node.then_branch != null:
+		var then_hit := _find_comp_atom(node.then_branch, atom)
+		if then_hit != null:
+			return then_hit
+	if node.else_branch != null:
+		return _find_comp_atom(node.else_branch, atom)
+	return null
+
+
+func _setup_01685_locations(h: RuleTestHarness, here_clues: int, conn_clues: int) -> void:
+	var here := h.ctx.state.registry.get_location(&"test_loc")
+	if here == null:
+		GameBootstrap.setup_test_location(h.ctx, &"test_loc", 2, here_clues)
+		here = h.ctx.state.registry.get_location(&"test_loc")
+	elif here.clues < here_clues and h.ctx.mutator != null:
+		h.ctx.mutator.transfer_marker(
+			AhcEnums.MarkerKind.CLUE,
+			here_clues - here.clues,
+			MarkerSlot.supply(AhcEnums.MarkerKind.CLUE),
+			MarkerSlot.location(&"test_loc", AhcEnums.MarkerKind.CLUE)
+		)
+	GameBootstrap.setup_test_location(h.ctx, &"test_loc_b", 2, conn_clues)
+	var conn := h.ctx.state.registry.get_location(&"test_loc_b")
+	if here != null and not here.connections.has(&"test_loc_b"):
+		here.connections.append(&"test_loc_b")
+	if conn != null and not conn.connections.has(&"test_loc"):
+		conn.connections.append(&"test_loc")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	if inv != null:
+		inv.location_tag = &"test_loc"
+
+
+func _01685_st7_body() -> CompositionNode:
+	ArkhamDbCardLoader.load_revised_core()
+	var descs := AbilitySpecIrLoader.load_definition(&"01685", &"inv_1", &"card_01685")
+	if descs.is_empty() or descs[0].composition == null:
+		return null
+	var skill := _find_comp_atom(descs[0].composition, &"nest_skill_test")
+	if skill == null or skill.st7_plan == null:
+		return null
+	return skill.st7_plan.on_success
+
+
+func _test_adb_ir_load_01685() -> bool:
+	## 01685：ST.7 Ask assign_amount max_total 2，候选本地点∪连接地点。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01685"):
+		return false
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	var select_n := _find_comp_atom(body, &"select")
+	if select_n == null or select_n.selection_spec == null:
+		return false
+	var spec := select_n.selection_spec
+	var instead := _find_comp_atom(body, &"nest_ir_flow")
+	return (
+		spec.choice_kind == AhcEnums.ChoiceKind.ASSIGN_AMOUNT
+		and spec.max_total == 2
+		and spec.bind_key == &"clue_shares"
+		and spec.filter != null
+		and spec.filter.any_of.size() == 2
+		and instead != null
+		and instead.nest_flow_id == &"seq.replace.instead"
+		and str(instead.nest_env.get("amount_plan", "")) == "memory:clue_shares"
+		and not instead.nest_env.has("location")
+	)
+
+
+func _test_adb_01685_assign_one_loc() -> bool:
+	## 默认份额：本地点有 2 线索 → 一地发现 2。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 2, 2)
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	var here_before := h.ctx.state.registry.get_location(&"test_loc").clues
+	var conn_before := h.ctx.state.registry.get_location(&"test_loc_b").clues
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 2
+		and here_after.clues == here_before - 2
+		and conn_after.clues == conn_before
+	)
+
+
+func _test_adb_01685_assign_split() -> bool:
+	## 脚本份额：本地点 1 + 连接地点 1。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 1, 1)
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{
+			"prompt_id": &"01685:clue_assign",
+			"pick": [
+				{
+					"id": &"test_loc",
+					"location_id": &"test_loc",
+					"subject_id": &"test_loc",
+					"kind": &"clue",
+					"amount": 1,
+					"max": 1,
+				},
+				{
+					"id": &"test_loc_b",
+					"location_id": &"test_loc_b",
+					"subject_id": &"test_loc_b",
+					"kind": &"clue",
+					"amount": 1,
+					"max": 1,
+				},
+			],
+		},
+	])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 2
+		and here_after.clues == 0
+		and conn_after.clues == 0
+	)
 
 
 func _test_adb_story_asset_zone_control() -> bool:
