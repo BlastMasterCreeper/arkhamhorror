@@ -49,8 +49,8 @@
 | R3 | **01565** | Ward of Protection | 01065 | event | `play` | done | `WARD_OF_PROTECTION_01565_PLAY_JSON` |
 | R3 | **01578** | Cunning Distraction | 01078 | event | `play` | done | `CUNNING_DISTRACTION_01578_PLAY_JSON` |
 | R3 | **01166** | Ancient Evils | — | treachery | `revelation` | done | `ANCIENT_EVILS_01166_REVELATION_JSON` |
-| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`apply` 失败支+`amount:fail_by` 合并） |
-| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`apply` 失败支+`amount:fail_by` 合并） |
+| R3 | **01162** | Grasping Hands | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`in_st_7_batch` 失败支+`amount:fail_by` 合并） |
+| R3 | **01163** | Rotting Remains | — | treachery | `revelation` | done | `…_REVELATION_JSON`（`in_st_7_batch` 失败支+`amount:fail_by` 合并） |
 | R3 | **01155** | Arkham Woods | — | location | `action` | done | `ARKHAM_WOODS_01155_ACTION_JSON` |
 | R4 | **01516** | .45 Automatic | 01016 | asset | `action` | done | `AUTOMATIC_45_01516_ACTION_JSON` |
 | R4 | **01586** | Knife | 01086 | asset | `action`×2 | done | `KNIFE_01586_ACTION_*` |
@@ -1027,7 +1027,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = **Ask（隐式 Fight 目标）**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`skill_test`**（`flow_id`+`env` · `enemy:memory:picked_enemy`）+ **`begin`** Fold + ST.7 `apply` deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.apply` / deal.`damage_bonus` / `seq.action.fight`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
+粗体 **Fight.** → `action_type: fight`；effects = **Ask（隐式 Fight 目标）**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`skill_test`**（`flow_id`+`env` · `enemy:memory:picked_enemy`）+ **`after_st_1_frame`** Fold + **`in_st_7_batch`** deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.apply` / deal.`damage_bonus` / `seq.action.fight`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
 
 **EN**
 
@@ -1467,7 +1467,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [agility] (3). For each point you fail by, take 1 damage.
 
-**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：skill_test `apply` 失败支 + `amount: { step: fail_by }`；**不是** 逐点 `repeat`×1）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`in_st_7_batch` 失败支 + `amount: { step: fail_by }`；**不是** 逐点 `repeat`×1）：
 
 ```json
 {
@@ -1530,7 +1530,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 > **Revelation** - Test [willpower] (3). For each point you fail by, take 1 horror.
 
-**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：skill_test `apply` 失败支 + `amount: { step: fail_by }`）：
+**AbilitySpecIr**（FAQ 2.23 **可同时结算 → 合并**：`in_st_7_batch` 失败支 + `amount: { step: fail_by }`）：
 
 ```json
 {
@@ -1668,7 +1668,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01516 .45 Automatic · `action`
 
-粗体 **Fight.** → `action_type: fight`；*+1 [combat]* 与 *+1 damage* 均展开为 `begin` Register FoldStat + `skill_test` + deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
+粗体 **Fight.** → `action_type: fight`；*+1 [combat]* 与 *+1 damage* 均展开为 `after_st_1_frame` Register FoldStat + `skill_test` + deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
 
 **EN**
 
@@ -1865,7 +1865,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01586 Knife · `action`×2
 
-粗体 **Fight.** → `action_type: fight`；effects = Ask（隐式 Fight 目标）→ `skill_test` + `begin` Register FoldStat（`skill_combat` +1/+2；第 2 条另加 `attack_damage` +1）+ ST.7 deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
+粗体 **Fight.** → `action_type: fight`；effects = Ask（隐式 Fight 目标）→ `skill_test` + `after_st_1_frame` Register FoldStat（`skill_combat` +1/+2；第 2 条另加 `attack_damage` +1）+ ST.7 deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
 
 **EN**
 
@@ -2089,7 +2089,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01587 Flashlight · `action`
 
-粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（`location: location_of(controller)`，无单候选隐式地点 Ask）+ **`begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
+粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（`location: location_of(controller)`，无单候选隐式地点 Ask）+ **`after_st_1_frame` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
 
 **EN**
 
@@ -13274,7 +13274,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
-### 01158 Umôrdhoth's Wrath · `revelation` · apply 失败支 repeat fail_by
+### 01158 Umôrdhoth's Wrath · `revelation` · `in_st_7_batch` 失败支 repeat fail_by
 
 **EN**
 
@@ -16052,7 +16052,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 |---|---|
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
-| 2026-12-22 | **检定拼装点**：`skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；THIS_SKILL_TEST 挂 `after_st_1_frame` |
+| 2026-12-22 | **检定拼装点**：`skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
 | 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |
