@@ -35,23 +35,14 @@ static func collect_one_step(
 	var card_id := mutator.pop_deck_top(inv_id)
 	if card_id == &"":
 		return {"collected": false, "defeated": false}
-	## enemy/treachery → 遭遇侧能力体系；其余 → 调查员揭示/入手包。
-	if CardAbilityPackage.uses_encounter_package(game_ctx, card_id):
-		var settle := _settle_encounter_package(game_ctx, inv_id, card_id, catalog)
-		var spawn_failed: Array = settle.get("spawn_failed_discards", [])
-		if not spawn_failed.has(card_id):
-			DrawInvestigatorComposition.append_bound(memory, inv_id, card_id)
-		return {
-			"collected": true,
-			"defeated": false,
-			"encounter_package": true,
-			"card_id": card_id,
-		}
+	## 离库后进入过渡区；洗牌碰不到本组已抽出的牌。显现 / 入手在 WHEN 之后。
+	if not mutator.enter_transit(card_id, inv_id):
+		return {"collected": false, "defeated": false}
 	DrawInvestigatorComposition.append_pending(memory, inv_id, card_id)
-	return {"collected": true, "defeated": false}
+	return {"collected": true, "defeated": false, "card_id": card_id}
 
 
-static func _settle_encounter_package(
+static func settle_encounter_package(
 	game_ctx: GameContext,
 	inv_id: StringName,
 	card_id: StringName,
@@ -62,10 +53,12 @@ static func _settle_encounter_package(
 		result = catalog.nest(
 			game_ctx,
 			&"seq.encounter.resolve_card",
-			{"drawer_id": inv_id, "card_id": card_id}
+			{"drawer_id": inv_id, "card_id": card_id, "already_drawn_when": true}
 		)
 	else:
-		result = DrawEncounterFlow.resolve_card(game_ctx, inv_id, card_id)
+		result = DrawEncounterFlow.resolve_card(
+			game_ctx, inv_id, card_id, true, true
+		)
 	var memory := game_ctx.memory
 	if memory != null:
 		for failed_id in result.get("spawn_failed_discards", []):

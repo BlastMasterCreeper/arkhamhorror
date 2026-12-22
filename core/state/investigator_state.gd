@@ -12,6 +12,8 @@ var threat_area: Array[StringName] = []
 var hand: Array[StringName] = []
 var deck: Array[StringName] = []
 var discard: Array[StringName] = []
+## 过渡区：抽牌收集 / 加入手牌前的处理落点。有序，保留抽出或加入顺序。
+var transit: Array[StringName] = []
 var skill_willpower: int = 0
 var skill_intellect: int = 0
 var skill_combat: int = 0

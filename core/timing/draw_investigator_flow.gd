@@ -49,15 +49,33 @@ static func _run_core(game_ctx: GameContext, inv_id: StringName, amount: int) ->
 	var drawn := DrawInvestigatorComposition.pending_cards(memory, inv_id)
 	if executor != null:
 		executor.execute(DrawInvestigatorComposition.reveal_batch(inv_id, drawn))
-		executor.execute(DrawInvestigatorComposition.enter_hand_batch(inv_id, drawn))
 	else:
 		for card_id in drawn:
 			mutator.reveal_to_controller(card_id, inv_id)
-		for card_id in drawn:
-			mutator.commit_enter_hand(card_id, inv_id)
-	## SPLIT WHEN：抽取步骤完成（HAND）；显现 nest 在 bootstrap 返回后。
+	## SPLIT WHEN：抽取步骤完成，牌在过渡区；显现 / 入手在 bootstrap 返回后。
 	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
+	## dry-run 无 Catalog：WHEN 之后直接完成入手，避免牌停在过渡区。
+	if catalog == null:
+		_finish_mutator_only_enter(game_ctx, inv_id, drawn)
 	return _result_from_memory(memory, inv_id, false)
+
+
+static func _finish_mutator_only_enter(
+	game_ctx: GameContext,
+	inv_id: StringName,
+	drawn: Array
+) -> void:
+	if game_ctx == null or game_ctx.mutator == null:
+		return
+	for raw in drawn:
+		var card_id := raw as StringName
+		if CardAbilityPackage.uses_encounter_package(game_ctx, card_id):
+			DrawEncounterFlow.resolve_card(game_ctx, inv_id, card_id, true, true)
+			continue
+		game_ctx.mutator.commit_enter_hand(card_id, inv_id)
+		var card := game_ctx.mutator.state().registry.get_card(card_id)
+		if card != null and card.zone == AhcEnums.Zone.TRANSIT:
+			game_ctx.mutator.finalize_transit_discard(card_id, inv_id)
 
 
 static func _offer_draw_slot(game_ctx: GameContext, phase: AhcEnums.SequencePhase) -> void:

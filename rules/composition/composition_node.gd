@@ -202,7 +202,7 @@ static func shuffle_discard_into_deck(inv_id: StringName) -> CompositionNode:
 	return n
 
 
-## D3 · enter_hand（HAND 或 LIMBO，按卡定义）。
+## D3 · enter_hand（过渡区处理完毕后 HAND；enter_zone=LIMBO 的牌留在过渡区待弃置）。
 static func commit_enter_hand(card_id: StringName, inv_id: StringName) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM

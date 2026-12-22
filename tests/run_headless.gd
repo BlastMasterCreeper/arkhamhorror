@@ -335,6 +335,7 @@ func _initialize() -> void:
 	_run_test("ENC-14 empty deck shuffles discard", _test_enc_shuffle_discard)
 	_run_test("ENC-15 both piles empty rules gap", _test_enc_both_piles_empty)
 	_run_test("ENC-16 surge chain shuffles discard", _test_enc_surge_shuffles_discard)
+	_run_test("ENC-17 draw two mid-deck shuffle keeps transit", _test_enc_draw_two_mid_shuffle)
 	_run_test("WKN-01 asset weakness uses investigator draw", _test_wkn_asset_weakness_investigator_draw)
 	_run_test("WKN-03 enemy weakness uses encounter ability package", _test_wkn_enemy_weakness_encounter_package)
 	_run_test("ENC-28 drawn location uses encounter package into play", _test_enc_drawn_location_into_play)
@@ -486,7 +487,8 @@ func _initialize() -> void:
 	_run_test("ENT-01 enter_hand revelation take horror", _test_ent_revelation_take_horror)
 	_run_test("ENT-02 enter_hand no revelation", _test_ent_no_revelation)
 	_run_test("ENT-03 enter_hand revelation order and limbo discard", _test_ent_revelation_order)
-	_run_test("TIMING-ZONE-01 would-deck when-hand-or-limbo", _test_draw_when_zones)
+	_run_test("TIMING-ZONE-01 would-deck when-transit", _test_draw_when_zones)
+	_run_test("TRANSIT-01 mid-draw shuffle leaves collected cards", _test_transit_survives_mid_draw_shuffle)
 	_run_test("TIM-01 draw investigator SPLIT zones", _test_tim_draw_investigator_split)
 	_run_test("TIM-02 draw encounter SPLIT zones", _test_tim_draw_encounter_split)
 	_run_test("TIM-DMG-01 WOULD then WHEN before Apply", _test_tim_dmg_apply_slots)
@@ -7655,6 +7657,8 @@ func _test_can_enc_ward_cancel_revelation() -> bool:
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
 	if h.ctx.mutator.pop_encounter_deck_top() != card_id:
 		return false
+	if not h.ctx.mutator.enter_limbo(card_id, &"inv_1"):
+		return false
 	h.ctx.memory.push_encounter_frame(EncounterResolutionFrame.create(&"inv_1"))
 	var cancel := h.ctx.effects.apply_interrupt_cancel(
 		InterruptTarget.sequence(
@@ -8975,6 +8979,37 @@ func _test_enc_surge_shuffles_discard() -> bool:
 		and plain_card.zone == AhcEnums.Zone.DISCARD
 		and h.ctx.state.encounter_discard.has(plain)
 		and h.ctx.state.encounter_deck.has(surge)
+	)
+
+
+func _test_enc_draw_two_mid_shuffle() -> bool:
+	## 抽 2 张遭遇：第一张进过渡区后空库洗弃；过渡区牌不得洗回牌库。无恐惧。
+	var h := RuleTestHarness.new(42)
+	var first := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"enc_mid_top")
+	var from_disc := GameBootstrap.add_encounter_card_to_discard(h.ctx, &"enc_mid_disc")
+	h.ctx.state.encounter_deck = [first] as Array[StringName]
+	var first_card := h.ctx.state.registry.get_card(first)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var horror_before := inv.horror_taken
+	var zones := {"when_first": AhcEnums.Zone.REMOVED_FROM_GAME}
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(
+			&"draw_encounter",
+			func() -> void: zones["when_first"] = first_card.zone
+		)
+	)
+	var res := h.ctx.draw_encounter.draw_cards(h.ctx, &"inv_1", 2)
+	var cards: Array = res.get("cards", [])
+	return (
+		bool(res.get("ok", false))
+		and cards.size() == 2
+		and cards.has(first)
+		and cards.has(from_disc)
+		and bool(res.get("shuffled", false))
+		and int(res.get("shuffles", 0)) == 1
+		and inv.horror_taken == horror_before
+		and zones["when_first"] == AhcEnums.Zone.TRANSIT
+		and not h.ctx.state.encounter_deck.has(first)
 	)
 
 
@@ -12135,20 +12170,66 @@ func _test_draw_when_zones() -> bool:
 	var player_card := h.ctx.state.registry.get_card(player_id)
 	if player_card == null or player_card.zone != AhcEnums.Zone.DECK:
 		return false
+	var player_when := [AhcEnums.Zone.REMOVED_FROM_GAME]
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(
+			&"draw_investigator",
+			func() -> void: player_when[0] = player_card.zone
+		)
+	)
 	var player_res := h.ctx.draw_investigator.draw_cards(h.ctx, &"inv_1", 1, [&"test"])
-	if not player_res.ok or player_card.zone != AhcEnums.Zone.HAND:
+	if not player_res.ok or player_when[0] != AhcEnums.Zone.TRANSIT:
+		return false
+	if player_card.zone != AhcEnums.Zone.HAND:
 		return false
 	var enc_id := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"zone_treachery")
 	var enc_card := h.ctx.state.registry.get_card(enc_id)
 	if enc_card == null or enc_card.zone != AhcEnums.Zone.DECK:
 		return false
-	if h.ctx.mutator.pop_encounter_deck_top() != enc_id:
-		return false
-	return enc_card.zone == AhcEnums.Zone.LIMBO
+	var enc_when := [AhcEnums.Zone.REMOVED_FROM_GAME]
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(
+			&"draw_encounter",
+			func() -> void: enc_when[0] = enc_card.zone
+		)
+	)
+	var enc_res := h.ctx.draw_encounter.draw_one(h.ctx, &"inv_1")
+	return (
+		bool(enc_res.get("ok", false))
+		and enc_when[0] == AhcEnums.Zone.TRANSIT
+		and enc_card.zone == AhcEnums.Zone.DISCARD
+	)
+
+
+func _test_transit_survives_mid_draw_shuffle() -> bool:
+	## 第一张已进过渡区后空库洗弃；过渡区牌不得被洗回牌库。
+	var h := RuleTestHarness.new(42)
+	var first := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"top")
+	var from_disc := GameBootstrap.add_test_card_to_discard(h.ctx, &"inv_1", &"from_disc")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.deck = [first] as Array[StringName]
+	var first_card := h.ctx.state.registry.get_card(first)
+	var zones := {"when_first": AhcEnums.Zone.REMOVED_FROM_GAME}
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(
+			&"draw_investigator",
+			func() -> void: zones["when_first"] = first_card.zone
+		)
+	)
+	var res := h.ctx.draw_investigator.draw_cards(h.ctx, &"inv_1", 2, [&"test"])
+	return (
+		res.ok
+		and res.shuffled
+		and zones["when_first"] == AhcEnums.Zone.TRANSIT
+		and inv.hand.has(first)
+		and inv.hand.has(from_disc)
+		and not inv.deck.has(first)
+		and inv.transit.is_empty()
+	)
 
 
 func _test_tim_draw_investigator_split() -> bool:
-	## TIM-01：信封 WOULD 时仍在 DECK；中段 WHEN 时已在 HAND；显现在 WHEN 之后。
+	## TIM-01：信封 WOULD 时仍在 DECK；中段 WHEN 时已在 TRANSIT；显现在 WHEN 之后再入手。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"tim_plain")
@@ -12185,7 +12266,7 @@ func _test_tim_draw_investigator_split() -> bool:
 	return (
 		res.get("ok", false)
 		and zones["would"] == AhcEnums.Zone.DECK
-		and zones["when"] == AhcEnums.Zone.HAND
+		and zones["when"] == AhcEnums.Zone.TRANSIT
 		and card.zone == AhcEnums.Zone.HAND
 		and would_i >= 0
 		and when_i >= 0
@@ -12199,7 +12280,7 @@ func _test_tim_draw_investigator_split() -> bool:
 
 
 func _test_tim_draw_encounter_split() -> bool:
-	## TIM-02：WOULD 时仍在 DECK；WHEN 时已在 LIMBO；显现尚未开始。
+	## TIM-02：WOULD 时仍在 DECK；WHEN 时已在 TRANSIT；显现尚未开始。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"tim_enc_plain")
@@ -12243,7 +12324,7 @@ func _test_tim_draw_encounter_split() -> bool:
 	return (
 		res.get("ok", false)
 		and zones["would"] == AhcEnums.Zone.DECK
-		and zones["when"] == AhcEnums.Zone.LIMBO
+		and zones["when"] == AhcEnums.Zone.TRANSIT
 		and when_before_rev[0]
 		and would_i >= 0
 		and when_i >= 0

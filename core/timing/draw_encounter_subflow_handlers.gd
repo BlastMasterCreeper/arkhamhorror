@@ -22,4 +22,20 @@ static func collect_one_step(
 	var card_id := mutator.pop_encounter_deck_top()
 	if card_id == &"":
 		return {"collected": false, "rules_gap": true}
+	var drawer_id := &""
+	if frame != null:
+		drawer_id = frame.drawer_id
+	if drawer_id == &"":
+		drawer_id = _controller_from_ctx(game_ctx)
+	if drawer_id != &"" and not mutator.enter_transit(card_id, drawer_id):
+		return {"collected": false, "rules_gap": true}
 	return {"collected": true, "card_id": card_id, "shuffled": shuffled}
+
+
+static func _controller_from_ctx(game_ctx: GameContext) -> StringName:
+	if game_ctx == null or game_ctx.memory == null:
+		return &""
+	var frame := game_ctx.memory.peek_encounter_frame()
+	if frame == null:
+		return &""
+	return frame.drawer_id

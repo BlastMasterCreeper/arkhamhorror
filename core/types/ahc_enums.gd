@@ -30,6 +30,8 @@ enum Zone {
 	CURRENT_AGENDA,
 	SCENARIO_REFERENCE,
 	LIMBO,
+	## 入手 / 抽牌过渡区：已离原区域，显现与可见性处理后再进 HAND 或 LIMBO。
+	TRANSIT,
 }
 
 enum CardFace { A, B }
@@ -268,6 +270,7 @@ enum PileKind {
 	INV_DECK,
 	INV_HAND,
 	INV_DISCARD,
+	INV_TRANSIT,
 }
 
 enum InsertMode { TOP, BOTTOM }

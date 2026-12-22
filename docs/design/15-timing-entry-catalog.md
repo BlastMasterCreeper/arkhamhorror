@@ -43,9 +43,9 @@ class TimingOffer:
 
 | 卡面 / 魔典说法 | 转译到 | 精确语义 |
 |---|---|---|
-| **抽取步骤**（引擎） | 遭遇 **G1 Draw**；调查员 **离库 + 揭示/可见性同步 + 物理入手或进 LIMBO** | 抽牌管线**中间一步**（不是整段头）；不是 G2–G5、不是显现 nest |
+| **抽取步骤**（引擎） | 遭遇 **G1 Draw**；调查员 **离库进入过渡区 + 揭示/可见性同步** | 抽牌管线**中间一步**（不是整段头）；不是 G2–G5、不是显现 nest；入手或进 LIMBO 属 WHEN 之后的结算剩余 |
 | **将要抽取** / when you would draw | `(seq.draw.*, WOULD)` | PreImpact：整次尚未发生；**牌仍在 DECK**；抽取者通常**尚不可见**该牌身份 |
-| **抽取时** / when you draw | `(seq.draw.*, WHEN)` | **抽取步骤刚完成**后的信封槽：牌已离库（HAND / LIMBO），且**对抽取者的牌面可见性已写入世界**（Audience 为世界值，故玩家能对应「这张牌」）。**不是**整段抽牌的时点头；显现与 G4 **尚未**开始 |
+| **抽取时** / when you draw | `(seq.draw.*, WHEN)` | **抽取步骤刚完成**后的信封槽：牌已离库并在 **TRANSIT（过渡区）**，且**对抽取者的牌面可见性已写入世界**（Audience 为世界值，故玩家能对应「这张牌」）。**不是**整段抽牌的时点头；显现、入手与 G4 **尚未**开始 |
 | **抽取后** / after you draw | `(seq.draw.*, AFTER)` | **这条抽牌指令**整段结算完毕（同时抽出的那些牌，显现 / G4 都做完）。涌动不是本条指令的下一张，见 §3.2 |
 
 `seq.draw.*` 仍可作管线。订阅只认上表转译结果，不跟卡面模糊「draw」走。
@@ -65,7 +65,7 @@ class TimingOffer:
 | 说法 | 转译 | 含义 |
 |---|---|---|
 | 将要抽取 | `WOULD` | 尚未发生；牌在 DECK；抽取者通常尚不可见身份 |
-| 抽取时 | `WHEN` | 抽取步骤已完成：离库（HAND / LIMBO）+ 对抽取者可见；不含显现 / G4 |
+| 抽取时 | `WHEN` | 抽取步骤已完成：离库（TRANSIT）+ 对抽取者可见；不含显现 / 入手 / G4 |
 | 抽取后 | `AFTER` | 这条指令整段结算完毕（同时抽出的牌都收完） |
 | Would 与 When 同一瞬间 | **否** | 中间有抽取步骤的发起 impact（含可见性同步） |
 
@@ -80,7 +80,7 @@ class TimingOffer:
    │
    ├── 抽取步骤：同一指令的 N 张同时离库 / 揭示 / 入手或进 LIMBO
    │
-[WHEN]   抽取时 · 这 N 张已经抽到（HAND 或 LIMBO）
+[WHEN]   抽取时 · 这 N 张已经抽到（TRANSIT）
 
 ── 卡面若把这些也叫「draw」，转译时不算「抽取时」──
 按抽出顺序结算各张显现 / G2 险境 / G4 进场或弃置
@@ -104,11 +104,11 @@ class TimingOffer:
 
 | 序列 | Would 时 zone | 抽取步骤的发起 impact（Would→When） | When 时 zone | When→After 的结算剩余 | 抽取后 |
 |---|---|---|---|---|---|
-| `seq.draw.investigator` | **DECK** | D1 pop + D2 reveal + D3 物理 `commit_enter_hand` | **HAND** | `seq.enter_hand` 显现 nest | 显现 nest 完（常 D5 pop） |
-| `seq.draw.encounter` 默认 | **DECK** | G1 pop + reveal（Hidden 跳过公开 E2） | **LIMBO** | 险境 100（先于 When）→ 显现 90 → G4 80 | G4 完、75 档 |
-| Hidden 遭遇 | **DECK** | G1 pop（跳过公开 reveal） | **LIMBO** | G3 秘密入手才进 HAND；G4 跳过默认 discard | 同上 |
+| `seq.draw.investigator` | **DECK** | D1 pop 进 TRANSIT + D2 reveal | **TRANSIT** | `seq.enter_hand`：过渡区显现后再 HAND；遭遇能力包进 LIMBO 结算 | 显现 nest 完（常 D5 pop） |
+| `seq.draw.encounter` 默认 | **DECK** | G1 pop 进 TRANSIT + reveal（Hidden 跳过公开 E2） | **TRANSIT** | WHEN 后进 LIMBO；险境 100 → 显现 90 → G4 80 | G4 完、75 档 |
+| Hidden 遭遇 | **DECK** | G1 pop 进 TRANSIT（跳过公开 reveal） | **TRANSIT** | G3 秘密入手才进 HAND；G4 跳过默认 discard | 同上 |
 
-遭遇 **险境 Register** 属 **卡牌结算过程**（须在 When 窗内已生效），FrameworkPriority **高于** When，故排在 When **之前** dequeue；仍由 G1 commit 打开 `ENCOUNTER_CARD_DRAWN` 队列。**不是**抽取步骤本身。When 槽上默认遭遇牌 **已经在 LIMBO**（离库、未进场、未入手）。
+遭遇 **险境 Register** 属 **卡牌结算过程**（须在 When 窗内已生效），FrameworkPriority **高于** When，故排在 When **之前** dequeue；仍由 G1 commit 打开 `ENCOUNTER_CARD_DRAWN` 队列。**不是**抽取步骤本身。When 槽上默认遭遇牌 **已经在 TRANSIT**（离库、未进 LIMBO 结算、未入手）。
 
 **禁止**：为 reveal / pop / 入手另开一条带三槽的 `seq.*`；把 WHEN 拉成覆盖显现 / G4 的长区间；另造「G1 Would」或「步骤 After」；在 Would 槽 pop 离库（那会让「将要抽」时牌已不在牌库）。
 
@@ -548,11 +548,11 @@ Would / When 由 TC 槽位决定；发起 impact **写入** zone，因此各槽�
 
 | Policy | 适用 sequence | 含义 |
 |---|---|---|
-| **DRAW_WHEN_AFTER_INITIATING** | `seq.draw.investigator` | WHEN = 抽取步骤发起 impact 之后（已在 **HAND**）、显现 nest **前** |
+| **DRAW_WHEN_AFTER_INITIATING** | `seq.draw.investigator` | WHEN = 抽取步骤发起 impact 之后（已在 **TRANSIT**）、显现 nest / 入手 **前** |
 | **DRAW_AFTER_SETTLED** | `seq.draw.investigator` | AFTER = **抽取后** = 显现 nest 完（常 D5 pop） |
 | **DRAW_WOULD_BEFORE_POP** | `seq.draw.investigator` | 卡面 would-draw → WOULD = 这次抽取 PreImpact（**D1 pop 前** · **DECK**） |
 | **DRAW_ENCOUNTER_WOULD_BEFORE_G1** | `seq.draw.encounter` | 卡面 would-draw → WOULD = 这次抽取 PreImpact（**G1 pop 前** · **DECK**） |
-| **DRAW_ENCOUNTER_WHEN_AFTER_G1** | `seq.draw.encounter` | WHEN = **G1 完成后**（默认已在 **LIMBO**）的 95 档 |
+| **DRAW_ENCOUNTER_WHEN_AFTER_G1** | `seq.draw.encounter` | WHEN = **G1 完成后**（默认已在 **TRANSIT**）的 95 档 |
 | **ENCOUNTER_CARD_DRAWN** | `seq.draw.encounter` | **G1 commit** 打开卡牌结算队列；「抽取时」= 其中 When 95 |
 | **ENCOUNTER_CARD_RESOLVED** | `seq.draw.encounter` G4 | 75 档 = **抽取后**（`after_encounter_card_resolved`） |
 | **ENCOUNTER_REVELATION_COMMITTED** | `seq.encounter.revelation` | 遭遇显现 nest；priority **90**；**非** `seq.enter_hand` |
@@ -682,18 +682,18 @@ D1  收集单张（**内联**；属发起 impact）
 
 D2  REVEAL — `reveal_batch`
     牌面：HIDDEN_ALL → **CONTROLLER**
-    区域：已离库（实现可暂 DECK 字段 / pending）；**尚未** HAND
+    区域：TRANSIT；**尚未** HAND
 
-D3  ENTER_HAND — `enter_hand_batch`
-    区域：→ **HAND**
-    · 全部 pending **批量** reveal 后再 **批量** 入手
-    [WHEN] 抽取时 · 牌在 HAND
-    · 然后 `nest_batch seq.enter_hand`（显现 = 结算剩余，不是抽取时）
+    [WHEN] 抽取时 · 牌在 TRANSIT
+    · 然后 `nest_batch seq.enter_hand`（过渡区显现后再 HAND；遭遇能力包进 LIMBO）
+
+D3  ENTER_HAND — `seq.enter_hand` 结算剩余
+    区域：TRANSIT → **HAND**（或 Dilemma 等弃置）
 
 D5  pop → emit AFTER（**抽取后** = 整段结算完毕）
 ```
 
-**无 D4。** 物理入手属 **抽取步骤的发起 impact**；显现 nest 是 **When 之后的结算剩余**，不是 When 窗本身。抽取后在显现 nest 返回之后。
+**无 D4。** 离库进入过渡区属 **抽取步骤的发起 impact**；显现 nest 与入手是 **When 之后的结算剩余**，不是 When 窗本身。抽取后在显现 nest 返回之后。
 
 - **Weakness ⊄ Revelation**：弱点不一定有显现；无显现则仅 timing 跳过。
 - **Revelation ⊄ Weakness**：Dilemma 等玩家牌亦可有显现；同一 `seq.enter_hand` 规则。
@@ -705,18 +705,18 @@ D5  pop → emit AFTER（**抽取后** = 整段结算完毕）
 | Slot | 步骤边界 | zone | 控制者牌面 | 说明 |
 |---|---|---|---|---|
 | **WOULD** | **这次抽取 PreImpact（D1 pop 前）** | **DECK** | HIDDEN_ALL | 卡面 would-draw；牌仍在牌库顶 |
-| **WHEN** | **D3 物理入手之后 → 显现 nest 之前** | **HAND** | **CONTROLLER** | 「抽取时」；已离库并入手 |
+| **WHEN** | **离库进入过渡区并完成可见性之后 → 显现 nest / 入手之前** | **TRANSIT** | **CONTROLLER** | 「抽取时」；已离库，尚未入手 |
 | **AFTER** | **显现 nest 完（D5 pop）** | HAND | CONTROLLER | 「抽取后」= 整段结算完毕 |
 
 ```text
 [WOULD]  牌在 DECK
-D1 pop + D2 reveal_to_controller + D3 commit_enter_hand   ← 抽取步骤发起 impact
-[WHEN]   牌在 HAND · Fast / [reaction] When you draw
-nest_batch seq.enter_hand                                  ← 结算剩余（显现）
+D1 pop 进 TRANSIT + D2 reveal_to_controller               ← 抽取步骤发起 impact
+[WHEN]   牌在 TRANSIT · Fast / [reaction] When you draw
+nest_batch seq.enter_hand                                  ← 结算剩余（过渡区显现 → HAND）
 [AFTER]  抽取后 · pop
 ```
 
-**「When you draw」** 时调查员牌 **已在手牌**，显现 nest **尚未**开始。  
+**「When you draw」** 时调查员牌 **已在过渡区**，显现 nest 与入手 **尚未**开始。  
 **「After you draw」** = 显现 nest 已返回，该次抽取结算完毕。  
 **「When you would draw」** → 转译为这次抽取的 **WOULD**；牌 **仍在牌库**。
 
@@ -775,7 +775,7 @@ seq.enter_hand                 # NEST_BATCH · 所有「进入手牌」来源共
 
 ```text
   WOULD  — 这次抽取 PreImpact（D1 pop 前 · 牌在 DECK）
-  WHEN   — after D3 物理入手（牌在 HAND）、before nest_batch(seq.enter_hand)
+  WHEN   — after 离库进入 TRANSIT 并完成可见性、before nest_batch(seq.enter_hand)
   AFTER  — 抽取后：显现 nest 完 / seq.draw.investigator pop
 ```
 
@@ -969,11 +969,11 @@ E7  pop 帧
 | Slot | 步骤边界 | zone | 牌面（默认） | 说明 |
 |---|---|---|---|---|
 | **WOULD** | **这条指令 PreImpact（任何一张 pop 前）** | **DECK** | HIDDEN_ALL | 将要抽；N 张都还在遭遇牌库 |
-| **WHEN** | **同时抽出完成后**（95 档） | **LIMBO** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」；本条指令的 N 张都已离库 |
+| **WHEN** | **同时抽出完成后**（95 档） | **TRANSIT** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」；本条指令的 N 张都已离库、尚未进 LIMBO 结算 |
 | **AFTER** | **同时抽出组的显现 / G4 都完成后**（75 档） | 弃牌堆或在场 | ALL 或已落场 | 「抽取后」= 本条指令结算完毕；涌动尚未发起 |
 | 信封 After | **E7 pop** | — | — | 本条指令帧结束；**不是** 涌动再抽 |
 
-**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 When 槽**（抽取步骤）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 When 槽生效 → 他人 **仍 cannot** play/trigger/commit（与 When 槽 **并存**）。`amount ≥ 2` 时 N 张同时进 LIMBO，再按抽出顺序结算显现；**不是** 每张完整走完再抽下一张。
+**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 When 槽**（抽取步骤）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 When 槽生效 → 他人 **仍 cannot** play/trigger/commit（与 When 槽 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。WHEN 之后再按抽出顺序进 LIMBO 结算显现；**不是** 每张完整走完再抽下一张。
 
 **涌动**：本条 AFTER 之后的延时；另开一条抽牌指令（新的 ENCOUNTER_CARD_DRAWN）。`EncounterResolutionFrame` 仅保留 drawer 等 **诊断**，**不** 承载 peril 粘性。
 
@@ -1701,7 +1701,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 |---|---|
 | VIS-01 | D2 reveal 后控制者可见、牌仍在 deck |
 | VIS-02 | 抽牌后仅控制者 `face_known_to` |
-| TIM-01 | draw：WOULD 时 zone=DECK；WHEN 时调查员 HAND / 遭遇 LIMBO |
+| TIM-01 | draw：WOULD 时 zone=DECK；WHEN 时调查员与遭遇均为 TRANSIT |
 | TIM-02 | draw：D2 后 REVEALED；D3 前尚未 HAND |
 | TIM-03 | 有 Revelation 的玩家牌：nest 在 ENTER_HAND（D3），在抽取后 **之前** |
 | TIM-04 | 抽取后在各 Revelation nest pop 之后 |
@@ -1797,6 +1797,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 2026-09-20 | v0.6.4 | 显现独立优先级类：`REVELATION` 90；不并入 FORCED；When 槽 95 之后剩余 impact |
 | 2026-09-20 | v0.6.5 | **§3/§6/§16.3/§17.3** Would/When 对齐同一 TC；步骤差=发起 impact；WHEN 不再包剩余 impact |
 | 2026-09-20 | v0.6.6 | Would 时 zone=DECK；When 时调查员 HAND、遭遇 LIMBO；Would 在 pop 前 |
+| 2026-12-22 | v0.6.7 | 抽牌 WHEN 在 TRANSIT；入手/显现处理后再进 HAND 或 LIMBO |
 | 2026-09-20 | v0.6.7 | §3：同一事件 ≠ 同一时刻；中间有 impact 是 SPLIT 前后槽 |
 | 2026-09-20 | v0.6.9 | **§2/§3/§16.3/§17.3**：抽取时钉抽取步骤，不为原文不细买单 |
 | 2026-09-20 | v0.6.10 | 「抽取后」= 该次抽取整段结算完毕；不在步骤边界另开 After。抽取时仍只钉抽取步骤 |
