@@ -742,6 +742,7 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 		"card_id": node.card_id,
 		"st7_plan": node.st7_plan,
 		"on_begin": node.on_begin,
+		"on_determine": node.on_determine,
 		"if_revealed_specs": node.if_revealed_specs,
 	}
 	if node.test_difficulty_source != &"":
@@ -2413,9 +2414,8 @@ func _execute_if(node: CompositionNode) -> void:
 	if node.ir_branch_condition != null:
 		var steps: Dictionary = {}
 		if _game_ctx != null and _game_ctx.sequences != null:
-			var trigger := _game_ctx.sequences.current_trigger()
-			if trigger != null:
-				steps = trigger.payload.duplicate()
+			## 祖先帧补键：ST.6 nest 弹出后，ability.resolve 仍能读 succeed_by。
+			steps = _game_ctx.sequences.merged_payload()
 		## Seq 上一子步 CREATED（created_eq prev）。
 		steps["last_step_created"] = _last_step_created
 		steps["prev_created"] = _last_step_created

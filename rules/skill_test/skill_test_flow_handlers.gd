@@ -96,7 +96,13 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 	var on_begin_raw: Variant = params.get("on_begin", null)
 	if on_begin_raw is CompositionNode:
 		on_begin = on_begin_raw as CompositionNode
-	var result := game_ctx.skill_tests.run_full_test(test, game_ctx, commits, on_begin)
+	var on_determine: CompositionNode = null
+	var on_determine_raw: Variant = params.get("on_determine", null)
+	if on_determine_raw is CompositionNode:
+		on_determine = on_determine_raw as CompositionNode
+	var result := game_ctx.skill_tests.run_full_test(
+		test, game_ctx, commits, on_begin, on_determine
+	)
 	var fail_by := maxi(result.fail_by, 0) if result != null else 0
 	var success := result.success if result != null else false
 	var test_id: StringName = result.context.id if result != null and result.context != null else &""

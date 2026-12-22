@@ -777,6 +777,9 @@ impl<'de> Deserialize<'de> for EffectBody {
 /// Slot bodies are ordinary [`EffectBody`] arrays (same shape as ability `effects`).
 /// Wire: sibling keys on the `skill_test` object — **ban** `flow.on_success` /
 /// nested `"st7": {…}` / `env.st7_plan`.
+///
+/// `succeed_by` / `fail_by` are locked at **ST.6 Determine**. Bodies that only need
+/// those numbers belong on `on_determine`, not here.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct St7PlanIr {
@@ -786,7 +789,7 @@ pub struct St7PlanIr {
     pub on_fail: Option<EffectBody>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_fail_by_each: Option<EffectBody>,
-    /// Post-apply / “after this test” card plan (not ST.6 After hook).
+    /// Paper *after this test / attack resolves* (not ST.6 Determine; not the After hook).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<EffectBody>,
 }
@@ -833,9 +836,10 @@ pub enum EffIr {
     /// Skill test settlement leaf — **only** place for ST.7 success/fail bodies.
     ///
     /// Wire mirrors [`Flow`] keying/env nesting, plus typed ST / begin slots:
-    /// `{ "skill_test": { "flow_id": "seq.skill_test", "env", "on_begin"?, "on_success"?, … } }`.
+    /// `{ "skill_test": { "flow_id": "seq.skill_test", "env", "on_begin"?, "on_determine"?, "on_success"?, … } }`.
     /// `flow_id` is always `seq.skill_test` (defaulted if omitted). **Ban** those slots on [`Flow`].
     /// `on_begin` = ST.1 (test exists) — mount `THIS_SKILL_TEST` Register here; **ban** prior-sibling.
+    /// `on_determine` = ST.6 — success/fail and `succeed_by` / `fail_by` are locked.
     #[serde(rename = "skill_test")]
     SkillTest {
         /// Always `seq.skill_test` — same `flow_id`+`env` nesting as [`Flow`].
@@ -846,6 +850,9 @@ pub enum EffIr {
         /// ST.1 begin — test exists; THIS_SKILL_TEST Fold mounts here (not a prior Seq sibling).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on_begin: Option<EffectBody>,
+        /// ST.6 Determine — read `step: succeed_by` / `fail_by` after success/fail is locked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_determine: Option<EffectBody>,
         #[serde(flatten)]
         st7: St7PlanIr,
     },
@@ -1733,7 +1740,15 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                         .into(),
                 ));
             }
-            for banned in ["on_success", "on_fail", "on_fail_by_each", "after", "st7", "st7_plan"]
+            for banned in [
+                "on_success",
+                "on_fail",
+                "on_fail_by_each",
+                "after",
+                "on_determine",
+                "st7",
+                "st7_plan",
+            ]
             {
                 if env.contains_key(banned) {
                     return Err(AbilityIrError::NestEnvBadRef(banned.into()));
@@ -1778,6 +1793,7 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
             flow_id,
             env,
             on_begin,
+            on_determine,
             st7,
         } => {
             if flow_id != "seq.skill_test" {
@@ -1814,6 +1830,9 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 _ => {}
             }
             if let Some(body) = on_begin {
+                validate_effect_body(body)?;
+            }
+            if let Some(body) = on_determine {
                 validate_effect_body(body)?;
             }
             validate_st7_plan(st7)?;
@@ -4353,7 +4372,7 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
             }
           }
         ],
-        "after": [
+        "on_determine": [
           {
             "if": {
               "pred": {
@@ -4392,8 +4411,9 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01687 ST.7 — if not succeed by ≥2, remove 1 supply (physical kernel `remove_token`, not Pay spend).
-pub const LOCKPICKS_01687_ST7_AFTER_JSON: &str = r#"[
+/// 01687 ST.6 — if not succeed by ≥2, remove 1 supply (physical kernel `remove_token`, not Pay spend).
+/// `succeed_by` is locked at ST.6 Determine; this is not an ST.7 `after` body.
+pub const LOCKPICKS_01687_ST6_ON_DETERMINE_JSON: &str = r#"[
   {
     "if": {
       "pred": {
@@ -22284,6 +22304,7 @@ mod tests {
                         env,
                         on_begin,
                         st7,
+                        ..
                     } => {
                         assert_eq!(flow_id, "seq.skill_test", "unified flow_id+env like Flow");
                         assert_eq!(env.get("skill"), Some(&EnvValue::Str("agility".into())));
@@ -23052,7 +23073,11 @@ mod tests {
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
             EffIr::SkillTest {
-                env, on_begin, st7, ..
+                env,
+                on_begin,
+                on_determine,
+                st7,
+                ..
             } => {
                 assert!(env.get("skill_add_characteristic").is_none());
                 assert_eq!(
@@ -23074,12 +23099,13 @@ mod tests {
                     other => panic!("expected register Fold on_begin, got {other:?}"),
                 }
                 assert!(st7.on_success.is_some());
-                assert!(st7.after.is_some());
+                assert!(st7.after.is_none());
+                assert!(on_determine.is_some());
             }
             other => panic!("expected investigation skill_test, got {other:?}"),
         }
-        let picks_st7 = load_eff_json(LOCKPICKS_01687_ST7_AFTER_JSON).expect("01687 st7");
-        match &picks_st7.steps[0] {
+        let picks_st6 = load_eff_json(LOCKPICKS_01687_ST6_ON_DETERMINE_JSON).expect("01687 st6");
+        match &picks_st6.steps[0] {
             EffIr::If { pred, then, .. } => {
                 assert_eq!(
                     pred.normalize(),

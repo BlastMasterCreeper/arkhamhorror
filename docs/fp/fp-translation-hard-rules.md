@@ -16,7 +16,7 @@
 | filter `elite: false/true` / `trait_exclude` / `traits_any` | 统一 `traits` 极性：`["X"]`=`all`；`{ "any":[…] }`；`{ "none":["Elite"] }`；**禁** bool `elite` 与平行 exclude/any 字段 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
-| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.on_success` | `EffIr::SkillTest` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after` |
+| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.on_success` | `EffIr::SkillTest` 原生槽 `on_success` / `on_fail` / `on_fail_by_each` / `after`；ST.6 差值句用 `on_determine` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 | **CondFlat 多键检定糖**（同对象塞 `success`+`test_kind`+…） | **优先**单键 tagged（`{ "success": true }`）或显式 `all` / `cmp`；schema **保留** CondFlat+normalize，**转译少用** |
 | **`succeed_by_at_least` / `fail_by_at_least` 标签糖** | **优先**显式 `cmp`：`{ "cmp": { "left": { "step": "succeed_by" }, "op": "ge", "right": { "lit": n } } }`（fail_by 同理 `step:fail_by`）；schema **保留** `SucceedByAtLeast`/`FailByAtLeast`+Flat normalize，**转译少用** |
@@ -55,8 +55,9 @@
 | 检定结算叶 | `{ "skill_test": { "env", "on_success"? , … } }` — 隐式 `seq.skill_test` |
 | 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
 | ST.7 | **仅** `skill_test` 叶原生槽 `on_success`/`on_fail`/…；**禁** `flow.on_success`；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
-| SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 typed `on_begin`/ST.7 槽 |
+| SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 typed `on_begin` / `on_determine` / ST.7 槽 |
 | THIS_SKILL_TEST | Register **仅** `skill_test.on_begin`（ST.1，检定已存在）；**禁**先验 Seq sibling |
+| ST.6 差值 | *succeed by* / *fail by* 只读 ST.6 已锁定的 `succeed_by` / `fail_by` → `skill_test.on_determine`。**禁**把这类句子写成 ST.7 `after`。锚 01687 |
 | shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `on_begin`；**禁** env `shroud_modifier`；**禁** `buff_type` |
 | Constant *+N [skill]* | 展开 Register FoldStat（`lifetime:while_in_play` · `stat:skill_*` · `op`/`value` · `bearer`）；**禁** `buff_type`（Store BuffType≠卡面 IR） |
 | 常用查询量 | **QueryQty 白名单**（§5.1.1）：跨难度 / 费用 / 量 / Cond / ST.5；白名单增长。≠ MOD-Q 站（Fold 何时 compute）。禁卡面私货查询 id。见 [fp-ability-ir-schema §5.1.1](fp-ability-ir-schema.md) |

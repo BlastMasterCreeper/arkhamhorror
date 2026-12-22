@@ -46,6 +46,8 @@ var test_difficulty_source: StringName = &""
 var st7_plan: SkillTestSt7Plan = null
 ## skill_test.on_begin：ST.1 检定已存在后装载（THIS_SKILL_TEST）；禁先验 Seq sibling。
 var on_begin: CompositionNode = null
+## skill_test.on_determine：ST.6 成败与 succeed_by / fail_by 锁定后装载。
+var on_determine: CompositionNode = null
 ## nest skill_test：*If … is revealed* 规格（见 SkillTestIfRevealed）。
 var if_revealed_specs: Array = []
 var repeat_count_source: StringName = &""
@@ -340,7 +342,8 @@ static func nest_skill_test(
 	difficulty_source: StringName = &"",
 	skill_spec: StringName = &"",
 	if_revealed_specs: Array = [],
-	on_begin: CompositionNode = null
+	on_begin: CompositionNode = null,
+	on_determine: CompositionNode = null
 ) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
@@ -354,6 +357,7 @@ static func nest_skill_test(
 	n.st7_plan = st7_plan
 	n.if_revealed_specs = if_revealed_specs
 	n.on_begin = on_begin
+	n.on_determine = on_determine
 	return n
 
 

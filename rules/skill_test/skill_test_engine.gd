@@ -388,6 +388,24 @@ func _nest_st6_determine(ctx: SkillTestContext) -> void:
 	)
 
 
+func _stamp_st6_step_fields(ctx: SkillTestContext) -> void:
+	if ctx == null or _game_ctx == null or _game_ctx.sequences == null:
+		return
+	var succeed_by := 0
+	if ctx.success:
+		succeed_by = maxi(ctx.modified_value - ctx.difficulty, 0)
+	_game_ctx.sequences.patch_trigger_payload(
+		{
+			"success": ctx.success,
+			"fail_by": ctx.fail_by,
+			"succeed_by": succeed_by,
+			"test_kind": ctx.test_kind,
+			"performing": ctx.performing_investigator,
+			"performing_investigator": ctx.performing_investigator,
+		}
+	)
+
+
 func step_apply_results(ctx: SkillTestContext) -> Dictionary:
 	ctx.current_step = AhcEnums.SkillTestStep.ST_7_APPLY
 	## 可拆 ST.7 信封：payload 供投入技能 Cond / 地点指称。
@@ -480,7 +498,8 @@ func run_full_test(
 	ctx: SkillTestContext,
 	game_ctx: GameContext = null,
 	commits: Array[CommittedCard] = [],
-	on_begin: CompositionNode = null
+	on_begin: CompositionNode = null,
+	on_determine: CompositionNode = null
 ) -> SkillTestResult:
 	begin_test(ctx, game_ctx)
 	## ST.1：检定已存在 → 装载 on_begin（THIS_SKILL_TEST Register）。
@@ -497,6 +516,16 @@ func run_full_test(
 	resolve_reveal_chain(ctx)
 	close_player_window(ctx)
 	continue_after_reveal_window(ctx)
+	## ST.6 已锁定 success / fail_by / succeed_by；先写入当前帧再跑 on_determine。
+	_stamp_st6_step_fields(ctx)
+	if on_determine != null and game_ctx != null:
+		CompositionMount.resolve_ability(
+			game_ctx,
+			on_determine,
+			ctx.performing_investigator,
+			&"skill_test:on_determine",
+			&""
+		)
 	step_apply_results(ctx)
 	if game_ctx != null:
 		RetaliateAlertResolver.resolve_post_st7(game_ctx, ctx)

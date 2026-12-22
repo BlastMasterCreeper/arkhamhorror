@@ -287,7 +287,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | **01684** I've had worse | Fast `deal.assignable` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
 | **01685** Seeking Answers | Investigate + ST.7 Ask `assign_amount` `max_total: 2`（本地点∪连接地点线索份额）→ instead discover `memory:clue_shares` |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
-| **01687** Lockpicks | exhaust Investigate；`skill_add_characteristic:agility`；ST.7 not succeed-by≥2 → remove supply |
+| **01687** Lockpicks | exhaust Investigate；`skill_agility` Fold；ST.6 `on_determine` not succeed-by≥2 → remove supply |
 | **01688** .41 Derringer | ammo Fight +2；`damage_bonus_gate:succeed_by_at_least:1`；ST.7 succeed-by≥3 may additional action |
 | **01689** Rite of Seeking | charge Investigate willpower +2；ST.7 +1 clue（符号 end_turn 缺口） |
 | **01690** Scrying | **deferred**（look-at） |

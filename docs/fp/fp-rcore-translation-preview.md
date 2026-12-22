@@ -3004,7 +3004,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             }
           }
         ],
-        "after": [
+        "on_determine": [
           {
             "if": {
               "pred": {
@@ -15449,6 +15449,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.on_determine`；ST.6 锁定 `succeed_by` |
 | 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |

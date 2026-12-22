@@ -224,6 +224,8 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 	plan.on_fail_by_each = _build_st7_body(d.get("on_fail_by_each", null), bind)
 	## on_begin：ST.1 检定已存在后挂 THIS_SKILL_TEST（禁先验 Seq sibling）。
 	var on_begin_n := _build_st7_body(d.get("on_begin", null), bind)
+	## on_determine：ST.6 成败与 succeed_by / fail_by 已锁定。
+	var on_determine_n := _build_st7_body(d.get("on_determine", null), bind)
 	var test_n := CompositionNode.nest_skill_test(
 		bind.controller_id,
 		skill,
@@ -233,7 +235,8 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 		difficulty_bind,
 		&"",
 		[],
-		on_begin_n
+		on_begin_n,
+		on_determine_n
 	)
 	## 透传 test_kind / enemy / location 至 nest params（经 nest_env）。
 	test_n.nest_env = env.duplicate(true)

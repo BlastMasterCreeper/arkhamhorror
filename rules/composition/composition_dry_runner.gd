@@ -440,6 +440,9 @@ func _simulate_atom(node: CompositionNode, sim: GameSimulator) -> bool:
 			if node.test_difficulty_source == &"hand_count":
 				diff = test_inv.hand.size()
 			sim.last_skill_test_fail_by = _estimate_fail_by(test_inv, skill, diff)
+			if node.on_determine != null:
+				var fork_det := sim.fork()
+				_simulate_node(node.on_determine, fork_det)
 			if node.st7_plan != null:
 				if sim.last_skill_test_fail_by > 0 and node.st7_plan.on_fail_by_each != null:
 					var fork := sim.fork()
