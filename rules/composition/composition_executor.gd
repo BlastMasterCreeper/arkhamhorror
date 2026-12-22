@@ -777,18 +777,36 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 
 
 func _resolve_skill_test_env_targets(params: Dictionary, inv_id: StringName) -> void:
-	if _game_ctx == null or _game_ctx.memory == null:
+	if _game_ctx == null:
 		return
-	if params.has("target_enemy_memory"):
-		var ek := StringName(str(params["target_enemy_memory"]))
-		var ev: Variant = _game_ctx.memory.get_referent(inv_id, ek)
-		if ev != null and str(ev) != "":
-			params["target_enemy_id"] = StringName(str(ev))
-	if params.has("location_memory"):
-		var lk := StringName(str(params["location_memory"]))
-		var lv: Variant = _game_ctx.memory.get_referent(inv_id, lk)
-		if lv != null and str(lv) != "":
-			params["location_id"] = StringName(str(lv))
+	if _game_ctx.memory != null:
+		if params.has("target_enemy_memory"):
+			var ek := StringName(str(params["target_enemy_memory"]))
+			var ev: Variant = _game_ctx.memory.get_referent(inv_id, ek)
+			if ev != null and str(ev) != "":
+				params["target_enemy_id"] = StringName(str(ev))
+		if params.has("location_memory"):
+			var lk := StringName(str(params["location_memory"]))
+			var lv: Variant = _game_ctx.memory.get_referent(inv_id, lk)
+			if lv != null and str(lv) != "":
+				params["location_id"] = StringName(str(lv))
+	## 调查检定：env.location 可为 location_of Val；直接读控制者当前地点。
+	var loc_raw: Variant = params.get("location", null)
+	if typeof(loc_raw) == TYPE_DICTIONARY:
+		var src_card: StringName = params.get("source_card_id", params.get("card_id", &"")) as StringName
+		var loc_id := StringName(
+			str(AbilityVal.eval(loc_raw, _game_ctx, inv_id, {}, src_card))
+		)
+		if loc_id != &"":
+			params["location_id"] = loc_id
+	if (
+		str(params.get("test_kind", "")) == "investigation"
+		and str(params.get("location_id", "")) == ""
+		and _game_ctx.state != null
+	):
+		var inv := _game_ctx.state.registry.get_investigator(inv_id)
+		if inv != null and inv.location_tag != &"":
+			params["location_id"] = inv.location_tag
 
 
 ## 空=用 test_skill；`memory:picked_skill` 或字面 willpower/…。

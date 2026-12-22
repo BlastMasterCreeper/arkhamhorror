@@ -6359,9 +6359,16 @@ func _01685_st7_body() -> CompositionNode:
 
 
 func _test_adb_ir_load_01685() -> bool:
-	## 01685：ST.7 Ask assign_amount max_total 2，候选本地点∪连接地点。
+	## 01685：打出体是调查 skill_test（地点=控制者当前地点，无隐式地点 Ask）；
+	## ST.7 Ask assign_amount max_total 2，候选本地点∪连接地点。
 	ArkhamDbCardLoader.load_revised_core()
 	if not CardRegistry.has_ability_spec_ir(&"01685"):
+		return false
+	var play := _01685_play_body()
+	if play == null or play.atom_name != &"nest_skill_test":
+		return false
+	var loc: Variant = play.nest_env.get("location", null)
+	if typeof(loc) != TYPE_DICTIONARY or not (loc as Dictionary).has("location_of"):
 		return false
 	var body := _01685_st7_body()
 	if body == null:

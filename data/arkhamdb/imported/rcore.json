@@ -5673,44 +5673,31 @@
         ],
         "effects": [
           {
-            "ask": {
-              "ask_id": "01545:implicit_investigate",
-              "kind": "target_entity",
-              "bind_key": "picked_location",
-              "candidates": {
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "test_kind": "investigation",
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               },
-              "cont": {
-                "skill_test": {
-                  "flow_id": "seq.skill_test",
-                  "env": {
-                    "skill": "intellect",
-                    "test_kind": "investigation",
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  },
-                  "on_success": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.replace.instead",
-                        "env": {
-                          "target_kind": "default_discover_clue",
-                          "replacement": "seq.effect.gain_resource",
-                          "amount": 3,
-                          "investigator": "controller"
-                        }
-                      }
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.replace.instead",
+                    "env": {
+                      "target_kind": "default_discover_clue",
+                      "replacement": "seq.effect.gain_resource",
+                      "amount": 3,
+                      "investigator": "controller"
                     }
-                  ]
+                  }
                 }
-              }
+              ]
             }
           }
         ]
@@ -10547,58 +10534,53 @@
         ],
         "effects": [
           {
-            "ask": {
-              "ask_id": "01587:implicit_investigate",
-              "kind": "target_entity",
-              "bind_key": "picked_location",
-              "candidates": {
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "test_kind": "investigation",
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               },
-              "cont": {
-                "skill_test": {
-                  "flow_id": "seq.skill_test",
-                  "env": {
-                    "skill": "intellect",
-                    "test_kind": "investigation",
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  },
-                  "on_begin": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.register",
-                        "env": {
-                          "bearer": "memory:picked_location",
-                          "lifetime": "duration",
-                          "duration": "this_skill_test",
-                          "stat": "shroud",
-                          "op": "sub",
-                          "value": 2
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": {
+                        "location_of": {
+                          "ref": "controller"
                         }
-                      }
+                      },
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "stat": "shroud",
+                      "op": "sub",
+                      "value": 2
                     }
-                  ],
-                  "on_success": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.discover_clue",
-                        "env": {
-                          "amount": 1,
-                          "investigator": "controller",
-                          "location": "memory:picked_location"
-                        }
-                      }
-                    }
-                  ]
+                  }
                 }
-              }
+              ],
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discover_clue",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "location": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         ]
@@ -12396,74 +12378,61 @@
         "costs": [],
         "effects": [
           {
-            "ask": {
-              "ask_id": "01685:implicit_investigate",
-              "kind": "target_entity",
-              "bind_key": "picked_location",
-              "candidates": {
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "investigator": "controller",
+                "test_kind": "investigation",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               },
-              "cont": {
-                "skill_test": {
-                  "flow_id": "seq.skill_test",
-                  "env": {
-                    "skill": "intellect",
-                    "investigator": "controller",
-                    "test_kind": "investigation",
-                    "location": "memory:picked_location"
-                  },
-                  "on_success": [
-                    {
-                      "ask": {
-                        "ask_id": "01685:clue_assign",
-                        "kind": "assign_amount",
-                        "bind_key": "clue_shares",
-                        "max_total": 2,
-                        "candidates": {
-                          "any_of": [
-                            {
-                              "entity": "location",
-                              "at": {
-                                "location_of": {
-                                  "ref": "controller"
-                                }
-                              }
-                            },
-                            {
-                              "entity": "location",
-                              "at": {
-                                "connecting_to": {
-                                  "location_of": {
-                                    "ref": "controller"
-                                  }
-                                }
-                              }
+              "on_success": [
+                {
+                  "ask": {
+                    "ask_id": "01685:clue_assign",
+                    "kind": "assign_amount",
+                    "bind_key": "clue_shares",
+                    "max_total": 2,
+                    "candidates": {
+                      "any_of": [
+                        {
+                          "entity": "location",
+                          "at": {
+                            "location_of": {
+                              "ref": "controller"
                             }
-                          ]
+                          }
                         },
-                        "cont": {
-                          "flow": {
-                            "flow_id": "seq.replace.instead",
-                            "env": {
-                              "target_kind": "default_discover_clue",
-                              "replacement": "seq.effect.discover_clue",
-                              "amount_plan": "memory:clue_shares",
-                              "investigator": "controller"
+                        {
+                          "entity": "location",
+                          "at": {
+                            "connecting_to": {
+                              "location_of": {
+                                "ref": "controller"
+                              }
                             }
                           }
                         }
+                      ]
+                    },
+                    "cont": {
+                      "flow": {
+                        "flow_id": "seq.replace.instead",
+                        "env": {
+                          "target_kind": "default_discover_clue",
+                          "replacement": "seq.effect.discover_clue",
+                          "amount_plan": "memory:clue_shares",
+                          "investigator": "controller"
+                        }
                       }
                     }
-                  ]
+                  }
                 }
-              }
+              ]
             }
           }
         ]
@@ -12772,92 +12741,83 @@
         ],
         "effects": [
           {
-            "ask": {
-              "ask_id": "01687:implicit_investigate",
-              "kind": "target_entity",
-              "bind_key": "picked_location",
-              "candidates": {
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "investigator": "controller",
+                "test_kind": "investigation",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               },
-              "cont": {
-                "skill_test": {
-                  "flow_id": "seq.skill_test",
-                  "env": {
-                    "skill": "intellect",
-                    "investigator": "controller",
-                    "test_kind": "investigation",
-                    "location": "memory:picked_location"
-                  },
-                  "on_begin": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.register",
-                        "env": {
-                          "bearer": "controller",
-                          "lifetime": "duration",
-                          "duration": "this_skill_test",
-                          "stat": "skill_value",
-                          "op": "add",
-                          "value": "agility"
-                        }
-                      }
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "stat": "skill_value",
+                      "op": "add",
+                      "value": "agility"
                     }
-                  ],
-                  "on_success": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.discover_clue",
-                        "env": {
-                          "amount": 1,
-                          "investigator": "controller",
-                          "location": "memory:picked_location"
-                        }
-                      }
-                    }
-                  ],
-                  "after": [
-                    {
-                      "if": {
-                        "pred": {
-                          "not": {
-                            "cmp": {
-                              "left": {
-                                "step": "succeed_by"
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 2
-                              }
-                            }
-                          }
-                        },
-                        "then": {
-                          "flow": {
-                            "flow_id": "seq.effect.remove_token",
-                            "env": {
-                              "token": "supply",
-                              "amount": 1,
-                              "card": {
-                                "ref": "source"
-                              }
-                            }
-                          }
-                        },
-                        "else": {
-                          "pass": null
-                        }
-                      }
-                    }
-                  ]
+                  }
                 }
-              }
+              ],
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discover_clue",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "location": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "after": [
+                {
+                  "if": {
+                    "pred": {
+                      "not": {
+                        "cmp": {
+                          "left": {
+                            "step": "succeed_by"
+                          },
+                          "op": "ge",
+                          "right": {
+                            "lit": 2
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.remove_token",
+                        "env": {
+                          "token": "supply",
+                          "amount": 1,
+                          "card": {
+                            "ref": "source"
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "pass": null
+                    }
+                  }
+                }
+              ]
             }
           }
         ]
@@ -13316,71 +13276,62 @@
         ],
         "effects": [
           {
-            "ask": {
-              "ask_id": "01689:implicit_investigate",
-              "kind": "target_entity",
-              "bind_key": "picked_location",
-              "candidates": {
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+            "skill_test": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "investigator": "controller",
+                "test_kind": "investigation",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
                   }
                 }
               },
-              "cont": {
-                "skill_test": {
-                  "flow_id": "seq.skill_test",
-                  "env": {
-                    "skill": "willpower",
-                    "investigator": "controller",
-                    "test_kind": "investigation",
-                    "location": "memory:picked_location"
-                  },
-                  "on_begin": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.register",
-                        "env": {
-                          "bearer": "controller",
-                          "lifetime": "duration",
-                          "duration": "this_skill_test",
-                          "stat": "skill_willpower",
-                          "op": "add",
-                          "value": 2
-                        }
-                      }
-                    },
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.register",
-                        "env": {
-                          "bearer": "controller",
-                          "lifetime": "duration",
-                          "duration": "this_skill_test",
-                          "plan_kind": "discover_clue_amount",
-                          "op": "add",
-                          "value": 1
-                        }
-                      }
+              "on_begin": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "stat": "skill_willpower",
+                      "op": "add",
+                      "value": 2
                     }
-                  ],
-                  "on_success": [
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.discover_clue",
-                        "env": {
-                          "amount": 1,
-                          "investigator": "controller",
-                          "location": "memory:picked_location"
-                        }
-                      }
+                  }
+                },
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.register",
+                    "env": {
+                      "bearer": "controller",
+                      "lifetime": "duration",
+                      "duration": "this_skill_test",
+                      "plan_kind": "discover_clue_amount",
+                      "op": "add",
+                      "value": 1
                     }
-                  ]
+                  }
                 }
-              }
+              ],
+              "on_success": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discover_clue",
+                    "env": {
+                      "amount": 1,
+                      "investigator": "controller",
+                      "location": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         ]

@@ -1752,7 +1752,10 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 ));
             }
             validate_cast_flow_env(flow_id, env)?;
-            // 21 §3.2: attack / investigate / evade carry implicit targets — cannot omit.
+            // 21 §3.2: attack / evade keep implicit target Asks (multiple legal enemies).
+            // Investigation with only the controller's current location stamps env.location
+            // (`location_of` controller) and does not Ask. A location Ask stays only when the
+            // card actually lets the player choose among locations.
             match env.get("test_kind").and_then(|v| match v {
                 EnvValue::Str(s) => Some(s.as_str()),
                 _ => None,
@@ -1768,7 +1771,7 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 Some("investigation") => {
                     if !env.contains_key("location") {
                         return Err(AbilityIrError::Serde(
-                            "skill_test test_kind investigation must stamp env.location (implicit target Ask; 21 §3.2)"
+                            "skill_test test_kind investigation must stamp env.location (controller current location; no single-candidate Ask)"
                                 .into(),
                         ));
                     }
@@ -3487,8 +3490,8 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
 /// 01587 Flashlight — spend supply: **Investigate.**; location −2 shroud
 /// for this investigation.
 ///
-/// Bold Investigate → `action_type` only; effects = Ask (21 §3.2 implicit
-/// location) → `skill_test` with:
+/// Bold Investigate → `action_type` only; effects = `skill_test` (location =
+/// `location_of` controller; no single-candidate Ask) with:
 /// - `on_begin` (ST.1): expanded Register FoldStat SHROUD −2 · THIS_SKILL_TEST
 /// - ST.7 `on_success`: discover 1
 /// **Ban** `shroud_modifier` env sugar; `seq.action.investigate`.
@@ -3520,58 +3523,53 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01587:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "test_kind": "investigation",
+          "investigator": "controller",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "test_kind": "investigation",
-              "investigator": "controller",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "memory:picked_location",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "shroud",
-                    "op": "sub",
-                    "value": 2
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "location_of": {
+                    "ref": "controller"
                   }
-                }
+                },
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "shroud",
+                "op": "sub",
+                "value": 2
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
-              }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -4143,74 +4141,61 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   "costs": [],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01685:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_success": [
-              {
-                "ask": {
-                  "ask_id": "01685:clue_assign",
-                  "kind": "assign_amount",
-                  "bind_key": "clue_shares",
-                  "max_total": 2,
-                  "candidates": {
-                    "any_of": [
-                      {
-                        "entity": "location",
-                        "at": {
-                          "location_of": {
-                            "ref": "controller"
-                          }
-                        }
-                      },
-                      {
-                        "entity": "location",
-                        "at": {
-                          "connecting_to": {
-                            "location_of": {
-                              "ref": "controller"
-                            }
-                          }
-                        }
+        "on_success": [
+          {
+            "ask": {
+              "ask_id": "01685:clue_assign",
+              "kind": "assign_amount",
+              "bind_key": "clue_shares",
+              "max_total": 2,
+              "candidates": {
+                "any_of": [
+                  {
+                    "entity": "location",
+                    "at": {
+                      "location_of": {
+                        "ref": "controller"
                       }
-                    ]
+                    }
                   },
-                  "cont": {
-                    "flow": {
-                      "flow_id": "seq.replace.instead",
-                      "env": {
-                        "target_kind": "default_discover_clue",
-                        "replacement": "seq.effect.discover_clue",
-                        "amount_plan": "memory:clue_shares",
-                        "investigator": "controller"
+                  {
+                    "entity": "location",
+                    "at": {
+                      "connecting_to": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
+                ]
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.replace.instead",
+                  "env": {
+                    "target_kind": "default_discover_clue",
+                    "replacement": "seq.effect.discover_clue",
+                    "amount_plan": "memory:clue_shares",
+                    "investigator": "controller"
+                  }
                 }
               }
-            ]
+            }
           }
-        }
+        ]
       }
     }
   ]
@@ -4290,92 +4275,83 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01687:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_value",
-                    "op": "add",
-                    "value": "agility"
-                  }
-                }
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": "agility"
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
-              }
-            ],
-            "after": [
-              {
-                "if": {
-                  "pred": {
-                    "not": {
-                      "cmp": {
-                        "left": {
-                          "step": "succeed_by"
-                        },
-                        "op": "ge",
-                        "right": {
-                          "lit": 2
-                        }
-                      }
-                    }
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.remove_token",
-                      "env": {
-                        "token": "supply",
-                        "amount": 1,
-                        "card": {
-                          "ref": "source"
-                        }
-                      }
-                    }
-                  },
-                  "else": {
-                    "pass": null
-                  }
-                }
-              }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "after": [
+          {
+            "if": {
+              "pred": {
+                "not": {
+                  "cmp": {
+                    "left": {
+                      "step": "succeed_by"
+                    },
+                    "op": "ge",
+                    "right": {
+                      "lit": 2
+                    }
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.remove_token",
+                  "env": {
+                    "token": "supply",
+                    "amount": 1,
+                    "card": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -4735,71 +4711,62 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01689:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "willpower",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_willpower",
-                    "op": "add",
-                    "value": 2
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "discover_clue_amount",
-                    "op": "add",
-                    "value": 1
-                  }
-                }
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_willpower",
+                "op": "add",
+                "value": 2
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "plan_kind": "discover_clue_amount",
+                "op": "add",
+                "value": 1
               }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -4813,7 +4780,11 @@ pub const RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON: &str = r#"[
       "env": {
         "amount": 1,
         "investigator": "controller",
-        "location": "memory:picked_location"
+        "location": {
+          "location_of": {
+            "ref": "controller"
+          }
+        }
       }
     }
   }
@@ -7143,44 +7114,31 @@ pub const BURGLARY_01545_ACTION_JSON: &str = r#"{
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01545:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "test_kind": "investigation",
+          "investigator": "controller",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "test_kind": "investigation",
-              "investigator": "controller",
-              "location": "memory:picked_location"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.replace.instead",
-                  "env": {
-                    "target_kind": "default_discover_clue",
-                    "replacement": "seq.effect.gain_resource",
-                    "amount": 3,
-                    "investigator": "controller"
-                  }
-                }
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.replace.instead",
+              "env": {
+                "target_kind": "default_discover_clue",
+                "replacement": "seq.effect.gain_resource",
+                "amount": 3,
+                "investigator": "controller"
               }
-            ]
+            }
           }
-        }
+        ]
       }
     }
   ]
@@ -22652,53 +22610,46 @@ mod tests {
 
         let light = load_ability_json(FLASHLIGHT_01587_ACTION_JSON).expect("01587");
         assert_eq!(light.action_type, Some(ActionTypeIr::Investigate));
+        let controller_loc =
+            EnvValue::Val(Val::location_of(Val::entity(EntityRef::Controller)));
         match &light.effects.steps[0] {
-            EffIr::Ask {
-                bind_key, cont, ..
+            EffIr::SkillTest {
+                env, on_begin, st7, ..
             } => {
-                assert_eq!(bind_key, "picked_location");
-                match cont.as_ref() {
-                    EffIr::SkillTest {
-                        env, on_begin, st7, ..
-                    } => {
+                assert_eq!(
+                    env.get("test_kind"),
+                    Some(&EnvValue::Str("investigation".into()))
+                );
+                assert!(env.get("shroud_modifier").is_none());
+                assert_eq!(env.get("location"), Some(&controller_loc));
+                let begin = on_begin.as_ref().expect("on_begin shroud Fold");
+                match &begin.steps[0] {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.register");
+                        assert_eq!(env.get("bearer"), Some(&controller_loc));
                         assert_eq!(
-                            env.get("test_kind"),
-                            Some(&EnvValue::Str("investigation".into()))
+                            env.get("stat"),
+                            Some(&EnvValue::Str("shroud".into()))
                         );
-                        assert!(env.get("shroud_modifier").is_none());
+                        assert_eq!(env.get("op"), Some(&EnvValue::Str("sub".into())));
+                        assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
                         assert_eq!(
-                            env.get("location"),
-                            Some(&EnvValue::Str("memory:picked_location".into()))
+                            env.get("duration"),
+                            Some(&EnvValue::Str("this_skill_test".into()))
                         );
-                        let begin = on_begin.as_ref().expect("on_begin shroud Fold");
-                        match &begin.steps[0] {
-                            EffIr::Flow { flow_id, env } => {
-                                assert_eq!(flow_id, "seq.effect.register");
-                                assert_eq!(
-                                    env.get("stat"),
-                                    Some(&EnvValue::Str("shroud".into()))
-                                );
-                                assert_eq!(env.get("op"), Some(&EnvValue::Str("sub".into())));
-                                assert_eq!(env.get("value"), Some(&EnvValue::Int(2)));
-                                assert_eq!(
-                                    env.get("duration"),
-                                    Some(&EnvValue::Str("this_skill_test".into()))
-                                );
-                            }
-                            other => panic!("expected register Fold on_begin, got {other:?}"),
-                        }
-                        let success = st7.on_success.as_ref().expect("on_success discover");
-                        match &success.steps[0] {
-                            EffIr::Flow { flow_id, .. } => {
-                                assert_eq!(flow_id, "seq.effect.discover_clue");
-                            }
-                            other => panic!("expected discover_clue, got {other:?}"),
-                        }
                     }
-                    other => panic!("expected skill_test cont, got {other:?}"),
+                    other => panic!("expected register Fold on_begin, got {other:?}"),
+                }
+                let success = st7.on_success.as_ref().expect("on_success discover");
+                match &success.steps[0] {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.discover_clue");
+                        assert_eq!(env.get("location"), Some(&controller_loc));
+                    }
+                    other => panic!("expected discover_clue, got {other:?}"),
                 }
             }
-            other => panic!("expected implicit investigate Ask, got {other:?}"),
+            other => panic!("expected investigation skill_test, got {other:?}"),
         }
 
         let cop_const = load_ability_json(BEAT_COP_01518_CONSTANT_JSON).expect("01518 constant");
@@ -23012,27 +22963,21 @@ mod tests {
         let seek = load_ability_json(SEEKING_ANSWERS_01685_PLAY_JSON).expect("01685");
         assert_eq!(seek.action_type, Some(ActionTypeIr::Investigate));
         match &seek.effects.steps[0] {
-            EffIr::Ask {
-                cont,
-                ..
-            } => {
-                match cont.as_ref() {
-                    EffIr::SkillTest { env, st7, .. } => {
-                        assert!(!env.contains_key("st7_plan"));
-                        assert_eq!(
-                            env.get("test_kind"),
-                            Some(&EnvValue::Str("investigation".into()))
-                        );
-                        assert_eq!(
-                            env.get("location"),
-                            Some(&EnvValue::Str("memory:picked_location".into()))
-                        );
-                        assert!(!st7.on_success.is_none());
-                    }
-                    other => panic!("expected skill_test under Ask, got {other:?}"),
-                }
+            EffIr::SkillTest { env, st7, .. } => {
+                assert!(!env.contains_key("st7_plan"));
+                assert_eq!(
+                    env.get("test_kind"),
+                    Some(&EnvValue::Str("investigation".into()))
+                );
+                assert_eq!(
+                    env.get("location"),
+                    Some(&EnvValue::Val(Val::location_of(Val::entity(
+                        EntityRef::Controller
+                    ))))
+                );
+                assert!(!st7.on_success.is_none());
             }
-            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
+            other => panic!("expected investigation skill_test, got {other:?}"),
         }
         let seek_st7 =
             load_eff_json(SEEKING_ANSWERS_01685_ST7_ON_SUCCESS_JSON).expect("01685 st7");
@@ -23071,27 +23016,21 @@ mod tests {
         assert_eq!(picks.action_type, Some(ActionTypeIr::Investigate));
         assert_eq!(picks.costs, PayBody::one(pay_exhaust_source()));
         match &picks.effects.steps[0] {
-            EffIr::Ask {
-                cont,
-                ..
+            EffIr::SkillTest {
+                env, on_begin, st7, ..
             } => {
-                match cont.as_ref() {
-                    EffIr::SkillTest {
-                        env, on_begin, st7, ..
-                    } => {
-                        assert!(env.get("skill_add_characteristic").is_none());
-                        assert_eq!(
-                            env.get("location"),
-                            Some(&EnvValue::Str("memory:picked_location".into()))
-                        );
-                        assert!(on_begin.is_some());
-                        assert!(st7.on_success.is_some());
-                        assert!(st7.after.is_some());
-                    }
-                    other => panic!("expected skill_test under Ask, got {other:?}"),
-                }
+                assert!(env.get("skill_add_characteristic").is_none());
+                assert_eq!(
+                    env.get("location"),
+                    Some(&EnvValue::Val(Val::location_of(Val::entity(
+                        EntityRef::Controller
+                    ))))
+                );
+                assert!(on_begin.is_some());
+                assert!(st7.on_success.is_some());
+                assert!(st7.after.is_some());
             }
-            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
+            other => panic!("expected investigation skill_test, got {other:?}"),
         }
         let picks_st7 = load_eff_json(LOCKPICKS_01687_ST7_AFTER_JSON).expect("01687 st7");
         match &picks_st7.steps[0] {
@@ -23155,27 +23094,21 @@ mod tests {
         let rite = load_ability_json(RITE_OF_SEEKING_01689_ACTION_JSON).expect("01689");
         assert_eq!(rite.action_type, Some(ActionTypeIr::Investigate));
         match &rite.effects.steps[0] {
-            EffIr::Ask {
-                cont,
-                ..
+            EffIr::SkillTest {
+                env, on_begin, st7, ..
             } => {
-                match cont.as_ref() {
-                    EffIr::SkillTest {
-                        env, on_begin, st7, ..
-                    } => {
-                        assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
-                        assert!(env.get("skill_modifier").is_none());
-                        assert_eq!(
-                            env.get("location"),
-                            Some(&EnvValue::Str("memory:picked_location".into()))
-                        );
-                        assert_eq!(on_begin.as_ref().expect("on_begin").steps.len(), 2);
-                        assert!(st7.on_success.is_some());
-                    }
-                    other => panic!("expected skill_test under Ask, got {other:?}"),
-                }
+                assert_eq!(env.get("skill"), Some(&EnvValue::Str("willpower".into())));
+                assert!(env.get("skill_modifier").is_none());
+                assert_eq!(
+                    env.get("location"),
+                    Some(&EnvValue::Val(Val::location_of(Val::entity(
+                        EntityRef::Controller
+                    ))))
+                );
+                assert_eq!(on_begin.as_ref().expect("on_begin").steps.len(), 2);
+                assert!(st7.on_success.is_some());
             }
-            other => panic!("expected Ask wrapping investigation skill_test, got {other:?}"),
+            other => panic!("expected investigation skill_test, got {other:?}"),
         }
         assert!(matches!(
             &load_eff_json(RITE_OF_SEEKING_01689_ST7_ON_SUCCESS_JSON)

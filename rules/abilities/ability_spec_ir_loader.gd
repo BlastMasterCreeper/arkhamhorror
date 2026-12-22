@@ -270,6 +270,9 @@ static func _stamp_skill_test_target(node: CompositionNode, env: Dictionary) -> 
 			node.nest_env["location_memory"] = StringName(ls.substr(7))
 		elif ls != "":
 			node.nest_env["location_id"] = StringName(ls)
+	elif typeof(loc) == TYPE_DICTIONARY:
+		## `location_of` 等 Val：nest 时再求值到 location_id。
+		node.nest_env["location"] = (loc as Dictionary).duplicate(true)
 
 
 static func _parse_skill(raw: Variant) -> AhcEnums.SkillType:

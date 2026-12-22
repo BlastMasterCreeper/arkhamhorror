@@ -26,6 +26,12 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 	if target_enemy != &"":
 		test.target_enemy_id = target_enemy
 	var location_id: StringName = params.get("location_id", &"") as StringName
+	if location_id == &"" and str(params.get("test_kind", "")) == "investigation":
+		## 当前地点调查：无地点 Ask 时直接读执行者所在地。
+		if game_ctx.state != null:
+			var inv_loc := game_ctx.state.registry.get_investigator(inv_id)
+			if inv_loc != null:
+				location_id = inv_loc.location_tag
 	if location_id != &"":
 		test.target_location_id = location_id
 	if st7_plan is SkillTestSt7Plan:

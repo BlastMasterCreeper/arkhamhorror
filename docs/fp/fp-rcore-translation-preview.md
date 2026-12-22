@@ -1987,7 +1987,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01587 Flashlight · `action`
 
-粗体 **Investigate.** → `action_type: investigate`；effects = Ask（隐式地点）→ `skill_test` + **`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
+粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（`location: location_of(controller)`，无单候选隐式地点 Ask）+ **`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
 
 **EN**
 
@@ -2023,58 +2023,53 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01587:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "test_kind": "investigation",
+          "investigator": "controller",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "test_kind": "investigation",
-              "investigator": "controller",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "memory:picked_location",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "shroud",
-                    "op": "sub",
-                    "value": 2
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "location_of": {
+                    "ref": "controller"
                   }
-                }
+                },
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "shroud",
+                "op": "sub",
+                "value": 2
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
-              }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -2871,74 +2866,61 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01685:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_success": [
-              {
-                "ask": {
-                  "ask_id": "01685:clue_assign",
-                  "kind": "assign_amount",
-                  "bind_key": "clue_shares",
-                  "max_total": 2,
-                  "candidates": {
-                    "any_of": [
-                      {
-                        "entity": "location",
-                        "at": {
-                          "location_of": {
-                            "ref": "controller"
-                          }
-                        }
-                      },
-                      {
-                        "entity": "location",
-                        "at": {
-                          "connecting_to": {
-                            "location_of": {
-                              "ref": "controller"
-                            }
-                          }
-                        }
+        "on_success": [
+          {
+            "ask": {
+              "ask_id": "01685:clue_assign",
+              "kind": "assign_amount",
+              "bind_key": "clue_shares",
+              "max_total": 2,
+              "candidates": {
+                "any_of": [
+                  {
+                    "entity": "location",
+                    "at": {
+                      "location_of": {
+                        "ref": "controller"
                       }
-                    ]
+                    }
                   },
-                  "cont": {
-                    "flow": {
-                      "flow_id": "seq.replace.instead",
-                      "env": {
-                        "target_kind": "default_discover_clue",
-                        "replacement": "seq.effect.discover_clue",
-                        "amount_plan": "memory:clue_shares",
-                        "investigator": "controller"
+                  {
+                    "entity": "location",
+                    "at": {
+                      "connecting_to": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
+                ]
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.replace.instead",
+                  "env": {
+                    "target_kind": "default_discover_clue",
+                    "replacement": "seq.effect.discover_clue",
+                    "amount_plan": "memory:clue_shares",
+                    "investigator": "controller"
+                  }
                 }
               }
-            ]
+            }
           }
-        }
+        ]
       }
     }
   ]
@@ -2979,92 +2961,83 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01687:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_value",
-                    "op": "add",
-                    "value": "agility"
-                  }
-                }
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_value",
+                "op": "add",
+                "value": "agility"
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
-              }
-            ],
-            "after": [
-              {
-                "if": {
-                  "pred": {
-                    "not": {
-                      "cmp": {
-                        "left": {
-                          "step": "succeed_by"
-                        },
-                        "op": "ge",
-                        "right": {
-                          "lit": 2
-                        }
-                      }
-                    }
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.remove_token",
-                      "env": {
-                        "token": "supply",
-                        "amount": 1,
-                        "card": {
-                          "ref": "source"
-                        }
-                      }
-                    }
-                  },
-                  "else": {
-                    "pass": null
-                  }
-                }
-              }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "after": [
+          {
+            "if": {
+              "pred": {
+                "not": {
+                  "cmp": {
+                    "left": {
+                      "step": "succeed_by"
+                    },
+                    "op": "ge",
+                    "right": {
+                      "lit": 2
+                    }
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.remove_token",
+                  "env": {
+                    "token": "supply",
+                    "amount": 1,
+                    "card": {
+                      "ref": "source"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -3465,71 +3438,62 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01689:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "willpower",
+          "investigator": "controller",
+          "test_kind": "investigation",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "willpower",
-              "investigator": "controller",
-              "test_kind": "investigation",
-              "location": "memory:picked_location"
-            },
-            "on_begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_willpower",
-                    "op": "add",
-                    "value": 2
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "discover_clue_amount",
-                    "op": "add",
-                    "value": 1
-                  }
-                }
+        "on_begin": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "stat": "skill_willpower",
+                "op": "add",
+                "value": 2
               }
-            ],
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": "memory:picked_location"
-                  }
-                }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "controller",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "plan_kind": "discover_clue_amount",
+                "op": "add",
+                "value": 1
               }
-            ]
+            }
           }
-        }
+        ],
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discover_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "controller",
+                "location": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -6427,44 +6391,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "ask": {
-        "ask_id": "01545:implicit_investigate",
-        "kind": "target_entity",
-        "bind_key": "picked_location",
-        "candidates": {
-          "filter": {
-            "entity": "location",
-            "at": {
-              "location_of": {
-                "ref": "controller"
-              }
+      "skill_test": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "test_kind": "investigation",
+          "investigator": "controller",
+          "location": {
+            "location_of": {
+              "ref": "controller"
             }
           }
         },
-        "cont": {
-          "skill_test": {
-            "flow_id": "seq.skill_test",
-            "env": {
-              "skill": "intellect",
-              "test_kind": "investigation",
-              "investigator": "controller",
-              "location": "memory:picked_location"
-            },
-            "on_success": [
-              {
-                "flow": {
-                  "flow_id": "seq.replace.instead",
-                  "env": {
-                    "target_kind": "default_discover_clue",
-                    "replacement": "seq.effect.gain_resource",
-                    "amount": 3,
-                    "investigator": "controller"
-                  }
-                }
+        "on_success": [
+          {
+            "flow": {
+              "flow_id": "seq.replace.instead",
+              "env": {
+                "target_kind": "default_discover_clue",
+                "replacement": "seq.effect.gain_resource",
+                "amount": 3,
+                "investigator": "controller"
               }
-            ]
+            }
           }
-        }
+        ]
       }
     }
   ]
@@ -15498,6 +15449,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |
 | 2026-12-21 | **01685**：ST.7 改为 Ask `assign_amount` `max_total: 2` + 地点 `any_of`（本地点∪连接）；份额 `memory:clue_shares`；废选单一地点发现 2 |
 | 2026-12-21 | **01684**：*up to 5* 写 Ask `max_total`；flow env 去掉上限。hook 仍 WOULD |
