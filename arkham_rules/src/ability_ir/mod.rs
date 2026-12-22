@@ -63,6 +63,10 @@ pub enum HookSlot {
     Would,
     #[serde(rename = "WHEN")]
     When,
+    #[serde(rename = "IF")]
+    If,
+    #[serde(rename = "AT")]
+    At,
     #[serde(rename = "RESOLVE")]
     Resolve,
     #[serde(rename = "AFTER")]
@@ -90,6 +94,8 @@ impl HookSlot {
         match self {
             Self::Would => "WOULD",
             Self::When => "WHEN",
+            Self::If => "IF",
+            Self::At => "AT",
             Self::Resolve => "RESOLVE",
             Self::After => "AFTER",
             Self::St1Begin => "ST_1_BEGIN",
@@ -123,15 +129,32 @@ impl HookSlot {
         Some(step.as_str())
     }
 
+    /// when / if / at 与 Would 头改写都订 when 拍；AFTER 另拍。
     pub fn to_timing_slot(self) -> Option<crate::seq::TimingSlot> {
         use crate::seq::TimingSlot;
         Some(match self {
-            Self::Would => TimingSlot::Would,
-            Self::When => TimingSlot::When,
+            Self::Would | Self::When | Self::If | Self::At => TimingSlot::When,
             Self::Resolve => TimingSlot::Resolve,
             Self::After => TimingSlot::After,
             _ => return None,
         })
+    }
+
+    /// 时点用语。Would 不是用语：头改写按 when 计。
+    pub fn timing_word(self) -> Option<crate::seq::TimingWord> {
+        use crate::seq::TimingWord;
+        Some(match self {
+            Self::Would | Self::When => TimingWord::When,
+            Self::If => TimingWord::If,
+            Self::At => TimingWord::At,
+            Self::After => TimingWord::After,
+            _ => return None,
+        })
+    }
+
+    /// IR `WOULD` = 命名流程 Would 头里的改写，不是用语、也不是另拍。
+    pub fn is_rewrite_head(self) -> bool {
+        matches!(self, Self::Would)
     }
 }
 
@@ -4272,8 +4295,8 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 /// Envelope env: `amount_plan` / `bind_cancelled` only. Handler reads assigned
 /// legs from the current frame and reduces the bound shares; **no** `legs: {step: legs}` copy.
 ///
-/// Hook `seq.effect.deal` WOULD — after Assign, before Apply.
-/// Assign PI itself is not a timing slot. `step.legs` must be readable before WOULD opens.
+/// Hook `seq.effect.deal` WOULD — Would-head rewrite on the when beat, after Assign, before Apply.
+/// Assign PI itself is not a listenable beat. `step.legs` must be readable before the when beat opens.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
@@ -27307,5 +27330,41 @@ mod tests {
         assert!(format!("{elusive:?}").contains("no_enemies: Some(true)"));
         let umor_act = load_ability_json(UMORDHOTH_01157_ACTION_JSON).unwrap();
         assert!(format!("{umor_act:?}").contains("card_code: Some(\"01117\")"));
+    }
+
+    #[test]
+    fn if_at_and_would_listen_on_when_beat() {
+        let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
+        assert_eq!(dodge.hook.slot, HookSlot::Would);
+        assert!(dodge.hook.slot.is_rewrite_head());
+        assert_eq!(
+            dodge.hook.slot.to_timing_slot(),
+            Some(crate::seq::TimingSlot::When)
+        );
+        assert_eq!(
+            dodge.hook.slot.timing_word(),
+            Some(crate::seq::TimingWord::When)
+        );
+
+        let mut if_spec = dodge.clone();
+        if_spec.hook.slot = HookSlot::If;
+        assert_eq!(
+            if_spec.hook.slot.to_timing_slot(),
+            Some(crate::seq::TimingSlot::When)
+        );
+        assert_eq!(
+            if_spec.hook.slot.timing_word(),
+            Some(crate::seq::TimingWord::If)
+        );
+        assert!(!if_spec.hook.slot.is_rewrite_head());
+
+        let parsed_if: HookSlot = serde_json::from_str("\"IF\"").unwrap();
+        let parsed_at: HookSlot = serde_json::from_str("\"AT\"").unwrap();
+        assert_eq!(parsed_if, HookSlot::If);
+        assert_eq!(parsed_at, HookSlot::At);
+        assert_eq!(
+            parsed_at.to_timing_slot(),
+            Some(crate::seq::TimingSlot::When)
+        );
     }
 }

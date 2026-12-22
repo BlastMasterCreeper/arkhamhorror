@@ -499,15 +499,15 @@ func _initialize() -> void:
 	_run_test("ENT-01 enter_hand revelation take horror", _test_ent_revelation_take_horror)
 	_run_test("ENT-02 enter_hand no revelation", _test_ent_no_revelation)
 	_run_test("ENT-03 enter_hand revelation order and limbo discard", _test_ent_revelation_order)
-	_run_test("TIMING-ZONE-01 would-deck when-transit", _test_draw_when_zones)
+	_run_test("TIMING-ZONE-01 when-beat transit", _test_draw_when_zones)
 	_run_test("TRANSIT-01 mid-draw shuffle leaves collected cards", _test_transit_survives_mid_draw_shuffle)
 	_run_test("TIM-01 draw investigator SPLIT zones", _test_tim_draw_investigator_split)
 	_run_test("TIM-02 draw encounter SPLIT zones", _test_tim_draw_encounter_split)
-	_run_test("TIM-DMG-01 WOULD then WHEN before Apply", _test_tim_dmg_apply_slots)
-	_run_test("TIM-DMG-02 WOULD reduce_pending before Apply", _test_tim_dmg_prevent)
+	_run_test("TIM-DMG-01 when beat before Apply", _test_tim_dmg_apply_slots)
+	_run_test("TIM-DMG-02 rewrite reduce_pending before Apply", _test_tim_dmg_prevent)
 	_run_test("TIM-DMG-03 WHEN increase_pending adds delta K", _test_tim_dmg_increase_pending)
 	_run_test("TIM-DMG-04 increase_pending keeps reserved legs", _test_tim_dmg_increase_keeps_legs)
-	_run_test("TIM-DMG-05 outbound WOULD before Apply", _test_tim_dmg_outbound_preimpact)
+	_run_test("TIM-DMG-05 outbound when beat before Apply", _test_tim_dmg_outbound_preimpact)
 	_run_test("TIM-DMG-06 outbound reduce_pending", _test_tim_dmg_outbound_reduce)
 	_run_test("ASN-01 PRIOR_FILL horror to asset first", _test_asn_prior_fill)
 	_run_test("ASN-02 MIN_TO_SUBJECT damage if able", _test_asn_min_to_subject)
@@ -521,6 +521,9 @@ func _initialize() -> void:
 	_run_test("TIM-DMG-07 AFTER affliction filters", _test_tim_dmg_after_affliction_filters)
 	_run_test("TIM-DMG-08 AFTER take after nested defeat", _test_tim_dmg_after_take_after_defeat)
 	_run_test("TIMING-REV-01 revelation own priority class", _test_revelation_own_priority_class)
+	_run_test("TIMING-BEAT-01 if/at/when same beat; Would rewrite", _test_timing_if_at_when_same_beat)
+	_run_test("TIMING-PRI-01 type then timing word", _test_timing_priority_type_and_word)
+	_run_test("TIMING-NEST-01 when nest simultaneous before After", _test_timing_when_nest_before_after)
 	_run_test("REG-01 turn end ticks duration", _test_reg_turn_end_tick)
 	_run_test("NS-01 nested sequence LIFO", _test_ns_lifo_nest)
 	_run_test("NS-02 after waits for nested child", _test_ns_after_order)
@@ -6183,7 +6186,7 @@ func _test_adb_guard_dog_e2e() -> bool:
 	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
 		{"prompt_id": &"willingness:join", "pick": true},
 	])
-	## WOULD：把 1 伤分到 Guard Dog（subjects 供 Cond）。
+	## when 拍 Would 头：把 1 伤分到 Guard Dog（subjects 供 Cond）。
 	var would_h := SequenceHandler.would_forced(&"damage", func() -> void: pass)
 	would_h.callback = func() -> void:
 		DamagePipeline.reassign_pending_legs(
@@ -6213,7 +6216,7 @@ func _test_adb_guard_dog_e2e() -> bool:
 
 
 func _test_adb_ir_load_01684() -> bool:
-	## 01684：WOULD hook + assign_amount max_total 5 + seq.effect.cancel_damage_horror。
+	## 01684：Would 头改写订 when + assign_amount max_total 5 + cancel_damage_horror。
 	ArkhamDbCardLoader.load_revised_core()
 	if not CardRegistry.has_ability_spec_ir(&"01684"):
 		return false
@@ -6223,7 +6226,9 @@ func _test_adb_ir_load_01684() -> bool:
 	var d := descs[0]
 	var hook_ok := (
 		d.hook_flow_id == &"seq.effect.deal"
-		and d.phase == AhcEnums.SequencePhase.WOULD
+		and d.phase == AhcEnums.SequencePhase.WHEN
+		and d.timing_word == &"when"
+		and d.rewrite_head
 		and d.match_kind == &"damage"
 	)
 	var then_ok := (
@@ -6261,7 +6266,7 @@ func _install_01684_in_hand(h: RuleTestHarness) -> StringName:
 
 
 func _test_adb_01684_e2e() -> bool:
-	## 01684：WOULD 窗打出 → 从已分配腿减点 → Then 获等量资源。
+	## 01684：when 拍 Would 头打出 → 从已分配腿减点 → Then 获等量资源。
 	var h := RuleTestHarness.new(42)
 	if not h.prepare_action_phase():
 		return false
@@ -6278,7 +6283,8 @@ func _test_adb_01684_e2e() -> bool:
 	var saw_legs := {"ok": false}
 	var probe := SequenceHandler.new()
 	probe.match_kind = &"damage"
-	probe.phase = AhcEnums.SequencePhase.WOULD
+	probe.phase = AhcEnums.SequencePhase.WHEN
+	probe.rewrite_head = true
 	probe.tier = SequenceHandler.Tier.FORCED
 	probe.callback = func() -> void:
 		var payload: Dictionary = h.ctx.sequences.merged_payload()
@@ -12534,7 +12540,7 @@ func _test_transit_survives_mid_draw_shuffle() -> bool:
 
 
 func _test_tim_draw_investigator_split() -> bool:
-	## TIM-01：信封 WOULD 时仍在 DECK；中段 WHEN 时已在 TRANSIT；显现在 WHEN 之后再入手。
+	## TIM-01：抽取完成后 when 拍（含 Would 头改写）；牌在 TRANSIT；显现在此后再入手。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"tim_plain")
@@ -12554,15 +12560,12 @@ func _test_tim_draw_investigator_split() -> bool:
 	)
 	var res := h.ctx.draw_investigator.draw_cards(h.ctx, &"inv_1", 1, [&"test"])
 	var trace := h.ctx.memory.phase_trace
-	var would_i := -1
 	var when_i := -1
 	var resolve_i := -1
 	var after_i := -1
 	for i in range(trace.size()):
 		var line := str(trace[i])
-		if line.begins_with("WOULD:draw_investigator@"):
-			would_i = i
-		elif line.begins_with("WHEN:draw_investigator@"):
+		if line.begins_with("WHEN:draw_investigator@"):
 			when_i = i
 		elif line.begins_with("RESOLVE:draw_investigator@") and resolve_i < 0:
 			resolve_i = i
@@ -12570,22 +12573,20 @@ func _test_tim_draw_investigator_split() -> bool:
 			after_i = i
 	return (
 		res.get("ok", false)
-		and zones["would"] == AhcEnums.Zone.DECK
+		and zones["would"] == AhcEnums.Zone.TRANSIT
 		and zones["when"] == AhcEnums.Zone.TRANSIT
 		and card.zone == AhcEnums.Zone.HAND
-		and would_i >= 0
 		and when_i >= 0
 		and resolve_i >= 0
 		and after_i >= 0
-		## 信封 WOULD → RESOLVE → 砖块 WHEN → AFTER
-		and would_i < resolve_i
+		## RESOLVE 抽取 → when 拍 → AFTER
 		and resolve_i < when_i
 		and when_i < after_i
 	)
 
 
 func _test_tim_draw_encounter_split() -> bool:
-	## TIM-02：WOULD 时仍在 DECK；WHEN 时已在 TRANSIT；显现尚未开始。
+	## TIM-02：when 拍（含 Would 头改写）时已在 TRANSIT；显现尚未开始。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"tim_enc_plain")
@@ -12615,33 +12616,28 @@ func _test_tim_draw_encounter_split() -> bool:
 	h.ctx.sequences.register_handler(when_enc)
 	var res := h.ctx.draw_encounter.draw_one(h.ctx, &"inv_1")
 	var trace := h.ctx.memory.phase_trace
-	var would_i := -1
 	var when_i := -1
 	var resolve_i := -1
 	for i in range(trace.size()):
 		var line := str(trace[i])
-		if line.begins_with("WOULD:draw_encounter@"):
-			would_i = i
-		elif line.begins_with("WHEN:draw_encounter@"):
+		if line.begins_with("WHEN:draw_encounter@"):
 			when_i = i
 		elif line.begins_with("RESOLVE:draw_encounter@") and resolve_i < 0:
 			resolve_i = i
 	return (
 		res.get("ok", false)
-		and zones["would"] == AhcEnums.Zone.DECK
+		and zones["would"] == AhcEnums.Zone.TRANSIT
 		and zones["when"] == AhcEnums.Zone.TRANSIT
 		and when_before_rev[0]
-		and would_i >= 0
 		and when_i >= 0
 		and resolve_i >= 0
-		and would_i < resolve_i
 		and resolve_i < when_i
 		and revelation_started[0]
 	)
 
 
 func _test_tim_dmg_apply_slots() -> bool:
-	## TIM-DMG-01：Assign 非时点；WOULD→WHEN 均在 Apply 前（pending、未写入）；AFTER 时已写入。
+	## TIM-DMG-01：Assign 非时点；Would 头改写与 when 同一拍，均在 Apply 前；AFTER 时已写入。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
@@ -12674,15 +12670,12 @@ func _test_tim_dmg_apply_slots() -> bool:
 		{"controller_id": &"inv_1", "kind": &"damage", "amount": 2}
 	)
 	var trace := h.ctx.memory.phase_trace
-	var would_i := -1
 	var when_i := -1
 	var resolve_i := -1
 	var after_i := -1
 	for i in range(trace.size()):
 		var line := str(trace[i])
-		if line.begins_with("WOULD:damage@"):
-			would_i = i
-		elif line.begins_with("WHEN:damage@"):
+		if line.begins_with("WHEN:damage@"):
 			when_i = i
 		elif line.begins_with("RESOLVE:damage@") and resolve_i < 0:
 			resolve_i = i
@@ -12697,18 +12690,16 @@ func _test_tim_dmg_apply_slots() -> bool:
 		and snap["when_pending"] == 2
 		and snap["after_dmg"] == 2
 		and inv.damage_taken == 2
-		and would_i >= 0
 		and when_i >= 0
 		and resolve_i >= 0
 		and after_i >= 0
-		and resolve_i < would_i
-		and would_i < when_i
+		and resolve_i < when_i
 		and when_i < after_i
 	)
 
 
 func _test_tim_dmg_prevent() -> bool:
-	## TIM-DMG-02：WOULD 内 reduce_pending → Apply 写入量减少；WHEN 仍见已降低的 pending。
+	## TIM-DMG-02：Would 头改写 reduce_pending → 同拍普通 when 见已降低的 pending。
 	var h := RuleTestHarness.new(42)
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
 	var when_pending := {"n": -1}
@@ -12818,7 +12809,7 @@ func _asn_leg_amount(legs: Array, bearer: StringName, id: StringName) -> int:
 
 
 func _test_tim_dmg_outbound_preimpact() -> bool:
-	## TIM-DMG-05：已定敌腿 WOULD→WHEN 在 Apply 前（pending 未写入）。
+	## TIM-DMG-05：已定敌腿 when 拍（含 Would 头）在 Apply 前（pending 未写入）。
 	var h := RuleTestHarness.new(42)
 	if not h.prepare_action_phase():
 		return false
@@ -13270,6 +13261,143 @@ func _test_revelation_own_priority_class() -> bool:
 	var policy := EnterHandTimingPolicy.new()
 	var ordered := policy.order_cards_for_revelation(h.ctx, &"inv_1", [&"a", &"b"])
 	return order == ["forced", "when_draw", "revelation"] and ordered == [&"a", &"b"]
+
+
+func _test_timing_if_at_when_same_beat() -> bool:
+	## IF / AT 与 WHEN 同拍；WOULD 装成 when 用语 + Would 头改写。
+	var when_d := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "when:0",
+			"ability_kind": "forced",
+			"hook": {"flow_id": "seq.effect.deal", "slot": "WHEN"},
+			"effects": [{"pass": true}],
+		},
+		&"inv_1",
+		&"c",
+		&"def"
+	)
+	var if_d := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "if:0",
+			"ability_kind": "forced",
+			"hook": {"flow_id": "seq.effect.deal", "slot": "IF"},
+			"effects": [{"pass": true}],
+		},
+		&"inv_1",
+		&"c",
+		&"def"
+	)
+	var at_d := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "at:0",
+			"ability_kind": "forced",
+			"hook": {"flow_id": "seq.effect.deal", "slot": "AT"},
+			"effects": [{"pass": true}],
+		},
+		&"inv_1",
+		&"c",
+		&"def"
+	)
+	var would_d := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "would:0",
+			"ability_kind": "forced",
+			"hook": {"flow_id": "seq.effect.deal", "slot": "WOULD"},
+			"effects": [{"pass": true}],
+		},
+		&"inv_1",
+		&"c",
+		&"def"
+	)
+	if when_d == null or if_d == null or at_d == null or would_d == null:
+		return false
+	var h := RuleTestHarness.new(42)
+	var fired: Array[String] = []
+	var if_h := SequenceHandler.when_forced(&"beat_probe", func() -> void: fired.append("if"))
+	if_h.timing_word = &"if"
+	var at_h := SequenceHandler.when_forced(&"beat_probe", func() -> void: fired.append("at"))
+	at_h.timing_word = &"at"
+	h.ctx.sequences.register_handler(if_h)
+	h.ctx.sequences.register_handler(at_h)
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(&"beat_probe", func() -> void: fired.append("when"))
+	)
+	h.ctx.sequences.register_handler(
+		SequenceHandler.would_forced(&"beat_probe", func() -> void: fired.append("rewrite"))
+	)
+	h.ctx.sequences.run(TriggeringCondition.custom(&"beat_probe", &"inv_1"), func() -> void: pass)
+	return (
+		when_d.phase == AhcEnums.SequencePhase.WHEN
+		and if_d.phase == AhcEnums.SequencePhase.WHEN
+		and at_d.phase == AhcEnums.SequencePhase.WHEN
+		and would_d.phase == AhcEnums.SequencePhase.WHEN
+		and when_d.timing_word == &"when"
+		and if_d.timing_word == &"if"
+		and at_d.timing_word == &"at"
+		and would_d.timing_word == &"when"
+		and would_d.rewrite_head
+		and not when_d.rewrite_head
+		and fired.has("when")
+		and fired.has("if")
+		and fired.has("at")
+		and fired.has("rewrite")
+		and fired.find("rewrite") < fired.find("when")
+	)
+
+
+func _test_timing_priority_type_and_word() -> bool:
+	## 先类型，再时点用语：Forced+if 仍先于 Triggered+when。
+	var h := RuleTestHarness.new(42)
+	var order: Array[String] = []
+	var forced_if := SequenceHandler.when_forced(&"pri_probe", func() -> void: order.append("forced_if"))
+	forced_if.timing_word = &"if"
+	var trig_when := SequenceHandler.new()
+	trig_when.match_kind = &"pri_probe"
+	trig_when.phase = AhcEnums.SequencePhase.WHEN
+	trig_when.timing_word = &"when"
+	trig_when.tier = SequenceHandler.Tier.TRIGGERED
+	trig_when.callback = func() -> void: order.append("trig_when")
+	var forced_when := SequenceHandler.when_forced(
+		&"pri_probe", func() -> void: order.append("forced_when")
+	)
+	h.ctx.sequences.register_handler(trig_when)
+	h.ctx.sequences.register_handler(forced_if)
+	h.ctx.sequences.register_handler(forced_when)
+	h.ctx.sequences.run(TriggeringCondition.custom(&"pri_probe", &"inv_1"), func() -> void: pass)
+	return order == ["forced_when", "forced_if", "trig_when"]
+
+
+func _test_timing_when_nest_before_after() -> bool:
+	## when 嵌套整组完成后才开父 After。
+	var h := RuleTestHarness.new(42)
+	var order: Array[String] = []
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(&"parent_when", func() -> void: order.append("parent_when"))
+	)
+	h.ctx.sequences.register_handler(
+		SequenceHandler.after_forced(&"parent_when", func() -> void: order.append("parent_after"))
+	)
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(&"child_when", func() -> void: order.append("child_when"))
+	)
+	h.ctx.sequences.register_handler(
+		SequenceHandler.after_forced(&"child_when", func() -> void: order.append("child_after"))
+	)
+	h.ctx.sequences.run(
+		TriggeringCondition.custom(&"parent_when", &"inv_1"),
+		func() -> void:
+			h.ctx.sequences.nest(
+				TriggeringCondition.custom(&"child_when", &"inv_1"),
+				func() -> void: order.append("child_resolve")
+			)
+	)
+	return order == [
+		"parent_when",
+		"child_when",
+		"child_resolve",
+		"child_after",
+		"parent_after",
+	]
 
 
 func _test_reg_turn_end_tick() -> bool:

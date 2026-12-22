@@ -146,7 +146,7 @@ Replacement **是** 同时点上的 listener/能力；与 Forced、[reaction] �
 | **Triggered 类内** | 多个 [reaction] 均已选用 | 是（同属 TRIGGERED tier） | 队长选顺序（OQ-06-03） | 选用：控制者；顺序：队长 |
 | **跨类** | Forced vs [reaction] | **否** | FORCED 批 **整类先于** TRIGGERED 批（06 §8.1） | **不可**跨类对调 |
 
-显现（Revelation）**不是** Forced，也不走本表 Forced vs [reaction] 跨类。抽牌 When 槽（Fast / `[reaction]`）先于显现后续步骤，见 [06 §8.1.1](06-ability-initiation.md)。
+显现（Revelation）**不是** Forced，也不走本表 Forced vs [reaction] 跨类。抽牌 when 拍（Fast / `[reaction]`）先于显现后续步骤，见 [06 §8.1.1](06-ability-initiation.md)。
 
 **Grimoire · Priority of Simultaneous Resolution**（与 Instead **配合**，非替代）：
 
@@ -179,7 +179,7 @@ func resolve_replacement_conflict(
     return candidates[candidates.size() - 1]
 ```
 
-**Would 层（先于「最近」比较）**：`When X would occur` **先于** `When X occurs`；would-replacement **改变** condition 性质后，**不得**再引用 **原始** condition——后续 when 型 replacement 可能 **不进入** 竞争集合。
+**Would 头（同拍内先于非改写）**：`When X would occur` 是 **Would 头改写**，订 **when** 拍，与普通 `When X occurs` **同一拍**；同拍内改写先于非改写。would-replacement **改变** condition 性质后，**不得**再引用 **原始** condition——后续 when 型 replacement 可能 **不进入** 竞争集合。Would **不是**时点用语。
 
 **不是「最近」**：卡牌注册序、LIFO nest pop 序、encounter cardtype（除非走 Silver Rule 文本冲突）。
 
@@ -223,7 +223,7 @@ Grimoire p.8：
 玩家在会话内对目标 **增减** 分配量，直到「已分配合计 = `pending_total`」，再 **确认**。  
 交互期间引擎按当前临时表 **重算可分配性**（容量、PRIOR_FILL、MIN、MAX_TO_MATCH 等）：某目标满额 / 违约束 → 该方向增减禁用或自动回退；不是另开 nest，也不是 LISTENER。
 
-确认后腿表写入 pending → 才进 WOULD/WHEN。  
+确认后腿表写入 pending → 才开 **when 拍**（Would 头改写 + when/if/at）。  
 **禁止**：把增减做成多条 nest seq；禁止前端自算规则绕过 `DamageAssigner.validate`。
 
 #### 分摊约束（`AssignConstraintOp`）
@@ -243,7 +243,7 @@ Grimoire p.8：
 - **敌人**：伤害分配不设上限；通常无恐惧通道。
 - **场上卡**（不限 cardtype）：有印刷 → 印刷 − 已有标记；**无印刷 + GRANT** → −1（不设上限）；无印刷且无 GRANT → 不可摊。
 
-**不是**本表：03315 Key of Ys = WOULD 改分配（`reassign_pending_legs`）；07189 Armor = AFTER 再分配（`MarkerTransferBatch`）；04305 Flamethrower = 敌人侧 Assign PI。
+**不是**本表：03315 Key of Ys = when 拍上的 Would 头改分配（`reassign_pending_legs`）；07189 Armor = AFTER 再分配（`MarkerTransferBatch`）；04305 Flamethrower = 敌人侧 Assign PI。
 
 默认算法（逾期 / headless）：PRIOR_FILL → MIN_TO_SUBJECT → 剩余归调查员卡；再 `validate`。交互路径以玩家确认为准，引擎只保证合法性与容量。
 
@@ -254,18 +254,17 @@ Grimoire p.8：
 - 若未 apply 任何 → 未 successfully dealt
 - 检查 defeat：investigator / enemy / asset
 
-**WOULD / WHEN 均在 Apply 之前**（栈 PreImpact）。不挂信封，也不挂 Assign：
+**Would 头改写与 when/if/at 同一拍，均在 Apply 之前**。不挂信封，也不挂 Assign：
 
-| 槽 | 时刻 | 卡面钉法 |
+| 可听时机 | 时刻 | 卡面钉法 |
 |---|---|---|
-| **WOULD** | Assign 后、Apply 前（更早一档） | *would take*；**取消 / 防止 / 降低 / 改分配 / additional 改量**（02221）；早期误印 *when* 的防伤对策编译收此；`reduce_pending` / `reassign_pending_legs` / `increase_pending` |
-| **WHEN** | Assign 后、Apply 前（较晚一档） | *when you take*（无 would）= 非取消「将承伤」；**栈会 `offer_slot`，当前无生产卡消费者**（取消类一律不进此槽） |
+| **when 拍 · Would 头改写** | Assign 后、Apply 前 | 印刷 *would take* 的取消 / 防止 / 降低 / 改分配 / additional（02221）；用语仍是 **when** |
+| **when 拍 · 普通 when/if/at** | 同一拍 | *when you take* 等；同拍内改写头先于非改写 |
 | **AFTER** | Apply + **defeat nest 完成**后 / seq pop | *after you take…*：**同一时点**；条件分「受到伤害后」（damage>0）/「受到恐惧后」（horror>0）/「受到伤害和/或恐惧后」（至少一种）。TC.kind 仍 `damage`；payload 恒带 `damage`/`horror`（可一侧为 0）；`SequenceHandler.affliction_filter` + `take_self`。编译：`TRIGGER` take 短语 → `match_kind=damage` + filter；**禁止**把 cap 检测挪到父 AFTER 之后（击败须在 RESOLVE 内 nest，父 AFTER 才能看见已击败局面） |
 
 ```gdscript
 # Assign = PI（非时点）→ pending legs
-offer_slot(WOULD)   # prevent / cancel / reduce / reassign / additional(02221)
-offer_slot(WHEN)    # 预留：非取消 when-take（现无生产卡）
+offer_slot(WHEN)    # Would 头改写 + when/if/at 同一拍
 apply legs          # 每腿 L0 / DefeatFlow
 check_defeat
 # AFTER on pop
@@ -275,7 +274,7 @@ check_defeat
 
 > 锚：**02221 Psychopomp's Song**（*When you would take 1 or more damage: Take 2 additional damage…*）。  
 > FAQ：额外 **修改同一次**尚未写入的受伤量（可与原量一次取消）；≠ *After you take…: Take 2* 的第二实例。  
-> **钉 WOULD**（文面 *would take*），**不**进 WHEN。
+> **钉 Would 头改写**（文面 *would take*）；订 **when** 拍，与普通 when 同一拍。
 
 在 **已确认 Assign 之后** Forced/效果使 pending 量 +K 时：
 
@@ -289,7 +288,7 @@ check_defeat
 
 ```text
 Assign(N) 已确认
-  → WOULD：02221 → increase_pending(+K)
+  → when 拍 · Would 头改写：02221 → increase_pending(+K)
   → Assign_delta(K)  @ 合法全合格集   ## 仅增量
   → legs' = legs_N ∪ legs_K
   → Apply
@@ -302,7 +301,7 @@ API 示意：`DamagePipeline.increase_pending(inv_id, by)` → 更新总量 → 
 
 ### 4.1 Moving / 再分配 damage / horror（已裁决 OQ-07-02 · 包装修正 2026-10-23）
 
-卡面 **Move** / **再分配**（牌上已有标记挪到别处）**不算 heal**，也 **不** 走 `seq.effect.deal` 的 Assign/WOULD take。
+卡面 **Move** / **再分配**（牌上已有标记挪到别处）**不算 heal**，也 **不** 走 `seq.effect.deal` 的 Assign / Would 头 take。
 
 | | `HEAL` | Move / 再分配 |
 |---|---|---|
@@ -581,8 +580,8 @@ class ReplacementTarget:
 
 **译法要点**：
 
-- 卡面含 **would draw** → 转译为 **`seq.draw.encounter` 的 WOULD 槽**（这次抽取 PreImpact · pop 前 · [15 §17.3](15-timing-entry-catalog.md)）。
-- 替换的是 **「从哪里 pop 遭遇牌」** 这一 **triggering condition 的 resolve 路径**，子 seq 尚未 push → `ReplacementTarget.kind = **WOULD_TRIGGER**`。
+- 卡面含 **would draw** → 用语仍是 **when**；订 `seq.draw.encounter` 的 **when 拍**，作 **Would 头改写**（抽取步骤完成后 · [15 §17.3](15-timing-entry-catalog.md)）。
+- 替换的是 **「从哪里 pop 遭遇牌」** 这一 **triggering condition 的 resolve 路径** → `ReplacementTarget.kind = **WOULD_TRIGGER**`（代码标识符；Would 仍不是时点用语）。
 - `replacement` 载荷 = **另一条命名流程**（或带 `source: discard_pile` 参数的 draw 变体），**不是** `EffectRequest` 单 op。
 
 **AbilityCompiler 产出（示意）**：
@@ -616,13 +615,12 @@ provenance:
 
 ```text
 seq.draw.encounter RUN
-  [WOULD]  这次抽取 PreImpact（pop 前）
-    → [Listener] seq.replace.instead 登记 replacement
-    → winning replacement 改写 pop 来源：discard pile top 而非 deck top
-  G1 抽取步骤发起 impact（按改写后的路径 pop + reveal）
-  [WHEN] 95 档 · 抽取时
+  G1 抽取步骤发起 impact（pop + reveal）
+  [when 拍 · 95 档] 抽取时
+    → Would 头改写：seq.replace.instead 登记 replacement
+    → winning replacement 改写后续路径（用语仍是 when）
   结算剩余（显现 / G4）
-  [AFTER] 抽取后 · G4 完
+  [after 拍] 抽取后 · G4 完
 ```
 
 ### 7.0.2 样例对照：Instead 改 revelation（SEQUENCE · 非 Would）
@@ -662,7 +660,7 @@ composition:
 
 ```text
 would draw encounter deck top
-  └─ WOULD_TRIGGER @ (seq.draw.encounter, WOULD)
+  └─ WOULD_TRIGGER @ (seq.draw.encounter, when 拍 · Would 头改写)
        replacement = 改 pop 来源的 seq 变体
 
 draw treachery → revelation 进行中
@@ -679,7 +677,7 @@ begin_pending(gain 9) 窗口内
 | 条目 | 内容 |
 |---|---|
 | **Instead** | `instead` = replacement；同 trigger + conflict → **most recent** |
-| **Would** | `When X would` 先于 `When X`；可替换 condition 性质并封锁原 condition |
+| **Would** | **不是**时点用语；Would 头改写订 when 拍，同拍内先于普通 when；可替换 condition 性质并封锁原 condition |
 | **Priority of Simultaneous Resolution** | 遭遇 Forced 先于玩家 Forced；多 Forced 同时 → 队长定 resolve **顺序**（顺序参与「最近」） |
 
 ### 7.2 冲突条件与裁决
@@ -693,7 +691,7 @@ begin_pending(gain 9) 窗口内
 | 规则 | 说明 |
 |---|---|
 | **最近 = 最后 initiate** | `initiation_seq` 最大者生效（§3.4） |
-| **Would 层** | would 窗口先于 when；改 condition 后原 condition 上的 replacement 可能失效 |
+| **Would 头** | 改写订 when 拍；同拍内改写先于非改写；改 condition 后原 condition 上的 replacement 可能失效 |
 | **非 conflict** | 多条 instead 可并存时不适用「最近」 |
 
 ```gdscript
@@ -856,6 +854,7 @@ Lasting expires **before**「at end of phase」abilities（Grimoire Lasting Effe
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-22 | v0.6.20 | §4 / §7：Would 头改写订 when 拍；取消/additional 不再另开一拍 |
 | 2026-10-27 | v0.6.19 | §4：明示取消/additional 钉 WOULD；WHEN take 预留、现无生产卡 |
 | 2026-10-27 | v0.6.18 | §4：编译接线 would/when/after take + `affliction_filter`/`take_self`；AFTER 在击败 nest 之后 |
 | 2026-10-26 | v0.6.17 | §4：无印刷+GRANT 不设上限；inv/敌伤害无限；`legs_damage`/`legs_horror`；AFTER 伤/恐/和或条件 |

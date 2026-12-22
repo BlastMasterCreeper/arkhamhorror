@@ -263,7 +263,8 @@ enum StatKey {
 
 enum StatCompareOp { EQ, GE, LE }
 
-## WOULD 在 WHEN 前（SPLIT 抽牌等）；ALIAS 流程可跳过 WOULD。
+## 可听拍：WHEN = when/if/at（含 Would 头改写）；AFTER = after。
+## WOULD 仅兼容旧 trace / 误订；运行时 When 拍承接改写头。
 enum SequencePhase { WOULD, WHEN, RESOLVE, AFTER }
 
 enum PileKind {

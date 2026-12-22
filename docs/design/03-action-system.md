@@ -172,7 +172,7 @@ AOO 的攻击效果计为 **enemy attack**（可触发「After enemy attacks you
 - Skill **不可** Play
 - **无 Fast**：Play action，窗口/花费对称激活触发；耗 action，可引起借机攻击；种类仍是打出
 - **Fast、无时点**：窗口/花费对称免费触发；Player Window / 期间限制；不耗 Play action，不引起借机攻击；种类仍是打出
-- **Fast、有时点**：窗口/花费对称反应触发；when/after 槽打出；不耗 Play action，不引起借机攻击；种类仍是打出
+- **Fast、有时点**：窗口/花费对称反应触发；when/after 拍打出；不耗 Play action，不引起借机攻击；种类仍是打出
 - 见 [06-ability-initiation §4.2](06-ability-initiation.md#42-打出与触发对称fast打出-不是-能力)
 
 ### 6.4 Move

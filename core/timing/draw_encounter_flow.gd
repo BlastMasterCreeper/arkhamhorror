@@ -141,7 +141,7 @@ static func _finish_simultaneous_draw(
 	}
 
 
-## Catalog resolve for `seq.draw.encounter.g1_draw`：collect + brick WOULD/WHEN。
+## Catalog resolve for `seq.draw.encounter.g1_draw`：collect 后开 when 拍（含 Would 头）。
 ## Params may carry `frame` (EncounterResolutionFrame) from `_nest_g1_draw`.
 static func resolve_g1_draw_step(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var frame: EncounterResolutionFrame = params.get("frame")
@@ -150,10 +150,10 @@ static func resolve_g1_draw_step(game_ctx: GameContext, params: Dictionary) -> D
 		var card_id: StringName = collect.get("card_id", &"")
 		if frame != null:
 			frame.current_card_id = card_id
-		## Subject on G1 frame so `(g1_draw, WOULD)` Cond 可读 treachery/weakness。
+		## Subject on G1 frame so `(g1_draw, when 拍)` Cond 可读 treachery/weakness。
 		game_ctx.sequences.patch_trigger_payload({"card_id": card_id, "subject": card_id})
-	## 已知 subject 后开 PreImpact WOULD（01565 Cancel revelation）；WHEN 仍在外层砖边界。
-	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WOULD)
+	## 已知 subject 后开 Would 头 / when 拍（01565 改写订 when，与普通 when 同一拍）。
+	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
 	return collect
 
 

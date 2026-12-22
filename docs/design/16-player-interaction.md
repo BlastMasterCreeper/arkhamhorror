@@ -605,7 +605,7 @@ seq.encounter.revelation
 | P2 | 标识符重命名 `willingness_*`→`ResponsePool`、`PlayerWindowIntentPool`→`InitiationPool` | 待接（语义以 §7.0 为准） |
 | P2 | `ActionSystem`：`PLAY_CARD` / `PICK_TARGET` | 待接 |
 | P2 | `PAY_COST` / `PAY_X` 接 CostPipeline | 待接 |
-| P2 | Damage：**Assign = 静态 PI 会话**（候选+约束→增减耗尽→确认；期间重算可分配性）/ `CHOOSE_TRAUMA` | 契约已裁 07 §4；Gate 接线待接；防伤钉 WOULD |
+| P2 | Damage：**Assign = 静态 PI 会话**（候选+约束→增减耗尽→确认；期间重算可分配性）/ `CHOOSE_TRAUMA` | 契约已裁 07 §4；Gate 接线待接；防伤钉 Would 头改写（订 when 拍） |
 | P2 | `TIE_BREAK` / `ORDER_ATTACKS` / Hunter spawn | 待接 |
 | P3 | `SEARCH_TAKE` / `SETUP_CHOICE` / `CAMPAIGN_DECISION` | 待接 |
 | P3 | `INTERACTION_CHOICE` EventRecord（含 `used_default`） | ✅ Gate.ask 写入 |

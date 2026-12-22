@@ -2,13 +2,15 @@
 
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md), [14-nested-sequences.md](14-nested-sequences.md), [06-registration-buff-model.md](06-registration-buff-model.md), [07-effect-primitives.md](07-effect-primitives.md)  
 > **符号记法**：[ArkhamDB 标准](../reference/arkham-symbol-notation.md)  
-> **状态**：v0.6.19 · 2026-09-21 — 卡牌正文译 Composition（§4.0.1）
+> **状态**：v0.7.0 · 2026-12-22 — Would 头改写订 when 拍；when/if/at 同拍；不再称时点槽
 
 ---
 
 ## 1. 目标
 
-为 Grimoire 的 **Would / When / After** 与卡牌能力订阅，提供 **唯一权威的 Timing Entry Catalog**。卡面/魔典时点行文常不细；**转译时把语义钉死到 catalog**，不为原文买单。引擎以 catalog + Triggering Anchor Policy 为准，不临时 `emit_timing` 字符串。
+为卡牌能力订阅提供 **唯一权威的 Timing Entry Catalog**。卡面/魔典时点行文常不细；**转译时把语义钉死到 catalog**，不为原文买单。引擎以 catalog + Triggering Anchor Policy 为准，不临时 `emit_timing` 字符串。
+
+**用语与可听时机分开（已裁决）：** 时点用语只指卡面 **when / if / at / after**。**Would 不是用语。** when、if、at 听同一拍；after 是另一拍。每个命名流程带一个 **Would 头**：头里的改写订 when，可听时机与普通 when 同一拍。Would 是改写性质。下文不再把可听时机叫作「槽」。
 
 ---
 
@@ -17,100 +19,86 @@
 | 概念 | 含义 |
 |---|---|
 | **RuleSequence（规则序列 / 事件族）** | 规则定义的、由 **brick**（效果 / 信息 / 子序列 / 框架步）组成的序列模板；运行时 `push → … → pop` |
-| **TimingEntry** | catalog 登记项：`(sequence_id, slot)` |
+| **TimingEntry** | catalog 登记项：`(sequence_id, 可听时机)` |
 | **TimingOffer** | 运行时一次 emit：`entry + ApplicationContext` |
 | **push / pop** | 嵌套栈压入 / 弹出；抽牌 **抽取后** 在该次抽取整段结算完毕时 emit（调查员常随 pop；遭遇单卡在 G4 后、信封 pop 前） |
-| **Triggering Anchor** | **抽取时** = 抽取步骤 **WHEN** 的规范时刻（**不**由 zone 坐标推导） |
+| **Would 头** | 每个命名流程信封自带；头里的改写订 **when**，与普通 when **同一拍** |
+| **Triggering Anchor** | **抽取时** = 抽取步骤完成后的 **when 拍**（**不**由 zone 坐标推导） |
 
 ```gdscript
+## 可听时机：WHEN = when/if/at（含 Would 头改写）；AFTER = after。
+## 代码枚举仍留 WOULD 作兼容名，运行时打开的是 when 拍。
 enum TimingSlot { WOULD, WHEN, AFTER }
-
-class TimingSubscription:
-    var sequence_id: StringName
-    var slot: TimingSlot
-
-class TimingOffer:
-    var sequence_id: StringName
-    var slot: TimingSlot
-    var instance_id: StringName
-    var app_ctx: ApplicationContext
 ```
 
-**订阅键（Eligibility L0）** = `(sequence_id, slot)`。  
+**订阅键（Eligibility L0）** = `(sequence_id, 可听时机)`。when / if / at 与 Would 头改写都订 **when 拍**。  
 **情景、tags、framework_step** → `ApplicationContext` + Condition（L3），见 [06 §4.1](06-ability-initiation.md)、[06b §12](06-registration-buff-model.md)。
 
-**卡面时点描述不细 → 转译钉语义（已裁决）**：Would / When / After 仍是同一套三槽。卡面「draw」写得粗，转译时把指称钉死，不把显现 / G4 / 涌动吞进「抽取时」。
+**卡面时点描述不细 → 转译钉语义（已裁决）**：卡面「draw」写得粗，转译时把指称钉死，不把显现 / G4 / 涌动吞进「抽取时」。
 
 | 卡面 / 魔典说法 | 转译到 | 精确语义 |
 |---|---|---|
-| **抽取步骤**（引擎） | 遭遇 **G1 Draw**；调查员 **离库进入过渡区 + 揭示/可见性同步** | 抽牌管线**中间一步**（不是整段头）；不是 G2–G5、不是显现 nest；入手或进 LIMBO 属 WHEN 之后的结算剩余 |
-| **将要抽取** / when you would draw | `(seq.draw.*, WOULD)` | PreImpact：整次尚未发生；**牌仍在 DECK**；抽取者通常**尚不可见**该牌身份 |
-| **抽取时** / when you draw | `(seq.draw.*, WHEN)` | **抽取步骤刚完成**后的信封槽：牌已离库并在 **TRANSIT（过渡区）**，且**对抽取者的牌面可见性已写入世界**（Audience 为世界值，故玩家能对应「这张牌」）。**不是**整段抽牌的时点头；显现、入手与 G4 **尚未**开始 |
-| **抽取后** / after you draw | `(seq.draw.*, AFTER)` | **这条抽牌指令**整段结算完毕（同时抽出的那些牌，显现 / G4 都做完）。涌动不是本条指令的下一张，见 §3.2 |
+| **抽取步骤**（引擎） | 遭遇 **G1 Draw**；调查员 **离库进入过渡区 + 揭示/可见性同步** | 抽牌管线**中间一步**；不是 G2–G5、不是显现 nest；入手或进 LIMBO 属 when 拍之后的结算剩余 |
+| **when you would draw**（印刷 would） | `(seq.draw.*, when 拍)`，**Would 头改写** | 用语是 **when**；改写性质。抽牌 Would 头推迟到抽取步骤完成后，与普通 when 同一拍 |
+| **抽取时** / when you draw | `(seq.draw.*, when 拍)` | **抽取步骤刚完成**：牌已离库并在 **TRANSIT**，且对抽取者可见。显现、入手与 G4 **尚未**开始 |
+| **if / at**（时点用语） | 与 when **同一拍** | 不开另一可听时机；先后由优先级处理 |
+| **抽取后** / after you draw | `(seq.draw.*, after 拍)` | **这条抽牌指令**整段结算完毕。涌动不是本条指令的下一张，见 §3.2 |
 
 `seq.draw.*` 仍可作管线。订阅只认上表转译结果，不跟卡面模糊「draw」走。
 
-> **描述钉（2026-12-01）**：**时点本身无优先级**。FrameworkPriority 只排序**在某窗响应的**能力/效果/框架结算体。「抽取时」= 流程步之后的 **WHEN 槽**（局面：离库 + 对抽取者可见），**不要**写成「抽取时这个时点的 priority=95」。`PLAYER_WHEN_DRAW` 若仍作队列档，指的是 When 窗内反应/快速等响应者的排序键，不是时点属性。
+> **描述钉：** **可听时机本身无优先级**。优先级属于能力/效果，两维：**类型**与**时点用语**。Would 不进用语维。FrameworkPriority 只排序**在某窗响应的**结算体。`PLAYER_WHEN_DRAW` 若仍作队列档，指的是 when 窗内反应/快速等响应者的排序键，不是时点属性。
 
 ---
 
-## 3. 三槽语义：Would / When / After
+## 3. 可听时机：when 拍 / after 拍 · Would 头
 
-**已裁决**：三槽语义不变（Would = PreImpact，When = 发起 impact 后打断，After = 整段结算完毕）。卡面「draw」不标明指抽取步骤还是整段结算，**转译时钉死指称**：
+**已裁决**：时点用语 = when / if / at / after。Would 不是用语。when、if、at 同一拍；after 另一拍。每个命名流程带 Would 头；头里改写订 when，与普通 when 同一拍。
 
-- **将要抽取** → 这次抽取的 `WOULD`（整次尚未发生 · 牌在库 · 通常对抽取者不可见）。
-- **抽取时** → **抽取步骤完成后**的 `WHEN`（离库 + **对抽取者可见**）。显现、G4 不是「抽取时」。
-- **抽取后** → 这次抽取的 `AFTER` = **整段结算完毕**。
+卡面「draw」不标明指抽取步骤还是整段结算，**转译时钉死指称**：
+
+- 印刷 *when you would draw* → 用语 **when** + Would 头改写；抽牌头推迟到抽取步骤完成后。
+- **抽取时** → 抽取步骤完成后的 **when 拍**（离库 + 对抽取者可见）。显现、G4 不是「抽取时」。
+- **抽取后** → **after 拍** = 整段结算完毕。
+- **被 when 嵌套和 when 嵌套的都是同时**；整组完成后才开 After。
 
 | 说法 | 转译 | 含义 |
 |---|---|---|
-| 将要抽取 | `WOULD` | 尚未发生；牌在 DECK；抽取者通常尚不可见身份 |
-| 抽取时 | `WHEN` | 抽取步骤已完成：离库（TRANSIT）+ 对抽取者可见；不含显现 / 入手 / G4 |
-| 抽取后 | `AFTER` | 这条指令整段结算完毕（同时抽出的牌都收完） |
-| Would 与 When 同一瞬间 | **否** | 中间有抽取步骤的发起 impact（含可见性同步） |
-
-| Slot | 语义 | 与序列 / pop 的关系 |
-|---|---|---|
-| **WOULD** | 将要；这次抽取 PreImpact | **不** bind pop |
-| **WHEN** | 抽取步骤已发生 | **不** bind pop；**不**覆盖显现 / G4 |
-| **AFTER** | 这条抽牌指令整段结算完毕 | 同时抽出的牌：显现 nest / G4 都完。涌动是结算后挂上的延时，另开一条指令 |
+| when / if / at | when 拍 | 同一可听时机；if、at 用优先级排序 |
+| Would 头改写 | when 拍 | 改写性质；用语仍是 when |
+| after | after 拍 | 整段结算完毕 |
+| 抽取时 vs 抽取步骤 | 抽取步骤在 when 拍之前完成 | 发起 impact（离库 / 可见性）之后才开 when 拍 |
 
 ```text
-[WOULD]  将要抽取 · 这条指令尚未发生 · 牌在 DECK
+抽取步骤：同一指令的 N 张同时离库 / 揭示
    │
-   ├── 抽取步骤：同一指令的 N 张同时离库 / 揭示 / 入手或进 LIMBO
-   │
-[WHEN]   抽取时 · 这 N 张已经抽到（TRANSIT）
+[when 拍]  Would 头改写 + when/if/at · 这 N 张已在 TRANSIT
 
-── 卡面若把这些也叫「draw」，转译时不算「抽取时」──
-按抽出顺序结算各张显现 / G2 险境 / G4 进场或弃置
+── 显现 / G2 险境 / G4 ──
 
-[AFTER]  抽取后 · 这条指令整段结算完毕
-         同时抽出的那些牌都已收完
+[after 拍]  抽取后 · 这条指令整段结算完毕
 
-── 之后才轮到挂上去的延时 ──
 涌动：抽取并结算后 → 另开一条抽牌指令
 ```
 
-**信封已 push ≠ 抽取已发生。** 管线可以已经在栈上；Would 仍是这次抽取的 PreImpact。
+**信封已 push ≠ 抽取已发生。** 抽牌把 Would 头推迟到抽取步骤完成，再开 when 拍。
 
 **禁止**因卡面把 when-draw / after-draw 写在一起，就把 When 拉到 G4，或另造「第一步 Would」「步骤 After」。
 
 ### 3.1 发起 impact vs 剩余 impact（抽牌）
 
-使「将要抽」变成「已经抽」的那些写入 = **抽取步骤的发起 impact**（Would 与 When **之间**）。When 之后、After 之前 = **这条指令的结算剩余**（按抽出顺序的显现、G4）；卡面若仍写 draw，转译时 **不算「抽取时」**。涌动 **不是** 本条指令里的下一张，见 §3.2。
+使「将要抽」变成「已经抽」的那些写入 = **抽取步骤的发起 impact**。发起 impact **完成之后** 才开 **when 拍**（含 Would 头改写 + when/if/at）。when 拍之后、after 拍之前 = **这条指令的结算剩余**（按抽出顺序的显现、G4）；卡面若仍写 draw，转译时 **不算「抽取时」**。涌动 **不是** 本条指令里的下一张，见 §3.2。
 
-**将要抽取时卡牌位于牌库。** 因此 WOULD 在 **pop 之前**；发起 impact 包含离库。
+抽牌把 Would 头 **推迟** 到抽取步骤完成：改写与普通 when 同一拍，牌已在 **TRANSIT**。
 
-| 序列 | Would 时 zone | 抽取步骤的发起 impact（Would→When） | When 时 zone | When→After 的结算剩余 | 抽取后 |
-|---|---|---|---|---|---|
-| `seq.draw.investigator` | **DECK** | D1 pop 进 TRANSIT + D2 reveal | **TRANSIT** | `seq.enter_hand`：过渡区显现后再 HAND；遭遇能力包进 LIMBO 结算 | 显现 nest 完（常 D5 pop） |
-| `seq.draw.encounter` 默认 | **DECK** | G1 pop 进 TRANSIT + reveal（Hidden 跳过公开 E2） | **TRANSIT** | WHEN 后进 LIMBO；险境 100 → 显现 90 → G4 80 | G4 完、75 档 |
-| Hidden 遭遇 | **DECK** | G1 pop 进 TRANSIT（跳过公开 reveal） | **TRANSIT** | G3 秘密入手才进 HAND；G4 跳过默认 discard | 同上 |
+| 序列 | 发起 impact（when 拍之前） | when 拍（含 Would 头改写） | when→after 的结算剩余 | 抽取后 |
+|---|---|---|---|---|
+| `seq.draw.investigator` | D1 pop 进 TRANSIT + D2 reveal | **TRANSIT** | `seq.enter_hand`：过渡区显现后再 HAND；遭遇能力包进 LIMBO 结算 | 显现 nest 完（常 D5 pop） |
+| `seq.draw.encounter` 默认 | G1 pop 进 TRANSIT + reveal（Hidden 跳过公开 E2） | **TRANSIT** | 进 LIMBO；险境 100 → 显现 90 → G4 80 | G4 完、75 档 |
+| Hidden 遭遇 | G1 pop 进 TRANSIT（跳过公开 reveal） | **TRANSIT** | G3 秘密入手才进 HAND；G4 跳过默认 discard | 同上 |
 
-遭遇 **险境 Register** 属 **卡牌结算过程**（须在 When 窗内已生效），FrameworkPriority **高于** When，故排在 When **之前** dequeue；仍由 G1 commit 打开 `ENCOUNTER_CARD_DRAWN` 队列。**不是**抽取步骤本身。When 槽上默认遭遇牌 **已经在 TRANSIT**（离库、未进 LIMBO 结算、未入手）。
+遭遇 **险境 Register** 属 **卡牌结算过程**（须在 when 拍窗内已生效），FrameworkPriority **高于** when 拍，故排在 when **之前** dequeue；仍由 G1 commit 打开 `ENCOUNTER_CARD_DRAWN` 队列。**不是**抽取步骤本身。when 拍上默认遭遇牌 **已经在 TRANSIT**（离库、未进 LIMBO 结算、未入手）。
 
-**禁止**：为 reveal / pop / 入手另开一条带三槽的 `seq.*`；把 WHEN 拉成覆盖显现 / G4 的长区间；另造「G1 Would」或「步骤 After」；在 Would 槽 pop 离库（那会让「将要抽」时牌已不在牌库）。
+**禁止**：为 reveal / pop / 入手另开一条带独立可听时机的 `seq.*`；把 when 拍拉成覆盖显现 / G4 的长区间；另造「G1 Would 拍」或「步骤 After」；把 Would 头改写订成 pop 前的另一拍。
 
 ### 3.2 一条指令同时抽多张 · 涌动是延时（已裁决）
 
@@ -120,7 +108,7 @@ class TimingOffer:
 
 1. **抽取步骤同时发生** — 不是连续做 N 次「这一张」。牌库顶 N 张一起离库；规则上同时揭示 / 入手（或遭遇同时进 LIMBO）。实现可以一张张 pop，但 **不得** 每 pop 一次就发一次将要 / 时 / 后。
 2. **效果按抽出顺序结算** — 多张弱点或遭遇牌的显现等，在全部抽到之后，按进入手牌（或抽出）的顺序依次结算。这是本条指令的 **结算剩余**，不是又一次抽取。
-3. **将要 / 时 / 后绑在这条指令上** — 将要：N 张都还在库。抽取时：N 张都已经抽到。抽取后：这 N 张的显现 / G4 都做完。
+3. **when / after 绑在这条指令上** — 抽取时（when 拍，含 Would 头改写）：N 张都已经抽到。抽取后：这 N 张的显现 / G4 都做完。
 4. **抽牌中途牌库空** — 重置牌库并 **完成本条指令**，不把指令拆成两次抽取。
 
 **涌动** = 挂在「抽到并结算完」之后的 **延时效果**，再 **另开一条** 抽牌指令（通常 `amount = 1`）。
@@ -143,7 +131,7 @@ class TimingOffer:
 Grimoire 译成引擎时：
 
 1. **先定砖块粒度（G0–G3，§4.0.2）** — 小序列 = **同一条 `seq.*` 内多砖顺序拼**，**不必** register 子 `seq.*`。
-2. **再拼 Grimoire 命名流程** — 仅 **有正式名称的规范流程** → `seq.*`；其 `RuleSequenceDef.bricks` = 砖块列表 + Would/When/After 政策。
+2. **再拼 Grimoire 命名流程** — 仅 **有正式名称的规范流程** → `seq.*`；其 `RuleSequenceDef.bricks` = 砖块列表 + Would 头 / when 拍 / after 拍政策。
 3. **跨入口复用** — 同一内核仅在被 **多条命名 seq** 共用时，才用 **SUBSEQUENCE** nest 已有 `seq.*`（可选，非升格）。
 
 **翻译自检**：
@@ -242,7 +230,7 @@ Grimoire 规范流程
 
 ### 4.0.5 内联 vs 嵌套：**流程连续** vs **时点触发的结算**（已裁决）
 
-> **术语**：**结算**（resolve）= 可 **CREATED** 的写入（L0 状态原语、G2 **Register**、卡面 Composition 等，见 [07-composition §4](07-composition.md)）；**遭遇结算时点** = `seq.draw.encounter` 在 G1 发起 impact 之后的剩余 RESOLVE（含 When 槽与子时点 commit：peril、显现、G4、after card）。
+> **术语**：**结算**（resolve）= 可 **CREATED** 的写入（L0 状态原语、G2 **Register**、卡面 Composition 等，见 [07-composition §4](07-composition.md)）；**遭遇结算时点** = `seq.draw.encounter` 在 G1 发起 impact 之后的剩余 RESOLVE（含 when 拍与子时点 commit：peril、显现、G4、after card）。
 
 **三步因果（勿混）**：
 
@@ -252,7 +240,7 @@ Grimoire 规范流程
 
 | 概念 | 是什么 | 不是什么 |
 |---|---|---|
-| **时点** | Would / When / After / 子时点锚；「何时可听」 | 条件谓词；不是「顺便 then」 |
+| **时点** | when 拍 / after 拍 / 子时点锚；「何时可听」。Would 头改写订 when 拍，不是另一拍 | 条件谓词；不是「顺便 then」 |
 | **条件** | 该时点上 *是否* 开火（谁合法、是否 Forced、if 真假） | 时点本身；满足条件 ≠ 新开时点 |
 | **nest** | 时点已到 **且** 条件满足 → 压独立结算帧 | 「有 Catalog 条目就 nest」 |
 | **内联** | **无因果时点** 的顺序 then（同一 RESOLVE 连续砖） | 「同时」的别名 |
@@ -428,7 +416,7 @@ G1 Draw commit → emit ENCOUNTER_CARD_DRAWN
 **何时拆砖**：
 
 1. Grimoire **单独成步**（E3、D2 Reveal）→ **独立 G2 砖**（REVEAL 或 REVEAL + 后续 EFFECT）。  
-2. **Would / When 砖块边界** → SPLIT 在 RESOLVE 内 emit（§3.1、§6）；非另开 seq。  
+2. **when 拍砖块边界**（含推迟的 Would 头）→ SPLIT 在 RESOLVE 内 emit（§3.1、§6）；非另开 seq。  
 3. 仅 L0 一次调用、无独立时点 → **并入 G1**，不单独占砖。  
 4. 多步 **仅在本流程内**、**无新 triggering condition**（流程连续）→ **G3 砖列表**，不 register 子 seq。
 
@@ -537,12 +525,12 @@ class RuleSequenceDef:
 ## 5. Triggering Anchor Policy（引擎裁定）
 
 **原则：触发时机 ≠ 用 zone 反推。**  
-Would / When 由 TC 槽位决定；发起 impact **写入** zone，因此各槽上的 zone **是确定的**（§3.1），但 **禁止**「还在 DECK 所以还不是 When」这类反推。空库 will-draw（无牌可指）仍走 Would。
+when 拍由抽取步骤完成后的规范时刻决定；发起 impact **写入** zone，因此 when 拍上的 zone **是确定的**（§3.1），但 **禁止**「还在 DECK 所以还不是 when」这类反推。空库 will-draw（无牌可指）仍开 when 拍上的 Would 头改写。
 
 ### 5.1 全局 When 规则（默认）
 
-> **多数行动序列：`WHEN` = 发起 impact 极薄，push 后、首个 EFFECT 前 emit 一次（ALIAS）。**  
-> **例外：draw 为 SPLIT** — 卡面「draw」转译：WHEN = 抽取步骤；WOULD = 这次抽取 PreImpact（pop 前）；AFTER = 整段结算完毕。不要把显现 / G4 包进 When。
+> **多数行动序列：when 拍 = 发起 impact 极薄，push 后、首个 EFFECT 前开一次 Would 头。**  
+> **例外：draw 为 SPLIT** — when 拍 = 抽取步骤完成后；Would 头推迟到该时刻；after = 整段结算完毕。不要把显现 / G4 包进 when 拍。
 
 ### 5.2 政策表（v0）
 
@@ -550,8 +538,8 @@ Would / When 由 TC 槽位决定；发起 impact **写入** zone，因此各槽�
 |---|---|---|
 | **DRAW_WHEN_AFTER_INITIATING** | `seq.draw.investigator` | WHEN = 抽取步骤发起 impact 之后（已在 **TRANSIT**）、显现 nest / 入手 **前** |
 | **DRAW_AFTER_SETTLED** | `seq.draw.investigator` | AFTER = **抽取后** = 显现 nest 完（常 D5 pop） |
-| **DRAW_WOULD_BEFORE_POP** | `seq.draw.investigator` | 卡面 would-draw → WOULD = 这次抽取 PreImpact（**D1 pop 前** · **DECK**） |
-| **DRAW_ENCOUNTER_WOULD_BEFORE_G1** | `seq.draw.encounter` | 卡面 would-draw → WOULD = 这次抽取 PreImpact（**G1 pop 前** · **DECK**） |
+| **DRAW_WOULD_HEAD_AFTER_EXTRACT** | `seq.draw.investigator` | 印刷 *when you would draw* → when 拍上的 **Would 头改写**；抽取步骤完成后与普通 when 同一拍（**TRANSIT**） |
+| **DRAW_ENCOUNTER_WOULD_HEAD_AFTER_G1** | `seq.draw.encounter` | 印刷 *when you would draw* → when 拍上的 **Would 头改写**；G1 完成后与普通 when 同一拍（**TRANSIT**） |
 | **DRAW_ENCOUNTER_WHEN_AFTER_G1** | `seq.draw.encounter` | WHEN = **G1 完成后**（默认已在 **TRANSIT**）的 95 档 |
 | **ENCOUNTER_CARD_DRAWN** | `seq.draw.encounter` | **G1 commit** 打开卡牌结算队列；「抽取时」= 其中 When 95 |
 | **ENCOUNTER_CARD_RESOLVED** | `seq.draw.encounter` G4 | 75 档 = **抽取后**（`after_encounter_card_resolved`） |
@@ -573,21 +561,20 @@ inv.location := to    # leave + enter 一次提交；不拆 leave/enter 两个 e
 
 ---
 
-## 6. Would 与 When：PreImpact 政策
+## 6. Would 头与 when 拍
 
 | Policy | 含义 | 典型 sequence |
 |---|---|---|
-| **WHEN_ONLY** | 只登记 WHEN | 多数 action |
-| **WOULD_AND_WHEN_ALIAS** | would/when **可互换**；发起 impact **无可观察分界**；编译映射同一 PreImpact | fight、gain、move（默认） |
-| **WOULD_AND_WHEN_SPLIT** | would/when **不可互换**；发起 impact **有可观察分界** | **`seq.draw.investigator`**、**`seq.draw.encounter`**、encounter reveal |
+| **WHEN_HEAD** | 信封 Would 头打开 when 拍 | 多数 action |
+| **ALIAS** | 发起 impact 无可观察分界；印刷 would 仍是 when 用语 + 改写头 | fight、gain、move（默认） |
+| **SPLIT** | 抽取步骤有可观察分界；Would 头推迟到抽取完成后，与普通 when 同一拍 | **`seq.draw.investigator`**、**`seq.draw.encounter`** |
 
 **要点：**
 
-- **卡面时点不细，转译钉语义。** 三槽仍是 Would / When / After。抽牌：「将要抽取」→ 这次抽取 WOULD；「抽取时」→ 抽取步骤 WHEN；「抽取后」→ 整段结算 AFTER。
-- ALIAS：发起 impact 无可观察分界；印刷 would/when 可互换。
-- SPLIT（draw）：抽取步骤的发起 impact 有分界（离库 / 揭示 / 入手）；Would 在前、When 在后，**不可**当成同一瞬间，也 **不可**把显现 / G4 算进 When。
+- 时点用语 when / if / at 同拍；after 另拍。Would 不是用语。
+- SPLIT（draw）：抽取完成后开 when 拍（含 Would 头改写）；**不可**把显现 / G4 算进 when 拍。
 - **Cancel/Replace** 绑 **pending 生命周期**（`replaceable_until`），不绑 would/when 字面。
-- 运行时：ALIAS 可用栈默认 WHEN→RESOLVE；SPLIT 的 WHEN 在抽取步骤砖块边界 emit；WOULD 在这次抽取 PreImpact（pop 前）；AFTER 在结算完毕 emit（[17 §3.2](17-seq-runtime.md)）。栈顶「整段 RESOLVE 之前的 WHEN」**不能** 代替 draw 的 When 槽。
+- 运行时：默认信封开 when 拍；SPLIT 在抽取步骤砖块边界开 when 拍；after 在结算完毕 emit。
 
 ---
 
@@ -672,8 +659,6 @@ D0  抽牌意图成立（push 前 / push 瞬间）
     信息：HIDDEN_ALL
     区域：**DECK**（未 pop）
 
-[WOULD]  将要抽 · 牌仍在 DECK
-
 D1  收集单张（**内联**；属发起 impact）
     · 牌库非空 → `pop_deck_top` → 写入 `RulesMemory.draw_pending`（离库）
     · 空库 → L1 `shuffle_and_horror` → 再 pop
@@ -684,7 +669,7 @@ D2  REVEAL — `reveal_batch`
     牌面：HIDDEN_ALL → **CONTROLLER**
     区域：TRANSIT；**尚未** HAND
 
-    [WHEN] 抽取时 · 牌在 TRANSIT
+    [when 拍] 抽取时 · Would 头改写 + when/if/at · 牌在 TRANSIT
     · 然后 `nest_batch seq.enter_hand`（过渡区显现后再 HAND；遭遇能力包进 LIMBO）
 
 D3  ENTER_HAND — `seq.enter_hand` 结算剩余
@@ -698,42 +683,38 @@ D5  pop → emit AFTER（**抽取后** = 整段结算完毕）
 - **Weakness ⊄ Revelation**：弱点不一定有显现；无显现则仅 timing 跳过。
 - **Revelation ⊄ Weakness**：Dilemma 等玩家牌亦可有显现；同一 `seq.enter_hand` 规则。
 
-### 16.3 Would / When / After 的 **准确位置**
+### 16.3 when 拍 / after 拍的 **准确位置**
 
-卡面 would / when / after draw 转译：Would = 这次抽取 PreImpact；When = **抽取步骤**；After = **整段结算完毕**。Would→When 之间 = 抽取步骤发起 impact。
+卡面 would / when / after draw 转译：用语仍是 **when** / **after**。Would 头改写订 **when 拍**；when 拍 = **抽取步骤完成后**；after 拍 = **整段结算完毕**。抽取步骤发起 impact 在 when 拍之前完成。
 
-| Slot | 步骤边界 | zone | 控制者牌面 | 说明 |
+| 可听时机 | 步骤边界 | zone | 控制者牌面 | 说明 |
 |---|---|---|---|---|
-| **WOULD** | **这次抽取 PreImpact（D1 pop 前）** | **DECK** | HIDDEN_ALL | 卡面 would-draw；牌仍在牌库顶 |
-| **WHEN** | **离库进入过渡区并完成可见性之后 → 显现 nest / 入手之前** | **TRANSIT** | **CONTROLLER** | 「抽取时」；已离库，尚未入手 |
-| **AFTER** | **显现 nest 完（D5 pop）** | HAND | CONTROLLER | 「抽取后」= 整段结算完毕 |
+| **when 拍**（含 Would 头改写） | **离库进入过渡区并完成可见性之后 → 显现 nest / 入手之前** | **TRANSIT** | **CONTROLLER** | 「抽取时」与印刷 *when you would draw* 同一拍；已离库，尚未入手 |
+| **after 拍** | **显现 nest 完（D5 pop）** | HAND | CONTROLLER | 「抽取后」= 整段结算完毕 |
 
 ```text
-[WOULD]  牌在 DECK
 D1 pop 进 TRANSIT + D2 reveal_to_controller               ← 抽取步骤发起 impact
-[WHEN]   牌在 TRANSIT · Fast / [reaction] When you draw
+[when 拍] 牌在 TRANSIT · Would 头改写 + Fast / [reaction] When you draw
 nest_batch seq.enter_hand                                  ← 结算剩余（过渡区显现 → HAND）
-[AFTER]  抽取后 · pop
+[after 拍] 抽取后 · pop
 ```
 
-**「When you draw」** 时调查员牌 **已在过渡区**，显现 nest 与入手 **尚未**开始。  
-**「After you draw」** = 显现 nest 已返回，该次抽取结算完毕。  
-**「When you would draw」** → 转译为这次抽取的 **WOULD**；牌 **仍在牌库**。
+**「When you draw」** 与 **「When you would draw」** 时调查员牌 **已在过渡区**，显现 nest 与入手 **尚未**开始。  
+**「After you draw」** = 显现 nest 已返回，该次抽取结算完毕。
 
 ### 16.3.1 Slot / 步骤 / 结构对照（模板）
 
-译 flow 时 **先判因果边界，再列 slot，再选内联或 nest**（§4.0.5）。能力订阅 **`(sequence_id, slot)`**（§2）。
+译 flow 时 **先判因果边界，再列可听时机，再选内联或 nest**（§4.0.5）。能力订阅 **`(sequence_id, 可听时机)`**（§2）。IR 字段名仍可写 `slot`。
 
 | 步骤 | 内联/嵌套 | 因果 vs 连续 | 应 emit 的 TimingEntry | 典型能力 | 实现 |
 |---|---|---|---|---|---|
 | D0 push | 根 `run` | 整段 draw **开始** | — | — | ✅ |
-| **WOULD** | — | 这次抽取 PreImpact（= 整段第一块前） | 父 **WOULD** | would draw · 牌在 **DECK** | ✅ 信封头（`split_timing`；TIM-01） |
-| D1 collect ×N | **内联** | **连续**（发起 impact 离库） | — | — | ✅ 在 WOULD 之后 |
-| D1 两堆空 | **nest** | **因果**：空库 **导致** defeated | （abort；无父 AFTER） | — | ✅ |
+| D1 collect ×N | **内联** | **连续**（发起 impact 离库） | — | — | ✅ |
+| D1 两堆空 | **nest** | **因果**：空库 **导致** defeated | （abort；无父 after） | — | ✅ |
 | D2 reveal | **内联** | **连续**：发起 impact | — | — | ✅ |
-| D3 物理入手 | **内联** | **连续**：抽取步骤完成 → **HAND** | 父 **WHEN** | when you draw | ✅ `offer_slot` 在入手后、显现前 |
-| D3 显现 | **nest** | **因果**：入手 **触发** Revelation | 子 `(enter_hand, slot)` | Revelation | ✅ nest |
-| D5 pop | 父 pop | 该次抽取结算完毕 | 父 **AFTER** | after you draw | ✅ |
+| **when 拍** | — | 抽取步骤完成后 | 父 **when** | when you draw；*when you would draw* = Would 头改写 | ✅ `offer_slot(WHEN)` · TIM-01；牌在 **TRANSIT** |
+| D3 显现 / 入手 | **nest** | **因果**：抽取完成 **触发** 后续结算 | 子 `(enter_hand, …)` | Revelation | ✅ nest |
+| D5 pop | 父 pop | 该次抽取结算完毕 | 父 **after** | after you draw | ✅ |
 
 **结构决策（因果优先）**：
 
@@ -774,9 +755,8 @@ seq.enter_hand                 # NEST_BATCH · 所有「进入手牌」来源共
 **Timing emit（目标，待 TimingCatalog）**：
 
 ```text
-  WOULD  — 这次抽取 PreImpact（D1 pop 前 · 牌在 DECK）
-  WHEN   — after 离库进入 TRANSIT 并完成可见性、before nest_batch(seq.enter_hand)
-  AFTER  — 抽取后：显现 nest 完 / seq.draw.investigator pop
+  when 拍 — 抽取步骤完成后（含 Would 头改写）；牌在 TRANSIT、完成可见性；显现 nest 之前
+  after 拍 — 抽取后：显现 nest 完 / seq.draw.investigator pop
 ```
 
 #### 16.4.2 框架 Upkeep 4.4（`UPKEEP_4_4_DRAW_AND_RESOURCE` · 已实现）
@@ -819,14 +799,14 @@ func nest_enter_hand(game_ctx, params):
 
 | 层 | enter_hand 语境 | v0 |
 |---|---|---|
-| **类别优先级** | 显现 nest 属 **REVELATION 类**（独立类，**不是** FORCED）；When 打断槽（Fast / `[reaction]` When you draw）在 **95**，显现后续步骤在 **90** | 引擎类；`SequenceHandler.Tier.REVELATION` |
+| **类别优先级** | 显现 nest 属 **REVELATION 类**（独立类，**不是** FORCED）；when 拍（Fast / `[reaction]` When you draw）在 **95**，显现后续步骤在 **90** | 引擎类；`SequenceHandler.Tier.REVELATION` |
 | **同类内顺序** | 多张牌 / 单卡多条显现单元 **均在 REVELATION 类内** 的自排 | 默认 `SOURCE_ORDER` + Registry 登记序 |
 
 | 维度 | v0 默认 | 预留（**仅同类内**） |
 |---|---|---|
 | **多张牌同时入手** | `SOURCE_ORDER`：按来源 `card_ids` 顺序 | `CONTROLLER_CHOICE`；`DEFINITION_PRIORITY` |
 | **单卡多条 Revelation 单元** | `CardRegistry` 登记序 | `order_ability_units()` |
-| **显现 vs When-draw Fast / [reaction]** | **不同档**：When 槽 95 **先于** 显现 nest 90；**不是** Forced 对 TRIGGERED 的同窗倒置 | 见 06 §8.1.1 |
+| **显现 vs When-draw Fast / [reaction]** | **不同档**：when 拍 95 **先于** 显现 nest 90；**不是** Forced 对 TRIGGERED 的同窗倒置 | 见 06 §8.1.1 |
 
 ```gdscript
 # rules/config/enter_hand_timing_policy.gd
@@ -851,8 +831,8 @@ var enter_hand_timing: EnterHandTimingPolicy = EnterHandTimingPolicy.new()
 | Revelation | **D3** 经 `nest_batch seq.enter_hand` | E4 经 **`seq.encounter.revelation`** |
 | 空库 | 洗弃 + 1 horror | 洗遭遇弃牌堆，**无 horror** |
 | Surge | — | 结算后延时，另开指令（§3.2）；**不是** 同帧 E1 循环 |
-| WHEN 槽 | 抽取步骤后、显现 nest 前（§16.3） | G1 后、95 档（§17.3）；**不**包 G3/G4 |
-| AFTER 槽 | 显现 nest 完 = **抽取后** | G4 后 75 档 = **抽取后**；E7 是批量信封 |
+| when 拍 | 抽取步骤后、显现 nest 前（§16.3） | G1 后、95 档（§17.3）；**不**包 G3/G4 |
+| after 拍 | 显现 nest 完 = **抽取后** | G4 后 75 档 = **抽取后**；E7 是批量信封 |
 
 **Weakness（卡子类型）** 与 **Revelation（能力类型）** 正交（Grimoire Glossary 分列）。  
 **抽出后按卡面能力结算**：不同类型自带默认能力体系（§17.6）；**不是**按抽牌来源「重定向」。Weakness 只影响 owner/bearer 等，不另开管线。
@@ -876,7 +856,7 @@ var enter_hand_timing: EnterHandTimingPolicy = EnterHandTimingPolicy.new()
 
 | 已有 | 待建 |
 |---|---|
-| `CardFaceVisibility` + `FaceAudience`（[01 §3.6](01-game-state-zones.md)） | `TimingCatalog` / WOULD·WHEN 砖块边界 emit（TIM-01～04） |
+| `CardFaceVisibility` + `FaceAudience`（[01 §3.6](01-game-state-zones.md)） | `TimingCatalog` / when·after 拍砖块边界 emit（TIM-01～04） |
 | L0：`pop_deck_top`、`shuffle_discard_into_deck`、`commit_enter_hand`、`reveal_to_controller` | `seq.draw.encounter` |
 | L1：`DrawInvestigatorComposition`（`shuffle_and_horror`、`reveal_batch`、`enter_hand_batch`） | 设计别名 `seq.action.gain_resource` → 代码 `seq.gain_resource` 对齐（可选） |
 | `SequenceCatalog`：`seq.draw.investigator`、`seq.draw.empty_piles_defeated`、`seq.enter_hand`、`seq.gain_resource` | `TimingCatalog` 索引表（§17） |
@@ -937,14 +917,12 @@ func reveal_encounter_drawn(card_id: StringName) -> void:
 E0  遭遇抽牌意图成立（push 帧前）
     drawer_id 已知；EncounterResolutionFrame 将创建
 
-[WOULD]  这次抽取 PreImpact（pop 前）
-
 E1  G1 · Draw（内联 collect）
     · pop_encounter_deck_top → bind 牌实例
     · 空库 → shuffle_encounter_discard（无 horror）
     · 两堆皆空 → RULES_GAP（OQ-ENC-01）
     · E2 reveal_encounter — G1 子步（Hidden 跳过；非独立 Grimoire 步）
-    ← 以上 = 抽取步骤的发起 impact（Would→When）
+    ← 以上 = 抽取步骤的发起 impact（when 拍之前）
 
 emit ENCOUNTER_CARD_DRAWN · 卡牌结算队列按 FrameworkPriority：
     100  E3 G2 nest Register RESTRICTION（peril · 卡牌结算，先于 When）
@@ -962,28 +940,26 @@ E7  pop 帧
 
 **无 enter_hand。** 玩家牌显现仍仅经 `seq.enter_hand`（§16）；遭遇显现 **永不** 复用该 nest。
 
-### 17.3 Would / When / After 的 **准确位置**
+### 17.3 when 拍 / after 拍的 **准确位置**
 
-卡面 would / when / after draw 转译：Would = 这条指令 PreImpact；When = **抽取步骤（同时抽出）**；After = **这条指令整段结算完毕**。涌动在 AFTER 之后以延时另开指令（§3.2）。Would→When 之间 = G1 发起 impact。
+卡面 would / when / after draw 转译：Would 头改写订 **when 拍**；when 拍 = **抽取步骤（同时抽出）完成后**；after 拍 = **这条指令整段结算完毕**。涌动在 after 之后以延时另开指令（§3.2）。G1 发起 impact 在 when 拍之前完成。
 
-| Slot | 步骤边界 | zone | 牌面（默认） | 说明 |
+| 可听时机 | 步骤边界 | zone | 牌面（默认） | 说明 |
 |---|---|---|---|---|
-| **WOULD** | **这条指令 PreImpact（任何一张 pop 前）** | **DECK** | HIDDEN_ALL | 将要抽；N 张都还在遭遇牌库 |
-| **WHEN** | **同时抽出完成后**（95 档） | **TRANSIT** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」；本条指令的 N 张都已离库、尚未进 LIMBO 结算 |
-| **AFTER** | **同时抽出组的显现 / G4 都完成后**（75 档） | 弃牌堆或在场 | ALL 或已落场 | 「抽取后」= 本条指令结算完毕；涌动尚未发起 |
-| 信封 After | **E7 pop** | — | — | 本条指令帧结束；**不是** 涌动再抽 |
+| **when 拍**（含 Would 头改写） | **同时抽出完成后**（95 档） | **TRANSIT** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」与印刷 *when you would draw* 同一拍；本条指令的 N 张都已离库、尚未进 LIMBO 结算 |
+| **after 拍** | **同时抽出组的显现 / G4 都完成后**（75 档） | 弃牌堆或在场 | ALL 或已落场 | 「抽取后」= 本条指令结算完毕；涌动尚未发起 |
+| 信封 after | **E7 pop** | — | — | 本条指令帧结束；**不是** 涌动再抽 |
 
-**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 When 槽**（抽取步骤）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 When 槽生效 → 他人 **仍 cannot** play/trigger/commit（与 When 槽 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。WHEN 之后再按抽出顺序进 LIMBO 结算显现；**不是** 每张完整走完再抽下一张。
+**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 when 拍**（抽取步骤完成后）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 when 拍生效 → 他人 **仍 cannot** play/trigger/commit（与 when 拍 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。WHEN 之后再按抽出顺序进 LIMBO 结算显现；**不是** 每张完整走完再抽下一张。
 
 **涌动**：本条 AFTER 之后的延时；另开一条抽牌指令（新的 ENCOUNTER_CARD_DRAWN）。`EncounterResolutionFrame` 仅保留 drawer 等 **诊断**，**不** 承载 peril 粘性。
 
 **peril 不跨涌动（已裁决）**：本张 G4 完即 Unregister；涌动再抽是新指令，无上一张 peril。
 
 ```text
-[WOULD] 本条指令 · N 张仍在 DECK
 同时抽出 → emit ENCOUNTER_CARD_DRAWN（一组）
-  按抽出顺序 dequeue 各张：100 peril → 95 When（整组抽到之后开一次）→ 90 revelation → 80 spawn|discard
-  → 75 AFTER 本条指令抽取后
+  按抽出顺序 dequeue 各张：100 peril → 95 when 拍（整组抽到之后开一次；含 Would 头改写）→ 90 revelation → 80 spawn|discard
+  → 75 after 拍 本条指令抽取后
 涌动延时 → 另开抽牌指令
 ```
 
@@ -1008,7 +984,7 @@ class EncounterDrawPriorityPolicy:
 
 | 步骤 | Grimoire | Priority | 结算体 | 说明 |
 |---|---|---|---|---|
-| E1+E2 | **G1 Draw** | （发起 impact） | L0 collect + reveal | Would 已关；emit ENCOUNTER_CARD_DRAWN |
+| E1+E2 | **G1 Draw** | （发起 impact） | L0 collect + reveal | when 拍尚未开；emit ENCOUNTER_CARD_DRAWN |
 | **E3** | **G2 Peril** | **100** | nest Register RESTRICTION | `WHILE_DRAWN_CARD_RESOLVING(card_id)` |
 | — | When draw | **95** | 玩家 [reaction] | 「抽取时」 |
 | **E4** | **G3 Revelation** | **90** | nest 显现类 | 非 Forced；When 之后的结算剩余 |
@@ -1299,11 +1275,10 @@ func reveal_encounter_step(card_id: StringName, drawer_id: StringName) -> void:
 
 ```text
 一条抽牌指令（amount = N，同时抽出）:
-  [WOULD]  N 张仍在 DECK
   同时抽出（G1）
-  [WHEN] 抽取时
+  [when 拍] 抽取时（含 Would 头改写）
   按抽出顺序：peril → 显现 → G4
-  [AFTER] 这条指令抽取后（N 张都收完）
+  [after 拍] 这条指令抽取后（N 张都收完）
   已挂上的涌动延时 → 另开抽牌指令（通常 amount = 1）
 
 效果文本: 「Draw encounter. Then, X」
@@ -1346,10 +1321,9 @@ G3 revelation:
 **Timing emit（目标，待 TimingCatalog）**：
 
 ```text
-  WOULD         — 这次抽取 PreImpact（pop 前）
-  WHEN          — G1 完成后（95）；开闭都在抽取步骤，**不**包 G3/G4
-  AFTER         — 抽取后：G4 后、G5 前 · `after_encounter_card_resolved`
-  信封 AFTER    — on seq.draw.encounter pop (E7)；批量完成，不是本张抽取后
+  when 拍        — G1 完成后（95）；含 Would 头改写；**不**包 G3/G4
+  after 拍       — 抽取后：G4 后 · `after_encounter_card_resolved`
+  信封 after     — on seq.draw.encounter pop (E7)；批量完成，不是本张抽取后
 ```
 
 **与调查员 draw 子 flow 对照**：
@@ -1701,7 +1675,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 |---|---|
 | VIS-01 | D2 reveal 后控制者可见、牌仍在 deck |
 | VIS-02 | 抽牌后仅控制者 `face_known_to` |
-| TIM-01 | draw：WOULD 时 zone=DECK；WHEN 时调查员与遭遇均为 TRANSIT |
+| TIM-01 | draw：when 拍（含 Would 头改写）时调查员与遭遇均为 TRANSIT |
 | TIM-02 | draw：D2 后 REVEALED；D3 前尚未 HAND |
 | TIM-03 | 有 Revelation 的玩家牌：nest 在 ENTER_HAND（D3），在抽取后 **之前** |
 | TIM-04 | 抽取后在各 Revelation nest pop 之后 |
@@ -1741,13 +1715,13 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 
 | ID | 问题 | v0 默认 |
 |---|---|---|
-| OQ-TIMING-01 | When you draw 锚点 | **抽取步骤**发起 impact 之后。调查员 zone=**HAND**；遭遇 zone=**LIMBO**（§3.1、§16.3）。**不**含显现 / G4 |
+| OQ-TIMING-01 | When you draw 锚点 | **抽取步骤**发起 impact 之后。调查员与遭遇 when 拍 zone=**TRANSIT**（§3.1、§16.3）。**不**含显现 / G4 |
 | OQ-TIMING-02 | Move leave/enter | **MOVE_ATOMIC**，单 entry |
-| OQ-TIMING-03 | Draw would/when/after | 卡面「draw」不细；**转译钉语义**。Would = 这次抽取 PreImpact（pop 前 DECK）。When = 抽取步骤（HAND / LIMBO）。After = 整段结算完毕（显现 nest / G4） |
+| OQ-TIMING-03 | Draw would/when/after | 卡面「draw」不细；**转译钉语义**。印刷 would = when 拍上的 Would 头改写（抽取完成后 TRANSIT）。when = 同一拍。after = 整段结算完毕（显现 nest / G4） |
 | OQ-TIMING-04 | 玩家牌 **Revelation 能力** 于入手时 nest 时点 | **ENTER_HAND（D3）**；`seq.enter_hand` + `TriggeringCondition.enter_hand`；**按能力判定**，非 weakness 卡类型 |
 | OQ-TIMING-05 | `enter_hand` 时点多张牌 / 多条显现的 **同类内** 顺序 | **待定**；属 **REVELATION** **类内** 自排；`EnterHandTimingPolicy`，默认 `SOURCE_ORDER`。跨类：显现不并入 FORCED，见 06 §8.1.1。 |
 | OQ-TIMING-06 | 遭遇 draw WHEN | **同时抽出之后** 95 档（§17.3）；**不**包 G3/G4；涌动是之后另开的指令 |
-| OQ-TIMING-07 | 遭遇 draw WOULD 锚点 | 转译为这条指令 PreImpact（任何一张 pop 前）。Emit 在同时抽出之前 |
+| OQ-TIMING-07 | 遭遇 draw Would 头 | 印刷 *when you would draw* 订 when 拍；emit 在同时抽出完成之后，与普通 when 同一拍 |
 | OQ-TIMING-08 | `amount > 1` encounter draw | **同时抽出**（同一 ability / game step）；显现等按抽出顺序结算。涌动是结算后延时，另开指令。**禁止**按张含涌动再抽下一张 |
 | OQ-TIMING-09 | 遭遇 抽取后 | **抽取后** = 这条指令的同时抽出组都收完（75 档）。涌动在此之后。E7 = 本条指令帧结束 |
 | OQ-ENC-01 | 遭遇 deck + discard **皆空** | v0：**RULES_GAP**；非正常 scenario 状态 |
@@ -1761,7 +1735,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 已有 | 待建 |
 |---|---|
 | `CardFaceVisibility`、`StateMutator` L0 原子 | `TimingCatalog` |
-| `CompositionExecutor` + `DrawInvestigatorComposition` | 卡面 draw 转译：WHEN = 抽取步骤；WOULD = 这次抽取 PreImpact；AFTER = 整段结算完毕 |
+| `CompositionExecutor` + `DrawInvestigatorComposition` | 卡面 draw 转译：when 拍 = 抽取步骤完成后（含 Would 头改写）；after 拍 = 整段结算完毕 |
 | `SequenceCatalog` + `SequenceCatalogBootstrap`（draw 子 flow、`seq.enter_hand`、`seq.gain_resource`） | **`seq.draw.encounter` 全家桶**（§17.4） |
 | `ResolutionSequenceStack` push/pop/nest + `SequenceCatalog.nest` / `nest_batch` | `EncounterResolutionFrame` |
 | `DrawInvestigatorService` / `ResourceGainService` 薄 facade → `catalog.run` | `DrawEncounterFlow` / `DrawEncounterComposition` |
@@ -1777,6 +1751,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 日期 | 版本 | 说明 |
 |---|---|---|
 | 2026-10-20 | v0.6.20 | §4.0.5：时点→条件→nest；内联=无因果 then；同时=After 不得插组（正交） |
+| 2026-12-22 | v0.7.0 | 用语与可听时机分开；when/if/at 同拍；Would 头改写订 when；不再称槽 |
 | 2026-09-21 | v0.6.19 | §4.0.1：卡牌正文译 Composition；禁止 `seq.card…` |
 | 2026-05-25 | v0.1 | 初稿：RuleSequence、三槽、Anchor Policy、Brick、merge、PreImpact |
 | 2026-05-25 | v0.2 | **§16 调查员抽牌**：D0–D5；D2 牌面 CONTROLLER；WHEN=D2–D3；Revelation=D3 入手 |

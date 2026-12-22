@@ -9,14 +9,14 @@
 
 定义一条 **`seq.*` 要在游戏里真正跑起来**，除 handler 内 RESOLVE 砖块外，还必须具备哪些 **运行时横切件**；并列出 **当前实现缺口**（相对完整 LCG 回合）。
 
-**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 WOULD / WHEN → RESOLVE → AFTER + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
+**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 **Would 头（打开 when 拍）→ RESOLVE → after 拍** + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
 
-**不是命名流程**：卡牌正文（译效果组合）、打出（`PLAY_CARD`）。能力只 **订阅** 某条 seq 的槽当 hook；effect 仍是 Composition。禁止为每张卡登记 `seq.card…`。与效果组合的逐项对照见 [07-composition §1.2](07-composition.md#12-与命名流程对照)。
+**不是命名流程**：卡牌正文（译效果组合）、打出（`PLAY_CARD`）。能力只 **订阅** 某条 seq 的可听时机当 hook；effect 仍是 Composition。禁止为每张卡登记 `seq.card…`。与效果组合的逐项对照见 [07-composition §1.2](07-composition.md#12-与命名流程对照)。
 
 ### 1.1 命名与粒度（已裁决 2026-09-22）
 
 1. **按魔典章节 / 词条分类** `flow_id` 前缀（`seq.skill_test`、`seq.draw.*`、`seq.framework.*`、`seq.effect.deal` …），勿把无关手续平铺成一串同级 `seq.effect.*` 而不标明词条归属。
-2. **`seq.*` 只做时点切分**（WOULD/WHEN/RESOLVE/AFTER 与因果 nest）。**禁止**把条件写进 `flow_id`（技能类型、目标过滤、Elite、pile、amount=all 等）。
+2. **`seq.*` 只做时点切分**（Would 头 / when 拍 / RESOLVE / after 拍与因果 nest）。**禁止**把条件写进 `flow_id`（技能类型、目标过滤、Elite、pile、amount=all 等）。
 3. **条件 / 视角差异 → `params`**（及 Eligibility / Scope / 目标解析）。例：
    - `seq.skill_test` + `params.skill`（勿 `seq.skill_test.willpower|…`）
    - **造成伤害/恐惧**：待分配 `seq.effect.deal.assignable`（伤+恐可同入参、同帧同时 Apply）；无分配 `seq.effect.deal`；旧 `damage*` 别名
@@ -64,10 +64,10 @@
 
 | # | 项 | 说明 |
 |---|---|---|
-| T1 | **WOULD** | 该次流程 PreImpact（抽牌：这条指令尚未发生；任何一张 pop 前牌在 **DECK**）— **`seq.draw.*` SPLIT 已接** |
-| T2 | **WHEN** | 发起 impact 之后的打断槽（抽牌：抽取步骤；同一指令的 N 张已同时抽到，不覆盖显现 / G4） |
-| T3 | **AFTER** | 该次流程整段结算完毕（抽牌：同时抽出组的显现 / G4 都完。涌动是之后的延时，另开指令） |
-| T4 | `TimingCatalog` 行 | `(sequence_id, WOULD\|WHEN\|AFTER)`；抽牌按卡面转译钉语义；**v1 未实现** |
+| T1 | **Would 头** | 每个命名流程自带；头里改写订 when，与普通 when 同一拍。抽牌把头推迟到抽取步骤完成后 |
+| T2 | **when 拍** | when / if / at（抽牌：抽取步骤完成后；同一指令的 N 张已同时抽到，不覆盖显现 / G4） |
+| T3 | **after 拍** | 该次流程整段结算完毕；when 嵌套整组完成后才开 |
+| T4 | `TimingCatalog` 行 | `(sequence_id, when\|after)`；抽牌按卡面转译钉语义；**v1 未实现** |
 | T5 | Listener 键 | `after_timing` 与 `RegistrationStore` 订阅一致 |
 
 ### 3.3 RESOLVE 砖块
@@ -129,7 +129,7 @@
 - **nest** = 显现、priority 80 spawn 等 **同 `ENCOUNTER_CARD_DRAWN` 下的结算体**（可 nest 入栈，非第二 timing 锚）。  
 - pop 后 **继续** 下一内联步（§4.0.6）。
 
-**权威**：`ResolutionSequenceStack` LIFO 路径 + 15 各 seq 的 slot 对照表。
+**权威**：`ResolutionSequenceStack` LIFO 路径 + 15 各 seq 的可听时机对照表。IR 字段名仍可写 `slot`。
 
 ### 4.1 四种形态
 
@@ -152,7 +152,7 @@
   → ④ Delegate
 ```
 
-**禁止**（15 §4.0.2）：同段既 G3 内联又 nest 同一语义；子 seq 在无父 RESOLVE 下 `catalog.run` 却假定父 When 槽仍开（除非 ④ 顶层 Delegate）。
+**禁止**（15 §4.0.2）：同段既 G3 内联又 nest 同一语义；子 seq 在无父 RESOLVE 下 `catalog.run` 却假定父 when 拍仍开（除非 ④ 顶层 Delegate）。
 
 ### 4.3 运行时语义
 
@@ -176,14 +176,14 @@
 
 | 概念 | 规则 | 实现状态 |
 |---|---|---|
-| **父 Would / When** | 卡面 draw 转译：Would = 整段 PreImpact（信封头）；When = 抽取步骤砖块后（15 §3） | ✅ `split_timing`：信封 WOULD + 中段 `offer_slot(WHEN)`（TIM-01/02） |
-| **伤害 PreImpact 槽** | Assign = **PI**；**WOULD→WHEN 均在 Apply 前**；**取消/additional 钉 WOULD**（WHEN take 预留、现无生产卡；07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
-| **发起 impact** | Would 与 When **之间** 的内联 L0（reveal / 入手 / G1） | ✅ handler 内联 |
+| **父 Would 头 / when 拍** | 卡面 draw 转译：Would 头改写订 when；when 拍 = 抽取步骤完成后（15 §3） | ✅ `split_timing`：头推迟，抽取完成后 `offer_slot(WHEN)`（TIM-01/02） |
+| **伤害 when 拍** | Assign = **PI**；**Would 头改写与 when/if/at 同一拍，均在 Apply 前**；取消/additional = Would 头改写（07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
+| **发起 impact** | when 拍 **之前** 的内联 L0（reveal / 离库 / G1） | ✅ handler 内联 |
 | **子独立 WHEN** | `TriggeringCondition.enter_hand` 每张显现 | ✅ `sequences.nest(enter_hand, …)` |
 | **AFTER merge** | 父 **仅** SUBSEQUENCE 且无 post brick → 只 emit 父 AFTER（15 §7） | **未实现** |
 | **AFTER 顺序** | 子树 pop 后父 AFTER | 部分（stack pop ✅；defer ❌） |
 
-**Invariant**：Eligibility 订阅 **`(sequence_id, slot)`** 时，**子 kind 不继承父** unless 显式 tags。抽牌 When **不**用栈默认「RESOLVE 前 WHEN」代替抽取步骤 When。Would = 这次抽取 PreImpact。After = 结算完毕。
+**Invariant**：Eligibility 订阅 **`(sequence_id, 可听时机)`** 时，**子 kind 不继承父** unless 显式 tags。抽牌 when 拍 **不**用栈默认「RESOLVE 前 WHEN」代替抽取步骤完成后的 when 拍。Would 头改写订 when。after = 结算完毕。
 
 **实例对照表** → [15 §16.3.1](15-timing-entry-catalog.md)（`seq.draw.investigator`）。
 
@@ -195,9 +195,9 @@
 | C1 | 子 flow **RUN** vs **NEST_BATCH** 登记正确 |
 | C2 | 子 `build_trigger` 的 **kind** 与 15 §18 订阅键一致 |
 | C3 | 父 handler **仅** `nest` / `nest_batch`，不 duplicate 子 RESOLVE 体 |
-| C4 | 父 AFTER / Would·When 砖块边界与 15 §3、§16/§17 对照 |
+| C4 | 父 after / when 拍（含 Would 头）砖块边界与 15 §3、§16/§17 对照 |
 | C5 | `params` / `provenance_flow_id` 向下传递 |
-| C6 | 测试：**NS-01**（depth）+ **TIM-***（slot 开闭）+ 域测试（ENT-*） |
+| C6 | 测试：**NS-01**（depth）+ **TIM-***（可听时机开闭）+ 域测试（ENT-*） |
 
 ---
 
@@ -265,8 +265,8 @@
 |---|---|
 | **EligibilityPipeline** | L0–L5 COLLECT；与 RegistrationStore 订阅 |
 | **ResponseWindow** | 非 fire-all；接 `PlayerInteractionGate` |
-| **TimingCatalog** | 规范 WOULD/WHEN/AFTER emit（15 §18）；抽牌按卡面转译钉语义 |
-| **draw SPLIT 槽** | WOULD = 这次抽取 PreImpact；WHEN = 抽取步骤；AFTER = 整段结算完毕 |
+| **TimingCatalog** | 规范 when/after 拍 emit（15 §18）；抽牌按卡面转译钉语义 |
+| **draw SPLIT** | Would 头推迟到抽取完成后；when 拍 = 抽取步骤完成后（含改写）；after = 整段结算完毕 |
 | **卡面 → SequenceHandler** | Forced/[reaction] 从 Buff 自动注册，非测试手填 |
 
 ### 6.3 P2 — 丰富度 / 合规
@@ -293,7 +293,7 @@
 1. 框架接线（Upkeep gain/draw → catalog）     ← 证明「回合里 seq 被调用」
 2. seq.draw.encounter 竖切（E1–E5 + peril）   ← 神话阶段可玩
 3. Eligibility + 意愿池最小版               ← 1 Forced + 2 [reaction]（一条 nest 后才 eligible）
-4. draw SPLIT：卡面 draw 转译 WHEN=抽取步骤、WOULD=这次抽取 PreImpact  ← 与 15 §3.1 一致
+4. draw SPLIT：卡面 draw 转译 when 拍=抽取步骤完成后（含 Would 头改写）  ← 与 15 §3.1 一致
 5. Initiation nest stack                     ← 卡面能力不再绕 stack
 6. seq.action.* + RESTRICTION 入口         ← 行动与 cannot 统一
 7. PlayerInteraction 按 16 §5 逐项接        ← 与 W3 并行
@@ -322,7 +322,7 @@
 | OQ-SEQ-01 | v1 是否实现完整 `TimingCatalog` 类型，或 stack 内 hardcode 政策表 |
 | OQ-SEQ-02 | `seq.action.draw` 与 `seq.draw.investigator` 是否同一 RUN + 不同 params/tags |
 | OQ-SEQ-03 | **修订 2026-09-28**：卡牌正文 = Composition（不为每张卡 nest `seq.card…` / 不统一包 `seq.resolve.effect.*`）。**禁止真空**：Initiation resolve 必须在 **已压栈** 父手续内解释树（I2 硬门槛）；旧文「直接 `composition.execute`」废止。调用抽牌/检定等：仅 §4.0.5「是」时 nest；玩家选择走 Gate（16 §3.1）。 |
-| OQ-SEQ-04 | SPLIT 的 When 由 seq 政策表在抽取步骤砖块边界 emit；Would = 这次抽取 PreImpact。见 15 §3.1、§6。 |
+| OQ-SEQ-04 | SPLIT 的 when 拍由 seq 政策表在抽取步骤砖块边界 emit；Would 头改写同拍。见 15 §3.1、§6。 |
 | OQ-SEQ-05 | AFTER **defer**（15 §7 仅 SUBSEQUENCE 无 post brick）实现策略 |
 
 ---
@@ -331,6 +331,7 @@
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-22 | v0.4.36 | Would 头改写订 when 拍；抽牌头推迟到抽取完成后；when/if/at 同拍 |
 | 2026-10-27 | v0.4.35 | §4.4：取消/additional 钉 WOULD；WHEN take 预留无生产卡 |
 | 2026-10-26 | v0.4.34 | §5：deal 双通道腿；AFTER 伤/恐/和或条件；GRANT 无印刷不设上限 |
 | 2026-10-26 | v0.4.33 | §4.4：外向/已定 deal 腿 PreImpact（`DealPreImpact`） |

@@ -54,10 +54,10 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | **一句话** | 规则书里有名字、可复用、带时点的 **手续** | 卡牌正文「这段怎么做」的 **可执行树** |
 | **译什么** | Grimoire 章节、框架步、行动内核、检定、入手/显现入口、共享 Cancel/Instead | 能力体、显现体、打出后效果体、lasting 写入 |
 | **身份** | Catalog 里一条 `flow_id`（全游戏共用） | 某张卡某个 ability 编译出的树（按卡一份） |
-| **禁止** | 为每张卡登记 `seq.card…`；单卡 `*Policy` | 自己开放 Would/When/After；取代 Catalog 调度 |
+| **禁止** | 为每张卡登记 `seq.card…`；单卡 `*Policy` | 自己开放 when/after 可听时机；取代 Catalog 调度 |
 | **运行时** | 压进 `ResolutionSequenceStack` | `CompositionExecutor.execute`；不单独占一层堆栈 |
 | **结构** | 有序 **砖块**（Brick：EFFECT / REVEAL / SUBSEQUENCE / FRAMEWORK） | 节点树：Atom、Register、Seq/Then、Simultaneous、If、Choice、Interrupt、Replace |
-| **时点** | 有 WOULD / WHEN / AFTER（整段手续的槽） | **无**自己的时点槽。Then 是树内顺序，不是 After |
+| **时点** | 命名流程带 Would 头；when/if/at 同一拍，after 另一拍 | **无**自己的可听时机。Then 是树内顺序，不是 After |
 | **谁启动** | 框架步、行动、另一条 seq nest、卡面树 nest 已有 seq | 某条 seq 的 EFFECT 砖、打出 Initiation resolve、LISTENER 开火 |
 | **嵌套** | `catalog.nest` 另一条 seq = 新 triggering condition、LIFO 子手续 | 树内顺序/同时/分支；**调用规则手续**时才 nest seq |
 | **内联** | 同 seq 内连续砖、不触发新时点 → 不 nest | Then / 普通 Seq：后段读前段 CREATED，不另开反应窗 |
@@ -95,7 +95,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | 卡面「gains surge」 | nest `seq.effect.register`（KEYWORD/LISTENER 模板） | 创建；**开火**仍是 `seq.keyword.surge` |
 | Forced – When you draw, take 1 horror | hook = `(seq.draw.investigator, WHEN)` | 树 = 造成 1 恐惧 |
 | 事件「Draw 1 card. Then take 1 horror.」 | 树节点 nest `seq.draw.investigator` | `Seq(nest 抽牌, 恐惧)`；Then 不另开窗 |
-| Ward 取消显现 | hook 订显现相关槽 | Interrupt 节点 nest `seq.interrupt.cancel` |
+| Ward 取消显现 | hook 订显现相关可听时机 | Interrupt 节点 nest `seq.interrupt.cancel` |
 
 对照实现清单见 [17-seq-runtime](17-seq-runtime.md)；砖块 vs 原子见 [15 §4.0.1](15-timing-entry-catalog.md)。
 
@@ -134,7 +134,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
     │  编译（初步翻译 / 规范化）
     ▼
 静态效果组合（JSON / AbilitySpec.effect / CompositionNode 树）
-    │  装载：hook 订已有 seq 槽；树挂到该帧 RESOLVE
+    │  装载：hook 订已有 seq 可听时机；树挂到该帧 RESOLVE
     ▼
 结算堆栈上的命名流程
     │  解释器（CompositionExecutor）
@@ -415,7 +415,7 @@ flowchart TB
 | | |
 |---|---|
 | **是** | 同一棵 Composition 里的顺序 `Seq`。后一步读前一步已经 CREATED 的局面；前一步未 CREATED 则后一步不进（Grimoire Then）。 |
-| **不是** | Would / When / After 槽；Then 前后不另开反应窗。能否插入反应，沿用已有窗口规则（14 / 15），不因 Then 另开一条。 |
+| **不是** | when 拍 / after 拍；Then 前后不另开反应窗。能否插入反应，沿用已有窗口规则（14 / 15），不因 Then 另开一条。 |
 | **与 After 的关系** | 前段间接产生的 **after** 等 **整段 Seq 跑完** 再 flush；后段优先于该 after（Grimoire Then 优先）。这是冲洗顺序，不是在 Then 中间插入反应。 |
 
 ### 3.2 RegisterNode

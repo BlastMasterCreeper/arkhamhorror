@@ -59,7 +59,7 @@ static func _append_kind_legs(out: Array, legs: Array, kind: StringName) -> void
 		out.append({"id": sid, "kind": kind, "amount": amt})
 
 
-## WOULD 打开前：`step.legs` / `subjects` / `target` 必须可读（01684 Ask `in: step.legs`）。
+## when 拍打开前：`step.legs` / `subjects` / `target` 必须可读（01684 Ask `in: step.legs`）。
 static func patch_assigned_window(
 	game_ctx: GameContext,
 	target_id: StringName,

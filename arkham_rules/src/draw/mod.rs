@@ -231,9 +231,8 @@ pub fn empty_piles_defeated(
 /// Nest outer [`DRAW_ENCOUNTER_FLOW`] and detachable step envelopes
 /// ([`DRAW_ENCOUNTER_STEP_FLOWS`]), parallel to skill-test unpack.
 ///
-/// G1 uses `no_envelope_slot` + brick-boundary [`TimingSlot::Would`] /
-/// [`TimingSlot::When`] so cancel mounts (01565 Ward) see the drawn subject
-/// as PreImpact WOULD — not the whole outer draw envelope WOULD.
+/// G1 uses `no_envelope_slot` + brick-boundary when-beat so cancel mounts
+/// (01565 Ward) see the drawn subject. Head rewrites subscribe as when.
 pub fn run_encounter_steps_in_seq(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -252,7 +251,6 @@ pub fn run_encounter_steps_in_seq(
                     ..RunOpts::default()
                 },
                 |snap, rt| {
-                    rt.offer_slot(snap, TimingSlot::Would)?;
                     rt.offer_slot(snap, TimingSlot::When)?;
                     Ok(())
                 },
@@ -302,7 +300,6 @@ pub fn run_investigator_steps_in_seq(
                 };
                 rt.nest(snap, Trigger::new(*flow), opts, |snap, rt| {
                     if *flow == DRAW_INVESTIGATOR_D1_COLLECT {
-                        rt.offer_slot(snap, TimingSlot::Would)?;
                         rt.offer_slot(snap, TimingSlot::When)?;
                     }
                     Ok(())
@@ -490,9 +487,6 @@ mod tests {
 
         run_encounter_steps_in_seq(&mut snap, &mut rt).unwrap();
         assert!(rt.fire_log.iter().any(|id| id == "ward"));
-        assert!(rt.bus.events.iter().any(|e| {
-            e.sequence_id == DRAW_ENCOUNTER_G1_DRAW && e.slot == TimingSlot::Would
-        }));
         assert!(rt.bus.events.iter().any(|e| {
             e.sequence_id == DRAW_ENCOUNTER_G1_DRAW && e.slot == TimingSlot::When
         }));

@@ -72,7 +72,7 @@ static func from_spec(
 			return null
 		desc.hook_flow_id = StringName(flow_id)
 		desc.match_kind = match_kind_for_flow(flow_id)
-		desc.phase = TriggeredAbilityDescriptor.phase_from_raw(hd.get("slot", "AFTER"))
+		desc.apply_hook_listen(hd.get("slot", "AFTER"))
 	var cond: Variant = spec.get("condition", null)
 	if cond != null and not _is_always(cond):
 		desc.ir_condition = cond

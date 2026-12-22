@@ -273,7 +273,7 @@ pub use priority::{
 };
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
-    TimingSlot, Trigger,
+    TimingSlot, TimingWord, Trigger,
 };
 pub use skill_test::{
     begin as skill_test_begin, close_player_window as skill_test_close_player_window,

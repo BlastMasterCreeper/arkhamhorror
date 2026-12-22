@@ -40,7 +40,7 @@ static func _register_flows(
 				drawer_id = params.get("controller_id", params.get("inv_id", &""))
 			var amount: int = int(params.get("amount", 1))
 			return DrawEncounterFlow.run(game_ctx, drawer_id, amount),
-		true ## SPLIT：外层信封 WOULD；可拆 G1 另有 WOULD（01565）
+		true ## SPLIT：Would 头推迟到抽取完成；G1 另开 when 拍（01565）
 	)
 	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。
 	catalog.register_run(
@@ -53,7 +53,7 @@ static func _register_flows(
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return DrawEncounterFlow.resolve_g1_draw_step(game_ctx, params),
 		false,
-		true ## no_envelope_slot：砖边界 offer WOULD/WHEN（已知 subject）
+		true ## no_envelope_slot：砖边界开 when 拍（已知 subject）
 	)
 	catalog.register_run(
 		&"seq.draw.encounter.g2_peril",
@@ -155,7 +155,7 @@ static func _register_flows(
 			return TriggeringCondition.draw_investigator(inv_id, amount, tags),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return _resolve_draw_investigator(game_ctx, params, mutator, catalog),
-		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
+		true ## SPLIT：when 拍在抽取砖完成边界 emit
 	)
 	## M4：正式 id = seq.effect.gain_resource；旧 id 保留为别名。
 	var gain_build := func(params: Dictionary) -> TriggeringCondition:
@@ -655,7 +655,7 @@ static func _register_skill_test_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return SkillTestFlowHandlers.run_revelation_test(game_ctx, params)
 	)
-	## 可拆 ST.6：判定已在引擎内完成；本信封只开 WHEN/AFTER 时点槽（灌 payload）。
+	## 可拆 ST.6：判定已在引擎内完成；本信封只开 when 拍 / after 拍（灌 payload）。
 	catalog.register_run(
 		&"seq.skill_test.st_6_determine",
 		func(params: Dictionary) -> TriggeringCondition:

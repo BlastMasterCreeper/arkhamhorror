@@ -1,7 +1,7 @@
 class_name DealPreImpact
 extends RefCounted
 
-## 外向 / 已定主体腿的 PreImpact：Assign（若有）之后 → WOULD → WHEN → Apply。
+## 外向 / 已定主体腿：Assign（若有）之后开 when 拍（含 Would 头改写）→ Apply。
 ## 与调查员承伤 `DamagePipeline` 对称；腿格式 `{ "id", "amount" }`（可混装敌/卡/调查员）。
 ## scope_id：RulesMemory 键（通常 controller_id）；嵌套承伤时与 inv pending 分通道。
 
@@ -13,7 +13,7 @@ const PENDING_HORROR_AMOUNT := &"pending_deal_out_horror_amount"
 const PENDING_HORROR_LEGS := &"pending_deal_out_horror_legs"
 
 
-## 单 kind 已定腿：WOULD→WHEN→Apply。
+## 单 kind 已定腿：when 拍 → Apply。
 ## `cause_source` = 伤害来源卡（敌人过线时写入 defeat 帧）。
 static func apply_legs(
 	game_ctx: GameContext,
@@ -50,7 +50,7 @@ static func apply_legs(
 	}
 
 
-## 伤+恐已定腿：同帧一次 WOULD/WHEN，再同时 Apply。
+## 伤+恐已定腿：同帧一次 when 拍，再同时 Apply。
 static func apply_bundle(
 	game_ctx: GameContext,
 	damage_legs: Array,
@@ -156,9 +156,6 @@ static func _offer_preimpact(game_ctx: GameContext, scope_id: StringName = &"") 
 		return
 	if scope_id != &"":
 		## 外向 among：只戳 legs/subjects；target 保持 deal 寻址（勿写成 controller）。
-		_stamp_outbound_window(game_ctx, scope_id, &"")
-	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
-	if scope_id != &"":
 		_stamp_outbound_window(game_ctx, scope_id, &"")
 	game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 

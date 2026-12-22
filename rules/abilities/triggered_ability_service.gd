@@ -395,6 +395,8 @@ func _install_handler(descriptor: TriggeredAbilityDescriptor) -> void:
 	var handler := SequenceHandler.new()
 	handler.match_kind = descriptor.match_kind
 	handler.phase = descriptor.phase
+	handler.timing_word = descriptor.timing_word
+	handler.rewrite_head = descriptor.rewrite_head
 	handler.source_id = descriptor.source_id
 	handler.controller_id = descriptor.controller_id
 	handler.definition_id = descriptor.definition_id

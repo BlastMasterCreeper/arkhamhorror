@@ -30,8 +30,8 @@
 
 | 条目 | 引擎含义 |
 |---|---|
-| **When** | `SequencePhase.WHEN` |
-| **After** | `SequencePhase.AFTER`（全部 pertaining 效果完成后） |
+| **when / if / at** | 同一可听拍 `SequencePhase.WHEN`（含 Would 头改写，改写订 when） |
+| **After** | `SequencePhase.AFTER`（when 嵌套整组完成后） |
 | **Then** | Composition `Seq` **内联**（不是时点、不另开反应窗）；后段读前段 CREATED；整段 Seq 完后再 flush 前段 after |
 | **Forced 优先于 [reaction]** | WHEN/AFTER 窗口内 handler tier |
 | **Initiation Sequence** | 独立管线；费用 L6、dry_run L7（见 [06 §5–§7](06-ability-initiation.md)） |

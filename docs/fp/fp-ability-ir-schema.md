@@ -175,20 +175,21 @@ AbilityHookIr {
 
 JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。反序列化 **只认** `flow_id`；`sequence_id` 视为未知字段 → 拒绝（逼迁移）。
 
-无时点的普通打出：效果体挂在装载帧 — 典型 hook=`(seq.ability.resolve, RESOLVE)`（与触发能力共用外壳）。有时点的 Fast 打出（*Play after…*）则 hook 订该时点槽；kind 仍是 `play`。
+无时点的普通打出：效果体挂在装载帧 — 典型 hook=`(seq.ability.resolve, RESOLVE)`（与触发能力共用外壳）。有时点的 Fast 打出（*Play after…*）则 hook 订该可听时机；kind 仍是 `play`。
 
 ### 3.1 `HookSlot`（封闭）
 
-两类槽位共处同一枚举——**都是 L0 订阅身份**，不是 condition。
+两类订阅身份共处同一枚举——**都是 L0 订阅身份**，不是 condition。IR 字段名仍是 `slot`。
 
-#### A. 信封槽（design/15 · `seq::TimingSlot`）
+#### A. 信封可听时机（design/15 · `seq::TimingSlot`）
 
 | IR 字面 | `TimingSlot` | 用途 |
 |---|---|---|
-| `WOULD` | `Would` | PreImpact / Cancel 锚 |
-| `WHEN` | `When` | 步骤完成态窗 |
+| `WOULD` | 订 `When` 拍 | Would 头改写；用语按 when；**不是**另开可听时机 |
+| `WHEN` | `When` | when 拍 |
+| `IF` / `AT` | `When` | 与 when 同一拍；用语维参与优先级 |
 | `RESOLVE` | `Resolve` | 框架/显现/打出效果体砖（非「成功判定」） |
-| `AFTER` | `After` | 整段手续收尾 |
+| `AFTER` | `After` | after 拍 |
 
 #### B. 检定砖槽（Grimoire IV · design/04 API 名）
 
@@ -592,7 +593,7 @@ EnvValue =
 | `seq.draw.investigator` | 抽玩家牌 |
 | `seq.draw.investigator.d1_collect` … `d3_enter_hand` | 可拆调查员抽取步信封 |
 | `seq.draw.encounter` | 抽遭遇 |
-| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
+| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 IR 仍写 `slot: WOULD`，装载后订 when 拍 · Would 头改写） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Register（12126）。Constant *+N [skill]*（01518）→ **展开 FoldStat**：`lifetime:while_in_play`（§2.2）· `stat:skill_combat` · `op:add` · `value:N` · `bearer:controller`；查询站 **MOD-Q-SKILL**。装载器由 Fold 字段推导 Store `BuffSpec`（MODIFIER）。**禁** env `buff_type`（Store 判别，非卡面 IR）；**禁** factory template 糖；**禁**降成 grant 另案；**禁**省略在场 lifetime |

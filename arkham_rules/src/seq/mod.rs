@@ -1,6 +1,6 @@
 //! Named-flow stack + Timing bus shell (AHLP-26 P6 · design/17).
 //!
-//! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
+//! Thin cut: Would head / when-beat → RESOLVE → AFTER envelope; `offer_slot` for brick
 //! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
 //! rules-builtin + keyword path). Timing-window COLLECT → ResponsePool → nest:
 //! [`crate::response`] (Forced auto + optional pick; no UI countdown).
@@ -15,6 +15,9 @@ use crate::response::{self, ResponseRegistry, ResponseWindowOpts, WindowReport};
 use crate::world::{Frame, Snapshot};
 
 /// Sequence phase (17 · AhcEnums.SequencePhase).
+///
+/// `Would` is the named-flow rewrite head, not a timing word. Listeners for
+/// when / if / at (including head rewrites) share the `When` beat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimingSlot {
     Would,
@@ -30,6 +33,33 @@ impl TimingSlot {
             Self::When => "WHEN",
             Self::Resolve => "RESOLVE",
             Self::After => "AFTER",
+        }
+    }
+
+    /// when / if / at 与 Would 头同一可听拍。
+    pub fn same_listen_beat(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::When | Self::Would, Self::When | Self::Would)
+        ) || self == other
+    }
+}
+
+/// 时点用语（卡面 when / if / at / after）。Would 不是用语。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimingWord {
+    When,
+    If,
+    At,
+    After,
+}
+
+impl TimingWord {
+    pub fn rank(self) -> i32 {
+        match self {
+            Self::When => 0,
+            Self::If | Self::At => 1,
+            Self::After => 2,
         }
     }
 }
@@ -241,7 +271,8 @@ impl SeqRuntime {
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             return Err(SeqError::Cancelled);
         }
-        self.run_slot(snap, slot)
+        // Would 头打开 when 拍；传入 Would 不再另开一拍。
+        self.run_slot(snap, TimingSlot::When)
     }
 
     /// Merge string payload onto the current named-flow frame (Assign 后戳 legs / subjects / target).
@@ -276,12 +307,9 @@ impl SeqRuntime {
         mut resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
     ) -> Result<R, SeqError> {
         self.push_frame(snap, trigger, opts);
-        if !opts.no_envelope_slot {
-            if opts.split_timing {
-                self.run_slot(snap, TimingSlot::Would)?;
-            } else {
-                self.run_slot(snap, TimingSlot::When)?;
-            }
+        if !opts.no_envelope_slot && !opts.split_timing {
+            // 默认信封：Would 头打开 when/if/at 同一拍。
+            self.run_slot(snap, TimingSlot::When)?;
         }
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             self.pop_frame(snap);
@@ -431,7 +459,7 @@ mod tests {
     }
 
     #[test]
-    fn split_timing_opens_would() {
+    fn split_timing_defers_when_beat() {
         let mut rt = SeqRuntime::new();
         let mut snap = Snapshot::default();
         rt.run(
@@ -444,9 +472,8 @@ mod tests {
             |_s, _rt| Ok(()),
         )
         .unwrap();
-        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
-        assert_eq!(rt.bus.events[1].slot, TimingSlot::Resolve);
-        assert_eq!(rt.bus.events[2].slot, TimingSlot::After);
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Resolve);
+        assert_eq!(rt.bus.events[1].slot, TimingSlot::After);
     }
 
     #[test]
@@ -462,7 +489,6 @@ mod tests {
             },
             |s, rt| {
                 rt.offer_slot(s, TimingSlot::Would)?;
-                rt.offer_slot(s, TimingSlot::When)?;
                 Ok(())
             },
         )
@@ -472,7 +498,6 @@ mod tests {
             slots,
             vec![
                 TimingSlot::Resolve,
-                TimingSlot::Would,
                 TimingSlot::When,
                 TimingSlot::After
             ]
@@ -566,7 +591,7 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"C1".into()));
-        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Resolve);
         assert!(rt.stack.is_empty());
     }
 }
