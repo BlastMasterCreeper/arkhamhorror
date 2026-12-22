@@ -114,8 +114,6 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 		return build_flow(eff["flow"], bind)
 	if eff.has("ask"):
 		return build_ask(eff["ask"], bind)
-	if eff.has("skill_test"):
-		return build_skill_test(eff["skill_test"], bind)
 	if eff.has("then"):
 		## Grimoire Then：右结合两侧序 → Seq。
 		return _build_then(eff["then"], bind)
@@ -253,8 +251,8 @@ static func _skill_test_insert_body(st: Dictionary, at: String) -> Variant:
 
 
 static func build_skill_test(st: Variant, bind: AbilityBindContext) -> CompositionNode:
-	## `{ "skill_test": { "flow_id", "env", "inserts"? } }`
-	## inserts.at 是发起方正文的拼装点，不是响应窗 hook。
+	## `{ "flow": { "flow_id": "seq.skill_test", "env", "inserts"? } }`
+	## `skill` 等检定参数只在 `env` 里；inserts.at 是发起方正文的拼装点，不是响应窗 hook。
 	if typeof(st) != TYPE_DICTIONARY:
 		return null
 	var d: Dictionary = st
@@ -419,6 +417,9 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 	var flow_id := StringName(str(d.get("flow_id", "")))
 	if flow_id == &"":
 		return null
+	## 检定是命名流程 `seq.skill_test`，不是与 flow 平级的构造。
+	if flow_id == &"seq.skill_test":
+		return build_skill_test(d, bind)
 	var env: Dictionary = {}
 	if typeof(d.get("env", null)) == TYPE_DICTIONARY:
 		env = (d["env"] as Dictionary).duplicate(true)

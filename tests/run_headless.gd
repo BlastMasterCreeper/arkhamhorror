@@ -6008,7 +6008,7 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 		"costs": [],
 		"effects": [
 			{
-				"skill_test": {
+				"flow": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "intellect", "difficulty": 0, "test_kind": "parley"},
 					"inserts": [
@@ -6105,7 +6105,7 @@ func _test_adb_lita_parley_ir() -> bool:
 			"costs": [],
 			"effects": [
 				{
-					"skill_test": {
+					"flow": {
 						"flow_id": "seq.skill_test",
 						"env": {"skill": "intellect", "difficulty": 4, "test_kind": "parley"},
 						"inserts": [
@@ -6586,7 +6586,7 @@ func _test_adb_on_begin_this_skill_test() -> bool:
 		"costs": [],
 		"effects": [
 			{
-				"skill_test": {
+				"flow": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "combat", "difficulty": 0, "test_kind": "attack"},
 					"inserts": [

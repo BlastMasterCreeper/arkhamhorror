@@ -1027,7 +1027,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01551 Backstab · `play`
 
-粗体 **Fight.** → `action_type: fight`；effects = **Ask（隐式 Fight 目标）**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`skill_test`**（`flow_id`+`env` · `enemy:memory:picked_enemy`）+ **`after_st_1_frame`** Fold + **`in_st_7_batch`** deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.apply` / deal.`damage_bonus` / `seq.action.fight`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
+粗体 **Fight.** → `action_type: fight`；effects = **Ask（隐式 Fight 目标）**（21 §3.2 隐式敌人；**不能漏**）→ 统一 **`flow` `seq.skill_test`**（`skill` 在 `env` · `enemy:memory:picked_enemy`）+ **`after_st_1_frame`** Fold + **`in_st_7_batch`** deal base 1 至该敌人。**禁** 先验 sibling / factory 糖 / `flow.apply` / deal.`damage_bonus` / `seq.action.fight` / 旧构造 `skill_test`。attack / investigate / evade 检定同构须 stamp 隐式目标 Ask。
 
 **EN**
 
@@ -1064,7 +1064,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "agility",
@@ -1484,7 +1484,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
@@ -1547,7 +1547,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -1668,7 +1668,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01516 .45 Automatic · `action`
 
-粗体 **Fight.** → `action_type: fight`；*+1 [combat]* 与 *+1 damage* 均展开为 `after_st_1_frame` Register FoldStat + `skill_test` + deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
+粗体 **Fight.** → `action_type: fight`；*+1 [combat]* 与 *+1 damage* 均展开为 `after_st_1_frame` Register FoldStat + `flow` `seq.skill_test` + deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
 
 **EN**
 
@@ -1719,7 +1719,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -1865,7 +1865,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01586 Knife · `action`×2
 
-粗体 **Fight.** → `action_type: fight`；effects = Ask（隐式 Fight 目标）→ `skill_test` + `after_st_1_frame` Register FoldStat（`skill_combat` +1/+2；第 2 条另加 `attack_damage` +1）+ ST.7 deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
+粗体 **Fight.** → `action_type: fight`；effects = Ask（隐式 Fight 目标）→ `flow` `seq.skill_test` + `after_st_1_frame` Register FoldStat（`skill_combat` +1/+2；第 2 条另加 `attack_damage` +1）+ ST.7 deal base 1。**禁** `seq.action.fight` / `skill_modifier` / `damage_bonus`。
 
 **EN**
 
@@ -1905,7 +1905,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -2011,7 +2011,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -2089,7 +2089,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01587 Flashlight · `action`
 
-粗体 **Investigate.** → `action_type: investigate`；effects = `skill_test`（`location: location_of(controller)`，无单候选隐式地点 Ask）+ **`after_st_1_frame` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
+粗体 **Investigate.** → `action_type: investigate`；effects = `flow` `seq.skill_test`（`location: location_of(controller)`，无单候选隐式地点 Ask）+ **`after_st_1_frame` Register FoldStat SHROUD −2 · THIS_SKILL_TEST** + ST.7 discover。**禁** `shroud_modifier` env 糖 / `seq.action.investigate`。
 
 **EN**
 
@@ -2125,7 +2125,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
@@ -2986,7 +2986,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
@@ -3096,7 +3096,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
@@ -3354,7 +3354,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -3616,7 +3616,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   ],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -4131,7 +4131,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -4385,7 +4385,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           }
         },
         "else": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
@@ -4510,7 +4510,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -5265,7 +5265,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
@@ -6333,7 +6333,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -6489,7 +6489,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -6688,7 +6688,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "intellect",
@@ -6947,7 +6947,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "intellect",
@@ -9557,7 +9557,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -10504,7 +10504,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -10685,7 +10685,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -11545,7 +11545,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
@@ -11786,7 +11786,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
@@ -11951,7 +11951,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "willpower",
@@ -12349,7 +12349,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "combat",
@@ -13295,7 +13295,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -13509,7 +13509,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -13680,7 +13680,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -14000,7 +14000,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "agility",
@@ -14195,7 +14195,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           ]
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:door_skill",
@@ -14258,7 +14258,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -14516,7 +14516,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -15468,7 +15468,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "skill_test": {
+      "flow": {
         "flow_id": "seq.skill_test",
         "env": {
           "skill": "willpower",
@@ -15957,7 +15957,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           ]
         },
         "cont": {
-          "skill_test": {
+          "flow": {
             "flow_id": "seq.skill_test",
             "env": {
               "skill": "memory:ritual_skill",
@@ -16052,7 +16052,8 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 |---|---|
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
-| 2026-12-22 | **检定拼装点**：`skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
+| 2026-12-22 | **检定拼装点**：`seq.skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
+| 2026-12-22 | **检定折进 `flow`**：删平级 `skill_test` 构造；写 `{ "flow": { "flow_id": "seq.skill_test", "env", "inserts"? } }` |
 | 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |

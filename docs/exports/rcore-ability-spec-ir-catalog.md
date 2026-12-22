@@ -827,7 +827,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -1876,7 +1876,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -2435,7 +2435,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -3188,7 +3188,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -3739,7 +3739,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "intellect",
@@ -4442,7 +4442,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -4578,7 +4578,7 @@
     ],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -4734,7 +4734,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -5139,7 +5139,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "agility",
@@ -5852,7 +5852,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
@@ -6570,7 +6570,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
@@ -6847,7 +6847,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "willpower",
@@ -7336,7 +7336,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -8306,7 +8306,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -8407,7 +8407,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -8523,7 +8523,7 @@
     ],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -9809,7 +9809,7 @@
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -10118,7 +10118,7 @@
     ],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -10366,7 +10366,7 @@
             }
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "combat",
@@ -10626,7 +10626,7 @@
     ],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -11900,7 +11900,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -12532,7 +12532,7 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -12796,7 +12796,7 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
             }
           },
           "else": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "intellect",
@@ -13242,7 +13242,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -13485,7 +13485,7 @@ pack `core_encounter`
             ]
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "memory:ritual_skill",
@@ -13644,7 +13644,7 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -13750,7 +13750,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "intellect",
@@ -14175,7 +14175,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -14316,7 +14316,7 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "agility",
@@ -14381,7 +14381,7 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -14511,7 +14511,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -14725,7 +14725,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -15223,7 +15223,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "agility",
@@ -15410,7 +15410,7 @@ pack `core_encounter`
             ]
           },
           "cont": {
-            "skill_test": {
+            "flow": {
               "flow_id": "seq.skill_test",
               "env": {
                 "skill": "memory:door_skill",
@@ -15553,7 +15553,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",
@@ -16058,7 +16058,7 @@ pack `core_encounter`
     "costs": [],
     "effects": [
       {
-        "skill_test": {
+        "flow": {
           "flow_id": "seq.skill_test",
           "env": {
             "skill": "willpower",

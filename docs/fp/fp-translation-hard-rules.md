@@ -16,7 +16,7 @@
 | filter `elite: false/true` / `trait_exclude` / `traits_any` | 统一 `traits` 极性：`["X"]`=`all`；`{ "any":[…] }`；`{ "none":["Elite"] }`；**禁** bool `elite` 与平行 exclude/any 字段 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
-| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.apply` / 成败槽名 / 旧步槽 `begin`·`determine`·`apply`·`after` | `EffIr::SkillTest.inserts`；成败写在 `in_st_7_batch` 的 `if success` |
+| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.apply` / 成败槽名 / 旧步槽 `begin`·`determine`·`apply`·`after` / 旧构造 `skill_test` | `flow` `seq.skill_test` 的 `inserts`；成败写在 `in_st_7_batch` 的 `if success` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 | **CondFlat 多键检定糖**（同对象塞 `success`+`test_kind`+…） | **优先**单键 tagged（`{ "success": true }`）或显式 `all` / `cmp`；schema **保留** CondFlat+normalize，**转译少用** |
 | **`succeed_by_at_least` / `fail_by_at_least` 标签糖** | **优先**显式 `cmp`：`{ "cmp": { "left": { "step": "succeed_by" }, "op": "ge", "right": { "lit": n } } }`（fail_by 同理 `step:fail_by`）；schema **保留** `SucceedByAtLeast`/`FailByAtLeast`+Flat normalize，**转译少用** |
@@ -47,16 +47,16 @@
 1. `left`/`right` 各是序列组（一律列表，含单步）。
 2. 各侧尽量结算（无侧间 CREATED 门闩）；两侧跑完再 flush After。
 
-## 2. 卡面叶写 `flow` / `skill_test`；nest 不进 AbilitySpec
+## 2. 卡面叶写 `flow`；nest 不进 AbilitySpec
 
 单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
 
-| 普通手续叶 | `{ "flow": { "flow_id", "env" } }` — **无** ST.7 槽 |
-| 检定结算叶 | `{ "skill_test": { "flow_id": "seq.skill_test", "env", "inserts"? } }` — 隐式框架仍是 `seq.skill_test` |
+| 普通手续叶 | `{ "flow": { "flow_id", "env" } }` — **无** ST.7 槽；**无** `inserts` |
+| 检定结算叶 | `{ "flow": { "flow_id": "seq.skill_test", "env", "inserts"? } }` — 检定就是这条命名流程；`skill` 只在 `env` |
 | 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释。卡面不写 nest / inline |
 | 拼装点 | `inserts.at` 闭集：`after_st_1_frame`（ST.1 帧已在、ST.2 前）· `after_st_6_after_window`（ST.6 已锁定且 AFTER 窗已关、ST.7 前）· `in_st_7_batch`（ST.7 批次）· `before_st_8`（ST.7 与反击/警戒后、ST.8 前） |
-| ST.7 | **仅** `in_st_7_batch`；成败是体内 `if success`；**禁** `flow.apply` / 成败槽名；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
-| SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", "inserts"? } }`。投入、揭示、ST.6 锁定与响应窗、ST.8 不写进卡面 |
+| ST.7 | **仅** `in_st_7_batch`；成败是体内 `if success`；**禁** `flow.apply` / 成败槽名；**禁**旧构造 `{ "skill_test": { … } }`；**禁**嵌套 `"st7"` / `env.st7_plan`；**禁**把 `inserts` 写在其它 `flow` 上 |
+| 检定键形 | 与其它 `flow` 同构：`flow_id` + `env`，发起方正文另写 `inserts`。投入、揭示、ST.6 锁定与响应窗、ST.8 不写进卡面 |
 | THIS_SKILL_TEST | 开检定后就要生效的 Fold（技能值 / shroud）挂 `after_st_1_frame`；**禁**先验 Seq sibling。依赖 ST.6 差值、须在 ST.7 deal 前生效的 Fold（01688）留在 `in_st_7_batch` |
 | ST.6 差值 | *succeed by* / *fail by* 只读 ST.6 已锁定的 `succeed_by` / `fail_by` → `after_st_6_after_window`。**禁**把这类句子写成 `before_st_8`。锚 01687 |
 | 纸面 after | *after this test / attack resolves* → `before_st_8` |
@@ -101,7 +101,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **基本行动外壳须拆**：`seq.action.fight/evade/investigate` 只做耗 action/AOO；RESOLVE nest `seq.skill_test` + ST.7 → `seq.effect.deal` / `evade` / `discover_clue`（对齐 draw→draw.investigator）。  
   - **take ≠ 免行动**：FAQ *take an action* = **临时给行动再立刻花掉**；**不**等于 waive `[action]`。  
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
-  - **例**：01551 → 类型 战斗；effects = 展开 Register Fold（`plan_kind:attack_damage` · `op:add` · `value:2` · `duration:this_skill_test`…）→ **`skill_test`** → ST.7 deal **base** 1（MOD-Q-ATTACK-DAMAGE @ deal；**禁** factory template 糖 / deal.`damage_bonus` / 预加总×3 / `seq.action.fight` / `flow.on_success`）。**检定本身不是 Fold**；技能值 +N = MOD-Q-SKILL @ ST.5。01578 → Evade + `seq.effect.evade` automatic。01516 → register Fold(+1) → `skill_test` + deal base 1 + ammo。  
+  - **例**：01551 → 类型 战斗；effects = 展开 Register Fold（`plan_kind:attack_damage` · `op:add` · `value:2` · `duration:this_skill_test`…）→ **`flow` `seq.skill_test`** → ST.7 deal **base** 1（MOD-Q-ATTACK-DAMAGE @ deal；**禁** factory template 糖 / deal.`damage_bonus` / 预加总×3 / `seq.action.fight` / `flow.on_success`）。**检定本身不是 Fold**；技能值 +N = MOD-Q-SKILL @ ST.5。01578 → Evade + `seq.effect.evade` automatic。01516 → register Fold(+1) → `flow` `seq.skill_test` + deal base 1 + ammo。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
 - **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 `in_st_7_batch` 失败支。**禁止**拆成逐点 `repeat` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ `in_st_7_batch` 失败支 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
