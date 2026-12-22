@@ -20,6 +20,9 @@ var player_initiated: bool = false
 var enabled: bool = true
 ## COLLECT L3 情景（可空 = 无条件）。
 var collect_condition: Condition = null
+## COLLECT L3 · AbilitySpec IR Cond（可空）；与 collect_condition 同时存在则皆须过。
+## 例：you defeat = `eq[controller_of(step:cause_source), ref:controller]`。
+var ir_condition: Variant = null
 ## COLLECT L5：剩余次数；`< 0` = 无限；`0` = 耗尽不出候选。
 var limit_remaining: int = -1
 ## deal / 受到伤恐：同一时点的条件过滤。`damage` | `horror` | `either`（空=either）。
@@ -164,6 +167,9 @@ func _is_investigator_take(trigger: TriggeringCondition) -> bool:
 			## 地点广播仍是调查员承伤（同帧多主体；精确 per-inv 后补）。
 			return true
 		_:
+			## 实况 assignable 会把 payload.target 戳成承伤调查员 id（如 inv_1）。
+			if trigger.controller_id != &"" and target == trigger.controller_id:
+				return true
 			return false
 
 

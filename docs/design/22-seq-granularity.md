@@ -132,7 +132,7 @@
 
 | flow_id | Grimoire | 粒度裁决（草案） |
 |---|---|---|
-| ~~`seq.enemy.move`~~ | Move（敌人） | **已并** → `seq.effect.move`（`subject=enemy`；兼容别名仍注册） |
+| ~~`seq.enemy.move`~~ | Move（敌人） | **已并** → `seq.effect.move`（`subject_kind=enemy`；兼容别名仍注册） |
 | `seq.enemy.3_2_hunter_patrol` | （误铸） | **删除** → 见 §4 M2 |
 | `seq.enemy.3_2_patrol` | （误铸） | **删除** → 见 §4 M2 |
 | `seq.enemy.3_2` | Framework **3.2** 基础手续 | **已收口**：枚举 + `ENEMY_3_2` 消费槽；**不含**移动路径 |
@@ -145,7 +145,7 @@
 | `seq.enemy.defeat` | Defeat（敌人） | **保留**；见下「击败」— 退场 **nest** 广义移动，不内联 |
 | `seq.enemy.resolve_location` | Prey / 地点解析辅助 | **保留或降为内部**（若无独立订阅需求） |
 | `seq.engage` | Engage（交战） | **扩展内核**：见下「交战 params」；外壳 `seq.action.engage` nest 本条 |
-| `seq.effect.move` | 狭义 Move | **统一核**：`subject` = investigator / enemy / attachment / marker |
+| `seq.effect.move` | 狭义 Move | **统一核**：`subject_kind` = investigator / enemy / attachment / marker；`subject`/`entity_id` = 实体（对齐 IR） |
 
 **移动三分（已裁决）**
 
@@ -227,6 +227,7 @@
 | `seq.agenda.advance` / `seq.act.advance` | Agenda/Act advance | **保留** |
 | `seq.act_agenda.resolve_back` | 背面结算 | **保留** |
 | `seq.framework.phase_boundary` | 各阶段 begins/ends | **已铸**（G6 · **一条**）；`phase`+`boundary` params；TC.kind 仍细分；旧 `investigation_phase_ends` 别名 |
+| `seq.framework.round_boundary` | 轮次 begins/ends | **已铸**（与 `phase_boundary` 独立）；`boundary` param（`begins`/`ends`）；阶段可跳过（如 R1 跳过神话），轮次时点不绑定具体阶段 |
 | `seq.interrupt.cancel` / `ignore` | Cancel / Ignore | **保留** |
 | `seq.replace.instead` | Instead / Would | **保留** |
 | `seq.ability.resolve` | Initiation 装载 | **保留**（工程帧，非词条） |

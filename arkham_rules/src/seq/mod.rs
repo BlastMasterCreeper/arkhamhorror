@@ -244,6 +244,15 @@ impl SeqRuntime {
         self.run_slot(snap, slot)
     }
 
+    /// Merge string payload onto the current named-flow frame (Assign 后戳 legs / subjects / target).
+    pub fn patch_current_payload(&mut self, patch: impl IntoIterator<Item = (String, String)>) {
+        if let Some(frame) = self.stack.current_mut() {
+            for (k, v) in patch {
+                frame.trigger.payload.insert(k, v);
+            }
+        }
+    }
+
     /// Mark current frame cancelled (WOULD/WHEN interrupt). AFTER still skipped.
     pub fn cancel_current(&mut self, snap: &mut Snapshot) -> Result<(), SeqError> {
         let frame = self

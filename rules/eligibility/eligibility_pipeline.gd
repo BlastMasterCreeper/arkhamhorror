@@ -108,29 +108,36 @@ static func _gate_l2(handler: SequenceHandler, self_response_blocked: bool) -> G
 	return GateReport.ok(2)
 
 
-## L3 情景 Condition（现态 / 历史谓词 / Domain）。
+## L3 情景 Condition（现态 / 历史谓词 / Domain）+ 可选 IR Cond（controller_of 等）。
 static func _gate_l3(
 	handler: SequenceHandler,
 	game_ctx: GameContext,
 	app_ctx: ApplicationContext
 ) -> GateReport:
 	var cond: Condition = handler.collect_condition
-	if cond == null:
-		return GateReport.ok(3)
 	var ctx := app_ctx if app_ctx != null else ApplicationContext.new()
-	var eval_ctx: EvaluationContext = null
-	var snapshot: Dictionary = {}
-	if game_ctx != null:
-		eval_ctx = EvaluationContext.from_game(ctx, game_ctx.state, game_ctx.events)
-		snapshot = EligibilityCollector.build_stat_snapshot(game_ctx, ctx)
-	if not cond.matches_with_snapshot(ctx, snapshot, eval_ctx):
-		return GateReport.fail(3, &"situational_fail")
-	if cond.domain_predicate != Condition.DomainPredicate.NONE:
-		var fallback: StringName = handler.controller_id
-		if fallback == &"" and ctx != null:
-			fallback = ctx.controller_id
-		if not cond.matches_domain(game_ctx, fallback):
+	if cond != null:
+		var eval_ctx: EvaluationContext = null
+		var snapshot: Dictionary = {}
+		if game_ctx != null:
+			eval_ctx = EvaluationContext.from_game(ctx, game_ctx.state, game_ctx.events)
+			snapshot = EligibilityCollector.build_stat_snapshot(game_ctx, ctx)
+		if not cond.matches_with_snapshot(ctx, snapshot, eval_ctx):
 			return GateReport.fail(3, &"situational_fail")
+		if cond.domain_predicate != Condition.DomainPredicate.NONE:
+			var fallback: StringName = handler.controller_id
+			if fallback == &"" and ctx != null:
+				fallback = ctx.controller_id
+			if not cond.matches_domain(game_ctx, fallback):
+				return GateReport.fail(3, &"situational_fail")
+	if handler.ir_condition != null:
+		var ability_ctrl := handler.controller_id
+		if ability_ctrl == &"" and ctx != null:
+			ability_ctrl = ctx.controller_id
+		if not AbilityCond.matches_app(
+			handler.ir_condition, game_ctx, ability_ctrl, ctx, handler.source_id
+		):
+			return GateReport.fail(3, &"ir_condition_fail")
 	return GateReport.ok(3)
 
 

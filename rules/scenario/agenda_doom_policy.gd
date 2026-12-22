@@ -1,7 +1,7 @@
 class_name AgendaDoomPolicy
 extends RefCounted
 
-## 密谋 doom 阈值检测与清场 · Mythos 1.3 / 卡面 explicit advance（OQ-ADB-08）。
+## 密谋 doom 阈值检测与清场 · Mythos 1.3 / 卡面 nest advance（OQ-ADB-08）。
 
 
 static func doom_in_play(state: GameStateStore) -> int:
@@ -38,9 +38,9 @@ static func clear_all_doom(game_ctx: GameContext) -> int:
 
 static func try_nest_advance_if_needed(
 	game_ctx: GameContext,
-	source: StringName,
-	explicit: bool = false
+	source: StringName = &"unknown"
 ) -> Dictionary:
+	## 调用方已决定要试推；此处只做阈值，不够则不推（无授权门闩）。
 	if game_ctx == null or game_ctx.state == null:
 		return {"advanced": false, "reason": &"invalid_context"}
 	if not meets_threshold(game_ctx.state):
@@ -50,5 +50,5 @@ static func try_nest_advance_if_needed(
 	return game_ctx.sequence_catalog.nest(
 		game_ctx,
 		&"seq.agenda.advance",
-		{"source": source, "explicit": explicit}
+		{"source": source}
 	)

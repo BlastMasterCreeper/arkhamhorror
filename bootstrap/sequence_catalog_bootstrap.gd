@@ -37,7 +37,72 @@ static func _register_flows(
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var drawer_id: StringName = params.get("drawer_id", &"")
 			return DrawEncounterFlow.run(game_ctx, drawer_id),
-		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
+		true ## SPLIT：外层信封 WOULD；可拆 G1 另有 WOULD（01565）
+	)
+	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。
+	catalog.register_run(
+		&"seq.draw.encounter.g1_draw",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g1", drawer_id, [&"draw_encounter", &"g1_draw"]
+			),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return DrawEncounterFlow.resolve_g1_draw_step(game_ctx, params),
+		false,
+		true ## no_envelope_slot：砖边界 offer WOULD/WHEN（已知 subject）
+	)
+	catalog.register_run(
+		&"seq.draw.encounter.g2_peril",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g2", drawer_id, [&"draw_encounter", &"g2_peril"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.encounter.g4_resolve",
+		func(params: Dictionary) -> TriggeringCondition:
+			var drawer_id: StringName = params.get("drawer_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_encounter_g4", drawer_id, [&"draw_encounter", &"g4_resolve"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d1_collect",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d1", inv_id, [&"draw_investigator", &"d1_collect"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true},
+		false,
+		true
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d2_reveal",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d2", inv_id, [&"draw_investigator", &"d2_reveal"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
+	)
+	catalog.register_run(
+		&"seq.draw.investigator.d3_enter_hand",
+		func(params: Dictionary) -> TriggeringCondition:
+			var inv_id: StringName = params.get("inv_id", &"")
+			return TriggeringCondition.custom(
+				&"draw_investigator_d3", inv_id, [&"draw_investigator", &"d3_enter_hand"]
+			),
+		func(_game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			return {"ok": true}
 	)
 	## 已持有实例 → 遭遇侧能力体系（与抽库后卡面结算同体；非来源重定向）。
 	## `as_drawn=false`：Act/Agenda 遭遇类型背面等 — 进场/显现，不触发 when-drawn。
@@ -179,16 +244,16 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return LocationEnterRules.reveal_and_place_clues(game_ctx, params)
 	)
-	## 旧 id 别名（敌人卡面 nest）；resolve 强制 subject=enemy。
+	## 旧 id 别名（敌人卡面 nest）；resolve 强制 subject_kind=enemy。
 	catalog.register_run(
 		&"seq.enemy.move",
 		func(params: Dictionary) -> TriggeringCondition:
 			var p := params.duplicate()
-			p["subject"] = MoveFlow.SUBJECT_ENEMY
+			p["subject_kind"] = MoveFlow.SUBJECT_ENEMY
 			return TriggeringCondition.move(p),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var p := params.duplicate()
-			p["subject"] = MoveFlow.SUBJECT_ENEMY
+			p["subject_kind"] = MoveFlow.SUBJECT_ENEMY
 			if not p.has("destination_id") and p.has("target_location"):
 				p["destination_id"] = p["target_location"]
 			return MoveFlow.run(game_ctx, p)
@@ -200,26 +265,25 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return DiscoverClueFlow.run_params(game_ctx, params)
 	)
-	## 造成伤害/恐惧：待分配 / 无分配。旧 flow_id damage* 作别名。
+	## 造成伤害/恐惧：一律先 Assign 再 Apply。单目标只是合法目标只有一个。
+	## 旧 flow_id damage* / take_* / deal.assignable 仅作引擎别名，卡面 IR 不写。
 	var deal_assignable := func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		return DealAssignableFlow.run(game_ctx, params)
-	var deal_determined := func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-		return EffectFlowHandlers.damage(game_ctx, params)
 	var deal_tc := func(params: Dictionary) -> TriggeringCondition:
 		return TriggeringCondition.damage_from_params(params)
+	catalog.register_run(
+		&"seq.effect.deal",
+		deal_tc,
+		deal_assignable,
+		false,
+		true ## 伤/恐可同入参；Assign 后同时 Apply
+	)
 	catalog.register_run(
 		&"seq.effect.deal.assignable",
 		deal_tc,
 		deal_assignable,
 		false,
-		true ## 伤/恐可同入参；Assign 后同时 Apply；信封无槽
-	)
-	catalog.register_run(
-		&"seq.effect.deal",
-		deal_tc,
-		deal_determined,
-		false,
-		true ## 无分配已定 legs/单点
+		true
 	)
 	catalog.register_run(
 		&"seq.effect.damage.assignable",
@@ -231,9 +295,39 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 	catalog.register_run(
 		&"seq.effect.damage",
 		deal_tc,
-		deal_determined,
+		deal_assignable,
 		false,
 		true
+	)
+	catalog.register_run(
+		&"seq.effect.take_damage",
+		deal_tc,
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			var p := params.duplicate()
+			if not p.has("kind"):
+				p["kind"] = &"damage"
+			return DealAssignableFlow.run(game_ctx, p),
+		false,
+		true
+	)
+	catalog.register_run(
+		&"seq.effect.take_horror",
+		deal_tc,
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			var p := params.duplicate()
+			p["kind"] = &"horror"
+			return DealAssignableFlow.run(game_ctx, p),
+		false,
+		true
+	)
+	## 取消伤害/恐惧（01684 纸面 Cancel ≤N）。handler 拆封为减少已分配点数。
+	## ≠ interrupt.cancel。内部 reduce 不对外登记。
+	catalog.register_run(
+		&"seq.effect.cancel_damage_horror",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.damage_from_params(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return CancelDamageHorrorFlow.run(game_ctx, params)
 	)
 	catalog.register_run(
 		&"seq.effect.lose_resources",
@@ -334,6 +428,38 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return EffectFlowHandlers.attach(game_ctx, params)
 	)
+	## 夺取控制（own≠control：只改 controller_id）。
+	catalog.register_run(
+		&"seq.effect.take_control",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.take_control(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return TakeControlFlow.take_control(game_ctx, params)
+	)
+	## 归还冒险控制（→ scenario / encounter 哨兵）。
+	catalog.register_run(
+		&"seq.effect.release_control",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.release_control(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return TakeControlFlow.release_control(game_ctx, params)
+	)
+	## 放置 Uses / ammo 等（01526 等）。
+	catalog.register_run(
+		&"seq.effect.place_token",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.place_token(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return PlaceTokenFlow.place_token(game_ctx, params)
+	)
+	## 花费 Uses / ammo（Pay / 效果叶）。
+	catalog.register_run(
+		&"seq.effect.spend_token",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.spend_token(params),
+		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return SpendTokenFlow.spend_token(game_ctx, params)
+	)
 	catalog.register_run(
 		&"seq.effect.resign",
 		func(params: Dictionary) -> TriggeringCondition:
@@ -426,7 +552,10 @@ static func _register_enemy_flows(catalog: SequenceCatalog) -> void:
 			return TriggeringCondition.enemy_defeated(
 				p.get("enemy_id", &"") as StringName,
 				p.get("location_id", &"") as StringName,
-				p.get("definition_id", &"") as StringName
+				p.get("definition_id", &"") as StringName,
+				&"after_enemy_defeated",
+				p.get("cause_source", &"") as StringName,
+				p.get("cap_trigger", &"") as StringName
 			),
 		defeat_resolve
 	)
@@ -478,8 +607,7 @@ static func _register_mythos_flows(catalog: SequenceCatalog) -> void:
 		&"seq.agenda.advance",
 		func(params: Dictionary) -> TriggeringCondition:
 			var source: StringName = params.get("source", &"unknown")
-			var explicit: bool = bool(params.get("explicit", false))
-			return TriggeringCondition.agenda_advance(source, explicit),
+			return TriggeringCondition.agenda_advance(source),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return AgendaAdvanceFlow.run(game_ctx, params)
 	)
@@ -520,6 +648,31 @@ static func _register_skill_test_flows(catalog: SequenceCatalog) -> void:
 			return TriggeringCondition.skill_test_revelation(inv_id, skill, difficulty, card_id),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return SkillTestFlowHandlers.run_revelation_test(game_ctx, params)
+	)
+	## 可拆 ST.6：判定已在引擎内完成；本信封只开 WHEN/AFTER 时点槽（灌 payload）。
+	catalog.register_run(
+		&"seq.skill_test.st_6_determine",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.skill_test_st6(params),
+		func(_game_ctx: GameContext, params: Dictionary) -> Dictionary:
+			return {
+				"ok": true,
+				"created": false,
+				"success": bool(params.get("success", false)),
+				"fail_by": int(params.get("fail_by", 0)),
+				"test_kind": params.get("test_kind", &""),
+			}
+	)
+	## 可拆 ST.7：RESOLVE 内联结算默认后果 + 投入技能（非 AFTER 反应）。
+	catalog.register_run(
+		&"seq.skill_test.st_7_apply",
+		func(params: Dictionary) -> TriggeringCondition:
+			return TriggeringCondition.skill_test_st7(params),
+		func(game_ctx: GameContext, _params: Dictionary) -> Dictionary:
+			if game_ctx == null or game_ctx.skill_tests == null:
+				return {"ok": false, "error": &"no_skill_test_engine"}
+			var ctx: SkillTestContext = game_ctx.skill_tests.current_context()
+			return game_ctx.skill_tests.apply_st7_inline(ctx)
 	)
 
 
@@ -793,7 +946,22 @@ static func _resolve_gain_resource(
 	mutator: StateMutator
 ) -> Dictionary:
 	var controller_id: StringName = params.get("controller_id", &"")
-	var base_amount: int = int(params.get("base_amount", 0))
+	var base_amount: int = int(params.get("base_amount", params.get("amount", 0)))
+	var plan: Variant = params.get("amount_plan", null)
+	if plan != null:
+		if typeof(plan) == TYPE_INT or typeof(plan) == TYPE_FLOAT:
+			base_amount = int(plan)
+		elif typeof(plan) == TYPE_STRING or typeof(plan) == TYPE_STRING_NAME:
+			var ps := str(plan)
+			if ps.begins_with("memory:") and game_ctx != null and game_ctx.memory != null:
+				var mv: Variant = game_ctx.memory.get_referent(
+					controller_id, StringName(ps.substr(7))
+				)
+				base_amount = int(mv) if mv != null else 0
+			elif ps.is_valid_int():
+				base_amount = int(ps)
+		else:
+			base_amount = int(plan)
 	var amount := base_amount
 	if game_ctx != null and game_ctx.modifiers != null and game_ctx.sequences != null:
 		var app_ctx := game_ctx.sequences.build_application_context(AhcEnums.SequencePhase.RESOLVE)
@@ -810,4 +978,4 @@ static func _resolve_gain_resource(
 		)
 	if game_ctx != null and game_ctx.memory != null:
 		game_ctx.memory.set_referent(controller_id, &"last_gain_amount", amount)
-	return {"amount": amount}
+	return {"amount": amount, "ok": amount > 0, "created": amount > 0}

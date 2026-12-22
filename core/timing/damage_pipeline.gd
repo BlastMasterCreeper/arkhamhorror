@@ -62,7 +62,17 @@ static func deal_investigator_bundle(
 		game_ctx, inv_id, d_req, direct_damage, d_legs, h_req, direct_horror, h_legs
 	)
 	if game_ctx.sequences != null:
+		DealAfflictionReport.patch_assigned_window(
+			game_ctx, inv_id, d_legs, h_legs
+		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
+		## WOULD 可能减点/改分配：WHEN 前再戳剩余腿。
+		DealAfflictionReport.patch_assigned_window(
+			game_ctx,
+			inv_id,
+			pending_legs(game_ctx, inv_id),
+			pending_horror_legs(game_ctx, inv_id)
+		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	## 分通道读回（伤=PRIMARY 当 d_req>0；恐=HORROR 通道）。
 	var final_d := 0
@@ -147,7 +157,21 @@ static func apply_investigator_bundle_legs(
 		horror_legs if h_req > 0 else []
 	)
 	if game_ctx.sequences != null:
+		## WOULD 前戳已分配腿（含资产腿），供 01684 Ask / Guard Dog Cond。
+		DealAfflictionReport.patch_assigned_window(
+			game_ctx,
+			inv_id,
+			damage_legs if d_req > 0 else [],
+			horror_legs if h_req > 0 else []
+		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
+		## WOULD 可能 reassign / reduce：WHEN 前再戳一次。
+		DealAfflictionReport.patch_assigned_window(
+			game_ctx,
+			inv_id,
+			pending_legs(game_ctx, inv_id) if d_req > 0 else [],
+			pending_horror_legs(game_ctx, inv_id) if h_req > 0 else []
+		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	var final_d := 0
 	var final_d_legs: Array = []
@@ -251,6 +275,112 @@ static func reduce_pending(game_ctx: GameContext, inv_id: StringName, by: int) -
 
 static func prevent_pending(game_ctx: GameContext, inv_id: StringName) -> void:
 	reduce_pending(game_ctx, inv_id, pending_amount(game_ctx, inv_id))
+
+
+## 从**已分配**腿上减点（`seq.effect.cancel_damage_horror` 拆封核）。不重建默认分配。
+## shares：`[{id, kind, amount}]` 或 `{id: "subject|kind", amount}`。
+static func reduce_assigned_legs(
+	game_ctx: GameContext,
+	inv_id: StringName,
+	shares: Array,
+	max_total: int
+) -> int:
+	if game_ctx == null or game_ctx.memory == null or inv_id == &"":
+		return 0
+	var cap := maxi(max_total, 0)
+	if cap <= 0:
+		return 0
+	var cancelled := 0
+	for raw in shares:
+		if cancelled >= cap:
+			break
+		if not (raw is Dictionary):
+			continue
+		var share: Dictionary = raw
+		var parsed := _parse_share(share)
+		var sid: StringName = parsed.get("id", &"")
+		var kind: StringName = parsed.get("kind", &"damage")
+		var want := maxi(int(parsed.get("amount", 0)), 0)
+		if sid == &"" or want <= 0:
+			continue
+		var take := mini(want, cap - cancelled)
+		var got := _subtract_leg(game_ctx, inv_id, sid, kind, take)
+		cancelled += got
+	if cancelled > 0:
+		_sync_pending_amounts(game_ctx, inv_id)
+		DealAfflictionReport.patch_assigned_window(
+			game_ctx,
+			inv_id,
+			pending_legs(game_ctx, inv_id),
+			pending_horror_legs(game_ctx, inv_id)
+		)
+	return cancelled
+
+
+static func _parse_share(share: Dictionary) -> Dictionary:
+	var sid: StringName = share.get("subject_id", share.get("id", &"")) as StringName
+	var kind: StringName = StringName(str(share.get("kind", "")))
+	var sid_s := str(sid)
+	if kind == &"" and sid_s.contains("|"):
+		var parts := sid_s.split("|")
+		sid = StringName(parts[0])
+		kind = StringName(parts[1]) if parts.size() > 1 else &"damage"
+	if kind == &"":
+		kind = &"damage"
+	return {"id": sid, "kind": kind, "amount": int(share.get("amount", 0))}
+
+
+static func _subtract_leg(
+	game_ctx: GameContext,
+	inv_id: StringName,
+	sid: StringName,
+	kind: StringName,
+	want: int
+) -> int:
+	if want <= 0:
+		return 0
+	var key := PENDING_HORROR_LEGS if kind == &"horror" else PENDING_LEGS
+	## 仅恐时 PRIMARY 镜像恐腿。
+	if kind == &"horror" and pending_kind(game_ctx, inv_id) != &"horror":
+		key = PENDING_HORROR_LEGS
+	elif kind == &"damage":
+		key = PENDING_LEGS
+	var legs: Array = []
+	var raw: Variant = game_ctx.memory.get_referent(inv_id, key)
+	if raw is Array:
+		legs = (raw as Array).duplicate(true)
+	var got := 0
+	var next_legs: Array = []
+	for item in legs:
+		if not (item is Dictionary):
+			continue
+		var leg: Dictionary = (item as Dictionary).duplicate(true)
+		var lid: StringName = leg.get("id", &"") as StringName
+		var amt := maxi(int(leg.get("amount", 0)), 0)
+		if lid == sid and got < want:
+			var cut := mini(amt, want - got)
+			amt -= cut
+			got += cut
+		if amt > 0:
+			leg["amount"] = amt
+			next_legs.append(leg)
+	game_ctx.memory.set_referent(inv_id, key, next_legs)
+	if kind == &"horror" and pending_kind(game_ctx, inv_id) == &"horror":
+		game_ctx.memory.set_referent(inv_id, PENDING_LEGS, next_legs.duplicate(true))
+	return got
+
+
+static func _sync_pending_amounts(game_ctx: GameContext, inv_id: StringName) -> void:
+	var d_legs := pending_legs(game_ctx, inv_id)
+	var h_legs := pending_horror_legs(game_ctx, inv_id)
+	var d_tot := _sum_leg_amounts(d_legs)
+	var h_tot := _sum_leg_amounts(h_legs)
+	if pending_kind(game_ctx, inv_id) == &"horror":
+		game_ctx.memory.set_referent(inv_id, PENDING_AMOUNT, h_tot)
+		game_ctx.memory.set_referent(inv_id, PENDING_HORROR_AMOUNT, h_tot)
+		return
+	game_ctx.memory.set_referent(inv_id, PENDING_AMOUNT, d_tot)
+	game_ctx.memory.set_referent(inv_id, PENDING_HORROR_AMOUNT, h_tot)
 
 
 ## PreImpact 加量（02221 additional）：保留已确认 N 腿，只为增量 K 再分配（Gate）。

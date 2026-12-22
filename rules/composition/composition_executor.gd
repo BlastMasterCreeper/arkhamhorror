@@ -97,6 +97,8 @@ func _run_node(node: CompositionNode) -> void:
 ## SEQ：select/pick_target 后的兄弟作为 viability_tail（未显式标注且未 skip）。
 func _run_seq(node: CompositionNode) -> void:
 	for i in node.children.size():
+		if node.then_created_gate and i > 0 and not _last_step_created:
+			return
 		var child: CompositionNode = node.children[i]
 		_maybe_attach_viability_tail(child, node.children, i)
 		_run_node(child)
@@ -441,6 +443,10 @@ func _execute_atom(node: CompositionNode) -> bool:
 			return _execute_nest_search(node)
 		&"nest_evade", &"automatically_evade":
 			return _execute_nest_evade(node)
+		&"nest_discover_clue":
+			return _execute_nest_discover_clue(node)
+		&"nest_ir_flow":
+			return _execute_nest_ir_flow(node)
 		&"exhaust_card":
 			return _execute_exhaust_card(node)
 		&"exhaust_enemy":
@@ -688,6 +694,11 @@ func _execute_repeat(node: CompositionNode) -> void:
 
 func _resolve_repeat_count(node: CompositionNode) -> int:
 	if node.repeat_count_source == &"last_skill_test_fail_by":
+		## ST.7 apply 内 repeat：读当前检定已锁定的 fail_by，而非 nest 返回后的缓存。
+		if _game_ctx != null and _game_ctx.sequences != null:
+			var steps: Dictionary = _game_ctx.sequences.merged_payload()
+			if steps.has("fail_by"):
+				return maxi(int(steps["fail_by"]), 0)
 		return _last_skill_test_fail_by
 	if node.repeat_count_fixed > 0:
 		return node.repeat_count_fixed
@@ -728,21 +739,30 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 	if inv_id == &"":
 		return false
 	var skill := _resolve_test_skill(node, inv_id)
-	var difficulty := _resolve_test_difficulty(node, inv_id)
+	## hand_count 等可变源 → 绑定进检定帧；禁在 nest 时钉死整数（FAQ 1.38）。
+	var nest_params := {
+		"inv_id": node.inv_id,
+		"controller_id": inv_id,
+		"skill": skill,
+		"card_id": node.card_id,
+		"st7_plan": node.st7_plan,
+		"on_begin": node.on_begin,
+		"on_determine": node.on_determine,
+		"if_revealed_specs": node.if_revealed_specs,
+	}
+	if node.test_difficulty_source != &"":
+		nest_params["difficulty_bind"] = node.test_difficulty_source
+	else:
+		nest_params["difficulty"] = maxi(node.test_difficulty, 0)
+	## IR nest_env：test_kind / 目标 memory / 字面。
+	if not node.nest_env.is_empty():
+		for k in node.nest_env.keys():
+			if not nest_params.has(k):
+				nest_params[k] = node.nest_env[k]
+	_resolve_skill_test_env_targets(nest_params, inv_id)
 	var flow_id := SkillTestFlowHandlers.flow_id_for_skill(skill)
-	var result := _game_ctx.sequence_catalog.nest(
-		_game_ctx,
-		flow_id,
-		{
-			"inv_id": node.inv_id,
-			"skill": skill,
-			"difficulty": difficulty,
-			"card_id": node.card_id,
-			"st7_plan": node.st7_plan,
-			"if_revealed_specs": node.if_revealed_specs,
-		}
-	)
-	_last_skill_test_fail_by = int(result.get("fail_by", 0))
+	var result := _game_ctx.sequence_catalog.nest(_game_ctx, flow_id, nest_params)
+	_last_skill_test_fail_by = maxi(int(result.get("fail_by", 0)), 0)
 	_log.log(
 		AhcEnums.LogCategory.CARD,
 		"composition:nest_skill_test",
@@ -751,13 +771,48 @@ func _execute_nest_skill_test(node: CompositionNode) -> bool:
 			"inv": node.inv_id,
 			"skill": skill,
 			"skill_spec": node.test_skill_spec,
-			"difficulty": difficulty,
+			"difficulty_bind": nest_params.get("difficulty_bind", &""),
+			"difficulty": nest_params.get("difficulty", 0),
 			"difficulty_source": node.test_difficulty_source,
+			"test_kind": nest_params.get("test_kind", &""),
 			"fail_by": _last_skill_test_fail_by,
 			"success": bool(result.get("success", false)),
 		}
 	)
 	return bool(result.get("ok", false))
+
+
+func _resolve_skill_test_env_targets(params: Dictionary, inv_id: StringName) -> void:
+	if _game_ctx == null:
+		return
+	if _game_ctx.memory != null:
+		if params.has("target_enemy_memory"):
+			var ek := StringName(str(params["target_enemy_memory"]))
+			var ev: Variant = _game_ctx.memory.get_referent(inv_id, ek)
+			if ev != null and str(ev) != "":
+				params["target_enemy_id"] = StringName(str(ev))
+		if params.has("location_memory"):
+			var lk := StringName(str(params["location_memory"]))
+			var lv: Variant = _game_ctx.memory.get_referent(inv_id, lk)
+			if lv != null and str(lv) != "":
+				params["location_id"] = StringName(str(lv))
+	## 调查检定：env.location 可为 location_of Val；直接读控制者当前地点。
+	var loc_raw: Variant = params.get("location", null)
+	if typeof(loc_raw) == TYPE_DICTIONARY:
+		var src_card: StringName = params.get("source_card_id", params.get("card_id", &"")) as StringName
+		var loc_id := StringName(
+			str(AbilityVal.eval(loc_raw, _game_ctx, inv_id, {}, src_card))
+		)
+		if loc_id != &"":
+			params["location_id"] = loc_id
+	if (
+		str(params.get("test_kind", "")) == "investigation"
+		and str(params.get("location_id", "")) == ""
+		and _game_ctx.state != null
+	):
+		var inv := _game_ctx.state.registry.get_investigator(inv_id)
+		if inv != null and inv.location_tag != &"":
+			params["location_id"] = inv.location_tag
 
 
 ## 空=用 test_skill；`memory:picked_skill` 或字面 willpower/…。
@@ -789,18 +844,6 @@ func _skill_type_from_id(skill_id: StringName) -> AhcEnums.SkillType:
 			return AhcEnums.SkillType.WILLPOWER
 
 
-## 固定难度或动态源（如 hand_count = 手牌张数）。
-func _resolve_test_difficulty(node: CompositionNode, inv_id: StringName) -> int:
-	if node.test_difficulty_source == &"hand_count":
-		if _state == null:
-			return 0
-		var inv := _state.registry.get_investigator(inv_id)
-		if inv == null:
-			return 0
-		return maxi(inv.hand.size(), 0)
-	return maxi(node.test_difficulty, 0)
-
-
 func _execute_nest_enemy_resolve_location(node: CompositionNode) -> bool:
 	if _game_ctx == null or _game_ctx.sequence_catalog == null:
 		return false
@@ -828,7 +871,7 @@ func _execute_nest_enemy_move(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": _last_resolved_location,
 			"target_location": _last_resolved_location,
@@ -1007,14 +1050,21 @@ func _execute_deal_damage_enemy(node: CompositionNode) -> bool:
 	if enemy_id == &"":
 		return false
 	var amount := maxi(node.marker_delta, 1)
-	var result := EnemyDefeatResolver.deal_damage(_game_ctx, enemy_id, amount)
+	## 击败归因种子：卡宿主 / provenance → resolve 成终端后再写入伤/帧。
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
+	var result := EnemyDefeatResolver.deal_damage(
+		_game_ctx, enemy_id, amount, cause_source
+	)
 	var ok := bool(result.get("ok", false))
 	if ok:
 		_last_step_enemy_id = enemy_id
 		_log.log(
 			AhcEnums.LogCategory.CARD,
 			"composition:deal_damage_enemy",
-			{"enemy": enemy_id, "amount": amount}
+			{"enemy": enemy_id, "amount": amount, "cause_source": cause_source}
 		)
 	return ok
 
@@ -1068,6 +1118,40 @@ func _execute_nest_evade(node: CompositionNode) -> bool:
 			AhcEnums.LogCategory.CARD,
 			"composition:nest_evade",
 			{"enemy": enemy_id, "inv": inv_id, "mode": mode, "flow": EvadeFlow.FLOW}
+		)
+	return ok
+
+
+func _execute_nest_discover_clue(node: CompositionNode) -> bool:
+	if _game_ctx == null:
+		return false
+	var inv_id := _ability_controller(_resolve_inv(node))
+	var inv := (
+		_game_ctx.state.registry.get_investigator(inv_id)
+		if _game_ctx.state != null
+		else null
+	)
+	## IR 占位 `controller_location` 须解析成真实地点 id。
+	var location_id := _resolve_location_spec(node, inv)
+	if inv_id == &"" or location_id == &"":
+		return false
+	var amount := maxi(node.marker_delta, 0)
+	if amount <= 0:
+		return false
+	var result := _nest_or_direct(
+		&"seq.effect.discover_clue",
+		{
+			"inv_id": inv_id,
+			"location_id": location_id,
+			"amount": amount,
+		}
+	)
+	var ok := bool(result.get("ok", false))
+	if ok:
+		_log.log(
+			AhcEnums.LogCategory.CARD,
+			"composition:nest_discover_clue",
+			{"inv": inv_id, "location": location_id, "amount": amount}
 		)
 	return ok
 
@@ -1156,6 +1240,8 @@ func _execute_pick_target(node: CompositionNode) -> bool:
 	var spec := _selection_spec_of(node)
 	if spec == null or spec.filter == null:
 		return false
+	if spec.choice_kind == AhcEnums.ChoiceKind.ASSIGN_AMOUNT:
+		return _execute_assign_amount(node, spec, inv_id)
 	var candidates := CandidateEnumerator.enumerate(
 		spec.filter, _game_ctx, inv_id, node.card_id
 	)
@@ -1230,6 +1316,78 @@ func _selection_spec_of(node: CompositionNode) -> SelectionSpec:
 	)
 
 
+func _execute_assign_amount(
+	node: CompositionNode, spec: SelectionSpec, inv_id: StringName
+) -> bool:
+	var candidates := CandidateEnumerator.enumerate(
+		spec.filter, _game_ctx, inv_id, node.card_id
+	)
+	var legs: Array = []
+	for cid in candidates:
+		var cap := CandidateEnumerator.assign_capacity(cid, _game_ctx, inv_id)
+		if cap <= 0:
+			continue
+		var is_loc := (
+			_game_ctx.state != null
+			and _game_ctx.state.registry.get_location(cid) != null
+		)
+		if is_loc:
+			legs.append({
+				"id": cid,
+				"location_id": cid,
+				"subject_id": cid,
+				"kind": &"clue",
+				"amount": 0,
+				"max": cap,
+			})
+			continue
+		var parts := str(cid).split("|")
+		legs.append({
+			"id": cid,
+			"subject_id": StringName(parts[0]) if parts.size() > 0 else cid,
+			"kind": StringName(parts[1]) if parts.size() > 1 else &"damage",
+			"amount": 0,
+			"max": cap,
+		})
+	if legs.is_empty():
+		_last_step_created = false
+		return false
+	var cap := spec.max_total if spec.max_total >= 0 else 5
+	var picked: Variant = []
+	if _game_ctx.interaction != null:
+		picked = _game_ctx.interaction.ask_assign_amount(
+			_game_ctx, inv_id, legs, spec.prompt_id, cap
+		)
+	else:
+		picked = _default_assign_amount(legs, cap)
+	if not (picked is Array):
+		picked = []
+	_apply_choice_bind(inv_id, spec, picked)
+	var total := 0
+	for raw in picked as Array:
+		if raw is Dictionary:
+			total += maxi(int((raw as Dictionary).get("amount", 0)), 0)
+	_last_step_created = total > 0
+	return true
+
+
+static func _default_assign_amount(legs: Array, max_total: int) -> Array:
+	var left := maxi(max_total, 0)
+	var out: Array = []
+	for raw in legs:
+		if left <= 0:
+			break
+		if not (raw is Dictionary):
+			continue
+		var d: Dictionary = (raw as Dictionary).duplicate(true)
+		var take := mini(int(d.get("max", 0)), left)
+		d["amount"] = take
+		left -= take
+		if take > 0:
+			out.append(d)
+	return out
+
+
 func _apply_choice_bind(
 	controller_id: StringName, spec: SelectionSpec, picked: Variant
 ) -> void:
@@ -1237,6 +1395,9 @@ func _apply_choice_bind(
 		return
 	var key := spec.bind_key if spec.bind_key != &"" else &"picked"
 	match spec.bind_shape:
+		&"amount_shares":
+			var shares: Array = picked as Array if picked is Array else []
+			_game_ctx.memory.set_referent(controller_id, key, shares)
 		&"entity_list", &"order":
 			var list: Array[StringName] = []
 			if picked is Array:
@@ -1276,7 +1437,7 @@ func _execute_move_enemy_to_inline(node: CompositionNode) -> bool:
 	var result := MoveFlow.nest_or_run(
 		_game_ctx,
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": dest,
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -1346,7 +1507,7 @@ func _execute_nest_enemy_move_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": dest,
 			"target_location": dest,
@@ -1557,7 +1718,7 @@ func _execute_nest_move_attachment_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ATTACHMENT,
+			"subject_kind": MoveFlow.SUBJECT_ATTACHMENT,
 			"attachment_id": card_id,
 			"card_id": card_id,
 			"destination_id": dest,
@@ -1600,7 +1761,7 @@ func _execute_nest_move_marker_to(node: CompositionNode) -> bool:
 		_game_ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_MARKER,
+			"subject_kind": MoveFlow.SUBJECT_MARKER,
 			"from_location": from_id,
 			"destination_id": dest,
 			"amount": maxi(1, node.amount),
@@ -1634,7 +1795,7 @@ func _perform_investigator_move(inv_id: StringName, dest_id: StringName) -> bool
 			_game_ctx,
 			&"seq.effect.move",
 			{
-				"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+				"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 				"investigator_id": inv_id,
 				"destination_id": dest_id,
 				"move_kind": MoveFlow.KIND_MOVE,
@@ -1839,18 +2000,11 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 	if target == &"enemy_at_controller_location" and enemy_id == &"":
 		enemy_id = _pick_enemy_at_controller_location(inv_id)
 		target = &"enemy"
-	var needs_assign := (
-		target == &"controller"
-		or target == &""
-		or target == &"each_at_controller_location"
-		or target == &"each_at_source_location"
-	)
-	var flow_id: StringName = node.nest_flow_id
-	## 待分配目标：强制 deal.assignable（兼容旧 JSON damage*）。
-	if needs_assign:
-		flow_id = &"seq.effect.deal.assignable"
-	elif flow_id == &"" or flow_id == &"seq.effect.damage":
-		flow_id = &"seq.effect.deal"
+	var flow_id: StringName = &"seq.effect.deal"
+	var seed: Variant = DefeatFlow.seed_from_composition(node)
+	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
+	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:
+		cause_source = seed as StringName
 	var nest_params := {
 		"controller_id": inv_id,
 		"direct": node.is_direct,
@@ -1858,6 +2012,7 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 		"source": node.card_id,
 		"card_id": node.card_id,
 		"enemy_id": enemy_id,
+		"cause_source": cause_source,
 	}
 	## bundle：伤+恐同条；否则单 kind+amount。
 	if node.atom_name == &"nest_deal_assignable" or node.definition_id == &"deal_bundle":
@@ -2080,6 +2235,157 @@ func _execute_nest_attach(node: CompositionNode) -> bool:
 	)
 
 
+func _execute_nest_ir_flow(node: CompositionNode) -> bool:
+	if node.nest_flow_id == &"":
+		return false
+	var inv_id := _ability_controller(_resolve_inv(node))
+	var params: Dictionary = node.nest_env.duplicate(true) if not node.nest_env.is_empty() else {}
+	params["controller_id"] = inv_id
+	params["inv_id"] = inv_id
+	if node.card_id != &"" and not params.has("source_card_id"):
+		params["source_card_id"] = node.card_id
+	if node.marker_delta > 0 and not params.has("amount"):
+		params["amount"] = node.marker_delta
+	if node.use_type != &"" and not params.has("token"):
+		params["token"] = node.use_type
+	if node.memory_key != &"":
+		var mem: Variant = (
+			_game_ctx.memory.get_referent(inv_id, node.memory_key)
+			if _game_ctx != null and _game_ctx.memory != null
+			else null
+		)
+		if mem != null and str(mem) != "":
+			params["card_id"] = StringName(str(mem))
+			params["target"] = StringName(str(mem))
+	## IR Val（causing / ref / lit / …）在 nest 前求值为标量。
+	_resolve_ir_env_vals(params, inv_id, node.card_id)
+	if params.has("investigator"):
+		var resolved_inv := StringName(str(params.get("investigator", "")))
+		if (
+			resolved_inv != &""
+			and _state != null
+			and _state.registry.get_investigator(resolved_inv) != null
+		):
+			params["inv_id"] = resolved_inv
+	if node.nest_flow_id == &"seq.effect.discover_clue":
+		if (
+			(not params.has("location_id") or str(params.get("location_id", "")) == "")
+			and params.has("location")
+		):
+			params["location_id"] = StringName(str(params.get("location", "")))
+	var result := _nest_or_direct(node.nest_flow_id, params)
+	if result.has("created"):
+		return bool(result.get("created", false))
+	return bool(result.get("ok", false)) or bool(result.get("created", false))
+
+
+## nest_env 内 Val 字典 → 标量 / 集合；实体 id 顺带戳 primary_id 供 deal。
+func _resolve_ir_env_vals(
+	params: Dictionary, inv_id: StringName, source_card_id: StringName
+) -> void:
+	var steps: Dictionary = {}
+	if _game_ctx != null and _game_ctx.sequences != null:
+		steps = _game_ctx.sequences.merged_payload()
+	for k in params.keys():
+		params[k] = _resolve_ir_val_deep(params[k], inv_id, source_card_id, steps)
+	## 已定实体目标：补 primary_id / enemy_id / card_id，供 deal/take_control 读。
+	for key in ["target", "card", "enemy", "subject"]:
+		if not params.has(key):
+			continue
+		var sid := _as_entity_id(params[key])
+		if sid == &"":
+			continue
+		if not params.has("primary_id") or params.get("primary_id", &"") == &"":
+			params["primary_id"] = sid
+		if (
+			_game_ctx != null
+			and DealSubject.classify(_game_ctx, sid) == DealSubject.KIND_ENEMY
+			and (not params.has("enemy_id") or params.get("enemy_id", &"") == &"")
+		):
+			params["enemy_id"] = sid
+		if (
+			not params.has("card_id")
+			or str(params.get("card_id", "")) in ["", "source", "controller"]
+		):
+			if DealSubject.classify(_game_ctx, sid) != &"":
+				params["card_id"] = sid
+
+
+func _resolve_ir_val_deep(
+	raw: Variant,
+	inv_id: StringName,
+	source_card_id: StringName,
+	steps: Dictionary
+) -> Variant:
+	if typeof(raw) == TYPE_DICTIONARY:
+		var d: Dictionary = raw
+		if _looks_like_ability_val(d):
+			return AbilityVal.eval(d, _game_ctx, inv_id, steps, source_card_id)
+		var out: Dictionary = {}
+		for k in d.keys():
+			out[k] = _resolve_ir_val_deep(d[k], inv_id, source_card_id, steps)
+		return out
+	if raw is Array:
+		var arr: Array = []
+		for item in raw as Array:
+			arr.append(_resolve_ir_val_deep(item, inv_id, source_card_id, steps))
+		return arr
+	## 字面 ref（controller / source / performing / …）。
+	## QueryQty / catalog 字面不在这里当实体 id 求值。
+	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
+		var s := str(raw)
+		if s in [
+			"skill_willpower",
+			"skill_intellect",
+			"skill_combat",
+			"skill_agility",
+			"skill_any",
+			"horror",
+			"clues_on",
+			"resources",
+			"hand_count",
+			"shroud",
+			"enemy_fight",
+			"enemy_evade",
+			"literal",
+		]:
+			return raw
+		return AbilityVal.eval(raw, _game_ctx, inv_id, steps, source_card_id)
+	return raw
+
+
+func _looks_like_ability_val(d: Dictionary) -> bool:
+	for k in [
+		"causing",
+		"ref",
+		"lit",
+		"step",
+		"memory",
+		"controller_of",
+		"zone_of",
+		"location_of",
+		"proj",
+		"char",
+		"count",
+		"mul",
+		"each_in",
+		"connecting_to",
+		"threat_area_of",
+	]:
+		if d.has(k):
+			return true
+	return false
+
+
+func _as_entity_id(raw: Variant) -> StringName:
+	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
+		var s := str(raw)
+		if s == "" or s in ["controller", "source", "triggerer", "enemy", "card", "asset"]:
+			return &""
+		return StringName(s)
+	return &""
+
+
 func _nest_or_direct(flow_id: StringName, params: Dictionary) -> Dictionary:
 	if _game_ctx == null or _game_ctx.sequence_catalog == null:
 		return {}
@@ -2098,9 +2404,26 @@ func _ability_controller(inv_id: StringName) -> StringName:
 
 
 func _execute_if(node: CompositionNode) -> void:
-	if node.branch_condition == null:
+	var take_then := false
+	if node.ir_branch_condition != null:
+		var steps: Dictionary = {}
+		if _game_ctx != null and _game_ctx.sequences != null:
+			## 祖先帧补键：ST.6 nest 弹出后，ability.resolve 仍能读 succeed_by。
+			steps = _game_ctx.sequences.merged_payload()
+		## Seq 上一子步 CREATED（created_eq prev）。
+		steps["last_step_created"] = _last_step_created
+		steps["prev_created"] = _last_step_created
+		take_then = AbilityCond.matches(
+			node.ir_branch_condition,
+			_game_ctx,
+			_ability_controller(_resolve_inv(node)),
+			steps,
+			node.card_id
+		)
+	elif node.branch_condition != null:
+		take_then = node.branch_condition.matches_domain(_game_ctx, node.inv_id)
+	else:
 		return
-	var take_then := node.branch_condition.matches_domain(_game_ctx, node.inv_id)
 	var branch: CompositionNode = node.then_branch if take_then else node.else_branch
 	if branch != null:
 		branch.provenance = node.provenance

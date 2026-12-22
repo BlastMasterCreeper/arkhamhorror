@@ -440,7 +440,18 @@ func _simulate_atom(node: CompositionNode, sim: GameSimulator) -> bool:
 			if node.test_difficulty_source == &"hand_count":
 				diff = test_inv.hand.size()
 			sim.last_skill_test_fail_by = _estimate_fail_by(test_inv, skill, diff)
+			if node.on_determine != null:
+				var fork_det := sim.fork()
+				_simulate_node(node.on_determine, fork_det)
 			if node.st7_plan != null:
+				if node.st7_plan.apply != null:
+					var fork_apply := sim.fork()
+					var applied := _simulate_node(node.st7_plan.apply, fork_apply)
+					if node.st7_plan.after != null:
+						return applied or _simulate_node(node.st7_plan.after, sim.fork())
+					return applied
+				if node.st7_plan.after != null:
+					return _simulate_node(node.st7_plan.after, sim.fork())
 				if sim.last_skill_test_fail_by > 0 and node.st7_plan.on_fail_by_each != null:
 					var fork := sim.fork()
 					return _simulate_node(node.st7_plan.on_fail_by_each, fork)
@@ -638,6 +649,29 @@ func _simulate_atom(node: CompositionNode, sim: GameSimulator) -> bool:
 			if sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null:
 				return true
 			return not sim.state.registry.all_investigator_ids().is_empty()
+		&"nest_discover_clue":
+			var disc_inv := sim.state.registry.get_investigator(_resolve_sim_inv(node, sim))
+			if disc_inv == null:
+				return false
+			if (
+				sim.registrations != null
+				and RestrictionEvaluator.blocks_discover_clue(disc_inv.id, sim.registrations)
+			):
+				return false
+			var disc_loc_id := _resolve_sim_location_spec(node, sim, disc_inv)
+			var disc_loc := sim.state.registry.get_location(disc_loc_id)
+			return (
+				disc_loc != null
+				and disc_loc.clues > 0
+				and maxi(node.marker_delta, 0) > 0
+			)
+		&"nest_ir_flow":
+			if node.nest_flow_id == &"":
+				return false
+			return (
+				sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null
+				or node.card_id != &""
+			)
 		&"take_horror", &"take_damage", &"nest_take_horror", &"nest_take_damage", &"nest_deal_damage", &"nest_damage":
 			return (
 				sim.state.registry.get_investigator(_resolve_sim_inv(node, sim)) != null

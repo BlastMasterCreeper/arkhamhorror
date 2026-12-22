@@ -6,6 +6,8 @@ const INV_EACH: StringName = &"each_investigator"
 
 var kind: AhcEnums.CompositionNodeKind = AhcEnums.CompositionNodeKind.SEQ
 var children: Array[CompositionNode] = []
+## Grimoire Then：before CREATED≥1 才跑 then。
+var then_created_gate: bool = false
 var inv_id: StringName = &""
 var card_id: StringName = &""
 var atom_op: AhcEnums.AtomOp = AhcEnums.AtomOp.MOVE_CARD
@@ -28,6 +30,8 @@ var interrupt_mode: StringName = &""
 var interrupt_target: InterruptTarget = null
 var replace_target: ReplacementTarget = null
 var branch_condition: Condition = null
+## AbilitySpec IR Cond（If 全量）；与 branch_condition 互斥优先：有 ir 用 AbilityCond。
+var ir_branch_condition: Variant = null
 var then_branch: CompositionNode = null
 var else_branch: CompositionNode = null
 var choice_must: bool = false
@@ -40,10 +44,15 @@ var test_difficulty: int = 0
 ## 动态难度：空=用 test_difficulty；`hand_count` = 调查员手牌张数（12127）。
 var test_difficulty_source: StringName = &""
 var st7_plan: SkillTestSt7Plan = null
+## after_st_1_frame：ST.1 帧已存在后装载（THIS_SKILL_TEST）；禁先验 Seq sibling。
+var on_begin: CompositionNode = null
+## after_st_6_after_window：ST.6 已锁定且 AFTER 窗关闭后装载。
+var on_determine: CompositionNode = null
 ## nest skill_test：*If … is revealed* 规格（见 SkillTestIfRevealed）。
 var if_revealed_specs: Array = []
 var repeat_count_source: StringName = &""
 var repeat_count_fixed: int = 0
+## 放置后自动阈值检测，达标则推进（composition；≠ AbilitySpecIr place_doom env）。
 var may_advance_agenda: bool = false
 var trait_exclude: Array[StringName] = []
 var location_target: StringName = &""
@@ -55,6 +64,8 @@ var atom_count: int = -1
 var scenario_resolution: int = -1
 var for_each_source: StringName = &"player_order"
 var nest_flow_id: StringName = &""
+## IR 装载的 nest 参数（env）；`nest_ir_flow` 执行时并入 catalog.nest params。
+var nest_env: Dictionary = {}
 var is_direct: bool = false
 var place_doom_target: StringName = &""
 ## PI / 步间指称：RulesMemory key（如 picked_enemy）。
@@ -87,6 +98,12 @@ static func seq(nodes: Array) -> CompositionNode:
 	n.kind = AhcEnums.CompositionNodeKind.SEQ
 	for child in nodes:
 		n.children.append(child as CompositionNode)
+	return n
+
+
+static func then_gate(before: CompositionNode, then_n: CompositionNode) -> CompositionNode:
+	var n := seq([before, then_n])
+	n.then_created_gate = true
 	return n
 
 
@@ -324,7 +341,9 @@ static func nest_skill_test(
 	st7_plan: SkillTestSt7Plan = null,
 	difficulty_source: StringName = &"",
 	skill_spec: StringName = &"",
-	if_revealed_specs: Array = []
+	if_revealed_specs: Array = [],
+	on_begin: CompositionNode = null,
+	on_determine: CompositionNode = null
 ) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
@@ -337,6 +356,8 @@ static func nest_skill_test(
 	n.test_difficulty_source = difficulty_source
 	n.st7_plan = st7_plan
 	n.if_revealed_specs = if_revealed_specs
+	n.on_begin = on_begin
+	n.on_determine = on_determine
 	return n
 
 
@@ -641,6 +662,24 @@ static func if_else(
 	return n
 
 
+## IR Cond 分支（AbilityCond）；卡面 If created_eq / eq / …
+static func if_ir(
+	ir_cond: Variant,
+	then_node: CompositionNode,
+	else_node: CompositionNode,
+	controller_id: StringName,
+	card_id: StringName = &""
+) -> CompositionNode:
+	var n := CompositionNode.new()
+	n.kind = AhcEnums.CompositionNodeKind.IF
+	n.ir_branch_condition = ir_cond
+	n.then_branch = then_node
+	n.else_branch = else_node
+	n.inv_id = controller_id
+	n.card_id = card_id
+	return n
+
+
 ## 最近无 doom 敌人放置 1 doom · nest `seq.effect.place_doom`。
 static func place_doom_nearest_enemy_without_doom(
 	card_id: StringName,
@@ -913,12 +952,12 @@ static func for_each_memory(
 	return n
 
 
-## 调查员受到 horror · nest `seq.effect.deal.assignable`（horror=amount）。
+## 调查员受到 horror · nest `seq.effect.deal`（horror=amount）。
 static func take_horror(inv_id: StringName, amount: int = 1, is_direct: bool = false) -> CompositionNode:
 	return nest_take_horror(inv_id, amount, is_direct)
 
 
-## 调查员受到 damage · nest `seq.effect.deal.assignable`（damage=amount）。
+## 调查员受到 damage · nest `seq.effect.deal`（damage=amount）。
 static func take_damage(inv_id: StringName, amount: int = 1, is_direct: bool = false) -> CompositionNode:
 	return nest_take_damage(inv_id, amount, is_direct)
 
@@ -931,7 +970,21 @@ static func _nest_leaf(atom_name: StringName, flow_id: StringName) -> Compositio
 	return n
 
 
-## 造成伤害/恐惧。controller / 广播 → deal.assignable；已定敌·支援 → deal。
+## IR 装载通用 nest（env 进 nest_env；执行走 catalog.nest）。
+static func nest_ir_flow(
+	flow_id: StringName,
+	controller_id: StringName = &"",
+	env: Dictionary = {},
+	source_card_id: StringName = &""
+) -> CompositionNode:
+	var n := _nest_leaf(&"nest_ir_flow", flow_id)
+	n.inv_id = controller_id
+	n.card_id = source_card_id
+	n.nest_env = env.duplicate(true)
+	return n
+
+
+## 造成伤害/恐惧。一律 `seq.effect.deal`：先 Assign，再 Apply。
 static func nest_damage(
 	controller_id: StringName,
 	kind: StringName = &"damage",
@@ -940,16 +993,7 @@ static func nest_damage(
 	target: StringName = &"controller",
 	source_card_id: StringName = &""
 ) -> CompositionNode:
-	var needs_assign := (
-		target == &"controller"
-		or target == &""
-		or target == &"each_at_controller_location"
-		or target == &"each_at_source_location"
-	)
-	var flow := (
-		&"seq.effect.deal.assignable" if needs_assign else &"seq.effect.deal"
-	)
-	var n := _nest_leaf(&"nest_damage", flow)
+	var n := _nest_leaf(&"nest_damage", &"seq.effect.deal")
 	n.inv_id = controller_id
 	n.marker_delta = maxi(amount, 1)
 	n.is_direct = is_direct
@@ -967,7 +1011,7 @@ static func nest_deal_assignable(
 	is_direct: bool = false,
 	source_card_id: StringName = &""
 ) -> CompositionNode:
-	var n := _nest_leaf(&"nest_deal_assignable", &"seq.effect.deal.assignable")
+	var n := _nest_leaf(&"nest_deal_assignable", &"seq.effect.deal")
 	n.inv_id = controller_id
 	n.marker_delta = maxi(damage_amt, 0)
 	n.amount = maxi(horror_amt, 0) ## horror 量
@@ -1130,6 +1174,21 @@ static func nest_deal_damage(
 ) -> CompositionNode:
 	var n := nest_damage(controller_id, &"damage", amount, false, target, source_card_id)
 	n.flag_value = per_investigator
+	return n
+
+
+## nest `seq.effect.discover_clue`（调查成功叶；基本 Investigate 外壳 ST.7）。
+static func nest_discover_clue(
+	controller_id: StringName,
+	location_id: StringName,
+	amount: int = 1,
+	source_card_id: StringName = &""
+) -> CompositionNode:
+	var n := _nest_leaf(&"nest_discover_clue", &"seq.effect.discover_clue")
+	n.inv_id = controller_id
+	n.location_target = location_id
+	n.marker_delta = maxi(amount, 0)
+	n.card_id = source_card_id
 	return n
 
 

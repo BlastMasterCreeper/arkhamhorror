@@ -29,7 +29,7 @@ static func compute_default(request: ChoiceRequest) -> Variant:
 ## 数值·金额 / 分摊 Assign：RANDOM 本波仍用既有默认，不在合法标量域里乱抽。
 static func is_numeric_or_assign_kind(kind: AhcEnums.ChoiceKind) -> bool:
 	match kind:
-		AhcEnums.ChoiceKind.PAY_X, AhcEnums.ChoiceKind.ASSIGN_DAMAGE, AhcEnums.ChoiceKind.ASSIGN_HORROR:
+		AhcEnums.ChoiceKind.PAY_X, AhcEnums.ChoiceKind.ASSIGN_DAMAGE, AhcEnums.ChoiceKind.ASSIGN_HORROR, AhcEnums.ChoiceKind.ASSIGN_AMOUNT:
 			return true
 		_:
 			return false
@@ -74,6 +74,8 @@ static func _compute_registration_order(request: ChoiceRequest) -> Variant:
 		AhcEnums.ChoiceKind.ASSIGN_DAMAGE, AhcEnums.ChoiceKind.ASSIGN_HORROR:
 			## options = 默认腿表（已合法）；逾期 / headless 原样确认。
 			return request.options.duplicate() if not request.options.is_empty() else []
+		AhcEnums.ChoiceKind.ASSIGN_AMOUNT:
+			return request.options.duplicate(true) if not request.options.is_empty() else []
 		AhcEnums.ChoiceKind.ORDER_CARDS, AhcEnums.ChoiceKind.ORDER_PLAYER, AhcEnums.ChoiceKind.ORDER_ATTACKS:
 			if not request.options.is_empty() and request.options[0] is Array:
 				return (request.options[0] as Array).duplicate()

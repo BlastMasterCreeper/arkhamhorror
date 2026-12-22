@@ -116,6 +116,11 @@ static func _to_registry_dict(src: Dictionary, definition_id: StringName) -> Dic
 	var compiled: Variant = src.get("compiled_abilities", [])
 	if compiled is Array:
 		out["compiled_abilities"] = compiled.duplicate(true)
+	var spec_ir: Variant = src.get("ability_spec_ir", [])
+	if spec_ir is Array and not (spec_ir as Array).is_empty():
+		out["ability_spec_ir"] = (spec_ir as Array).duplicate(true)
+		if src.has("ability_spec_ir_source"):
+			out["ability_spec_ir_source"] = src.get("ability_spec_ir_source")
 	## Uses (X type)：显式字段或从正文解析；进场 Domain 放 token。
 	var uses_raw: Variant = src.get("uses", {})
 	if uses_raw is Dictionary and not (uses_raw as Dictionary).is_empty():

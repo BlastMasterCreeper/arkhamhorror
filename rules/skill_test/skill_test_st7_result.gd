@@ -21,6 +21,8 @@ enum OutcomeGate {
 	ON_FAIL = 1,
 	## 失败且 fail_by ≥ threshold；`each` 时按点展开为多条
 	ON_FAIL_BY = 2,
+	## 无论成败都结算（IR `apply` 体内再用 `if success` 分流）
+	ALWAYS = 3,
 }
 
 var source_kind: int = SourceKind.TEST_DEFAULT
@@ -33,6 +35,19 @@ var order_index: int = 0
 var fail_by_threshold: int = 1
 ## ON_FAIL_BY：true = 按 fail_by 次数各成一条（内联逐条）
 var fail_by_each: bool = false
+
+
+static func make_always(
+	source_kind: int,
+	effect: Callable,
+	label: StringName = &""
+) -> SkillTestSt7Result:
+	var r := SkillTestSt7Result.new()
+	r.source_kind = source_kind
+	r.gate = OutcomeGate.ALWAYS
+	r.effect = effect
+	r.label = label
+	return r
 
 
 static func make_success(
@@ -86,6 +101,8 @@ func matches_outcome(success: bool, fail_by: int) -> bool:
 			return not success
 		OutcomeGate.ON_FAIL_BY:
 			return not success and fail_by >= fail_by_threshold
+		OutcomeGate.ALWAYS:
+			return true
 		_:
 			return false
 

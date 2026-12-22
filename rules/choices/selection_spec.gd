@@ -8,6 +8,8 @@ var choice_kind: AhcEnums.ChoiceKind = AhcEnums.ChoiceKind.PICK_TARGET
 var filter: CandidateFilter = null
 var min_picks: int = 1
 var max_picks: int = 1
+## `assign_amount` 点数上限（Ask.max_total）。-1 = 未写。
+var max_total: int = -1
 var prompt_id: StringName = &"pick:target"
 var decider: StringName = &"controller"
 var default_policy: StringName = &"first_option"
@@ -19,8 +21,6 @@ var bind_shape: StringName = &"entity"
 var viability_tail: CompositionNode = null
 ## true = 显式跳过 V（即使有后续 SEQ 兄弟 / 已标注 tail）。
 var skip_viability: bool = false
-## explicit_choose / implicit_attack / implicit_evade / implicit_investigate
-var role: StringName = &"explicit_choose"
 
 
 static func pick_entity(
@@ -46,6 +46,27 @@ static func pick_entity(
 	return s
 
 
+## 多目标点数分配（`assign_amount`）：候选 = amount_leg 或地点等；bind = 份额表。
+static func assign_amount(
+	filter: CandidateFilter,
+	prompt_id: StringName,
+	bind_key: StringName = &"cancel_shares",
+	max_total: int = -1
+) -> SelectionSpec:
+	var s := SelectionSpec.new()
+	s.choice_kind = AhcEnums.ChoiceKind.ASSIGN_AMOUNT
+	s.filter = filter
+	s.prompt_id = prompt_id
+	s.bind_key = bind_key
+	s.bind_shape = &"amount_shares"
+	s.min_picks = 0
+	s.max_picks = 0
+	s.max_total = max_total
+	s.default_policy = &"first_option"
+	s.skip_viability = true
+	return s
+
+
 ## 糖：多选实体 → PICK_MULTI + entity_list（21 §4.1）。
 static func pick_multi(
 	filter: CandidateFilter,
@@ -67,7 +88,6 @@ static func implicit_attack(controller_id: StringName = &"") -> SelectionSpec:
 		&"pick:fight_enemy",
 		&"picked_enemy"
 	)
-	s.role = &"implicit_attack"
 	s.viability_tail = CompositionNode.deal_damage_enemy(
 		controller_id, &"memory:picked_enemy", 1
 	)
@@ -81,7 +101,6 @@ static func implicit_evade(controller_id: StringName = &"") -> SelectionSpec:
 		&"pick:evade_enemy",
 		&"picked_enemy"
 	)
-	s.role = &"implicit_evade"
 	## V：躲避效果核能 CREATED（横置或脱离）；禁止拆成 exhaust+disengage 糖；≠ 检定本身。
 	s.viability_tail = CompositionNode.nest_evade(
 		controller_id, &"memory:picked_enemy", EvadeFlow.MODE_ATTEMPT
@@ -96,7 +115,6 @@ static func implicit_investigate(controller_id: StringName = &"") -> SelectionSp
 		&"pick:investigate_location",
 		&"picked_location"
 	)
-	s.role = &"implicit_investigate"
 	## 0 clue 仍可调查；V 仅确认地点存在即可（skip：由 resolve_investigate 结构校验）。
 	s.skip_viability = true
 	return s

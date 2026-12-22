@@ -104,6 +104,11 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		out[ALIAS_LEAVE_HAND] = true
 		if game_ctx.registrations != null:
 			game_ctx.registrations.on_leave_hand(card_id)
+		## 时点 Fast 打出：离手且未进场 → 卸 handler（进场由 enter_play 重装）。
+		if not now_in_play and game_ctx.triggered_abilities != null:
+			game_ctx.triggered_abilities.uninstall_by_source(card_id)
+	if not was_in_hand and now_in_hand:
+		_apply_enter_hand_abilities(game_ctx, card_id)
 	if game_ctx.log != null:
 		game_ctx.log.log(
 			AhcEnums.LogCategory.CARD,
@@ -137,14 +142,42 @@ static func _apply_enter_play(game_ctx: GameContext, card_id: StringName) -> voi
 		return
 	_apply_uses_on_enter(game_ctx, card)
 	_apply_seal_on_enter(game_ctx, card_id)
-	if game_ctx.triggered_abilities == null:
+	_install_card_abilities(game_ctx, card)
+
+
+## 入手：装载有时点 Fast 打出（01522 等）以便手牌响应窗 COLLECT。
+static func _apply_enter_hand_abilities(game_ctx: GameContext, card_id: StringName) -> void:
+	if game_ctx == null or card_id == &"" or game_ctx.state == null:
 		return
-	if not CardRegistry.has_triggered(card.id.definition_id):
+	var card := game_ctx.state.registry.get_card(card_id)
+	if card == null:
+		return
+	if not CardRegistry.has_ability_spec_ir(card.id.definition_id):
+		return
+	## 仅当存在 timed Fast play 才装；普通打出不在手牌挂 AFTER。
+	var need := false
+	for raw in CardRegistry.ability_spec_ir(card.id.definition_id):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = raw
+		var form := str(d.get("play_form", ""))
+		if form == "fast_timing" or form == "fast_window":
+			need = true
+			break
+	if need:
+		_install_card_abilities(game_ctx, card)
+
+
+static func _install_card_abilities(game_ctx: GameContext, card: CardInstance) -> void:
+	if game_ctx == null or card == null or game_ctx.triggered_abilities == null:
+		return
+	var def_id := card.id.definition_id
+	if not CardRegistry.has_triggered(def_id) and not CardRegistry.has_ability_spec_ir(def_id):
 		return
 	var controller := card.controller_id
 	if controller == &"":
-		controller = card_id
-	game_ctx.triggered_abilities.install_card(controller, card_id)
+		controller = card.id.instance_id if card.id != null else &""
+	game_ctx.triggered_abilities.install_card(controller, card.id.instance_id)
 
 
 static func _apply_seal_on_enter(game_ctx: GameContext, card_id: StringName) -> void:

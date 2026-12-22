@@ -19,6 +19,18 @@ static func register_plan(
 ) -> void:
 	if test == null or plan == null or game_ctx == null or plan.is_empty():
 		return
+	if plan.apply != null:
+		var apply_body := plan.apply
+		test.enqueue_st7_result(
+			SkillTestSt7Result.make_always(
+				source_kind,
+				func(ctx: SkillTestContext) -> void:
+					CompositionMount.resolve_ability(
+						game_ctx, apply_body, ctx.performing_investigator
+					),
+				&"plan.apply"
+			)
+		)
 	if plan.on_success != null:
 		var success_body := plan.on_success
 		test.enqueue_st7_success(
@@ -86,6 +98,74 @@ static func collect_batch(test: SkillTestContext) -> Array:
 		for expanded in e.expand_for_apply(test.fail_by):
 			batch.append(expanded)
 	return batch
+
+
+## 投入技能 *If this test is successful…*：装进 COMMITTED 档，ST.7 与默认后果同批结算。
+static func enqueue_committed_skills(test: SkillTestContext, game_ctx: GameContext) -> void:
+	if test == null or game_ctx == null or game_ctx.state == null:
+		return
+	var steps := _st7_step_fields(test, game_ctx)
+	for commit in test.committed:
+		if commit == null:
+			continue
+		var card := game_ctx.state.registry.get_card(commit.card_id)
+		if card == null or card.id == null:
+			continue
+		var def_id := card.id.definition_id
+		if not CardRegistry.has_ability_spec_ir(def_id):
+			continue
+		var committer := commit.from_investigator
+		for desc in AbilitySpecIrLoader.load_definition(def_id, committer, commit.card_id):
+			if desc == null or desc.composition == null:
+				continue
+			if desc.hook_flow_id != &"seq.skill_test.st_7_apply":
+				continue
+			if desc.ir_condition != null and not AbilityCond.matches(
+				desc.ir_condition, game_ctx, committer, steps, commit.card_id
+			):
+				continue
+			var ability_id := desc.id
+			test.enqueue_st7_success(
+				SkillTestSt7Result.SourceKind.COMMITTED,
+				_resolve_committed_skill.bind(
+					game_ctx,
+					desc.composition,
+					test.performing_investigator,
+					ability_id,
+					desc.source_id
+				),
+				ability_id if ability_id != &"" else &"committed.skill"
+			)
+
+
+static func _resolve_committed_skill(
+	_ctx: SkillTestContext,
+	game_ctx: GameContext,
+	composition: CompositionNode,
+	performing: StringName,
+	ability_id: StringName,
+	source_id: StringName
+) -> void:
+	CompositionMount.resolve_ability(
+		game_ctx, composition, performing, ability_id, source_id
+	)
+
+
+static func _st7_step_fields(test: SkillTestContext, game_ctx: GameContext) -> Dictionary:
+	var steps: Dictionary = {}
+	if game_ctx != null and game_ctx.sequences != null:
+		steps = game_ctx.sequences.merged_payload()
+	steps["success"] = test.success
+	steps["fail_by"] = test.fail_by
+	steps["test_kind"] = test.test_kind
+	steps["performing"] = test.performing_investigator
+	steps["performing_investigator"] = test.performing_investigator
+	steps["location_id"] = test.target_location_id
+	steps["location"] = test.target_location_id
+	steps["target"] = (
+		test.target_enemy_id if test.target_enemy_id != &"" else test.target_location_id
+	)
+	return steps
 
 
 ## 将遗留 on_success / on_fail / st7_fail_by_effects 桥进队列（各至多一次）。

@@ -6,14 +6,23 @@ extends RefCounted
 
 
 static func run_params(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-	var inv_id: StringName = params.get("inv_id", &"")
+	var inv_raw: Variant = params.get(
+		"inv_id", params.get("investigator", params.get("controller_id", &""))
+	)
+	var inv_id := StringName(str(inv_raw))
+	if inv_id == &"controller":
+		inv_id = StringName(str(params.get("controller_id", inv_id)))
+	var plan_legs := _legs_from_amount_plan(game_ctx, inv_id, params)
+	if not plan_legs.is_empty():
+		return _run_legs(game_ctx, inv_id, plan_legs)
 	var raw_legs: Variant = params.get("legs", null)
 	if raw_legs is Array and not (raw_legs as Array).is_empty():
 		return _run_legs(game_ctx, inv_id, raw_legs as Array)
+	var loc_raw: Variant = params.get("location_id", params.get("location", &""))
 	return run(
 		game_ctx,
 		inv_id,
-		params.get("location_id", &"") as StringName,
+		StringName(str(loc_raw)),
 		int(params.get("amount", 1))
 	)
 
@@ -78,6 +87,37 @@ static func run(
 		"location_id": location_id,
 		"inv_id": inv_id,
 	}
+
+
+## Ask 份额 → discover 腿。`amount_plan` 可为数组或 `memory:` 指称。
+static func _legs_from_amount_plan(
+	game_ctx: GameContext, inv_id: StringName, params: Dictionary
+) -> Array:
+	var raw: Variant = params.get("amount_plan", null)
+	if raw == null:
+		return []
+	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
+		var key := str(raw)
+		if key.begins_with("memory:"):
+			key = key.substr(7)
+		if key != "" and game_ctx != null and game_ctx.memory != null:
+			raw = game_ctx.memory.get_referent(inv_id, StringName(key))
+	if not (raw is Array):
+		return []
+	var legs: Array = []
+	for item in raw as Array:
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item
+		var loc_raw: Variant = d.get(
+			"location_id", d.get("id", d.get("subject_id", &""))
+		)
+		var loc_id := StringName(str(loc_raw))
+		var amt := int(d.get("amount", 0))
+		if loc_id == &"" or amt <= 0:
+			continue
+		legs.append({"location_id": loc_id, "amount": amt})
+	return legs
 
 
 static func _run_legs(game_ctx: GameContext, inv_id: StringName, legs: Array) -> Dictionary:

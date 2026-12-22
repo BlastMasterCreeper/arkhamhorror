@@ -214,6 +214,43 @@ func _initialize() -> void:
 	_run_test("ADB-64 V empty set fizzles choose exhaust when all exhausted", _test_adb_viability_exhaust_all_exhausted)
 	_run_test("ADB-65 N preds fight le filters weak enemy", _test_adb_preds_fight_le)
 	_run_test("ADB-66 N preds controller resources gate", _test_adb_preds_controller_resources)
+	_run_test("ADB-66b controller_of card vs investigator", _test_adb_controller_of_val)
+	_run_test("ADB-66c controlled_by uses controller_id not owner", _test_adb_controlled_by_not_owned)
+	_run_test("ADB-66d controlled_by investigators_at your location", _test_adb_controlled_by_at_location)
+	_run_test("ADB-66e AbilityCond you-defeat controller_of", _test_adb_ability_cond_you_defeat)
+	_run_test("ADB-66f COLLECT L3 ir_condition you-defeat", _test_adb_ir_condition_collect_l3)
+	_run_test("ADB-66g seq.effect.take_control keeps owner", _test_adb_take_control_keeps_owner)
+	_run_test("ADB-66h adventure controller not player", _test_adb_adventure_controller_sentinel)
+	_run_test("ADB-66i IR loader 01522 you-defeat cond", _test_adb_ir_load_01522)
+	_run_test("ADB-66j IR loader 01526 controlled_by bind", _test_adb_ir_load_01526)
+	_run_test("ADB-66k install 01522 COLLECT L3 you-defeat", _test_adb_ir_install_01522_collect)
+	_run_test("ADB-66l seq.effect.place_token ammo", _test_adb_place_token_ammo)
+	_run_test("ADB-66m seq.effect.release_control to scenario", _test_adb_release_control_scenario)
+	_run_test("ADB-66n Cond success/performing_is flat", _test_adb_cond_success_performing)
+	_run_test("ADB-66o Val zone_of in_play/hand", _test_adb_val_zone_of)
+	_run_test("ADB-66p Cond controlled_by_player", _test_adb_cond_controlled_by_player)
+	_run_test("ADB-66q Val memory + threat_area_of", _test_adb_val_memory_threat)
+	_run_test("ADB-66r Val proj traits/card_type + count/char", _test_adb_val_proj_char_count)
+	_run_test("ADB-66s ST.6 stamp success/test_kind payload", _test_adb_st6_frame_stamp)
+	_run_test("ADB-66t 01522 Evidence play E2E after you-defeat", _test_adb_01522_play_e2e)
+	_run_test("ADB-66u Loader Then/And + costs resource", _test_adb_loader_then_costs)
+	_run_test("ADB-66v Val causing multi-hop ancestor", _test_adb_val_causing_ancestor)
+	_run_test("ADB-66w Cond If + created_eq branch", _test_adb_loader_if_exec)
+	_run_test("ADB-66x spend_token Initiation cost", _test_adb_spend_token_cost)
+	_run_test("ADB-66y skill_test ST.7 take_control plan", _test_adb_skill_test_st7_take_control)
+	_run_test("ADB-66z Lita Parlor Parley IR bind", _test_adb_lita_parley_ir)
+	_run_test("ADB-66aa Guard Dog 01521 E2E", _test_adb_guard_dog_e2e)
+	_run_test("ADB-66ae IR loader 01684 I've had worse", _test_adb_ir_load_01684)
+	_run_test("ADB-66af 01684 reduce assigned + Then gain", _test_adb_01684_e2e)
+	_run_test("ADB-66ag 01684 zero reduce skips Then", _test_adb_01684_zero_skip_then)
+	_run_test("ADB-66ah IR loader 01685 Seeking Answers", _test_adb_ir_load_01685)
+	_run_test("ADB-66ai 01685 assign 2 on one location", _test_adb_01685_assign_one_loc)
+	_run_test("ADB-66aj 01685 assign 1+1 across connecting", _test_adb_01685_assign_split)
+	_run_test("ADB-66ak 01685 + Deduction extra clue at investigate loc", _test_adb_01685_deduction_extra)
+	_run_test("ADB-66ab story asset take_control zone", _test_adb_story_asset_zone_control)
+	_run_test("ADB-66ac skill_test on_begin THIS_SKILL_TEST", _test_adb_on_begin_this_skill_test)
+	_run_test("ADB-66ad Lita constant combat while controlled", _test_adb_lita_constant_vertical)
+	_run_test("ADB-66ae Lita reaction Monster +1 damage", _test_adb_lita_reaction_vertical)
 	_run_test("ADB-67 pick_multi default takes first max", _test_adb_pick_multi_default)
 	_run_test("ADB-68 pick_multi scripting subset", _test_adb_pick_multi_scripting)
 	_run_test("ADB-69 pick_multi for_each exhausts list", _test_adb_pick_multi_for_each)
@@ -310,6 +347,9 @@ func _initialize() -> void:
 	_run_test("ST-02 commit adds icon bonus", _test_st_commit_bonus)
 	_run_test("ST-03 successful intellect test", _test_st_success)
 	_run_test("ST-04 auto-fail token", _test_st_auto_fail)
+	_run_test("ST-04b fail_by non-negative domain", _test_st_fail_by_non_negative)
+	_run_test("ST-04c shroud bind tracks Fold after begin", _test_st_shroud_bind_live)
+	_run_test("ST-04d hand_count bind updates after commit", _test_st_hand_count_bind_live)
 	_run_test("ST-05 ally commit helps", _test_st_ally_commit)
 	_run_test("ST-06 peril blocks ally", _test_st_peril_blocks_ally)
 	_run_test("PERIL-01 encounter frame blocks ally commit", _test_peril_frame_blocks_ally)
@@ -413,6 +453,12 @@ func _initialize() -> void:
 	_run_test("G5-10 unowned story asset defeat to REMOVED", _test_g5_unowned_story_asset_removed)
 	_run_test("G5-11 weakness enemy defeat to owner discard", _test_g5_weakness_enemy_owner_discard)
 	_run_test("G5-12 vengeance enemy defeat to victory display", _test_g5_vengeance_to_victory_display)
+	_run_test("G5-13 damage write stamps resolved cause_source", _test_g5_damage_cause_source_card)
+	_run_test("G5-14 registration seed resolves to host card", _test_g5_cause_source_reg_hop)
+	_run_test("G5-15 basic fight cause_source is investigator", _test_g5_cause_source_inv)
+	_run_test("G5-16 health change recheck cause_source", _test_g5_health_change_cause_source)
+	_run_test("G5-17 direct defeat effect cause_source", _test_g5_effect_defeat_cause_source)
+	_run_test("G5-18 FrameHint provenance resolves", _test_g5_cause_source_frame_hint)
 	_run_test("ZM-01 seq.zone.move catalog", _test_zm_catalog)
 	_run_test("ZM-02 leave play on discard from play", _test_zm_leave_play_discard_asset)
 	_run_test("ZM-03 enemy discard-from-play leave play", _test_zm_enemy_discard_leave_play)
@@ -679,7 +725,7 @@ func _test_sc05_agenda_flip_promotes() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 3
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"mythos_1_3"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var current := h.ctx.state.registry.get_card(h.ctx.state.current_agenda_card_id)
@@ -1538,13 +1584,13 @@ func _test_sc14_agenda2_flip_discards_fire() -> bool:
 	h.run_setup()
 	h.ctx.state.doom_on_agenda = 3
 	var adv1 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not adv1.get("advanced", false):
 		return false
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv2.get("advanced", false)
@@ -1588,7 +1634,7 @@ func _test_sc16_agenda1_flip_skill_horror() -> bool:
 	h.ctx.state.doom_on_agenda = 3
 	var before_resolve := _sequence_kind_count(h, &"ability_resolve")
 	var adv := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv.get("advanced", false)
@@ -1606,11 +1652,11 @@ func _test_sc17_agenda2_flip_skill_damage() -> bool:
 	inv.skill_willpower = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	var adv2 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return adv2.get("advanced", false) and inv.damage_taken == 1
 
@@ -1624,15 +1670,15 @@ func _test_sc18_agenda3_flip_defeat_trauma() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 10
 	var adv3 := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		adv3.get("advanced", false)
@@ -1745,11 +1791,11 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if h.ctx.state.current_agenda_number != 3:
 		return false
@@ -1766,7 +1812,7 @@ func _test_sc23_agenda3_forced_draws_fire() -> bool:
 	h.ctx.state.doom_on_agenda = 10
 	var settle_mid := _sequence_kind_count(h, &"encounter_resolve_card")
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.sequence_catalog.run(h.ctx, &"seq.mythos.place_doom", {})
 	return _sequence_kind_count(h, &"encounter_resolve_card") == settle_mid
@@ -1794,11 +1840,11 @@ func _test_sc24_fire_revelation_attaches() -> bool:
 	inv.skill_agility = 9
 	h.ctx.state.doom_on_agenda = 3
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	h.ctx.state.doom_on_agenda = 5
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if _encounter_discard_count(h, &"12129") < 1:
 		return false
@@ -1887,7 +1933,7 @@ func _test_sc26_agenda_enemy_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -1951,7 +1997,7 @@ func _test_sc27_agenda_treachery_back_not_drawn() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 1
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
@@ -2010,7 +2056,7 @@ func _test_sc28_01121_masked_hunter_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2065,7 +2111,7 @@ func _test_sc29_masked_hunter_forbid_discover() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_after_01121b"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := &""
 	for eid in h.ctx.state.registry.all_card_ids():
@@ -2131,7 +2177,7 @@ func _test_sc30_masked_hunter_forbid_spend() -> bool:
 	)
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	if not RestrictionEvaluator.blocks_spend_clue(&"inv_2", h.ctx.registrations):
 		return false
@@ -2186,7 +2232,7 @@ func _test_sc32_50026_narogath_flip() -> bool:
 	h.ctx.sequences.register_handler(when_draw)
 	h.ctx.state.doom_on_agenda = 6
 	var advance := h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var flipped := h.ctx.state.registry.get_card(first_id)
 	var enemy := h.ctx.state.registry.get_enemy(first_id)
@@ -2338,7 +2384,7 @@ func _test_sc34_narogath_prey_nearest_cultist() -> bool:
 	var first_id := h.ctx.state.current_agenda_card_id
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	return (
 		EngagementStatus.is_engaged_with(h.ctx, first_id, &"inv_1")
@@ -2365,7 +2411,7 @@ func _test_sc31_masked_hunter_forbid_clears() -> bool:
 	h.ctx.scenario.setup_act_agenda_decks([], [&"01121a", &"agenda_pad_clear"])
 	h.ctx.state.doom_on_agenda = 6
 	h.ctx.sequence_catalog.run(
-		h.ctx, &"seq.agenda.advance", {"source": &"test", "explicit": true}
+		h.ctx, &"seq.agenda.advance", {"source": &"test"}
 	)
 	var hunter_id := h.ctx.state.registry.all_card_ids()[0]
 	for eid in h.ctx.state.registry.all_card_ids():
@@ -4385,10 +4431,10 @@ func _test_adb_12060_jim_after_take() -> bool:
 
 func _test_seq_eff_nest_take_horror() -> bool:
 	var h := RuleTestHarness.new(42)
-	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.deal.assignable"):
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.deal"):
 		return false
 	var node := CompositionNode.nest_take_horror(&"inv_1", 2)
-	if node.nest_flow_id != &"seq.effect.deal.assignable":
+	if node.nest_flow_id != &"seq.effect.deal":
 		return false
 	var c := CompositionTestHelper.new(h.ctx)
 	c.execute(node)
@@ -5174,6 +5220,1495 @@ func _test_adb_preds_controller_resources() -> bool:
 	inv.resource_pool = 2
 	var ok := CandidateEnumerator.enumerate(filter, h.ctx, &"inv_1")
 	return ok.size() == 1 and ok[0] == &"enemy_1"
+
+
+func _test_adb_controller_of_val() -> bool:
+	## Val::controller_of：卡 → controller_id；调查员 → 自身；空控制者不匹配。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_ctrl_of")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.owner_id = &"inv_1"
+	card.controller_id = &"inv_1"
+	var of_card: StringName = AbilityVal.controller_of(asset_id, h.ctx)
+	var of_inv: StringName = AbilityVal.controller_of(&"inv_1", h.ctx)
+	var via_val: Variant = AbilityVal.eval(
+		{"controller_of": {"lit": str(asset_id)}}, h.ctx, &"inv_1"
+	)
+	card.controller_id = &""
+	var empty_ctrl: StringName = AbilityVal.controller_of(asset_id, h.ctx)
+	return (
+		of_card == &"inv_1"
+		and of_inv == &"inv_1"
+		and StringName(str(via_val)) == &"inv_1"
+		and empty_ctrl == &""
+	)
+
+
+func _test_adb_controlled_by_not_owned() -> bool:
+	## own≠control：owner=inv_1 但 controller=inv_2 → controlled_by 收、owned_by 不收。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	inv1.location_tag = &"test_loc"
+	inv2.location_tag = &"test_loc"
+	var asset_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_firearm_ctrl", {"traits": ["Firearm"]}
+	)
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.owner_id = &"inv_1"
+	card.controller_id = &"inv_2"
+	var by_control := CandidateFilter.from_variant({
+		"entity": "card",
+		"card_types": ["asset"],
+		"traits": ["Firearm"],
+		"controlled_by": {"ref": "controller"},
+	})
+	var hit := CandidateEnumerator.enumerate(by_control, h.ctx, &"inv_2")
+	var by_owner := CandidateFilter.from_variant({
+		"entity": "card",
+		"zones": ["play"],
+		"card_types": ["asset"],
+		"owned_by": "controller",
+	})
+	var miss := CandidateEnumerator.enumerate(by_owner, h.ctx, &"inv_2")
+	return hit.size() == 1 and hit[0] == asset_id and miss.is_empty()
+
+
+func _test_adb_controlled_by_at_location() -> bool:
+	## 01526 形：controlled_by each_in investigators_at(location_of(controller))。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_3")
+	GameBootstrap.setup_test_location(h.ctx, &"loc_far")
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	var inv3 := h.ctx.state.registry.get_investigator(&"inv_3")
+	inv1.location_tag = &"test_loc"
+	inv2.location_tag = &"test_loc"
+	inv3.location_tag = &"loc_far"
+	var near_a := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_fire_near_a", {"traits": ["Firearm"]}
+	)
+	var near_b := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_2", &"tst_fire_near_b", {"traits": ["Firearm"]}
+	)
+	var far := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_3", &"tst_fire_far", {"traits": ["Firearm"]}
+	)
+	var enc := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_fire_enc", {"traits": ["Firearm"]}
+	)
+	h.ctx.state.registry.get_card(enc).controller_id = &""
+	var filter := CandidateFilter.from_variant({
+		"entity": "card",
+		"card_types": ["asset"],
+		"traits": ["Firearm"],
+		"controlled_by": {
+			"each_in": {
+				"investigators_at": {
+					"location_of": {"ref": "controller"}
+				}
+			}
+		},
+	})
+	var hit := CandidateEnumerator.enumerate(filter, h.ctx, &"inv_1")
+	return (
+		hit.size() == 2
+		and hit.has(near_a)
+		and hit.has(near_b)
+		and not hit.has(far)
+		and not hit.has(enc)
+	)
+
+
+func _test_adb_ability_cond_you_defeat() -> bool:
+	## Cond：controller_of(cause_source)==controller；基本 Fight cause=inv；他控卡失败。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var weapon := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_you_df_wep")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_you_df_fx")
+	var cond := AbilityCond.you_defeat_eq()
+	var ok_inv := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": &"inv_1"}
+	)
+	var ok_card := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": weapon}
+	)
+	var no_foreign := AbilityCond.matches(
+		cond, h.ctx, &"inv_1", {"cause_source": foreign}
+	)
+	return ok_inv and ok_card and not no_foreign
+
+
+func _test_adb_ir_condition_collect_l3() -> bool:
+	## Eligibility L3：ir_condition 读 app_ctx.payload.cause_source。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_l3_foreign")
+	var handler := SequenceHandler.after_reaction(
+		&"enemy_defeated", &"src_l3", &"inv_1", func() -> void: pass
+	)
+	handler.ir_condition = AbilityCond.you_defeat_eq()
+	var app_ok := ApplicationContext.new()
+	app_ok.payload = {"cause_source": &"inv_1"}
+	var app_bad := ApplicationContext.new()
+	app_bad.payload = {"cause_source": foreign}
+	var collect_ok := EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
+	var fail := EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
+	return collect_ok and not fail
+
+
+func _test_adb_take_control_keeps_owner() -> bool:
+	## take_control：controller 变、owner 不变；play_area 搬迁。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.take_control"):
+		return false
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_take_ctrl")
+	## 先落到冒险控制（空 / scenario）。
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var inv1 := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv1.play_area.erase(asset_id)
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": asset_id, "controller_id": &"inv_2", "inv_id": &"inv_2"}
+	)
+	var inv2 := h.ctx.state.registry.get_investigator(&"inv_2")
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and card.owner_id == &"inv_1"
+		and card.controller_id == &"inv_2"
+		and inv2.play_area.has(asset_id)
+		and AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+	)
+
+
+func _test_adb_adventure_controller_sentinel() -> bool:
+	## 冒险/遭遇哨兵 ≠ 玩家控制；take_control 后变为玩家。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_adv_ctrl")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.controller_id = AbilityVal.CONTROLLER_ENCOUNTER
+	if AbilityVal.is_controlled_by_player(asset_id, h.ctx):
+		return false
+	h.ctx.mutator.take_control(asset_id, &"inv_1")
+	return (
+		AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+		and card.owner_id == &"inv_1"
+		and card.controller_id == &"inv_1"
+	)
+
+
+func _test_adb_ir_load_01522() -> bool:
+	## AbilitySpec IR → Descriptor：01522 hook/cond/discover；timed Fast 挂 timing。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01522"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01522", &"inv_1", &"card_01522")
+	if descs.is_empty():
+		return false
+	var d := descs[0]
+	var cond_ok := (
+		typeof(d.ir_condition) == TYPE_DICTIONARY
+		and (d.ir_condition as Dictionary).has("eq")
+	)
+	return (
+		d.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY
+		and d.play_form == &"fast_timing"
+		and d.match_kind == &"enemy_defeated"
+		and d.phase == AhcEnums.SequencePhase.AFTER
+		and d.uses_timing_handler()
+		and cond_ok
+		and AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"cause_source": &"inv_1"}
+		)
+		and d.composition != null
+		and d.composition.atom_name == &"nest_discover_clue"
+	)
+
+
+func _test_adb_ir_load_01526() -> bool:
+	## 01526 Ask 候选带 controlled_by（控制轴，非 owned_by）。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01526"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01526", &"inv_1", &"card_01526")
+	if descs.is_empty():
+		return false
+	var root := descs[0].composition
+	if root == null or root.kind != AhcEnums.CompositionNodeKind.SEQ or root.children.size() < 1:
+		return false
+	var select_n: CompositionNode = root.children[0]
+	if select_n.selection_spec == null or select_n.selection_spec.filter == null:
+		return false
+	var f: CandidateFilter = select_n.selection_spec.filter
+	return (
+		f.controlled_by != null
+		and typeof(f.controlled_by) == TYPE_DICTIONARY
+		and (f.controlled_by as Dictionary).has("each_in")
+		and f.owned_by == &"any"
+	)
+
+
+func _test_adb_ir_install_01522_collect() -> bool:
+	## 入手装载 01522 → COLLECT L3 ir_condition 过滤非 you-defeat。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_2")
+	var foreign := GameBootstrap.add_asset_to_play(h.ctx, &"inv_2", &"tst_ir_foreign")
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01522")
+	var card := h.ctx.state.registry.get_card(card_id)
+	## 入手路径：区划 HAND + 装能力。
+	card.zone = AhcEnums.Zone.HAND
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	var found: TriggeredAbilityDescriptor = null
+	for desc in h.ctx.triggered_abilities._descriptors:
+		if desc != null and desc.definition_id == &"01522":
+			found = desc
+			break
+	if found == null or found.ir_condition == null:
+		## 回退显式 install（若 notify 未走手牌装载）。
+		h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+		for desc2 in h.ctx.triggered_abilities._descriptors:
+			if desc2 != null and desc2.definition_id == &"01522":
+				found = desc2
+				break
+	if found == null:
+		return false
+	var handler := SequenceHandler.after_reaction(
+		&"enemy_defeated", card_id, &"inv_1", func() -> void: pass, found.id, &"01522"
+	)
+	handler.ir_condition = found.ir_condition
+	var app_ok := ApplicationContext.new()
+	app_ok.payload = {"cause_source": &"inv_1", "enemy_id": &"en_x"}
+	var app_bad := ApplicationContext.new()
+	app_bad.payload = {"cause_source": foreign, "enemy_id": &"en_x"}
+	return (
+		EligibilityPipeline.passes_collect(handler, h.ctx, app_ok)
+		and not EligibilityPipeline.passes_collect(handler, h.ctx, app_bad)
+	)
+
+
+func _test_adb_place_token_ammo() -> bool:
+	## place_token：写入 CardInstance.tokens.uses[ammo]。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.place_token"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_ammo_gun")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.tokens.uses[&"ammo"] = 1
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.place_token",
+		{"card_id": asset_id, "token": &"ammo", "amount": 3, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and int(card.tokens.uses.get(&"ammo", 0)) == 4
+		and int(res.get("total", 0)) == 4
+	)
+
+
+func _test_adb_release_control_scenario() -> bool:
+	## release_control：controller→scenario；owner 不变；移出 play_area。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.release_control"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_rel_ctrl")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": asset_id, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(res.get("ok", false))
+		and bool(res.get("created", false))
+		and card.owner_id == &"inv_1"
+		and card.controller_id == AbilityVal.CONTROLLER_SCENARIO
+		and not inv.play_area.has(asset_id)
+		and not AbilityVal.is_controlled_by_player(asset_id, h.ctx)
+	)
+
+
+func _test_adb_cond_success_performing() -> bool:
+	## Cond：success + performing_is Flat；fail_by_at_least。
+	var steps_ok := {"success": true, "performing": &"inv_1", "fail_by": 0, "test_kind": "attack"}
+	var steps_fail := {"success": false, "performing": &"inv_2", "fail_by": 2, "test_kind": "attack"}
+	var flat := {"success": true, "performing_is": "controller"}
+	var tagged_fail := {"all": [{"success": false}, {"performing_is": "controller"}]}
+	var fb := {"fail_by_at_least": 2}
+	return (
+		AbilityCond.matches(flat, null, &"inv_1", steps_ok)
+		and not AbilityCond.matches(flat, null, &"inv_1", steps_fail)
+		and AbilityCond.matches(tagged_fail, null, &"inv_2", steps_fail)
+		and AbilityCond.matches(fb, null, &"inv_1", steps_fail)
+		and not AbilityCond.matches(fb, null, &"inv_1", steps_ok)
+		and AbilityCond.matches({"test_kind": "attack"}, null, &"inv_1", steps_ok)
+	)
+
+
+func _test_adb_val_zone_of() -> bool:
+	## zone_of(card)→place；place→in_play/out；eq 特判 in_play。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_zone_of")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var z_play: StringName = AbilityVal.zone_of(asset_id, h.ctx)
+	card.zone = AhcEnums.Zone.HAND
+	var z_hand: StringName = AbilityVal.zone_of(asset_id, h.ctx)
+	var coarse_hand: StringName = AbilityVal.zone_of(&"hand", h.ctx)
+	var coarse_play: StringName = AbilityVal.zone_of(&"play_area", h.ctx)
+	var eq_in := AbilityCond.matches(
+		{"eq": [{"zone_of": {"lit": str(asset_id)}}, {"lit": "hand"}]},
+		h.ctx,
+		&"inv_1"
+	)
+	card.zone = AhcEnums.Zone.PLAY_AREA
+	var eq_ip := AbilityCond.matches(
+		{
+			"eq": [
+				{"zone_of": {"step": "destination"}},
+				{"lit": "in_play"},
+			]
+		},
+		h.ctx,
+		&"inv_1",
+		{"destination": &"play_area"}
+	)
+	return (
+		z_play == &"play_area"
+		and z_hand == &"hand"
+		and coarse_hand == AbilityVal.PLACE_OUT_OF_PLAY
+		and coarse_play == AbilityVal.PLACE_IN_PLAY
+		and eq_in
+		and eq_ip
+	)
+
+
+func _test_adb_cond_controlled_by_player() -> bool:
+	## controlled_by_player Cond；not → 冒险控制。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_cbp")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	var yes := AbilityCond.matches(
+		{"controlled_by_player": {"ref": "source"}}, h.ctx, &"inv_1", {}, asset_id
+	)
+	card.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var no := AbilityCond.matches(
+		{"not": {"controlled_by_player": {"ref": "source"}}}, h.ctx, &"inv_1", {}, asset_id
+	)
+	return yes and no
+
+
+func _test_adb_val_memory_threat() -> bool:
+	## memory Val + threat_area_of 集合。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"enemy_ta", &"test_loc", 2, 2)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.threat_area.append(&"enemy_ta")
+	h.ctx.memory.set_referent(&"inv_1", &"picked_firearm", &"gun_x")
+	var mem: Variant = AbilityVal.eval({"memory": "picked_firearm"}, h.ctx, &"inv_1")
+	var mem_ref: Variant = AbilityVal.eval("memory:picked_firearm", h.ctx, &"inv_1")
+	var ta: Variant = AbilityVal.eval(
+		{"threat_area_of": {"ref": "controller"}}, h.ctx, &"inv_1"
+	)
+	var ids := AbilityVal.as_id_set(ta)
+	return (
+		StringName(str(mem)) == &"gun_x"
+		and StringName(str(mem_ref)) == &"gun_x"
+		and ids.has(&"enemy_ta")
+	)
+
+
+func _test_adb_val_proj_char_count() -> bool:
+	## proj traits/card_type；char resources；count investigators_in_game。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"tst_proj_fire", {"traits": ["Firearm", "Weapon"], "card_type": "asset"}
+	)
+	CardRegistry.patch_definition(
+		&"tst_proj_fire", {"traits": ["Firearm", "Weapon"], "card_type": "asset"}
+	)
+	var traits_v: Variant = AbilityVal.eval(
+		{"proj": {"of": {"lit": str(asset_id)}, "field": "traits"}}, h.ctx, &"inv_1"
+	)
+	var ctype: Variant = AbilityVal.eval(
+		{"proj": {"of": {"lit": str(asset_id)}, "field": "card_type"}}, h.ctx, &"inv_1"
+	)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.resource_pool = 5
+	var res_v: Variant = AbilityVal.eval(
+		{"char": {"of": {"ref": "controller"}, "name": "resources"}}, h.ctx, &"inv_1"
+	)
+	var cnt: Variant = AbilityVal.eval(
+		{"count": {"set": {"investigators_in_game": null}}}, h.ctx, &"inv_1"
+	)
+	var includes_ok := AbilityCond.matches(
+		{
+			"includes": [
+				{"proj": {"of": {"lit": str(asset_id)}, "field": "traits"}},
+				{"lit": "Firearm"},
+			]
+		},
+		h.ctx,
+		&"inv_1"
+	)
+	return (
+		traits_v is Array
+		and AbilityVal.as_id_set(traits_v).has(&"Firearm")
+		and StringName(str(ctype)) == &"asset"
+		and StringName(str(res_v)) == &"5"
+		and StringName(str(cnt)) == &"1"
+		and includes_ok
+	)
+
+
+func _test_adb_st6_frame_stamp() -> bool:
+	## ST.6 nest 信封：payload 含 success / performing / test_kind；Cond 可过。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.skill_test.st_6_determine"):
+		return false
+	var seen: Array = []
+	var handler := SequenceHandler.after_forced(
+		&"skill_test_st6", func() -> void: seen.append(1)
+	)
+	handler.controller_id = &"inv_1"
+	handler.source_id = &"src_st6"
+	handler.ir_condition = {
+		"all": [{"success": true}, {"test_kind": "attack"}, {"performing_is": "controller"}]
+	}
+	h.ctx.sequences.register_handler(handler)
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.COMBAT
+	test.test_kind = &"attack"
+	test.difficulty = 0
+	test.difficulty_bind = &"literal"
+	var result := h.ctx.skill_tests.run_full_test(test, h.ctx, [])
+	return result.success and seen.size() == 1
+
+
+func _test_adb_01522_play_e2e() -> bool:
+	## 01522：you-defeat AFTER → 时点 Fast 打出 → discover 1；事件进弃牌。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01522"):
+		return false
+	var loc := h.ctx.state.registry.get_location(&"test_loc")
+	if loc == null:
+		GameBootstrap.setup_test_location(h.ctx, &"test_loc", 2, 2)
+		loc = h.ctx.state.registry.get_location(&"test_loc")
+	elif loc.clues < 1 and h.ctx.mutator != null:
+		h.ctx.mutator.transfer_marker(
+			AhcEnums.MarkerKind.CLUE,
+			2,
+			MarkerSlot.supply(AhcEnums.MarkerKind.CLUE),
+			MarkerSlot.location(&"test_loc", AhcEnums.MarkerKind.CLUE)
+		)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.location_tag = &"test_loc"
+	var clues_before := loc.clues if loc != null else 0
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01522")
+	var card := h.ctx.state.registry.get_card(card_id)
+	card.zone = AhcEnums.Zone.HAND
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_01522_e2e", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"":
+		return false
+	var res := DefeatFlow.defeat_enemy_effect(h.ctx, enemy_id, &"inv_1")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_after := h.ctx.state.registry.get_card(card_id)
+	var loc_after := h.ctx.state.registry.get_location(&"test_loc")
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == &"inv_1"
+		and not inv_after.hand.has(card_id)
+		and card_after != null
+		and card_after.zone == AhcEnums.Zone.DISCARD
+		and loc_after != null
+		and loc_after.clues == clues_before - 1
+		and inv_after.clues_on_card >= 1
+	)
+
+
+func _test_adb_loader_then_costs() -> bool:
+	## Then → Seq；spend_resources → resource_cost。
+	var spec := {
+		"ability_id": "play:cost_then",
+		"ability_kind": "play",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.spend_resources",
+					"env": {"amount": 2, "investigator": "controller"},
+				}
+			}
+		],
+		"effects": [
+			{
+				"then": [
+					{
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 1, "investigator": "controller"},
+						}
+					},
+					{
+						"flow": {
+							"flow_id": "seq.effect.place_token",
+							"env": {"token": "ammo", "amount": 1, "target": "source"},
+						}
+					},
+				]
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"c_then", &"tst_then")
+	if desc == null or desc.composition == null:
+		return false
+	return (
+		desc.resource_cost == 2
+		and desc.composition.kind == AhcEnums.CompositionNodeKind.SEQ
+		and desc.composition.children.size() >= 2
+	)
+
+
+func _test_adb_val_causing_ancestor() -> bool:
+	## causing：内层 take_damage 帧向上读外层 seq.enemy.attack.subject。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"atk_enemy", &"test_loc", 3, 2)
+	var got: Array = [&""]
+	var flow_got: Array = [&""]
+	var attack := TriggeringCondition.custom(&"enemy_attack", &"inv_1")
+	attack.flow_id = &"seq.enemy.attack"
+	attack.payload = {
+		"flow_id": &"seq.enemy.attack",
+		"subject": &"atk_enemy",
+		"enemy_id": &"atk_enemy",
+	}
+	var dmg := TriggeringCondition.custom(&"damage", &"inv_1")
+	dmg.flow_id = &"seq.effect.take_damage"
+	dmg.payload = {"flow_id": &"seq.effect.take_damage", "subjects": [&"dog_card"]}
+	h.ctx.sequences.run(
+		attack,
+		func() -> void:
+			h.ctx.sequences.nest(
+				dmg,
+				func() -> void:
+					got[0] = AbilityVal.eval(
+						{
+							"causing": {
+								"land": {"flow_id": "seq.enemy.attack"},
+								"step": "subject",
+							}
+						},
+						h.ctx,
+						&"inv_1"
+					)
+					flow_got[0] = AbilityVal.eval({"step": "causing_flow"}, h.ctx, &"inv_1")
+			)
+	)
+	var cond_ok := AbilityCond.matches(
+		{
+			"eq": [
+				{"step": "causing_flow"},
+				{"lit": "seq.enemy.attack"},
+			]
+		},
+		h.ctx,
+		&"inv_1",
+		{"causing_flow": &"seq.enemy.attack"}
+	)
+	return (
+		got[0] == &"atk_enemy"
+		and flow_got[0] == &"seq.enemy.attack"
+		and cond_ok
+	)
+
+
+func _test_adb_loader_if_exec() -> bool:
+	## Loader If → ir_branch；执行器按 Cond 走 then/else。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	var spec := {
+		"ability_id": "forced:if",
+		"ability_kind": "forced",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [],
+		"effects": [
+			{
+				"if": {
+					"pred": {
+						"cmp": {
+							"left": {"char": {"of": {"ref": "controller"}, "name": "resources"}},
+							"op": "ge",
+							"right": {"lit": 0},
+						}
+					},
+					"then": {
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 1, "investigator": "controller"},
+						}
+					},
+					"else": {
+						"flow": {
+							"flow_id": "seq.effect.gain_resource",
+							"env": {"amount": 3, "investigator": "controller"},
+						}
+					},
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"c_if", &"tst_if")
+	if desc == null or desc.composition == null:
+		return false
+	if desc.composition.kind != AhcEnums.CompositionNodeKind.IF:
+		return false
+	if desc.composition.ir_branch_condition == null:
+		return false
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	## resources>=0 → then +1（非 else +3）。
+	return inv.resource_pool == res_before + 1
+
+
+func _test_adb_spend_token_cost() -> bool:
+	## spend_token 费用：Loader → token_costs；InitiationCost 扣 Uses。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.spend_token"):
+		return false
+	var asset_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_spend_ammo")
+	var card := h.ctx.state.registry.get_card(asset_id)
+	card.tokens.uses[&"ammo"] = 2
+	var spec := {
+		"ability_id": "action:ammo",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"always": null},
+		"costs": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.spend_token",
+					"env": {"token": "ammo", "amount": 1, "card": {"ref": "source"}},
+				}
+			}
+		],
+		"effects": [
+			{
+				"flow": {
+					"flow_id": "seq.effect.gain_resource",
+					"env": {"amount": 1, "investigator": "controller"},
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", asset_id, &"tst_spend")
+	if desc == null or desc.token_costs.is_empty():
+		return false
+	var intent := InitiationIntent.ability(&"inv_1", desc.composition)
+	intent.source_id = asset_id
+	intent.card_id = asset_id
+	intent.token_costs = desc.token_costs.duplicate(true)
+	var pipe := InitiationCostPipeline.new(h.ctx.state, h.ctx.modifiers, h.ctx.mutator)
+	pipe.apply_modifiers(intent, h.ctx)
+	if not pipe.can_pay(intent):
+		return false
+	if not pipe.pay(intent):
+		return false
+	## Catalog 叶亦可扣。
+	var res2 := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.spend_token",
+		{"card_id": asset_id, "token": &"ammo", "amount": 1, "inv_id": &"inv_1"}
+	)
+	return (
+		int(card.tokens.uses.get(&"ammo", 0)) == 0
+		and bool(res2.get("ok", false))
+		and bool(res2.get("created", false))
+	)
+
+
+func _test_adb_skill_test_st7_take_control() -> bool:
+	## skill_test on_success → ST.7 plan nest take_control（Parlor Parley 形）。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var lita_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"tst_lita")
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.play_area.erase(lita_id)
+	var spec := {
+		"ability_id": "action:parley",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"condition": {"not": {"controlled_by_player": {"lit": str(lita_id)}}},
+		"costs": [],
+		"effects": [
+			{
+				"flow": {
+					"flow_id": "seq.skill_test",
+					"env": {"skill": "intellect", "difficulty": 0, "test_kind": "parley"},
+					"inserts": [
+						{
+							"at": "in_st_7_batch",
+							"body": [
+								{
+									"if": {
+										"pred": {"success": true},
+										"then": {
+											"flow": {
+												"flow_id": "seq.effect.take_control",
+												"env": {
+													"card": {"lit": str(lita_id)},
+													"controller": "controller",
+												},
+											}
+										},
+										"else": {"pass": null},
+									}
+								}
+							],
+						}
+					],
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"parlor_act", &"01115")
+	if desc == null or desc.composition == null:
+		return false
+	## 树：nest_skill_test + 非空 ST.7 plan.on_success。
+	var test_n: CompositionNode = desc.composition
+	if test_n.atom_name != &"nest_skill_test":
+		## 可能包 Seq（on_begin）；取含 nest_skill_test 的子。
+		if test_n.kind == AhcEnums.CompositionNodeKind.SEQ:
+			for ch in test_n.children:
+				if ch is CompositionNode and (ch as CompositionNode).atom_name == &"nest_skill_test":
+					test_n = ch as CompositionNode
+					break
+	if test_n.atom_name != &"nest_skill_test" or test_n.st7_plan == null:
+		return false
+	if test_n.st7_plan.apply == null or test_n.st7_plan.is_empty():
+		return false
+	## 难度 0 + 自动成功袋 → ST.7 take_control。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	return (
+		lita.controller_id == &"inv_1"
+		and AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and inv.play_area.has(lita_id)
+	)
+
+
+func _test_adb_lita_parley_ir() -> bool:
+	## 01117 Parley IR：not controlled_by_player → ST.7 take_control。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01117", &"inv_1", &"lita_card")
+	var parley: TriggeredAbilityDescriptor = null
+	for d in descs:
+		if d != null and d.id == &"action:parley":
+			parley = d
+			break
+	if parley == null or parley.composition == null:
+		return false
+	var types := parley.resolved_action_types()
+	if types.is_empty() or int(types[0]) != AhcEnums.ActionType.PARLEY:
+		return false
+	## 场景控制 Lita → Cond 过；玩家控制 → Cond 否。
+	var lita_id := GameBootstrap.add_asset_to_play(h.ctx, &"inv_1", &"01117", {"health": 3})
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	var cond_open := AbilityCond.matches(
+		parley.ir_condition, h.ctx, &"inv_1", {}, lita_id
+	)
+	## 装能力并以场景控制者挂载；共享 Activate → 活跃调查员。
+	h.ctx.triggered_abilities.install_card(AbilityVal.CONTROLLER_SCENARIO, lita_id)
+	## 智力抬到可过难度 4（袋 0）。
+	inv.skill_intellect = 5
+	## 重绑 composition 到真卡 id。
+	var bound := AbilitySpecIrLoader.from_spec(
+		{
+			"ability_id": "action:parley",
+			"ability_kind": "action",
+			"action_type": "parley",
+			"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+			"condition": parley.ir_condition,
+			"costs": [],
+			"effects": [
+				{
+					"flow": {
+						"flow_id": "seq.skill_test",
+						"env": {"skill": "intellect", "difficulty": 4, "test_kind": "parley"},
+						"inserts": [
+							{
+								"at": "in_st_7_batch",
+								"body": [
+									{
+										"if": {
+											"pred": {"success": true},
+											"then": {
+												"flow": {
+													"flow_id": "seq.effect.take_control",
+													"env": {"card": {"ref": "source"}, "controller": "controller"},
+												}
+											},
+											"else": {"pass": null},
+										}
+									}
+								],
+							}
+						],
+					}
+				}
+			],
+		},
+		&"inv_1",
+		lita_id,
+		&"01117"
+	)
+	CompositionTestHelper.new(h.ctx).execute(bound.composition)
+	var took := (
+		lita.controller_id == &"inv_1"
+		and AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and inv.play_area.has(lita_id)
+	)
+	## 玩家控制后 Cond 关。
+	var cond_closed := not AbilityCond.matches(
+		parley.ir_condition, h.ctx, &"inv_1", {}, lita_id
+	)
+	return cond_open and took and cond_closed
+
+
+func _test_adb_guard_dog_e2e() -> bool:
+	## 01521：敌人攻击 → 伤分到狗 → WHEN 反应 → causing 打回攻击敌。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01521"):
+		return false
+	GameBootstrap.setup_test_enemy(h.ctx, &"gd_enemy", &"test_loc", 2, 2)
+	var enemy := h.ctx.state.registry.get_enemy(&"gd_enemy")
+	enemy.attack_damage = 1
+	enemy.attack_horror = 0
+	enemy.health = 5
+	enemy.damage = 0
+	var dog_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01521", {"health": 3}
+	)
+	h.ctx.triggered_abilities.install_card(&"inv_1", dog_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	## WOULD：把 1 伤分到 Guard Dog（subjects 供 Cond）。
+	var would_h := SequenceHandler.would_forced(&"damage", func() -> void: pass)
+	would_h.callback = func() -> void:
+		DamagePipeline.reassign_pending_legs(
+			h.ctx,
+			&"inv_1",
+			[{"bearer": &"card", "id": dog_id, "amount": 1}]
+		)
+	h.ctx.sequences.register_handler(would_h)
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.enemy.attack",
+		{
+			"enemy_id": &"gd_enemy",
+			"target_investigator": &"inv_1",
+			"attack_kind": AhcEnums.AttackKind.PHASE,
+		}
+	)
+	var dog := h.ctx.state.registry.get_card(dog_id)
+	var enemy_after := h.ctx.state.registry.get_enemy(&"gd_enemy")
+	return (
+		bool(res.get("ok", true))
+		and dog != null
+		and int(dog.tokens.damage) >= 1
+		and enemy_after != null
+		and enemy_after.damage >= 1
+	)
+
+
+func _test_adb_ir_load_01684() -> bool:
+	## 01684：WOULD hook + assign_amount max_total 5 + seq.effect.cancel_damage_horror。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	var descs := AbilitySpecIrLoader.load_definition(&"01684", &"inv_1", &"card_01684")
+	if descs.is_empty():
+		return false
+	var d := descs[0]
+	var hook_ok := (
+		d.hook_flow_id == &"seq.effect.deal"
+		and d.phase == AhcEnums.SequencePhase.WOULD
+		and d.match_kind == &"damage"
+	)
+	var then_ok := (
+		d.composition != null
+		and d.composition.kind == AhcEnums.CompositionNodeKind.SEQ
+		and d.composition.then_created_gate
+		and d.composition.children.size() >= 2
+	)
+	return (
+		d.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY
+		and d.play_form == &"fast_timing"
+		and hook_ok
+		and then_ok
+		and AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"target": &"inv_1"}
+		)
+		and not AbilityCond.matches(
+			d.ir_condition, null, &"inv_1", {"target": &"inv_2"}
+		)
+	)
+
+
+func _install_01684_in_hand(h: RuleTestHarness) -> StringName:
+	ArkhamDbCardLoader.load_revised_core()
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"01684")
+	var card := h.ctx.state.registry.get_card(card_id)
+	card.zone = AhcEnums.Zone.HAND
+	inv.deck.erase(card_id)
+	if not inv.hand.has(card_id):
+		inv.hand.append(card_id)
+	ZoneMoveFlow.notify_zone_set(h.ctx, card_id, AhcEnums.Zone.DECK, AhcEnums.Zone.HAND)
+	h.ctx.triggered_abilities.install_card(&"inv_1", card_id)
+	return card_id
+
+
+func _test_adb_01684_e2e() -> bool:
+	## 01684：WOULD 窗打出 → 从已分配腿减点 → Then 获等量资源。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	var card_id := _install_01684_in_hand(h)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var saw_legs := {"ok": false}
+	var probe := SequenceHandler.new()
+	probe.match_kind = &"damage"
+	probe.phase = AhcEnums.SequencePhase.WOULD
+	probe.tier = SequenceHandler.Tier.FORCED
+	probe.callback = func() -> void:
+		var payload: Dictionary = h.ctx.sequences.merged_payload()
+		var legs: Variant = payload.get("legs", [])
+		saw_legs["ok"] = legs is Array and not (legs as Array).is_empty()
+	h.ctx.sequences.register_handler(probe)
+	h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.deal.assignable",
+		{
+			"controller_id": &"inv_1",
+			"damage": 3,
+			"horror": 0,
+			"target": &"controller",
+		}
+	)
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	var card_after := h.ctx.state.registry.get_card(card_id)
+	return (
+		bool(saw_legs["ok"])
+		and inv_after.damage_taken == 0
+		and inv_after.resource_pool == res_before + 3
+		and card_after != null
+		and card_after.zone == AhcEnums.Zone.DISCARD
+	)
+
+
+func _test_adb_01684_zero_skip_then() -> bool:
+	## 0 点减少 → CREATED 0 → Then 不获资源；伤害仍写入。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01684"):
+		return false
+	_install_01684_in_hand(h)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res_before := inv.resource_pool
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+		{"prompt_id": &"01684:cancel_assign", "pick": []},
+	])
+	h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.deal.assignable",
+		{
+			"controller_id": &"inv_1",
+			"damage": 2,
+			"horror": 0,
+			"target": &"controller",
+		}
+	)
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return inv_after.damage_taken == 2 and inv_after.resource_pool == res_before
+
+
+func _find_comp_atom(node: CompositionNode, atom: StringName) -> CompositionNode:
+	if node == null:
+		return null
+	if node.atom_name == atom:
+		return node
+	for child in node.children:
+		var hit := _find_comp_atom(child, atom)
+		if hit != null:
+			return hit
+	if node.then_branch != null:
+		var then_hit := _find_comp_atom(node.then_branch, atom)
+		if then_hit != null:
+			return then_hit
+	if node.else_branch != null:
+		return _find_comp_atom(node.else_branch, atom)
+	return null
+
+
+func _setup_01685_locations(h: RuleTestHarness, here_clues: int, conn_clues: int) -> void:
+	var here := h.ctx.state.registry.get_location(&"test_loc")
+	if here == null:
+		GameBootstrap.setup_test_location(h.ctx, &"test_loc", 2, here_clues)
+		here = h.ctx.state.registry.get_location(&"test_loc")
+	elif here.clues < here_clues and h.ctx.mutator != null:
+		h.ctx.mutator.transfer_marker(
+			AhcEnums.MarkerKind.CLUE,
+			here_clues - here.clues,
+			MarkerSlot.supply(AhcEnums.MarkerKind.CLUE),
+			MarkerSlot.location(&"test_loc", AhcEnums.MarkerKind.CLUE)
+		)
+	GameBootstrap.setup_test_location(h.ctx, &"test_loc_b", 2, conn_clues)
+	var conn := h.ctx.state.registry.get_location(&"test_loc_b")
+	if here != null and not here.connections.has(&"test_loc_b"):
+		here.connections.append(&"test_loc_b")
+	if conn != null and not conn.connections.has(&"test_loc"):
+		conn.connections.append(&"test_loc")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	if inv != null:
+		inv.location_tag = &"test_loc"
+
+
+func _01685_play_body() -> CompositionNode:
+	ArkhamDbCardLoader.load_revised_core()
+	var descs := AbilitySpecIrLoader.load_definition(&"01685", &"inv_1", &"card_01685")
+	if descs.is_empty() or descs[0].composition == null:
+		return null
+	return descs[0].composition
+
+
+func _01685_st7_body() -> CompositionNode:
+	var play := _01685_play_body()
+	if play == null:
+		return null
+	var skill := _find_comp_atom(play, &"nest_skill_test")
+	if skill == null or skill.st7_plan == null:
+		return null
+	var apply := skill.st7_plan.apply
+	if apply != null and apply.kind == AhcEnums.CompositionNodeKind.IF and apply.then_branch != null:
+		return apply.then_branch
+	return apply
+
+
+func _test_adb_ir_load_01685() -> bool:
+	## 01685：打出体是调查 skill_test（地点=控制者当前地点，无隐式地点 Ask）；
+	## ST.7 Ask assign_amount max_total 2，候选本地点∪连接地点。
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01685"):
+		return false
+	var play := _01685_play_body()
+	if play == null or play.atom_name != &"nest_skill_test":
+		return false
+	var loc: Variant = play.nest_env.get("location", null)
+	if typeof(loc) != TYPE_DICTIONARY or not (loc as Dictionary).has("location_of"):
+		return false
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	var select_n := _find_comp_atom(body, &"select")
+	if select_n == null or select_n.selection_spec == null:
+		return false
+	var spec := select_n.selection_spec
+	var instead := _find_comp_atom(body, &"nest_ir_flow")
+	return (
+		spec.choice_kind == AhcEnums.ChoiceKind.ASSIGN_AMOUNT
+		and spec.max_total == 2
+		and spec.bind_key == &"clue_shares"
+		and spec.filter != null
+		and spec.filter.any_of.size() == 2
+		and instead != null
+		and instead.nest_flow_id == &"seq.replace.instead"
+		and str(instead.nest_env.get("amount_plan", "")) == "memory:clue_shares"
+		and not instead.nest_env.has("location")
+	)
+
+
+func _test_adb_01685_assign_one_loc() -> bool:
+	## 默认份额：本地点有 2 线索 → 一地发现 2。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 2, 2)
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	var here_before := h.ctx.state.registry.get_location(&"test_loc").clues
+	var conn_before := h.ctx.state.registry.get_location(&"test_loc_b").clues
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 2
+		and here_after.clues == here_before - 2
+		and conn_after.clues == conn_before
+	)
+
+
+func _test_adb_01685_assign_split() -> bool:
+	## 脚本份额：本地点 1 + 连接地点 1。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 1, 1)
+	var body := _01685_st7_body()
+	if body == null:
+		return false
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{
+			"prompt_id": &"01685:clue_assign",
+			"pick": [
+				{
+					"id": &"test_loc",
+					"location_id": &"test_loc",
+					"subject_id": &"test_loc",
+					"kind": &"clue",
+					"amount": 1,
+					"max": 1,
+				},
+				{
+					"id": &"test_loc_b",
+					"location_id": &"test_loc_b",
+					"subject_id": &"test_loc_b",
+					"kind": &"clue",
+					"amount": 1,
+					"max": 1,
+				},
+			],
+		},
+	])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 2
+		and here_after.clues == 0
+		and conn_after.clues == 0
+	)
+
+
+func _test_adb_01685_deduction_extra() -> bool:
+	## 01685 成功：2 全部分到连接地点；Deduction 仍在调查地点另发现 1。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	_setup_01685_locations(h, 1, 2)
+	ArkhamDbCardLoader.load_revised_core()
+	var skill_id := GameBootstrap.add_skill_card_to_hand(
+		h.ctx, &"inv_1", AhcEnums.SkillType.INTELLECT, &"01539"
+	)
+	var body := _01685_play_body()
+	if body == null:
+		return false
+	var skill_n := _find_comp_atom(body, &"nest_skill_test")
+	if skill_n == null:
+		return false
+	skill_n.nest_env["commits"] = [CommittedCard.create(skill_id, &"inv_1")]
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{
+			"prompt_id": &"01685:clue_assign",
+			"pick": [
+				{
+					"id": &"test_loc_b",
+					"location_id": &"test_loc_b",
+					"subject_id": &"test_loc_b",
+					"kind": &"clue",
+					"amount": 2,
+					"max": 2,
+				},
+			],
+		},
+	])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var clues_before := inv.clues_on_card
+	CompositionMount.resolve_ability(h.ctx, body, &"inv_1", &"play:0", &"card_01685")
+	var here_after := h.ctx.state.registry.get_location(&"test_loc")
+	var conn_after := h.ctx.state.registry.get_location(&"test_loc_b")
+	var inv_after := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv_after.clues_on_card == clues_before + 3
+		and here_after.clues == 0
+		and conn_after.clues == 0
+	)
+
+
+func _test_adb_story_asset_zone_control() -> bool:
+	## 剧情支援：场景控制、不在 play_area → take_control 进场；release 归场景。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	## 开局「放入 Parlor」形：无主 / 场景控制 / 仍 PLAY_AREA。
+	lita.owner_id = &""
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	lita.zone = AhcEnums.Zone.PLAY_AREA
+	if AbilityVal.is_controlled_by_player(lita_id, h.ctx):
+		return false
+	var take := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": lita_id, "controller_id": &"inv_1", "inv_id": &"inv_1"}
+	)
+	if not (
+		bool(take.get("ok", false))
+		and lita.controller_id == &"inv_1"
+		and inv.play_area.has(lita_id)
+		and lita.owner_id == &""
+	):
+		return false
+	var rel := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": lita_id, "inv_id": &"inv_1"}
+	)
+	return (
+		bool(rel.get("ok", false))
+		and lita.controller_id == AbilityVal.CONTROLLER_SCENARIO
+		and not inv.play_area.has(lita_id)
+		and not AbilityVal.is_controlled_by_player(lita_id, h.ctx)
+		and lita.zone == AhcEnums.Zone.PLAY_AREA
+	)
+
+
+func _test_adb_on_begin_this_skill_test() -> bool:
+	## skill_test.on_begin → ST.1 Register THIS_SKILL_TEST；禁先验 Seq；ST.8 tick 卸。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var spec := {
+		"ability_id": "action:on_begin",
+		"ability_kind": "action",
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"costs": [],
+		"effects": [
+			{
+				"flow": {
+					"flow_id": "seq.skill_test",
+					"env": {"skill": "combat", "difficulty": 0, "test_kind": "attack"},
+					"inserts": [
+						{
+							"at": "after_st_1_frame",
+							"body": [
+								{
+									"flow": {
+										"flow_id": "seq.effect.register",
+										"env": {
+											"bearer": "controller",
+											"lifetime": "duration",
+											"duration": "this_skill_test",
+											"stat": "skill_combat",
+											"op": "add",
+											"value": 4,
+										},
+									}
+								}
+							],
+						}
+					],
+				}
+			}
+		],
+	}
+	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"ob_card", &"tst_ob")
+	if desc == null or desc.composition == null:
+		return false
+	## 禁先验 Seq sibling：根须为 nest_skill_test 且挂 begin。
+	if desc.composition.atom_name != &"nest_skill_test":
+		return false
+	if desc.composition.on_begin == null:
+		return false
+	var q := ModifierQuery.new()
+	q.controller_id = &"inv_1"
+	q.stat = AhcEnums.StatRef.SKILL_COMBAT
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## 仅跑 on_begin 体（同 ST.1 装载）：IR env → template → +4；再 ST.8 tick 卸。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition.on_begin)
+	if h.ctx.modifiers.compute(0, q) != 4:
+		return false
+	h.ctx.registrations.tick_duration(AhcEnums.DurationAnchorKind.THIS_SKILL_TEST)
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## 完整 nest：ST.1 装载 → ST.8 卸净。
+	CompositionTestHelper.new(h.ctx).execute(desc.composition)
+	return h.ctx.modifiers.compute(0, q) == 0
+
+
+func _test_adb_lita_constant_vertical() -> bool:
+	## 01117 Constant：玩家控制时同地点 +1 combat；场景控制不武装。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	var lita := h.ctx.state.registry.get_card(lita_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var q := ModifierQuery.new()
+	q.controller_id = &"inv_1"
+	q.stat = AhcEnums.StatRef.SKILL_COMBAT
+	## 场景控制：install 不武装 Constant。
+	lita.controller_id = AbilityVal.CONTROLLER_SCENARIO
+	inv.play_area.erase(lita_id)
+	h.ctx.triggered_abilities.install_card(AbilityVal.CONTROLLER_SCENARIO, lita_id)
+	if h.ctx.modifiers.compute(0, q) != 0:
+		return false
+	## take_control → 重装 + arm Constant。
+	var take := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.take_control",
+		{"card_id": lita_id, "controller_id": &"inv_1", "inv_id": &"inv_1"}
+	)
+	if not bool(take.get("ok", false)):
+		return false
+	if h.ctx.modifiers.compute(0, q) != 1:
+		return false
+	## release → 卸 WHILE_IN_PLAY。
+	var rel := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.release_control",
+		{"card_id": lita_id, "inv_id": &"inv_1"}
+	)
+	return bool(rel.get("ok", false)) and h.ctx.modifiers.compute(0, q) == 0
+
+
+func _test_adb_lita_reaction_vertical() -> bool:
+	## 01117 Reaction：同地点成功攻击 Monster → +1 攻击伤害（THIS_SKILL_TEST）。
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	ArkhamDbCardLoader.load_revised_core()
+	if not CardRegistry.has_ability_spec_ir(&"01117"):
+		return false
+	CardRegistry.register_definition(
+		&"lita_mon", {"card_type": &"enemy", "traits": [&"Monster"], "title": "Test Monster"}
+	)
+	GameBootstrap.setup_test_enemy(h.ctx, &"lita_mon", &"test_loc", 2, 2)
+	var enemy := h.ctx.state.registry.get_enemy(&"lita_mon")
+	enemy.health = 5
+	enemy.damage = 0
+	var lita_id := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"01117", {"health": 3}
+	)
+	h.ctx.triggered_abilities.install_card(&"inv_1", lita_id)
+	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
+		{"prompt_id": &"willingness:join", "pick": true},
+	])
+	var res := h.fight_action({"enemy_id": &"lita_mon"})
+	enemy = h.ctx.state.registry.get_enemy(&"lita_mon")
+	return (
+		res.ok
+		and res.success
+		and enemy != null
+		and enemy.damage >= 2
+	)
 
 
 func _test_adb_pick_multi_default() -> bool:
@@ -6260,7 +7795,147 @@ func _test_st_auto_fail() -> bool:
 	var st := SkillTestHelper.new(h.ctx)
 	var test := st.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 0)
 	var result := st.run(test)
-	return not result.success and result.modified_value == 0
+	return (
+		not result.success
+		and result.modified_value == 0
+		and result.fail_by >= 0
+	)
+
+
+## fail_by 有意义时 ≥ 0。自动失败＝ST.5 视技能为 0（差值仍有意义）。无 IR 下限字段。
+func _test_st_fail_by_non_negative() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_intellect = 2
+	var engine := h.ctx.skill_tests
+
+	var ok_success := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 1
+	)
+	ok_success.modified_value = 3
+	ok_success.difficulty = 1
+	engine.step_determine_success(ok_success)
+	if not ok_success.success or ok_success.fail_by != 0:
+		return false
+
+	var ok_fail := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 5
+	)
+	ok_fail.modified_value = 2
+	ok_fail.difficulty = 5
+	engine.step_determine_success(ok_fail)
+	if ok_fail.success or ok_fail.fail_by != 3 or ok_fail.fail_by < 0:
+		return false
+
+	## 自动失败：先 ST.5 把技能视为 0，再 ST.6；fail_by=difficulty（有意义）。
+	var ok_auto := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 4
+	)
+	ok_auto.auto_fail = true
+	ok_auto.modified_value = 99
+	ok_auto.difficulty = 4
+	engine.step_calculate_modified_value(ok_auto)
+	engine.step_determine_success(ok_auto)
+	if (
+		ok_auto.success
+		or ok_auto.modified_value != 0
+		or ok_auto.fail_by != 4
+		or ok_auto.fail_by < 0
+	):
+		return false
+
+	## 难度 0 自动失败：技能视为 0 仍强制失败；fail_by=0（有意义的零差，≠ 只改成败）。
+	var ok_auto0 := SkillTestHelper.new(h.ctx).make_test(
+		&"inv_1", AhcEnums.SkillType.INTELLECT, 0
+	)
+	ok_auto0.auto_fail = true
+	ok_auto0.modified_value = 5
+	ok_auto0.difficulty = 0
+	engine.step_calculate_modified_value(ok_auto0)
+	engine.step_determine_success(ok_auto0)
+	if ok_auto0.success or ok_auto0.modified_value != 0 or ok_auto0.fail_by != 0:
+		return false
+
+	return true
+
+
+## FAQ 1.38 / OQ-04-DIFF-BIND：调查难度绑定有效 shroud；ST.1 后挂 Fold 仍吃到。
+func _test_st_shroud_bind_live() -> bool:
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	var loc := h.ctx.state.registry.get_location(&"test_loc")
+	loc.shroud = 9
+	loc.clues = 1
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_intellect = 2
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0)])
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.INTELLECT
+	test.difficulty_bind = &"shroud"
+	test.target_location_id = loc.id
+	test.enqueue_st7_success(
+		SkillTestSt7Result.SourceKind.TEST_DEFAULT,
+		func(_ctx: SkillTestContext) -> void:
+			pass,
+		&"st_diff.shroud"
+	)
+	h.ctx.skill_tests.begin_test(test, h.ctx)
+	## 发起后才挂 −8 shroud（模拟 on_begin Fold）；若曾钉死 9 则会失败。
+	var c := CompositionTestHelper.new(h.ctx)
+	c.execute(CompositionNode.register(
+		RegistrationTemplate.reduce_shroud_this_test(&"inv_1", 8)
+	))
+	h.ctx.skill_tests.step_commit(test, [])
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.resolve_reveal_chain(test)
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.continue_after_reveal_window(test)
+	h.ctx.skill_tests.step_apply_results(test)
+	h.ctx.skill_tests.step_end(test, h.ctx)
+	return test.success and test.difficulty == 1 and test.fail_by == 0
+
+
+## FAQ Empyrean：hand_count 绑定在 ST.2 投入后更新，ST.6 读新值。
+func _test_st_hand_count_bind_live() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_minimal_investigator(h.ctx, &"inv_1")
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0)])
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	inv.skill_willpower = 3
+	## 手牌 5 → 初难度 5；投入 1 张后手牌 4 → 难度 4；技能 3+图标可过。
+	var card_a := GameBootstrap.add_skill_card_to_hand(
+		h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER
+	)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	GameBootstrap.add_skill_card_to_hand(h.ctx, &"inv_1", AhcEnums.SkillType.WILLPOWER)
+	if inv.hand.size() != 5:
+		return false
+	var test := SkillTestContext.new()
+	test.performing_investigator = &"inv_1"
+	test.skill = AhcEnums.SkillType.WILLPOWER
+	test.difficulty_bind = &"hand_count"
+	h.ctx.skill_tests.begin_test(test, h.ctx)
+	if h.ctx.skill_tests.resolve_difficulty(test) != 5:
+		return false
+	var commits: Array[CommittedCard] = [CommittedCard.create(card_a, &"inv_1")]
+	h.ctx.skill_tests.step_commit(test, commits)
+	## 投入后有效手牌 4（牌可仍在 hand 数组至 ST.8；绑定排除已投入）。
+	if h.ctx.skill_tests.resolve_difficulty(test) != 4:
+		return false
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.resolve_reveal_chain(test)
+	h.ctx.skill_tests.close_player_window(test)
+	h.ctx.skill_tests.continue_after_reveal_window(test)
+	## ST.6 锁定 hand_count=4；base 3 + commit 1 + chaos 0 = 4 → 成功。
+	var ok := test.success and test.difficulty == 4
+	h.ctx.skill_tests.step_apply_results(test)
+	h.ctx.skill_tests.step_end(test, h.ctx)
+	return ok
 
 
 func _test_st_ally_commit() -> bool:
@@ -8988,7 +10663,7 @@ func _test_g1_effect_move_registered() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9000,7 +10675,9 @@ func _test_g1_effect_move_registered() -> bool:
 		res.ok
 		and inv.location_tag == &"loc_b"
 		and res.get("from", &"") == &"test_loc"
-		and res.get("subject", &"") == MoveFlow.SUBJECT_INVESTIGATOR
+		and res.get("subject_kind", &"") == MoveFlow.SUBJECT_INVESTIGATOR
+		and res.get("subject", &"") == &"inv_1"
+		and res.get("entity_id", &"") == &"inv_1"
 		and res.get("move_kind", &"") == MoveFlow.KIND_MOVE
 	)
 
@@ -9014,7 +10691,7 @@ func _test_g1_effect_move_enemy() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9046,7 +10723,7 @@ func _test_g1_effect_move_attachment() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ATTACHMENT,
+			"subject_kind": MoveFlow.SUBJECT_ATTACHMENT,
 			"attachment_id": card_id,
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9076,7 +10753,7 @@ func _test_g1_effect_move_marker() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_MARKER,
+			"subject_kind": MoveFlow.SUBJECT_MARKER,
 			"from_location": &"loc_a",
 			"destination_id": &"loc_b",
 			"amount": 2,
@@ -9089,7 +10766,7 @@ func _test_g1_effect_move_marker() -> bool:
 		and loc_a.clues == 1
 		and loc_b.clues == 2
 		and int(res.get("amount", 0)) == 2
-		and res.get("subject", &"") == MoveFlow.SUBJECT_MARKER
+		and res.get("subject_kind", &"") == MoveFlow.SUBJECT_MARKER
 		and res.get("move_kind", &"") == MoveFlow.KIND_MOVE_TO
 	)
 
@@ -9101,7 +10778,7 @@ func _test_g1_effect_move_enemy_move_to() -> bool:
 	var res := MoveFlow.nest_or_run(
 		h.ctx,
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_b",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9154,7 +10831,7 @@ func _test_g1_move_rejects_disconnected() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_far",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9177,7 +10854,7 @@ func _test_g1_move_to_ignores_connections() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_far",
 			"move_kind": MoveFlow.KIND_MOVE_TO,
@@ -9225,7 +10902,7 @@ func _test_l02_move_unrevealed() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_dark",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9257,7 +10934,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_once",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9271,7 +10948,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"test_loc",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9282,7 +10959,7 @@ func _test_l02b_reenter_no_reclues() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_INVESTIGATOR,
+			"subject_kind": MoveFlow.SUBJECT_INVESTIGATOR,
 			"investigator_id": &"inv_1",
 			"destination_id": &"loc_once",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9309,7 +10986,7 @@ func _test_l02c_enemy_move_no_reveal() -> bool:
 		h.ctx,
 		&"seq.effect.move",
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": &"enemy_1",
 			"destination_id": &"loc_enemy",
 			"move_kind": MoveFlow.KIND_MOVE,
@@ -9778,6 +11455,160 @@ func _test_g5_vengeance_to_victory_display() -> bool:
 		and h.ctx.state.victory_display.has(card_id)
 		and card != null
 		and card.zone == AhcEnums.Zone.VICTORY_DISPLAY
+	)
+
+
+func _test_g5_damage_cause_source_card() -> bool:
+	## 伤变：seed=武器卡 → 帧 cause_source=武器卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_cs", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_dmg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, weapon)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_reg_hop() -> bool:
+	## Registration id 种子 → hop 到挂载卡 controller_id。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_reg", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_reg", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"" or weapon == &"":
+		return false
+	var tpl := RegistrationTemplate.lasting_modifier(
+		weapon,
+		AhcEnums.DurationAnchorKind.THIS_TURN,
+		ModifierPayload.attack_damage_bonus(0)
+	)
+	var reg_id := h.ctx.registrations.register(tpl)
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, reg_id)
+	if hit.get("id", &"") != weapon or hit.get("kind", &"") != &"card":
+		return false
+	var res := EnemyDefeatResolver.deal_damage(h.ctx, enemy_id, 1, reg_id)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
+		and res.get("cause_source_seed", &"") == reg_id
+	)
+
+
+func _test_g5_cause_source_inv() -> bool:
+	## 基本 Fight：cause_source_for_actor → inv id；resolve 终端为调查员。
+	var h := RuleTestHarness.new(42)
+	var seed := DefeatFlow.cause_source_for_actor(&"inv_1", &"")
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, seed)
+	return (
+		seed == &"inv_1"
+		and hit.get("id", &"") == &"inv_1"
+		and hit.get("kind", &"") == &"investigator"
+	)
+
+
+func _test_g5_health_change_cause_source() -> bool:
+	## 血变：降 health 过线 → cap_trigger=health_change；cause_source=改血卡。
+	var h := RuleTestHarness.new(42)
+	var debuff := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"debuff_g5_hp", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hp", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 3}}
+	)
+	if enemy_id == &"" or debuff == &"":
+		return false
+	var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+	enemy.damage = 2
+	var res := DefeatFlow.apply_enemy_health_change(h.ctx, enemy_id, 2, debuff)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == debuff
+		and res.get("cap_trigger", &"") == DefeatFlow.CAP_TRIGGER_HEALTH_CHANGE
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_effect_defeat_cause_source() -> bool:
+	## 直败：cause_source=发动卡。
+	var h := RuleTestHarness.new(42)
+	var event_card := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"event_g5_df", {"health": 1}
+	)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_fx", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 5}}
+	)
+	if enemy_id == &"" or event_card == &"":
+		return false
+	var res := DefeatFlow.defeat_enemy_effect(h.ctx, enemy_id, event_card)
+	return (
+		bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == event_card
+		and res.get("cause", &"") == DefeatFlow.CAUSE_EFFECT
+		and h.ctx.state.registry.get_enemy(enemy_id) == null
+	)
+
+
+func _test_g5_cause_source_frame_hint() -> bool:
+	## FrameHint / AbilityUnitRef dict → instance_id 卡。
+	var h := RuleTestHarness.new(42)
+	var weapon := GameBootstrap.add_asset_to_play(
+		h.ctx, &"inv_1", &"weapon_g5_hint", {"health": 1}
+	)
+	if weapon == &"":
+		return false
+	var hint := {
+		"instance_id": weapon,
+		"definition_id": &"weapon_g5_hint",
+		"ability_id": &"fight",
+		"flow_id": &"seq.effect.deal",
+	}
+	var hit := DefeatFlow.resolve_cause_source_hit(h.ctx, hint)
+	var enemy_id := _spawn_enemy_at(
+		h, &"en_g5_cs_hint", &"test_loc", {"enemy": {"fight": 1, "evade": 1, "health": 1}}
+	)
+	if enemy_id == &"":
+		return false
+	var res := DefeatFlow.nest_or_run(
+		h.ctx,
+		{
+			"subject": DefeatFlow.SUBJECT_ENEMY,
+			"enemy_id": enemy_id,
+			"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+			"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+			"cause_source": hint,
+		}
+	)
+	## 伤未满时 _eligible 可能拒；先灌满伤再 nest。
+	if not bool(res.get("defeated", false)):
+		var enemy := h.ctx.state.registry.get_enemy(enemy_id)
+		if enemy != null:
+			enemy.damage = enemy.health
+		res = DefeatFlow.nest_or_run(
+			h.ctx,
+			{
+				"subject": DefeatFlow.SUBJECT_ENEMY,
+				"enemy_id": enemy_id,
+				"cause": DefeatFlow.CAUSE_DAMAGE_CAP,
+				"cap_trigger": DefeatFlow.CAP_TRIGGER_DAMAGE_WRITE,
+				"cause_source": hint,
+			}
+		)
+	return (
+		hit.get("id", &"") == weapon
+		and bool(res.get("defeated", false))
+		and res.get("cause_source", &"") == weapon
 	)
 
 

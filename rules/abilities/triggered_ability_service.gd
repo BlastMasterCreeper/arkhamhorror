@@ -36,6 +36,36 @@ func install_card(controller_id: StringName, card_id: StringName) -> void:
 				unit, controller_id, card_id, definition_id, bind
 			)
 		)
+	## AbilitySpec IR（01522 / 01526 等）：hook + ir_condition + effects。
+	for desc in AbilitySpecIrLoader.load_definition(definition_id, controller_id, card_id):
+		register(desc)
+	## Constant：玩家控制下场上武装（WHILE_IN_PLAY）；场景控制跳过（Lita「while you control」）。
+	arm_constants(card_id)
+
+
+## 执行已装载 Constant 的 effects（进场 / take_control 后）。
+func arm_constants(card_id: StringName) -> void:
+	if _ctx == null or card_id == &"":
+		return
+	if not AbilityVal.is_controlled_by_player(card_id, _ctx):
+		## 场景/遭遇控制：不武装，并卸掉此前玩家控制时挂上的 WHILE_IN_PLAY。
+		if _ctx.registrations != null:
+			_ctx.registrations.on_card_leave_play(card_id)
+		return
+	for desc in _descriptors:
+		if desc == null or desc.source_id != card_id:
+			continue
+		if desc.ability_kind != TriggeredAbilityDescriptor.AbilityKind.CONSTANT:
+			continue
+		if desc.composition == null:
+			continue
+		CompositionMount.resolve_ability(
+			_ctx,
+			desc.composition,
+			_effective_controller(desc),
+			desc.id,
+			desc.source_id
+		)
 
 
 func uninstall_by_source(source_id: StringName) -> void:
@@ -46,6 +76,9 @@ func uninstall_by_source(source_id: StringName) -> void:
 	for i in range(_descriptors.size() - 1, -1, -1):
 		if _descriptors[i].source_id == source_id:
 			_descriptors.remove_at(i)
+	## Constant WHILE_IN_PLAY 随源卡卸（控制权变更 / 退场）。
+	if _ctx.registrations != null:
+		_ctx.registrations.on_card_leave_play(source_id)
 
 
 func list_free_abilities(controller_id: StringName) -> Array[TriggeredAbilityDescriptor]:
@@ -113,7 +146,15 @@ func is_action_eligible(descriptor: TriggeredAbilityDescriptor) -> bool:
 	var inv := _ctx.state.registry.get_investigator(activator)
 	if inv == null or inv.actions_remaining < maxi(descriptor.action_cost, 1):
 		return false
-	return _source_playable(descriptor)
+	if not _source_playable(descriptor):
+		return false
+	## AbilitySpec IR Cond（Lita：not controlled_by_player）。
+	if descriptor.ir_condition != null:
+		if not AbilityCond.matches(
+			descriptor.ir_condition, _ctx, activator, {}, descriptor.source_id
+		):
+			return false
+	return true
 
 
 func list_action_abilities(controller_id: StringName) -> Array[TriggeredAbilityDescriptor]:
@@ -149,6 +190,9 @@ func _is_shared_activate_source(descriptor: TriggeredAbilityDescriptor) -> bool:
 	match card.zone:
 		AhcEnums.Zone.CURRENT_AGENDA, AhcEnums.Zone.CURRENT_ACT, AhcEnums.Zone.LOCATION_AREA:
 			return true
+		AhcEnums.Zone.PLAY_AREA, AhcEnums.Zone.THREAT_AREA:
+			## 非玩家控制剧情支援（Lita Parley）：活跃调查员可 Activate。
+			return not AbilityVal.is_controlled_by_player(descriptor.source_id, _ctx)
 		_:
 			return false
 
@@ -223,6 +267,18 @@ func _rebind_descriptor(
 			descriptor.definition_id,
 			bind
 		)
+	## AbilitySpec IR：按 ability_id 重绑（共享 Activate / Lita Parley）。
+	for raw in CardRegistry.ability_spec_ir(descriptor.definition_id):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var spec: Dictionary = raw
+		if StringName(str(spec.get("ability_id", ""))) != descriptor.id:
+			continue
+		var rebound := AbilitySpecIrLoader.from_spec(
+			spec, controller_id, descriptor.source_id, descriptor.definition_id
+		)
+		if rebound != null:
+			return rebound
 	descriptor.controller_id = controller_id
 	return descriptor
 
@@ -309,6 +365,20 @@ func _build_intent(descriptor: TriggeredAbilityDescriptor) -> InitiationIntent:
 		)
 		## 类型层判定；卡面「does not provoke…」靠限制类 SKIP_AOO（INIT_2B 读取分支）。
 		intent.provokes_aoo = descriptor.provokes_aoo()
+	elif descriptor.ability_kind == TriggeredAbilityDescriptor.AbilityKind.PLAY:
+		## 打出通道：PLAY_CARD（01522 timed Fast 等）— 支付/离手/弃置走 Initiation。
+		intent = InitiationIntent.play_card(
+			controller_id,
+			descriptor.source_id,
+			descriptor.resource_cost,
+			descriptor.action_cost,
+			descriptor.composition
+		)
+		## Fast 有时点：不耗行动、不借机（对称反应）。
+		if descriptor.play_form == &"fast_timing" or descriptor.play_form == &"fast_window":
+			intent.action_cost = 0
+			intent.provokes_aoo = false
+			intent.action_types = []
 	else:
 		intent = InitiationIntent.ability(controller_id, descriptor.composition)
 		intent.resource_cost = descriptor.resource_cost
@@ -316,6 +386,8 @@ func _build_intent(descriptor: TriggeredAbilityDescriptor) -> InitiationIntent:
 		intent.action_types = action_types
 	intent.source_id = descriptor.source_id
 	intent.ability_id = descriptor.id
+	if not descriptor.token_costs.is_empty():
+		intent.token_costs = descriptor.token_costs.duplicate(true)
 	return intent
 
 
@@ -329,6 +401,7 @@ func _install_handler(descriptor: TriggeredAbilityDescriptor) -> void:
 	handler.ability_id = descriptor.id
 	handler.player_initiated = descriptor.is_player_initiated()
 	handler.collect_condition = descriptor.collect_condition
+	handler.ir_condition = descriptor.ir_condition
 	if descriptor.affliction_filter != &"":
 		handler.affliction_filter = descriptor.affliction_filter
 	handler.take_self = descriptor.take_self
@@ -364,10 +437,16 @@ func _trigger_applies(descriptor: TriggeredAbilityDescriptor) -> bool:
 	var trigger := _ctx.sequences.current_trigger()
 	if trigger == null:
 		return true
-	## 敌人击败 Forced：仅本实例源卡响应。
+	## 敌人击败：敌卡 Forced 仅本实例；玩家反应/时点 Fast（you defeat）听任意击败。
 	if descriptor.match_kind == &"enemy_defeated":
 		var defeated_id: StringName = trigger.payload.get("enemy_id", &"") as StringName
-		return defeated_id != &"" and defeated_id == descriptor.source_id
+		if defeated_id == &"":
+			return false
+		if _ctx.state != null and _ctx.state.registry.get_enemy(descriptor.source_id) != null:
+			return defeated_id == descriptor.source_id
+		if CardRegistry.card_type(descriptor.definition_id) == &"enemy":
+			return defeated_id == descriptor.source_id
+		return true
 	## 敌人攻击 AFTER：仅本实例攻击源。
 	if descriptor.match_kind == &"enemy_attack":
 		var attacker_id: StringName = trigger.payload.get("enemy_id", &"") as StringName

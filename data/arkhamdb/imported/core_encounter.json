@@ -78,7 +78,83 @@
     "text": "The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.",
     "doom": 3,
     "back_text": "The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.",
-    "back_name": "A Lapse in Time"
+    "back_name": "A Lapse in Time",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01105:lead_choice",
+              "kind": "choose_branch",
+              "bind_key": "agenda_choice",
+              "candidates": {
+                "options": [
+                  "all_discard_random",
+                  "lead_horror_2"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "agenda_choice"
+                        }
+                      },
+                      {
+                        "lit": "all_discard_random"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "investigator": {
+                          "each_in": "investigators_in_game"
+                        },
+                        "zone": "hand",
+                        "amount": 1,
+                        "random": "true"
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.deal",
+                      "env": {
+                        "amount": 2,
+                        "target": "lead_investigator",
+                        "kind": "horror"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01106": {
     "definition_id": "01106",
@@ -105,7 +181,44 @@
     "text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.",
     "doom": 7,
     "back_text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.",
-    "back_name": "The Tunnels Below"
+    "back_name": "The Tunnels Below",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "lead_investigator",
+                "deck": "encounter_deck",
+                "include_discard": "true",
+                "discard_until_trait": "Ghoul",
+                "outcome": "draw",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01107": {
     "definition_id": "01107",
@@ -148,6 +261,118 @@
         "trigger": "At the end of the round",
         "index": 1
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.phase_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "phase"
+                },
+                {
+                  "lit": "enemy"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.move",
+              "env": {
+                "move_kind": "move",
+                "subject_unengaged_trait": "Ghoul",
+                "towards": "01115"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:1",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "target": {
+                  "ref": "source"
+                },
+                "per_ghoul_in": "01112,01115"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:2",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.scenario.resolution",
+              "env": {
+                "resolution_act_1_2": "R3",
+                "act_3_trauma": 1
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01108": {
@@ -176,7 +401,68 @@
     "ability_hints": [],
     "text": "Put into play the set-aside Hallway, Cellar, Attic, and Parlor.\nDiscard each enemy in the Study.\nPlace each investigator in the Hallway.\nRemove the Study from the game.",
     "back_text": "Put into play the set-aside Hallway, Cellar, Attic, and Parlor.\nDiscard each enemy in the Study.\nPlace each investigator in the Hallway.\nRemove the Study from the game.",
-    "back_name": "The Door on the Floor"
+    "back_name": "The Door on the Floor",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subjects": "01112,01113,01114,01115",
+                "destination": "in_play"
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "enemies_at": "01111"
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.move",
+              "env": {
+                "move_kind": "move_to",
+                "subject": {
+                  "each_in": "investigators_in_game"
+                },
+                "destination": "01112"
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.remove_from_game",
+              "env": {
+                "card": "01111"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01109": {
     "definition_id": "01109",
@@ -204,7 +490,49 @@
     "ability_hints": [],
     "text": "<b>Objective</b> - When the round ends, investigators in the hallway may, as a group, spend the requisite number of clues to advance.\nThe barrier blocking passage into the parlor has vanished. Reveal the Parlor.\nPut the set-aside Lita Chantler into play in the Parlor.\nSpawn the set-aside Ghoul Priest in the Hallway.",
     "back_text": "The barrier blocking passage into the parlor has vanished. Reveal the Parlor.\nPut the set-aside Lita Chantler into play in the Parlor.\nSpawn the set-aside Ghoul Priest in the Hallway.",
-    "back_name": "Breaking the Barrier"
+    "back_name": "Breaking the Barrier",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": "01117",
+                "destination": "01115"
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": "01116",
+                "destination": "01112"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01110": {
     "definition_id": "01110",
@@ -232,7 +560,52 @@
     "ability_hints": [],
     "text": "<b>Objective</b> - If the Ghoul Priest is Defeated, advance.\nThe lead investigator must decide (choose one):\n- It was never much of a home. Burn it down! <b>(→R1)</b>\n- This hell-pit is my home! No way are we burning it! <b>(→R2)</b>",
     "back_text": "The lead investigator must decide (choose one):\n- It was never much of a home. Burn it down! <b>(→R1)</b>\n- This hell-pit is my home! No way are we burning it! <b>(→R2)</b>",
-    "back_name": "Defending the Home"
+    "back_name": "Defending the Home",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01110:resolution",
+              "kind": "choose_branch",
+              "bind_key": "res_choice",
+              "candidates": {
+                "options": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.scenario.resolution",
+                  "env": {
+                    "resolution": "memory:res_choice"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01111": {
     "definition_id": "01111",
@@ -336,7 +709,60 @@
         "amount": 1,
         "direct": false
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject_kind"
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "step": "subject"
+                },
+                "kind": "horror"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01114": {
     "definition_id": "01114",
@@ -386,7 +812,60 @@
         "amount": 1,
         "direct": false
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject_kind"
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "step": "subject"
+                },
+                "kind": "damage"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01115": {
     "definition_id": "01115",
@@ -446,7 +925,34 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "resign",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "PARLOR_01115_ACTION_JSON"
   },
   "01116": {
     "definition_id": "01116",
@@ -519,7 +1025,8 @@
     "location": {},
     "encounter_code": "torch",
     "ability_hints": [
-      "reaction"
+      "reaction",
+      "action"
     ],
     "text": "While you control Lita Chantler, she gains:\n\"Each investigator at your location gets +1 [combat].\n[reaction] When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage.\"",
     "ability_segments": [
@@ -527,6 +1034,166 @@
         "kind": "reaction",
         "body": "When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage.\"",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "each_in": {
+                    "investigators_at": {
+                      "location_of": {
+                        "ref": "source"
+                      }
+                    }
+                  }
+                },
+                "lifetime": "while_in_play",
+                "stat": "skill_combat",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "reaction:0",
+        "ability_kind": "reaction",
+        "hook": {
+          "flow_id": "seq.skill_test.st_6_determine",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "success": true
+            },
+            {
+              "test_kind": "attack"
+            },
+            {
+              "eq": [
+                {
+                  "location_of": {
+                    "ref": "performing"
+                  }
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            },
+            {
+              "includes": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "target"
+                    },
+                    "field": "traits"
+                  }
+                },
+                {
+                  "lit": "Monster"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "performing",
+                "lifetime": "duration",
+                "duration": "this_skill_test",
+                "plan_kind": "attack_damage",
+                "op": "add",
+                "value": 1,
+                "apply_mode": "consume_choose_one_leg"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "action:parley",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "not": {
+            "controlled_by_player": {
+              "ref": "source"
+            }
+          }
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "difficulty": 4,
+                "test_kind": "parley"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": true
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.take_control",
+                            "env": {
+                              "card": {
+                                "ref": "source"
+                              },
+                              "controller": "controller"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -713,7 +1380,34 @@
       "kind": "clues",
       "metric": "clues",
       "compare": "highest"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "resign",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "PREDATOR_OR_PREY_01121A_ACTION_JSON"
   },
   "01121b": {
     "definition_id": "01121b",
@@ -759,7 +1453,36 @@
       "metric": "clues",
       "compare": "highest"
     },
-    "forbid_clues_while_engaged": true
+    "forbid_clues_while_engaged": true,
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "forbid_engaged_intent": "discover_or_spend_clues"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01122": {
     "definition_id": "01122",
@@ -818,7 +1541,34 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "resign",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "TIME_IS_RUNNING_SHORT_01122_ACTION_JSON"
   },
   "01123": {
     "definition_id": "01123",
@@ -854,6 +1604,72 @@
         "kind": "action",
         "body": "The investigators spend 2 clues per investigator, as a group: Draw the top card of the Cultist deck.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_clue",
+              "env": {
+                "per_investigator": 2,
+                "group": "true"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.encounter",
+              "env": {
+                "amount": 1,
+                "deck": "cultist_deck"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.scenario.resolution",
+              "env": {
+                "resolution": "R1"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -900,7 +1716,49 @@
         "body": "Draw 1 card and gain 1 resource. (Limit once per turn.)",
         "index": 1
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "turn"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "and": {
+              "left": {
+                "flow": {
+                  "flow_id": "seq.draw.investigator",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              },
+              "right": {
+                "flow": {
+                  "flow_id": "seq.effect.gain_resource",
+                  "env": {
+                    "amount": 1,
+                    "investigator": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "YOUR_HOUSE_01124_ACTION_JSON"
   },
   "01125": {
     "definition_id": "01125",
@@ -984,7 +1842,36 @@
         "template": "draw",
         "amount": 3
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.draw.investigator",
+              "env": {
+                "amount": 3,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01127": {
     "definition_id": "01127",
@@ -1021,6 +1908,39 @@
         "kind": "action",
         "body": "Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "triggerer",
+                "deck": "investigator_deck",
+                "card_type": "asset",
+                "trait": "Ally",
+                "pick": 1,
+                "outcome": "add_to_hand",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -1060,7 +1980,37 @@
         "body": "Heal 3 damage. (Limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "damage",
+                "amount": 3,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01129": {
     "definition_id": "01129",
@@ -1097,6 +2047,39 @@
         "kind": "action",
         "body": "Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "investigator": "triggerer",
+                "deck": "investigator_deck",
+                "top": 6,
+                "trait_any": "Tome,Spell",
+                "pick": 1,
+                "outcome": "add_to_hand",
+                "shuffle": "true"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -1152,7 +2135,36 @@
         "template": "gain_resources",
         "amount": 3
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.gain_resource",
+              "env": {
+                "amount": 3,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01131": {
     "definition_id": "01131",
@@ -1190,7 +2202,37 @@
         "body": "Heal 3 horror. (Limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "game"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "horror",
+                "amount": 3,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01132": {
     "definition_id": "01132",
@@ -1219,7 +2261,42 @@
     },
     "encounter_code": "arkham",
     "ability_hints": [],
-    "text": "While you are in Easttown, reduce the cost of each [[Ally]] asset you play by 2."
+    "text": "While you are in Easttown, reduce the cost of each [[Ally]] asset you play by 2.",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "each_in": {
+                    "investigators_at": {
+                      "ref": "source"
+                    }
+                  }
+                },
+                "lifetime": "while_in_play",
+                "play_cost_delta": -2,
+                "card_type": "asset",
+                "trait": "Ally"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01133": {
     "definition_id": "01133",
@@ -1258,7 +2335,130 @@
         "trigger": "After you enter the Graveyard",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject_kind"
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 3,
+                "investigator": {
+                  "step": "subject"
+                }
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "ask": {
+                            "ask_id": "01133:fail",
+                            "kind": "choose_branch",
+                            "bind_key": "fail_choice",
+                            "cont": {
+                              "if": {
+                                "pred": {
+                                  "eq": [
+                                    {
+                                      "memory": {
+                                        "key": "fail_choice"
+                                      }
+                                    },
+                                    {
+                                      "lit": "horror"
+                                    }
+                                  ]
+                                },
+                                "then": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.deal",
+                                    "env": {
+                                      "amount": 2,
+                                      "target": {
+                                        "step": "subject"
+                                      },
+                                      "kind": "horror"
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.move",
+                                    "env": {
+                                      "move_kind": "move_to",
+                                      "subject": {
+                                        "step": "subject"
+                                      },
+                                      "destination": "01125"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "candidates": {
+                              "options": [
+                                "horror",
+                                "rivertown"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "GRAVEYARD_01133_FORCED_JSON"
   },
   "01134": {
     "definition_id": "01134",
@@ -1296,7 +2496,47 @@
         "body": "Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "group_once_per": "game"
+        },
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_resources",
+              "env": {
+                "amount": 5,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.gain_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "triggerer",
+                "source": "token_pool"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "NORTHSIDE_01134_ACTION_JSON"
   },
   "01135": {
     "definition_id": "01135",
@@ -1333,7 +2573,73 @@
         "body": "You must either (choose one): Spend 1 clue or take 2 damage.",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01135:revelation",
+              "kind": "choose_branch",
+              "bind_key": "revelation_choice",
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "revelation_choice"
+                        }
+                      },
+                      {
+                        "lit": "spend_clue"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.spend_clue",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.deal",
+                      "env": {
+                        "amount": 2,
+                        "target": "triggerer",
+                        "kind": "damage"
+                      }
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "options": [
+                  "spend_clue",
+                  "take_damage"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "HUNTING_SHADOW_01135_REVELATION_JSON"
   },
   "01136": {
     "definition_id": "01136",
@@ -1369,7 +2675,98 @@
         "index": 0,
         "if_kind": "condition"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "ref": "triggerer"
+                      },
+                      "name": "clues"
+                    }
+                  },
+                  "op": "eq",
+                  "right": {
+                    "lit": 0
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "source",
+                    "lifetime": "duration",
+                    "duration": "this_revelation",
+                    "keyword": "surge"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "intellect",
+                    "difficulty": 4
+                  },
+                  "inserts": [
+                    {
+                      "at": "in_st_7_batch",
+                      "body": [
+                        {
+                          "if": {
+                            "pred": {
+                              "success": false
+                            },
+                            "then": {
+                              "flow": {
+                                "flow_id": "seq.effect.place_clue",
+                                "env": {
+                                  "amount": {
+                                    "step": "fail_by"
+                                  },
+                                  "from": "triggerer",
+                                  "to": {
+                                    "location_of": {
+                                      "ref": "triggerer"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "pass": null
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "FALSE_LEAD_01136_REVELATION_JSON"
   },
   "01137": {
     "definition_id": "01137",
@@ -1415,7 +2812,43 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Downtown"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.enemy.attack",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "damage",
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01138": {
     "definition_id": "01138",
@@ -1461,7 +2894,47 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Graveyard"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "investigator": "triggerer",
+                "zone": "hand",
+                "amount": 4
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01139": {
     "definition_id": "01139",
@@ -1507,7 +2980,46 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Miskatonic University"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_clue",
+              "env": {
+                "amount": 2,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01140": {
     "definition_id": "01140",
@@ -1552,7 +3064,46 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Northside"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "parley",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_resources",
+              "env": {
+                "amount": 5,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01141": {
     "definition_id": "01141",
@@ -1598,7 +3149,42 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "St. Mary's Hospital"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.evade",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": "victory_display"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01142": {
     "definition_id": "01142",
@@ -1650,7 +3236,56 @@
     "text": "Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.",
     "doom": 4,
     "back_text": "Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.",
-    "back_name": "Death to the Intruders"
+    "back_name": "Death to the Intruders",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "then": {
+              "before": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "deck": "encounter_deck",
+                    "include_discard": "true",
+                    "discard_until_trait": "Monster",
+                    "spawn_at": "01149",
+                    "bind_picked": "spawned_monster"
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.place_doom",
+                  "env": {
+                    "amount": 1,
+                    "target": "memory:spawned_monster"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01144": {
     "definition_id": "01144",
@@ -1677,7 +3312,128 @@
     "text": "Each enemy gets +1 fight and +1 evade.\nIn player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.",
     "doom": 5,
     "back_text": "In player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.",
-    "back_name": "The Will of Umôrdhoth"
+    "back_name": "The Will of Umôrdhoth",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "each_in": {
+                    "matching": {
+                      "entity": "enemy",
+                      "zones": [
+                        "play"
+                      ]
+                    }
+                  }
+                },
+                "lifetime": "while_in_play",
+                "stat": "enemy_fight",
+                "op": "add",
+                "value": 1
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "each_in": {
+                    "matching": {
+                      "entity": "enemy",
+                      "zones": [
+                        "play"
+                      ]
+                    }
+                  }
+                },
+                "lifetime": "while_in_play",
+                "stat": "enemy_evade",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 6,
+                "investigator": {
+                  "each_in": "investigators_in_game"
+                }
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.search",
+                            "env": {
+                              "deck": "collection",
+                              "trait": "Madness",
+                              "weakness": "true",
+                              "outcome": "add_to_hand"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
   },
   "01145": {
     "definition_id": "01145",
@@ -1715,6 +3471,41 @@
         "trigger": "When this agenda advances",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.agenda.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": "01157",
+                "destination": "01156",
+                "ensure_location": "01156",
+                "on_defeat_resolution": "R2"
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01146": {
@@ -1743,7 +3534,50 @@
     "ability_hints": [],
     "text": "Put the set-aside Ritual Site into play if it is not already in play.\nSearch the collection for each enemy recorded in your Campaign Log under \"Cultists Who Got Away,\" and spawn those enemies at the Main Path.",
     "back_text": "Put the set-aside Ritual Site into play if it is not already in play.\nSearch the collection for each enemy recorded in your Campaign Log under \"Cultists Who Got Away,\" and spawn those enemies at the Main Path.",
-    "back_name": "Unveiling the Plan"
+    "back_name": "Unveiling the Plan",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": "01156",
+                "destination": "in_play"
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "deck": "collection",
+                "campaign_log_key": "cultists_who_got_away",
+                "spawn_at": "01149"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01147": {
     "definition_id": "01147",
@@ -1771,7 +3605,42 @@
     "ability_hints": [],
     "text": "<b>Objective</b> - If an investigator enters the Ritual Site, advance.\nShuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.",
     "back_text": "Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.",
-    "back_name": "Last Rites"
+    "back_name": "Last Rites",
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.search",
+              "env": {
+                "deck": "encounter_deck",
+                "include_discard": "true",
+                "discard_until_enemy_count": "1_or_2_if_3p",
+                "spawn_at": "01156"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01148": {
     "definition_id": "01148",
@@ -1807,6 +3676,114 @@
         "kind": "action",
         "body": "Spend 1 clue: Test [willpower] (3) or [agility] (3). If you succeed, place 1 clue on this Act.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.spend_clue",
+              "env": {
+                "amount": 1,
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01148:skill_choice",
+              "kind": "choose_branch",
+              "bind_key": "ritual_skill",
+              "candidates": {
+                "options": [
+                  "willpower",
+                  "agility"
+                ]
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "memory:ritual_skill",
+                    "difficulty": 3,
+                    "investigator": "triggerer"
+                  },
+                  "inserts": [
+                    {
+                      "at": "in_st_7_batch",
+                      "body": [
+                        {
+                          "if": {
+                            "pred": {
+                              "success": true
+                            },
+                            "then": {
+                              "flow": {
+                                "flow_id": "seq.effect.place_clue",
+                                "env": {
+                                  "amount": 1,
+                                  "to": {
+                                    "ref": "source"
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "pass": null
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.act.advance",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.scenario.resolution",
+              "env": {
+                "resolution": "R1"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -1869,7 +3846,34 @@
         ],
         "translation": "full_expand"
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "action_type": "resign",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.resign",
+              "env": {
+                "investigator": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "MAIN_PATH_01149_ACTION_JSON"
   },
   "01150": {
     "definition_id": "01150",
@@ -1908,7 +3912,105 @@
         "trigger": "After you enter this location",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject_kind"
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "destination"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 4,
+                "investigator": {
+                  "step": "subject"
+                }
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "and": {
+                            "left": {
+                              "flow": {
+                                "flow_id": "seq.effect.deal",
+                                "env": {
+                                  "amount": 1,
+                                  "target": {
+                                    "step": "subject"
+                                  },
+                                  "kind": "damage"
+                                }
+                              }
+                            },
+                            "right": {
+                              "flow": {
+                                "flow_id": "seq.effect.deal",
+                                "env": {
+                                  "amount": 1,
+                                  "target": {
+                                    "step": "subject"
+                                  },
+                                  "kind": "horror"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "ARKHAM_WOODS_01150_FORCED_JSON"
   },
   "01151": {
     "definition_id": "01151",
@@ -1947,6 +4049,84 @@
         "trigger": "When you move out of this location",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.effect.move",
+          "slot": "WOULD"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject_kind"
+                },
+                {
+                  "lit": "investigator"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "origin"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "intellect",
+                "difficulty": 3,
+                "investigator": {
+                  "step": "subject"
+                }
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.interrupt.cancel",
+                            "env": {
+                              "target_kind": "sequence",
+                              "sequence": "current"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
     ]
   },
   "01152": {
@@ -1976,7 +4156,36 @@
     },
     "encounter_code": "tentacles",
     "ability_hints": [],
-    "text": "This location is investigated using [willpower] instead of the skill indicated by the investigation attempt."
+    "text": "This location is investigated using [willpower] instead of the skill indicated by the investigation attempt.",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "investigation_skill_override": "willpower"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01153": {
     "definition_id": "01153",
@@ -2005,7 +4214,36 @@
     },
     "encounter_code": "tentacles",
     "ability_hints": [],
-    "text": "This location is investigated using [agility] instead of the skill indicated by the investigation attempt."
+    "text": "This location is investigated using [agility] instead of the skill indicated by the investigation attempt.",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "investigation_skill_override": "agility"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01154": {
     "definition_id": "01154",
@@ -2034,7 +4272,36 @@
     },
     "encounter_code": "tentacles",
     "ability_hints": [],
-    "text": "This location is investigated using [combat] instead of the skill indicated by the investigation attempt."
+    "text": "This location is investigated using [combat] instead of the skill indicated by the investigation attempt.",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "investigation_skill_override": "combat"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01155": {
     "definition_id": "01155",
@@ -2072,7 +4339,76 @@
         "body": "Heal 1 damage or heal 1 horror. (Limit once per turn.)",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": {
+          "once_per": "turn"
+        },
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01155:heal",
+              "kind": "choose_branch",
+              "bind_key": "heal_choice",
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "heal_choice"
+                        }
+                      },
+                      {
+                        "lit": "damage"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.heal",
+                      "env": {
+                        "kind": "damage",
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.heal",
+                      "env": {
+                        "kind": "horror",
+                        "amount": 1,
+                        "investigator": "triggerer"
+                      }
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "options": [
+                  "damage",
+                  "horror"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01156": {
     "definition_id": "01156",
@@ -2110,6 +4446,70 @@
         "body": "Add clues to it until it has 2 clues per investigator on it.",
         "trigger": "At the end of the round, if there are fewer than 2 clues per investigator on Ritual Site",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            },
+            {
+              "cmp": {
+                "left": {
+                  "char": {
+                    "of": {
+                      "ref": "source"
+                    },
+                    "name": "clues"
+                  }
+                },
+                "op": "lt",
+                "right": {
+                  "mul": [
+                    {
+                      "count": {
+                        "set": "investigators_in_game"
+                      }
+                    },
+                    {
+                      "lit": 2
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_clue",
+              "env": {
+                "to": {
+                  "ref": "source"
+                },
+                "fill_to_per_investigator": 2
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -2165,6 +4565,77 @@
         "index": 1,
         "if_kind": "condition"
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.turn.end",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.ready",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "card",
+                    "zones": [
+                      "play"
+                    ],
+                    "owned_by": {
+                      "ref": "triggerer"
+                    },
+                    "card_code": "01117"
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.scenario.resolution",
+              "env": {
+                "resolution": "R3"
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01158": {
@@ -2199,6 +4670,138 @@
         "kind": "revelation",
         "body": "Test [willpower] (5). For each point you fail by, you must either (choose one): Choose and discard a card from your hand, or take 1 damage and 1 horror.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 5,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "repeat": {
+                            "times": {
+                              "step": "fail_by"
+                            },
+                            "body": [
+                              {
+                                "ask": {
+                                  "ask_id": "01158:fail_point",
+                                  "kind": "choose_branch",
+                                  "bind_key": "wrath_choice",
+                                  "candidates": {
+                                    "options": [
+                                      "discard_hand",
+                                      "damage_and_horror"
+                                    ]
+                                  },
+                                  "cont": {
+                                    "if": {
+                                      "pred": {
+                                        "eq": [
+                                          {
+                                            "memory": {
+                                              "key": "wrath_choice"
+                                            }
+                                          },
+                                          {
+                                            "lit": "discard_hand"
+                                          }
+                                        ]
+                                      },
+                                      "then": {
+                                        "ask": {
+                                          "ask_id": "01158:discard_card",
+                                          "kind": "target_entity",
+                                          "bind_key": "picked_card",
+                                          "candidates": {
+                                            "filter": {
+                                              "entity": "card",
+                                              "zones": [
+                                                "hand"
+                                              ],
+                                              "owned_by": {
+                                                "ref": "triggerer"
+                                              }
+                                            }
+                                          },
+                                          "cont": {
+                                            "flow": {
+                                              "flow_id": "seq.effect.discard_card",
+                                              "env": {
+                                                "card": "memory:picked_card"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "and": {
+                                          "left": {
+                                            "flow": {
+                                              "flow_id": "seq.effect.deal",
+                                              "env": {
+                                                "amount": 1,
+                                                "target": "triggerer",
+                                                "kind": "damage"
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "flow": {
+                                              "flow_id": "seq.effect.deal",
+                                              "env": {
+                                                "amount": 1,
+                                                "target": "triggerer",
+                                                "kind": "horror"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -2342,7 +4945,63 @@
         "body": "Test [agility] (3). For each point you fail by, take 1 damage.",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "agility",
+                "difficulty": 3
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.deal",
+                            "env": {
+                              "amount": {
+                                "step": "fail_by"
+                              },
+                              "target": "triggerer",
+                              "kind": "damage"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "GRASPING_HANDS_01162_REVELATION_JSON"
   },
   "01163": {
     "definition_id": "01163",
@@ -2377,7 +5036,63 @@
         "body": "Test [willpower] (3). For each point you fail by, take 1 horror.",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 3
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.deal",
+                            "env": {
+                              "amount": {
+                                "step": "fail_by"
+                              },
+                              "target": "triggerer",
+                              "kind": "horror"
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "ROTTING_REMAINS_01163_REVELATION_JSON"
   },
   "01164": {
     "definition_id": "01164",
@@ -2444,6 +5159,123 @@
           }
         }
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": {
+                  "threat_area_of": {
+                    "ref": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "triggerer",
+                "lifetime": "while_in_play",
+                "first_action_extra_cost": "move,fight,evade",
+                "extra_actions": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.turn.end",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "ref": "triggerer"
+            },
+            {
+              "ref": "active_investigator"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 3,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": true
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.discard_card",
+                            "env": {
+                              "card": {
+                                "ref": "source"
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
     ]
   },
   "01165": {
@@ -2504,6 +5336,95 @@
         "trigger": "At the end of the round",
         "template": "discard_source"
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": {
+                  "threat_area_of": {
+                    "ref": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "triggerer",
+                "lifetime": "while_in_play",
+                "forbid_intent": "play_asset_or_event"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01166": {
@@ -2539,7 +5460,44 @@
         "body": "Place 1 doom on the current agenda. This effect can cause the current agenda to advance.",
         "index": 0
       }
-    ]
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "then": {
+              "before": {
+                "flow": {
+                  "flow_id": "seq.effect.place_doom",
+                  "env": {
+                    "amount": 1,
+                    "target": "current_agenda"
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.agenda.advance",
+                  "env": {}
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ability_spec_ir_source": "arkham_rules::ability_ir"
   },
   "01167": {
     "definition_id": "01167",
@@ -2573,6 +5531,119 @@
         "kind": "revelation",
         "body": "Test [willpower] (4). If you fail, choose and discard 1 asset you control (if you cannot, take 2 damage instead).",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 4,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "if": {
+                            "pred": {
+                              "cmp": {
+                                "left": {
+                                  "count": {
+                                    "set": {
+                                      "matching": {
+                                        "entity": "card",
+                                        "zones": [
+                                          "play"
+                                        ],
+                                        "card_types": [
+                                          "asset"
+                                        ],
+                                        "owned_by": {
+                                          "ref": "triggerer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "op": "ge",
+                                "right": {
+                                  "lit": 1
+                                }
+                              }
+                            },
+                            "then": {
+                              "ask": {
+                                "ask_id": "01167:discard_asset",
+                                "kind": "target_entity",
+                                "bind_key": "picked_asset",
+                                "candidates": {
+                                  "filter": {
+                                    "entity": "card",
+                                    "zones": [
+                                      "play"
+                                    ],
+                                    "card_types": [
+                                      "asset"
+                                    ],
+                                    "owned_by": {
+                                      "ref": "triggerer"
+                                    }
+                                  }
+                                },
+                                "cont": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.discard_card",
+                                    "env": {
+                                      "card": "memory:picked_asset"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "flow": {
+                                "flow_id": "seq.effect.deal",
+                                "env": {
+                                  "amount": 2,
+                                  "target": "triggerer",
+                                  "kind": "damage"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -2626,6 +5697,114 @@
         "status": "effect_only",
         "trigger": "After attached location is successfully investigated",
         "template": "discard_source"
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.attach",
+              "env": {
+                "card": {
+                  "ref": "source"
+                },
+                "target": {
+                  "location_of": {
+                    "ref": "triggerer"
+                  }
+                },
+                "limit_per_location": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                },
+                "lifetime": "while_in_play",
+                "stat": "shroud",
+                "op": "add",
+                "value": 2
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.skill_test.st_6_determine",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "success": true
+            },
+            {
+              "test_kind": "investigation"
+            },
+            {
+              "eq": [
+                {
+                  "step": "location"
+                },
+                {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -2685,7 +5864,70 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Any empty location"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.zone.move",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "subject"
+                },
+                {
+                  "ref": "source"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "origin"
+                  }
+                },
+                {
+                  "lit": "out_of_play"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "zone_of": {
+                    "step": "destination"
+                  }
+                },
+                {
+                  "lit": "in_play"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01170": {
     "definition_id": "01170",
@@ -2733,7 +5975,56 @@
     "spawn_instruction": {
       "selector": "named_location",
       "location_title": "Any empty location"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.phase_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "all": [
+            {
+              "eq": [
+                {
+                  "step": "phase"
+                },
+                {
+                  "lit": "mythos"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "step": "boundary"
+                },
+                {
+                  "lit": "ends"
+                }
+              ]
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.place_doom",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01171": {
     "definition_id": "01171",
@@ -2767,6 +6058,71 @@
         "kind": "revelation",
         "body": "Place 2 doom on the nearest [[Cultist]] enemy. If there are no [[Cultist]] enemies in play, search the encounter deck and discard pile for a [[Cultist]] enemy and draw it. Shuffle the encounter deck.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "matching": {
+                          "entity": "enemy",
+                          "zones": [
+                            "play"
+                          ],
+                          "traits": [
+                            "Cultist"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.place_doom",
+                  "env": {
+                    "amount": 2,
+                    "target_nearest_trait": "Cultist"
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.search",
+                  "env": {
+                    "area": "encounter_deck_and_discard",
+                    "filter_trait": "Cultist",
+                    "take_count": 1,
+                    "then_draw": "true",
+                    "shuffle": "encounter_deck"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -2803,7 +6159,36 @@
     "location": {},
     "encounter_code": "nightgaunts",
     "ability_hints": [],
-    "text": "Hunter.\nWhile attempting to evade Hunting Nightgaunt, double the negative modifier of each revealed chaos token."
+    "text": "Hunter.\nWhile attempting to evade Hunting Nightgaunt, double the negative modifier of each revealed chaos token.",
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "test_kind": "evasion_attempt"
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "double_negative_chaos_modifiers": "true"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01173": {
     "definition_id": "01173",
@@ -2835,6 +6220,116 @@
         "kind": "revelation",
         "body": "Test [agility] (4). If you fail, take 1 damage and 1 horror. Then, disengage from each non-[[Nightgaunt]] enemy engaged with you and move to a [[Central]] location.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "agility",
+                "difficulty": 4,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "then": {
+                            "before": {
+                              "and": {
+                                "left": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.deal",
+                                    "env": {
+                                      "amount": 1,
+                                      "target": "triggerer",
+                                      "kind": "damage"
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.deal",
+                                    "env": {
+                                      "amount": 1,
+                                      "target": "triggerer",
+                                      "kind": "horror"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "then": {
+                              "and": {
+                                "left": {
+                                  "flow": {
+                                    "flow_id": "seq.effect.disengage",
+                                    "env": {
+                                      "investigator": "triggerer",
+                                      "exclude_trait": "Nightgaunt"
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "ask": {
+                                    "ask_id": "01173:central_loc",
+                                    "kind": "target_entity",
+                                    "bind_key": "picked_location",
+                                    "candidates": {
+                                      "filter": {
+                                        "entity": "location",
+                                        "traits": [
+                                          "Central"
+                                        ]
+                                      }
+                                    },
+                                    "cont": {
+                                      "flow": {
+                                        "flow_id": "seq.effect.move",
+                                        "env": {
+                                          "move_kind": "move_to",
+                                          "subject": "triggerer",
+                                          "destination": "memory:picked_location"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -2877,6 +6372,128 @@
         "body": "Test [combat] (4) to break down the door or [agility] (4) to pick the locks. If you succeed, discard Locked Door.",
         "index": 1
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.attach",
+              "env": {
+                "card": {
+                  "ref": "source"
+                },
+                "target_most_clues_without": "01174"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                },
+                "lifetime": "while_in_play",
+                "forbid_intent": "investigate"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01174:skill_choice",
+              "kind": "choose_branch",
+              "bind_key": "door_skill",
+              "candidates": {
+                "options": [
+                  "combat",
+                  "agility"
+                ]
+              },
+              "cont": {
+                "flow": {
+                  "flow_id": "seq.skill_test",
+                  "env": {
+                    "skill": "memory:door_skill",
+                    "difficulty": 4,
+                    "investigator": "triggerer"
+                  },
+                  "inserts": [
+                    {
+                      "at": "in_st_7_batch",
+                      "body": [
+                        {
+                          "if": {
+                            "pred": {
+                              "success": true
+                            },
+                            "then": {
+                              "flow": {
+                                "flow_id": "seq.effect.discard_card",
+                                "env": {
+                                  "card": {
+                                    "ref": "source"
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "pass": null
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01175": {
@@ -2918,7 +6535,70 @@
       "metric": "skill",
       "compare": "lowest",
       "skill": "willpower"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "matching": {
+                    "entity": "investigator",
+                    "engaged_with": {
+                      "ref": "source"
+                    },
+                    "max_remaining_sanity": 4
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "stat": "enemy_fight",
+                "op": "add",
+                "value": 1
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": {
+                  "ref": "source"
+                },
+                "lifetime": "while_in_play",
+                "stat": "enemy_evade",
+                "op": "add",
+                "value": 1
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01176": {
     "definition_id": "01176",
@@ -2952,6 +6632,78 @@
         "kind": "revelation",
         "body": "Test [willpower] (4). If you fail, take 2 horror and search your deck for a [[Madness]] weakness. Draw that card and shuffle your deck.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 4,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": false
+                        },
+                        "then": {
+                          "and": {
+                            "left": {
+                              "flow": {
+                                "flow_id": "seq.effect.deal",
+                                "env": {
+                                  "amount": 2,
+                                  "target": "triggerer",
+                                  "kind": "horror"
+                                }
+                              }
+                            },
+                            "right": {
+                              "flow": {
+                                "flow_id": "seq.effect.search",
+                                "env": {
+                                  "investigator": "triggerer",
+                                  "deck": "investigator_deck",
+                                  "trait": "Madness",
+                                  "weakness": "true",
+                                  "pick": 1,
+                                  "outcome": "draw",
+                                  "shuffle": "true"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   },
@@ -2996,6 +6748,98 @@
         "trigger": "When Yithian Observer attacks you",
         "index": 0
       }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.enemy.attack",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "cards_in_hand_of": {
+                          "step": "target"
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "investigator": {
+                      "step": "target"
+                    },
+                    "zone": "hand",
+                    "amount": 1,
+                    "random": "true"
+                  }
+                }
+              },
+              "else": {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": {
+                          "ref": "source"
+                        },
+                        "lifetime": "duration",
+                        "duration": "this_attack",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  },
+                  "right": {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": {
+                          "ref": "source"
+                        },
+                        "lifetime": "duration",
+                        "duration": "this_attack",
+                        "plan_kind": "attack_horror",
+                        "op": "add",
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
     ]
   },
   "01178": {
@@ -3032,6 +6876,94 @@
         "kind": "revelation",
         "body": "You must either (choose one): draw 2 cards and place 2 doom on the current agenda (this effect can cause the current agenda to advance), or take 2 horror.",
         "index": 0
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "ask": {
+              "ask_id": "01178:choice",
+              "kind": "choose_branch",
+              "bind_key": "power_choice",
+              "candidates": {
+                "options": [
+                  "draw_and_doom",
+                  "take_horror"
+                ]
+              },
+              "cont": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "memory": {
+                          "key": "power_choice"
+                        }
+                      },
+                      {
+                        "lit": "draw_and_doom"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.draw.investigator",
+                          "env": {
+                            "amount": 2,
+                            "investigator": "triggerer"
+                          }
+                        }
+                      },
+                      "right": {
+                        "then": {
+                          "before": {
+                            "flow": {
+                              "flow_id": "seq.effect.place_doom",
+                              "env": {
+                                "amount": 2,
+                                "target": "current_agenda"
+                              }
+                            }
+                          },
+                          "then": {
+                            "flow": {
+                              "flow_id": "seq.agenda.advance",
+                              "env": {}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.effect.deal",
+                      "env": {
+                        "amount": 2,
+                        "target": "triggerer",
+                        "kind": "horror"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -3082,7 +7014,43 @@
       "metric": "skill",
       "compare": "lowest",
       "skill": "agility"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.framework.round_boundary",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "boundary"
+            },
+            {
+              "lit": "ends"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.heal",
+              "env": {
+                "kind": "damage",
+                "amount": 2,
+                "target": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01180": {
     "definition_id": "01180",
@@ -3140,6 +7108,48 @@
         "amount": 1,
         "direct": false,
         "target": "each_at_source_location"
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.enemy.defeat",
+          "slot": "WHEN"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "each_in": {
+                    "investigators_at": {
+                      "location_of": {
+                        "ref": "source"
+                      }
+                    }
+                  }
+                },
+                "kind": "horror"
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -3206,7 +7216,43 @@
       "metric": "skill",
       "compare": "lowest",
       "skill": "combat"
-    }
+    },
+    "ability_spec_ir": [
+      {
+        "ability_id": "forced:0",
+        "ability_kind": "forced",
+        "hook": {
+          "flow_id": "seq.engage",
+          "slot": "AFTER"
+        },
+        "condition": {
+          "eq": [
+            {
+              "step": "subject"
+            },
+            {
+              "ref": "source"
+            }
+          ]
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.deal",
+              "env": {
+                "amount": 1,
+                "target": {
+                  "step": "target"
+                },
+                "kind": "horror"
+              }
+            }
+          }
+        ]
+      }
+    ]
   },
   "01182": {
     "definition_id": "01182",
@@ -3275,6 +7321,129 @@
             "template": "discard_source"
           }
         }
+      }
+    ],
+    "ability_spec_ir": [
+      {
+        "ability_id": "revelation:0",
+        "ability_kind": "revelation",
+        "hook": {
+          "flow_id": "seq.encounter.revelation",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.zone.move",
+              "env": {
+                "subject": {
+                  "ref": "source"
+                },
+                "destination": {
+                  "threat_area_of": {
+                    "ref": "triggerer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "constant:0",
+        "ability_kind": "constant",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "triggerer",
+                "lifetime": "while_in_play",
+                "stat": "skill_willpower",
+                "op": "sub",
+                "value": 1
+              }
+            }
+          },
+          {
+            "flow": {
+              "flow_id": "seq.effect.register",
+              "env": {
+                "bearer": "triggerer",
+                "lifetime": "while_in_play",
+                "stat": "sanity",
+                "op": "sub",
+                "value": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ability_id": "action:0",
+        "ability_kind": "action",
+        "hook": {
+          "flow_id": "seq.ability.resolve",
+          "slot": "RESOLVE"
+        },
+        "condition": {
+          "always": null
+        },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "flow": {
+              "flow_id": "seq.skill_test",
+              "env": {
+                "skill": "willpower",
+                "difficulty": 3,
+                "investigator": "triggerer"
+              },
+              "inserts": [
+                {
+                  "at": "in_st_7_batch",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "success": true
+                        },
+                        "then": {
+                          "flow": {
+                            "flow_id": "seq.effect.discard_card",
+                            "env": {
+                              "card": {
+                                "ref": "source"
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     ]
   }

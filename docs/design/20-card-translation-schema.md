@@ -40,7 +40,7 @@
 |---|---|---|
 | `template` | 叶种类 | 所有步 |
 | `flow_id` | nest 目标命名流程 | **仅** nest 叶（C） |
-| `filter` / `trait` / `at` / `trait_exclude` / `traits` / `keywords` / `exhausted` | [CandidateFilter](21-selection-spec.md)（预设字符串或对象） | A |
+| `filter` / `at` / `traits`（极性 `all`/`any`/`none`）/ `keywords` / `exhausted` | [CandidateFilter](21-selection-spec.md)（**禁** `elite` / `trait_exclude` / `traits_any` 平行糖） | A |
 | `preds` / `for_intent`（可选预筛） | 候选管线 N + 可选优化；Restriction 真相在 V dry-run（[21 §3.1](21-selection-spec.md)） | A |
 | `min` / `max` / `min_picks` / `max_picks` | 选择基数 | A（`pick_multi` / `select`） |
 | `bind` | `{key, shape}` ChoiceBind；或扁平 `memory_key` | A |
@@ -207,7 +207,7 @@ pick_target
 no_provoke_aoo                         # B · SKIP_AOO（行动开始挂）
 pick_target → memory:picked_enemy      # A · 确认并记录
 suppress_auto_engage @ memory:…        # B · 抑制自动交战
-nest seq.effect.move                   # C · 移入 subject=enemy（仍进 auto-engage；B 使其分支）
+nest seq.effect.move                   # C · 移入 subject_kind=enemy（仍进 auto-engage；B 使其分支）
 nest seq.engage mode=effect            # C · 明示交战（消费同一指称）
 ```
 
@@ -220,7 +220,7 @@ nest seq.engage mode=effect            # C · 明示交战（消费同一指称�
 | `no_provoke_aoo` | B | 无参；Initiation 挂 `SKIP_AOO` |
 | `pick_target` | A | `filter` / `prompt_id` / `memory_key` |
 | `suppress_auto_engage` | B | `enemy: memory:picked_enemy` |
-| `nest_enemy_move_to` | C | `seq.effect.move` subject=enemy，`move_kind=move`（沿连接） |
+| `nest_enemy_move_to` | C | `seq.effect.move` subject_kind=enemy，`move_kind=move`（沿连接） |
 | `move_enemy_to` | C | 同核 `move_kind=move_to`（无视连接）；默认不 auto engage |
 | `nest_move_attachment_to` | C | 同核 subject=attachment，`move_kind=move_to` |
 | `nest_move_marker_to` | C | 同核 subject=marker，`move_kind=move_to` |

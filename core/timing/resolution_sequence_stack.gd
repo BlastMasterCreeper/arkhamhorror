@@ -55,6 +55,29 @@ func current_trigger() -> TriggeringCondition:
 	return _frames[_frames.size() - 1].trigger
 
 
+## 栈帧自顶（当前）到底（最外）；Val `causing` 多跳祖先遍历用。
+func frame_triggers_top_down() -> Array[TriggeringCondition]:
+	var out: Array[TriggeringCondition] = []
+	for i in range(_frames.size() - 1, -1, -1):
+		var frame: ResolutionSequenceFrame = _frames[i]
+		if frame != null and frame.trigger != null:
+			out.append(frame.trigger)
+	return out
+
+
+## 自当前帧向上找最近 `flow_id` 匹配的祖先信封（含当前）。
+func nearest_ancestor_trigger(land_flow_id: StringName) -> TriggeringCondition:
+	if land_flow_id == &"":
+		return null
+	for t in frame_triggers_top_down():
+		if t.flow_id == land_flow_id:
+			return t
+		## 兼容未戳 flow_id 时 payload / kind 回退。
+		if StringName(str(t.payload.get("flow_id", ""))) == land_flow_id:
+			return t
+	return null
+
+
 func build_application_context(phase: AhcEnums.SequencePhase = AhcEnums.SequencePhase.RESOLVE) -> ApplicationContext:
 	var trigger := current_trigger()
 	if trigger == null or _game_ctx == null:
@@ -121,6 +144,20 @@ func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 	var previous_phase := frame.phase
 	_run_response_loop(phase)
 	frame.phase = previous_phase
+
+
+## 当前帧 payload，缺键时向祖先补（能力 nest 后仍可读 deal.assignable 的 legs）。
+func merged_payload() -> Dictionary:
+	var out: Dictionary = {}
+	var frames := frame_triggers_top_down()
+	## 自底向上：祖先先写，当前覆盖。
+	for i in range(frames.size() - 1, -1, -1):
+		var t: TriggeringCondition = frames[i]
+		if t == null:
+			continue
+		for k in t.payload.keys():
+			out[k] = t.payload[k]
+	return out
 
 
 ## 合并写入当前帧 trigger.payload（如 deal 结算后的 damage/horror，供 AFTER 条件读）。

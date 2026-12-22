@@ -29,7 +29,7 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var body := MoveFlow.nest_or_run(
 		game_ctx,
 		{
-			"subject": MoveFlow.SUBJECT_ENEMY,
+			"subject_kind": MoveFlow.SUBJECT_ENEMY,
 			"enemy_id": enemy_id,
 			"destination_id": target_loc,
 			"target_location": target_loc,
