@@ -11,6 +11,9 @@ extends RefCounted
 static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	if game_ctx == null or game_ctx.mutator == null:
 		return {"ok": false, "amount": 0}
+	## 腿已是 Assign 结果：只 Apply，不再重分。腿自带点数，不要求另写 amount。
+	if _has_assigned_legs(params):
+		return EffectFlowHandlers.damage(game_ctx, params)
 	var dmg := _amount_of(params, &"damage")
 	var hor := _amount_of(params, &"horror")
 	## 兼容旧单 kind+amount。
@@ -29,9 +32,6 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var is_direct := _flag(params.get("direct", false))
 	var direct_dmg := _flag(params.get("direct_damage", is_direct))
 	var direct_hor := _flag(params.get("direct_horror", is_direct))
-	## 腿已是 Assign 结果：只 Apply，不再重分。
-	if _has_assigned_legs(params):
-		return EffectFlowHandlers.damage(game_ctx, params)
 	var target_raw: Variant = params.get("target", "controller")
 	if str(target_raw) == "lead_investigator":
 		var lead := &""
@@ -53,6 +53,10 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		&"each_at_controller_location", &"each_at_source_location":
 			return _each_at_location(
 				game_ctx, params, dmg, hor, direct_dmg, direct_hor, target
+			)
+		&"non_elite_with_health_at_attached_location":
+			return _each_non_elite_at_attached(
+				game_ctx, params, dmg, hor, direct_dmg, direct_hor, inv_id
 			)
 		&"controller", &"":
 			var enemy_id := _entity_id(params.get("enemy_id", params.get("primary_id", &"")))
@@ -95,7 +99,21 @@ static func _entity_id(raw: Variant) -> StringName:
 	if raw == null:
 		return &""
 	var s := str(raw)
-	if s == "" or s in ["controller", "source", "triggerer", "enemy", "card", "asset"]:
+	if s == "" or s in [
+		"controller",
+		"source",
+		"triggerer",
+		"enemy",
+		"card",
+		"asset",
+		"enemies",
+		"subjects",
+		"among_candidates",
+		"each_at_controller_location",
+		"each_at_source_location",
+		"non_elite_with_health_at_attached_location",
+		"lead_investigator",
+	]:
 		return &""
 	return StringName(s)
 
@@ -337,6 +355,45 @@ static func _each_at_location(
 		"simultaneous": damage_amt > 0 and horror_amt > 0,
 	}
 	_log(game_ctx, result, params)
+	return result
+
+
+## Fire! 形：附着地点上每位调查员 + 非精英敌人，各吃满额并各自 Assign。
+static func _each_non_elite_at_attached(
+	game_ctx: GameContext,
+	params: Dictionary,
+	damage_amt: int,
+	horror_amt: int,
+	direct_dmg: bool,
+	direct_hor: bool,
+	controller_id: StringName
+) -> Dictionary:
+	var source_id: StringName = params.get(
+		"source", params.get("card_id", params.get("enemy_id", &""))
+	)
+	var loc_id := EffectFlowHandlers._attached_location_id(game_ctx, source_id)
+	if loc_id == &"":
+		return {"ok": false, "amount": 0, "error": "missing_attached_location"}
+	var subjects: Array = []
+	for other_id in game_ctx.state.registry.all_investigator_ids():
+		var other := game_ctx.state.registry.get_investigator(other_id)
+		if other == null or other.eliminated or other.resigned:
+			continue
+		if other.location_tag != loc_id:
+			continue
+		subjects.append(other_id)
+	for enemy_id in game_ctx.state.registry.all_enemy_ids():
+		var enemy := game_ctx.state.registry.get_enemy(enemy_id)
+		if enemy == null or enemy.location_tag != loc_id:
+			continue
+		var card := game_ctx.state.registry.get_card(enemy_id)
+		if card != null and EffectFlowHandlers._has_elite_trait(card.id.definition_id):
+			continue
+		subjects.append(enemy_id)
+	var result := _each_subject(
+		game_ctx, params, subjects, damage_amt, horror_amt, direct_dmg, direct_hor, controller_id
+	)
+	result["target"] = &"non_elite_with_health_at_attached_location"
 	return result
 
 
