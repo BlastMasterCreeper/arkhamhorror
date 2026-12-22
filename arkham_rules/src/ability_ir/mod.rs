@@ -1578,6 +1578,21 @@ fn validate_limit(limit: &LimitIr) -> Result<(), AbilityIrError> {
     }
 }
 
+fn is_value_bind_query(id: &str) -> bool {
+    matches!(
+        id,
+        "skill_willpower"
+            | "skill_intellect"
+            | "skill_combat"
+            | "skill_agility"
+            | "skill_any"
+            | "horror"
+            | "clues_on"
+            | "resources"
+            | "hand_count"
+    )
+}
+
 fn validate_cast_flow_env(
     flow_id: &FlowId,
     env: &BTreeMap<String, EnvValue>,
@@ -1733,6 +1748,26 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                             "attack_damage Fold must expand RegistrationTemplate (plan_kind/op/value/duration); ban template attack_damage_bonus_this_test"
                                 .into(),
                         ));
+                    }
+                }
+                // Numeric Fold amount is Int or Val. Dynamic reads use value_bind
+                // (QueryQty id), same idea as difficulty_bind — not a skill/status
+                // name stuffed into value.
+                if matches!(env.get("value"), Some(EnvValue::Str(_))) {
+                    return Err(AbilityIrError::Serde(
+                        "seq.effect.register env.value must be Int or Val; dynamic amounts use value_bind (QueryQty)"
+                            .into(),
+                    ));
+                }
+                if let Some(bind) = env.get("value_bind") {
+                    match bind {
+                        EnvValue::Str(id) if is_value_bind_query(id) => {}
+                        _ => {
+                            return Err(AbilityIrError::Serde(
+                                "seq.effect.register env.value_bind must be a QueryQty id"
+                                    .into(),
+                            ));
+                        }
                     }
                 }
             }
@@ -4297,7 +4332,7 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
                 "duration": "this_skill_test",
                 "stat": "skill_value",
                 "op": "add",
-                "value": "agility"
+                "value_bind": "skill_agility"
               }
             }
           }
@@ -8315,7 +8350,7 @@ pub const AGNES_BAKER_01504_ELDER_SIGN_JSON: &str = r#"{
           "duration": "this_skill_test",
           "stat": "skill_value",
           "op": "add",
-          "value": "horror_on_controller"
+          "value_bind": "horror"
         }
       }
     }
@@ -23026,7 +23061,18 @@ mod tests {
                         EntityRef::Controller
                     ))))
                 );
-                assert!(on_begin.is_some());
+                let begin = on_begin.as_ref().expect("01687 on_begin");
+                match &begin.steps[0] {
+                    EffIr::Flow { flow_id, env } => {
+                        assert_eq!(flow_id, "seq.effect.register");
+                        assert_eq!(
+                            env.get("value_bind"),
+                            Some(&EnvValue::Str("skill_agility".into()))
+                        );
+                        assert!(!env.contains_key("value"));
+                    }
+                    other => panic!("expected register Fold on_begin, got {other:?}"),
+                }
                 assert!(st7.on_success.is_some());
                 assert!(st7.after.is_some());
             }
@@ -23396,6 +23442,22 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn agnes_elder_sign_uses_horror_value_bind() {
+        let spec = load_ability_json(AGNES_BAKER_01504_ELDER_SIGN_JSON).expect("01504 elder");
+        match &spec.effects.steps[0] {
+            EffIr::Flow { flow_id, env } => {
+                assert_eq!(flow_id, "seq.effect.register");
+                assert_eq!(
+                    env.get("value_bind"),
+                    Some(&EnvValue::Str("horror".into()))
+                );
+                assert!(!env.contains_key("value"));
+            }
+            other => panic!("expected register Fold, got {other:?}"),
+        }
+    }
 
     #[test]
     fn rcore_r10_skills_investigators_search_load() {
@@ -25332,6 +25394,36 @@ mod tests {
         assert!(
             load_ability_json(exclude).is_err(),
             "trait_exclude twin-field sugar must fail load"
+        );
+    }
+
+    #[test]
+    fn rejects_register_string_value_sugar() {
+        let json = r#"{
+  "ability_id": "action:0",
+  "ability_kind": "action",
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "condition": { "always": null },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [{
+    "flow": {
+      "flow_id": "seq.effect.register",
+      "env": {
+        "bearer": "controller",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": "agility"
+      }
+    }
+  }]
+}"#;
+        let err = load_ability_json(json).expect_err("string value sugar");
+        assert!(
+            err.to_string().contains("value_bind"),
+            "expected value_bind rejection, got {err}"
         );
     }
 

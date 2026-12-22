@@ -566,8 +566,11 @@ EnvValue =
 | `enemy_damage` / `enemy_horror` | 敌人攻击造成量 | 敌人攻击前 | MOD-Q-ENEMY-* | ✅ |
 | `fail_by` / `succeed_by` | 本检定差值（有意义时 ≥0） | Cond；amount | —（序列标量） | ✅ |
 | `health` / `sanity` | 有效生命/神智（及剩余） | Cond；击败 | MOD-Q-PRINTED（待） | 按卡增量 |
+| `horror` | 调查员身上恐惧数 | Fold `value_bind`；Cond（`Char`） | — | ✅ |
 
 **难度绑定**（`difficulty_bind`）= 上表某 `query_id` 的消费者之一（常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`）。见 [04 §3.6.1](../design/04-skill-test-engine.md)。
+
+**Fold 量绑定**（`value_bind`）= 同一 QueryQty 消费者：Register `value` 只写 Int 或 Val；动态量写 `value_bind`（如 01687 `skill_agility`、01504 `horror`）。**禁** `"value": "agility"` / `"value": "horror_on_controller"`。
 
 **扩表规则**：新卡需要新「叫得出来的量」→ 先查本表 → 无则扩一行（写清消费者 + 是否有 Fold 站）→ 再译卡。禁止 `env` 糖、禁止把查询量伪装成世界字段去真空改。
 
@@ -897,6 +900,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`。`CandidateFilter.in` + `FilterEntity::AmountLeg`。01684 点数宇宙 = `amount_leg`/`in: step.legs`（**≠** `subjects` 接收者）；AmountPlan Assign 确认份额 |
 | 2026-12-21 | **01684**：*up to 5* 挪到 Ask **`max_total`**；flow env 去掉 `max_total`。hook 仍 **WOULD** |
 | 2026-12-21 | **01684**：翻译命名流程 **`seq.effect.cancel_damage_horror`**；handler 拆封减少已分配点数。hook 仍 **WOULD**。信封无 `legs` 抄写 |
+| 2026-12-22 | **Fold `value_bind`**：动态 Register 量用 QueryQty 绑定（01687 `skill_agility`、01504 `horror`）；禁 `value` 字符串糖 |
 | 2026-12-21 | **01684**：hook **WOULD**（非 WHEN）。纸面 Cancel 统称 → 信封 **`seq.effect.reduce`**。候选腿 = 你或你控制的卡（FAQ 2.12）。Then 获 `cancelled_amount`；0 点不结算 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |
 | 2026-12-15 | **Val::Causing**：从时点 Cond 溯源场合帧读字段；01521 `enemy:{causing:{step:subject}}`（撤 StepField::Attacker） |

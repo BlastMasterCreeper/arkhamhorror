@@ -7,7 +7,7 @@ extends RefCounted
 
 static func templates_from_params(game_ctx: GameContext, params: Dictionary) -> Array[RegistrationTemplate]:
 	var out: Array[RegistrationTemplate] = []
-	var payload := _build_modifier_payload(params)
+	var payload := _build_modifier_payload(game_ctx, params)
 	if payload == null:
 		return out
 	var lifetime := _parse_lifetime(params)
@@ -33,10 +33,10 @@ static func templates_from_params(game_ctx: GameContext, params: Dictionary) -> 
 	return out
 
 
-static func _build_modifier_payload(params: Dictionary) -> ModifierPayload:
+static func _build_modifier_payload(game_ctx: GameContext, params: Dictionary) -> ModifierPayload:
 	var plan_kind_raw := str(params.get("plan_kind", "")).to_lower()
 	var op := _parse_op(params.get("op", "add"))
-	var value := int(params.get("value", 0))
+	var value := _resolve_fold_value(game_ctx, params)
 	if plan_kind_raw == "attack_damage":
 		var p := ModifierPayload.new()
 		p.plan_kind = AhcEnums.ModifierPlanKind.ATTACK_DAMAGE
@@ -127,6 +127,62 @@ static func _parse_duration(params: Dictionary) -> AhcEnums.DurationAnchorKind:
 			return AhcEnums.DurationAnchorKind.THIS_ROUND
 		_:
 			return AhcEnums.DurationAnchorKind.THIS_TURN
+
+
+## Fold 量：`value` 只接受数字 / 已求值 Val。动态量走 `value_bind`（QueryQty），
+## 不把 `"agility"` / `"horror_on_controller"` 这类字符串当金额。
+static func _resolve_fold_value(game_ctx: GameContext, params: Dictionary) -> int:
+	var bind_raw: Variant = params.get("value_bind", null)
+	if bind_raw != null and str(bind_raw) != "":
+		return _eval_value_bind(game_ctx, params, str(bind_raw))
+	var raw: Variant = params.get("value", 0)
+	if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT:
+		return int(raw)
+	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
+		var s := str(raw)
+		if s.is_valid_int():
+			return int(s)
+		return 0
+	return 0
+
+
+static func _eval_value_bind(game_ctx: GameContext, params: Dictionary, bind: String) -> int:
+	var ctrl: StringName = params.get("controller_id", params.get("inv_id", &"")) as StringName
+	if game_ctx == null or game_ctx.state == null or ctrl == &"":
+		return 0
+	var inv := game_ctx.state.registry.get_investigator(ctrl)
+	if inv == null:
+		return 0
+	match bind:
+		"skill_willpower":
+			return _effective_skill(game_ctx, inv, AhcEnums.StatRef.SKILL_WILLPOWER, inv.skill_willpower)
+		"skill_intellect":
+			return _effective_skill(game_ctx, inv, AhcEnums.StatRef.SKILL_INTELLECT, inv.skill_intellect)
+		"skill_combat":
+			return _effective_skill(game_ctx, inv, AhcEnums.StatRef.SKILL_COMBAT, inv.skill_combat)
+		"skill_agility":
+			return _effective_skill(game_ctx, inv, AhcEnums.StatRef.SKILL_AGILITY, inv.skill_agility)
+		"horror":
+			return maxi(inv.horror_taken, 0)
+		"resources":
+			return maxi(inv.resource_pool, 0)
+		"hand_count":
+			return inv.hand.size()
+		"clues_on":
+			return maxi(inv.clues_on_card, 0)
+		_:
+			return 0
+
+
+static func _effective_skill(
+	game_ctx: GameContext, inv: InvestigatorState, stat: AhcEnums.StatRef, printed: int
+) -> int:
+	if game_ctx.modifiers != null:
+		var q := ModifierQuery.new()
+		q.controller_id = inv.id
+		q.stat = stat
+		return maxi(game_ctx.modifiers.compute(printed, q), 0)
+	return maxi(printed, 0)
 
 
 static func _parse_stat(raw: Variant) -> int:

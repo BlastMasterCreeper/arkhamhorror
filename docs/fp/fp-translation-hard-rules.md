@@ -61,6 +61,7 @@
 | Constant *+N [skill]* | 展开 Register FoldStat（`lifetime:while_in_play` · `stat:skill_*` · `op`/`value` · `bearer`）；**禁** `buff_type`（Store BuffType≠卡面 IR） |
 | 常用查询量 | **QueryQty 白名单**（§5.1.1）：跨难度 / 费用 / 量 / Cond / ST.5；白名单增长。≠ MOD-Q 站（Fold 何时 compute）。禁卡面私货查询 id。见 [fp-ability-ir-schema §5.1.1](fp-ability-ir-schema.md) |
 | 检定难度 | **绑定 = QueryQty id**（FAQ 1.38）。常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`。禁发起钉死整数；**ST.6** 锁定读取。引擎：`difficulty_bind` + `resolve_difficulty`。见 [04 §3.6.1](../design/04-skill-test-engine.md) |
+| Fold 动态量 | Register **`value` 只写 Int / Val**。动态读数用 **`value_bind`**（QueryQty，同 `difficulty_bind`）。禁 `"value": "agility"` / `"horror_on_controller"`；引擎不得把这类字符串当金额。锚 01687 / 01504 |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
 | Evade 候选 | **仅** `evasion_attempt` Ask：默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员。**不**套到自动躲避 / 静默 REPLACE |
 | 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{enemies_at{location_of(controller)}}`（21 §3.1.4 非 choose；无 Ask）。`enemies_at`＝规则「在该地点」含威胁区交战敌 |

@@ -590,7 +590,7 @@
             "duration": "this_skill_test",
             "stat": "skill_value",
             "op": "add",
-            "value": "horror_on_controller"
+            "value_bind": "horror"
           }
         }
       }
@@ -9834,7 +9834,7 @@
                   "duration": "this_skill_test",
                   "stat": "skill_value",
                   "op": "add",
-                  "value": "agility"
+                  "value_bind": "skill_agility"
                 }
               }
             }

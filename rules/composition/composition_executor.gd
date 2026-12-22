@@ -2336,7 +2336,25 @@ func _resolve_ir_val_deep(
 			arr.append(_resolve_ir_val_deep(item, inv_id, source_card_id, steps))
 		return arr
 	## 字面 ref（controller / source / performing / …）。
+	## QueryQty / catalog 字面不在这里当实体 id 求值。
 	if typeof(raw) == TYPE_STRING or typeof(raw) == TYPE_STRING_NAME:
+		var s := str(raw)
+		if s in [
+			"skill_willpower",
+			"skill_intellect",
+			"skill_combat",
+			"skill_agility",
+			"skill_any",
+			"horror",
+			"clues_on",
+			"resources",
+			"hand_count",
+			"shroud",
+			"enemy_fight",
+			"enemy_evade",
+			"literal",
+		]:
+			return raw
 		return AbilityVal.eval(raw, _game_ctx, inv_id, steps, source_card_id)
 	return raw
 

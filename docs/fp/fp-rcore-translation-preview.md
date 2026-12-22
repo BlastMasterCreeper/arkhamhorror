@@ -2983,7 +2983,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                 "duration": "this_skill_test",
                 "stat": "skill_value",
                 "op": "add",
-                "value": "agility"
+                "value_bind": "skill_agility"
               }
             }
           }
@@ -8053,7 +8053,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "duration": "this_skill_test",
           "stat": "skill_value",
           "op": "add",
-          "value": "horror_on_controller"
+          "value_bind": "horror"
         }
       }
     }
@@ -15449,6 +15449,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |
 | 2026-12-21 | **01685**：ST.7 改为 Ask `assign_amount` `max_total: 2` + 地点 `any_of`（本地点∪连接）；份额 `memory:clue_shares`；废选单一地点发现 2 |
