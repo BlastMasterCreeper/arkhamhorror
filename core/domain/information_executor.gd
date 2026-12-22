@@ -1,8 +1,8 @@
 class_name InformationExecutor
 extends RefCounted
 
-## 信息层可见性写入（FaceAudience）。**不是**物理状态原语。
-## Grimoire Reveal 经 StateMutator.reveal_to_* 调用本类；翻面另走物理 ③。
+## 信息原语：牌面可见性（FaceAudience）写入。
+## Grimoire Reveal / 手续同步经 StateMutator 调用本类；翻面另走物理 ③。
 
 var _state: GameStateStore
 

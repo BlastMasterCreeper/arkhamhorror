@@ -201,6 +201,8 @@ static func heal_and_set_aside_enemy(
 		ScenarioSetAsideService.remove_from_set_aside(game_ctx, enemy_id)
 		if not game_ctx.state.set_aside.has(enemy_id):
 			game_ctx.state.set_aside.append(enemy_id)
+		if game_ctx.mutator != null:
+			FaceVisibilitySync.after_set_aside(game_ctx.mutator, enemy_id)
 		moved = true
 	return moved
 
@@ -215,7 +217,7 @@ static func remove_location_from_game(
 	if card == null:
 		return false
 	for attached in card.attachments.duplicate():
-		game_ctx.mutator.move_card(attached.instance_id, CardSlot.encounter_discard_top())
+		game_ctx.mutator.discard_to_slot(attached.instance_id, CardSlot.encounter_discard_top())
 	card.attachments.clear()
 	card.tokens.damage = 0
 	card.tokens.horror = 0
@@ -231,6 +233,7 @@ static func remove_location_from_game(
 		game_ctx.state.physical_binding.mirror_move_to_zone(
 			card, AhcEnums.Zone.REMOVED_FROM_GAME, &""
 		)
+	FaceVisibilitySync.after_remove_from_game(game_ctx.mutator, location_id)
 	return true
 
 
@@ -260,6 +263,8 @@ static func put_story_asset_from_set_aside(
 	if inv != null and not inv.play_area.has(card_id):
 		inv.play_area.append(card_id)
 	ZoneMoveFlow.notify_zone_set(game_ctx, card_id, from_zone, AhcEnums.Zone.PLAY_AREA)
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 	return true
 
 

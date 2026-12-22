@@ -18,4 +18,4 @@ static func discard_from_investigator_to_encounter_pile(
 	var inv := registry.get_investigator(inv_id)
 	if inv != null:
 		inv.threat_area.erase(card_id)
-	return game_ctx.mutator.move_card(card_id, CardSlot.encounter_discard_top())
+	return game_ctx.mutator.discard_to_slot(card_id, CardSlot.encounter_discard_top())

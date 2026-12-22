@@ -39,6 +39,8 @@ static func _flip(game_ctx: GameContext, is_agenda: bool) -> Dictionary:
 		game_ctx.registrations.on_card_leave_play(card_id)
 	card.face = AhcEnums.CardFace.B
 	_mirror_flip(game_ctx, card, AhcEnums.CardFace.B)
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_act_agenda_reveal(game_ctx.mutator, card_id)
 	var encounter_back := CardRegistry.has_encounter_cardtype_back(def_id)
 	var back := CardRegistry.back_text(def_id)
 	var back_result := ActAgendaBackResolver.resolve(game_ctx, def_id, back, card_id, is_agenda)
@@ -96,6 +98,8 @@ static func _remove_from_game(game_ctx: GameContext, card_id: StringName, is_age
 	if not game_ctx.state.removed_from_game.has(card_id):
 		game_ctx.state.removed_from_game.append(card_id)
 	_mirror_move_zone(game_ctx, card, AhcEnums.Zone.REMOVED_FROM_GAME, &"")
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_remove_from_game(game_ctx.mutator, card_id)
 
 
 ## 遭遇类型背面结算后：卸下 current 指针；卡本身已由 spawn/discard/进场安置。
@@ -140,6 +144,8 @@ static func _promote_next(game_ctx: GameContext, is_agenda: bool) -> Dictionary:
 		ScenarioDeckSetup.sync_act_clue_threshold(game_ctx.state, next_id)
 		_mirror_flip(game_ctx, card, AhcEnums.CardFace.A)
 		_mirror_move_zone(game_ctx, card, AhcEnums.Zone.CURRENT_ACT, &"")
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_act_agenda_reveal(game_ctx.mutator, next_id)
 	ScenarioDeckSetup.install_triggered_abilities(game_ctx, next_id)
 	return {"ok": true, "promoted": true, "card_id": next_id}
 

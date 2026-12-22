@@ -372,6 +372,8 @@ static func _move_attachment(game_ctx: GameContext, params: Dictionary) -> Dicti
 	card.attached_to = new_host.id
 	if not new_host.attachments.has(card.id):
 		new_host.attachments.append(card.id)
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 	_log_move(game_ctx, SUBJECT_ATTACHMENT, card_id, from_id, dest_id, {
 		"move_kind": move_kind,
 	})

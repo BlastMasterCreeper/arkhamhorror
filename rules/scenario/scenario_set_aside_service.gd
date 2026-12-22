@@ -42,6 +42,8 @@ static func put_location_into_play(
 		)
 	else:
 		card.zone = AhcEnums.Zone.LOCATION_AREA
+	if loc.revealed and game_ctx.mutator != null:
+		FaceVisibilitySync.after_location_reveal(game_ctx.mutator, location_id)
 	if game_ctx.log != null:
 		game_ctx.log.log(
 			AhcEnums.LogCategory.SCENARIO,
@@ -94,6 +96,8 @@ static func attach_set_aside_to_location(
 		treachery.attached_to = host.id
 		if not host.attachments.has(treachery.id):
 			host.attachments.append(treachery.id)
+		if game_ctx.mutator != null:
+			FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 		attached.append(card_id)
 	if game_ctx.log != null:
 		game_ctx.log.log(
@@ -123,7 +127,7 @@ static func discard_set_aside_to_encounter_discard(
 	for i in limit:
 		var card_id: StringName = cards[i]
 		remove_from_set_aside(game_ctx, card_id)
-		game_ctx.mutator.move_card(card_id, CardSlot.encounter_discard_top())
+		game_ctx.mutator.discard_to_slot(card_id, CardSlot.encounter_discard_top())
 		discarded.append(card_id)
 	return {"ok": true, "discarded": discarded}
 

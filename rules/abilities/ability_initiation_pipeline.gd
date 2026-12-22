@@ -243,13 +243,17 @@ func _commence_play(intent: InitiationIntent, ctx: GameContext) -> bool:
 		return false
 	var card_type := CardRegistry.card_type(card.id.definition_id)
 	if card_type == &"event":
-		return ctx.mutator.enter_limbo(intent.card_id, intent.controller_id)
+		if not ctx.mutator.enter_limbo(intent.card_id, intent.controller_id):
+			return false
+		FaceVisibilitySync.after_play(ctx.mutator, intent.card_id)
+		return true
 	var from_zone := card.zone
 	inv.hand.erase(intent.card_id)
 	inv.play_area.append(intent.card_id)
 	card.zone = AhcEnums.Zone.PLAY_AREA
 	## 走区划通道：Uses / Seal 关键词进场 Domain + 触发装载。
 	ZoneMoveFlow.notify_zone_set(ctx, intent.card_id, from_zone, AhcEnums.Zone.PLAY_AREA)
+	FaceVisibilitySync.after_play(ctx.mutator, intent.card_id)
 	return true
 
 
