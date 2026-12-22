@@ -283,7 +283,7 @@ Val =
 | `at_source_location` | `Eq(Step(location), LocationOf(Ref(source)))` |
 | `subject_is_source` | `Eq(Step(subject), Ref(source))` |
 | *you defeat*（01522 等） | `Eq(ControllerOf(Step(cause_source)), Ref(controller))` |
-| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)) ]` — hook 仍在 `take_damage` WHEN。效果 *attacking enemy* → `target: { causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`（最近祖先攻击信封；`take_damage` 只用 `target`） |
+| *enemy attack deals damage to this card*（01521） | Cond：`All[ Includes(Step(subjects), Ref(source)), Eq(Step(causing_flow), Lit(seq.enemy.attack)), Cmp(Step(damage), Gt, Lit(0)) ]` — hook 在 `seq.effect.deal` WHEN。效果 *attacking enemy* → `kind: damage` + `target: { causing: { land: { flow_id: seq.enemy.attack }, step: subject } }`（最近祖先攻击信封；承受键只用 `target`） |
 | *Play only during your turn* | `Eq(Ref(controller), Ref(active_investigator))` — **禁止** `always`；与 `play_form: fast_window` 并存 |
 | `attack_target_is_controller` | `Eq(Step(target), Ref(controller))` |
 | `attack_kind_is_phase` | `Eq(Step(attack_kind), Lit(phase))` |
@@ -389,6 +389,7 @@ Val =
 | `token_modifier` | schema `StepField::TokenModifier`；ST.3 揭示混沌标记的数值修正值（01556 稳操胜券：`cmp(step.token_modifier, lt, 0)`） |
 | `causing`（Val） | `{ "causing": { "land": { "flow_id" }, "step" } }`：从当前叶**逆向 nest**，**最近**匹配 `land.flow_id` 的场合信封（跳过纯效果/分配叶）上读 `step`。与 `cause_source` 实体链正交。01521 = land `seq.enemy.attack` + `subject`。见 [fp-causing-chain-design.md](../internal/fp-causing-chain-design.md) |
 | `subjects`（承伤） | schema `StepField::Subjects`：当前伤/恐帧 **腿接收者集合**（可多；单目标则单元素）。**≠** `target`（deal 寻址方，常为调查员）。**≠** `subject`（单实体）。**≠** `legs`（带点数的已分配腿）。01521：`includes(subjects, source)` |
+| `damage` / `horror`（本帧点数） | schema `StepField::Damage` / `Horror`：当前 `seq.effect.deal` 帧的伤害/恐惧**点数**。*受到伤害* → `cmp(step.damage, gt, 0)`；*受到恐惧* → `cmp(step.horror, gt, 0)`。伤+恐同帧时两者都可 > 0。**≠** `Char(horror)`（调查员已承恐惧） |
 | `legs`（AmountPlan） | schema `StepField::Legs`：当前承伤帧 **已 Assign 腿**，每腿 `(subject, damage\|horror, amount)`。取消/改 ≤N **点**读此；**禁**用 `subjects` 冒充点数 |
 | `subject_kind`（狭义移动） | schema `StepField::SubjectKind`：`seq.effect.move` 上 MoveFlow 主体类 `investigator\|enemy\|attachment\|marker`。**≠** 印刷 `proj(..., card_type)`。`step.subject` = 移动**实体**（GD 结果同字段；`entity_id` 同义）。席位 `data.seats` **不是**移动主体（仅经调查员卡 id 同键关联） |
 
@@ -431,7 +432,7 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 // entity ∈ enemy|investigator|location|card|**amount_leg**
 // `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
 // `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
-// 01684 = hook `seq.effect.deal.assignable` **WOULD** + `assign_amount` + Ask `max_total: 5` + filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。翻译只写 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。handler 拆封为减少已分配点数；翻译层不写 reduce / inner。env：`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
+// 01684 = hook `seq.effect.deal` **WOULD** + `assign_amount` + Ask `max_total: 5` + filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。翻译只写 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。handler 拆封为减少已分配点数；翻译层不写 reduce / inner。env：`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -598,10 +599,8 @@ EnvValue =
 | `seq.skill_test` | 检定外层 nest（整段 ST.1–ST.8） |
 | `seq.skill_test.st_1_begin` … `st_8_end` | 可拆 ST.1–ST.8 步信封（含 `st_6_determine`）；hook 可挂 `(st_*, WHEN\|AFTER)` |
 | `seq.effect.place_clue` | 放线索 |
-| `seq.effect.take_horror` | 承受恐惧。env：**`target`**（唯一承受者 Val/ref/`memory:`/`causing`/`each_in`…）+ `amount` + 可选 `direct`。**禁**并列 `investigator` / `enemy` 轴（同 `take_damage`；类型写进 Val，不写进键名） |
 | `seq.zone.move` | 广义区划（威胁区安置等；进场过滤听此） |
 | `seq.effect.discard_card` | 统一弃牌（弱点自弃） |
-| `seq.effect.take_damage` | 承受伤害。env：**`target`**（唯一承受者 Val/ref/`memory:`/`causing`/`each_in`…）+ `amount` + 可选 `direct`。**禁**并列 `investigator` / `enemy` 轴（类型写进 Val，不写进键名）。≠ `seq.effect.evade` 的强制 `env.enemy` |
 | `seq.effect.place_doom` | 放毁灭；`target: current_agenda`。**无** `may_advance`；**不**默认推进 |
 | `seq.agenda.advance` | 密谋推进核：阈值检测，达标才推进（无授权门闩；IR **无** env）。卡文推进句用 **`Then(place_doom → agenda.advance)`**（01166 / 01513 / 12124） |
 | `seq.effect.lose_resources` | 失去资源（效果叶；12128 fail-by） |
@@ -610,7 +609,7 @@ EnvValue =
 | `seq.effect.spend_action` | **花费**行动信封（perform / FAQ additional；**不是** Activate 通道 N action；核仍 lose_action） |
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
-| `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
+| `seq.effect.deal` | 造成伤害/恐惧。**任何**伤/恐都先 Assign 再 Apply。攻击对单一敌人、直接伤害，只是合法目标只有一个，仍走 Assign。env：**`kind`** `damage`\|`horror` + `amount`。承受形用 **`target`**（Val/ref/`memory:`/`causing`/`each_in`…）+ 可选 `direct`；**禁**与 `target` 并列 `investigator` / `enemy`。攻击结算形保留 `enemy` + `investigator`（无 `target`）。`each_in` 每个主体各吃满额并各自 Assign。01551 ST.7 攻击伤 **base**：攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** `seq.effect.take_damage` / `take_horror` / `deal.assignable`；**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type` |
 | `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`after_st_1_frame`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.cancel_damage_horror` | 取消伤害/恐惧（01684 纸面 *Cancel ≤N*）。翻译只写此名。handler 拆封为减少**已分配**伤/恐点数；内部 reduce **不**进白名单。env：`amount_plan`、`bind_cancelled`。上限 N 在 Ask `max_total`，**不**在 flow env。腿读当前帧；**禁** `legs: {step: legs}`。**≠** `seq.interrupt.cancel`；**≠** IMPACT。0 点 → CREATED 0 |
@@ -912,6 +911,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-22 | **检定翻译改拼装点**：`seq.skill_test` 的 `inserts[{at, body}]`；`after_st_1_frame` / `after_st_6_after_window` / `in_st_7_batch` / `before_st_8`。框架砖不进卡面 |
 | 2026-12-22 | **检定折进 `flow`**：删 `EffIr::SkillTest`；写 `{ "flow": { "flow_id": "seq.skill_test", "env", "inserts"? } }`。`skill` 只在 `env`，不与 `flow` 平级 |
 | 2026-12-22 | **01687 ST.6 `determine`**：*not succeed by at least 2* 挂 ST.6；禁写成 ST.7 `after` |
+| 2026-12-22 | **伤害一律 Assign**：卡面只写 `seq.effect.deal`（`kind`）；废 `take_damage` / `take_horror` / `deal.assignable`。单目标仍分配。`step.damage` / `step.horror` 区分受到伤害/恐惧 |
 | 2026-12-22 | **Fold `value_bind`**：动态 Register 量用 QueryQty 绑定（01687 `skill_agility`、01504 `horror`）；禁 `value` 字符串糖 |
 | 2026-12-21 | **01684**：hook **WOULD**（非 WHEN）。纸面 Cancel 统称 → 信封 **`seq.effect.reduce`**。候选腿 = 你或你控制的卡（FAQ 2.12）。Then 获 `cancelled_amount`；0 点不结算 |
 | 2026-12-15 | **Val::Causing.land**：`{land:{flow_id},step}` 最近祖先；01521 落地；撤无 land 短捷径 |

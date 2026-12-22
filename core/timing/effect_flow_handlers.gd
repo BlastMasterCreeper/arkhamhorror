@@ -271,13 +271,14 @@ static func _damage_one(
 static func take_horror(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var p := params.duplicate()
 	p["kind"] = &"horror"
-	return damage(game_ctx, p)
+	return DealAssignableFlow.run(game_ctx, p)
 
 
 static func take_damage(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var p := params.duplicate()
-	p["kind"] = &"damage"
-	return damage(game_ctx, p)
+	if not p.has("kind"):
+		p["kind"] = &"damage"
+	return DealAssignableFlow.run(game_ctx, p)
 
 
 static func deal_damage(game_ctx: GameContext, params: Dictionary) -> Dictionary:

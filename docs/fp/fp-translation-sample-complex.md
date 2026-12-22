@@ -39,7 +39,7 @@
 | 2 | **Hook** | `(seq.skill_test.st_6_determine, AFTER)` | `(seq.encounter.revelation, RESOLVE)` — 时点由显现入口给，**不是**正文 If |
 | 3 | **Ability.condition vs effect If** | 成功∧investigation 在 **L3 condition** | Ability.condition=`Always`；正文 If = **effect 内 Cond**（`investigator_has_no_clues`） |
 | 4 | **If / 互斥支** | 无 | then register surge · else **`skill_test`** 叶 |
-| 5 | **叶** | 单抽牌 flow | `flow` register + `skill_test` +（ST.7）`place_clue` / `take_horror` |
+| 5 | **叶** | 单抽牌 flow | `flow` register + `skill_test` +（ST.7）`place_clue` / `deal` |
 | 6 | **PI（Ask）** | 无 | ST.7 `choice_must`（must · dry-run 过滤） |
 | 7 | **ST.7 plan** | 无（反应在 ST.6） | `on_fail_by_each` × `fail_by`；**禁止**当 ST.6 hook / 父 Seq 后缀 |
 | 8 | **禁糖** | 无 `successfully_investigate` | 无 `grant_surge` / template 糖叶；一律 `flow` / `skill_test` / Ask / If；**禁** `flow.on_success` |
@@ -137,8 +137,9 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, AFTER)` + condition=`su
                       },
                       "else": {
                         "flow": {
-                          "flow_id": "seq.effect.take_horror",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "horror",
                             "amount": 1,
                             "target": "controller"
                           }
@@ -190,7 +191,7 @@ revelation:0
                                   Ask choice_must → bind fail_by_choice
                                   └─ If memory_eq(fail_by_choice, clue)
                                      ├─ then: flow seq.effect.place_clue
-                                     └─ else: flow seq.effect.take_horror
+                                     └─ else: flow seq.effect.deal（kind: horror）
 ```
 
 ---
@@ -209,7 +210,7 @@ FP IR：显现 hook 真拆；If=effect Cond；叶是 **flow** / **`skill_test`**
 | 集 | 增量 |
 |---|---|
 | **CondAtom** | `investigator_has_no_clues` · `memory_eq { key, value }` |
-| **叶白名单** | `seq.effect.register` flow · `skill_test` 叶 · `seq.effect.place_clue` · `seq.effect.take_horror` |
+| **叶白名单** | `seq.effect.register` flow · `skill_test` 叶 · `seq.effect.place_clue` · `seq.effect.deal` |
 | **API** | `load_eff_json`（校验 ST.7 companion EffIr） |
 
 **未扩 / 仍禁止**：`trigger` 糖字段 · `ST_6_RESOLVE_RESULT` · `template: draw|skill_test` 效果叶 · `seq.card.*` · AbilityKind `free_triggered`（只认 `free`；本卡不用 free）。
@@ -241,7 +242,7 @@ load_eff_json(st7 ask)        → validate_eff → serde → load 再相等
 | 无 ST.6 错名 | ✅ 本卡不订 ST.6；全局仍禁 `ST_6_RESOLVE_RESULT` |
 | ST.7 不进父 Seq | ✅ `skill_test.on_fail_by_each` 内联 EffectBody；禁 `flow.on_success` |
 | PI=Ask 非 nest | ✅ `choice_must` |
-| 叶 ∈ 白名单 | ✅ register flow / skill_test / place_clue / take_horror |
+| 叶 ∈ 白名单 | ✅ register flow / skill_test / place_clue / deal |
 | 与 Joe 正交 | ✅ Joe=ST.6 reaction+test_kind；本卡=revelation+ST.7 plan |
 
 ---

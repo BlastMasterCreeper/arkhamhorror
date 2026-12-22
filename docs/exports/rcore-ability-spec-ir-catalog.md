@@ -508,16 +508,31 @@
     "ability_id": "reaction:0",
     "ability_kind": "reaction",
     "hook": {
-      "flow_id": "seq.effect.take_horror",
+      "flow_id": "seq.effect.deal",
       "slot": "AFTER"
     },
     "condition": {
-      "includes": [
+      "all": [
         {
-          "step": "subjects"
+          "includes": [
+            {
+              "step": "subjects"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
         },
         {
-          "ref": "controller"
+          "cmp": {
+            "left": {
+              "step": "horror"
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
+          }
         }
       ]
     },
@@ -543,8 +558,9 @@
           },
           "cont": {
             "flow": {
-              "flow_id": "seq.effect.take_damage",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "damage",
                 "amount": 1,
                 "target": "memory:picked_enemy"
               }
@@ -1660,8 +1676,9 @@
           },
           "right": {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "horror",
                 "amount": 2,
                 "target": "controller"
               }
@@ -1798,8 +1815,9 @@
         "and": {
           "left": {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "horror",
                 "amount": 2,
                 "direct": "true",
                 "target": "controller"
@@ -2174,8 +2192,9 @@
           "bind_key": "picked_enemy",
           "cont": {
             "flow": {
-              "flow_id": "seq.effect.take_damage",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "damage",
                 "amount": 1,
                 "target": "memory:picked_enemy"
               }
@@ -2580,7 +2599,7 @@
     "ability_id": "reaction:0",
     "ability_kind": "reaction",
     "hook": {
-      "flow_id": "seq.effect.take_damage",
+      "flow_id": "seq.effect.deal",
       "slot": "WHEN"
     },
     "condition": {
@@ -2604,6 +2623,17 @@
               "lit": "seq.enemy.attack"
             }
           ]
+        },
+        {
+          "cmp": {
+            "left": {
+              "step": "damage"
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
+          }
         }
       ]
     },
@@ -2612,8 +2642,9 @@
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_damage",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "damage",
             "amount": 1,
             "target": {
               "causing": {
@@ -2788,8 +2819,9 @@
             "and": {
               "left": {
                 "flow": {
-                  "flow_id": "seq.effect.take_damage",
+                  "flow_id": "seq.effect.deal",
                   "env": {
+                    "kind": "damage",
                     "amount": 3,
                     "target": {
                       "each_in": {
@@ -2805,8 +2837,9 @@
               },
               "right": {
                 "flow": {
-                  "flow_id": "seq.effect.take_damage",
+                  "flow_id": "seq.effect.deal",
                   "env": {
+                    "kind": "damage",
                     "amount": 3,
                     "target": {
                       "each_in": {
@@ -3092,8 +3125,9 @@
       },
       {
         "flow": {
-          "flow_id": "seq.effect.take_damage",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "damage",
             "amount": 1,
             "target": {
               "ref": "source"
@@ -3120,8 +3154,9 @@
           },
           "cont": {
             "flow": {
-              "flow_id": "seq.effect.take_damage",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "damage",
                 "amount": 1,
                 "target": "memory:picked_enemy"
               }
@@ -3767,8 +3802,9 @@
                         },
                         "else": {
                           "flow": {
-                            "flow_id": "seq.effect.take_damage",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "damage",
                               "amount": 1,
                               "target": "memory:picked_investigator"
                             }
@@ -5233,8 +5269,9 @@
           "bind_key": "picked_enemy",
           "cont": {
             "flow": {
-              "flow_id": "seq.effect.take_damage",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "damage",
                 "amount": 2,
                 "target": "memory:picked_enemy"
               }
@@ -5630,8 +5667,9 @@
       },
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": "controller"
           }
@@ -5967,8 +6005,9 @@
                         },
                         "then": {
                           "flow": {
-                            "flow_id": "seq.effect.take_horror",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "horror",
                               "amount": 1,
                               "target": "controller"
                             }
@@ -6518,8 +6557,9 @@
           },
           "then": {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "horror",
                 "amount": 1,
                 "target": "controller"
               }
@@ -6600,8 +6640,9 @@
                             },
                             {
                               "flow": {
-                                "flow_id": "seq.effect.take_damage",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "damage",
                                   "amount": 1,
                                   "target": "memory:picked_enemy"
                                 }
@@ -6877,8 +6918,9 @@
                             },
                             {
                               "flow": {
-                                "flow_id": "seq.effect.take_damage",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "damage",
                                   "amount": 2,
                                   "target": "memory:picked_enemy"
                                 }
@@ -6965,8 +7007,9 @@
                             },
                             "right": {
                               "flow": {
-                                "flow_id": "seq.effect.take_horror",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "horror",
                                   "amount": 1,
                                   "target": "controller"
                                 }
@@ -8019,8 +8062,9 @@
       },
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": {
               "ref": "source"
@@ -8054,7 +8098,7 @@
               "env": {
                 "target_kind": "attack_damage",
                 "sequence": "current",
-                "replacement": "seq.effect.take_damage",
+                "replacement": "seq.effect.deal",
                 "amount": {
                   "step": "attack_damage"
                 },
@@ -9212,16 +9256,31 @@
     "ability_id": "forced:0",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.effect.take_horror",
+      "flow_id": "seq.effect.deal",
       "slot": "AFTER"
     },
     "condition": {
-      "includes": [
+      "all": [
         {
-          "step": "subjects"
+          "includes": [
+            {
+              "step": "subjects"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
         },
         {
-          "ref": "controller"
+          "cmp": {
+            "left": {
+              "step": "horror"
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
+          }
         }
       ]
     },
@@ -9230,8 +9289,9 @@
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_damage",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "damage",
             "amount": 1,
             "direct": "true",
             "target": "controller"
@@ -9314,16 +9374,31 @@
     "ability_id": "forced:0",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.effect.take_damage",
+      "flow_id": "seq.effect.deal",
       "slot": "AFTER"
     },
     "condition": {
-      "includes": [
+      "all": [
         {
-          "step": "subjects"
+          "includes": [
+            {
+              "step": "subjects"
+            },
+            {
+              "ref": "controller"
+            }
+          ]
         },
         {
-          "ref": "controller"
+          "cmp": {
+            "left": {
+              "step": "damage"
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
+          }
         }
       ]
     },
@@ -9332,8 +9407,9 @@
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "direct": "true",
             "target": "controller"
@@ -9722,7 +9798,7 @@
     "ability_kind": "play",
     "play_form": "fast_timing",
     "hook": {
-      "flow_id": "seq.effect.deal.assignable",
+      "flow_id": "seq.effect.deal",
       "slot": "WOULD"
     },
     "condition": {
@@ -10870,8 +10946,9 @@
           },
           "then": {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
+                "kind": "horror",
                 "amount": 1,
                 "target": "controller"
               }
@@ -10988,8 +11065,9 @@
       },
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": {
               "ref": "source"
@@ -11020,7 +11098,7 @@
               "env": {
                 "target_kind": "attack_damage",
                 "sequence": "current",
-                "replacement": "seq.effect.take_damage",
+                "replacement": "seq.effect.deal",
                 "amount": {
                   "step": "attack_damage"
                 },
@@ -11226,8 +11304,9 @@ pack `core_encounter`
               },
               "else": {
                 "flow": {
-                  "flow_id": "seq.effect.take_horror",
+                  "flow_id": "seq.effect.deal",
                   "env": {
+                    "kind": "horror",
                     "amount": 2,
                     "target": "lead_investigator"
                   }
@@ -11654,8 +11733,9 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": {
               "step": "subject"
@@ -11716,8 +11796,9 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_damage",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "damage",
             "amount": 1,
             "target": {
               "step": "subject"
@@ -12571,8 +12652,9 @@ source `GRAVEYARD_01133_FORCED_JSON` · pack `core_encounter`
                             },
                             "then": {
                               "flow": {
-                                "flow_id": "seq.effect.take_horror",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "horror",
                                   "amount": 2,
                                   "target": {
                                     "step": "subject"
@@ -12721,8 +12803,9 @@ source `HUNTING_SHADOW_01135_REVELATION_JSON` · pack `core_encounter`
               },
               "else": {
                 "flow": {
-                  "flow_id": "seq.effect.take_damage",
+                  "flow_id": "seq.effect.deal",
                   "env": {
+                    "kind": "damage",
                     "amount": 2,
                     "target": "triggerer"
                   }
@@ -13666,8 +13749,9 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                       "and": {
                         "left": {
                           "flow": {
-                            "flow_id": "seq.effect.take_damage",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "damage",
                               "amount": 1,
                               "target": {
                                 "step": "subject"
@@ -13677,8 +13761,9 @@ source `ARKHAM_WOODS_01150_FORCED_JSON` · pack `core_encounter`
                         },
                         "right": {
                           "flow": {
-                            "flow_id": "seq.effect.take_horror",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "horror",
                               "amount": 1,
                               "target": {
                                 "step": "subject"
@@ -14252,8 +14337,9 @@ pack `core_encounter`
                                     "and": {
                                       "left": {
                                         "flow": {
-                                          "flow_id": "seq.effect.take_damage",
+                                          "flow_id": "seq.effect.deal",
                                           "env": {
+                                            "kind": "damage",
                                             "amount": 1,
                                             "target": "triggerer"
                                           }
@@ -14261,8 +14347,9 @@ pack `core_encounter`
                                       },
                                       "right": {
                                         "flow": {
-                                          "flow_id": "seq.effect.take_horror",
+                                          "flow_id": "seq.effect.deal",
                                           "env": {
+                                            "kind": "horror",
                                             "amount": 1,
                                             "target": "triggerer"
                                           }
@@ -14333,8 +14420,9 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
                     },
                     "then": {
                       "flow": {
-                        "flow_id": "seq.effect.take_damage",
+                        "flow_id": "seq.effect.deal",
                         "env": {
+                          "kind": "damage",
                           "amount": {
                             "step": "fail_by"
                           },
@@ -14398,8 +14486,9 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
                     },
                     "then": {
                       "flow": {
-                        "flow_id": "seq.effect.take_horror",
+                        "flow_id": "seq.effect.deal",
                         "env": {
+                          "kind": "horror",
                           "amount": {
                             "step": "fail_by"
                           },
@@ -14800,8 +14889,9 @@ pack `core_encounter`
                         },
                         "else": {
                           "flow": {
-                            "flow_id": "seq.effect.take_damage",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "damage",
                               "amount": 2,
                               "target": "triggerer"
                             }
@@ -15245,8 +15335,9 @@ pack `core_encounter`
                           "and": {
                             "left": {
                               "flow": {
-                                "flow_id": "seq.effect.take_damage",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "damage",
                                   "amount": 1,
                                   "target": "triggerer"
                                 }
@@ -15254,8 +15345,9 @@ pack `core_encounter`
                             },
                             "right": {
                               "flow": {
-                                "flow_id": "seq.effect.take_horror",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
+                                  "kind": "horror",
                                   "amount": 1,
                                   "target": "triggerer"
                                 }
@@ -15573,8 +15665,9 @@ pack `core_encounter`
                       "and": {
                         "left": {
                           "flow": {
-                            "flow_id": "seq.effect.take_horror",
+                            "flow_id": "seq.effect.deal",
                             "env": {
+                              "kind": "horror",
                               "amount": 2,
                               "target": "triggerer"
                             }
@@ -15798,8 +15891,9 @@ pack `core_encounter`
               },
               "else": {
                 "flow": {
-                  "flow_id": "seq.effect.take_horror",
+                  "flow_id": "seq.effect.deal",
                   "env": {
+                    "kind": "horror",
                     "amount": 2,
                     "target": "triggerer"
                   }
@@ -15895,8 +15989,9 @@ pack `core_encounter`
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": {
               "each_in": {
@@ -15949,8 +16044,9 @@ pack `core_encounter`
     "effects": [
       {
         "flow": {
-          "flow_id": "seq.effect.take_horror",
+          "flow_id": "seq.effect.deal",
           "env": {
+            "kind": "horror",
             "amount": 1,
             "target": {
               "step": "target"

@@ -509,8 +509,9 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
-            "flow_id": "seq.effect.take_damage",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "damage",
               "amount": 2,
               "target": "memory:picked_enemy"
             }
@@ -950,8 +951,9 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": {
             "step": "subject"
@@ -1008,8 +1010,9 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_damage",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "damage",
           "amount": 1,
           "target": {
             "step": "subject"
@@ -1356,8 +1359,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         },
         "then": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "horror",
               "amount": 1,
               "target": "controller"
             }
@@ -1501,8 +1505,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   },
                   "then": {
                     "flow": {
-                      "flow_id": "seq.effect.take_damage",
+                      "flow_id": "seq.effect.deal",
                       "env": {
+                        "kind": "damage",
                         "amount": {
                           "step": "fail_by"
                         },
@@ -1564,8 +1569,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                   },
                   "then": {
                     "flow": {
-                      "flow_id": "seq.effect.take_horror",
+                      "flow_id": "seq.effect.deal",
                       "env": {
+                        "kind": "horror",
                         "amount": {
                           "step": "fail_by"
                         },
@@ -2339,8 +2345,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         "bind_key": "picked_enemy",
         "cont": {
           "flow": {
-            "flow_id": "seq.effect.take_damage",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "damage",
               "amount": 1,
               "target": "memory:picked_enemy"
             }
@@ -2520,7 +2527,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.effect.take_damage",
+    "flow_id": "seq.effect.deal",
     "slot": "WHEN"
   },
   "condition": {
@@ -2544,6 +2551,17 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "lit": "seq.enemy.attack"
           }
         ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "step": "damage"
+          },
+          "op": "gt",
+          "right": {
+            "lit": 0
+          }
+        }
       }
     ]
   },
@@ -2552,8 +2570,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_damage",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "damage",
           "amount": 1,
           "target": {
             "causing": {
@@ -2577,7 +2596,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
-放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：**`active_zone: "hand"`**（入手挂载 `WHILE_IN_HAND`、离手卸下）+ `hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, take_horror 2)`。
+放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：**`active_zone: "hand"`**（入手挂载 `WHILE_IN_HAND`、离手卸下）+ `hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, seq.effect.deal kind horror 2)`。
 
 **`play:0`**
 
@@ -2672,8 +2691,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
         },
         "right": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "horror",
               "amount": 2,
               "target": "controller"
             }
@@ -2893,7 +2913,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal.assignable` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 通用 Ask **`assign_amount`**，上限 **`max_total: 5`** 在 Ask 上：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者 → 命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。翻译只写这一条；handler 拆封为减少已分配点数。env：`amount_plan` / `bind_cancelled`。流程读份额并减少；上限由 Ask 约束。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
+*Cancel up to 5* → hook **`seq.effect.deal` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 通用 Ask **`assign_amount`**，上限 **`max_total: 5`** 在 Ask 上：candidates = 本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者 → 命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。翻译只写这一条；handler 拆封为减少已分配点数。env：`amount_plan` / `bind_cancelled`。流程读份额并减少；上限由 Ask 约束。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
 
 ```json
 {
@@ -2901,7 +2921,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.effect.deal.assignable",
+    "flow_id": "seq.effect.deal",
     "slot": "WOULD"
   },
   "condition": {
@@ -3802,8 +3822,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
     },
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": {
             "ref": "source"
@@ -3834,7 +3855,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "env": {
               "target_kind": "attack_damage",
               "sequence": "current",
-              "replacement": "seq.effect.take_damage",
+              "replacement": "seq.effect.deal",
               "amount": {
                 "step": "attack_damage"
               },
@@ -4170,8 +4191,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                           },
                           "then": {
                             "flow": {
-                              "flow_id": "seq.effect.take_horror",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "horror",
                                 "amount": 2,
                                 "target": {
                                   "step": "subject"
@@ -4314,8 +4336,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             },
             "else": {
               "flow": {
-                "flow_id": "seq.effect.take_damage",
+                "flow_id": "seq.effect.deal",
                 "env": {
+                  "kind": "damage",
                   "amount": 2,
                   "target": "triggerer"
                 }
@@ -4532,8 +4555,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                     "and": {
                       "left": {
                         "flow": {
-                          "flow_id": "seq.effect.take_damage",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "damage",
                             "amount": 1,
                             "target": {
                               "step": "subject"
@@ -4543,8 +4567,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
                       },
                       "right": {
                         "flow": {
-                          "flow_id": "seq.effect.take_horror",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "horror",
                             "amount": 1,
                             "target": {
                               "step": "subject"
@@ -4636,8 +4661,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "and": {
             "left": {
               "flow": {
-                "flow_id": "seq.effect.take_damage",
+                "flow_id": "seq.effect.deal",
                 "env": {
+                  "kind": "damage",
                   "amount": 3,
                   "target": {
                     "each_in": {
@@ -4653,8 +4679,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             },
             "right": {
               "flow": {
-                "flow_id": "seq.effect.take_damage",
+                "flow_id": "seq.effect.deal",
                 "env": {
+                  "kind": "damage",
                   "amount": 3,
                   "target": {
                     "each_in": {
@@ -5156,8 +5183,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": {
             "each_in": {
@@ -5208,8 +5236,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": {
             "step": "target"
@@ -5876,8 +5905,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     },
     {
       "flow": {
-        "flow_id": "seq.effect.take_damage",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "damage",
           "amount": 1,
           "target": {
             "ref": "source"
@@ -5904,8 +5934,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         },
         "cont": {
           "flow": {
-            "flow_id": "seq.effect.take_damage",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "damage",
               "amount": 1,
               "target": "memory:picked_enemy"
             }
@@ -6772,8 +6803,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     },
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": {
             "ref": "source"
@@ -6807,7 +6839,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "env": {
               "target_kind": "attack_damage",
               "sequence": "current",
-              "replacement": "seq.effect.take_damage",
+              "replacement": "seq.effect.deal",
               "amount": {
                 "step": "attack_damage"
               },
@@ -6975,8 +7007,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       },
                       "else": {
                         "flow": {
-                          "flow_id": "seq.effect.take_damage",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "damage",
                             "amount": 1,
                             "target": "memory:picked_investigator"
                           }
@@ -7027,8 +7060,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     },
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "target": "controller"
         }
@@ -8288,16 +8322,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "hook": {
-    "flow_id": "seq.effect.take_horror",
+    "flow_id": "seq.effect.deal",
     "slot": "AFTER"
   },
   "condition": {
-    "includes": [
+    "all": [
       {
-        "step": "subjects"
+        "includes": [
+          {
+            "step": "subjects"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
       },
       {
-        "ref": "controller"
+        "cmp": {
+          "left": {
+            "step": "horror"
+          },
+          "op": "gt",
+          "right": {
+            "lit": 0
+          }
+        }
       }
     ]
   },
@@ -8323,8 +8372,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         },
         "cont": {
           "flow": {
-            "flow_id": "seq.effect.take_damage",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "damage",
               "amount": 1,
               "target": "memory:picked_enemy"
             }
@@ -9119,8 +9169,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         },
         "then": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "horror",
               "amount": 1,
               "target": "controller"
             }
@@ -10444,8 +10495,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "and": {
         "left": {
           "flow": {
-            "flow_id": "seq.effect.take_horror",
+            "flow_id": "seq.effect.deal",
             "env": {
+              "kind": "horror",
               "amount": 2,
               "direct": "true",
               "target": "controller"
@@ -11660,8 +11712,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       },
                       "then": {
                         "flow": {
-                          "flow_id": "seq.effect.take_horror",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "horror",
                             "amount": 1,
                             "target": "controller"
                           }
@@ -11816,8 +11869,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           },
                           {
                             "flow": {
-                              "flow_id": "seq.effect.take_damage",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "damage",
                                 "amount": 1,
                                 "target": "memory:picked_enemy"
                               }
@@ -11981,8 +12035,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           },
                           {
                             "flow": {
-                              "flow_id": "seq.effect.take_damage",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "damage",
                                 "amount": 2,
                                 "target": "memory:picked_enemy"
                               }
@@ -12069,8 +12124,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           },
                           "right": {
                             "flow": {
-                              "flow_id": "seq.effect.take_horror",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "horror",
                                 "amount": 1,
                                 "target": "controller"
                               }
@@ -12704,16 +12760,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.effect.take_horror",
+    "flow_id": "seq.effect.deal",
     "slot": "AFTER"
   },
   "condition": {
-    "includes": [
+    "all": [
       {
-        "step": "subjects"
+        "includes": [
+          {
+            "step": "subjects"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
       },
       {
-        "ref": "controller"
+        "cmp": {
+          "left": {
+            "step": "horror"
+          },
+          "op": "gt",
+          "right": {
+            "lit": 0
+          }
+        }
       }
     ]
   },
@@ -12722,8 +12793,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_damage",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "damage",
           "amount": 1,
           "direct": "true",
           "target": "controller"
@@ -12814,16 +12886,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "forced:0",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.effect.take_damage",
+    "flow_id": "seq.effect.deal",
     "slot": "AFTER"
   },
   "condition": {
-    "includes": [
+    "all": [
       {
-        "step": "subjects"
+        "includes": [
+          {
+            "step": "subjects"
+          },
+          {
+            "ref": "controller"
+          }
+        ]
       },
       {
-        "ref": "controller"
+        "cmp": {
+          "left": {
+            "step": "damage"
+          },
+          "op": "gt",
+          "right": {
+            "lit": 0
+          }
+        }
       }
     ]
   },
@@ -12832,8 +12919,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
+        "flow_id": "seq.effect.deal",
         "env": {
+          "kind": "horror",
           "amount": 1,
           "direct": "true",
           "target": "controller"
@@ -13372,8 +13460,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                                   "and": {
                                     "left": {
                                       "flow": {
-                                        "flow_id": "seq.effect.take_damage",
+                                        "flow_id": "seq.effect.deal",
                                         "env": {
+                                          "kind": "damage",
                                           "amount": 1,
                                           "target": "triggerer"
                                         }
@@ -13381,8 +13470,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                                     },
                                     "right": {
                                       "flow": {
-                                        "flow_id": "seq.effect.take_horror",
+                                        "flow_id": "seq.effect.deal",
                                         "env": {
+                                          "kind": "horror",
                                           "amount": 1,
                                           "target": "triggerer"
                                         }
@@ -13755,8 +13845,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       },
                       "else": {
                         "flow": {
-                          "flow_id": "seq.effect.take_damage",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "damage",
                             "amount": 2,
                             "target": "triggerer"
                           }
@@ -14022,8 +14113,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                         "and": {
                           "left": {
                             "flow": {
-                              "flow_id": "seq.effect.take_damage",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "damage",
                                 "amount": 1,
                                 "target": "triggerer"
                               }
@@ -14031,8 +14123,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           },
                           "right": {
                             "flow": {
-                              "flow_id": "seq.effect.take_horror",
+                              "flow_id": "seq.effect.deal",
                               "env": {
+                                "kind": "horror",
                                 "amount": 1,
                                 "target": "triggerer"
                               }
@@ -14278,8 +14371,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                     "and": {
                       "left": {
                         "flow": {
-                          "flow_id": "seq.effect.take_horror",
+                          "flow_id": "seq.effect.deal",
                           "env": {
+                            "kind": "horror",
                             "amount": 2,
                             "target": "triggerer"
                           }
@@ -14397,8 +14491,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             },
             "else": {
               "flow": {
-                "flow_id": "seq.effect.take_horror",
+                "flow_id": "seq.effect.deal",
                 "env": {
+                  "kind": "horror",
                   "amount": 2,
                   "target": "triggerer"
                 }
@@ -15126,8 +15221,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             },
             "else": {
               "flow": {
-                "flow_id": "seq.effect.take_horror",
+                "flow_id": "seq.effect.deal",
                 "env": {
+                  "kind": "horror",
                   "amount": 2,
                   "target": "lead_investigator"
                 }
@@ -16054,6 +16150,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
 | 2026-12-22 | **检定拼装点**：`seq.skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
 | 2026-12-22 | **检定折进 `flow`**：删平级 `skill_test` 构造；写 `{ "flow": { "flow_id": "seq.skill_test", "env", "inserts"? } }` |
+| 2026-12-22 | **伤害一律 Assign**：已译 IR 的效果与 hook 改 `seq.effect.deal`（`kind`）；废 `take_damage` / `take_horror` / `deal.assignable` |
 | 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |

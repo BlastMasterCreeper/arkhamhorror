@@ -140,10 +140,11 @@
                   },
                   "else": {
                     "flow": {
-                      "flow_id": "seq.effect.take_horror",
+                      "flow_id": "seq.effect.deal",
                       "env": {
                         "amount": 2,
-                        "target": "lead_investigator"
+                        "target": "lead_investigator",
+                        "kind": "horror"
                       }
                     }
                   }
@@ -748,12 +749,13 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
                 "amount": 1,
                 "target": {
                   "step": "subject"
-                }
+                },
+                "kind": "horror"
               }
             }
           }
@@ -850,12 +852,13 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.take_damage",
+              "flow_id": "seq.effect.deal",
               "env": {
                 "amount": 1,
                 "target": {
                   "step": "subject"
-                }
+                },
+                "kind": "damage"
               }
             }
           }
@@ -2410,12 +2413,13 @@
                                 },
                                 "then": {
                                   "flow": {
-                                    "flow_id": "seq.effect.take_horror",
+                                    "flow_id": "seq.effect.deal",
                                     "env": {
                                       "amount": 2,
                                       "target": {
                                         "step": "subject"
-                                      }
+                                      },
+                                      "kind": "horror"
                                     }
                                   }
                                 },
@@ -2614,10 +2618,11 @@
                   },
                   "else": {
                     "flow": {
-                      "flow_id": "seq.effect.take_damage",
+                      "flow_id": "seq.effect.deal",
                       "env": {
                         "amount": 2,
-                        "target": "triggerer"
+                        "target": "triggerer",
+                        "kind": "damage"
                       }
                     }
                   }
@@ -3968,23 +3973,25 @@
                           "and": {
                             "left": {
                               "flow": {
-                                "flow_id": "seq.effect.take_damage",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
                                   "amount": 1,
                                   "target": {
                                     "step": "subject"
-                                  }
+                                  },
+                                  "kind": "damage"
                                 }
                               }
                             },
                             "right": {
                               "flow": {
-                                "flow_id": "seq.effect.take_horror",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
                                   "amount": 1,
                                   "target": {
                                     "step": "subject"
-                                  }
+                                  },
+                                  "kind": "horror"
                                 }
                               }
                             }
@@ -4757,19 +4764,21 @@
                                         "and": {
                                           "left": {
                                             "flow": {
-                                              "flow_id": "seq.effect.take_damage",
+                                              "flow_id": "seq.effect.deal",
                                               "env": {
                                                 "amount": 1,
-                                                "target": "triggerer"
+                                                "target": "triggerer",
+                                                "kind": "damage"
                                               }
                                             }
                                           },
                                           "right": {
                                             "flow": {
-                                              "flow_id": "seq.effect.take_horror",
+                                              "flow_id": "seq.effect.deal",
                                               "env": {
                                                 "amount": 1,
-                                                "target": "triggerer"
+                                                "target": "triggerer",
+                                                "kind": "horror"
                                               }
                                             }
                                           }
@@ -4969,12 +4978,13 @@
                         },
                         "then": {
                           "flow": {
-                            "flow_id": "seq.effect.take_damage",
+                            "flow_id": "seq.effect.deal",
                             "env": {
                               "amount": {
                                 "step": "fail_by"
                               },
-                              "target": "triggerer"
+                              "target": "triggerer",
+                              "kind": "damage"
                             }
                           }
                         },
@@ -5059,12 +5069,13 @@
                         },
                         "then": {
                           "flow": {
-                            "flow_id": "seq.effect.take_horror",
+                            "flow_id": "seq.effect.deal",
                             "env": {
                               "amount": {
                                 "step": "fail_by"
                               },
-                              "target": "triggerer"
+                              "target": "triggerer",
+                              "kind": "horror"
                             }
                           }
                         },
@@ -5612,10 +5623,11 @@
                             },
                             "else": {
                               "flow": {
-                                "flow_id": "seq.effect.take_damage",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
                                   "amount": 2,
-                                  "target": "triggerer"
+                                  "target": "triggerer",
+                                  "kind": "damage"
                                 }
                               }
                             }
@@ -6247,19 +6259,21 @@
                               "and": {
                                 "left": {
                                   "flow": {
-                                    "flow_id": "seq.effect.take_damage",
+                                    "flow_id": "seq.effect.deal",
                                     "env": {
                                       "amount": 1,
-                                      "target": "triggerer"
+                                      "target": "triggerer",
+                                      "kind": "damage"
                                     }
                                   }
                                 },
                                 "right": {
                                   "flow": {
-                                    "flow_id": "seq.effect.take_horror",
+                                    "flow_id": "seq.effect.deal",
                                     "env": {
                                       "amount": 1,
-                                      "target": "triggerer"
+                                      "target": "triggerer",
+                                      "kind": "horror"
                                     }
                                   }
                                 }
@@ -6655,10 +6669,11 @@
                           "and": {
                             "left": {
                               "flow": {
-                                "flow_id": "seq.effect.take_horror",
+                                "flow_id": "seq.effect.deal",
                                 "env": {
                                   "amount": 2,
-                                  "target": "triggerer"
+                                  "target": "triggerer",
+                                  "kind": "horror"
                                 }
                               }
                             },
@@ -6936,10 +6951,11 @@
                   },
                   "else": {
                     "flow": {
-                      "flow_id": "seq.effect.take_horror",
+                      "flow_id": "seq.effect.deal",
                       "env": {
                         "amount": 2,
-                        "target": "triggerer"
+                        "target": "triggerer",
+                        "kind": "horror"
                       }
                     }
                   }
@@ -7117,7 +7133,7 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
                 "amount": 1,
                 "target": {
@@ -7128,7 +7144,8 @@
                       }
                     }
                   }
-                }
+                },
+                "kind": "horror"
               }
             }
           }
@@ -7223,12 +7240,13 @@
         "effects": [
           {
             "flow": {
-              "flow_id": "seq.effect.take_horror",
+              "flow_id": "seq.effect.deal",
               "env": {
                 "amount": 1,
                 "target": {
                   "step": "target"
-                }
+                },
+                "kind": "horror"
               }
             }
           }

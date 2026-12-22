@@ -280,6 +280,10 @@ func ask_assign_among(
 		)
 	if candidates.is_empty():
 		return empty
+	## 合法目标只有一个：仍完成 Assign，但不把唯一分法再问一遍。
+	if candidates.size() == 1:
+		var only_id: StringName = (candidates[0] as Dictionary).get("id", &"")
+		return [{"id": only_id, "amount": total}]
 	var choice_kind := (
 		AhcEnums.ChoiceKind.ASSIGN_HORROR if kind == &"horror" else AhcEnums.ChoiceKind.ASSIGN_DAMAGE
 	)

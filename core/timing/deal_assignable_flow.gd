@@ -1,11 +1,11 @@
 class_name DealAssignableFlow
 extends RefCounted
 
-## seq.effect.deal.assignable · 待分配「造成伤害/恐惧」一条手续。
-## 伤与恐可同时入参；同帧 Assign（可分步 PI）后 **同时** Apply。
-## 禁止伤、恐各 nest 一条 assignable。
-## 无分配已定 → seq.effect.deal。
+## seq.effect.deal · 造成伤害/恐惧。任何伤害/恐惧都先 Assign，再 Apply。
+## 攻击对单一敌人、直接伤害，只是合法目标只有一个，仍走 Assign。
+## 伤与恐可同时入参；同帧 Assign 后 **同时** Apply。
 ## 多目标候选不限卡种：敌人 / 有生命·神智（或 GRANT_CAPACITY）的场上卡 / 调查员。
+## `each_in` 解析成多个主体时，每个主体各吃满额，并各自 Assign 到该主体。
 
 
 static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
@@ -23,13 +23,30 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			dmg = amount
 	if dmg <= 0 and hor <= 0:
 		return {"ok": false, "amount": 0, "error": "zero_amount"}
-	var target := StringName(str(params.get("target", "controller")))
 	var inv_id: StringName = params.get(
 		"controller_id", params.get("inv_id", &"")
 	)
-	var is_direct := bool(params.get("direct", false))
-	var direct_dmg := bool(params.get("direct_damage", is_direct))
-	var direct_hor := bool(params.get("direct_horror", is_direct))
+	var is_direct := _flag(params.get("direct", false))
+	var direct_dmg := _flag(params.get("direct_damage", is_direct))
+	var direct_hor := _flag(params.get("direct_horror", is_direct))
+	## 腿已是 Assign 结果：只 Apply，不再重分。
+	if _has_assigned_legs(params):
+		return EffectFlowHandlers.damage(game_ctx, params)
+	var target_raw: Variant = params.get("target", "controller")
+	if str(target_raw) == "lead_investigator":
+		var lead := &""
+		if game_ctx.state != null:
+			lead = game_ctx.state.lead_investigator_id
+		if lead == &"" and game_ctx.lead_investigator_id != &"":
+			lead = game_ctx.lead_investigator_id
+		return _investigator_take(
+			game_ctx, params, dmg, hor, lead, direct_dmg, direct_hor
+		)
+	if target_raw is Array:
+		return _each_subject(
+			game_ctx, params, target_raw as Array, dmg, hor, direct_dmg, direct_hor, inv_id
+		)
+	var target := StringName(str(target_raw))
 	match target:
 		&"enemy", &"enemies", &"subjects", &"among_candidates":
 			return _among_subjects(game_ctx, params, dmg, hor, inv_id)
@@ -37,10 +54,107 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return _each_at_location(
 				game_ctx, params, dmg, hor, direct_dmg, direct_hor, target
 			)
-		_:
+		&"controller", &"":
+			var enemy_id := _entity_id(params.get("enemy_id", params.get("primary_id", &"")))
+			if enemy_id != &"" and DealSubject.classify(game_ctx, enemy_id) != &"":
+				return _assign_one(
+					game_ctx, params, enemy_id, dmg, hor, direct_dmg, direct_hor, inv_id
+				)
 			return _investigator_take(
 				game_ctx, params, dmg, hor, inv_id, direct_dmg, direct_hor
 			)
+		_:
+			var sid := _entity_id(target_raw)
+			if sid == &"":
+				sid = _entity_id(params.get("primary_id", params.get("enemy_id", &"")))
+			if sid != &"" and DealSubject.classify(game_ctx, sid) != &"":
+				return _assign_one(
+					game_ctx, params, sid, dmg, hor, direct_dmg, direct_hor, inv_id
+				)
+			return _investigator_take(
+				game_ctx, params, dmg, hor, inv_id, direct_dmg, direct_hor
+			)
+
+
+static func _has_assigned_legs(params: Dictionary) -> bool:
+	for key in ["legs", "legs_damage", "legs_horror"]:
+		var raw: Variant = params.get(key, null)
+		if raw is Array and not (raw as Array).is_empty():
+			return true
+	return false
+
+
+static func _flag(raw: Variant) -> bool:
+	if raw is bool:
+		return raw
+	var s := str(raw).strip_edges().to_lower()
+	return s == "true" or s == "1"
+
+
+static func _entity_id(raw: Variant) -> StringName:
+	if raw == null:
+		return &""
+	var s := str(raw)
+	if s == "" or s in ["controller", "source", "triggerer", "enemy", "card", "asset"]:
+		return &""
+	return StringName(s)
+
+
+## 单主体：调查员走其合格集 Assign；敌人/支援的合法目标只有该主体。
+static func _assign_one(
+	game_ctx: GameContext,
+	params: Dictionary,
+	subject_id: StringName,
+	damage_amt: int,
+	horror_amt: int,
+	direct_dmg: bool,
+	direct_hor: bool,
+	controller_id: StringName
+) -> Dictionary:
+	var kind := DealSubject.classify(game_ctx, subject_id)
+	if kind == DealSubject.KIND_INVESTIGATOR:
+		return _investigator_take(
+			game_ctx, params, damage_amt, horror_amt, subject_id, direct_dmg, direct_hor
+		)
+	var one := params.duplicate()
+	one["primary_id"] = subject_id
+	one["candidates"] = [subject_id]
+	one["target"] = &"subjects"
+	return _among_subjects(game_ctx, one, damage_amt, horror_amt, controller_id)
+
+
+## *each*：每个主体各结算一次满额，不把总额拆开。
+static func _each_subject(
+	game_ctx: GameContext,
+	params: Dictionary,
+	subjects: Array,
+	damage_amt: int,
+	horror_amt: int,
+	direct_dmg: bool,
+	direct_hor: bool,
+	controller_id: StringName
+) -> Dictionary:
+	var applied_d := 0
+	var applied_h := 0
+	var any_ok := false
+	for raw in subjects:
+		var sid := _entity_id(raw)
+		if sid == &"":
+			continue
+		var one := _assign_one(
+			game_ctx, params, sid, damage_amt, horror_amt, direct_dmg, direct_hor, controller_id
+		)
+		applied_d += int(one.get("damage", 0))
+		applied_h += int(one.get("horror", 0))
+		any_ok = any_ok or bool(one.get("ok", false))
+	return {
+		"ok": any_ok,
+		"amount": applied_d + applied_h,
+		"damage": applied_d,
+		"horror": applied_h,
+		"assignable": true,
+		"target": &"each",
+	}
 
 
 static func _amount_of(params: Dictionary, kind: StringName) -> int:
@@ -256,7 +370,7 @@ static func _log(game_ctx: GameContext, result: Dictionary, params: Dictionary) 
 		return
 	game_ctx.log.log(
 		AhcEnums.LogCategory.CARD,
-		"effect:deal.assignable",
+		"effect:deal",
 		{
 			"damage": int(result.get("damage", 0)),
 			"horror": int(result.get("horror", 0)),

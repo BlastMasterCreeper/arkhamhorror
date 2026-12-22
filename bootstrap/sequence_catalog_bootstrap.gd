@@ -265,26 +265,25 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return DiscoverClueFlow.run_params(game_ctx, params)
 	)
-	## 造成伤害/恐惧：待分配 / 无分配。旧 flow_id damage* 作别名。
+	## 造成伤害/恐惧：一律先 Assign 再 Apply。单目标只是合法目标只有一个。
+	## 旧 flow_id damage* / take_* / deal.assignable 仅作引擎别名，卡面 IR 不写。
 	var deal_assignable := func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		return DealAssignableFlow.run(game_ctx, params)
-	var deal_determined := func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-		return EffectFlowHandlers.damage(game_ctx, params)
 	var deal_tc := func(params: Dictionary) -> TriggeringCondition:
 		return TriggeringCondition.damage_from_params(params)
+	catalog.register_run(
+		&"seq.effect.deal",
+		deal_tc,
+		deal_assignable,
+		false,
+		true ## 伤/恐可同入参；Assign 后同时 Apply
+	)
 	catalog.register_run(
 		&"seq.effect.deal.assignable",
 		deal_tc,
 		deal_assignable,
 		false,
-		true ## 伤/恐可同入参；Assign 后同时 Apply；信封无槽
-	)
-	catalog.register_run(
-		&"seq.effect.deal",
-		deal_tc,
-		deal_determined,
-		false,
-		true ## 无分配已定 legs/单点
+		true
 	)
 	catalog.register_run(
 		&"seq.effect.damage.assignable",
@@ -296,16 +295,18 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 	catalog.register_run(
 		&"seq.effect.damage",
 		deal_tc,
-		deal_determined,
+		deal_assignable,
 		false,
 		true
 	)
-	## IR 承受伤害/恐惧（Guard Dog 等）：已定 target，走无分配 deal 叶。
 	catalog.register_run(
 		&"seq.effect.take_damage",
 		deal_tc,
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return EffectFlowHandlers.take_damage(game_ctx, params),
+			var p := params.duplicate()
+			if not p.has("kind"):
+				p["kind"] = &"damage"
+			return DealAssignableFlow.run(game_ctx, p),
 		false,
 		true
 	)
@@ -313,7 +314,9 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 		&"seq.effect.take_horror",
 		deal_tc,
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return EffectFlowHandlers.take_horror(game_ctx, params),
+			var p := params.duplicate()
+			p["kind"] = &"horror"
+			return DealAssignableFlow.run(game_ctx, p),
 		false,
 		true
 	)

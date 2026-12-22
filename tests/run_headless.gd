@@ -4431,10 +4431,10 @@ func _test_adb_12060_jim_after_take() -> bool:
 
 func _test_seq_eff_nest_take_horror() -> bool:
 	var h := RuleTestHarness.new(42)
-	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.deal.assignable"):
+	if not h.ctx.sequence_catalog.has_flow(&"seq.effect.deal"):
 		return false
 	var node := CompositionNode.nest_take_horror(&"inv_1", 2)
-	if node.nest_flow_id != &"seq.effect.deal.assignable":
+	if node.nest_flow_id != &"seq.effect.deal":
 		return false
 	var c := CompositionTestHelper.new(h.ctx)
 	c.execute(node)
@@ -6208,7 +6208,7 @@ func _test_adb_ir_load_01684() -> bool:
 		return false
 	var d := descs[0]
 	var hook_ok := (
-		d.hook_flow_id == &"seq.effect.deal.assignable"
+		d.hook_flow_id == &"seq.effect.deal"
 		and d.phase == AhcEnums.SequencePhase.WOULD
 		and d.match_kind == &"damage"
 	)

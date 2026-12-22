@@ -10,10 +10,7 @@ const FLOW_TO_MATCH := {
 	"seq.enemy.defeat": &"enemy_defeated",
 	"seq.effect.defeat": &"defeat",
 	"seq.enemy.attack": &"enemy_attack",
-	"seq.effect.take_damage": &"damage",
-	"seq.effect.take_horror": &"damage",
 	"seq.effect.deal": &"damage",
-	"seq.effect.deal.assignable": &"damage",
 	"seq.draw.investigator": &"draw_investigator",
 	"seq.draw.encounter": &"draw_encounter",
 	"seq.effect.move": &"move",
@@ -70,6 +67,9 @@ static func from_spec(
 	if typeof(hook) == TYPE_DICTIONARY:
 		var hd: Dictionary = hook
 		var flow_id := str(hd.get("flow_id", ""))
+		if _is_retired_deal_flow(flow_id):
+			push_error("AbilitySpec IR hook must use seq.effect.deal, not %s" % flow_id)
+			return null
 		desc.hook_flow_id = StringName(flow_id)
 		desc.match_kind = match_kind_for_flow(flow_id)
 		desc.phase = TriggeredAbilityDescriptor.phase_from_raw(hd.get("slot", "AFTER"))
@@ -82,6 +82,14 @@ static func from_spec(
 	## 费用：最小展开（resource / spend_token）；空 costs 跳过。
 	_apply_costs(spec.get("costs", []), desc)
 	return desc
+
+
+static func _is_retired_deal_flow(flow_id: String) -> bool:
+	return (
+		flow_id == "seq.effect.take_damage"
+		or flow_id == "seq.effect.take_horror"
+		or flow_id == "seq.effect.deal.assignable"
+	)
 
 
 static func match_kind_for_flow(flow_id: String) -> StringName:
@@ -416,6 +424,9 @@ static func build_flow(flow: Variant, bind: AbilityBindContext) -> CompositionNo
 	var d: Dictionary = flow
 	var flow_id := StringName(str(d.get("flow_id", "")))
 	if flow_id == &"":
+		return null
+	if _is_retired_deal_flow(str(flow_id)):
+		push_error("AbilitySpec IR must use seq.effect.deal, not %s" % flow_id)
 		return null
 	## 检定是命名流程 `seq.skill_test`，不是与 flow 平级的构造。
 	if flow_id == &"seq.skill_test":

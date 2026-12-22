@@ -952,12 +952,12 @@ static func for_each_memory(
 	return n
 
 
-## 调查员受到 horror · nest `seq.effect.deal.assignable`（horror=amount）。
+## 调查员受到 horror · nest `seq.effect.deal`（horror=amount）。
 static func take_horror(inv_id: StringName, amount: int = 1, is_direct: bool = false) -> CompositionNode:
 	return nest_take_horror(inv_id, amount, is_direct)
 
 
-## 调查员受到 damage · nest `seq.effect.deal.assignable`（damage=amount）。
+## 调查员受到 damage · nest `seq.effect.deal`（damage=amount）。
 static func take_damage(inv_id: StringName, amount: int = 1, is_direct: bool = false) -> CompositionNode:
 	return nest_take_damage(inv_id, amount, is_direct)
 
@@ -984,7 +984,7 @@ static func nest_ir_flow(
 	return n
 
 
-## 造成伤害/恐惧。controller / 广播 → deal.assignable；已定敌·支援 → deal。
+## 造成伤害/恐惧。一律 `seq.effect.deal`：先 Assign，再 Apply。
 static func nest_damage(
 	controller_id: StringName,
 	kind: StringName = &"damage",
@@ -993,16 +993,7 @@ static func nest_damage(
 	target: StringName = &"controller",
 	source_card_id: StringName = &""
 ) -> CompositionNode:
-	var needs_assign := (
-		target == &"controller"
-		or target == &""
-		or target == &"each_at_controller_location"
-		or target == &"each_at_source_location"
-	)
-	var flow := (
-		&"seq.effect.deal.assignable" if needs_assign else &"seq.effect.deal"
-	)
-	var n := _nest_leaf(&"nest_damage", flow)
+	var n := _nest_leaf(&"nest_damage", &"seq.effect.deal")
 	n.inv_id = controller_id
 	n.marker_delta = maxi(amount, 1)
 	n.is_direct = is_direct
@@ -1020,7 +1011,7 @@ static func nest_deal_assignable(
 	is_direct: bool = false,
 	source_card_id: StringName = &""
 ) -> CompositionNode:
-	var n := _nest_leaf(&"nest_deal_assignable", &"seq.effect.deal.assignable")
+	var n := _nest_leaf(&"nest_deal_assignable", &"seq.effect.deal")
 	n.inv_id = controller_id
 	n.marker_delta = maxi(damage_amt, 0)
 	n.amount = maxi(horror_amt, 0) ## horror 量

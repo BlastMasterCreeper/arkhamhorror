@@ -2000,18 +2000,7 @@ func _execute_nest_damage(node: CompositionNode) -> bool:
 	if target == &"enemy_at_controller_location" and enemy_id == &"":
 		enemy_id = _pick_enemy_at_controller_location(inv_id)
 		target = &"enemy"
-	var needs_assign := (
-		target == &"controller"
-		or target == &""
-		or target == &"each_at_controller_location"
-		or target == &"each_at_source_location"
-	)
-	var flow_id: StringName = node.nest_flow_id
-	## 待分配目标：强制 deal.assignable（兼容旧 JSON damage*）。
-	if needs_assign:
-		flow_id = &"seq.effect.deal.assignable"
-	elif flow_id == &"" or flow_id == &"seq.effect.damage":
-		flow_id = &"seq.effect.deal"
+	var flow_id: StringName = &"seq.effect.deal"
 	var seed: Variant = DefeatFlow.seed_from_composition(node)
 	var cause_source: StringName = DefeatFlow.resolve_cause_source(_game_ctx, seed)
 	if cause_source == &"" and typeof(seed) in [TYPE_STRING_NAME, TYPE_STRING]:

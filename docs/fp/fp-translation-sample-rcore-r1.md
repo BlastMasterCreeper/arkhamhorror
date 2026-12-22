@@ -29,7 +29,7 @@
 | **01564** | 01064 | Drawn to the Flame | Seq：Draw encounter → Discover 2 |
 | **01537** | 01037 | Working a Hunch | Fast 打出；Discover 1；「during your turn」=`Eq(controller, active_investigator)` |
 | **01522** | 01022 | Evidence! | Fast；defeat AFTER；`Eq(controller_of(cause_source), controller)` → Discover 1 |
-| **01552** | 01052 | Sneak Attack | Ask `exhausted_enemy_at:controller_location` → take_damage 2 |
+| **01552** | 01052 | Sneak Attack | Ask `exhausted_enemy_at:controller_location` → `seq.effect.deal` damage 2 |
 
 ## Fixture 常量
 

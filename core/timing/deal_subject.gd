@@ -2,7 +2,7 @@ class_name DealSubject
 extends RefCounted
 
 ## 造成伤害/恐惧的落点主体分类与统一 Apply。
-## `seq.effect.deal` / `deal.assignable` 的 legs / candidates 不限单卡种：
+## `seq.effect.deal` 的 legs / candidates 不限单卡种：
 ## 敌人 · 场上有生命/神智（或 GRANT_CAPACITY）的卡 · 调查员。
 ## L0 仍单目标；本层只负责按 id 路由。
 

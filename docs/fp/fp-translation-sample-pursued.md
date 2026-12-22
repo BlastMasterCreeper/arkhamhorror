@@ -35,7 +35,7 @@
 |---|---|
 | hook | `(seq.zone.move, AFTER)` — 印刷 *After*；与 12036 的 *when*/WHEN 同一步不同槽 |
 | condition | `proj(step.subject, card_type)=enemy` ∧ `destination=location_of(controller)` — 印刷类型（`seq.zone.move`）；≠ `subject_kind` |
-| effect | `seq.effect.take_horror` ×1 |
+| effect | `seq.effect.deal`（`kind: horror`）×1 |
 
 ### 2.3 `action:2`
 
@@ -78,8 +78,8 @@
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.effect.take_horror",
-        "env": { "amount": 1, "target": "controller" }
+        "flow_id": "seq.effect.deal",
+        "env": {"kind": "horror",  "amount": 1, "target": "controller" }
       }
     }
   ]
@@ -92,5 +92,5 @@
 
 | 卡 | hook | limit | effect |
 |---|---|---|---|
-| 12103 | `(seq.effect.spend_resources, AFTER)` — 花费信封（核仍 lose_resources） | unlimited | Nest `take_damage` |
-| 12104 | `(seq.effect.move, AFTER)` + Cond `subject_kind=investigator ∧ subject=controller` | **`once_per: turn`** | `take_damage` |
+| 12103 | `(seq.effect.spend_resources, AFTER)` — 花费信封（核仍 lose_resources） | unlimited | `seq.effect.deal`（`kind: damage`） |
+| 12104 | `(seq.effect.move, AFTER)` + Cond `subject_kind=investigator ∧ subject=controller` | **`once_per: turn`** | `seq.effect.deal`（`kind: damage`） |

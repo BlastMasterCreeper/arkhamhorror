@@ -222,7 +222,7 @@
 | **01564** Drawn to the Flame | Then 序列组：encounter draw → Discover 2 |
 | **01537** Working a Hunch | Fast；Discover 1 |
 | **01522** Evidence! | Fast；defeat AFTER；`controller_of(cause_source)==controller` → Discover 1 |
-| **01552** Sneak Attack | Ask exhausted enemy → take_damage 2 |
+| **01552** Sneak Attack | Ask exhausted enemy → `seq.effect.deal` damage 2 |
 
 Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simplest_player_plays_load`。
 
@@ -254,8 +254,8 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
 | **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
-| **01162** Grasping Hands | agility(3)；`in_st_7_batch` 失败支 take_damage amount=fail_by（FAQ 2.23 合并） |
-| **01163** Rotting Remains | willpower(3)；`in_st_7_batch` 失败支 take_horror amount=fail_by（FAQ 2.23 合并） |
+| **01162** Grasping Hands | agility(3)；`in_st_7_batch` 失败支 `seq.effect.deal` kind damage amount=fail_by（FAQ 2.23 合并） |
+| **01163** Rotting Remains | willpower(3)；`in_st_7_batch` 失败支 `seq.effect.deal` kind horror amount=fail_by（FAQ 2.23 合并） |
 | **01155** Arkham Woods | Ask heal damage\|horror；once/turn |
 
 Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.evade`。测 `rcore_r3_fight_cancel_revelation_locations_load`；预览每卡 **EN**。
@@ -274,7 +274,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 | **01518** Beat Cop | Constant +1 combat = `register` FoldStat `WHILE_IN_PLAY`；free DiscardSelf → Ask 敌伤 1 |
 | **01576** Stray Cat | free DiscardSelf → Ask `traits:{none:[Elite]}` 自动躲避（**禁** `elite`/`trait_exclude`） |
 | **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success AFTER → gain 1 |
-| **01521** Guard Dog | take_damage WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` → 伤 `target:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封；承受键统一 `target`） |
+| **01521** Guard Dog | `seq.effect.deal` WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` ∧ `damage>0` → 伤 `kind:damage` `target:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封；承受键统一 `target`） |
 | **01513** Dark Memory | `Then(place_doom@agenda → agenda.advance)` + 回合末手牌 `forced:0`（reveal & 2 horror） |
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
@@ -284,7 +284,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | 卡 | 要点 |
 |---|---|
 | **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
-| **01684** I've had worse | Fast `deal.assignable` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
+| **01684** I've had worse | Fast `seq.effect.deal` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
 | **01685** Seeking Answers | Investigate + ST.7 Ask `assign_amount` `max_total: 2`（本地点∪连接地点线索份额）→ instead discover `memory:clue_shares` |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
 | **01687** Lockpicks | exhaust Investigate；`skill_agility` Fold；`after_st_6_after_window` not succeed-by≥2 → remove supply |
@@ -364,3 +364,4 @@ Schema：`StepField::SucceedBy`；转译样例用显式 `cmp`（`succeed_by_at_l
 | 2026-12-21 | **01684**：命名流程 `seq.effect.cancel_damage_horror`；handler 拆封减少。hook 仍 WOULD |
 | 2026-12-21 | **01684**：WOULD + `seq.effect.reduce`（纸面 Cancel 统称）；FAQ 2.12 候选含控制支援 |
 | 2026-12-19 | **多目标 PI 通用化**：01684 = `assign_amount` + `amount_leg`/`in:legs`（点数≠`subjects`）；禁 `candidates.assigned` |
+| 2026-12-22 | **伤害一律 Assign**：已译 IR 效果与 hook 改 `seq.effect.deal`；废 `take_damage` / `take_horror` / `deal.assignable` |
