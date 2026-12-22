@@ -129,7 +129,7 @@ enum Zone {
 
 **Limbo 语义**：Event/Treachery **显现结算中**时进 LIMBO；Limbo 中卡**不算 In-Play**（Grimoire Limbo）。**已 commit 的 Skill** 不进 LIMBO — 见 `SkillTestContext.committed`，zone 暂留 HAND 直至 ST.8（OQ-01-03）。
 
-**过渡区（TRANSIT）语义（已裁决 2026-12-22）**：凡将进入手牌的牌（调查员抽牌、效果加入手牌）先离原区域进入 TRANSIT，完成显现与可见性处理后再进 HAND。抽牌收集落 TRANSIT，因此中途洗牌不会把本组已抽出的牌洗回牌库。LIMBO 仍只承担事件/诡计结算（含遭遇显现与 G4），不兼作入手闸门。抽遭遇牌：G1 后先 TRANSIT，WHEN 在 TRANSIT，随后进 LIMBO 做显现与 G4。`enter_zone=LIMBO` 的玩家牌（如 Dilemma）在过渡区结算后弃置，不留在 HAND。隐秘（Hidden）：过渡区处理可见性后秘密入手。
+**过渡区（TRANSIT）语义（已裁决 2026-12-22）**：凡将进入手牌的牌（调查员抽牌、效果加入手牌）先离原区域进入 TRANSIT，完成显现与可见性处理后再进 HAND。抽牌收集落 TRANSIT，因此中途洗牌不会把本组已抽出的牌洗回牌库。LIMBO 仍只承担事件/诡计结算（含遭遇显现与 G4），不兼作入手闸门。抽遭遇牌：G1 后先 TRANSIT；`amount ≥ 2` 时收集未满且牌库空则洗遭遇弃牌堆并继续收集（过渡区牌不回库）。WHEN 在 TRANSIT，随后进 LIMBO 做显现与 G4。`enter_zone=LIMBO` 的玩家牌（如 Dilemma）在过渡区结算后弃置，不留在 HAND。隐秘（Hidden）：过渡区处理可见性后秘密入手。
 
 ### 3.5.1 放置关系（Placement · 已裁决 2026-10-24）
 

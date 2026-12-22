@@ -969,11 +969,11 @@ E7  pop 帧
 | Slot | 步骤边界 | zone | 牌面（默认） | 说明 |
 |---|---|---|---|---|
 | **WOULD** | **这条指令 PreImpact（任何一张 pop 前）** | **DECK** | HIDDEN_ALL | 将要抽；N 张都还在遭遇牌库 |
-| **WHEN** | **同时抽出完成后**（95 档） | **LIMBO** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」；本条指令的 N 张都已离库 |
+| **WHEN** | **同时抽出完成后**（95 档） | **TRANSIT** | 非 Hidden：**ALL**；Hidden：尚未公开 | 「抽取时」；本条指令的 N 张都已离库、尚未进 LIMBO 结算 |
 | **AFTER** | **同时抽出组的显现 / G4 都完成后**（75 档） | 弃牌堆或在场 | ALL 或已落场 | 「抽取后」= 本条指令结算完毕；涌动尚未发起 |
 | 信封 After | **E7 pop** | — | — | 本条指令帧结束；**不是** 涌动再抽 |
 
-**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 When 槽**（抽取步骤）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 When 槽生效 → 他人 **仍 cannot** play/trigger/commit（与 When 槽 **并存**）。`amount ≥ 2` 时 N 张同时进 LIMBO，再按抽出顺序结算显现；**不是** 每张完整走完再抽下一张。
+**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档 When 槽**（抽取步骤）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于 When 槽生效 → 他人 **仍 cannot** play/trigger/commit（与 When 槽 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。WHEN 之后再按抽出顺序进 LIMBO 结算显现；**不是** 每张完整走完再抽下一张。
 
 **涌动**：本条 AFTER 之后的延时；另开一条抽牌指令（新的 ENCOUNTER_CARD_DRAWN）。`EncounterResolutionFrame` 仅保留 drawer 等 **诊断**，**不** 承载 peril 粘性。
 

@@ -36,7 +36,10 @@ static func _register_flows(
 			return TriggeringCondition.draw_encounter(drawer_id),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var drawer_id: StringName = params.get("drawer_id", &"")
-			return DrawEncounterFlow.run(game_ctx, drawer_id),
+			if drawer_id == &"":
+				drawer_id = params.get("controller_id", params.get("inv_id", &""))
+			var amount: int = int(params.get("amount", 1))
+			return DrawEncounterFlow.run(game_ctx, drawer_id, amount),
 		true ## SPLIT：外层信封 WOULD；可拆 G1 另有 WOULD（01565）
 	)
 	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。

@@ -335,6 +335,7 @@ func _initialize() -> void:
 	_run_test("ENC-14 empty deck shuffles discard", _test_enc_shuffle_discard)
 	_run_test("ENC-15 both piles empty rules gap", _test_enc_both_piles_empty)
 	_run_test("ENC-16 surge chain shuffles discard", _test_enc_surge_shuffles_discard)
+	_run_test("ENC-17 draw two mid-deck shuffle keeps transit", _test_enc_draw_two_mid_shuffle)
 	_run_test("WKN-01 asset weakness uses investigator draw", _test_wkn_asset_weakness_investigator_draw)
 	_run_test("WKN-03 enemy weakness uses encounter ability package", _test_wkn_enemy_weakness_encounter_package)
 	_run_test("ENC-28 drawn location uses encounter package into play", _test_enc_drawn_location_into_play)
@@ -8978,6 +8979,37 @@ func _test_enc_surge_shuffles_discard() -> bool:
 		and plain_card.zone == AhcEnums.Zone.DISCARD
 		and h.ctx.state.encounter_discard.has(plain)
 		and h.ctx.state.encounter_deck.has(surge)
+	)
+
+
+func _test_enc_draw_two_mid_shuffle() -> bool:
+	## 抽 2 张遭遇：第一张进过渡区后空库洗弃；过渡区牌不得洗回牌库。无恐惧。
+	var h := RuleTestHarness.new(42)
+	var first := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"enc_mid_top")
+	var from_disc := GameBootstrap.add_encounter_card_to_discard(h.ctx, &"enc_mid_disc")
+	h.ctx.state.encounter_deck = [first] as Array[StringName]
+	var first_card := h.ctx.state.registry.get_card(first)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var horror_before := inv.horror_taken
+	var zones := {"when_first": AhcEnums.Zone.REMOVED_FROM_GAME}
+	h.ctx.sequences.register_handler(
+		SequenceHandler.when_forced(
+			&"draw_encounter",
+			func() -> void: zones["when_first"] = first_card.zone
+		)
+	)
+	var res := h.ctx.draw_encounter.draw_cards(h.ctx, &"inv_1", 2)
+	var cards: Array = res.get("cards", [])
+	return (
+		bool(res.get("ok", false))
+		and cards.size() == 2
+		and cards.has(first)
+		and cards.has(from_disc)
+		and bool(res.get("shuffled", false))
+		and int(res.get("shuffles", 0)) == 1
+		and inv.horror_taken == horror_before
+		and zones["when_first"] == AhcEnums.Zone.TRANSIT
+		and not h.ctx.state.encounter_deck.has(first)
 	)
 
 
