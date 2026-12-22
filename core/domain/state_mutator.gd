@@ -60,8 +60,8 @@ func move_card(card_id: StringName, to: CardSlot) -> bool:
 		var owner_inv := _state.registry.get_investigator(card.owner_id)
 		if owner_inv != null:
 			_remove_from_pile(card, owner_inv)
-		elif card.zone == AhcEnums.Zone.LIMBO:
-			pass
+		elif card.zone == AhcEnums.Zone.LIMBO or card.zone == AhcEnums.Zone.TRANSIT:
+			_erase_from_transit(card_id)
 		elif card.zone == AhcEnums.Zone.VICTORY_DISPLAY:
 			_state.victory_display.erase(card.id.instance_id)
 		elif card.zone == AhcEnums.Zone.PLAY_AREA and card.owner_id == &"encounter":
@@ -89,7 +89,7 @@ func move_card(card_id: StringName, to: CardSlot) -> bool:
 	if not _insert_into_pile(card, target_inv, to):
 		return false
 	card.zone = _zone_for_pile(to.pile)
-	if to.pile == AhcEnums.PileKind.INV_HAND:
+	if to.pile == AhcEnums.PileKind.INV_HAND or to.pile == AhcEnums.PileKind.INV_TRANSIT:
 		card.controller_id = to.owner_id
 	_mirror_move_card(card, to)
 	_emit_zone_move(card_id, from_zone, card.zone)
@@ -152,9 +152,6 @@ func pop_encounter_deck_top() -> StringName:
 		return &""
 	var card_id := _state.encounter_deck[0] as StringName
 	_state.encounter_deck.remove_at(0)
-	var card := _state.registry.get_card(card_id)
-	if card != null:
-		card.zone = AhcEnums.Zone.LIMBO
 	return card_id
 
 
@@ -313,23 +310,33 @@ func expose_hidden_card(card_id: StringName) -> bool:
 	return reveal_to_all(card_id)
 
 
-## D3：按卡定义进入 HAND 或 LIMBO。
+## 进入过渡区（抽牌收集 / 加入手牌前）。
+func enter_transit(card_id: StringName, controller_id: StringName) -> bool:
+	return _enter_transit(card_id, controller_id)
+
+
+## 过渡区处理完毕后进入 HAND。`enter_zone=LIMBO` 的牌（如 Dilemma）留在过渡区，由显现后弃置。
 func commit_enter_hand(card_id: StringName, inv_id: StringName) -> bool:
 	var card := _state.registry.get_card(card_id)
 	if card == null:
 		return false
-	match CardRegistry.enter_hand_zone(card.id.definition_id):
-		AhcEnums.Zone.LIMBO:
-			return _enter_limbo(card_id, inv_id)
-		_:
-			return move_card(card_id, CardSlot.hand_bottom(inv_id))
+	if card.zone != AhcEnums.Zone.TRANSIT:
+		if not _enter_transit(card_id, inv_id):
+			return false
+		card = _state.registry.get_card(card_id)
+		if card == null:
+			return false
+	if CardRegistry.enter_hand_zone(card.id.definition_id) == AhcEnums.Zone.LIMBO:
+		return true
+	return move_card(card_id, CardSlot.hand_bottom(inv_id))
 
 
 func enter_hand_from_deck(card_id: StringName, inv_id: StringName) -> bool:
 	var inv := _state.registry.get_investigator(inv_id)
 	if inv == null or not inv.deck.has(card_id):
 		return false
-	inv.deck.erase(card_id)
+	if not _enter_transit(card_id, inv_id):
+		return false
 	return commit_enter_hand(card_id, inv_id)
 
 
@@ -366,6 +373,21 @@ func finalize_limbo_discard(card_id: StringName, controller_id: StringName) -> b
 	## 效果结算后仍在 limbo → 按 CardDefinition.limbo_discard_pile 落堆（Grimoire Limbo）。
 	var card := _state.registry.get_card(card_id)
 	if card == null or card.zone != AhcEnums.Zone.LIMBO:
+		return false
+	return _discard_resolved_card(card_id, controller_id)
+
+
+## 过渡区显现后仍未入手（Dilemma 等）→ 按定义弃置。
+func finalize_transit_discard(card_id: StringName, controller_id: StringName) -> bool:
+	var card := _state.registry.get_card(card_id)
+	if card == null or card.zone != AhcEnums.Zone.TRANSIT:
+		return false
+	return _discard_resolved_card(card_id, controller_id)
+
+
+func _discard_resolved_card(card_id: StringName, controller_id: StringName) -> bool:
+	var card := _state.registry.get_card(card_id)
+	if card == null:
 		return false
 	match CardRegistry.limbo_discard_pile(card.id.definition_id, card.face):
 		&"encounter_discard":
@@ -420,16 +442,38 @@ func _enter_limbo(card_id: StringName, controller_id: StringName) -> bool:
 	if card == null:
 		return false
 	var from_zone := card.zone
-	var inv := _state.registry.get_investigator(card.owner_id)
-	if inv != null:
-		_remove_from_pile(card, inv)
-	_state.encounter_deck.erase(card.id.instance_id)
-	_state.encounter_discard.erase(card.id.instance_id)
+	_clear_card_from_piles(card)
 	card.zone = AhcEnums.Zone.LIMBO
 	card.controller_id = controller_id
 	_mirror_move_to_zone(card, AhcEnums.Zone.LIMBO, controller_id)
 	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.LIMBO)
 	return true
+
+
+func _enter_transit(card_id: StringName, controller_id: StringName) -> bool:
+	var card := _state.registry.get_card(card_id)
+	var inv := _state.registry.get_investigator(controller_id)
+	if card == null or inv == null:
+		return false
+	if card.zone == AhcEnums.Zone.TRANSIT and inv.transit.has(card_id):
+		card.controller_id = controller_id
+		return true
+	var from_zone := card.zone
+	_clear_card_from_piles(card)
+	if not inv.transit.has(card_id):
+		inv.transit.append(card_id)
+	card.zone = AhcEnums.Zone.TRANSIT
+	card.controller_id = controller_id
+	_mirror_move_to_zone(card, AhcEnums.Zone.TRANSIT, controller_id)
+	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.TRANSIT)
+	return true
+
+
+func _erase_from_transit(card_id: StringName) -> void:
+	for inv_id in _state.registry.all_investigator_ids():
+		var inv := _state.registry.get_investigator(inv_id)
+		if inv != null:
+			inv.transit.erase(card_id)
 
 
 func _insert_encounter_discard(card: CardInstance) -> bool:
@@ -494,6 +538,7 @@ func _clear_card_from_piles(card: CardInstance) -> void:
 	_state.victory_display.erase(card_id)
 	_state.set_aside.erase(card_id)
 	_state.removed_from_game.erase(card_id)
+	_erase_from_transit(card_id)
 
 
 func _remove_from_pile(card: CardInstance, inv: InvestigatorState) -> void:
@@ -504,6 +549,8 @@ func _remove_from_pile(card: CardInstance, inv: InvestigatorState) -> void:
 			inv.hand.erase(card.id.instance_id)
 		AhcEnums.Zone.DISCARD:
 			inv.discard.erase(card.id.instance_id)
+		AhcEnums.Zone.TRANSIT:
+			inv.transit.erase(card.id.instance_id)
 		AhcEnums.Zone.PLAY_AREA, AhcEnums.Zone.THREAT_AREA:
 			inv.threat_area.erase(card.id.instance_id)
 			inv.play_area.erase(card.id.instance_id)
@@ -531,6 +578,8 @@ func _pile_array(inv: InvestigatorState, pile: AhcEnums.PileKind) -> Array:
 			return inv.hand
 		AhcEnums.PileKind.INV_DISCARD:
 			return inv.discard
+		AhcEnums.PileKind.INV_TRANSIT:
+			return inv.transit
 	return []
 
 
@@ -542,6 +591,8 @@ func _zone_for_pile(pile: AhcEnums.PileKind) -> AhcEnums.Zone:
 			return AhcEnums.Zone.HAND
 		AhcEnums.PileKind.INV_DISCARD:
 			return AhcEnums.Zone.DISCARD
+		AhcEnums.PileKind.INV_TRANSIT:
+			return AhcEnums.Zone.TRANSIT
 	return AhcEnums.Zone.DECK
 
 

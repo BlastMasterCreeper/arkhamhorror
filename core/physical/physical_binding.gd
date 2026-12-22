@@ -54,6 +54,7 @@ func ensure_player(player_id: StringName, seat_index: int = 0) -> void:
 	_ensure_card_region(_deck(player_id), CardRegion.Shape.DECK, player_id)
 	_ensure_card_region(_hand(player_id), CardRegion.Shape.FLAT, player_id)
 	_ensure_card_region(_discard(player_id), CardRegion.Shape.FLAT, player_id)
+	_ensure_card_region(_transit(player_id), CardRegion.Shape.FLAT, player_id)
 	_ensure_card_region(_play(player_id), CardRegion.Shape.FLAT, player_id)
 	_ensure_card_region(_threat(player_id), CardRegion.Shape.FLAT, player_id)
 	_ensure_marker_region(_resource_pool(player_id))
@@ -86,6 +87,9 @@ func region_for_zone(zone: AhcEnums.Zone, owner_id: StringName = &"") -> StringN
 		AhcEnums.Zone.HAND:
 			ensure_player(owner_id)
 			return _hand(owner_id)
+		AhcEnums.Zone.TRANSIT:
+			ensure_player(owner_id)
+			return _transit(owner_id)
 		AhcEnums.Zone.DISCARD:
 			if owner_id == &"encounter":
 				return ENCOUNTER_DISCARD
@@ -119,6 +123,9 @@ func region_for_card_slot(slot: CardSlot) -> StringName:
 		AhcEnums.PileKind.INV_DISCARD:
 			ensure_player(slot.owner_id)
 			return _discard(slot.owner_id)
+		AhcEnums.PileKind.INV_TRANSIT:
+			ensure_player(slot.owner_id)
+			return _transit(slot.owner_id)
 	return LIMBO
 
 
@@ -173,6 +180,13 @@ func ensure_physical_card(card: CardInstance) -> StringName:
 		return eid
 	var owner := card.owner_id
 	if owner == &"":
+		owner = card.controller_id
+	## 遭遇牌进调查员过渡区 / 手牌时，物理区跟控制者走。
+	if (
+		(card.zone == AhcEnums.Zone.HAND or card.zone == AhcEnums.Zone.TRANSIT)
+		and card.controller_id != &""
+		and card.controller_id != &"encounter"
+	):
 		owner = card.controller_id
 	var region := region_for_zone(card.zone, owner)
 	var shape := CardRegion.Shape.FLAT
@@ -378,6 +392,10 @@ func _hand(player_id: StringName) -> StringName:
 
 func _discard(player_id: StringName) -> StringName:
 	return StringName("discard_%s" % String(player_id))
+
+
+func _transit(player_id: StringName) -> StringName:
+	return StringName("transit_%s" % String(player_id))
 
 
 func _play(player_id: StringName) -> StringName:

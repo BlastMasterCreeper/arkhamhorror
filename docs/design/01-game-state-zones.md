@@ -123,10 +123,13 @@ enum Zone {
     SCENARIO_REFERENCE,
   # 特殊
     LIMBO,               # 结算中，见 Grimoire p.23
+    TRANSIT,             # 过渡区：入手 / 抽牌处理落点
 }
 ```
 
 **Limbo 语义**：Event/Treachery **显现结算中**时进 LIMBO；Limbo 中卡**不算 In-Play**（Grimoire Limbo）。**已 commit 的 Skill** 不进 LIMBO — 见 `SkillTestContext.committed`，zone 暂留 HAND 直至 ST.8（OQ-01-03）。
+
+**过渡区（TRANSIT）语义（已裁决 2026-12-22）**：凡将进入手牌的牌（调查员抽牌、效果加入手牌）先离原区域进入 TRANSIT，完成显现与可见性处理后再进 HAND。抽牌收集落 TRANSIT，因此中途洗牌不会把本组已抽出的牌洗回牌库。LIMBO 仍只承担事件/诡计结算（含遭遇显现与 G4），不兼作入手闸门。抽遭遇牌：G1 后先 TRANSIT，WHEN 在 TRANSIT，随后进 LIMBO 做显现与 G4。`enter_zone=LIMBO` 的玩家牌（如 Dilemma）在过渡区结算后弃置，不留在 HAND。隐秘（Hidden）：过渡区处理可见性后秘密入手。
 
 ### 3.5.1 放置关系（Placement · 已裁决 2026-10-24）
 
@@ -197,7 +200,7 @@ Rules / headless **始终保留完整 `definition_id`**；可见性决定 **某�
 > **已裁决 · 可见性是权限/信息管理，不是结算原语**（[07 §5.4.1](07-effect-primitives.md)）  
 > 写 `FaceAudience`（`reveal_to_*` / `hide_from_all`）= **谁被允许知道牌面**；手续可同步，**本身不算结算**，dry-run **不**单独 **CREATED**。  
 > **物理 ③** 只管翻面与横置/重整；可见性与面向正交（面朝下仍可可知）。  
-> Headless 始终保留完整 `definition_id`。抽牌 **D2** = 权限同步（zone 仍未 HAND）；**WHEN draw** 在 D3。见 [15 §3.1](15-timing-entry-catalog.md)。
+> Headless 始终保留完整 `definition_id`。抽牌 **D2** = 权限同步（zone 为 TRANSIT，尚未 HAND）；**WHEN draw** 在过渡区。见 [15 §3.1](15-timing-entry-catalog.md)。
 
 #### 3.6.1 三档受众（FaceAudience）
 
@@ -244,8 +247,8 @@ class CardFaceVisibility:
 
 | 操作 | 改什么 | 是否结算/效果 | 是否改 zone |
 |---|---|---|---|
-| **抽牌 D2** | `audience → CONTROLLER` | **否**（权限同步；可另伴物理翻面） | 否（D3 才 HAND） |
-| **遭遇抽 E2** | 默认 `ALL`；隐秘常对控制者 | **否**（权限同步） | G1 已 LIMBO；G4 才落场/弃 |
+| **抽牌 D2** | `audience → CONTROLLER` | **否**（权限同步；可另伴物理翻面） | 否（D1 已 TRANSIT；显现后才 HAND） |
+| **遭遇抽 E2** | 默认 `ALL`；隐秘常对控制者 | **否**（权限同步） | G1 已 TRANSIT；WHEN 后进 LIMBO；G4 才落场/弃 |
 | **窥探牌库/弃牌堆顶** | CONTROLLER 或 ALL | **否**（权限；结束常 hide） | 否 |
 | **Search 展示** | 按文本设 audience | **否**（权限） | 视后续 MoveCard（取牌才结算） |
 | **ENTER_HAND** | zone 变更 | **是**（MoveCard · 物理 ①） | 是 |
@@ -468,6 +471,7 @@ class LocationState:
 | 2026-05-25 | v0.2 | OQ-01-02 裁决：SimultaneousEffectGroup 同时效果语义 |
 | 2026-05-25 | v0.4 | §3.6 牌面可见性三档（HIDDEN_ALL / CONTROLLER / ALL）；与 zone 正交 |
 | 2026-09-20 | v0.4.1 | 抽牌 When 时调查员 HAND、遭遇 LIMBO；Would 时仍 DECK（15 §3.1） |
+| 2026-12-22 | v0.4.3 | 入手统一过渡区 TRANSIT；抽牌 WHEN 在 TRANSIT；LIMBO 专用于结算 |
 | 2026-10-20 | v0.4.2 | §5.2 落地：`ZoneMoveFlow` 离场 token→pool + 弃置附属；`ATTACHED` 计入 in-play（ZM-04/05） |
 | 2026-10-20 | v0.4.3 | §5.2/§5.3：「同时」= 同一时间发生，全部完才 After；勿与内联混用 |
 | 2026-10-20 | v0.4.4 | §5.2：时点=场上→场外移动；离场=`LEAVE_PLAY` 条件；清理为同时组 |

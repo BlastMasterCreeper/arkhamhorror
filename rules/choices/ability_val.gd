@@ -210,6 +210,8 @@ static func zone_enum_to_place(zone: AhcEnums.Zone) -> StringName:
 			return &"scenario_reference"
 		AhcEnums.Zone.LIMBO:
 			return &"limbo"
+		AhcEnums.Zone.TRANSIT:
+			return &"transit"
 		_:
 			return &""
 

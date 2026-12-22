@@ -102,7 +102,8 @@ static func resolve_card(
 	game_ctx: GameContext,
 	drawer_id: StringName,
 	card_id: StringName,
-	as_drawn: bool = true
+	as_drawn: bool = true,
+	already_drawn_when: bool = false
 ) -> Dictionary:
 	if game_ctx == null or game_ctx.mutator == null or card_id == &"":
 		return _fail("invalid_card")
@@ -113,10 +114,71 @@ static func resolve_card(
 		game_ctx.memory.push_encounter_frame(frame)
 		pushed_frame = true
 	frame.current_card_id = card_id
-	game_ctx.mutator.enter_limbo(card_id, drawer_id)
-	var body := _resolve_one_card(game_ctx, frame, drawer_id, card_id, as_drawn)
+	var card := game_ctx.state.registry.get_card(card_id) if game_ctx.state != null else null
+	## 已在过渡区：WHEN 后再进 LIMBO。setup / 弃牌再结算仍先 LIMBO。
+	if card == null or card.zone != AhcEnums.Zone.TRANSIT:
+		game_ctx.mutator.enter_limbo(card_id, drawer_id)
+	var body := _resolve_one_card(
+		game_ctx, frame, drawer_id, card_id, as_drawn, already_drawn_when
+	)
 	if pushed_frame:
 		game_ctx.memory.pop_encounter_frame()
+	return _resolve_card_result(game_ctx, drawer_id, card_id, as_drawn, body)
+
+
+static func _resolve_one_card(
+	game_ctx: GameContext,
+	frame: EncounterResolutionFrame,
+	drawer_id: StringName,
+	card_id: StringName,
+	as_drawn: bool = true,
+	already_drawn_when: bool = false
+) -> Dictionary:
+	var def_id := _definition_id(game_ctx, card_id)
+	var outcome := {"revelations": [], "spawn_failed_discards": []}
+	if not as_drawn:
+		## FAQ：密谋/场景翻到遭遇类型背面 — 进场+显现，不触发 when-drawn。
+		## 已翻到 Face B（遭遇印刷面）；禁止 reveal_to_all（会把 face 打回 A）。
+		_enter_limbo_for_settlement(game_ctx, drawer_id, card_id)
+		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
+	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
+	if not already_drawn_when:
+		## SPLIT WHEN：抽取步骤完成（过渡区）；显现 / G4 在 LIMBO。
+		_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
+	_enter_limbo_for_settlement(game_ctx, drawer_id, card_id)
+	if game_ctx.sequences != null:
+		var trigger := TriggeringCondition.encounter_card_drawn(drawer_id, card_id)
+		game_ctx.sequences.nest(
+			trigger,
+			func() -> void:
+				var result := _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+				outcome.merge(result, true)
+		)
+	else:
+		outcome = _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+	return outcome
+
+
+static func _enter_limbo_for_settlement(
+	game_ctx: GameContext,
+	drawer_id: StringName,
+	card_id: StringName
+) -> void:
+	if game_ctx == null or game_ctx.mutator == null or game_ctx.state == null:
+		return
+	var card := game_ctx.state.registry.get_card(card_id)
+	if card != null and card.zone != AhcEnums.Zone.LIMBO:
+		game_ctx.mutator.enter_limbo(card_id, drawer_id)
+
+
+static func _resolve_card_result(
+	game_ctx: GameContext,
+	drawer_id: StringName,
+	card_id: StringName,
+	as_drawn: bool,
+	body: Dictionary
+) -> Dictionary:
 	var revelations: Array[StringName] = []
 	var spawn_failed_discards: Array[StringName] = []
 	for rev_id in body.get("revelations", []):
@@ -140,36 +202,6 @@ static func resolve_card(
 		"revelations": revelations,
 		"spawn_failed_discards": spawn_failed_discards,
 	}
-
-
-static func _resolve_one_card(
-	game_ctx: GameContext,
-	frame: EncounterResolutionFrame,
-	drawer_id: StringName,
-	card_id: StringName,
-	as_drawn: bool = true
-) -> Dictionary:
-	var def_id := _definition_id(game_ctx, card_id)
-	var outcome := {"revelations": [], "spawn_failed_discards": []}
-	if not as_drawn:
-		## FAQ：密谋/场景翻到遭遇类型背面 — 进场+显现，不触发 when-drawn。
-		## 已翻到 Face B（遭遇印刷面）；禁止 reveal_to_all（会把 face 打回 A）。
-		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
-	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
-	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
-	## SPLIT WHEN：抽取步骤完成（LIMBO）；外层 kind=draw_encounter（TIM-02）。
-	_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
-	if game_ctx.sequences != null:
-		var trigger := TriggeringCondition.encounter_card_drawn(drawer_id, card_id)
-		game_ctx.sequences.nest(
-			trigger,
-			func() -> void:
-				var result := _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
-				outcome.merge(result, true)
-		)
-	else:
-		outcome = _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
-	return outcome
 
 
 static func _offer_draw_slot(game_ctx: GameContext, phase: AhcEnums.SequencePhase) -> void:
@@ -354,7 +386,10 @@ static func _step_g4_resolve(ctx: Dictionary) -> void:
 		_put_drawn_location_into_play(game_ctx, card_id, def_id)
 		return
 	## 遭遇 treachery 默认落点 =「效果结算后仍在 limbo → finalize」（同 seq.enter_hand · 15 §16.4）
-	game_ctx.mutator.finalize_limbo_discard(card_id, drawer_id)
+	if card.zone == AhcEnums.Zone.TRANSIT:
+		game_ctx.mutator.finalize_transit_discard(card_id, drawer_id)
+	else:
+		game_ctx.mutator.finalize_limbo_discard(card_id, drawer_id)
 
 
 static func _put_drawn_location_into_play(

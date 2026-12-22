@@ -30,6 +30,14 @@ static func discard_top(inv_id: StringName) -> CardSlot:
 	return s
 
 
+static func transit_bottom(inv_id: StringName) -> CardSlot:
+	var s := CardSlot.new()
+	s.pile = AhcEnums.PileKind.INV_TRANSIT
+	s.owner_id = inv_id
+	s.insert = AhcEnums.InsertMode.BOTTOM
+	return s
+
+
 static func encounter_discard_top() -> CardSlot:
 	var s := CardSlot.new()
 	s.pile = AhcEnums.PileKind.INV_DISCARD

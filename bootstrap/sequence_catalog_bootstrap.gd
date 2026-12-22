@@ -116,7 +116,10 @@ static func _register_flows(
 			var drawer_id: StringName = params.get("drawer_id", &"")
 			var card_id: StringName = params.get("card_id", &"")
 			var as_drawn: bool = bool(params.get("as_drawn", true))
-			return DrawEncounterFlow.resolve_card(game_ctx, drawer_id, card_id, as_drawn)
+			var already_drawn_when: bool = bool(params.get("already_drawn_when", false))
+			return DrawEncounterFlow.resolve_card(
+				game_ctx, drawer_id, card_id, as_drawn, already_drawn_when
+			)
 	)
 	catalog.register_run(
 		&"seq.encounter.revelation",
@@ -825,17 +828,50 @@ static func _resolve_draw_investigator(
 	var drawn: Array = result.get("drawn", [])
 	if game_ctx != null and game_ctx.memory != null:
 		game_ctx.memory.set_referent(inv_id, &"last_draw_count", drawn.size())
-	var nest := catalog.nest_batch(
-		game_ctx,
-		&"seq.enter_hand",
-		{
-			"controller_id": inv_id,
-			"card_ids": drawn,
-			"source_tags": source_tags,
-			"provenance_flow_id": &"seq.draw.investigator",
-		}
-	)
-	result["revelations"] = nest.get("revelations", [])
+	var revelations: Array = []
+	var pending_hand: Array = []
+	for raw in drawn:
+		var card_id := raw as StringName
+		if CardAbilityPackage.uses_encounter_package(game_ctx, card_id):
+			if not pending_hand.is_empty():
+				var nest := catalog.nest_batch(
+					game_ctx,
+					&"seq.enter_hand",
+					{
+						"controller_id": inv_id,
+						"card_ids": pending_hand.duplicate(),
+						"source_tags": source_tags,
+						"provenance_flow_id": &"seq.draw.investigator",
+					}
+				)
+				for rev_id in nest.get("revelations", []):
+					revelations.append(rev_id)
+				pending_hand.clear()
+			var settle := DrawSubflowHandlers.settle_encounter_package(
+				game_ctx, inv_id, card_id, catalog
+			)
+			for rev_id in settle.get("revelations", []):
+				revelations.append(rev_id)
+		else:
+			pending_hand.append(card_id)
+	if not pending_hand.is_empty():
+		var nest_tail := catalog.nest_batch(
+			game_ctx,
+			&"seq.enter_hand",
+			{
+				"controller_id": inv_id,
+				"card_ids": pending_hand,
+				"source_tags": source_tags,
+				"provenance_flow_id": &"seq.draw.investigator",
+			}
+		)
+		for rev_id in nest_tail.get("revelations", []):
+			revelations.append(rev_id)
+	result["revelations"] = revelations
+	if game_ctx != null and game_ctx.memory != null:
+		var failed := DrawInvestigatorComposition.spawn_failed_discards(game_ctx.memory, inv_id)
+		if not failed.is_empty():
+			result["spawn_failed_discards"] = failed
 	return result
 
 
@@ -859,6 +895,7 @@ static func _resolve_encounter_revelation(
 		if ok_hidden:
 			EncounterPrivacy.register_leave_hand_restriction(game_ctx, card_id, drawer_id)
 			game_ctx.mutator.finalize_limbo_discard(card_id, drawer_id)
+			game_ctx.mutator.finalize_transit_discard(card_id, drawer_id)
 		return {"resolved": ok_hidden}
 	return {"resolved": false}
 
@@ -913,6 +950,11 @@ static func _nest_enter_hand_revelations(
 		return {"revelations": resolved}
 	for card_id in ordered_cards:
 		var cid := card_id as StringName
+		## 任何加入手牌的牌先过过渡区；显现在过渡区结算，再入手或弃置。
+		if game_ctx.mutator != null:
+			var card := game_ctx.state.registry.get_card(cid) if game_ctx.state != null else null
+			if card != null and card.zone != AhcEnums.Zone.HAND and card.zone != AhcEnums.Zone.TRANSIT:
+				game_ctx.mutator.enter_transit(cid, controller_id)
 		if abilities.has_revelation(game_ctx, cid):
 			if game_ctx.sequences == null:
 				push_error("seq.enter_hand: no ResolutionSequenceStack; vacuum refused")
@@ -926,18 +968,28 @@ static func _nest_enter_hand_revelations(
 						)
 				)
 				resolved.append(cid)
-		_finalize_enter_hand_limbo(game_ctx, controller_id, cid)
+		_finish_enter_hand_from_transit(game_ctx, controller_id, cid)
 	return {"revelations": resolved}
 
 
-static func _finalize_enter_hand_limbo(
+static func _finish_enter_hand_from_transit(
 	game_ctx: GameContext,
 	controller_id: StringName,
 	card_id: StringName
 ) -> void:
-	if game_ctx == null or game_ctx.mutator == null:
+	if game_ctx == null or game_ctx.mutator == null or game_ctx.state == null:
 		return
-	game_ctx.mutator.finalize_limbo_discard(card_id, controller_id)
+	var card := game_ctx.state.registry.get_card(card_id)
+	if card == null:
+		return
+	if card.zone == AhcEnums.Zone.TRANSIT:
+		game_ctx.mutator.commit_enter_hand(card_id, controller_id)
+		card = game_ctx.state.registry.get_card(card_id)
+		if card != null and card.zone == AhcEnums.Zone.TRANSIT:
+			game_ctx.mutator.finalize_transit_discard(card_id, controller_id)
+		return
+	if card.zone == AhcEnums.Zone.LIMBO:
+		game_ctx.mutator.finalize_limbo_discard(card_id, controller_id)
 
 
 static func _resolve_gain_resource(
