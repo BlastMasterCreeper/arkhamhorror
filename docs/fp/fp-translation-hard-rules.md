@@ -16,7 +16,7 @@
 | filter `elite: false/true` / `trait_exclude` / `traits_any` | 统一 `traits` 极性：`["X"]`=`all`；`{ "any":[…] }`；`{ "none":["Elite"] }`；**禁** bool `elite` 与平行 exclude/any 字段 |
 | `destination_is_controller_location` flat bool | `Eq(Step, LocationOf(Ref))` |
 | preset / 宏原子吞多步 | 逐步 PI + flow / nest |
-| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.apply` / 成败槽名 | `EffIr::SkillTest` 原生槽 `begin` / `determine` / `apply` / `after`；成败写在 `apply` 的 `if success` |
+| `env.st7_plan` / 嵌套 `"st7": {…}` / `flow.apply` / 成败槽名 / 旧步槽 `begin`·`determine`·`apply`·`after` | `EffIr::SkillTest.inserts`；成败写在 `in_st_7_batch` 的 `if success` |
 | 独立 `CostIr` / 通道印刷资源/`[action]` 塞进 costs / `lose_*` 顶替 spend | perform 冒号费 = 与 effects 同构的 `spend_*`/exhaust/discard Pay settle |
 | **CondFlat 多键检定糖**（同对象塞 `success`+`test_kind`+…） | **优先**单键 tagged（`{ "success": true }`）或显式 `all` / `cmp`；schema **保留** CondFlat+normalize，**转译少用** |
 | **`succeed_by_at_least` / `fail_by_at_least` 标签糖** | **优先**显式 `cmp`：`{ "cmp": { "left": { "step": "succeed_by" }, "op": "ge", "right": { "lit": n } } }`（fail_by 同理 `step:fail_by`）；schema **保留** `SucceedByAtLeast`/`FailByAtLeast`+Flat normalize，**转译少用** |
@@ -52,13 +52,15 @@
 单条能力本身**没有** nest。nest 是相对**父帧 / 时点**的运行时关系（§4.0.5），在**装载/执行**时判定——**禁止**在 `AbilitySpec.effects` 里写 `nest` / `inline`。
 
 | 普通手续叶 | `{ "flow": { "flow_id", "env" } }` — **无** ST.7 槽 |
-| 检定结算叶 | `{ "skill_test": { "env", "begin"? , "determine"? , "apply"? , "after"? } }` — 隐式 `seq.skill_test` |
-| 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释 |
-| ST.7 | **仅** `skill_test.apply`；成败是体内 `if success`；**禁** `flow.apply` / 成败槽名；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
-| SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", … } }`；另加 Grimoire 步槽 `begin` / `determine` / `apply` / `after` |
-| THIS_SKILL_TEST | Register **仅** `skill_test.begin`（ST.1，检定已存在）；**禁**先验 Seq sibling |
-| ST.6 差值 | *succeed by* / *fail by* 只读 ST.6 已锁定的 `succeed_by` / `fail_by` → `skill_test.determine`。**禁**把这类句子写成 ST.7 `after`。锚 01687 |
-| shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `begin`；**禁** env `shroud_modifier`；**禁** `buff_type` |
+| 检定结算叶 | `{ "skill_test": { "flow_id": "seq.skill_test", "env", "inserts"? } }` — 隐式框架仍是 `seq.skill_test` |
+| 运行时 | 对照父帧：打开 Would/When/After → nest 子帧；否则同帧解释。卡面不写 nest / inline |
+| 拼装点 | `inserts.at` 闭集：`after_st_1_frame`（ST.1 帧已在、ST.2 前）· `after_st_6_after_window`（ST.6 已锁定且 AFTER 窗已关、ST.7 前）· `in_st_7_batch`（ST.7 批次）· `before_st_8`（ST.7 与反击/警戒后、ST.8 前） |
+| ST.7 | **仅** `in_st_7_batch`；成败是体内 `if success`；**禁** `flow.apply` / 成败槽名；**禁** `{ "flow": { "flow_id": "seq.skill_test" } }`；**禁**嵌套 `"st7"` / `env.st7_plan` |
+| SkillTest 键形 | 与 Flow 统一：`{ "skill_test": { "flow_id": "seq.skill_test", "env", "inserts"? } }`。投入、揭示、ST.6 锁定与响应窗、ST.8 不写进卡面 |
+| THIS_SKILL_TEST | 开检定后就要生效的 Fold（技能值 / shroud）挂 `after_st_1_frame`；**禁**先验 Seq sibling。依赖 ST.6 差值、须在 ST.7 deal 前生效的 Fold（01688）留在 `in_st_7_batch` |
+| ST.6 差值 | *succeed by* / *fail by* 只读 ST.6 已锁定的 `succeed_by` / `fail_by` → `after_st_6_after_window`。**禁**把这类句子写成 `before_st_8`。锚 01687 |
+| 纸面 after | *after this test / attack resolves* → `before_st_8` |
+| shroud −N | 展开 Register FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test`）挂 `after_st_1_frame`；**禁** env `shroud_modifier`；**禁** `buff_type` |
 | Constant *+N [skill]* | 展开 Register FoldStat（`lifetime:while_in_play` · `stat:skill_*` · `op`/`value` · `bearer`）；**禁** `buff_type`（Store BuffType≠卡面 IR） |
 | 常用查询量 | **QueryQty 白名单**（§5.1.1）：跨难度 / 费用 / 量 / Cond / ST.5；白名单增长。≠ MOD-Q 站（Fold 何时 compute）。禁卡面私货查询 id。见 [fp-ability-ir-schema §5.1.1](fp-ability-ir-schema.md) |
 | 检定难度 | **绑定 = QueryQty id**（FAQ 1.38）。常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`。禁发起钉死整数；**ST.6** 锁定读取。引擎：`difficulty_bind` + `resolve_difficulty`。见 [04 §3.6.1](../design/04-skill-test-engine.md) |
@@ -101,7 +103,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - **Flurry NEST ≠ 内联攻击**：*take … fight action* = 完整发起资产 Fight 能力；*without paying its [action] cost* = **卡文特写**免费用，≠ take 语义。不是同 perform 里再塞一段攻击结算。  
   - **例**：01551 → 类型 战斗；effects = 展开 Register Fold（`plan_kind:attack_damage` · `op:add` · `value:2` · `duration:this_skill_test`…）→ **`skill_test`** → ST.7 deal **base** 1（MOD-Q-ATTACK-DAMAGE @ deal；**禁** factory template 糖 / deal.`damage_bonus` / 预加总×3 / `seq.action.fight` / `flow.on_success`）。**检定本身不是 Fold**；技能值 +N = MOD-Q-SKILL @ ST.5。01578 → Evade + `seq.effect.evade` automatic。01516 → register Fold(+1) → `skill_test` + deal base 1 + ammo。  
   - **禁「战斗尝试」**：有名产物 → **攻击（Attack）**。
-- **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 skill_test `apply` 失败支。**禁止**拆成逐点 `repeat` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ `apply` 失败支 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
+- **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 `in_st_7_batch` 失败支。**禁止**拆成逐点 `repeat` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ `in_st_7_batch` 失败支 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。检定 Cond：**保留** CondFlat / `*_at_least` 机器；转译优先显式 `cmp`（`step.succeed_by`/`fail_by` + `ge`）与 `all`（见 §0）；**不要**为短而写 `{ "succeed_by_at_least": n }`。
 - ***controlled by an investigator at your location***（01526 等）：候选须显式 **`controlled_by: each_in{investigators_at{location_of(controller)}}`**（动态 **控制**轴；可用 `controller_of` 读头在 Cond 里比）。**禁止**用 **`owned_by`**（牌组/弱点 **所有权**）冒充控制。**禁止**只用 `at: location_of(controller)`——在场地点 ≠ 必有玩家控制器。`own ≠ control`。GD 运行时：`AbilityVal` 求 `controller_of` / 集合；`CandidateEnumerator` 按 **`controller_id`** 过滤（空控制者剔除）。

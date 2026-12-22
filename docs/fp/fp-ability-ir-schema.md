@@ -412,8 +412,10 @@ EffIr =
   | Pass
   | Flow { flow_id: FlowId, env: EnvMap }     // **无** ST.7 槽；**禁** flow_id=seq.skill_test
   | SkillTest { flow_id: "seq.skill_test", env: EnvMap,
-                begin?: EffectBody, determine?: EffectBody,
-                apply?: EffectBody, after?: EffectBody }
+                inserts?: [ { at: InsertAt, body: EffectBody } ] }
+  // InsertAt = after_st_1_frame | after_st_6_after_window | in_st_7_batch | before_st_8
+  // 发起方正文的拼装点。框架砖（投入、揭示、ST.6 锁定与 AFTER 窗、ST.8）留在 seq.skill_test。
+  // 其它能力仍订 (flow_id, slot)。卡面不写 nest / inline。
   | Seq [EffIr]                               // 结构序；**不是**纸面 And/Then
   | Then { before: SeqGroup, then: SeqGroup } // Grimoire **Then**
   | And { left: SeqGroup, right: SeqGroup }   // Grimoire **And**
@@ -421,8 +423,8 @@ EffIr =
   | Repeat { times: Val, body: EffectBody }   // *for each point you fail by*
   | Ask { ask_id, kind, candidates: CandidatesIr, bind_key, max_total?: i32, cont: EffIr }
   // `max_total`：`assign_amount` 点数上限（纸面 *up to N*）。Ask 约束份额；**不是** flow env。
-  // ST.7 **only** on SkillTest `apply` / `after` (**ban** flow.apply / nested `"st7"` / `env.st7_plan`)
-  // Success / fail are **conditions** inside `apply`, not slot names.
+  // 发起方结算 **only** on SkillTest `inserts` (**ban** flow slots / nested `"st7"` / `env.st7_plan`)
+  // Success / fail are **conditions** inside `in_st_7_batch`, not insert names.
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
 // **禁**卡面私货 `candidates.assigned`。多目标 / `assign_amount` 与其它卡同形：结构化 filter。
 CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
@@ -439,8 +441,8 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 | `Empty` | `Empty` | 框架完备空结算（CREATED 语义另议） |
 | `Pass` | `Pass` | 无 CREATED |
 | `Flow` | Catalog / 铸造 `seq.*` 引用 | `{ "flow": { "flow_id", "env" } }`；**单能力体无内禀 nest**；**禁** ST.7 槽；**禁** `flow_id: seq.skill_test` |
-| `SkillTest` | 检定结算叶 | `{ "skill_test": { "flow_id": "seq.skill_test", "env", "begin"? , "determine"? , "apply"? , "after"? } }`（键形同 Flow）；**唯一**可写 ST 步槽处 |
-| `Repeat` | 按次重复 | `{ "repeat": { "times": { "step": "fail_by" }, "body": […] } }`；逐点 Ask 挂 `apply` 失败支 |
+| `SkillTest` | 检定结算叶 | `{ "skill_test": { "flow_id": "seq.skill_test", "env", "inserts"? } }`（键形同 Flow）；**唯一**可写发起方拼装点处 |
+| `Repeat` | 按次重复 | `{ "repeat": { "times": { "step": "fail_by" }, "body": […] } }`；逐点 Ask 挂 `in_st_7_batch` 失败支 |
 | `Seq` | 右结合结构序 | **禁止**顶替纸面 **And** / **Then** |
 | `EffectBody` | 能力体根 | **一律数组** `[flow, …]`；单 flow = `[{flow}]`；**禁止**裸 flow / `{group}` |
 | `SeqGroup` | Then/And 侧 | 单步裸 Eff；**仅**多步需要边界时用 `{ "group": […] }` |
@@ -494,16 +496,20 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 
 **卡面 `effect` 树不写 `nest` / `inline`。** 单条能力本身没有 nest；nest 是相对**父帧 / 时点**的运行时关系。
 
-- 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（**同键形** `flow_id` + `env`，另加 typed 槽）。
-- **ST.1 `begin`**：检定已存在时挂 `THIS_SKILL_TEST` Register；**禁止**先验 Seq sibling（dangling `this`）。
-- **ST.6 `determine`**：成败与 `succeed_by` / `fail_by` 已锁定后执行。只读这些差值的卡面句挂这里（锚 01687 *If you do not succeed by at least 2*）。**不是** ST.7 `after`。
+- 卡面叶：普通手续写 **`flow`**（`flow_id` + `env`）；检定结算写 **`skill_test`**（**同键形** `flow_id` + `env`，另加 `inserts`）。
+- 框架手续留在 `seq.skill_test`。卡面只写自己正文占用的拼装点：`inserts: [{ "at", "body" }]`。`at` 闭集：
+  - `after_st_1_frame`：ST.1 帧已存在，ST.2 投入之前。开检定后就要生效的 `THIS_SKILL_TEST` Fold（技能值 / shroud）挂这里；**禁止**先验 Seq sibling（dangling `this`）。依赖 ST.6 差值、且须在 ST.7 deal 前生效的 Fold（01688 *succeed by 1+*）留在 `in_st_7_batch`。
+  - `after_st_6_after_window`：ST.6 已锁定 `success` / `succeed_by` / `fail_by`，且 ST.6 AFTER 响应窗已关闭，ST.7 之前。只读这些差值的发起方句子挂这里（锚 01687 *If you do not succeed by at least 2*）。
+  - `in_st_7_batch`：ST.7 内联批次。成败是体内 `if` + `{ "success": true/false }`。
+  - `before_st_8`：ST.7 与反击/警戒之后、ST.8 之前。只收纸面 *after this test / attack resolves*。
+- 同一 `at` 不得重复。旧键 `begin` / `determine` / `apply` / `after` 装载拒绝。
 - **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask（candidates + bind），并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
   - **candidates**：只 stamp 效果自身约束；最终选项仍走 U–S–N–V（冷漠等靠 V，不 stamp `exclude_aloof_unengaged`）。
   - **Evade 默认宇宙**（**仅** `evasion_attempt` Ask）：`engaged_with: controller`（仅交战敌人）；**不是**同地点全员。**Fold** 可扩展候选范围。
   - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{enemies_at{location_of(controller)}}`（无 Ask；`enemies_at`＝规则同地点，含威胁区）。
   - **Fight 默认宇宙**：同地点敌人；`exclude_massive` 默认勿误剔庞大（preset / 装载层）。
-- **ST.7 `apply`**：仅在 `skill_test` 叶写 `apply`（EffectBody 数组）——与 `flow_id`/`env` 同级。*If you succeed/fail* 写成体内 `if` + `{ "success": true/false }`，**禁止**再开成败槽名。`after` 只收纸面 *after this test / attack resolves*。**禁止** `flow.apply`（及同类槽挂在任意 `flow` 上）；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
-- **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `apply` 失败支 + `amount: { "step": "fail_by" }`（单次累计）。需逐点选择/多步依赖的 → `apply` 失败支里 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126 / 12128 逐点 Ask。
+- **ST.7 批次**：仅在 `skill_test.inserts` 写 `at: in_st_7_batch`。*If you succeed/fail* 写成体内 `if` + `{ "success": true/false }`，**禁止**再开成败槽名。**禁止** `flow.apply` 或把拼装点挂在任意 `flow` 上；**禁止** `{ "flow": { "flow_id": "seq.skill_test", … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
+- **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `in_st_7_batch` 失败支 + `amount: { "step": "fail_by" }`（单次累计）。需逐点选择/多步依赖的 → 该失败支里 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126 / 12128 逐点 Ask。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
 - Catalog 有条目 ≠ 必须 nest；Ask = PI，另册。
 
@@ -515,7 +521,7 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 | 自由 `Do(Intent)` | Intent 面过大；卡面叶用 `flow` / `skill_test` + 铸造 `flow_id` |
 | 糖 `template: "draw"` | 须 `{ "flow": { "flow_id": "seq.draw.investigator", … } }` |
 | `Par` / `ForEach` | M2 后置；需要时扩枚举 |
-| 通用 `flow.apply` / 旧 `flow.on_success` | ST.7 仅 `skill_test.apply`；装载拒绝 |
+| 通用 `flow.apply` / 旧 `flow.on_success` / 旧步槽 `begin`·`determine`·`apply`·`after` | 发起方正文仅 `skill_test.inserts`；装载拒绝 |
 
 ### 5.1 `EnvMap`（封闭键值形）
 
@@ -606,7 +612,7 @@ EnvValue =
 | `seq.effect.spend_token` | 花费 Uses/ammo… 信封 |
 | `seq.action.fight` | Fight **行动外壳**（耗 action/AOO；RESOLVE 须 nest 结算件，≠ ability effects 黑盒） |
 | `seq.effect.deal` | 造成伤害/恐惧（已定；01551 ST.7 攻击伤 **base**）。攻击 *+N damage* → 先 `seq.effect.register` **展开** Fold（`lifetime:duration` · `duration:this_skill_test` · `plan_kind:attack_damage` · `op:add` · `value:N` · `apply_mode:consume_choose_one_leg`），再 deal `amount: 1`；**查询站** MOD-Q-ATTACK-DAMAGE @ ST.7 deal（`apply_folds`）。**禁** factory `template: attack_damage_bonus_this_test`；**禁** deal `damage_bonus`；**禁**预加总字面；**禁** `buff_type`；待分配用 `deal.assignable` |
-| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`skill_test.begin`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
+| `seq.effect.register`（shroud） | 地点 *−N shroud for this investigation*（01587）→ **`after_st_1_frame`** 展开 FoldStat（`stat:shroud` · `op:sub` · `value:N` · `duration:this_skill_test` · bearer=调查地点）；调查难度**绑定**有效 shroud（FAQ 1.38 动态跟踪；ST.6 锁定读取）；**禁** env `shroud_modifier`；**禁** `buff_type`；**禁**进 ST 前快照 |
 | `seq.effect.heal` | 治疗伤/恐（12117） |
 | `seq.effect.cancel_damage_horror` | 取消伤害/恐惧（01684 纸面 *Cancel ≤N*）。翻译只写此名。handler 拆封为减少**已分配**伤/恐点数；内部 reduce **不**进白名单。env：`amount_plan`、`bind_cancelled`。上限 N 在 Ask `max_total`，**不**在 flow env。腿读当前帧；**禁** `legs: {step: legs}`。**≠** `seq.interrupt.cancel`；**≠** IMPACT。0 点 → CREATED 0 |
 | `seq.effect.move` | 狭义移动 / 移动到地点（12113/12116） |
@@ -904,6 +910,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-21 | **01684**：*up to 5* 挪到 Ask **`max_total`**；flow env 去掉 `max_total`。hook 仍 **WOULD** |
 | 2026-12-21 | **01684**：翻译命名流程 **`seq.effect.cancel_damage_horror`**；handler 拆封减少已分配点数。hook 仍 **WOULD**。信封无 `legs` 抄写 |
 | 2026-12-22 | **检定步槽改 Grimoire 名**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
+| 2026-12-22 | **检定翻译改拼装点**：`skill_test.inserts[{at, body}]`；`after_st_1_frame` / `after_st_6_after_window` / `in_st_7_batch` / `before_st_8`。框架砖不进卡面 |
 | 2026-12-22 | **01687 ST.6 `determine`**：*not succeed by at least 2* 挂 ST.6；禁写成 ST.7 `after` |
 | 2026-12-22 | **Fold `value_bind`**：动态 Register 量用 QueryQty 绑定（01687 `skill_agility`、01504 `horror`）；禁 `value` 字符串糖 |
 | 2026-12-21 | **01684**：hook **WOULD**（非 WHEN）。纸面 Cancel 统称 → 信封 **`seq.effect.reduce`**。候选腿 = 你或你控制的卡（FAQ 2.12）。Then 获 `cancelled_amount`；0 点不结算 |

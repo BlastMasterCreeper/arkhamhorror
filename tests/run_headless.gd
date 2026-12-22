@@ -6011,21 +6011,26 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 				"skill_test": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "intellect", "difficulty": 0, "test_kind": "parley"},
-					"apply": [
+					"inserts": [
 						{
-							"if": {
-								"pred": {"success": true},
-								"then": {
-									"flow": {
-										"flow_id": "seq.effect.take_control",
-										"env": {
-											"card": {"lit": str(lita_id)},
-											"controller": "controller",
+							"at": "in_st_7_batch",
+							"body": [
+								{
+									"if": {
+										"pred": {"success": true},
+										"then": {
+											"flow": {
+												"flow_id": "seq.effect.take_control",
+												"env": {
+													"card": {"lit": str(lita_id)},
+													"controller": "controller",
+												},
+											}
 										},
+										"else": {"pass": null},
 									}
-								},
-								"else": {"pass": null},
-							}
+								}
+							],
 						}
 					],
 				}
@@ -6103,18 +6108,23 @@ func _test_adb_lita_parley_ir() -> bool:
 					"skill_test": {
 						"flow_id": "seq.skill_test",
 						"env": {"skill": "intellect", "difficulty": 4, "test_kind": "parley"},
-						"apply": [
+						"inserts": [
 							{
-								"if": {
-									"pred": {"success": true},
-									"then": {
-										"flow": {
-											"flow_id": "seq.effect.take_control",
-											"env": {"card": {"ref": "source"}, "controller": "controller"},
+								"at": "in_st_7_batch",
+								"body": [
+									{
+										"if": {
+											"pred": {"success": true},
+											"then": {
+												"flow": {
+													"flow_id": "seq.effect.take_control",
+													"env": {"card": {"ref": "source"}, "controller": "controller"},
+												}
+											},
+											"else": {"pass": null},
 										}
-									},
-									"else": {"pass": null},
-								}
+									}
+								],
 							}
 						],
 					}
@@ -6579,19 +6589,24 @@ func _test_adb_on_begin_this_skill_test() -> bool:
 				"skill_test": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "combat", "difficulty": 0, "test_kind": "attack"},
-					"begin": [
+					"inserts": [
 						{
-							"flow": {
-								"flow_id": "seq.effect.register",
-								"env": {
-									"bearer": "controller",
-									"lifetime": "duration",
-									"duration": "this_skill_test",
-									"stat": "skill_combat",
-									"op": "add",
-									"value": 4,
-								},
-							}
+							"at": "after_st_1_frame",
+							"body": [
+								{
+									"flow": {
+										"flow_id": "seq.effect.register",
+										"env": {
+											"bearer": "controller",
+											"lifetime": "duration",
+											"duration": "this_skill_test",
+											"stat": "skill_combat",
+											"op": "add",
+											"value": 4,
+										},
+									}
+								}
+							],
 						}
 					],
 				}

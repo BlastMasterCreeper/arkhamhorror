@@ -1072,43 +1072,51 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 2,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.deal",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "enemy": "memory:picked_enemy",
-                        "investigator": "controller"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 2,
+                        "apply_mode": "consume_choose_one_leg"
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "enemy": "memory:picked_enemy",
+                            "investigator": "controller"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -1482,27 +1490,32 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "skill": "agility",
           "difficulty": 3
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.take_damage",
-                  "env": {
-                    "amount": {
-                      "step": "fail_by"
-                    },
-                    "target": "triggerer"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_damage",
+                      "env": {
+                        "amount": {
+                          "step": "fail_by"
+                        },
+                        "target": "triggerer"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -1540,27 +1553,32 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "skill": "willpower",
           "difficulty": 3
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.take_horror",
-                  "env": {
-                    "amount": {
-                      "step": "fail_by"
-                    },
-                    "target": "triggerer"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.take_horror",
+                      "env": {
+                        "amount": {
+                          "step": "fail_by"
+                        },
+                        "target": "triggerer"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -1709,56 +1727,64 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 1
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.deal",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 1
                       }
                     }
                   },
-                  "else": {
-                    "pass": null
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -1887,42 +1913,50 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 1
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.deal",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 1
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -1985,56 +2019,64 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 2
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.deal",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 2
                       }
                     }
                   },
-                  "else": {
-                    "pass": null
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -2095,49 +2137,57 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             }
           }
         },
-        "begin": [
+        "inserts": [
           {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                },
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "stat": "shroud",
-                "op": "sub",
-                "value": 2
-              }
-            }
-          }
-        ],
-        "apply": [
-          {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
+            "at": "after_st_1_frame",
+            "body": [
+              {
                 "flow": {
-                  "flow_id": "seq.effect.discover_clue",
+                  "flow_id": "seq.effect.register",
                   "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": {
+                    "bearer": {
                       "location_of": {
                         "ref": "controller"
                       }
-                    }
+                    },
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "shroud",
+                    "op": "sub",
+                    "value": 2
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
+          },
+          {
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discover_clue",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller",
+                        "location": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
           }
         ]
       }
@@ -2948,57 +2998,62 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             }
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
-                "ask": {
-                  "ask_id": "01685:clue_assign",
-                  "kind": "assign_amount",
-                  "bind_key": "clue_shares",
-                  "max_total": 2,
-                  "candidates": {
-                    "any_of": [
-                      {
-                        "entity": "location",
-                        "at": {
-                          "location_of": {
-                            "ref": "controller"
-                          }
-                        }
-                      },
-                      {
-                        "entity": "location",
-                        "at": {
-                          "connecting_to": {
-                            "location_of": {
-                              "ref": "controller"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01685:clue_assign",
+                      "kind": "assign_amount",
+                      "bind_key": "clue_shares",
+                      "max_total": 2,
+                      "candidates": {
+                        "any_of": [
+                          {
+                            "entity": "location",
+                            "at": {
+                              "location_of": {
+                                "ref": "controller"
+                              }
+                            }
+                          },
+                          {
+                            "entity": "location",
+                            "at": {
+                              "connecting_to": {
+                                "location_of": {
+                                  "ref": "controller"
+                                }
+                              }
                             }
                           }
+                        ]
+                      },
+                      "cont": {
+                        "flow": {
+                          "flow_id": "seq.replace.instead",
+                          "env": {
+                            "target_kind": "default_discover_clue",
+                            "replacement": "seq.effect.discover_clue",
+                            "amount_plan": "memory:clue_shares",
+                            "investigator": "controller"
+                          }
                         }
                       }
-                    ]
-                  },
-                  "cont": {
-                    "flow": {
-                      "flow_id": "seq.replace.instead",
-                      "env": {
-                        "target_kind": "default_discover_clue",
-                        "replacement": "seq.effect.discover_clue",
-                        "amount_plan": "memory:clue_shares",
-                        "investigator": "controller"
-                      }
                     }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -3053,79 +3108,90 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             }
           }
         },
-        "begin": [
+        "inserts": [
           {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": "controller",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "stat": "skill_value",
-                "op": "add",
-                "value_bind": "skill_agility"
-              }
-            }
-          }
-        ],
-        "determine": [
-          {
-            "if": {
-              "pred": {
-                "not": {
-                  "cmp": {
-                    "left": {
-                      "step": "succeed_by"
-                    },
-                    "op": "ge",
-                    "right": {
-                      "lit": 2
-                    }
+            "at": "after_st_1_frame",
+            "body": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_value",
+                    "op": "add",
+                    "value_bind": "skill_agility"
                   }
                 }
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.remove_token",
-                  "env": {
-                    "token": "supply",
-                    "amount": 1,
-                    "card": {
-                      "ref": "source"
-                    }
-                  }
-                }
-              },
-              "else": {
-                "pass": null
               }
-            }
-          }
-        ],
-        "apply": [
+            ]
+          },
           {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.discover_clue",
-                  "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": {
-                      "location_of": {
-                        "ref": "controller"
+            "at": "after_st_6_after_window",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "not": {
+                      "cmp": {
+                        "left": {
+                          "step": "succeed_by"
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 2
+                        }
                       }
                     }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.remove_token",
+                      "env": {
+                        "token": "supply",
+                        "amount": 1,
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
+          },
+          {
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discover_clue",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller",
+                        "location": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
           }
         ]
       }
@@ -3237,7 +3303,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 ### 01688 .41 Derringer · `action`
 
-粗体 **Fight.** → `action_type: fight`；*+1 damage if succeed by 1+* → Fold/门闩（**禁** env `damage_bonus`）；额外行动 Ask 挂 `skill_test.apply` 成功支。**禁** `seq.action.fight`。
+粗体 **Fight.** → `action_type: fight`；*+1 damage if succeed by 1+* → Fold/门闩（**禁** env `damage_bonus`）；额外行动 Ask 挂 `in_st_7_batch` 成功支。**禁** `seq.action.fight`。
 
 **EN**
 
@@ -3296,138 +3362,146 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "test_kind": "attack",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 2
+                "at": "after_st_1_frame",
+                "body": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 2
+                      }
+                    }
                   }
-                }
-              }
-            ],
-            "apply": [
+                ]
+              },
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "seq": [
-                      {
-                        "if": {
-                          "pred": {
-                            "cmp": {
-                              "left": {
-                                "step": "succeed_by"
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 1
-                              }
-                            }
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.register",
-                              "env": {
-                                "bearer": "controller",
-                                "lifetime": "duration",
-                                "duration": "this_skill_test",
-                                "plan_kind": "attack_damage",
-                                "op": "add",
-                                "value": 1,
-                                "apply_mode": "consume_choose_one_leg"
-                              }
-                            }
-                          },
-                          "else": {
-                            "pass": null
-                          }
-                        }
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
                       },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.deal",
-                          "env": {
-                            "kind": "damage",
-                            "amount": 1,
-                            "investigator": "controller",
-                            "enemy": "memory:picked_enemy"
-                          }
-                        }
-                      },
-                      {
-                        "if": {
-                          "pred": {
-                            "cmp": {
-                              "left": {
-                                "step": "succeed_by"
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 3
-                              }
-                            }
-                          },
-                          "then": {
-                            "ask": {
-                              "ask_id": "01688:extra_action",
-                              "kind": "choose_branch",
-                              "bind_key": "extra_action_choice",
-                              "cont": {
-                                "if": {
-                                  "pred": {
-                                    "eq": [
-                                      {
-                                        "memory": {
-                                          "key": "extra_action_choice"
-                                        }
-                                      },
-                                      {
-                                        "lit": "take"
-                                      }
-                                    ]
+                      "then": {
+                        "seq": [
+                          {
+                            "if": {
+                              "pred": {
+                                "cmp": {
+                                  "left": {
+                                    "step": "succeed_by"
                                   },
-                                  "then": {
-                                    "flow": {
-                                      "flow_id": "seq.effect.gain_action",
-                                      "env": {
-                                        "amount": 1,
-                                        "investigator": "controller",
-                                        "once_per": "turn"
-                                      }
-                                    }
-                                  },
-                                  "else": {
-                                    "pass": null
+                                  "op": "ge",
+                                  "right": {
+                                    "lit": 1
                                   }
                                 }
                               },
-                              "candidates": {
-                                "options": [
-                                  "take",
-                                  "skip"
-                                ]
+                              "then": {
+                                "flow": {
+                                  "flow_id": "seq.effect.register",
+                                  "env": {
+                                    "bearer": "controller",
+                                    "lifetime": "duration",
+                                    "duration": "this_skill_test",
+                                    "plan_kind": "attack_damage",
+                                    "op": "add",
+                                    "value": 1,
+                                    "apply_mode": "consume_choose_one_leg"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "pass": null
                               }
                             }
                           },
-                          "else": {
-                            "pass": null
+                          {
+                            "flow": {
+                              "flow_id": "seq.effect.deal",
+                              "env": {
+                                "kind": "damage",
+                                "amount": 1,
+                                "investigator": "controller",
+                                "enemy": "memory:picked_enemy"
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "pred": {
+                                "cmp": {
+                                  "left": {
+                                    "step": "succeed_by"
+                                  },
+                                  "op": "ge",
+                                  "right": {
+                                    "lit": 3
+                                  }
+                                }
+                              },
+                              "then": {
+                                "ask": {
+                                  "ask_id": "01688:extra_action",
+                                  "kind": "choose_branch",
+                                  "bind_key": "extra_action_choice",
+                                  "cont": {
+                                    "if": {
+                                      "pred": {
+                                        "eq": [
+                                          {
+                                            "memory": {
+                                              "key": "extra_action_choice"
+                                            }
+                                          },
+                                          {
+                                            "lit": "take"
+                                          }
+                                        ]
+                                      },
+                                      "then": {
+                                        "flow": {
+                                          "flow_id": "seq.effect.gain_action",
+                                          "env": {
+                                            "amount": 1,
+                                            "investigator": "controller",
+                                            "once_per": "turn"
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "pass": null
+                                      }
+                                    }
+                                  },
+                                  "candidates": {
+                                    "options": [
+                                      "take",
+                                      "skip"
+                                    ]
+                                  }
+                                }
+                              },
+                              "else": {
+                                "pass": null
+                              }
+                            }
                           }
-                        }
+                        ]
+                      },
+                      "else": {
+                        "pass": null
                       }
-                    ]
-                  },
-                  "else": {
-                    "pass": null
+                    }
                   }
-                }
+                ]
               }
             ]
           }
@@ -3554,58 +3628,66 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             }
           }
         },
-        "begin": [
+        "inserts": [
           {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": "controller",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "stat": "skill_willpower",
-                "op": "add",
-                "value": 2
-              }
-            }
-          },
-          {
-            "flow": {
-              "flow_id": "seq.effect.register",
-              "env": {
-                "bearer": "controller",
-                "lifetime": "duration",
-                "duration": "this_skill_test",
-                "plan_kind": "discover_clue_amount",
-                "op": "add",
-                "value": 1
-              }
-            }
-          }
-        ],
-        "apply": [
-          {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
+            "at": "after_st_1_frame",
+            "body": [
+              {
                 "flow": {
-                  "flow_id": "seq.effect.discover_clue",
+                  "flow_id": "seq.effect.register",
                   "env": {
-                    "amount": 1,
-                    "investigator": "controller",
-                    "location": {
-                      "location_of": {
-                        "ref": "controller"
-                      }
-                    }
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "stat": "skill_willpower",
+                    "op": "add",
+                    "value": 2
                   }
                 }
               },
-              "else": {
-                "pass": null
+              {
+                "flow": {
+                  "flow_id": "seq.effect.register",
+                  "env": {
+                    "bearer": "controller",
+                    "lifetime": "duration",
+                    "duration": "this_skill_test",
+                    "plan_kind": "discover_clue_amount",
+                    "op": "add",
+                    "value": 1
+                  }
+                }
               }
-            }
+            ]
+          },
+          {
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discover_clue",
+                      "env": {
+                        "amount": 1,
+                        "investigator": "controller",
+                        "location": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
           }
         ]
       }
@@ -4058,68 +4140,73 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "step": "subject"
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "ask": {
-                  "ask_id": "01133:fail",
-                  "kind": "choose_branch",
-                  "bind_key": "fail_choice",
-                  "cont": {
-                    "if": {
-                      "pred": {
-                        "eq": [
-                          {
-                            "memory": {
-                              "key": "fail_choice"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "ask": {
+                      "ask_id": "01133:fail",
+                      "kind": "choose_branch",
+                      "bind_key": "fail_choice",
+                      "cont": {
+                        "if": {
+                          "pred": {
+                            "eq": [
+                              {
+                                "memory": {
+                                  "key": "fail_choice"
+                                }
+                              },
+                              {
+                                "lit": "horror"
+                              }
+                            ]
+                          },
+                          "then": {
+                            "flow": {
+                              "flow_id": "seq.effect.take_horror",
+                              "env": {
+                                "amount": 2,
+                                "target": {
+                                  "step": "subject"
+                                }
+                              }
                             }
                           },
-                          {
-                            "lit": "horror"
-                          }
-                        ]
-                      },
-                      "then": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 2,
-                            "target": {
-                              "step": "subject"
+                          "else": {
+                            "flow": {
+                              "flow_id": "seq.effect.move",
+                              "env": {
+                                "move_kind": "move_to",
+                                "subject": {
+                                  "step": "subject"
+                                },
+                                "destination": "01125"
+                              }
                             }
                           }
                         }
                       },
-                      "else": {
-                        "flow": {
-                          "flow_id": "seq.effect.move",
-                          "env": {
-                            "move_kind": "move_to",
-                            "subject": {
-                              "step": "subject"
-                            },
-                            "destination": "01125"
-                          }
-                        }
+                      "candidates": {
+                        "options": [
+                          "horror",
+                          "rivertown"
+                        ]
                       }
                     }
                   },
-                  "candidates": {
-                    "options": [
-                      "horror",
-                      "rivertown"
-                    ]
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -4304,32 +4391,37 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
               "skill": "intellect",
               "difficulty": 4
             },
-            "apply": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "success": false
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.place_clue",
-                      "env": {
-                        "amount": {
-                          "step": "fail_by"
-                        },
-                        "from": "triggerer",
-                        "to": {
-                          "location_of": {
-                            "ref": "triggerer"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": false
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.place_clue",
+                          "env": {
+                            "amount": {
+                              "step": "fail_by"
+                            },
+                            "from": "triggerer",
+                            "to": {
+                              "location_of": {
+                                "ref": "triggerer"
+                              }
+                            }
                           }
                         }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
               }
             ]
           }
@@ -4427,42 +4519,47 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
             "step": "subject"
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "and": {
-                  "left": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_damage",
-                      "env": {
-                        "amount": 1,
-                        "target": {
-                          "step": "subject"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_damage",
+                          "env": {
+                            "amount": 1,
+                            "target": {
+                              "step": "subject"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "target": {
+                              "step": "subject"
+                            }
+                          }
                         }
                       }
                     }
                   },
-                  "right": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_horror",
-                      "env": {
-                        "amount": 1,
-                        "target": {
-                          "step": "subject"
-                        }
-                      }
-                    }
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -5177,25 +5274,30 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "step": "subject"
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.interrupt.cancel",
-                  "env": {
-                    "target_kind": "sequence",
-                    "sequence": "current"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.interrupt.cancel",
+                      "env": {
+                        "target_kind": "sequence",
+                        "sequence": "current"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -6239,63 +6341,68 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "apply": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "seq": [
-                      {
-                        "if": {
-                          "pred": {
-                            "cmp": {
-                              "left": {
-                                "step": "succeed_by"
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 2
-                              }
-                            }
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.register",
-                              "env": {
-                                "bearer": "controller",
-                                "lifetime": "duration",
-                                "duration": "this_skill_test",
-                                "plan_kind": "attack_damage",
-                                "op": "add",
-                                "value": 1,
-                                "apply_mode": "consume_choose_one_leg"
-                              }
-                            }
-                          },
-                          "else": {
-                            "pass": null
-                          }
-                        }
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
                       },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.deal",
-                          "env": {
-                            "kind": "damage",
-                            "amount": 1,
-                            "investigator": "controller",
-                            "enemy": "memory:picked_enemy"
+                      "then": {
+                        "seq": [
+                          {
+                            "if": {
+                              "pred": {
+                                "cmp": {
+                                  "left": {
+                                    "step": "succeed_by"
+                                  },
+                                  "op": "ge",
+                                  "right": {
+                                    "lit": 2
+                                  }
+                                }
+                              },
+                              "then": {
+                                "flow": {
+                                  "flow_id": "seq.effect.register",
+                                  "env": {
+                                    "bearer": "controller",
+                                    "lifetime": "duration",
+                                    "duration": "this_skill_test",
+                                    "plan_kind": "attack_damage",
+                                    "op": "add",
+                                    "value": 1,
+                                    "apply_mode": "consume_choose_one_leg"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "pass": null
+                              }
+                            }
+                          },
+                          {
+                            "flow": {
+                              "flow_id": "seq.effect.deal",
+                              "env": {
+                                "kind": "damage",
+                                "amount": 1,
+                                "investigator": "controller",
+                                "enemy": "memory:picked_enemy"
+                              }
+                            }
                           }
-                        }
+                        ]
+                      },
+                      "else": {
+                        "pass": null
                       }
-                    ]
-                  },
-                  "else": {
-                    "pass": null
+                    }
                   }
-                }
+                ]
               }
             ]
           }
@@ -6390,78 +6497,86 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 2
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "seq": [
-                      {
-                        "if": {
-                          "pred": {
-                            "cmp": {
-                              "left": {
-                                "step": "succeed_by"
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 2
-                              }
-                            }
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.register",
-                              "env": {
-                                "bearer": "controller",
-                                "lifetime": "duration",
-                                "duration": "this_skill_test",
-                                "plan_kind": "attack_damage",
-                                "op": "add",
-                                "value": 1,
-                                "apply_mode": "consume_choose_one_leg"
-                              }
-                            }
-                          },
-                          "else": {
-                            "pass": null
-                          }
-                        }
-                      },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.deal",
-                          "env": {
-                            "kind": "damage",
-                            "amount": 1,
-                            "investigator": "controller",
-                            "enemy": "memory:picked_enemy"
-                          }
-                        }
+                "at": "after_st_1_frame",
+                "body": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 2
                       }
-                    ]
-                  },
-                  "else": {
-                    "pass": null
+                    }
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "seq": [
+                          {
+                            "if": {
+                              "pred": {
+                                "cmp": {
+                                  "left": {
+                                    "step": "succeed_by"
+                                  },
+                                  "op": "ge",
+                                  "right": {
+                                    "lit": 2
+                                  }
+                                }
+                              },
+                              "then": {
+                                "flow": {
+                                  "flow_id": "seq.effect.register",
+                                  "env": {
+                                    "bearer": "controller",
+                                    "lifetime": "duration",
+                                    "duration": "this_skill_test",
+                                    "plan_kind": "attack_damage",
+                                    "op": "add",
+                                    "value": 1,
+                                    "apply_mode": "consume_choose_one_leg"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "pass": null
+                              }
+                            }
+                          },
+                          {
+                            "flow": {
+                              "flow_id": "seq.effect.deal",
+                              "env": {
+                                "kind": "damage",
+                                "amount": 1,
+                                "investigator": "controller",
+                                "enemy": "memory:picked_enemy"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -6585,27 +6700,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             }
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.replace.instead",
-                  "env": {
-                    "target_kind": "default_discover_clue",
-                    "replacement": "seq.effect.gain_resource",
-                    "amount": 3,
-                    "investigator": "controller"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.replace.instead",
+                      "env": {
+                        "target_kind": "default_discover_clue",
+                        "replacement": "seq.effect.gain_resource",
+                        "amount": 3,
+                        "investigator": "controller"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -6834,32 +6954,37 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "difficulty": 2,
               "investigator": "controller"
             },
-            "apply": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.heal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "memory:picked_investigator"
-                      }
-                    }
-                  },
-                  "else": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_damage",
-                      "env": {
-                        "amount": 1,
-                        "target": "memory:picked_investigator"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.heal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "memory:picked_investigator"
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_damage",
+                          "env": {
+                            "amount": 1,
+                            "target": "memory:picked_investigator"
+                          }
+                        }
                       }
                     }
                   }
-                }
+                ]
               }
             ]
           }
@@ -9440,91 +9565,99 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "cmp": {
-                      "left": {
-                        "char": {
-                          "of": {
-                            "location_of": {
-                              "ref": "controller"
+                "at": "after_st_1_frame",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "cmp": {
+                          "left": {
+                            "char": {
+                              "of": {
+                                "location_of": {
+                                  "ref": "controller"
+                                }
+                              },
+                              "name": "clues"
                             }
                           },
-                          "name": "clues"
+                          "op": "ge",
+                          "right": {
+                            "lit": 1
+                          }
                         }
                       },
-                      "op": "ge",
-                      "right": {
-                        "lit": 1
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.register",
+                          "env": {
+                            "bearer": "controller",
+                            "lifetime": "duration",
+                            "duration": "this_skill_test",
+                            "stat": "skill_combat",
+                            "op": "add",
+                            "value": 3
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.register",
+                          "env": {
+                            "bearer": "controller",
+                            "lifetime": "duration",
+                            "duration": "this_skill_test",
+                            "stat": "skill_combat",
+                            "op": "add",
+                            "value": 1
+                          }
+                        }
                       }
                     }
                   },
-                  "then": {
+                  {
                     "flow": {
                       "flow_id": "seq.effect.register",
                       "env": {
                         "bearer": "controller",
                         "lifetime": "duration",
                         "duration": "this_skill_test",
-                        "stat": "skill_combat",
+                        "plan_kind": "attack_damage",
                         "op": "add",
-                        "value": 3
-                      }
-                    }
-                  },
-                  "else": {
-                    "flow": {
-                      "flow_id": "seq.effect.register",
-                      "env": {
-                        "bearer": "controller",
-                        "lifetime": "duration",
-                        "duration": "this_skill_test",
-                        "stat": "skill_combat",
-                        "op": "add",
-                        "value": 1
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
                       }
                     }
                   }
-                }
+                ]
               },
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
               }
             ]
           }
@@ -10379,110 +10512,118 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 1
-                  }
-                }
-              },
-              {
-                "if": {
-                  "pred": {
-                    "all": [
-                      {
-                        "cmp": {
-                          "left": {
-                            "count": {
-                              "set": {
-                                "matching": {
-                                  "entity": "enemy",
-                                  "engaged_with": {
-                                    "ref": "controller"
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "op": "eq",
-                          "right": {
-                            "lit": 1
-                          }
-                        }
-                      },
-                      {
-                        "cmp": {
-                          "left": {
-                            "count": {
-                              "set": {
-                                "matching": {
-                                  "entity": "enemy",
-                                  "engaged_with": {
-                                    "ref": "controller"
-                                  },
-                                  "other_than": {
-                                    "memory": {
-                                      "key": "picked_enemy"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "op": "eq",
-                          "right": {
-                            "lit": 0
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
                       "flow_id": "seq.effect.register",
                       "env": {
                         "bearer": "controller",
                         "lifetime": "duration",
                         "duration": "this_skill_test",
-                        "plan_kind": "attack_damage",
+                        "stat": "skill_combat",
                         "op": "add",
-                        "value": 1,
-                        "apply_mode": "consume_choose_one_leg"
+                        "value": 1
                       }
                     }
                   },
-                  "else": "empty"
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
-                      }
+                  {
+                    "if": {
+                      "pred": {
+                        "all": [
+                          {
+                            "cmp": {
+                              "left": {
+                                "count": {
+                                  "set": {
+                                    "matching": {
+                                      "entity": "enemy",
+                                      "engaged_with": {
+                                        "ref": "controller"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "op": "eq",
+                              "right": {
+                                "lit": 1
+                              }
+                            }
+                          },
+                          {
+                            "cmp": {
+                              "left": {
+                                "count": {
+                                  "set": {
+                                    "matching": {
+                                      "entity": "enemy",
+                                      "engaged_with": {
+                                        "ref": "controller"
+                                      },
+                                      "other_than": {
+                                        "memory": {
+                                          "key": "picked_enemy"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "op": "eq",
+                              "right": {
+                                "lit": 0
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.register",
+                          "env": {
+                            "bearer": "controller",
+                            "lifetime": "duration",
+                            "duration": "this_skill_test",
+                            "plan_kind": "attack_damage",
+                            "op": "add",
+                            "value": 1,
+                            "apply_mode": "consume_choose_one_leg"
+                          }
+                        }
+                      },
+                      "else": "empty"
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -10552,58 +10693,66 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "begin": [
+            "inserts": [
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 3
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.deal",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "kind": "damage",
-                        "amount": {
-                          "step": "succeed_by"
-                        },
-                        "min": 1,
-                        "max": 5,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
-                      }
-                    }
-                  },
-                  "else": {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": {
-                          "step": "fail_by"
-                        },
-                        "min": 1,
-                        "max": 5,
-                        "investigator": "controller",
-                        "redirect_friendly_fire": "true"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 3
                       }
                     }
                   }
-                }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": {
+                              "step": "succeed_by"
+                            },
+                            "min": 1,
+                            "max": 5,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": {
+                              "step": "fail_by"
+                            },
+                            "min": 1,
+                            "max": 5,
+                            "investigator": "controller",
+                            "redirect_friendly_fire": "true"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -11404,115 +11553,126 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "after": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "any": [
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "skull"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "cultist"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "tablet"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "elder_thing"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "auto_fail"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  "then": {
+                "at": "after_st_1_frame",
+                "body": [
+                  {
                     "flow": {
-                      "flow_id": "seq.effect.take_horror",
+                      "flow_id": "seq.effect.register",
                       "env": {
-                        "amount": 1,
-                        "target": "controller"
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
-              }
-            ],
-            "begin": [
+                ]
+              },
               {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
+              },
+              {
+                "at": "before_st_8",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "any": [
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "skull"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "cultist"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "tablet"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "elder_thing"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "auto_fail"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 1,
+                            "target": "controller"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -11634,110 +11794,118 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "after": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "any": [
-                      {
-                        "includes": [
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "seq": [
                           {
-                            "step": "revealed_symbols"
+                            "flow": {
+                              "flow_id": "seq.effect.evade",
+                              "env": {
+                                "enemy": "memory:picked_enemy",
+                                "investigator": "controller"
+                              }
+                            }
                           },
                           {
-                            "lit": "skull"
+                            "flow": {
+                              "flow_id": "seq.effect.take_damage",
+                              "env": {
+                                "amount": 1,
+                                "target": "memory:picked_enemy"
+                              }
+                            }
                           }
                         ]
                       },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "cultist"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "tablet"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "elder_thing"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "auto_fail"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.lose_action",
-                      "env": {
-                        "amount": 1,
-                        "investigator": "controller"
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
-              }
-            ],
-            "apply": [
+                ]
+              },
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "seq": [
-                      {
+                "at": "before_st_8",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "any": [
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "skull"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "cultist"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "tablet"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "elder_thing"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "auto_fail"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "then": {
                         "flow": {
-                          "flow_id": "seq.effect.evade",
+                          "flow_id": "seq.effect.lose_action",
                           "env": {
-                            "enemy": "memory:picked_enemy",
+                            "amount": 1,
                             "investigator": "controller"
                           }
                         }
                       },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.take_damage",
-                          "env": {
-                            "amount": 1,
-                            "target": "memory:picked_enemy"
-                          }
-                        }
+                      "else": {
+                        "pass": null
                       }
-                    ]
-                  },
-                  "else": {
-                    "pass": null
+                    }
                   }
-                }
+                ]
               }
             ]
           }
@@ -11791,123 +11959,131 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "after": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "any": [
-                      {
-                        "includes": [
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "seq": [
                           {
-                            "step": "revealed_symbols"
+                            "flow": {
+                              "flow_id": "seq.effect.evade",
+                              "env": {
+                                "enemy": "memory:picked_enemy",
+                                "investigator": "controller"
+                              }
+                            }
                           },
                           {
-                            "lit": "skull"
+                            "flow": {
+                              "flow_id": "seq.effect.take_damage",
+                              "env": {
+                                "amount": 2,
+                                "target": "memory:picked_enemy"
+                              }
+                            }
                           }
                         ]
                       },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "cultist"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "tablet"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "elder_thing"
-                          }
-                        ]
-                      },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "auto_fail"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "and": {
-                      "left": {
-                        "flow": {
-                          "flow_id": "seq.effect.lose_action",
-                          "env": {
-                            "amount": 1,
-                            "investigator": "controller"
-                          }
-                        }
-                      },
-                      "right": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 1,
-                            "target": "controller"
-                          }
-                        }
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
-              }
-            ],
-            "apply": [
+                ]
+              },
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "seq": [
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.evade",
-                          "env": {
-                            "enemy": "memory:picked_enemy",
-                            "investigator": "controller"
+                "at": "before_st_8",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "any": [
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "skull"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "cultist"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "tablet"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "elder_thing"
+                              }
+                            ]
+                          },
+                          {
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "auto_fail"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "then": {
+                        "and": {
+                          "left": {
+                            "flow": {
+                              "flow_id": "seq.effect.lose_action",
+                              "env": {
+                                "amount": 1,
+                                "investigator": "controller"
+                              }
+                            }
+                          },
+                          "right": {
+                            "flow": {
+                              "flow_id": "seq.effect.take_horror",
+                              "env": {
+                                "amount": 1,
+                                "target": "controller"
+                              }
+                            }
                           }
                         }
                       },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.take_damage",
-                          "env": {
-                            "amount": 2,
-                            "target": "memory:picked_enemy"
-                          }
-                        }
+                      "else": {
+                        "pass": null
                       }
-                    ]
-                  },
-                  "else": {
-                    "pass": null
+                    }
                   }
-                }
+                ]
               }
             ]
           }
@@ -12181,99 +12357,110 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "investigator": "controller",
               "enemy": "memory:picked_enemy"
             },
-            "after": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "any": [
-                      {
-                        "includes": [
+                "at": "after_st_1_frame",
+                "body": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "stat": "skill_combat",
+                        "op": "add",
+                        "value": 2
+                      }
+                    }
+                  },
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.register",
+                      "env": {
+                        "bearer": "controller",
+                        "lifetime": "duration",
+                        "duration": "this_skill_test",
+                        "plan_kind": "attack_damage",
+                        "op": "add",
+                        "value": 1,
+                        "apply_mode": "consume_choose_one_leg"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.deal",
+                          "env": {
+                            "kind": "damage",
+                            "amount": 1,
+                            "investigator": "controller",
+                            "enemy": "memory:picked_enemy"
+                          }
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "at": "before_st_8",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "any": [
                           {
-                            "step": "revealed_symbols"
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "skull"
+                              }
+                            ]
                           },
                           {
-                            "lit": "skull"
+                            "includes": [
+                              {
+                                "step": "revealed_symbols"
+                              },
+                              {
+                                "lit": "auto_fail"
+                              }
+                            ]
                           }
                         ]
                       },
-                      {
-                        "includes": [
-                          {
-                            "step": "revealed_symbols"
-                          },
-                          {
-                            "lit": "auto_fail"
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": {
+                              "ref": "source"
+                            }
                           }
-                        ]
-                      }
-                    ]
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.discard_card",
-                      "env": {
-                        "card": {
-                          "ref": "source"
                         }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
-              }
-            ],
-            "begin": [
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "stat": "skill_combat",
-                    "op": "add",
-                    "value": 2
-                  }
-                }
-              },
-              {
-                "flow": {
-                  "flow_id": "seq.effect.register",
-                  "env": {
-                    "bearer": "controller",
-                    "lifetime": "duration",
-                    "duration": "this_skill_test",
-                    "plan_kind": "attack_damage",
-                    "op": "add",
-                    "value": 1,
-                    "apply_mode": "consume_choose_one_leg"
-                  }
-                }
-              }
-            ],
-            "apply": [
-              {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.deal",
-                      "env": {
-                        "kind": "damage",
-                        "amount": 1,
-                        "investigator": "controller",
-                        "enemy": "memory:picked_enemy"
-                      }
-                    }
-                  },
-                  "else": {
-                    "pass": null
-                  }
-                }
+                ]
               }
             ]
           }
@@ -13115,86 +13302,91 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 5,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "repeat": {
-                  "times": {
-                    "step": "fail_by"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
                   },
-                  "body": [
-                    {
-                      "ask": {
-                        "ask_id": "01158:fail_point",
-                        "kind": "choose_branch",
-                        "bind_key": "wrath_choice",
-                        "candidates": {
-                          "options": [
-                            "discard_hand",
-                            "damage_and_horror"
-                          ]
-                        },
-                        "cont": {
-                          "if": {
-                            "pred": {
-                              "eq": [
-                                {
-                                  "memory": {
-                                    "key": "wrath_choice"
-                                  }
-                                },
-                                {
-                                  "lit": "discard_hand"
-                                }
+                  "then": {
+                    "repeat": {
+                      "times": {
+                        "step": "fail_by"
+                      },
+                      "body": [
+                        {
+                          "ask": {
+                            "ask_id": "01158:fail_point",
+                            "kind": "choose_branch",
+                            "bind_key": "wrath_choice",
+                            "candidates": {
+                              "options": [
+                                "discard_hand",
+                                "damage_and_horror"
                               ]
                             },
-                            "then": {
-                              "ask": {
-                                "ask_id": "01158:discard_card",
-                                "kind": "target_entity",
-                                "bind_key": "picked_card",
-                                "candidates": {
-                                  "filter": {
-                                    "entity": "card",
-                                    "zones": [
-                                      "hand"
-                                    ],
-                                    "owned_by": {
-                                      "ref": "triggerer"
+                            "cont": {
+                              "if": {
+                                "pred": {
+                                  "eq": [
+                                    {
+                                      "memory": {
+                                        "key": "wrath_choice"
+                                      }
+                                    },
+                                    {
+                                      "lit": "discard_hand"
+                                    }
+                                  ]
+                                },
+                                "then": {
+                                  "ask": {
+                                    "ask_id": "01158:discard_card",
+                                    "kind": "target_entity",
+                                    "bind_key": "picked_card",
+                                    "candidates": {
+                                      "filter": {
+                                        "entity": "card",
+                                        "zones": [
+                                          "hand"
+                                        ],
+                                        "owned_by": {
+                                          "ref": "triggerer"
+                                        }
+                                      }
+                                    },
+                                    "cont": {
+                                      "flow": {
+                                        "flow_id": "seq.effect.discard_card",
+                                        "env": {
+                                          "card": "memory:picked_card"
+                                        }
+                                      }
                                     }
                                   }
                                 },
-                                "cont": {
-                                  "flow": {
-                                    "flow_id": "seq.effect.discard_card",
-                                    "env": {
-                                      "card": "memory:picked_card"
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "else": {
-                              "and": {
-                                "left": {
-                                  "flow": {
-                                    "flow_id": "seq.effect.take_damage",
-                                    "env": {
-                                      "amount": 1,
-                                      "target": "triggerer"
-                                    }
-                                  }
-                                },
-                                "right": {
-                                  "flow": {
-                                    "flow_id": "seq.effect.take_horror",
-                                    "env": {
-                                      "amount": 1,
-                                      "target": "triggerer"
+                                "else": {
+                                  "and": {
+                                    "left": {
+                                      "flow": {
+                                        "flow_id": "seq.effect.take_damage",
+                                        "env": {
+                                          "amount": 1,
+                                          "target": "triggerer"
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "flow": {
+                                        "flow_id": "seq.effect.take_horror",
+                                        "env": {
+                                          "amount": 1,
+                                          "target": "triggerer"
+                                        }
+                                      }
                                     }
                                   }
                                 }
@@ -13202,15 +13394,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                             }
                           }
                         }
-                      }
+                      ]
                     }
-                  ]
+                  },
+                  "else": {
+                    "pass": null
+                  }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -13324,26 +13516,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 3,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.discard_card",
-                  "env": {
-                    "card": {
-                      "ref": "source"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
                     }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -13490,20 +13687,50 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 4,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
+            "at": "in_st_7_batch",
+            "body": [
+              {
                 "if": {
                   "pred": {
-                    "cmp": {
-                      "left": {
-                        "count": {
-                          "set": {
-                            "matching": {
+                    "success": false
+                  },
+                  "then": {
+                    "if": {
+                      "pred": {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "matching": {
+                                  "entity": "card",
+                                  "zones": [
+                                    "play"
+                                  ],
+                                  "card_types": [
+                                    "asset"
+                                  ],
+                                  "owned_by": {
+                                    "ref": "triggerer"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "ge",
+                          "right": {
+                            "lit": 1
+                          }
+                        }
+                      },
+                      "then": {
+                        "ask": {
+                          "ask_id": "01167:discard_asset",
+                          "kind": "target_entity",
+                          "bind_key": "picked_asset",
+                          "candidates": {
+                            "filter": {
                               "entity": "card",
                               "zones": [
                                 "play"
@@ -13515,59 +13742,34 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                                 "ref": "triggerer"
                               }
                             }
+                          },
+                          "cont": {
+                            "flow": {
+                              "flow_id": "seq.effect.discard_card",
+                              "env": {
+                                "card": "memory:picked_asset"
+                              }
+                            }
                           }
                         }
                       },
-                      "op": "ge",
-                      "right": {
-                        "lit": 1
-                      }
-                    }
-                  },
-                  "then": {
-                    "ask": {
-                      "ask_id": "01167:discard_asset",
-                      "kind": "target_entity",
-                      "bind_key": "picked_asset",
-                      "candidates": {
-                        "filter": {
-                          "entity": "card",
-                          "zones": [
-                            "play"
-                          ],
-                          "card_types": [
-                            "asset"
-                          ],
-                          "owned_by": {
-                            "ref": "triggerer"
-                          }
-                        }
-                      },
-                      "cont": {
+                      "else": {
                         "flow": {
-                          "flow_id": "seq.effect.discard_card",
+                          "flow_id": "seq.effect.take_damage",
                           "env": {
-                            "card": "memory:picked_asset"
+                            "amount": 2,
+                            "target": "triggerer"
                           }
                         }
                       }
                     }
                   },
                   "else": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_damage",
-                      "env": {
-                        "amount": 2,
-                        "target": "triggerer"
-                      }
-                    }
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -13805,80 +14007,85 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 4,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "then": {
-                  "before": {
-                    "and": {
-                      "left": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_damage",
-                          "env": {
-                            "amount": 1,
-                            "target": "triggerer"
-                          }
-                        }
-                      },
-                      "right": {
-                        "flow": {
-                          "flow_id": "seq.effect.take_horror",
-                          "env": {
-                            "amount": 1,
-                            "target": "triggerer"
-                          }
-                        }
-                      }
-                    }
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
                   },
                   "then": {
-                    "and": {
-                      "left": {
-                        "flow": {
-                          "flow_id": "seq.effect.disengage",
-                          "env": {
-                            "investigator": "triggerer",
-                            "exclude_trait": "Nightgaunt"
+                    "then": {
+                      "before": {
+                        "and": {
+                          "left": {
+                            "flow": {
+                              "flow_id": "seq.effect.take_damage",
+                              "env": {
+                                "amount": 1,
+                                "target": "triggerer"
+                              }
+                            }
+                          },
+                          "right": {
+                            "flow": {
+                              "flow_id": "seq.effect.take_horror",
+                              "env": {
+                                "amount": 1,
+                                "target": "triggerer"
+                              }
+                            }
                           }
                         }
                       },
-                      "right": {
-                        "ask": {
-                          "ask_id": "01173:central_loc",
-                          "kind": "target_entity",
-                          "bind_key": "picked_location",
-                          "candidates": {
-                            "filter": {
-                              "entity": "location",
-                              "traits": [
-                                "Central"
-                              ]
+                      "then": {
+                        "and": {
+                          "left": {
+                            "flow": {
+                              "flow_id": "seq.effect.disengage",
+                              "env": {
+                                "investigator": "triggerer",
+                                "exclude_trait": "Nightgaunt"
+                              }
                             }
                           },
-                          "cont": {
-                            "flow": {
-                              "flow_id": "seq.effect.move",
-                              "env": {
-                                "move_kind": "move_to",
-                                "subject": "triggerer",
-                                "destination": "memory:picked_location"
+                          "right": {
+                            "ask": {
+                              "ask_id": "01173:central_loc",
+                              "kind": "target_entity",
+                              "bind_key": "picked_location",
+                              "candidates": {
+                                "filter": {
+                                  "entity": "location",
+                                  "traits": [
+                                    "Central"
+                                  ]
+                                }
+                              },
+                              "cont": {
+                                "flow": {
+                                  "flow_id": "seq.effect.move",
+                                  "env": {
+                                    "move_kind": "move_to",
+                                    "subject": "triggerer",
+                                    "destination": "memory:picked_location"
+                                  }
+                                }
                               }
                             }
                           }
                         }
                       }
                     }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -13995,26 +14202,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "difficulty": 4,
               "investigator": "triggerer"
             },
-            "apply": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.discard_card",
-                      "env": {
-                        "card": {
-                          "ref": "source"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": {
+                              "ref": "source"
+                            }
+                          }
                         }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
               }
             ]
           }
@@ -14053,43 +14265,48 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 4,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "and": {
-                  "left": {
-                    "flow": {
-                      "flow_id": "seq.effect.take_horror",
-                      "env": {
-                        "amount": 2,
-                        "target": "triggerer"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "flow": {
+                          "flow_id": "seq.effect.take_horror",
+                          "env": {
+                            "amount": 2,
+                            "target": "triggerer"
+                          }
+                        }
+                      },
+                      "right": {
+                        "flow": {
+                          "flow_id": "seq.effect.search",
+                          "env": {
+                            "investigator": "triggerer",
+                            "deck": "investigator_deck",
+                            "trait": "Madness",
+                            "weakness": "true",
+                            "pick": 1,
+                            "outcome": "draw",
+                            "shuffle": "true"
+                          }
+                        }
                       }
                     }
                   },
-                  "right": {
-                    "flow": {
-                      "flow_id": "seq.effect.search",
-                      "env": {
-                        "investigator": "triggerer",
-                        "deck": "investigator_deck",
-                        "trait": "Madness",
-                        "weakness": "true",
-                        "pick": 1,
-                        "outcome": "draw",
-                        "shuffle": "true"
-                      }
-                    }
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -14306,26 +14523,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "difficulty": 3,
           "investigator": "triggerer"
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": true
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.discard_card",
-                  "env": {
-                    "card": {
-                      "ref": "source"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "ref": "source"
+                        }
+                      }
                     }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -15255,27 +15477,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "each_in": "investigators_in_game"
           }
         },
-        "apply": [
+        "inserts": [
           {
-            "if": {
-              "pred": {
-                "success": false
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.effect.search",
-                  "env": {
-                    "deck": "collection",
-                    "trait": "Madness",
-                    "weakness": "true",
-                    "outcome": "add_to_hand"
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": false
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.search",
+                      "env": {
+                        "deck": "collection",
+                        "trait": "Madness",
+                        "weakness": "true",
+                        "outcome": "add_to_hand"
+                      }
+                    }
+                  },
+                  "else": {
+                    "pass": null
                   }
                 }
-              },
-              "else": {
-                "pass": null
               }
-            }
+            ]
           }
         ]
       }
@@ -15737,27 +15964,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "difficulty": 3,
               "investigator": "triggerer"
             },
-            "apply": [
+            "inserts": [
               {
-                "if": {
-                  "pred": {
-                    "success": true
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.effect.place_clue",
-                      "env": {
-                        "amount": 1,
-                        "to": {
-                          "ref": "source"
+                "at": "in_st_7_batch",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "success": true
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.place_clue",
+                          "env": {
+                            "amount": 1,
+                            "to": {
+                              "ref": "source"
+                            }
+                          }
                         }
+                      },
+                      "else": {
+                        "pass": null
                       }
                     }
-                  },
-                  "else": {
-                    "pass": null
                   }
-                }
+                ]
               }
             ]
           }
@@ -15820,6 +16052,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 |---|---|
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
+| 2026-12-22 | **检定拼装点**：`skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；THIS_SKILL_TEST 挂 `after_st_1_frame` |
 | 2026-12-22 | **Fold `value_bind`**：01687 `skill_agility`、01504 `horror`；禁 `value` 字符串糖 |
 | 2026-12-22 | **调查地点 Ask**：当前地点仅一候选时去掉 `*:implicit_investigate`；skill_test 读控制者当前地点。01685 分配 Ask、攻击/躲避隐式敌人 Ask 保留 |
 | 2026-12-21 | **01539 Deduction**：ST.7 在调查地点发现 1；不并入 01685 `max_total: 2` |

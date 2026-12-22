@@ -239,8 +239,22 @@ static func _build_if(inner: Dictionary, bind: AbilityBindContext) -> Compositio
 	return CompositionNode.if_ir(cond, then_n, else_n, bind.controller_id, bind.card_id)
 
 
+static func _skill_test_insert_body(st: Dictionary, at: String) -> Variant:
+	var inserts: Variant = st.get("inserts", [])
+	if typeof(inserts) != TYPE_ARRAY:
+		return null
+	for raw in inserts as Array:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var ins: Dictionary = raw
+		if str(ins.get("at", "")) == at:
+			return ins.get("body", null)
+	return null
+
+
 static func build_skill_test(st: Variant, bind: AbilityBindContext) -> CompositionNode:
-	## `{ "skill_test": { "flow_id", "env", "begin"?, "determine"?, "apply"?, "after"? } }`
+	## `{ "skill_test": { "flow_id", "env", "inserts"? } }`
+	## inserts.at 是发起方正文的拼装点，不是响应窗 hook。
 	if typeof(st) != TYPE_DICTIONARY:
 		return null
 	var d: Dictionary = st
@@ -251,13 +265,14 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 	var difficulty := int(env.get("difficulty", 0))
 	var difficulty_bind := StringName(str(env.get("difficulty_bind", "")))
 	var plan := SkillTestSt7Plan.new()
-	## ST.7 Apply：成败是 apply 体内的 `if success`，不是槽名。
-	plan.apply = _build_st7_body(d.get("apply", null), bind)
-	plan.after = _build_st7_body(d.get("after", null), bind)
-	## begin：ST.1 检定已存在后挂 THIS_SKILL_TEST（禁先验 Seq sibling）。
-	var begin_n := _build_st7_body(d.get("begin", null), bind)
-	## determine：ST.6 成败与 succeed_by / fail_by 已锁定。
-	var determine_n := _build_st7_body(d.get("determine", null), bind)
+	## in_st_7_batch：ST.7 批次；成败是体内 `if success`。
+	plan.apply = _build_st7_body(_skill_test_insert_body(d, "in_st_7_batch"), bind)
+	## before_st_8：ST.7 与反击/警戒之后、ST.8 之前。
+	plan.after = _build_st7_body(_skill_test_insert_body(d, "before_st_8"), bind)
+	## after_st_1_frame：ST.1 帧已存在、ST.2 投入之前。开检定后就要生效的 Fold 挂这里。
+	var begin_n := _build_st7_body(_skill_test_insert_body(d, "after_st_1_frame"), bind)
+	## after_st_6_after_window：ST.6 已锁定，且 ST.6 AFTER 窗已关闭。
+	var determine_n := _build_st7_body(_skill_test_insert_body(d, "after_st_6_after_window"), bind)
 	var test_n := CompositionNode.nest_skill_test(
 		bind.controller_id,
 		skill,
