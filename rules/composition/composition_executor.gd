@@ -694,6 +694,11 @@ func _execute_repeat(node: CompositionNode) -> void:
 
 func _resolve_repeat_count(node: CompositionNode) -> int:
 	if node.repeat_count_source == &"last_skill_test_fail_by":
+		## ST.7 apply 内 repeat：读当前检定已锁定的 fail_by，而非 nest 返回后的缓存。
+		if _game_ctx != null and _game_ctx.sequences != null:
+			var steps: Dictionary = _game_ctx.sequences.merged_payload()
+			if steps.has("fail_by"):
+				return maxi(int(steps["fail_by"]), 0)
 		return _last_skill_test_fail_by
 	if node.repeat_count_fixed > 0:
 		return node.repeat_count_fixed

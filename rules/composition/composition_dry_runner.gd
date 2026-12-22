@@ -444,6 +444,14 @@ func _simulate_atom(node: CompositionNode, sim: GameSimulator) -> bool:
 				var fork_det := sim.fork()
 				_simulate_node(node.on_determine, fork_det)
 			if node.st7_plan != null:
+				if node.st7_plan.apply != null:
+					var fork_apply := sim.fork()
+					var applied := _simulate_node(node.st7_plan.apply, fork_apply)
+					if node.st7_plan.after != null:
+						return applied or _simulate_node(node.st7_plan.after, sim.fork())
+					return applied
+				if node.st7_plan.after != null:
+					return _simulate_node(node.st7_plan.after, sim.fork())
 				if sim.last_skill_test_fail_by > 0 and node.st7_plan.on_fail_by_each != null:
 					var fork := sim.fork()
 					return _simulate_node(node.st7_plan.on_fail_by_each, fork)

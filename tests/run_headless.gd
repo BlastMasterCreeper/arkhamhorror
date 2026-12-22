@@ -6011,14 +6011,20 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 				"skill_test": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "intellect", "difficulty": 0, "test_kind": "parley"},
-					"on_success": [
+					"apply": [
 						{
-							"flow": {
-								"flow_id": "seq.effect.take_control",
-								"env": {
-									"card": {"lit": str(lita_id)},
-									"controller": "controller",
+							"if": {
+								"pred": {"success": true},
+								"then": {
+									"flow": {
+										"flow_id": "seq.effect.take_control",
+										"env": {
+											"card": {"lit": str(lita_id)},
+											"controller": "controller",
+										},
+									}
 								},
+								"else": {"pass": null},
 							}
 						}
 					],
@@ -6040,7 +6046,7 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 					break
 	if test_n.atom_name != &"nest_skill_test" or test_n.st7_plan == null:
 		return false
-	if test_n.st7_plan.on_success == null or test_n.st7_plan.is_empty():
+	if test_n.st7_plan.apply == null or test_n.st7_plan.is_empty():
 		return false
 	## 难度 0 + 自动成功袋 → ST.7 take_control。
 	CompositionTestHelper.new(h.ctx).execute(desc.composition)
@@ -6097,11 +6103,17 @@ func _test_adb_lita_parley_ir() -> bool:
 					"skill_test": {
 						"flow_id": "seq.skill_test",
 						"env": {"skill": "intellect", "difficulty": 4, "test_kind": "parley"},
-						"on_success": [
+						"apply": [
 							{
-								"flow": {
-									"flow_id": "seq.effect.take_control",
-									"env": {"card": {"ref": "source"}, "controller": "controller"},
+								"if": {
+									"pred": {"success": true},
+									"then": {
+										"flow": {
+											"flow_id": "seq.effect.take_control",
+											"env": {"card": {"ref": "source"}, "controller": "controller"},
+										}
+									},
+									"else": {"pass": null},
 								}
 							}
 						],
@@ -6355,7 +6367,10 @@ func _01685_st7_body() -> CompositionNode:
 	var skill := _find_comp_atom(play, &"nest_skill_test")
 	if skill == null or skill.st7_plan == null:
 		return null
-	return skill.st7_plan.on_success
+	var apply := skill.st7_plan.apply
+	if apply != null and apply.kind == AhcEnums.CompositionNodeKind.IF and apply.then_branch != null:
+		return apply.then_branch
+	return apply
 
 
 func _test_adb_ir_load_01685() -> bool:
@@ -6564,7 +6579,7 @@ func _test_adb_on_begin_this_skill_test() -> bool:
 				"skill_test": {
 					"flow_id": "seq.skill_test",
 					"env": {"skill": "combat", "difficulty": 0, "test_kind": "attack"},
-					"on_begin": [
+					"begin": [
 						{
 							"flow": {
 								"flow_id": "seq.effect.register",
@@ -6586,7 +6601,7 @@ func _test_adb_on_begin_this_skill_test() -> bool:
 	var desc := AbilitySpecIrLoader.from_spec(spec, &"inv_1", &"ob_card", &"tst_ob")
 	if desc == null or desc.composition == null:
 		return false
-	## 禁先验 Seq sibling：根须为 nest_skill_test 且挂 on_begin。
+	## 禁先验 Seq sibling：根须为 nest_skill_test 且挂 begin。
 	if desc.composition.atom_name != &"nest_skill_test":
 		return false
 	if desc.composition.on_begin == null:

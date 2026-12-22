@@ -499,7 +499,8 @@ func run_full_test(
 	game_ctx: GameContext = null,
 	commits: Array[CommittedCard] = [],
 	on_begin: CompositionNode = null,
-	on_determine: CompositionNode = null
+	on_determine: CompositionNode = null,
+	after_body: CompositionNode = null
 ) -> SkillTestResult:
 	begin_test(ctx, game_ctx)
 	## ST.1：检定已存在 → 装载 on_begin（THIS_SKILL_TEST Register）。
@@ -529,6 +530,16 @@ func run_full_test(
 	step_apply_results(ctx)
 	if game_ctx != null:
 		RetaliateAlertResolver.resolve_post_st7(game_ctx, ctx)
+	## 纸面 *after this test / attack resolves*：ST.7 与反击/警戒之后、ST.8 之前。
+	if after_body != null and game_ctx != null:
+		_stamp_st6_step_fields(ctx)
+		CompositionMount.resolve_ability(
+			game_ctx,
+			after_body,
+			ctx.performing_investigator,
+			&"skill_test:after",
+			&""
+		)
 	step_end(ctx, game_ctx)
 	var result := SkillTestResult.new()
 	result.context = ctx

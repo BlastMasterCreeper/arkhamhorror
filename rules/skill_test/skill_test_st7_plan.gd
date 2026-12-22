@@ -3,6 +3,11 @@ extends RefCounted
 
 ## 检定 ST.7 待执行内联 Composition（04 §3.7 · FAQ delayed effects @ ST.7）。
 
+## IR `apply`：ST.7 整段；*if you succeed/fail* 写在体内 `if`。
+var apply: CompositionNode = null
+## 纸面 *after this test / attack resolves*。
+var after: CompositionNode = null
+## 遗留 template / 混乱符号路径仍可用成败槽。
 var on_success: CompositionNode = null
 var on_fail: CompositionNode = null
 var on_fail_by_each: CompositionNode = null
@@ -47,10 +52,18 @@ func assign_branch(key: String, node: CompositionNode) -> void:
 
 
 func is_empty() -> bool:
-	return on_success == null and on_fail == null and on_fail_by_each == null
+	return (
+		apply == null
+		and after == null
+		and on_success == null
+		and on_fail == null
+		and on_fail_by_each == null
+	)
 
 
 func has_any_for_outcome(success: bool, fail_by: int) -> bool:
+	if apply != null or after != null:
+		return true
 	if success:
 		return on_success != null
 	if on_fail != null:

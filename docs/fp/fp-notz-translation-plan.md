@@ -254,8 +254,8 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
 | **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
-| **01162** Grasping Hands | agility(3)；ST.7 on_fail take_damage amount=fail_by（FAQ 2.23 合并） |
-| **01163** Rotting Remains | willpower(3)；ST.7 on_fail take_horror amount=fail_by（FAQ 2.23 合并） |
+| **01162** Grasping Hands | agility(3)；ST.7 `apply` 失败支 take_damage amount=fail_by（FAQ 2.23 合并） |
+| **01163** Rotting Remains | willpower(3)；ST.7 `apply` 失败支 take_horror amount=fail_by（FAQ 2.23 合并） |
 | **01155** Arkham Woods | Ask heal damage\|horror；once/turn |
 
 Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.evade`。测 `rcore_r3_fight_cancel_revelation_locations_load`；预览每卡 **EN**。
@@ -270,7 +270,7 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 |---|---|
 | **01516** .45 Automatic | ammo Fight +1/+1 |
 | **01586** Knife | Fight +1；DiscardSelf Fight +2/+1 |
-| **01587** Flashlight | supply Investigate；`on_begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
+| **01587** Flashlight | supply Investigate；`begin` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
 | **01518** Beat Cop | Constant +1 combat = `register` FoldStat `WHILE_IN_PLAY`；free DiscardSelf → Ask 敌伤 1 |
 | **01576** Stray Cat | free DiscardSelf → Ask `traits:{none:[Elite]}` 自动躲避（**禁** `elite`/`trait_exclude`） |
 | **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success AFTER → gain 1 |
@@ -287,7 +287,7 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | **01684** I've had worse | Fast `deal.assignable` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
 | **01685** Seeking Answers | Investigate + ST.7 Ask `assign_amount` `max_total: 2`（本地点∪连接地点线索份额）→ instead discover `memory:clue_shares` |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
-| **01687** Lockpicks | exhaust Investigate；`skill_agility` Fold；ST.6 `on_determine` not succeed-by≥2 → remove supply |
+| **01687** Lockpicks | exhaust Investigate；`skill_agility` Fold；ST.6 `determine` not succeed-by≥2 → remove supply |
 | **01688** .41 Derringer | ammo Fight +2；`damage_bonus_gate:succeed_by_at_least:1`；ST.7 succeed-by≥3 may additional action |
 | **01689** Rite of Seeking | charge Investigate willpower +2；ST.7 +1 clue（符号 end_turn 缺口） |
 | **01690** Scrying | **deferred**（look-at） |

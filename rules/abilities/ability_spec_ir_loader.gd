@@ -128,7 +128,39 @@ static func build_eff(eff: Dictionary, bind: AbilityBindContext) -> CompositionN
 		if typeof(inner) == TYPE_DICTIONARY:
 			return _build_if(inner as Dictionary, bind)
 		return null
+	if eff.has("seq"):
+		var seq_raw: Variant = eff["seq"]
+		if seq_raw is Array:
+			return build_effects(seq_raw as Array, bind)
+		return null
+	if eff.has("repeat"):
+		return _build_repeat(eff["repeat"], bind)
+	if eff.has("pass") or eff.has("empty"):
+		return CompositionNode.seq([])
 	return null
+
+
+static func _build_repeat(raw: Variant, bind: AbilityBindContext) -> CompositionNode:
+	## `{ "repeat": { "times": { "step": "fail_by" } | lit, "body": [Eff…] } }`
+	if typeof(raw) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = raw
+	var body: CompositionNode = null
+	var body_raw: Variant = d.get("body", null)
+	if body_raw is Array:
+		body = build_effects(body_raw as Array, bind)
+	elif typeof(body_raw) == TYPE_DICTIONARY:
+		body = build_eff(body_raw as Dictionary, bind)
+	var times: Variant = d.get("times", null)
+	if typeof(times) == TYPE_DICTIONARY and str((times as Dictionary).get("step", "")) == "fail_by":
+		return CompositionNode.repeat_fail_by(body)
+	var n := CompositionNode.repeat_fail_by(body)
+	n.repeat_count_source = &""
+	if typeof(times) == TYPE_INT or typeof(times) == TYPE_FLOAT:
+		n.repeat_count_fixed = maxi(int(times), 0)
+	elif typeof(times) == TYPE_DICTIONARY and (times as Dictionary).has("lit"):
+		n.repeat_count_fixed = maxi(int((times as Dictionary).get("lit", 0)), 0)
+	return n
 
 
 static func _build_then(then_raw: Variant, bind: AbilityBindContext) -> CompositionNode:
@@ -208,7 +240,7 @@ static func _build_if(inner: Dictionary, bind: AbilityBindContext) -> Compositio
 
 
 static func build_skill_test(st: Variant, bind: AbilityBindContext) -> CompositionNode:
-	## `{ "skill_test": { "flow_id", "env", "on_success"?, "on_fail"?, … } }`
+	## `{ "skill_test": { "flow_id", "env", "begin"?, "determine"?, "apply"?, "after"? } }`
 	if typeof(st) != TYPE_DICTIONARY:
 		return null
 	var d: Dictionary = st
@@ -219,13 +251,13 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 	var difficulty := int(env.get("difficulty", 0))
 	var difficulty_bind := StringName(str(env.get("difficulty_bind", "")))
 	var plan := SkillTestSt7Plan.new()
-	plan.on_success = _build_st7_body(d.get("on_success", null), bind)
-	plan.on_fail = _build_st7_body(d.get("on_fail", null), bind)
-	plan.on_fail_by_each = _build_st7_body(d.get("on_fail_by_each", null), bind)
-	## on_begin：ST.1 检定已存在后挂 THIS_SKILL_TEST（禁先验 Seq sibling）。
-	var on_begin_n := _build_st7_body(d.get("on_begin", null), bind)
-	## on_determine：ST.6 成败与 succeed_by / fail_by 已锁定。
-	var on_determine_n := _build_st7_body(d.get("on_determine", null), bind)
+	## ST.7 Apply：成败是 apply 体内的 `if success`，不是槽名。
+	plan.apply = _build_st7_body(d.get("apply", null), bind)
+	plan.after = _build_st7_body(d.get("after", null), bind)
+	## begin：ST.1 检定已存在后挂 THIS_SKILL_TEST（禁先验 Seq sibling）。
+	var begin_n := _build_st7_body(d.get("begin", null), bind)
+	## determine：ST.6 成败与 succeed_by / fail_by 已锁定。
+	var determine_n := _build_st7_body(d.get("determine", null), bind)
 	var test_n := CompositionNode.nest_skill_test(
 		bind.controller_id,
 		skill,
@@ -235,8 +267,8 @@ static func build_skill_test(st: Variant, bind: AbilityBindContext) -> Compositi
 		difficulty_bind,
 		&"",
 		[],
-		on_begin_n,
-		on_determine_n
+		begin_n,
+		determine_n
 	)
 	## 透传 test_kind / enemy / location 至 nest params（经 nest_env）。
 	test_n.nest_env = env.duplicate(true)

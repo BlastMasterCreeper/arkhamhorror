@@ -93,15 +93,21 @@ static func run_revelation_test(game_ctx: GameContext, params: Dictionary) -> Di
 			if item is CommittedCard:
 				commits.append(item as CommittedCard)
 	var on_begin: CompositionNode = null
-	var on_begin_raw: Variant = params.get("on_begin", null)
+	var on_begin_raw: Variant = params.get("on_begin", params.get("begin", null))
 	if on_begin_raw is CompositionNode:
 		on_begin = on_begin_raw as CompositionNode
 	var on_determine: CompositionNode = null
-	var on_determine_raw: Variant = params.get("on_determine", null)
+	var on_determine_raw: Variant = params.get("on_determine", params.get("determine", null))
 	if on_determine_raw is CompositionNode:
 		on_determine = on_determine_raw as CompositionNode
+	var after_body: CompositionNode = null
+	if st7_plan is SkillTestSt7Plan:
+		after_body = (st7_plan as SkillTestSt7Plan).after
+	var after_raw: Variant = params.get("after", null)
+	if after_raw is CompositionNode:
+		after_body = after_raw as CompositionNode
 	var result := game_ctx.skill_tests.run_full_test(
-		test, game_ctx, commits, on_begin, on_determine
+		test, game_ctx, commits, on_begin, on_determine, after_body
 	)
 	var fail_by := maxi(result.fail_by, 0) if result != null else 0
 	var success := result.success if result != null else false

@@ -44,9 +44,9 @@ var test_difficulty: int = 0
 ## 动态难度：空=用 test_difficulty；`hand_count` = 调查员手牌张数（12127）。
 var test_difficulty_source: StringName = &""
 var st7_plan: SkillTestSt7Plan = null
-## skill_test.on_begin：ST.1 检定已存在后装载（THIS_SKILL_TEST）；禁先验 Seq sibling。
+## skill_test.begin：ST.1 检定已存在后装载（THIS_SKILL_TEST）；禁先验 Seq sibling。
 var on_begin: CompositionNode = null
-## skill_test.on_determine：ST.6 成败与 succeed_by / fail_by 锁定后装载。
+## skill_test.determine：ST.6 成败与 succeed_by / fail_by 锁定后装载。
 var on_determine: CompositionNode = null
 ## nest skill_test：*If … is revealed* 规格（见 SkillTestIfRevealed）。
 var if_revealed_specs: Array = []

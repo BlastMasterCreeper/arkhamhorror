@@ -19,6 +19,18 @@ static func register_plan(
 ) -> void:
 	if test == null or plan == null or game_ctx == null or plan.is_empty():
 		return
+	if plan.apply != null:
+		var apply_body := plan.apply
+		test.enqueue_st7_result(
+			SkillTestSt7Result.make_always(
+				source_kind,
+				func(ctx: SkillTestContext) -> void:
+					CompositionMount.resolve_ability(
+						game_ctx, apply_body, ctx.performing_investigator
+					),
+				&"plan.apply"
+			)
+		)
 	if plan.on_success != null:
 		var success_body := plan.on_success
 		test.enqueue_st7_success(
