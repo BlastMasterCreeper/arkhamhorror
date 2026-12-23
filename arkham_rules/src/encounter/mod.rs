@@ -338,8 +338,8 @@ fn nest_enter_hand(
     }
 }
 
-/// Nest `seq.encounter.spawn`: hold zone → location; default spawn-engaged
-/// enters the drawer's threat area directly. Aloof / massive / Spawn stay on location.
+/// Nest `seq.encounter.spawn`: default spawn-engaged enters the drawer's threat
+/// area from the hold zone. Aloof / massive / Spawn stay on location.
 pub fn spawn_from_encounter_draw(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
@@ -379,52 +379,56 @@ pub fn spawn_from_encounter_draw(
         Trigger::new("seq.encounter.spawn"),
         RunOpts::default(),
         |snap, _rt| {
-            // Unique encounter enter may Simultaneous-discard player unique (Grimoire).
-            let (mut next, _) = crate::restriction::enter_play_with_unique_displace(
-                snap.clone(),
-                defs,
-                blanks,
-                &cid,
-                &from,
-                &to_on2,
-            )
-            .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
-
-            // Deriver: unpack keywords → Register elements (aloof/massive…).
-            next = expand_enemy_keywords(next, defs, blanks, &cid)
+            // Unpack keywords while still in the hold zone so destination is known
+            // before the first enter-play move.
+            let mut next = expand_enemy_keywords(snap.clone(), defs, blanks, &cid)
                 .map_err(|e| SeqError::Halt(format!("expand_kw:{e:?}")))?;
 
             // Massive: stay on location (virtual engage); never spawn_engaged / threat.
             let blocked = blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
-            if !blocked && !instruction {
-                // Default spawn-engaged: enter drawer threat + engagement fact.
-                // Not engage() and not nest seq.engage.
-                let threat = next
-                    .region_id_for_place(&drawer, "threat_area")
+            let dest = if !blocked && !instruction {
+                next.region_id_for_place(&drawer, "threat_area")
                     .cloned()
-                    .ok_or_else(|| SeqError::Halt("missing threat".into()))?;
+                    .ok_or_else(|| SeqError::Halt("missing threat".into()))?
+            } else {
+                to_on2.clone()
+            };
+
+            // Unique encounter enter may Simultaneous-discard player unique (Grimoire).
+            // Default spawn-engaged: hold → drawer threat. Not via location `on`.
+            let (entered, _) = crate::restriction::enter_play_with_unique_displace(
+                next,
+                defs,
+                blanks,
+                &cid,
+                &from,
+                &dest,
+            )
+            .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
+            next = entered;
+
+            if !blocked && !instruction {
+                // Engagement fact only. Not engage() and not nest seq.engage.
                 let (placed, _) = commit(
                     next,
-                    &[
-                        Intent::MoveCard {
-                            card_id: cid.clone(),
-                            from_region: to_on2.clone(),
-                            to_region: threat,
-                        },
-                        Intent::FactInsert {
-                            relation: engagement_relation(
-                                format!("eng:{cid}"),
-                                cid.clone(),
-                                cid.clone(),
-                                drawer.clone(),
-                            ),
-                        },
-                    ],
+                    &[Intent::FactInsert {
+                        relation: engagement_relation(
+                            format!("eng:{cid}"),
+                            cid.clone(),
+                            cid.clone(),
+                            drawer.clone(),
+                        ),
+                    }],
                 )
                 .map_err(|e| SeqError::Halt(format!("spawn_threat:{e:?}")))?;
                 next = placed;
             }
             // Instruction spawn / blocked (aloof): leave on location; hole-fill below.
+            next.run
+                .memory
+                .entry("seq.encounter.spawn".into())
+                .or_default()
+                .insert(format!("{cid}:enter_region"), dest);
             *snap = next;
             Ok(true)
         },
@@ -1007,6 +1011,29 @@ mod tests {
         assert!(!rep.steps.iter().any(|s| *s == "when_draw"));
         assert!(rep.spawned);
         assert!(out.is_engaged_with("held_e", "inv1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"held_e".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"held_e".into()));
+        assert_eq!(
+            out.run
+                .memory
+                .get("seq.encounter.spawn")
+                .and_then(|m| m.get("held_e:enter_region")),
+            Some(&"threat".into())
+        );
         assert!(!rt
             .bus
             .events
@@ -1174,6 +1201,14 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert_eq!(
+            out.run
+                .memory
+                .get("seq.encounter.spawn")
+                .and_then(|m| m.get("E1:enter_region")),
+            Some(&"threat".into()),
+            "default spawn-engaged must enter threat from hold, not via location on"
+        );
         assert!(
             !rt.bus
                 .events
@@ -1252,6 +1287,13 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert_eq!(
+            out.run
+                .memory
+                .get("seq.encounter.spawn")
+                .and_then(|m| m.get("E1:enter_region")),
+            Some(&"on2".into())
+        );
         assert!(!rt
             .bus
             .events
@@ -1352,6 +1394,13 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert_eq!(
+            out.run
+                .memory
+                .get("seq.encounter.spawn")
+                .and_then(|m| m.get("E1:enter_region")),
+            Some(&"on1".into())
+        );
         assert!(!rt
             .bus
             .events
@@ -1398,6 +1447,13 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert_eq!(
+            out.run
+                .memory
+                .get("seq.encounter.spawn")
+                .and_then(|m| m.get("E1:enter_region")),
+            Some(&"on1".into())
+        );
         assert!(!rt
             .bus
             .events
