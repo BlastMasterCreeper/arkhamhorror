@@ -4,7 +4,7 @@
 > **引擎统一模型**：[06-registration-buff-model.md](06-registration-buff-model.md)（Register / Buff / Context）  
 > **规则来源**：Grimoire Ability, Triggered Abilities, Initiation Sequence (p.31)  
 > **符号记法**：[`[reaction]` / `[action]` 等](../reference/arkham-symbol-notation.md)（ArkhamDB 标准）  
-> **状态**：v0.4.20 · 2026-12-23 — if / at / the first time 订同时拍；结算只留给效果落下；对照表见 15b
+> **状态**：v0.4.21 · 2026-12-23 — 类型整体先于时点用语；显现与 when 分维；对照表见 15b
 
 ---
 
@@ -415,12 +415,12 @@ enum SequenceHandler.Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 
 显现 **不是** 流程上的 Forced，也 **不** 并入 §8.1 同窗口 FORCED 批。`AbilityKind.REVELATION` 与 `SequenceHandler.Tier.REVELATION` 是 **独立优先级类**。
 
-抽牌 **when 拍**（Fast 打出 / `[reaction]` When you draw，FrameworkPriority **95** `PLAYER_WHEN_DRAW`）之后，显现作为抽牌 **管线后续步骤** nest（FrameworkPriority **90** `REVELATION`），**不是**「抽取时」窗内：
+抽牌 **when 拍**（Fast 打出 / `[reaction]` When you draw）与显现是 **两维优先级**，不要把 when 窗档 `PLAYER_WHEN_DRAW`（95）和显现类档 `REVELATION`（90）放进同一队列比大小。管线顺序来自可听位置：when 同时拍之后，显现作为 `seq.enter_hand` **结算拍** nest，**不是**「抽取时」窗内：
 
 | 入口 | 命名流程 | 档位 |
 |---|---|---|
-| 遭遇 G3 | `seq.enter_hand` | 90 · 在 when 拍之后；过渡区显现 |
-| 玩家 D3 | `seq.enter_hand` 内显现 nest | 入手完成前触发；**非** When 窗 Forced 批 |
+| 遭遇 G3 | `seq.enter_hand` | 显现类结算；在 when 拍之后；过渡区显现 |
+| 玩家 D3 | `seq.enter_hand` 内显现 nest | 入手完成前触发；**非** When 窗 Forced 批；同用显现类 |
 
 **禁止**：把显现收进 when 拍 Forced 批，从而得到「Forced 整类先于 [reaction]」的假跨类序（那会挡 Ward 等 When-draw Fast）。Fast 在 when 拍内是 **打出发起**，不是 TRIGGERED 对 Forced 的全局倒置。
 
@@ -445,7 +445,7 @@ enum SequenceHandler.Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 | **after** | 时点用语 | **后**；when 嵌套整组完成后才开 |
 | **结算** | 不是时点用语听点 | 效果本身落下 |
 
-优先级属于能力/效果，两维：类型，以及时点用语。对照表见 [15b](15b-timing-word-priority.md)。
+优先级属于能力/效果。同一可听位置内比较两维：**能力/效果类型整体先于时点用语**。类型不同时只比类型；`would` 等时点用语不得越过更高类型。对照表见 [15b](15b-timing-word-priority.md)。显现优先级与 when 优先级另是两维，不把 90 与 95 排成一列。
 
 卡面「draw」不细，**转译钉语义**。抽牌 when 拍时牌在 **TRANSIT** 且对抽取者可见。见 [15 §2–§3](15-timing-entry-catalog.md)。
 
@@ -507,7 +507,7 @@ Constant abilities 在 modifier 计算时 lazy 查询，不注册 listener。
 
 | ID | 场景 | 预期 |
 |---|---|---|
-| B-01 | Ward of Protection fast cancel treachery | revelation 未 resolve；**treachery 仍在 encounter discard**；仍 take horror；译法见 [07 §6.0.1](07-effect-resolution.md#601-样例ward-of-protectioncancel--sequence) |
+| B-01 | Ward of Protection fast cancel treachery | revelation 未 resolve；Cancel 后 G4 仍把该遭遇诡计弃入 encounter discard；仍 take horror。未 Cancel 且显现未改道则留在手牌。译法见 [07 §6.0.1](07-effect-resolution.md#601-样例ward-of-protectioncancel--sequence) |
 | B-02 | Forced before [reaction] After draw | Forced 先 |
 | B-03 | Limit once per round 第二次 | L5 拒绝 |
 | B-04 | Pay cost fail mid-initiate | L6 失败；无 cost 已付 |
@@ -539,7 +539,7 @@ Constant abilities 在 modifier 计算时 lazy 查询，不注册 listener。
 | OQ-06-02 | 打出/发动须 **dry-run**（**L7 终端**）；COLLECT 不批量 dry-run。见 §7.2。 | 2026-05-25 |
 | OQ-06-03 | 多个 [reaction] 同时选用后：**Lead Investigator** 选顺序；选用权在控制者。见 §8.2。 | 2026-05-25 |
 | OQ-IDX-02 | Initiation 各步完整 **EventRecord**，与 Framework 同级。见 §4 pipeline。 | 2026-05-25 |
-| OQ-06-07 | 显现 **不是** 流程 Forced；独立 `REVELATION` 类；抽取步骤 When 95 之后的后续步骤 90。见 §8.1.1。 | 2026-09-20 |
+| OQ-06-07 | 显现 **不是** 流程 Forced；独立 `REVELATION` 类。when 拍与显现是两维，不把 95 与 90 排成一列。见 §8.1.1。 | 2026-09-20 |
 
 ---
 
@@ -562,6 +562,7 @@ Constant abilities 在 modifier 计算时 lazy 查询，不注册 listener。
 | 2026-09-20 | v0.4.9 | §4/§8.3：抽取时钉抽取步骤 |
 | 2026-09-20 | v0.4.10 | §8.3：抽取后 = 整段抽取结算完毕；抽取时仍只钉步骤 |
 | 2026-09-20 | v0.4.11 | §8.3：Would / When / After 的抽牌转译指称 |
+| 2026-12-23 | v0.4.21 | §8：类型整体先于时点用语；显现与 when 分维 |
 | 2026-12-23 | v0.4.20 | §4 / §8.3：if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.4.19 | §4 / §8.3：would 是同时拍用语；if/at 与结算同时；对照表 15b |
 | 2026-10-22 | v0.4.18 | **§6** `ActivationPool` → `InitiationPool` / 发起池（避 Activate） |

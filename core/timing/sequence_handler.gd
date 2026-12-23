@@ -152,21 +152,29 @@ static func after_reaction(
 	return h
 
 
-static func when_revelation(kind: StringName, fn: Callable) -> SequenceHandler:
+## 显现订结算拍，无时点用语。不要把它挂到 when 拍。
+static func resolve_revelation(kind: StringName, fn: Callable) -> SequenceHandler:
 	var h := SequenceHandler.new()
 	h.match_kind = kind
-	h.phase = AhcEnums.SequencePhase.WHEN
-	h.timing_word = &"when"
+	h.phase = AhcEnums.SequencePhase.RESOLVE
+	h.timing_word = &""
 	h.tier = Tier.REVELATION
 	h.callback = fn
 	return h
+
+
+## 兼容旧名；现行落点同 `resolve_revelation`。
+static func when_revelation(kind: StringName, fn: Callable) -> SequenceHandler:
+	return resolve_revelation(kind, fn)
 
 
 static func timing_word_rank(word: StringName) -> int:
 	return TimingWordPriority.rank(word)
 
 
-## 两维：类型 tier，再时点用语（15b 对照表）。
+## 两维比较：能力/效果类型整类先于时点用语（15b §4）。
+## 类型不同时只比 tier；时点用语（would / when / if / at / after）不得越过更高类型。
+## 显现 REVELATION 与 when 拍响应者不在同一可听位置上比较。
 static func orders_before(a: SequenceHandler, b: SequenceHandler) -> bool:
 	if int(a.tier) != int(b.tier):
 		return int(a.tier) < int(b.tier)

@@ -55,6 +55,15 @@ impl ResponseAbilityKind {
     pub fn enters_response_pool(self) -> bool {
         matches!(self, Self::Reaction | Self::FreeTriggered)
     }
+
+    /// Ability-type rank (smaller first). Forced as a whole before Reaction /
+    /// FreeTriggered. Timing-word rank is compared only after this.
+    pub fn type_rank(self) -> u8 {
+        match self {
+            Self::Forced => 0,
+            Self::Reaction | Self::FreeTriggered => 1,
+        }
+    }
 }
 
 /// Thin AbilitySpec stand-in for COLLECT / pool (not a full Initiation path).
@@ -320,8 +329,10 @@ pub fn passes_collect(spec: &ResponseSpec, snap: &Snapshot, ctx: &CollectCtx<'_>
 
 /// Collect eligible Forced vs optional (reaction / free-triggered) candidates.
 ///
-/// Optional list is sorted by `priority` desc then `id` asc (responder order;
-/// timing itself unordered). Forced sorted the same way for auto-batch.
+/// Forced and optional are already split (ability type as a whole). Within a
+/// list: ability-type rank, then responder `priority` desc, then timing-word
+/// rank, then `id` asc. Timing itself has no priority; a timing word must not
+/// outrank a higher ability type.
 pub fn collect_eligible(
     specs: &[ResponseSpec],
     snap: &Snapshot,
@@ -347,8 +358,10 @@ pub fn collect_eligible(
 
 fn sort_by_responder_priority(list: &mut [ResponseSpec]) {
     list.sort_by(|a, b| {
-        b.priority
-            .cmp(&a.priority)
+        a.kind
+            .type_rank()
+            .cmp(&b.kind.type_rank())
+            .then_with(|| b.priority.cmp(&a.priority))
             .then_with(|| a.timing_word.rank().cmp(&b.timing_word.rank()))
             .then_with(|| a.id.cmp(&b.id))
     });
@@ -1212,6 +1225,26 @@ mod tests {
         );
         assert_eq!(forced.forced[0].id, "would");
         assert_eq!(forced.forced[1].id, "plain");
+    }
+
+    #[test]
+    fn ability_type_ranks_before_timing_word() {
+        let snap = empty_snap();
+        let tags: Vec<String> = vec![];
+        let causation: Vec<String> = vec![];
+        let c = ctx("seq.x", TimingSlot::When, &tags, &causation);
+        let mut forced_if = ResponseSpec::forced("forced_if", "seq.x", TimingSlot::When, "");
+        forced_if.timing_word = crate::seq::TimingWord::If;
+        let mut reaction_would =
+            ResponseSpec::reaction("reaction_would", "seq.x", TimingSlot::When, "inv1", "");
+        reaction_would.timing_word = crate::seq::TimingWord::Would;
+        let mut mixed = vec![reaction_would, forced_if];
+        sort_by_responder_priority(&mut mixed);
+        assert_eq!(mixed[0].id, "forced_if");
+        assert_eq!(mixed[1].id, "reaction_would");
+        let collected = collect_eligible(&mixed, &snap, &c);
+        assert_eq!(collected.forced[0].id, "forced_if");
+        assert_eq!(collected.optional[0].id, "reaction_would");
     }
 
     #[test]

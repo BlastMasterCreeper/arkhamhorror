@@ -995,11 +995,11 @@ mod step_body_tests {
         assert_eq!(reps[1].0, "inv2");
         assert_eq!(reps[0].1.drawn, vec!["T1".to_string()]);
         assert_eq!(reps[1].1.drawn, vec!["T2".to_string()]);
-        // Treacheries finalize to encounter discard.
-        assert!(snap.data.board.regions["enc_discard"]
+        // Unredirected encounter treacheries stay in the drawer's hand.
+        assert!(snap.data.board.regions["hand"]
             .card_ids
             .contains(&"T1".to_string()));
-        assert!(snap.data.board.regions["enc_discard"]
+        assert!(snap.data.board.regions["hand2"]
             .card_ids
             .contains(&"T2".to_string()));
         assert!(snap.data.board.regions["enc_deck"].card_ids.is_empty());

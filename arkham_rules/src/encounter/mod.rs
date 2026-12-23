@@ -1,7 +1,7 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
-//! G1 → limbo → [`PriorityQueue`] drain:
-//! peril(100) → when_draw(95) → revelation(90) → g4 spawn(80) → after settle emit.
+//! G1 → limbo → peril settle, then when-draw listen beat (not ranked against
+//! revelation), then revelation(90) → g4 spawn(80) → after settle emit.
 //! After settle ([`TIMING_AFTER_CARD_SETTLE`]): limbo cleanup nest @80, then
 //! After/Surge-class @75. Framework discard is not effect CREATED.
 
@@ -183,6 +183,45 @@ fn card_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     snap.data.board.regions.values().any(|r| {
         r.place == "hand" && r.card_ids.iter().any(|id| id == card_id)
     })
+}
+
+fn card_in_limbo(snap: &Snapshot, card_id: &str, limbo_region: &str) -> bool {
+    snap.data
+        .board
+        .regions
+        .get(limbo_region)
+        .is_some_and(|r| r.card_ids.iter().any(|id| id == card_id))
+}
+
+fn commit_drawn_enter_hand(
+    snap: Snapshot,
+    card_id: &str,
+    drawer_id: &str,
+    limbo_region: &str,
+) -> Result<Snapshot, EncounterError> {
+    if !card_in_limbo(&snap, card_id, limbo_region) {
+        return Ok(snap);
+    }
+    let hand = snap
+        .region_id_for_place(drawer_id, "hand")
+        .cloned()
+        .ok_or_else(|| EncounterError::MissingHandRegion(drawer_id.into()))?;
+    let (next, _) = commit(
+        snap,
+        &[
+            Intent::MoveCard {
+                card_id: card_id.into(),
+                from_region: limbo_region.into(),
+                to_region: hand,
+            },
+            Intent::SetController {
+                card_id: card_id.into(),
+                controller_id: drawer_id.into(),
+            },
+        ],
+    )
+    .map_err(EncounterError::Commit)?;
+    Ok(next)
 }
 
 fn register_peril(
@@ -380,7 +419,6 @@ pub fn spawn_from_encounter_draw(
 #[derive(Clone, Copy)]
 enum Step {
     Peril,
-    WhenDraw,
     Revelation,
     G4,
     After,
@@ -513,17 +551,11 @@ fn resolve_drawn_encounter_card_inner(
         ..EncounterCardReport::default()
     };
 
+    // Settlement queue: peril / revelation / g4 / after. When-draw is a listen beat,
+    // not a rank comparable with revelation 90.
     let mut q = PriorityQueue::new();
     if flags.has_peril {
         q.enqueue(pri::PERIL_REGISTER, format!("peril:{card_id}"), Step::Peril);
-    }
-    // FAQ · as_drawn=false: no when-drawn window (Ward etc. cannot Cancel).
-    if as_drawn {
-        q.enqueue(
-            pri::PLAYER_WHEN_DRAW,
-            format!("when:{card_id}"),
-            Step::WhenDraw,
-        );
     }
     // Hidden always nests revelation (secret enter-hand); others need has_revelation.
     if flags.has_revelation || hidden {
@@ -532,6 +564,17 @@ fn resolve_drawn_encounter_card_inner(
     q.enqueue(pri::G4_TYPE_RESOLVE, format!("g4:{card_id}"), Step::G4);
     q.enqueue(pri::AFTER_CARD, format!("after:{card_id}"), Step::After);
 
+    let mut when_opened = false;
+    let mut revelation_cancelled = false;
+    let open_when = |report: &mut EncounterCardReport, when_opened: &mut bool| {
+        // FAQ · as_drawn=false: no when-drawn window (Ward etc. cannot Cancel).
+        if as_drawn && !*when_opened {
+            report.when_draw_opened = true;
+            report.steps.push("when_draw");
+            *when_opened = true;
+        }
+    };
+
     for step in q.drain_sorted() {
         match step {
             Step::Peril => {
@@ -539,11 +582,8 @@ fn resolve_drawn_encounter_card_inner(
                 report.peril_registered = true;
                 report.steps.push("peril");
             }
-            Step::WhenDraw => {
-                report.when_draw_opened = true;
-                report.steps.push("when_draw");
-            }
             Step::Revelation => {
+                open_when(&mut report, &mut when_opened);
                 if diverts_hidden_encounter(&snap, card_id) {
                     let hand = snap
                         .region_id_for_place(drawer_id, "hand")
@@ -576,15 +616,20 @@ fn resolve_drawn_encounter_card_inner(
                             report.secret_hand = true;
                             report.steps.push("revelation_hidden");
                         }
-                        Ok(false) | Err(SeqError::Cancelled) => {}
+                        Ok(false) | Err(SeqError::Cancelled) => {
+                            revelation_cancelled = true;
+                        }
                         Err(e) => return Err(EncounterError::Seq(e)),
                     }
                 } else if nest_revelation(&mut snap, rt, card_id)? {
                     report.revelation_nested = true;
                     report.steps.push("revelation");
+                } else {
+                    revelation_cancelled = true;
                 }
             }
             Step::G4 => {
+                open_when(&mut report, &mut when_opened);
                 snap = unregister_peril(snap, card_id)?;
                 // Hidden already in hand: left limbo — skip spawn; discard via settle skips too.
                 if diverts_hidden_encounter(&snap, card_id) && card_in_hand(&snap, card_id) {
@@ -617,7 +662,16 @@ fn resolve_drawn_encounter_card_inner(
                         report.steps.push("g4_enemy");
                     }
                     _ => {
-                        // Treachery (etc.): limbo discard is shared after-settle mount, not inline.
+                        // Draw defaults to hand. Unredirected treachery commits to hand.
+                        // Cancel revelation or non-draw settle leaves limbo for after-settle discard.
+                        if as_drawn && !revelation_cancelled {
+                            snap = commit_drawn_enter_hand(
+                                snap,
+                                card_id,
+                                drawer_id,
+                                limbo_region,
+                            )?;
+                        }
                         report.steps.push("g4_type");
                     }
                 }
@@ -892,7 +946,7 @@ mod tests {
     }
 
     #[test]
-    fn treachery_priority_order_then_discard() {
+    fn treachery_priority_order_then_hand() {
         let snap = base_snap(&["T1"]);
         let mut rt = SeqRuntime::new();
         let defs = DefinitionTable::default();
@@ -923,12 +977,16 @@ mod tests {
             vec!["peril", "when_draw", "revelation", "g4_type", "after_card"]
         );
         assert!(card.revelation_nested);
-        assert!(card.discarded);
-        assert!(card
-            .after_mounts
-            .iter()
-            .any(|id| id == crate::mount::MOUNT_LIMBO_CLEANUP));
+        assert!(!card.discarded);
         assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
+        assert!(!out
             .data
             .board
             .regions
@@ -1256,7 +1314,7 @@ mod tests {
     }
 
     #[test]
-    fn non_hidden_treachery_still_reveals_all_and_discards() {
+    fn non_hidden_treachery_still_reveals_all_and_stays_in_hand() {
         use crate::world::Audience;
 
         let snap = base_snap(&["T1"]);
@@ -1282,7 +1340,15 @@ mod tests {
         )
         .unwrap();
         assert!(rep.cards[0].revealed_to_all);
-        assert!(rep.cards[0].discarded);
+        assert!(!rep.cards[0].discarded);
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
         assert_eq!(out.data.audience.get("T1"), Some(&Audience::All));
         assert!(out.face_known_to("T1", "inv2"));
     }

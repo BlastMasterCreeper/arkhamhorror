@@ -1,7 +1,7 @@
 # 15b — 时点用语优先级对照表
 
 > **依赖**：[15-timing-entry-catalog.md](15-timing-entry-catalog.md)、[06-ability-initiation.md](06-ability-initiation.md)  
-> **状态**：v1.2.0 · 2026-12-23 — `slot` / `phase` 只写可听位置；原用语另放 `timing_word`；机器字面统一小写  
+> **状态**：v1.2.1 · 2026-12-23 — 类型整体先于时点用语；显现与 when 分维  
 > **代码**：Godot `core/timing/timing_word_priority.gd` · Rust `arkham_rules/src/seq/mod.rs` `TimingWord`
 
 本表由系统根据已裁口径与魔典用语出具。翻译保留原词（`would` / `when` / `if` / `at` / `after` / `the first time`），写在 `timing_word`，**不**写进 `slot` / `phase`，也**不**改成纯数字。装载器查本表，得到可听位置与用语优先级。
@@ -76,7 +76,9 @@ compiled `phase` 同样只写 `simultaneous` / `resolve` / `after`；原词在 `
 1. **能力/效果类型**（Forced 整类先于 Triggered 等）
 2. **时点用语**（本表数值）
 
-同类型、同一同时拍时：`would`（0）先于 `when`（1），`when` 先于 `if` / `at`（2）。类型维仍先于用语维：Forced `if` 先于 Triggered `when`。
+同类型、同一同时拍时：`would`（0）先于 `when`（1），`when` 先于 `if` / `at`（2）。**能力/效果类型整体先于时点用语**：类型不同时只比类型，时点用语不得越过更高类型。Forced `if` 先于 Triggered `when`；Triggered `would` 不得先于 Forced `when`。
+
+显现优先级与 when 优先级是另一组两维，不要和「类型 / 时点用语」混排，也不要把显现档 90 与 when 窗 95 放进同一队列比大小。
 
 ## 5. 兼容字面
 

@@ -5,7 +5,8 @@
 
 ## 0. 初版禁糖（硬）
 - **时点字段（2026-12-23）**：`hook.slot` / compiled `phase` 只写可听位置 `simultaneous` / `resolve` / `after`。原用语写 `timing_word`：`would` / `when` / `if` / `at` / `after` / `the first time`。`would` / `when` / `if` / `at` / `the first time` 的 slot 是 `simultaneous`；`after` 的 slot 是 `after`；打出、显现、行动效果体的 slot 是 `resolve`。大小写统一小写。对照表：`docs/design/15b-timing-word-priority.md`。
-- **显现入口（2026-12-23）**：遭遇显现与玩家/弱点显现共用 `seq.enter_hand`。抽牌默认入手：牌进过渡区，显现于入手完成前；显现或 G4 可改道。hook `(seq.enter_hand, resolve)`，无 `timing_word`。弱点不是另一种显现。禁止再写 `seq.encounter.revelation`。
+- **显现入口（2026-12-23）**：遭遇显现与玩家/弱点显现共用 `seq.enter_hand`。抽牌默认入手：牌进过渡区，显现于入手完成前；显现或 G4 可改道。抽牌未改道留在手牌。hook `(seq.enter_hand, resolve)`，无 `timing_word`。弱点不是另一种显现。禁止再写 `seq.encounter.revelation`。
+- **优先级比较（2026-12-23）**：同一可听位置内，能力/效果类型整体先于时点用语。时点用语不得越过更高类型。显现优先级与 when 优先级是两维，禁止把显现 90 与 when 95 放进同一队列排序。
 - **集合实体（2026-12-23）**：外层键已是 `enemy` 或 `investigator` 时，集合不写 `"entity"`，地点过滤直接挂在 `each_in` 上。其它座位（`target` / `bearer` / `card` / `controlled_by` / `count.set` / Ask `filter`）仍写 `matching.entity`。删除 `exclude_massive`；默认包含庞大。规则或卡面明确排除时用 `keyword_exclude: ["massive"]`。
 - **At the end of the round**（01156）：hook=`(seq.framework.round_boundary, simultaneous, timing_word=at)`；Cond 钉 `boundary=ends` + 线索 &lt; 2×调查员数。**禁** `seq.ability.resolve` `after` 冒充。
 

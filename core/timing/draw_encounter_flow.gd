@@ -223,7 +223,7 @@ static func _resolve_one_card(
 		_ensure_transit_for_settlement(game_ctx, drawer_id, card_id)
 		if game_ctx.mutator != null:
 			FaceVisibilitySync.write_all(game_ctx.mutator, card_id)
-		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id, as_drawn)
 	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
 	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
 	if not already_drawn_when:
@@ -235,11 +235,15 @@ static func _resolve_one_card(
 		game_ctx.sequences.nest(
 			trigger,
 			func() -> void:
-				var result := _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+				var result := _run_priority_queue(
+					game_ctx, frame, drawer_id, card_id, def_id, as_drawn
+				)
 				outcome.merge(result, true)
 		)
 	else:
-		outcome = _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
+		outcome = _run_priority_queue(
+			game_ctx, frame, drawer_id, card_id, def_id, as_drawn
+		)
 	return outcome
 
 
@@ -325,7 +329,8 @@ static func _run_priority_queue(
 	frame: EncounterResolutionFrame,
 	drawer_id: StringName,
 	card_id: StringName,
-	def_id: StringName
+	def_id: StringName,
+	as_drawn: bool = true
 ) -> Dictionary:
 	var outcome := {"revelations": [], "spawn_failed_discards": []}
 	var ctx := {
@@ -334,6 +339,7 @@ static func _run_priority_queue(
 		"drawer_id": drawer_id,
 		"card_id": card_id,
 		"def_id": def_id,
+		"as_drawn": as_drawn,
 		"outcome": outcome,
 	}
 	var steps: Array[Dictionary] = [
@@ -473,7 +479,15 @@ static func _step_g4_resolve(ctx: Dictionary) -> void:
 	## 玩家弱点：显现未改道则留在手牌；G4 不按遭遇诡计弃置。
 	if CardRegistry.is_weakness(def_id):
 		return
-	## 遭遇 treachery：默认已入手；G4 把仍在手/过渡区的牌改道弃置。
+	## 抽牌未改道：遭遇诡计留在手牌。Cancel 显现（FAQ）仍弃置。
+	## 非抽取结算（翻面 as_drawn=false）仍收尾弃置。
+	var as_drawn := bool(ctx.get("as_drawn", true))
+	var cancelled := (
+		game_ctx.memory != null
+		and game_ctx.memory.is_sequence_cancelled(&"seq.enter_hand", {"card_id": card_id})
+	)
+	if as_drawn and not cancelled:
+		return
 	_discard_g4_leftover(game_ctx, card, drawer_id)
 
 
@@ -575,6 +589,7 @@ static func resolve_encounter_card_tail(
 		"drawer_id": drawer_id,
 		"card_id": card_id,
 		"def_id": def_id,
+		"as_drawn": true,
 		"outcome": outcome,
 	}
 	_step_revelation(ctx)

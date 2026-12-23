@@ -1763,6 +1763,15 @@ mod tests {
                 ..Region::default()
             },
         );
+        regions.insert(
+            "hand1".into(),
+            Region {
+                id: "hand1".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
+                ..Region::default()
+            },
+        );
         let mut seats = BTreeMap::new();
         seats.insert("inv1".into(), Seat::fresh(3));
         let mut snap = Snapshot::default();
@@ -1803,18 +1812,23 @@ mod tests {
         )
         .unwrap();
         let after = &rep.cards[0].after_mounts;
-        assert!(after.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
         assert!(after.iter().any(|id| id == "keyword.surge.T1"));
-        // Same emit: limbo cleanup (80) before Surge After-class (75).
-        let limbo_i = after.iter().position(|id| id == MOUNT_LIMBO_CLEANUP).unwrap();
-        let surge_i = after.iter().position(|id| id == "keyword.surge.T1").unwrap();
-        assert!(limbo_i < surge_i);
-        // Surge nested a second draw → T2 also discarded.
+        // Unredirected treacheries stay in hand; limbo cleanup skips.
+        assert!(!after.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
         assert!(out
             .data
             .board
             .regions
-            .get("enc_discard")
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
+        // Surge nested a second draw → T2 also stays in hand.
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
             .unwrap()
             .card_ids
             .contains(&"T2".into()));

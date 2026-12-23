@@ -223,7 +223,7 @@ Grimoire p.8：
 玩家在会话内对目标 **增减** 分配量，直到「已分配合计 = `pending_total`」，再 **确认**。  
 交互期间引擎按当前临时表 **重算可分配性**（容量、PRIOR_FILL、MIN、MAX_TO_MATCH 等）：某目标满额 / 违约束 → 该方向增减禁用或自动回退；不是另开 nest，也不是 LISTENER。
 
-确认后腿表写入 pending → 才开 **同时拍**（would，然后 when，然后 if / at）；Apply 是结算拍。
+确认后腿表写入 pending → 才开 **同时拍**（同类时 would，然后 when，然后 if / at；类型不同时只比类型）；Apply 是结算拍。
 **禁止**：把增减做成多条 nest seq；禁止前端自算规则绕过 `DamageAssigner.validate`。
 
 #### 分摊约束（`AssignConstraintOp`）
@@ -413,7 +413,7 @@ class InterruptTarget:
 | 步骤 | Cancel revelation 后 |
 |---|---|
 | G3 `seq.enter_hand` | **未施加**显现效果（或 composition 空跑）；**不在 G3 discard** |
-| G4 treachery 落点 | 默认已入手；**G4** 把仍在手或过渡区的遭遇诡计弃入遭遇弃牌堆（按 `limbo_discard_pile`）；**非** 独立 move 砖块 |
+| G4 treachery 落点 | Cancel 后默认已入手，**G4** 仍把该遭遇诡计弃入遭遇弃牌堆（按 `limbo_discard_pile`）。未 Cancel 且显现未改道则留在手牌 |
 | Surge / peril 等 | 按原 draw 事务继续（若显现未改 card 状态） |
 
 **引擎约束**：`seq.interrupt.cancel` bind `seq.enter_hand` 时 **不得** pop/abort 父帧 `seq.draw.encounter`；仅跳过/注销显现 resolve，**保留** G4 砖块。Hidden treachery 等 **卡面特规 discard** 仍走各自分支，不因 Cancel 泛化跳过。
@@ -485,7 +485,7 @@ CompositionNode.seq([
 | 后续反应 | 不可 react | 可 react to initiate |
 | Chaos token | 视为未 draw | 已 draw，modifier/effect 不应用 |
 | **遭遇 treachery（Cancel revelation）** | 显现效果未发生；**仍视为已 draw** | — |
-| **遭遇 treachery 落点** | **G4 仍 discard → encounter discard pile** | — |
+| **遭遇 treachery 落点** | Cancel 后 **G4 仍 discard → encounter discard pile**；未 Cancel 且未改道则留在手牌 | — |
 
 Exile/remove from game **不可** ignore。
 
@@ -855,6 +855,7 @@ Lasting expires **before**「at end of phase」abilities（Grimoire Lasting Effe
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.6.23 | §4 / §6：类型整体先于时点用语；Cancel 显现后 G4 仍弃，未改道留手 |
 | 2026-12-23 | v0.6.22 | §4：if / at 订同时拍，Apply 前；结算拍只留给效果落下 |
 | 2026-12-23 | v0.6.21 | §4 / §7：would 是同时拍用语；取消/additional 先于同类 when |
 | 2026-12-22 | v0.6.20 | §4 / §7：Would 头改写订 when 拍；取消/additional 不再另开一拍 |

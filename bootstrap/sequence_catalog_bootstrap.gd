@@ -916,7 +916,7 @@ static func _nest_enter_hand_revelations(
 		card_ids = [params.get("card_id")]
 	var source_tags: Array = params.get("source_tags", [])
 	var provenance_flow_id: StringName = params.get("provenance_flow_id", &"seq.enter_hand")
-	## 默认入手。显现在过渡区结算；未改道则入手完成。G4 可再改道（生成/弃置/进场）。
+	## 默认入手。显现在过渡区结算；未改道则入手完成。G4 可再改道（生成/进场/Cancel 弃置）。
 	var finish_hand: bool = bool(params.get("finish_hand", true))
 	var tags: Array[StringName] = []
 	for tag in source_tags:
@@ -932,7 +932,7 @@ static func _nest_enter_hand_revelations(
 		return {"revelations": resolved, "resolved": false}
 	for card_id in ordered_cards:
 		var cid := card_id as StringName
-		## 抽牌默认入手：先过过渡区；显现在过渡区结算，再入手，或由显现/G4 改道。
+		## 抽牌默认入手：先过过渡区；显现在过渡区结算，再入手，或由显现/G4 改道。未改道留在手牌。
 		if game_ctx.mutator != null:
 			var card := game_ctx.state.registry.get_card(cid) if game_ctx.state != null else null
 			if card != null and card.zone != AhcEnums.Zone.HAND and card.zone != AhcEnums.Zone.TRANSIT:

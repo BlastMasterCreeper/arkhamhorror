@@ -190,7 +190,7 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 | `resolve` | 结算 | 框架/显现/打出/行动效果体砖；不写 `timing_word` |
 | `after` | 后 | `timing_word` 为 `after` |
 
-对照表全文见 [15b-timing-word-priority.md](../design/15b-timing-word-priority.md)。装载器仍接受旧字面，折算结果相同。
+对照表全文见 [15b-timing-word-priority.md](../design/15b-timing-word-priority.md)。同一可听位置内，能力/效果类型整体先于时点用语；类型不同时只比类型。显现优先级与 when 优先级是两维，禁止把 90 与 95 放进同一队列。装载器仍接受旧字面，折算结果相同。
 
 #### B. 检定砖槽（Grimoire IV · design/04 API 名）
 
@@ -935,3 +935,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-23 | **时点字段拆分**：`slot` 只写 `simultaneous` / `resolve` / `after`；原用语写 `timing_word`；机器字面统一小写。对照 [15b](../design/15b-timing-word-priority.md) |
 | 2026-12-23 | **拆类型+地点集合糖**：`enemies_at` / `investigators_at` 不再规范；先 `matching.entity` 再 `at`（`location_of` 等）。装载拒绝旧集合名。01578 仍用 `env.enemy` |
 | 2026-12-23 | **外层键已标明实体**：`env.enemy` / `env.investigator` 的集合不写 `matching.entity`，地点过滤直接挂在集合上。删除 `exclude_massive`；默认包含庞大，明确排除时用 `keyword_exclude: ["massive"]` |
+| 2026-12-23 | **优先级比较**：同一可听位置内，能力/效果类型整体先于时点用语。显现 90 与 when 95 分维，不入同一队列 |
