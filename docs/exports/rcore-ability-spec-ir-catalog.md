@@ -6532,7 +6532,7 @@
     "ability_kind": "play",
     "play_form": "fast_timing",
     "hook": {
-      "flow_id": "seq.draw.encounter.g1_draw",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },

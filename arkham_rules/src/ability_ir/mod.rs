@@ -1735,6 +1735,11 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
             "hook.flow_id seq.encounter.revelation is retired; revelation uses seq.enter_hand".into(),
         ));
     }
+    if spec.hook.flow_id == "seq.draw.encounter.g1_draw" {
+        return Err(AbilityIrError::Serde(
+            "hook.flow_id seq.draw.encounter.g1_draw is retired; 抽出时 uses seq.enter_hand simultaneous when".into(),
+        ));
+    }
     if spec.ability_kind == AbilityKind::Revelation && spec.hook.flow_id != "seq.enter_hand" {
         return Err(AbilityIrError::Serde(format!(
             "revelation hook.flow_id must be seq.enter_hand, got {}",
@@ -3362,17 +3367,17 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
   ]
 }"#;
 
-/// 01565 Ward of Protection — Fast on detachable G1 draw WOULD: Cancel revelation + horror.
+/// 01565 Ward of Protection — Fast when you draw out: Cancel revelation + horror.
 ///
-/// Not the whole `seq.draw.encounter` envelope — unpack like skill-test and mount
-/// **`(seq.draw.encounter.g1_draw, WOULD)`** (PreImpact of G1 collect).
+/// 抽出时 = card already in transit. Live path nests `seq.enter_hand`;
+/// simultaneous when is the play window. Revelation stays on resolve.
 pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw.encounter.g1_draw",
-    "slot": "simultaneous", "timing_word": "would"
+    "flow_id": "seq.enter_hand",
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -24113,8 +24118,14 @@ mod tests {
         }
 
         let ward = load_ability_json(WARD_OF_PROTECTION_01565_PLAY_JSON).expect("01565");
-        assert_eq!(ward.hook.flow_id, "seq.draw.encounter.g1_draw");
+        assert_eq!(ward.hook.flow_id, "seq.enter_hand");
         assert_eq!(ward.hook.slot, HookSlot::Simultaneous);
+        assert_eq!(ward.hook.timing_word.as_deref(), Some("when"));
+        let retired = WARD_OF_PROTECTION_01565_PLAY_JSON.replace(
+            "\"flow_id\": \"seq.enter_hand\"",
+            "\"flow_id\": \"seq.draw.encounter.g1_draw\"",
+        );
+        assert!(load_ability_json(&retired).is_err());
         assert_eq!(
             ward.condition.normalize(),
             Cond::all(vec![

@@ -1291,7 +1291,7 @@ Hook = `(seq.enemy.attack, simultaneous, timing_word=would)`（个人版 *would 
 
 ### 01565 Ward of Protection · `play` · **Then**
 
-Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *Play when…*；可拆 G1；非整段 `seq.draw.encounter`）。
+Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…*；抽出时，牌在过渡区；显现仍订同条 `resolve`）。
 
 印刷 *when you draw* 指牌已离开牌库。个人版钉 **抽出 / draw out**：时点是抽出时，牌在过渡区。**抽取 / draw** 仍只表示整条抽取流程开始。对照见 [personal-card-text · 01565](../reference/personal-card-text.md#01565--ward-of-protection守护结界)。
 
@@ -1316,7 +1316,7 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw.encounter.g1_draw",
+    "flow_id": "seq.enter_hand",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -16259,6 +16259,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-23 | **01565**：hook 改订 `(seq.enter_hand, simultaneous, when)`。抽出时牌在过渡区。不再订 `g1_draw` |
 | 2026-12-23 | **01565**：个人版 *when you draw out* /「抽出时」；抽出 = 牌在过渡区。印刷 *when you draw* 仍作对照 |
 | 2026-12-23 | **时点字段拆分**：预览 `hook.slot` / compiled `phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
 | 2026-12-23 | **集合实体 / 庞大**：`env.enemy` 不写 `matching.entity`；删 `exclude_massive`，默认包含庞大 |

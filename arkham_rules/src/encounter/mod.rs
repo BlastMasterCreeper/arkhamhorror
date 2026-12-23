@@ -1,8 +1,9 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
-//! G1 collect → transit → peril settle, then when-draw listen beat (not ranked
-//! against revelation), then revelation(90) on `seq.enter_hand` while the card
-//! is in transit → g4 spawn / unredirected hand(80) → after settle emit.
+//! Collect → transit → peril settle, then 抽出时 (`seq.enter_hand` simultaneous
+//! when) while the card is in transit, then revelation(90) on `seq.enter_hand`
+//! resolve → g4 spawn / unredirected hand(80) → after settle emit.
+//! `as_drawn=false` reverse skips the 抽出时 window.
 //! After settle ([`TIMING_AFTER_CARD_SETTLE`]): hold-zone cleanup nest @80, then
 //! After/Surge-class @75. Framework discard is not effect CREATED.
 //! Limbo stays for non-draw procedure settlement (`as_drawn=false` reverse).
@@ -297,16 +298,38 @@ fn unregister_peril(snap: Snapshot, card_id: &str) -> Result<Snapshot, Encounter
         .map_err(EncounterError::Commit)
 }
 
-fn nest_revelation(
+fn enter_hand_trigger(card_id: &str, actor_id: &str, as_drawn: bool) -> Trigger {
+    let mut trigger = Trigger::new("seq.enter_hand");
+    trigger
+        .payload
+        .insert("subject".into(), card_id.into());
+    trigger.payload.insert("actor".into(), actor_id.into());
+    trigger.payload.insert(
+        "as_drawn".into(),
+        if as_drawn { "1" } else { "0" }.into(),
+    );
+    if as_drawn {
+        trigger.tags.push("draw_out".into());
+    }
+    trigger
+}
+
+fn nest_enter_hand(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     card_id: &str,
+    actor_id: &str,
+    as_drawn: bool,
 ) -> Result<bool, EncounterError> {
     let cid = card_id.to_string();
     match rt.nest(
         snap,
-        Trigger::new("seq.enter_hand"),
-        RunOpts::default(),
+        enter_hand_trigger(card_id, actor_id, as_drawn),
+        RunOpts {
+            // Reverse / held settle has no 抽出时 window.
+            no_envelope_slot: !as_drawn,
+            ..RunOpts::default()
+        },
         |_snap, _rt| {
             let _ = &cid;
             Ok(true)
@@ -573,8 +596,9 @@ fn resolve_drawn_encounter_card_inner(
     if flags.has_peril {
         q.enqueue(pri::PERIL_REGISTER, format!("peril:{card_id}"), Step::Peril);
     }
-    // Hidden always nests revelation (secret enter-hand); others need has_revelation.
-    if flags.has_revelation || hidden {
+    // as_drawn always nests seq.enter_hand so 抽出时 opens while the card is in transit.
+    // Hidden always nests (secret enter-hand); reverse others need has_revelation.
+    if as_drawn || flags.has_revelation || hidden {
         q.enqueue(pri::REVELATION, format!("rev:{card_id}"), Step::Revelation);
     }
     q.enqueue(pri::G4_TYPE_RESOLVE, format!("g4:{card_id}"), Step::G4);
@@ -612,8 +636,11 @@ fn resolve_drawn_encounter_card_inner(
                     let cid = card_id.to_string();
                     match rt.nest(
                         &mut snap,
-                        Trigger::new("seq.enter_hand"),
-                        RunOpts::default(),
+                        enter_hand_trigger(card_id, drawer_id, as_drawn),
+                        RunOpts {
+                            no_envelope_slot: !as_drawn,
+                            ..RunOpts::default()
+                        },
                         |snap, _rt| {
                             let next = commit_hidden_enter_hand(
                                 snap.clone(),
@@ -637,10 +664,14 @@ fn resolve_drawn_encounter_card_inner(
                         }
                         Err(e) => return Err(EncounterError::Seq(e)),
                     }
-                } else if nest_revelation(&mut snap, rt, card_id)? {
-                    report.revelation_nested = true;
-                    report.steps.push("revelation");
-                } else {
+                } else if nest_enter_hand(&mut snap, rt, card_id, drawer_id, as_drawn)? {
+                    if flags.has_revelation {
+                        report.revelation_nested = true;
+                        report.steps.push("revelation");
+                    } else {
+                        report.steps.push("enter_hand");
+                    }
+                } else if flags.has_revelation {
                     revelation_cancelled = true;
                 }
             }
@@ -1696,5 +1727,154 @@ mod tests {
         assert!(rep.spawned);
         assert!(out.data.board.regions["transit"].card_ids.is_empty());
         assert!(out.data.board.regions["limbo"].card_ids.is_empty());
+    }
+
+    fn snap_with_ward(deck: &[&str]) -> Snapshot {
+        let mut snap = base_snap(deck);
+        snap.data.board.cards.insert(
+            "01565".into(),
+            Card {
+                id: "01565".into(),
+                definition_id: "01565".into(),
+                card_type: CardType::Event,
+                owner_id: "inv1".into(),
+                controller_id: "inv1".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("hand1")
+            .unwrap()
+            .card_ids
+            .push("01565".into());
+        snap
+    }
+
+    fn mount_ward_01565(rt: &mut SeqRuntime, drawn_id: &str) {
+        use crate::ability_ir::{load_ability_json, WARD_OF_PROTECTION_01565_PLAY_JSON};
+        use crate::choice::AutoChoiceMode;
+        use crate::response::{
+            AbilityResponseMode, ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts,
+        };
+
+        let ward = load_ability_json(WARD_OF_PROTECTION_01565_PLAY_JSON).expect("01565");
+        assert_eq!(ward.hook.flow_id, "seq.enter_hand");
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction(
+                "01565",
+                ward.hook.flow_id,
+                TimingSlot::When,
+                "inv1",
+                "01565",
+            ),
+            ResponseFireBody::RecordCardPlace {
+                card_id: drawn_id.into(),
+                key: "ward_draw_out_place".into(),
+            },
+        ));
+    }
+
+    #[test]
+    fn ward_01565_plays_when_drawn_treachery_is_in_transit() {
+        let snap = snap_with_ward(&["T1"]);
+        let mut rt = SeqRuntime::new();
+        mount_ward_01565(&mut rt, "T1");
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                transit_region: "transit".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                has_revelation: true,
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].when_draw_opened);
+        assert!(rt.fire_log.iter().any(|id| id == "01565"));
+        assert_eq!(
+            out.data
+                .facts
+                .chronicle
+                .remembered
+                .get("ward_draw_out_place")
+                .map(String::as_str),
+            Some("transit")
+        );
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.draw.encounter.g1_draw"));
+    }
+
+    #[test]
+    fn ward_01565_does_not_play_on_reverse_settle() {
+        let mut snap = snap_with_ward(&[]);
+        snap.data.board.cards.insert(
+            "held_t".into(),
+            Card {
+                id: "held_t".into(),
+                definition_id: "held_t".into(),
+                card_type: CardType::Treachery,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::B,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "held".into(),
+            Region {
+                id: "held".into(),
+                place: "play_area".into(),
+                card_ids: vec!["held_t".into()],
+                ..Region::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        mount_ward_01565(&mut rt, "held_t");
+        let defs = DefinitionTable::default();
+        let (_out, rep) = resolve_card(
+            snap,
+            &mut rt,
+            &ResolveCardSpec {
+                drawer_id: "inv1".into(),
+                card_id: "held_t".into(),
+                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
+                discard_region: "enc_discard".into(),
+                as_drawn: false,
+            },
+            &EncounterCardFlags {
+                has_revelation: true,
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!rep.when_draw_opened);
+        assert!(!rt.fire_log.iter().any(|id| id == "01565"));
     }
 }

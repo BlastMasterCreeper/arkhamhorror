@@ -1,15 +1,14 @@
 //! Investigator draw kernel (AHLP-26 P1 · `seq.draw.investigator` shape).
 //!
-//! Collect deck → transit, then nest `seq.enter_hand` (revelation while the
-//! card is in transit) and unredirected enter hand. Empty deck → shuffle
-//! discard into deck + 1 horror (inline then · 23 #6); both piles empty → nest
-//! `seq.draw.empty_piles_defeated` (23 #8). Collected transit cards stay out
-//! of the shuffle.
+//! Collect deck → transit, then nest `seq.enter_hand` (抽出时 simultaneous
+//! when while the card is in transit) and unredirected enter hand. Empty deck
+//! → shuffle discard into deck + 1 horror (inline then · 23 #6); both piles
+//! empty → nest `seq.draw.empty_piles_defeated` (23 #8). Collected transit
+//! cards stay out of the shuffle.
 //!
 //! Detachable draw-step envelopes ([`DRAW_ENCOUNTER_STEP_FLOWS`] /
-//! [`DRAW_INVESTIGATOR_STEP_FLOWS`]) parallel skill-test unpack: hooks mount
-//! `(seq.draw.*.g1_draw|d1_collect, WOULD|WHEN|AFTER)` — not only the whole
-//! `seq.draw.encounter` / `seq.draw.investigator` outer envelope.
+//! [`DRAW_INVESTIGATOR_STEP_FLOWS`]) remain as unpack helpers. Live draw
+//! hooks 抽出时 on `seq.enter_hand` simultaneous when, not `g1_draw`.
 
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, TimingSlot, Trigger};
@@ -143,11 +142,19 @@ fn nest_enter_hand(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
     card_id: &str,
+    investigator_id: &str,
 ) -> Result<bool, DrawError> {
     let cid = card_id.to_string();
+    let mut trigger = Trigger::new("seq.enter_hand");
+    trigger.payload.insert("subject".into(), card_id.into());
+    trigger
+        .payload
+        .insert("actor".into(), investigator_id.into());
+    trigger.payload.insert("as_drawn".into(), "1".into());
+    trigger.tags.push("draw_out".into());
     match rt.nest(
         snap,
-        Trigger::new("seq.enter_hand"),
+        trigger,
         RunOpts::default(),
         |_snap, _rt| {
             let _ = &cid;
@@ -250,7 +257,7 @@ pub fn draw_investigator(
             .map_err(DrawError::Commit)?;
             snap = next;
         }
-        let entered = nest_enter_hand(&mut snap, rt, &card_id)?;
+        let entered = nest_enter_hand(&mut snap, rt, &card_id, &spec.investigator_id)?;
         if entered {
             snap = commit_unredirected_enter_hand(
                 snap,
@@ -308,8 +315,8 @@ pub fn empty_piles_defeated(
 /// Nest outer [`DRAW_ENCOUNTER_FLOW`] and detachable step envelopes
 /// ([`DRAW_ENCOUNTER_STEP_FLOWS`]), parallel to skill-test unpack.
 ///
-/// G1 uses `no_envelope_slot` + brick-boundary when-beat so cancel mounts
-/// (01565 Ward) see the drawn subject. Head rewrites subscribe as when.
+/// G1 uses `no_envelope_slot` + brick-boundary when-beat. Live 01565 Ward
+/// mounts on `seq.enter_hand` simultaneous when, while the card is in transit.
 pub fn run_encounter_steps_in_seq(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,

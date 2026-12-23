@@ -440,6 +440,11 @@ pub enum ResponseFireBody {
         token_type: String,
         key: String,
     },
+    /// Read the card's current region `place` at fire time → ChronicleRemember.
+    RecordCardPlace {
+        card_id: String,
+        key: String,
+    },
     /// Read `snap.run.memory[ns][key]` → ChronicleRemember (Assign 后 legs 可读).
     RememberRunMemory {
         ns: String,
@@ -754,6 +759,26 @@ fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), S
                 &[Intent::ChronicleRemember {
                     key: key.clone(),
                     value: n.to_string(),
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
+        ResponseFireBody::RecordCardPlace { card_id, key } => {
+            let place = snap
+                .data
+                .board
+                .regions
+                .values()
+                .find(|r| r.card_ids.iter().any(|id| id == card_id))
+                .map(|r| r.place.clone())
+                .unwrap_or_default();
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::ChronicleRemember {
+                    key: key.clone(),
+                    value: place,
                 }],
             )
             .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;

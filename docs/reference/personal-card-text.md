@@ -474,7 +474,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 句 | 译法 |
 |---|---|
-| Play when you draw out a non-weakness treachery | 抽出时；牌在过渡区。现行 IR hook 仍是 `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)` |
+| Play when you draw out a non-weakness treachery | 抽出时；牌在过渡区。IR hook `(seq.enter_hand, simultaneous, timing_word=when)` |
 | Cancel that card's revelation effect. Then, take 1 horror | 效果体不改；Cancel 显现后 Then 恐惧 |
 
 ---
@@ -501,6 +501,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
 | 2026-12-23 | 抽取 / 抽出 · 01565 | 抽取 = draw，流程开始且牌在牌库；抽出 = draw out，牌在过渡区。01565 个人版改为抽出 / draw out |
+| 2026-12-23 | 01565 hook | 抽出时改订 `(seq.enter_hand, simultaneous, when)`；不再订 `g1_draw` |
 | 2026-12-14 | 01078 / 01578 Cunning | 目标键 `env.enemy`（非 `target`）；无 Ask / 非 engaged 候选；`each_in{at:location_of(controller)}` |
 | 2026-12-11 | 01078 / 01578 Cunning | 不改描述；`action_type: evade` + 仅 automatic evade；禁默认躲避尝试 |
 | 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
