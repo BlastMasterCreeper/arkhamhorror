@@ -17,10 +17,15 @@ enum AbilityKind {
 var id: StringName = &""
 var match_kind: StringName = &""
 var phase: AhcEnums.SequencePhase = AhcEnums.SequencePhase.AFTER
-## 时点用语：`when` | `if` | `at` | `after`。Would 不是用语。
+## 时点用语：`would` | `when` | `if` | `at` | `after`。
 var timing_word: StringName = &"after"
-## Would 头改写（IR `slot: WOULD`）；订 when，与普通 when 同一可听拍。
+## 兼容旧字段；would 已是用语。
 var rewrite_head: bool = false
+## 装载拆出：the first time …
+var first_time: bool = false
+var first_time_each_turn: bool = false
+## if / the first time 拆出的条件原文（翻译保留原词）。
+var timing_condition_text: String = ""
 var ability_kind: AbilityKind = AbilityKind.FORCED
 var controller_id: StringName = &""
 var source_id: StringName = &""
@@ -161,7 +166,15 @@ static func from_registry_unit(
 	var desc := TriggeredAbilityDescriptor.new()
 	desc.id = unit.get("ability_id", &"") as StringName
 	desc.match_kind = unit.get("match_kind", &"") as StringName
-	desc.apply_hook_listen(unit.get("phase", AhcEnums.SequencePhase.AFTER))
+	if unit.has("listen_raw"):
+		desc.apply_hook_listen(unit.get("listen_raw"))
+	else:
+		desc.apply_hook_listen(unit.get("phase", AhcEnums.SequencePhase.AFTER))
+	if unit.has("timing_word") and str(unit.get("timing_word", "")) != "":
+		desc.timing_word = StringName(str(unit.get("timing_word")))
+		desc.phase = TimingWordPriority.phase_for_word(desc.timing_word)
+	desc.first_time = bool(unit.get("first_time", desc.first_time))
+	desc.first_time_each_turn = bool(unit.get("first_time_each_turn", desc.first_time_each_turn))
 	desc.controller_id = controller_id
 	desc.source_id = card_id
 	desc.definition_id = definition_id
@@ -243,45 +256,37 @@ func apply_listen_from_phase(raw_phase: AhcEnums.SequencePhase) -> void:
 	apply_hook_listen(raw_phase)
 
 
-## IR / 注册表听点：IF、AT 与 WHEN 同拍；WOULD = Would 头改写，订 when。
+## IR / 注册表听点：按 15b 对照表折算原用语。
 func apply_hook_listen(raw: Variant) -> void:
 	rewrite_head = false
+	first_time = false
+	first_time_each_turn = false
+	timing_condition_text = ""
 	if raw is int:
 		var stored := raw as AhcEnums.SequencePhase
-		if stored == AhcEnums.SequencePhase.WOULD:
-			phase = AhcEnums.SequencePhase.WHEN
-			timing_word = &"when"
-			rewrite_head = true
-			return
-		phase = stored
-		match stored:
-			AhcEnums.SequencePhase.WHEN:
-				timing_word = &"when"
-			AhcEnums.SequencePhase.AFTER:
-				timing_word = &"after"
-			_:
-				timing_word = &""
-		return
-	match str(raw).to_upper():
-		"WOULD":
-			phase = AhcEnums.SequencePhase.WHEN
-			timing_word = &"when"
-			rewrite_head = true
-		"WHEN":
-			phase = AhcEnums.SequencePhase.WHEN
-			timing_word = &"when"
-		"IF":
-			phase = AhcEnums.SequencePhase.WHEN
-			timing_word = &"if"
-		"AT":
-			phase = AhcEnums.SequencePhase.WHEN
-			timing_word = &"at"
-		"RESOLVE":
+		if stored == AhcEnums.SequencePhase.RESOLVE:
 			phase = AhcEnums.SequencePhase.RESOLVE
 			timing_word = &""
-		_:
-			phase = AhcEnums.SequencePhase.AFTER
-			timing_word = &"after"
+			return
+		var split_i := TimingWordPriority.split_wording(stored)
+		timing_word = split_i.get("word", &"") as StringName
+		phase = TimingWordPriority.phase_for_word(timing_word)
+		return
+	var code := str(raw).strip_edges()
+	if code.to_upper() == "RESOLVE":
+		phase = AhcEnums.SequencePhase.RESOLVE
+		timing_word = &""
+		return
+	var split := TimingWordPriority.split_wording(code)
+	timing_word = split.get("word", &"") as StringName
+	first_time = bool(split.get("first_time", false))
+	first_time_each_turn = bool(split.get("each_turn", false))
+	timing_condition_text = str(split.get("condition_text", ""))
+	if timing_word == &"":
+		phase = AhcEnums.SequencePhase.AFTER
+		timing_word = &"after"
+		return
+	phase = TimingWordPriority.phase_for_word(timing_word)
 
 
 static func phase_from_raw(raw: Variant) -> AhcEnums.SequencePhase:

@@ -59,17 +59,17 @@ pub enum ActionTypeIr {
 /// `ST_6_RESOLVE_RESULT` is **not** accepted here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HookSlot {
-    #[serde(rename = "WOULD")]
+    #[serde(rename = "WOULD", alias = "would", alias = "Would")]
     Would,
-    #[serde(rename = "WHEN")]
+    #[serde(rename = "WHEN", alias = "when", alias = "When", alias = "whenever")]
     When,
-    #[serde(rename = "IF")]
+    #[serde(rename = "IF", alias = "if", alias = "If")]
     If,
-    #[serde(rename = "AT")]
+    #[serde(rename = "AT", alias = "at", alias = "At")]
     At,
-    #[serde(rename = "RESOLVE")]
+    #[serde(rename = "RESOLVE", alias = "resolve")]
     Resolve,
-    #[serde(rename = "AFTER")]
+    #[serde(rename = "AFTER", alias = "after", alias = "After")]
     After,
     #[serde(rename = "ST_1_BEGIN")]
     St1Begin,
@@ -129,22 +129,23 @@ impl HookSlot {
         Some(step.as_str())
     }
 
-    /// when / if / at 与 Would 头改写都订 when 拍；AFTER 另拍。
+    /// would / when / if / at 订同时发生；if / at 在结算位落下。AFTER 为后。
     pub fn to_timing_slot(self) -> Option<crate::seq::TimingSlot> {
         use crate::seq::TimingSlot;
         Some(match self {
-            Self::Would | Self::When | Self::If | Self::At => TimingSlot::When,
-            Self::Resolve => TimingSlot::Resolve,
+            Self::Would | Self::When => TimingSlot::When,
+            Self::If | Self::At | Self::Resolve => TimingSlot::Resolve,
             Self::After => TimingSlot::After,
             _ => return None,
         })
     }
 
-    /// 时点用语。Would 不是用语：头改写按 when 计。
+    /// 时点用语（15b）。Would 是用语。
     pub fn timing_word(self) -> Option<crate::seq::TimingWord> {
         use crate::seq::TimingWord;
         Some(match self {
-            Self::Would | Self::When => TimingWord::When,
+            Self::Would => TimingWord::Would,
+            Self::When => TimingWord::When,
             Self::If => TimingWord::If,
             Self::At => TimingWord::At,
             Self::After => TimingWord::After,
@@ -152,9 +153,9 @@ impl HookSlot {
         })
     }
 
-    /// IR `WOULD` = 命名流程 Would 头里的改写，不是用语、也不是另拍。
+    /// 兼容旧名：WOULD 不再表示改写头。
     pub fn is_rewrite_head(self) -> bool {
-        matches!(self, Self::Would)
+        false
     }
 }
 
@@ -27336,21 +27337,21 @@ mod tests {
     fn if_at_and_would_listen_on_when_beat() {
         let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
         assert_eq!(dodge.hook.slot, HookSlot::Would);
-        assert!(dodge.hook.slot.is_rewrite_head());
+        assert!(!dodge.hook.slot.is_rewrite_head());
         assert_eq!(
             dodge.hook.slot.to_timing_slot(),
             Some(crate::seq::TimingSlot::When)
         );
         assert_eq!(
             dodge.hook.slot.timing_word(),
-            Some(crate::seq::TimingWord::When)
+            Some(crate::seq::TimingWord::Would)
         );
 
         let mut if_spec = dodge.clone();
         if_spec.hook.slot = HookSlot::If;
         assert_eq!(
             if_spec.hook.slot.to_timing_slot(),
-            Some(crate::seq::TimingSlot::When)
+            Some(crate::seq::TimingSlot::Resolve)
         );
         assert_eq!(
             if_spec.hook.slot.timing_word(),
@@ -27360,11 +27361,13 @@ mod tests {
 
         let parsed_if: HookSlot = serde_json::from_str("\"IF\"").unwrap();
         let parsed_at: HookSlot = serde_json::from_str("\"AT\"").unwrap();
+        let parsed_would: HookSlot = serde_json::from_str("\"would\"").unwrap();
         assert_eq!(parsed_if, HookSlot::If);
         assert_eq!(parsed_at, HookSlot::At);
+        assert_eq!(parsed_would, HookSlot::Would);
         assert_eq!(
             parsed_at.to_timing_slot(),
-            Some(crate::seq::TimingSlot::When)
+            Some(crate::seq::TimingSlot::Resolve)
         );
     }
 }

@@ -101,9 +101,9 @@ func is_self_response_blocked(source_id: StringName) -> bool:
 	return source_id in _causation_stack
 
 
-## 每个命名流程信封带 Would 头：打开 when/if/at 同一可听拍。
-## `split_timing`：头推迟到抽取砖完成后再开（抽牌 when 拍）。
-## `no_envelope_slot`：信封不开头，由 handler 在砖边界 `offer_slot`。
+## 每个命名流程：同时（would/when）→ 结算（效果落下 + if/at）→ 后。
+## `split_timing`：同时拍推迟到抽取砖完成后再开。
+## `no_envelope_slot`：信封不开同时拍，由 handler 在砖边界 `offer_slot`。
 func run(
 	trigger: TriggeringCondition,
 	resolve_fn: Callable,
@@ -113,6 +113,7 @@ func run(
 	_push_frame(trigger)
 	if not no_envelope_slot and not split_timing:
 		_run_response_loop(AhcEnums.SequencePhase.WHEN)
+		_run_response_loop(AhcEnums.SequencePhase.RESOLVE)
 	_run_phase(AhcEnums.SequencePhase.RESOLVE, resolve_fn)
 	_run_response_loop(AhcEnums.SequencePhase.AFTER)
 	_pop_frame()
@@ -127,8 +128,8 @@ func nest(
 	run(trigger, resolve_fn, split_timing, no_envelope_slot)
 
 
-## RESOLVE 砖块边界打开 when/if/at 可听拍（当前帧，不 push）。
-## 传入 WOULD 视为打开同一拍的 Would 头，不再另开一拍。
+## RESOLVE 砖块边界打开同时拍（would/when），再开结算位 if/at（当前帧，不 push）。
+## 传入 WOULD 视为打开同时拍，不再另开一拍。
 func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 	if _frames.is_empty():
 		return
@@ -136,11 +137,12 @@ func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 		phase != AhcEnums.SequencePhase.WOULD
 		and phase != AhcEnums.SequencePhase.WHEN
 	):
-		push_warning("ResolutionSequenceStack.offer_slot: only when-beat (%s)" % phase)
+		push_warning("ResolutionSequenceStack.offer_slot: only simultaneous beat (%s)" % phase)
 		return
 	var frame := _frames[_frames.size() - 1]
 	var previous_phase := frame.phase
 	_run_response_loop(AhcEnums.SequencePhase.WHEN)
+	_run_response_loop(AhcEnums.SequencePhase.RESOLVE)
 	frame.phase = previous_phase
 
 
@@ -263,7 +265,7 @@ func _collect_matched_handlers(
 	phase: AhcEnums.SequencePhase
 ) -> Array[SequenceHandler]:
 	## L0 = matches(kind)；其后 EligibilityPipeline COLLECT L1–L5（06 §5）。
-	## Would 头改写与 when 同拍：每轮 COLLECT 前从 pending 腿刷新 subjects。
+	## 同时拍与结算位：每轮 COLLECT 前从 pending 腿刷新 subjects。
 	_refresh_deal_listen_payload(frame, phase)
 	var matched: Array[SequenceHandler] = []
 	var app_ctx := build_application_context(phase)
@@ -293,7 +295,10 @@ func _refresh_deal_listen_payload(
 		_game_ctx == null
 		or frame == null
 		or frame.trigger == null
-		or phase != AhcEnums.SequencePhase.WHEN
+		or (
+			phase != AhcEnums.SequencePhase.WHEN
+			and phase != AhcEnums.SequencePhase.RESOLVE
+		)
 		or frame.trigger.kind != &"damage"
 	):
 		return
@@ -314,11 +319,21 @@ func _refresh_deal_listen_payload(
 func _handler_listens_on(handler: SequenceHandler, phase: AhcEnums.SequencePhase) -> bool:
 	if handler == null:
 		return false
+	var word := handler.timing_word
+	if word == &"":
+		if handler.phase == AhcEnums.SequencePhase.WOULD:
+			word = &"would"
+		elif handler.phase == AhcEnums.SequencePhase.AFTER:
+			word = &"after"
+		elif handler.phase == AhcEnums.SequencePhase.WHEN:
+			word = &"when"
+	var fire_at := TimingWordPriority.listen_position(word)
 	if phase == AhcEnums.SequencePhase.WHEN or phase == AhcEnums.SequencePhase.WOULD:
-		return (
-			handler.phase == AhcEnums.SequencePhase.WHEN
-			or handler.phase == AhcEnums.SequencePhase.WOULD
-		)
+		return fire_at == TimingWordPriority.LISTEN_SIMULTANEOUS
+	if phase == AhcEnums.SequencePhase.RESOLVE:
+		return fire_at == TimingWordPriority.LISTEN_RESOLVE
+	if phase == AhcEnums.SequencePhase.AFTER:
+		return fire_at == TimingWordPriority.LISTEN_AFTER or handler.phase == phase
 	return handler.phase == phase
 
 

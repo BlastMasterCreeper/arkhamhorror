@@ -84,7 +84,7 @@ class AbilityHook:
 ```
 
 > **v0.3 兼容**：旧字段 `event_family` + `SequencePhase` 迁移为 `(sequence_id, slot)`，见 [15 §2–§3](15-timing-entry-catalog.md)。  
-> 卡面 when / if / at / after **转译**到可听时机。Would **不是**时点用语；Would 头改写订 **when**，与普通 when 同一拍。抽牌 when = 抽取步骤完成后；after = 整段结算完毕。显现 / G4 ≠ 「抽取时」。
+> 卡面 would / when / if / at / after **保留原词**，装载按 [15b](15b-timing-word-priority.md) 折算。would / when 订同时拍；if / at 与结算同时；after 听后。抽牌同时拍 = 抽取步骤完成后。显现 / G4 ≠ 「抽取时」。
 
 | 部分 | 引擎含义 | 参与订阅？ | 参与门槛？ |
 |---|---|---|---|
@@ -437,15 +437,15 @@ enum SequenceHandler.Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 | 多个 **LISTENER** | 默认注册顺序；若设计师要求可选则另定 |
 | **enter_hand** 多张牌显现（均属 **REVELATION 类**） | `EnterHandTimingPolicy` 管 **类内** 牌序（见 [15 §16.4.1](15-timing-entry-catalog.md)） |
 
-### 8.3 时点用语与 Would 头
+### 8.3 时点用语与可听位置
 
-| | 是什么 | 可听时机 |
+| | 是什么 | 可听位置 |
 |---|---|---|
-| **when / if / at** | 时点用语 | **同一拍**；先后由优先级（类型 × 用语）处理 |
-| **after** | 时点用语 | **另一拍**；when 嵌套整组完成后才开 |
-| **Would** | **不是**时点用语；命名流程 **Would 头** 的改写性质 | 头里改写订 **when**，与普通 when **同一拍** |
+| **would / when** | 时点用语 | **同时**；would 优先级高于 when |
+| **if / at** | 时点用语 | **结算**；与效果落下同时 |
+| **after** | 时点用语 | **后**；when 嵌套整组完成后才开 |
 
-优先级属于能力/效果，两维：类型，以及时点用语。Would 不进用语维。
+优先级属于能力/效果，两维：类型，以及时点用语。对照表见 [15b](15b-timing-word-priority.md)。
 
 卡面「draw」不细，**转译钉语义**。抽牌 when 拍时牌在 **TRANSIT** 且对抽取者可见。见 [15 §2–§3](15-timing-entry-catalog.md)。
 

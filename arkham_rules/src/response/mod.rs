@@ -6,7 +6,7 @@
 //! (prefs: PI 不落世界). Timing itself has no priority; [`ResponseSpec::priority`]
 //! belongs to the responder.
 //!
-//! SeqRuntime when-beat (Would head rewrite + when/if/at) / AFTER → COLLECT → Forced auto nest → optional pool
+//! SeqRuntime simultaneous (would/when) / resolve (if/at) / after → COLLECT → Forced auto nest → optional pool
 //! pick → nest `seq.ability.resolve`. No UI countdown.
 //! PlayerWindow active pool → [`crate::initiation_pool`] (≠ this module).
 
@@ -69,11 +69,11 @@ pub struct ResponseSpec {
     pub kind: ResponseAbilityKind,
     /// L0 subscription: named flow id.
     pub sequence_id: String,
-    /// L0 subscription: when-beat (`When`/`Would`) / AFTER.
+    /// L0 subscription: simultaneous (`When`/`Would`) / AFTER.
     pub slot: TimingSlot,
-    /// 时点用语维；Would 改写按 `When` 计。
+    /// 时点用语维（15b 对照表）。
     pub timing_word: crate::seq::TimingWord,
-    /// Would 头改写：同拍内先于非改写。
+    /// 兼容旧字段；would 已是用语。
     pub rewrite_head: bool,
     /// Responder FrameworkPriority band (not a property of the timing).
     pub priority: i32,
@@ -107,10 +107,12 @@ impl ResponseSpec {
             slot,
             timing_word: if matches!(slot, TimingSlot::After) {
                 crate::seq::TimingWord::After
+            } else if matches!(slot, TimingSlot::Would) {
+                crate::seq::TimingWord::Would
             } else {
                 crate::seq::TimingWord::When
             },
-            rewrite_head: matches!(slot, TimingSlot::Would),
+            rewrite_head: false,
             priority: 0,
             enabled: true,
             limit_remaining: -1,
@@ -276,6 +278,16 @@ pub fn decide_join(mode: AbilityResponseMode, ask: Option<&dyn Fn() -> bool>) ->
     }
 }
 
+fn fires_in_window(spec: &ResponseSpec, window: TimingSlot) -> bool {
+    match window {
+        TimingSlot::When | TimingSlot::Would => spec.timing_word.listen_simultaneous(),
+        TimingSlot::Resolve => spec.timing_word.listen_resolve(),
+        TimingSlot::After => {
+            spec.timing_word == crate::seq::TimingWord::After || spec.slot == TimingSlot::After
+        }
+    }
+}
+
 /// L0–L5 COLLECT: first failing gate, or `None` if eligible.
 ///
 /// L0 = `(sequence_id, slot)` match. L6/L7 are **not** run.
@@ -284,7 +296,7 @@ pub fn first_fail_collect(
     snap: &Snapshot,
     ctx: &CollectCtx<'_>,
 ) -> Option<GateFail> {
-    if spec.sequence_id != ctx.sequence_id || !spec.slot.same_listen_beat(ctx.slot) {
+    if spec.sequence_id != ctx.sequence_id || !fires_in_window(spec, ctx.slot) {
         return Some(GateFail::new(0, "l0_subscribe_mismatch"));
     }
     if let Some(f) = gate_l1(spec, snap) {
@@ -338,7 +350,6 @@ fn sort_by_responder_priority(list: &mut [ResponseSpec]) {
         b.priority
             .cmp(&a.priority)
             .then_with(|| a.timing_word.rank().cmp(&b.timing_word.rank()))
-            .then_with(|| b.rewrite_head.cmp(&a.rewrite_head))
             .then_with(|| a.id.cmp(&b.id))
     });
 }
@@ -520,7 +531,7 @@ pub struct WindowReport {
 
 /// Open sticky ResponseWindow on the current seq frame slot (16 §7.1).
 ///
-/// Called from [`SeqRuntime`] WHEN/WOULD/AFTER emits. Empty registry → no-op.
+/// Called from [`SeqRuntime`] simultaneous / resolve / after emits. Empty registry → no-op.
 pub fn run_response_window(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -1178,22 +1189,28 @@ mod tests {
     }
 
     #[test]
-    fn same_priority_orders_when_before_if_and_rewrite_first() {
+    fn same_priority_orders_would_before_when_and_if_at_resolve() {
         let snap = empty_snap();
         let tags: Vec<String> = vec![];
         let causation: Vec<String> = vec![];
-        let c = ctx("seq.x", TimingSlot::When, &tags, &causation);
+        let when_ctx = ctx("seq.x", TimingSlot::When, &tags, &causation);
+        let resolve_ctx = ctx("seq.x", TimingSlot::Resolve, &tags, &causation);
         let mut if_word = ResponseSpec::reaction("if_word", "seq.x", TimingSlot::When, "inv1", "");
         if_word.timing_word = crate::seq::TimingWord::If;
         let when_word = ResponseSpec::reaction("when_word", "seq.x", TimingSlot::When, "inv1", "");
-        let mut rewrite = ResponseSpec::forced("rewrite", "seq.x", TimingSlot::Would, "");
-        rewrite.rewrite_head = true;
-        rewrite.timing_word = crate::seq::TimingWord::When;
-        let rewritten = collect_eligible(&[if_word.clone(), when_word.clone()], &snap, &c);
-        assert_eq!(rewritten.optional[0].id, "when_word");
-        assert_eq!(rewritten.optional[1].id, "if_word");
-        let forced = collect_eligible(&[rewrite, ResponseSpec::forced("plain", "seq.x", TimingSlot::When, "")], &snap, &c);
-        assert_eq!(forced.forced[0].id, "rewrite");
+        let would = ResponseSpec::forced("would", "seq.x", TimingSlot::Would, "");
+        let simultaneous = collect_eligible(&[if_word.clone(), when_word.clone()], &snap, &when_ctx);
+        assert_eq!(simultaneous.optional.len(), 1);
+        assert_eq!(simultaneous.optional[0].id, "when_word");
+        let at_resolve = collect_eligible(&[if_word, when_word], &snap, &resolve_ctx);
+        assert_eq!(at_resolve.optional.len(), 1);
+        assert_eq!(at_resolve.optional[0].id, "if_word");
+        let forced = collect_eligible(
+            &[would, ResponseSpec::forced("plain", "seq.x", TimingSlot::When, "")],
+            &snap,
+            &when_ctx,
+        );
+        assert_eq!(forced.forced[0].id, "would");
         assert_eq!(forced.forced[1].id, "plain");
     }
 

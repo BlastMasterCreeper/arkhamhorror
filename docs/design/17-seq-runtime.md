@@ -9,14 +9,14 @@
 
 定义一条 **`seq.*` 要在游戏里真正跑起来**，除 handler 内 RESOLVE 砖块外，还必须具备哪些 **运行时横切件**；并列出 **当前实现缺口**（相对完整 LCG 回合）。
 
-**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 **Would 头（打开 when 拍）→ RESOLVE → after 拍** + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
+**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 **同时（would/when）→ 结算（效果落下 + if/at）→ 后** + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
 
 **不是命名流程**：卡牌正文（译效果组合）、打出（`PLAY_CARD`）。能力只 **订阅** 某条 seq 的可听时机当 hook；effect 仍是 Composition。禁止为每张卡登记 `seq.card…`。与效果组合的逐项对照见 [07-composition §1.2](07-composition.md#12-与命名流程对照)。
 
 ### 1.1 命名与粒度（已裁决 2026-09-22）
 
 1. **按魔典章节 / 词条分类** `flow_id` 前缀（`seq.skill_test`、`seq.draw.*`、`seq.framework.*`、`seq.effect.deal` …），勿把无关手续平铺成一串同级 `seq.effect.*` 而不标明词条归属。
-2. **`seq.*` 只做时点切分**（Would 头 / when 拍 / RESOLVE / after 拍与因果 nest）。**禁止**把条件写进 `flow_id`（技能类型、目标过滤、Elite、pile、amount=all 等）。
+2. **`seq.*` 只做时点切分**（同时 / 结算 / 后与因果 nest）。**禁止**把条件写进 `flow_id`（技能类型、目标过滤、Elite、pile、amount=all 等）。
 3. **条件 / 视角差异 → `params`**（及 Eligibility / Scope / 目标解析）。例：
    - `seq.skill_test` + `params.skill`（勿 `seq.skill_test.willpower|…`）
    - **造成伤害/恐惧**：待分配 `seq.effect.deal.assignable`（伤+恐可同入参、同帧同时 Apply）；无分配 `seq.effect.deal`；旧 `damage*` 别名
@@ -64,7 +64,7 @@
 
 | # | 项 | 说明 |
 |---|---|---|
-| T1 | **Would 头** | 每个命名流程自带；头里改写订 when，与普通 when 同一拍。抽牌把头推迟到抽取步骤完成后 |
+| T1 | **同时拍** | 每个命名流程打开同时拍（would/when）。抽牌把同时拍推迟到抽取步骤完成后 |
 | T2 | **when 拍** | when / if / at（抽牌：抽取步骤完成后；同一指令的 N 张已同时抽到，不覆盖显现 / G4） |
 | T3 | **after 拍** | 该次流程整段结算完毕；when 嵌套整组完成后才开 |
 | T4 | `TimingCatalog` 行 | `(sequence_id, when\|after)`；抽牌按卡面转译钉语义；**v1 未实现** |

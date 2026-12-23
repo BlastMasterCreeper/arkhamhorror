@@ -1,0 +1,76 @@
+# 15b — 时点用语优先级对照表
+
+> **依赖**：[15-timing-entry-catalog.md](15-timing-entry-catalog.md)、[06-ability-initiation.md](06-ability-initiation.md)  
+> **状态**：v1.0.0 · 2026-12-23 — 系统出具；运行时按本表折算  
+> **代码**：Godot `core/timing/timing_word_priority.gd` · Rust `arkham_rules/src/seq/mod.rs` `TimingWord`
+
+本表由系统根据已裁口径与魔典用语出具。翻译字段保留原词（`would` / `when` / `if` / `at` / `after` / `the first time` 等），**不**改成纯数字。装载器查本表，得到可听位置与用语优先级。
+
+## 1. 可听位置
+
+命名流程只有三类可听位置，顺序固定：
+
+```text
+同时 → 结算 → 后
+```
+
+| 可听位置 | 含义 |
+|---|---|
+| **同时** | 触发条件发起之后、效果尚未落下之前。`would` 与 `when` 在此打断 |
+| **结算** | 效果本身落下。`if` / `at` 与结算同时 |
+| **后** | 整组（含 when 嵌套）完成后 |
+
+不再把可听位置叫作时点槽。不再为 Would 单开流程头。
+
+## 2. 原用语 → 可听位置 → 用语优先级
+
+用语优先级数值 **越小越先**。只在**同一可听位置、同一能力/效果类型**内比较。类型维仍先于用语维。
+
+| 原用语 | 可听位置 | 用语优先级 |
+|---|---|---:|
+| `would` | 同时 | **0** |
+| `when` | 同时 | **1** |
+| `whenever` | 同时 | **1**（按 `when`） |
+| `if` | 结算 | **2** |
+| `at` | 结算 | **2** |
+| `after` | 后 | **3** |
+| `the first time` | （见 §3） | （见 §3） |
+
+魔典对应：
+
+- **would** 高于不含 would 的同类触发（*When X would occur* 先于 *When X occurs*）。
+- **when** 打断触发条件，并先于结算。
+- **at** / **if** 与结算同时；`if` 按带条件的 `at`。
+- **after** 在整组完成后。
+
+`would`、`when`、`if`、`at` 都订在这条流程的同时发生上；其中 `if` / `at` 的落下位置是结算，不是同时打断。
+
+## 3. 装载拆分
+
+`if`、`the first time` 可同时带条件。装载时拆开：
+
+| 翻译原词 | 时点（查表） | 条件 |
+|---|---|---|
+| `if` / `If …` | 用语 `if`，可听位置结算 | 其后从句仍是条件 |
+| `the first time` / `The first time …` | 无其它用语时按 `when`（同时，优先级 1） | `first_time`；若写 `each turn` 再加每回合一次 |
+| `when` / `would` / `at` / `after` | 按 §2 | 不把时点写进条件 |
+
+翻译 JSON 继续写原词或既有 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER`）。装载器两种都认，折算结果相同。
+
+## 4. 优先级两维
+
+1. **能力/效果类型**（Forced 整类先于 Triggered 等）
+2. **时点用语**（本表数值）
+
+同类型时：`would`（0）先于 `when`（1）。`if` / `at` 在结算位置落下，不与同时拍上的 `when` 抢同一窗。
+
+## 5. 兼容字面
+
+| 翻译字面 | 折算原用语 |
+|---|---|
+| `WOULD` / `would` | `would` |
+| `WHEN` / `when` | `when` |
+| `IF` / `if` | `if` |
+| `AT` / `at` | `at` |
+| `AFTER` / `after` | `after` |
+| `RESOLVE` | 结算砖（框架/显现/打出效果体），不是时点用语 |

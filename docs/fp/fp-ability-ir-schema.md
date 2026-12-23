@@ -185,11 +185,13 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 
 | IR 字面 | `TimingSlot` | 用途 |
 |---|---|---|
-| `WOULD` | 订 `When` 拍 | Would 头改写；用语按 when；**不是**另开可听时机 |
-| `WHEN` | `When` | when 拍 |
-| `IF` / `AT` | `When` | 与 when 同一拍；用语维参与优先级 |
-| `RESOLVE` | `Resolve` | 框架/显现/打出效果体砖（非「成功判定」） |
-| `AFTER` | `After` | after 拍 |
+| `WOULD` / `would` | 同时 | 用语 **would**；优先级 0；不是另开流程头 |
+| `WHEN` / `when` | 同时 | 用语 **when**；优先级 1 |
+| `IF` / `AT` | 结算 | 用语 **if** / **at**；与效果落下同时；优先级 2 |
+| `RESOLVE` | 结算 | 框架/显现/打出效果体砖（非「成功判定」） |
+| `AFTER` / `after` | 后 | 用语 **after**；整组完成后 |
+
+对照表全文见 [15b-timing-word-priority.md](../design/15b-timing-word-priority.md)。翻译保留原词，装载时折算。
 
 #### B. 检定砖槽（Grimoire IV · design/04 API 名）
 

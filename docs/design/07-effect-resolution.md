@@ -179,7 +179,7 @@ func resolve_replacement_conflict(
     return candidates[candidates.size() - 1]
 ```
 
-**Would 头（同拍内先于非改写）**：`When X would occur` 是 **Would 头改写**，订 **when** 拍，与普通 `When X occurs` **同一拍**；同拍内改写先于非改写。would-replacement **改变** condition 性质后，**不得**再引用 **原始** condition——后续 when 型 replacement 可能 **不进入** 竞争集合。Would **不是**时点用语。
+**would 用语（同时拍，优先级高于 when）**：`When X would occur` 的用语是 **would**，订同时拍，先于不含 would 的同类触发。would-replacement **改变** condition 性质后，**不得**再引用 **原始** condition——后续 when 型 replacement 可能 **不进入** 竞争集合。对照表见 [15b](15b-timing-word-priority.md)。
 
 **不是「最近」**：卡牌注册序、LIFO nest pop 序、encounter cardtype（除非走 Silver Rule 文本冲突）。
 
@@ -677,7 +677,7 @@ begin_pending(gain 9) 窗口内
 | 条目 | 内容 |
 |---|---|
 | **Instead** | `instead` = replacement；同 trigger + conflict → **most recent** |
-| **Would** | **不是**时点用语；Would 头改写订 when 拍，同拍内先于普通 when；可替换 condition 性质并封锁原 condition |
+| **Would** | 时点用语；同时拍优先级 0，先于 when；可替换 condition 性质并封锁原 condition |
 | **Priority of Simultaneous Resolution** | 遭遇 Forced 先于玩家 Forced；多 Forced 同时 → 队长定 resolve **顺序**（顺序参与「最近」） |
 
 ### 7.2 冲突条件与裁决

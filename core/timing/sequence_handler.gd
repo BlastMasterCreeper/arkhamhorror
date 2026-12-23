@@ -8,9 +8,9 @@ enum Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 
 var match_kind: StringName = &""
 var phase: AhcEnums.SequencePhase = AhcEnums.SequencePhase.WHEN
-## 时点用语：`when` | `if` | `at` | `after`。Would 不进用语维。
+## 时点用语：`would` | `when` | `if` | `at` | `after`。
 var timing_word: StringName = &"when"
-## Would 头改写；与普通 when 同一可听拍，头内先于非改写。
+## 兼容旧字段；would 已是用语，排序不再读此旗。
 var rewrite_head: bool = false
 var tier: Tier = Tier.FORCED
 var callback: Callable
@@ -49,8 +49,8 @@ static func would_forced(kind: StringName, fn: Callable) -> SequenceHandler:
 	var h := SequenceHandler.new()
 	h.match_kind = kind
 	h.phase = AhcEnums.SequencePhase.WHEN
-	h.timing_word = &"when"
-	h.rewrite_head = true
+	h.timing_word = &"would"
+	h.rewrite_head = false
 	h.tier = Tier.FORCED
 	h.callback = fn
 	return h
@@ -81,8 +81,8 @@ static func after_take_damage_or_horror(fn: Callable) -> SequenceHandler:
 	return _take_handler(AhcEnums.SequencePhase.AFTER, &"either", fn)
 
 
-## 将受到伤害时（when 拍 · 非取消「when you take」）。
-## 与 Would 头改写同一可听拍；取消/防止/additional 走 would_take_*（改写头）。
+## 将受到伤害时（同时拍 · 用语 when）。
+## 取消/防止/additional 走 would_take_*（用语 would，同拍内更高优先级）。
 static func when_take_damage(fn: Callable) -> SequenceHandler:
 	return _take_handler(AhcEnums.SequencePhase.WHEN, &"damage", fn)
 
@@ -95,7 +95,7 @@ static func when_take_damage_or_horror(fn: Callable) -> SequenceHandler:
 	return _take_handler(AhcEnums.SequencePhase.WHEN, &"either", fn)
 
 
-## Would 头改写：cancel / prevent / reduce / additional。订 when，与普通 when 同一拍。
+## 用语 would：cancel / prevent / reduce / additional。订同时拍。
 static func would_take_damage(fn: Callable) -> SequenceHandler:
 	return _take_handler(AhcEnums.SequencePhase.WOULD, &"damage", fn)
 
@@ -116,8 +116,13 @@ static func _take_handler(
 	var h := SequenceHandler.new()
 	h.match_kind = &"damage"
 	h.phase = AhcEnums.SequencePhase.WHEN if phase == AhcEnums.SequencePhase.WOULD else phase
-	h.timing_word = &"after" if h.phase == AhcEnums.SequencePhase.AFTER else &"when"
-	h.rewrite_head = phase == AhcEnums.SequencePhase.WOULD
+	if phase == AhcEnums.SequencePhase.WOULD:
+		h.timing_word = &"would"
+	elif h.phase == AhcEnums.SequencePhase.AFTER:
+		h.timing_word = &"after"
+	else:
+		h.timing_word = &"when"
+	h.rewrite_head = false
 	h.tier = Tier.FORCED
 	h.callback = fn
 	h.affliction_filter = affliction_filter
@@ -158,18 +163,10 @@ static func when_revelation(kind: StringName, fn: Callable) -> SequenceHandler:
 
 
 static func timing_word_rank(word: StringName) -> int:
-	match word:
-		&"when":
-			return 0
-		&"if", &"at":
-			return 1
-		&"after":
-			return 2
-		_:
-			return 3
+	return TimingWordPriority.rank(word)
 
 
-## 两维：类型 tier，再时点用语；Would 改写头同拍内先于非改写。
+## 两维：类型 tier，再时点用语（15b 对照表）。
 static func orders_before(a: SequenceHandler, b: SequenceHandler) -> bool:
 	if int(a.tier) != int(b.tier):
 		return int(a.tier) < int(b.tier)
@@ -177,8 +174,6 @@ static func orders_before(a: SequenceHandler, b: SequenceHandler) -> bool:
 	var rb := timing_word_rank(b.timing_word)
 	if ra != rb:
 		return ra < rb
-	if a.rewrite_head != b.rewrite_head:
-		return a.rewrite_head
 	return str(a.ability_id) < str(b.ability_id)
 
 

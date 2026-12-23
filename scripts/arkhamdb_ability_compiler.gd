@@ -577,11 +577,17 @@ static func _register_entry(definition_id: StringName, entry: Dictionary) -> boo
 		var match_kind := StringName(str(entry.get("match_kind", "")))
 		if match_kind == &"":
 			return false
+		var listen_raw: Variant = entry.get("phase", "AFTER")
+		var trigger_text := str(entry.get("trigger", "")).strip_edges()
+		if trigger_text != "":
+			var split := TimingWordPriority.split_wording(trigger_text)
+			if str(split.get("word", "")) != "":
+				listen_raw = trigger_text
 		CardRegistry.register_triggered(
 			definition_id,
 			ability_id,
 			match_kind,
-			TriggeredAbilityDescriptor.phase_from_raw(entry.get("phase", "AFTER")),
+			TriggeredAbilityDescriptor.phase_from_raw(listen_raw),
 			StringName(register_as),
 			builder,
 			int(entry.get("resource_cost", 0)),
@@ -591,7 +597,8 @@ static func _register_entry(definition_id: StringName, entry: Dictionary) -> boo
 			_action_types_from_entry(entry),
 			null,
 			StringName(str(entry.get("affliction_filter", ""))),
-			bool(entry.get("take_self", false))
+			bool(entry.get("take_self", false)),
+			listen_raw
 		)
 		return true
 	return false

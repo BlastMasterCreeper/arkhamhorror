@@ -61,7 +61,7 @@ TRIGGER_PHRASE_MAP: list[tuple[re.Pattern[str], str, str]] = [
             re.I,
         ),
         "reveal_chaos_token",
-        "WHEN",
+        "WOULD",
     ),
 ]
 

@@ -2344,8 +2344,8 @@
         ],
         "translation": "full_expand",
         "match_kind": "reveal_chaos_token",
-        "phase": "WHEN",
-        "timing": "when_reveal_chaos_token"
+        "phase": "WOULD",
+        "timing": "would_reveal_chaos_token"
       }
     ],
     "uses": {

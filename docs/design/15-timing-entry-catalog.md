@@ -2,7 +2,7 @@
 
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md), [14-nested-sequences.md](14-nested-sequences.md), [06-registration-buff-model.md](06-registration-buff-model.md), [07-effect-primitives.md](07-effect-primitives.md)  
 > **符号记法**：[ArkhamDB 标准](../reference/arkham-symbol-notation.md)  
-> **状态**：v0.7.0 · 2026-12-22 — Would 头改写订 when 拍；when/if/at 同拍；不再称时点槽
+> **状态**：v0.8.0 · 2026-12-23 — 可听位置三类：同时 → 结算 → 后；would 是用语；对照表见 15b
 
 ---
 
@@ -10,7 +10,7 @@
 
 为卡牌能力订阅提供 **唯一权威的 Timing Entry Catalog**。卡面/魔典时点行文常不细；**转译时把语义钉死到 catalog**，不为原文买单。引擎以 catalog + Triggering Anchor Policy 为准，不临时 `emit_timing` 字符串。
 
-**用语与可听时机分开（已裁决）：** 时点用语只指卡面 **when / if / at / after**。**Would 不是用语。** when、if、at 听同一拍；after 是另一拍。每个命名流程带一个 **Would 头**：头里的改写订 when，可听时机与普通 when 同一拍。Would 是改写性质。下文不再把可听时机叫作「槽」。
+**已裁决（2026-12-23）：** 可听位置三类：**同时 → 结算 → 后**。时点用语含 **would / when / if / at / after**。**Would 是同时拍里的高优先级用语。** when、would 在同时拍打断；if / at 与结算同时；after 听后。结算是效果本身落下。不再为 Would 单开流程头。用语优先级对照表由系统出具，见 [15b](15b-timing-word-priority.md)；翻译保留原词，运行时按表折算。下文不再把可听位置叫作「槽」。
 
 ---
 
@@ -22,13 +22,13 @@
 | **TimingEntry** | catalog 登记项：`(sequence_id, 可听时机)` |
 | **TimingOffer** | 运行时一次 emit：`entry + ApplicationContext` |
 | **push / pop** | 嵌套栈压入 / 弹出；抽牌 **抽取后** 在该次抽取整段结算完毕时 emit（调查员常随 pop；遭遇单卡在 G4 后、信封 pop 前） |
-| **Would 头** | 每个命名流程信封自带；头里的改写订 **when**，与普通 when **同一拍** |
+| **同时拍** | 每个命名流程信封打开；would / when 在此打断 |
 | **Triggering Anchor** | **抽取时** = 抽取步骤完成后的 **when 拍**（**不**由 zone 坐标推导） |
 
 ```gdscript
-## 可听时机：WHEN = when/if/at（含 Would 头改写）；AFTER = after。
-## 代码枚举仍留 WOULD 作兼容名，运行时打开的是 when 拍。
-enum TimingSlot { WOULD, WHEN, AFTER }
+## 可听位置：WHEN = 同时（would/when）；RESOLVE = 结算（if/at + 效果落下）；AFTER = 后。
+## 代码枚举仍留 WOULD 作兼容名，运行时打开的是同时拍，用语为 would。
+enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 ```
 
 **订阅键（Eligibility L0）** = `(sequence_id, 可听时机)`。when / if / at 与 Would 头改写都订 **when 拍**。  
@@ -50,9 +50,9 @@ enum TimingSlot { WOULD, WHEN, AFTER }
 
 ---
 
-## 3. 可听时机：when 拍 / after 拍 · Would 头
+## 3. 可听位置：同时 / 结算 / 后
 
-**已裁决**：时点用语 = when / if / at / after。Would 不是用语。when、if、at 同一拍；after 另一拍。每个命名流程带 Would 头；头里改写订 when，与普通 when 同一拍。
+**已裁决**：时点用语 = would / when / if / at / after。同时拍：would 然后 when。结算：效果落下，if / at 同时。后：整组完成后。对照表见 [15b](15b-timing-word-priority.md)。
 
 卡面「draw」不标明指抽取步骤还是整段结算，**转译时钉死指称**：
 
@@ -561,18 +561,18 @@ inv.location := to    # leave + enter 一次提交；不拆 leave/enter 两个 e
 
 ---
 
-## 6. Would 头与 when 拍
+## 6. 同时拍与结算
 
 | Policy | 含义 | 典型 sequence |
 |---|---|---|
-| **WHEN_HEAD** | 信封 Would 头打开 when 拍 | 多数 action |
-| **ALIAS** | 发起 impact 无可观察分界；印刷 would 仍是 when 用语 + 改写头 | fight、gain、move（默认） |
-| **SPLIT** | 抽取步骤有可观察分界；Would 头推迟到抽取完成后，与普通 when 同一拍 | **`seq.draw.investigator`**、**`seq.draw.encounter`** |
+| **WHEN_HEAD** | 信封打开同时拍 | 多数 action |
+| **ALIAS** | 发起 impact 无可观察分界；印刷 would 仍是用语 would | fight、gain、move（默认） |
+| **SPLIT** | 抽取步骤有可观察分界；同时拍推迟到抽取完成后 | **`seq.draw.investigator`**、**`seq.draw.encounter`** |
 
 **要点：**
 
-- 时点用语 when / if / at 同拍；after 另拍。Would 不是用语。
-- SPLIT（draw）：抽取完成后开 when 拍（含 Would 头改写）；**不可**把显现 / G4 算进 when 拍。
+- would / when 订同时拍；if / at 在结算位；after 听后。
+- SPLIT（draw）：抽取完成后开同时拍；**不可**把显现 / G4 算进同时拍。
 - **Cancel/Replace** 绑 **pending 生命周期**（`replaceable_until`），不绑 would/when 字面。
 - 运行时：默认信封开 when 拍；SPLIT 在抽取步骤砖块边界开 when 拍；after 在结算完毕 emit。
 

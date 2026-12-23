@@ -344,7 +344,8 @@ static func register_triggered(
 	action_types: Array = [],
 	provokes_aoo: Variant = null,
 	affliction_filter: StringName = &"",
-	take_self: bool = false
+	take_self: bool = false,
+	listen_raw: Variant = null
 ) -> void:
 	if not _triggered.has(definition_id):
 		_triggered[definition_id] = []
@@ -362,6 +363,12 @@ static func register_triggered(
 		"affliction_filter": affliction_filter,
 		"take_self": take_self,
 	}
+	if listen_raw != null and str(listen_raw) != "":
+		unit["listen_raw"] = listen_raw
+		var split := TimingWordPriority.split_wording(listen_raw)
+		unit["timing_word"] = split.get("word", &"")
+		unit["first_time"] = bool(split.get("first_time", false))
+		unit["first_time_each_turn"] = bool(split.get("each_turn", false))
 	if provokes_aoo != null:
 		unit["provokes_aoo"] = bool(provokes_aoo)
 	(_triggered[definition_id] as Array).append(unit)

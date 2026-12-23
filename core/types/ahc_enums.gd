@@ -263,8 +263,8 @@ enum StatKey {
 
 enum StatCompareOp { EQ, GE, LE }
 
-## 可听拍：WHEN = when/if/at（含 Would 头改写）；AFTER = after。
-## WOULD 仅兼容旧 trace / 误订；运行时 When 拍承接改写头。
+## 可听位置：WHEN = 同时（would/when）；RESOLVE = 结算（效果落下 + if/at）；AFTER = 后。
+## WOULD 仅兼容旧订阅；运行时并入同时拍，用语为 would。
 enum SequencePhase { WOULD, WHEN, RESOLVE, AFTER }
 
 enum PileKind {
