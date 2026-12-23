@@ -350,7 +350,7 @@ Cancel / Ignore 卡面
 
 | 卡面 archetype | catalog | `InterruptTarget.kind` | bind 示例 |
 |---|---|---|---|
-| Cancel revelation / treachery | `seq.interrupt.cancel` | **SEQUENCE** | `flow_id: seq.encounter.revelation`, `bind: { card_id }` |
+| Cancel revelation / treachery | `seq.interrupt.cancel` | **SEQUENCE** | `flow_id: seq.enter_hand`, `bind: { card_id }` |
 | Cancel 某 initiation | `seq.interrupt.cancel` | **SEQUENCE** | `flow_id` + RulesMemory referent |
 | Ignore costs | `seq.interrupt.ignore` | **COST** | `bind: { cost_slot, ability_id }` |
 | Ignore Retaliate / Alert 等 | `seq.interrupt.ignore` | **KEYWORD** | `keyword: retaliate`, `scope: { fight_id }` |
@@ -401,8 +401,8 @@ class InterruptTarget:
 
 **译法要点**：
 
-- Cancel 对象是 **显现能力**（Revelation Card Ability），不是抽牌本身 → `InterruptTarget.kind = SEQUENCE`，`flow_id = seq.encounter.revelation`。
-- 遭遇 treachery **已 draw**（G1 pop → **limbo**）；Cancel 仅 **注销 G3 显现子流程** 的可结算体（Grimoire *Cancel* = interrupt initiation of the effect）。
+- Cancel 对象是 **显现能力**（Revelation Card Ability），不是抽牌本身 → `InterruptTarget.kind = SEQUENCE`，`flow_id = seq.enter_hand`。
+- 遭遇 treachery **已 draw**（G1 pop → **过渡区**）；Cancel 仅 **注销 G3 显现子流程** 的可结算体（Grimoire *Cancel* = interrupt initiation of the effect）。
 - **显现被取消 ≠ 抽牌未发生**；**G4 强制步仍执行** — 牌 **仍进遭遇弃牌堆**（见下「收尾不变量」）。
 - `take 1 horror` 是 **独立效果步**，与 interrupt **同 composition Seq** 顺序 resolve（Then 语义）。
 
@@ -412,11 +412,11 @@ class InterruptTarget:
 
 | 步骤 | Cancel revelation 后 |
 |---|---|
-| G3 `seq.encounter.revelation` | **未施加**显现效果（或 composition 空跑）；**不在 G3 discard** |
-| G4 treachery 落点 | **G4** 调用 `finalize_limbo_discard`（仍 limbo → 按 `limbo_discard_pile`）；**非** 独立 move 砖块 |
+| G3 `seq.enter_hand` | **未施加**显现效果（或 composition 空跑）；**不在 G3 discard** |
+| G4 treachery 落点 | **G4** 调用 `finalize_transit_discard`（仍过渡区 → 按 `limbo_discard_pile`）；**非** 独立 move 砖块 |
 | Surge / peril 等 | 按原 draw 事务继续（若显现未改 card 状态） |
 
-**引擎约束**：`seq.interrupt.cancel` bind `seq.encounter.revelation` 时 **不得** pop/abort 父帧 `seq.draw.encounter`；仅跳过/注销显现 resolve，**保留** G4 砖块。Hidden treachery 等 **卡面特规 discard** 仍走各自分支，不因 Cancel 泛化跳过。
+**引擎约束**：`seq.interrupt.cancel` bind `seq.enter_hand` 时 **不得** pop/abort 父帧 `seq.draw.encounter`；仅跳过/注销显现 resolve，**保留** G4 砖块。Hidden treachery 等 **卡面特规 discard** 仍走各自分支，不因 Cancel 泛化跳过。
 
 **测试**： [06 §12 B-01](06-ability-initiation.md) — revelation 未 resolve；**牌在 encounter discard**；仍 take 1 horror。
 
@@ -439,7 +439,7 @@ composition:
         controller_id: $initiator
         target:
           kind: sequence
-          flow_id: seq.encounter.revelation
+          flow_id: seq.enter_hand
           bind:
             card_id: $trigger.card_id      # 本次 draw 绑定的 treachery
             controller_id: $trigger.controller_id
@@ -459,7 +459,7 @@ provenance:
 CompositionNode.seq([
     CompositionNode.interrupt_cancel(
         InterruptTarget.sequence(
-            &"seq.encounter.revelation",
+            &"seq.enter_hand",
             {"card_id": trigger_card_id, "controller_id": initiator_id}
         )
     ),
@@ -632,7 +632,7 @@ seq.draw.encounter RUN
 
 ```yaml
 timing_entry:
-  sequence_id: seq.enter_hand          # 或 seq.encounter.revelation 的 WHEN
+  sequence_id: seq.enter_hand
   slot: WHEN
 composition:
   atom: nest
@@ -640,7 +640,7 @@ composition:
   params:
     target:
       kind: sequence
-      flow_id: seq.encounter.revelation
+      flow_id: seq.enter_hand
       bind:
         card_id: $trigger.card_id
     replacement:
@@ -665,7 +665,7 @@ would draw encounter deck top
        replacement = 改 pop 来源的 seq 变体
 
 draw treachery → revelation 进行中
-  └─ SEQUENCE @ seq.encounter.revelation
+  └─ SEQUENCE @ seq.enter_hand
        replacement = discard /  alternate composition
 
 begin_pending(gain 9) 窗口内

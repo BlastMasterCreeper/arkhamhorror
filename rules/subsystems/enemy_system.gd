@@ -253,7 +253,10 @@ func _mark_card_in_play(game_ctx: GameContext, card_id: StringName) -> void:
 	if from_zone == AhcEnums.Zone.PLAY_AREA:
 		return
 	card.zone = AhcEnums.Zone.PLAY_AREA
-	if game_ctx != null:
+	if game_ctx != null and game_ctx.mutator != null:
+		game_ctx.mutator.clear_from_transit(card_id)
+		ZoneMoveFlow.notify_zone_set(game_ctx, card_id, from_zone, AhcEnums.Zone.PLAY_AREA)
+	elif game_ctx != null:
 		ZoneMoveFlow.notify_zone_set(game_ctx, card_id, from_zone, AhcEnums.Zone.PLAY_AREA)
 
 

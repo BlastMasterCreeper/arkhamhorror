@@ -499,6 +499,8 @@ func _initialize() -> void:
 	_run_test("ENT-01 enter_hand revelation take horror", _test_ent_revelation_take_horror)
 	_run_test("ENT-02 enter_hand no revelation", _test_ent_no_revelation)
 	_run_test("ENT-03 enter_hand revelation order and limbo discard", _test_ent_revelation_order)
+	_run_test("REV-SHARE-01 encounter revelation shared enter_hand", _test_rev_share_encounter)
+	_run_test("REV-SHARE-02 player weakness revelation shared enter_hand", _test_rev_share_player_weakness)
 	_run_test("TIMING-ZONE-01 when-beat transit", _test_draw_when_zones)
 	_run_test("TRANSIT-01 mid-draw shuffle leaves collected cards", _test_transit_survives_mid_draw_shuffle)
 	_run_test("TIM-01 draw investigator SPLIT zones", _test_tim_draw_investigator_split)
@@ -7685,7 +7687,7 @@ func _test_can_enc_ward_cancel_revelation() -> bool:
 	h.ctx.memory.push_encounter_frame(EncounterResolutionFrame.create(&"inv_1"))
 	var cancel := h.ctx.effects.apply_interrupt_cancel(
 		InterruptTarget.sequence(
-			&"seq.encounter.revelation",
+			&"seq.enter_hand",
 			{"card_id": card_id, "controller_id": &"inv_1"}
 		)
 	)
@@ -8537,7 +8539,7 @@ func _test_kw_occ_profile_table() -> bool:
 	if peril.armed_zone != KeywordProfileTable.ZONE_LIMBO:
 		return false
 	var hidden := KeywordProfileTable.profile_for(&"hidden")
-	if hidden == null or hidden.register_flow_id != KeywordProfileTable.FLOW_ENCOUNTER_REVELATION:
+	if hidden == null or hidden.register_flow_id != KeywordProfileTable.FLOW_ENTER_HAND:
 		return false
 	if hidden.register_slot != KeywordProfileTable.SLOT_ENTER_HAND:
 		return false
@@ -8703,7 +8705,7 @@ func _test_enc_revelation_nest() -> bool:
 		var line := str(entry)
 		if line.begins_with("RESOLVE:encounter_card_drawn@"):
 			has_card_drawn = true
-		if line.begins_with("RESOLVE:encounter_revelation@"):
+		if line.begins_with("RESOLVE:enter_hand@"):
 			has_revelation = true
 	return (
 		res.get("ok", false)
@@ -12477,6 +12479,104 @@ func _test_ent_revelation_order() -> bool:
 		and revelations.size() == 2
 		and revelations[0] == first
 		and revelations[1] == second
+	)
+
+
+func _revelation_hook_flow_id(definition_id: StringName) -> String:
+	for raw in CardRegistry.ability_spec_ir(definition_id):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var spec: Dictionary = raw
+		if str(spec.get("ability_kind", "")) != "revelation":
+			continue
+		var hook: Variant = spec.get("hook", {})
+		if typeof(hook) == TYPE_DICTIONARY:
+			return str((hook as Dictionary).get("flow_id", ""))
+	return ""
+
+
+func _test_rev_share_encounter() -> bool:
+	## 遭遇抽牌：过渡区显现，共用 seq.enter_hand；显现未改入手则 G4 弃置。
+	var h := RuleTestHarness.new(42)
+	ArkhamDbCardLoader.load_imported_file("res://data/arkhamdb/imported/core_encounter.json")
+	if _revelation_hook_flow_id(&"01135") != "seq.enter_hand":
+		return false
+	if not h.ctx.sequence_catalog.has_flow(&"seq.enter_hand"):
+		return false
+	if h.ctx.sequence_catalog.has_flow(&"seq.encounter.revelation"):
+		return false
+	var seen_zone := [AhcEnums.Zone.REMOVED_FROM_GAME]
+	CardRegistry.register_definition(
+		&"rev_share_enc",
+		{"card_type": &"treachery", "limbo_discard_pile": &"encounter_discard"}
+	)
+	CardRegistry.register_revelation(
+		&"rev_share_enc",
+		&"revelation:0",
+		func(bind: AbilityBindContext) -> CompositionNode:
+			var card := h.ctx.state.registry.get_card(bind.card_id)
+			if card != null:
+				seen_zone[0] = card.zone
+			return CompositionNode.transfer_marker(
+				AhcEnums.MarkerKind.HORROR_TAKEN,
+				1,
+				MarkerSlot.supply(AhcEnums.MarkerKind.HORROR_TAKEN),
+				MarkerSlot.investigator(bind.controller_id, AhcEnums.MarkerKind.HORROR_TAKEN)
+			)
+	)
+	var card_id := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"rev_share_enc")
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res := h.ctx.draw_encounter.draw_one(h.ctx, &"inv_1")
+	var card := h.ctx.state.registry.get_card(card_id)
+	var revelations: Array = res.get("revelations", [])
+	return (
+		bool(res.get("ok", false))
+		and seen_zone[0] == AhcEnums.Zone.TRANSIT
+		and inv.horror_taken == 1
+		and revelations.has(card_id)
+		and card != null
+		and card.zone == AhcEnums.Zone.DISCARD
+		and not inv.hand.has(card_id)
+		and inv.transit.is_empty()
+	)
+
+
+func _test_rev_share_player_weakness() -> bool:
+	## 玩家弱点入手：过渡区显现，共用 seq.enter_hand；显现未改道则入手完成。
+	var h := RuleTestHarness.new(42)
+	ArkhamDbCardLoader.load_imported_file("res://data/arkhamdb/imported/rcore.json")
+	if _revelation_hook_flow_id(&"01507") != "seq.enter_hand":
+		return false
+	var seen_zone := [AhcEnums.Zone.REMOVED_FROM_GAME]
+	CardRegistry.register_definition(
+		&"rev_share_wkn",
+		{"card_type": &"asset", "is_weakness": true}
+	)
+	CardRegistry.register_revelation(
+		&"rev_share_wkn",
+		&"revelation:0",
+		func(bind: AbilityBindContext) -> CompositionNode:
+			var card := h.ctx.state.registry.get_card(bind.card_id)
+			if card != null:
+				seen_zone[0] = card.zone
+			return CompositionNode.nest_take_horror(bind.controller_id, 1)
+	)
+	var card_id := GameBootstrap.add_investigator_weakness_to_deck(
+		h.ctx, &"inv_1", &"rev_share_wkn"
+	)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var res := h.ctx.draw_investigator.draw_cards(h.ctx, &"inv_1", 1, [&"test"])
+	var card := h.ctx.state.registry.get_card(card_id)
+	var revelations: Array = res.get("revelations", [])
+	return (
+		bool(res.get("ok", false))
+		and seen_zone[0] == AhcEnums.Zone.TRANSIT
+		and inv.horror_taken == 1
+		and revelations.has(card_id)
+		and inv.hand.has(card_id)
+		and card != null
+		and card.zone == AhcEnums.Zone.HAND
+		and inv.transit.is_empty()
 	)
 
 

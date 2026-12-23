@@ -1037,7 +1037,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -1186,7 +1186,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -1424,7 +1424,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -1813,7 +1813,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -9102,7 +9102,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -9140,7 +9140,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -9179,7 +9179,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -9276,7 +9276,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -9395,7 +9395,7 @@
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -12847,7 +12847,7 @@ source `HUNTING_SHADOW_01135_REVELATION_JSON` · pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -12923,7 +12923,7 @@ source `FALSE_LEAD_01136_REVELATION_JSON` · pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14339,7 +14339,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14482,7 +14482,7 @@ source `GRASPING_HANDS_01162_REVELATION_JSON` · pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14548,7 +14548,7 @@ source `ROTTING_REMAINS_01163_REVELATION_JSON` · pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14616,7 +14616,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14747,7 +14747,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14848,7 +14848,7 @@ source `arkham_rules::ability_ir` · pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -14895,7 +14895,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15021,7 +15021,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15280,7 +15280,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15397,7 +15397,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15520,7 +15520,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15729,7 +15729,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -15918,7 +15918,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {
@@ -16176,7 +16176,7 @@ pack `core_encounter`
     "ability_id": "revelation:0",
     "ability_kind": "revelation",
     "hook": {
-      "flow_id": "seq.encounter.revelation",
+      "flow_id": "seq.enter_hand",
       "slot": "resolve"
     },
     "condition": {

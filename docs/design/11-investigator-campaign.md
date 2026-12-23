@@ -161,7 +161,7 @@ Weakness 是子类型；**结算键是卡面能力体系**（类型给出默认�
 
 | cardtype（默认能力包） | Grimoire 行为摘要 | 引擎 |
 |---|---|---|
-| **Enemy / Treachery / Location**（ENCOUNTER 包） | 遭遇侧能力；地点常显现入场 | `seq.encounter.resolve_card` |
+| **Enemy / Treachery / Location**（ENCOUNTER 包） | 抽牌默认入手手续；显现共用 `seq.enter_hand`；G4 生成/弃置/进场 | `seq.enter_hand` + `seq.encounter.resolve_card` |
 | **Asset**（INVESTIGATOR 包） | Revelation（若有）→ **add to hand** → 作 asset | `seq.draw.investigator` D2–D3 + `seq.enter_hand` |
 | **Event** | 同上 → 作 event | 同上 |
 | **Skill** | 同上 → 作 skill | 同上 |
@@ -180,7 +180,7 @@ Weakness 子类型只调 owner / bearer / 剧本残留，不另开管线
 
 | 情况 | Draw / 入手时 |
 |---|---|
-| Encounter cardtype weakness | **encounter** E2–E6；**非** 调查员 D3 enter_hand |
+| Encounter cardtype weakness | 抽牌默认入手；显现走共用 `seq.enter_hand`；G4 仍遭遇侧 spawn/discard |
 | Player cardtype weakness，**无** Revelation | D3 进 hand；**无** `seq.enter_hand` nest |
 | Player cardtype（含 weakness），**有** Revelation | D3 `nest_batch seq.enter_hand`（[15 §16](15-timing-entry-catalog.md)） |
 | 非 draw 入手（任意 weakness） | Grimoire *as if just drawn* → 上表对应管线 |

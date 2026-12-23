@@ -26,7 +26,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.enter_hand, resolve)` — 玩家弱点入手显现入口（≠遭遇 `seq.encounter.revelation`） |
+| hook | `(seq.enter_hand, resolve)` — 共用显现入口（遭遇抽牌与玩家入手同一条；弱点不是另一种显现；无 `timing_word`） |
 | effect | Nest **`seq.zone.move`** → `controller_threat_area`（进场是区划结果，不铸 `seq.effect.enter_play`） |
 
 ### 2.2 `forced:1`

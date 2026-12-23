@@ -13,6 +13,7 @@ const FLOW_TO_MATCH := {
 	"seq.effect.deal": &"damage",
 	"seq.draw.investigator": &"draw_investigator",
 	"seq.draw.encounter": &"draw_encounter",
+	"seq.enter_hand": &"enter_hand",
 	"seq.effect.move": &"move",
 	"seq.skill_test.st_6_determine": &"skill_test_st6",
 	"seq.skill_test.st_7_apply": &"skill_test_st7",
@@ -69,6 +70,12 @@ static func from_spec(
 		var flow_id := str(hd.get("flow_id", ""))
 		if _is_retired_deal_flow(flow_id):
 			push_error("AbilitySpec IR hook must use seq.effect.deal, not %s" % flow_id)
+			return null
+		if flow_id == "seq.encounter.revelation":
+			push_error("AbilitySpec IR hook.flow_id seq.encounter.revelation is retired; revelation uses seq.enter_hand")
+			return null
+		if str(spec.get("ability_kind", "")) == "revelation" and flow_id != "seq.enter_hand":
+			push_error("AbilitySpec IR revelation hook must use seq.enter_hand, not %s" % flow_id)
 			return null
 		desc.hook_flow_id = StringName(flow_id)
 		desc.match_kind = match_kind_for_flow(flow_id)

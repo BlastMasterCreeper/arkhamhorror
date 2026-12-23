@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.encounter.revelation, resolve)` |
+| hook | `(seq.enter_hand, resolve)` |
 | effect | **`skill_test`** 叶 agility/3；内联 `on_fail`（**一次**，非 ×fail_by） |
 | ST.7 | `seq.effect.deal` · `kind: damage` · `target=each_in matching investigator at location_of(controller)` |
 

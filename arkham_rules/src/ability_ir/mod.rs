@@ -1730,6 +1730,17 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
             spec.hook.flow_id
         )));
     }
+    if spec.hook.flow_id == "seq.encounter.revelation" {
+        return Err(AbilityIrError::Serde(
+            "hook.flow_id seq.encounter.revelation is retired; revelation uses seq.enter_hand".into(),
+        ));
+    }
+    if spec.ability_kind == AbilityKind::Revelation && spec.hook.flow_id != "seq.enter_hand" {
+        return Err(AbilityIrError::Serde(format!(
+            "revelation hook.flow_id must be seq.enter_hand, got {}",
+            spec.hook.flow_id
+        )));
+    }
     if spec.play_form.is_fast() && spec.ability_kind != AbilityKind::Play {
         return Err(AbilityIrError::PlayFormOnNonPlay);
     }
@@ -3289,7 +3300,7 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -3488,7 +3499,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -3524,7 +3535,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -3595,7 +3606,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -5812,7 +5823,7 @@ pub const HUNTING_SHADOW_01135_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -5877,7 +5888,7 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -10138,7 +10149,7 @@ pub const COVER_UP_01507_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -10276,7 +10287,7 @@ pub const NECRONOMICON_01509_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -10494,7 +10505,7 @@ pub const HOSPITAL_DEBTS_01511_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -10739,7 +10750,7 @@ pub const ABANDONED_AND_ALONE_01515_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -12447,7 +12458,7 @@ pub const AMNESIA_01596_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -12474,7 +12485,7 @@ pub const HAUNTED_01598_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -12562,7 +12573,7 @@ pub const PSYCHOSIS_01599_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -12672,7 +12683,7 @@ pub const HYPOCHONDRIA_01600_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13186,7 +13197,7 @@ pub const UMORDHOTHS_WRATH_01158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13318,7 +13329,7 @@ pub const FROZEN_IN_FEAR_01164_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13439,7 +13450,7 @@ pub const DISSONANT_VOICES_01165_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13532,7 +13543,7 @@ pub const CRYPT_CHILL_01167_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13645,7 +13656,7 @@ pub const OBSCURING_FOG_01168_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13758,7 +13769,7 @@ pub const MYSTERIOUS_CHANTING_01171_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13823,7 +13834,7 @@ pub const ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -13933,7 +13944,7 @@ pub const LOCKED_DOOR_01174_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -14059,7 +14070,7 @@ pub const THE_YELLOW_SIGN_01176_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -14131,7 +14142,7 @@ pub const OFFER_OF_POWER_01178_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -14219,7 +14230,7 @@ pub const DREAMS_OF_RLYEH_01182_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17031,7 +17042,7 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17191,7 +17202,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17327,7 +17338,7 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17812,7 +17823,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17893,7 +17904,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -17977,7 +17988,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -18405,7 +18416,7 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -18724,7 +18735,7 @@ pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -19048,7 +19059,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -19224,7 +19235,7 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -19797,7 +19808,7 @@ pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -19853,7 +19864,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -20360,7 +20371,7 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -20484,7 +20495,7 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -21122,7 +21133,7 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -21246,7 +21257,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -21785,7 +21796,7 @@ pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -22275,7 +22286,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -22437,7 +22448,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -23020,7 +23031,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -23120,7 +23131,7 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": {
@@ -23692,7 +23703,7 @@ mod tests {
     fn cosmic_evils_12124_revelation_choice_loads() {
         let spec = load_ability_json(COSMIC_EVILS_12124_REVELATION_JSON).expect("12124");
         assert_eq!(spec.ability_kind, AbilityKind::Revelation);
-        assert_eq!(spec.hook.flow_id, "seq.encounter.revelation");
+        assert_eq!(spec.hook.flow_id, "seq.enter_hand");
         match &spec.effects.steps[0] {
             EffIr::Ask {
                 ask_id, kind, bind_key, cont, ..
@@ -27647,7 +27658,7 @@ mod tests {
         let spec = load_ability_json(FORBIDDEN_SECRETS_12126_REVELATION_JSON).expect("load");
         assert_eq!(spec.ability_id, "revelation:0");
         assert_eq!(spec.ability_kind, AbilityKind::Revelation);
-        assert_eq!(spec.hook.flow_id, "seq.encounter.revelation");
+        assert_eq!(spec.hook.flow_id, "seq.enter_hand");
         assert_eq!(spec.hook.slot, HookSlot::Resolve);
         assert!(spec.hook.slot.to_timing_slot().is_some());
         assert!(spec.costs.steps().is_empty());

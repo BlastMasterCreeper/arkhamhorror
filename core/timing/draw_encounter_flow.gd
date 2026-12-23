@@ -196,9 +196,9 @@ static func resolve_card(
 		pushed_frame = true
 	frame.current_card_id = card_id
 	var card := game_ctx.state.registry.get_card(card_id) if game_ctx.state != null else null
-	## 已在过渡区：WHEN 后再进 LIMBO。setup / 弃牌再结算仍先 LIMBO。
+	## 抽牌默认入手：卡先在过渡区；显现 / G4 在过渡区结算。setup / 弃牌再结算亦进过渡区。
 	if card == null or card.zone != AhcEnums.Zone.TRANSIT:
-		game_ctx.mutator.enter_limbo(card_id, drawer_id)
+		game_ctx.mutator.enter_transit(card_id, drawer_id)
 	var body := _resolve_one_card(
 		game_ctx, frame, drawer_id, card_id, as_drawn, already_drawn_when
 	)
@@ -220,16 +220,16 @@ static func _resolve_one_card(
 	if not as_drawn:
 		## FAQ：密谋/场景翻到遭遇类型背面 — 进场+显现，不触发 when-drawn。
 		## 已翻到 Face B；只写 ALL，禁止 reveal_to_all（会把 face 打回 A）。
-		_enter_limbo_for_settlement(game_ctx, drawer_id, card_id)
+		_ensure_transit_for_settlement(game_ctx, drawer_id, card_id)
 		if game_ctx.mutator != null:
 			FaceVisibilitySync.write_all(game_ctx.mutator, card_id)
 		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
 	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
 	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
 	if not already_drawn_when:
-		## SPLIT WHEN：抽取步骤完成（过渡区）；显现 / G4 在 LIMBO。
+		## SPLIT WHEN：抽取步骤完成（过渡区）；显现 / G4 仍在过渡区，入手尚未完成。
 		_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
-	_enter_limbo_for_settlement(game_ctx, drawer_id, card_id)
+	_ensure_transit_for_settlement(game_ctx, drawer_id, card_id)
 	if game_ctx.sequences != null:
 		var trigger := TriggeringCondition.encounter_card_drawn(drawer_id, card_id)
 		game_ctx.sequences.nest(
@@ -243,7 +243,7 @@ static func _resolve_one_card(
 	return outcome
 
 
-static func _enter_limbo_for_settlement(
+static func _ensure_transit_for_settlement(
 	game_ctx: GameContext,
 	drawer_id: StringName,
 	card_id: StringName
@@ -251,8 +251,8 @@ static func _enter_limbo_for_settlement(
 	if game_ctx == null or game_ctx.mutator == null or game_ctx.state == null:
 		return
 	var card := game_ctx.state.registry.get_card(card_id)
-	if card != null and card.zone != AhcEnums.Zone.LIMBO:
-		game_ctx.mutator.enter_limbo(card_id, drawer_id)
+	if card != null and card.zone != AhcEnums.Zone.TRANSIT:
+		game_ctx.mutator.enter_transit(card_id, drawer_id)
 
 
 static func _resolve_card_result(
@@ -381,23 +381,27 @@ static func _step_revelation(ctx: Dictionary) -> void:
 	var game_ctx: GameContext = ctx.get("game_ctx")
 	var drawer_id: StringName = ctx.get("drawer_id", &"")
 	var card_id: StringName = ctx.get("card_id", &"")
-	var def_id: StringName = ctx.get("def_id", &"")
 	var outcome: Dictionary = ctx.get("outcome", {})
 	if game_ctx == null or game_ctx.card_abilities == null:
 		return
-	var has_card_revelation := game_ctx.card_abilities.has_revelation(game_ctx, card_id)
-	if not has_card_revelation and not CardRegistry.is_hidden(def_id):
-		return
+	## 抽牌默认入手：when 之后走共用 `seq.enter_hand`（过渡区显现），finish_hand=false 把落点留给 G4。
 	if (
 		game_ctx.sequence_catalog == null
-		or not game_ctx.sequence_catalog.has_flow(&"seq.encounter.revelation")
+		or not game_ctx.sequence_catalog.has_flow(&"seq.enter_hand")
 	):
-		push_error("DrawEncounterFlow: seq.encounter.revelation missing; vacuum refused")
+		push_error("DrawEncounterFlow: seq.enter_hand missing; vacuum refused")
 		return
 	var nest_result := game_ctx.sequence_catalog.nest(
 		game_ctx,
-		&"seq.encounter.revelation",
-		{"drawer_id": drawer_id, "card_id": card_id}
+		&"seq.enter_hand",
+		{
+			"drawer_id": drawer_id,
+			"controller_id": drawer_id,
+			"card_id": card_id,
+			"card_ids": [card_id],
+			"finish_hand": false,
+			"provenance_flow_id": &"seq.enter_hand",
+		}
 	)
 	if nest_result.get("resolved", false):
 		(outcome.get("revelations", []) as Array).append(card_id)
@@ -468,7 +472,7 @@ static func _step_g4_resolve(ctx: Dictionary) -> void:
 	if ctype == &"location":
 		_put_drawn_location_into_play(game_ctx, card_id, def_id)
 		return
-	## 遭遇 treachery 默认落点 =「效果结算后仍在 limbo → finalize」（同 seq.enter_hand · 15 §16.4）
+	## 遭遇 treachery 默认落点 =「显现后仍在过渡区 → finalize」（共用 seq.enter_hand；G4 改道弃置）
 	if card.zone == AhcEnums.Zone.TRANSIT:
 		game_ctx.mutator.finalize_transit_discard(card_id, drawer_id)
 	else:
@@ -498,6 +502,7 @@ static func _put_drawn_location_into_play(
 		card.owner_id = &"encounter"
 		card.controller_id = &"encounter"
 		if game_ctx.mutator != null:
+			game_ctx.mutator.clear_from_transit(card_id)
 			FaceVisibilitySync.after_location_reveal(game_ctx.mutator, card_id)
 	ScenarioDeckSetup.install_triggered_abilities(game_ctx, card_id)
 	if game_ctx.log != null:

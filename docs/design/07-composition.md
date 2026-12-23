@@ -64,7 +64,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | **dry-run** | 一般不拿整条手续做 L7 | L7 在这棵树上问：有没有至少一项 CREATED |
 | **能力上的位置** | **hook**：订 `(sequence_id, slot)` + tier | **effect**：`AbilitySpec.effect` |
 | **打出** | 打出不是 seq 卡面。Play action 可 nest 内核 seq（进场等） | 打出后的效果体是树；种类仍是 `PLAY_CARD` |
-| **显现** | 入口手续：`seq.encounter.revelation` / `seq.enter_hand` | 该显现段落的树，在入口 RESOLVE 里 execute |
+| **显现** | 入口手续：`seq.enter_hand` | 该显现段落的树，在入口 RESOLVE 里 execute |
 | **Cancel / Instead** | 共享手续 `seq.interrupt.*` / `seq.replace.instead` | 卡面树里的 Interrupt / Replace 节点去 nest 上述手续 |
 | **provenance** | `flow_id` = 当前在哪条手续里 | `definition_id` + `ability_id`；跑的时候仍带着所在 `flow_id` |
 
@@ -91,7 +91,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | 来源 | 命名流程 | 效果组合 |
 |---|---|---|
 | 神话阶段抽遭遇 | `seq.draw.encounter` 整段 G0–G4 | 无「这张阶段」专用树 |
-| 12160 显现正文 | 跑在 `seq.encounter.revelation` 里 | `Seq(nest 放毁灭 → if 没 CREATED 则 nest 创建涌动)` |
+| 12160 显现正文 | 跑在 `seq.enter_hand` 里 | `Seq(nest 放毁灭 → if 没 CREATED 则 nest 创建涌动)` |
 | 卡面「gains surge」 | nest `seq.effect.register`（KEYWORD/LISTENER 模板） | 创建；**开火**仍是 `seq.keyword.surge` |
 | Forced – When you draw, take 1 horror | hook = `(seq.draw.investigator, simultaneous, timing_word=when)` | 树 = 造成 1 恐惧 |
 | 事件「Draw 1 card. Then take 1 horror.」 | 树节点 nest `seq.draw.investigator` | `Seq(nest 抽牌, 恐惧)`；Then 不另开窗 |
@@ -185,7 +185,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 ```json
 {
   "register_as": "revelation",
-  "hook": { "sequence_id": "seq.encounter.revelation", "slot": "resolve" },
+  "hook": { "sequence_id": "seq.enter_hand", "slot": "resolve" },
   "effect": {
     "template": "seq",
     "steps": [
@@ -202,7 +202,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 }
 ```
 
-装载后这棵树只在 `seq.encounter.revelation` 的 RESOLVE 里被解释。
+装载后这棵树只在 `seq.enter_hand` 的 RESOLVE 里被解释。
 
 #### 1.3.3 Catalog 必须覆盖一切可解释效果（纸面可以无名）
 
@@ -267,7 +267,7 @@ Composition 树  =  控制流 + 效果叶归属（内联 | nest | PI）+ 参数
 | 叶子一律 nest | §4.0.5「是」才 nest；「否」内联；选择走 Gate | 为选目标 nest `seq.choose.*` |
 
 ```text
-seq.encounter.revelation          ← 信封：显现手续（有 When/After）
+seq.enter_hand                    ← 信封：共用显现/入手手续（有 When/After）
   解释静态树
     Seq
       nest seq.effect.place_doom  ← 若本步有独立时点锚（可被 after place doom 听到）

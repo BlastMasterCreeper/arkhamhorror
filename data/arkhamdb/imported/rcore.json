@@ -1137,7 +1137,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -1357,7 +1357,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -1658,7 +1658,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -2180,7 +2180,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -11591,7 +11591,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -11663,7 +11663,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -11747,7 +11747,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -11912,7 +11912,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {
@@ -12099,7 +12099,7 @@
         "ability_id": "revelation:0",
         "ability_kind": "revelation",
         "hook": {
-          "flow_id": "seq.encounter.revelation",
+          "flow_id": "seq.enter_hand",
           "slot": "resolve"
         },
         "condition": {

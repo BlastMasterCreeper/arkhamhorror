@@ -259,7 +259,7 @@ fn nest_revelation(
     let cid = card_id.to_string();
     match rt.nest(
         snap,
-        Trigger::new("seq.encounter.revelation"),
+        Trigger::new("seq.enter_hand"),
         RunOpts::default(),
         |_snap, _rt| {
             let _ = &cid;
@@ -556,7 +556,7 @@ fn resolve_drawn_encounter_card_inner(
                     let cid = card_id.to_string();
                     match rt.nest(
                         &mut snap,
-                        Trigger::new("seq.encounter.revelation"),
+                        Trigger::new("seq.enter_hand"),
                         RunOpts::default(),
                         |snap, _rt| {
                             let next = commit_hidden_enter_hand(

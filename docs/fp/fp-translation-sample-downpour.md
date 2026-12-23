@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.encounter.revelation, resolve)` |
+| hook | `(seq.enter_hand, resolve)` |
 | effect | **`skill_test`** 叶 agility/3 + 内联 `on_fail_by_each` |
 | ST.7 | Ask `choose_branch` → lose_action **或** place_clue |
 

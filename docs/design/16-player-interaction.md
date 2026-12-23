@@ -575,7 +575,7 @@ seq.draw.investigator
   D3  enter_hand
         └─ 多弱点 simultaneous → ORDER_CARDS（控制者/队长，见 EnterHandTimingPolicy）
 
-seq.encounter.revelation
+seq.enter_hand
   …
   E4  nest 显现
         └─ Optional 子效果 → OPTIONAL_EFFECT（有限期；默认=跳过）

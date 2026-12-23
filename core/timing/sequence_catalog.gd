@@ -82,6 +82,8 @@ func nest(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) -
 	if entry.is_empty():
 		push_warning("SequenceCatalog: unknown flow %s" % flow_id)
 		return {}
+	if entry.get("kind", EntryKind.RUN) == EntryKind.NEST_BATCH:
+		return nest_batch(game_ctx, flow_id, params)
 	if entry.get("kind", EntryKind.RUN) != EntryKind.RUN:
 		push_warning("SequenceCatalog: %s is not a RUN flow" % flow_id)
 		return {}

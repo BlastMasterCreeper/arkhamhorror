@@ -104,7 +104,7 @@ alwaysApply: true
 
 - 对用户解释：**显现**、**险境**、**涌动**、**结局** 等规范译名。
 - 写设计文档：中文正文用规范译名；首次出现可括注英文（如「显现（Revelation）」）。
-- 写代码 / Catalog：仍用 `seq.encounter.revelation`、`has_revelation`、`resolve_revelations` 等英文 API。
+- 写代码 / Catalog：仍用 `seq.enter_hand`、`has_revelation`、`resolve_revelations` 等英文 API。
 - 用户在新对话中补充译名时，**追加本表**并保持一行一词。
 
 ## 勿混用

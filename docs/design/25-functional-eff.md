@@ -296,7 +296,7 @@ Seq(
      (Nest seq.effect.register surge_template)
      Pass
 )
--- 装载于 Flow seq.encounter.revelation 的 body 片段
+-- 装载于 Flow seq.enter_hand 的 body 片段
 ```
 
 ### 8.3 Daring on_commit / after_test_ends

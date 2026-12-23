@@ -2,7 +2,7 @@
 
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md), [14-nested-sequences.md](14-nested-sequences.md), [06-registration-buff-model.md](06-registration-buff-model.md), [07-effect-primitives.md](07-effect-primitives.md)  
 > **符号记法**：[ArkhamDB 标准](../reference/arkham-symbol-notation.md)  
-> **状态**：v0.8.2 · 2026-12-23 — `slot` / `phase` 只写 `simultaneous` / `resolve` / `after`；原用语在 `timing_word`；对照表见 15b
+> **状态**：v0.8.3 · 2026-12-23 — 显现共用 `seq.enter_hand`；抽牌默认入手；slot 仍 `resolve`
 
 ---
 
@@ -94,8 +94,8 @@ enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 
 | 序列 | 发起 impact（同时拍之前） | 同时拍（would / when） | 同时→后的结算剩余 | 抽取后 |
 |---|---|---|---|---|
-| `seq.draw.investigator` | D1 pop 进 TRANSIT + D2 reveal | **TRANSIT** | `seq.enter_hand`：过渡区显现后再 HAND；遭遇能力包进 LIMBO 结算 | 显现 nest 完（常 D5 pop） |
-| `seq.draw.encounter` 默认 | G1 pop 进 TRANSIT + reveal（Hidden 跳过公开 E2） | **TRANSIT** | 进 LIMBO；险境 100 → 显现 90 → G4 80 | G4 完、75 档 |
+| `seq.draw.investigator` | D1 pop 进 TRANSIT + D2 reveal | **TRANSIT** | `seq.enter_hand`：过渡区显现；默认再 HAND；显现/G4 可改道 | 显现 nest 完（常 D5 pop） |
+| `seq.draw.encounter` 默认 | G1 pop 进 TRANSIT + reveal（Hidden 跳过公开 E2） | **TRANSIT** | 险境 100 → `seq.enter_hand` 显现 90 → G4 80（生成/弃置/进场改道） | G4 完、75 档 |
 | Hidden 遭遇 | G1 pop 进 TRANSIT（跳过公开 reveal） | **TRANSIT** | G3 秘密入手才进 HAND；G4 跳过默认 discard | 同上 |
 
 遭遇 **险境 Register** 属 **卡牌结算过程**（须在同时拍窗内已生效），FrameworkPriority **高于** 同时拍，故排在同时拍 **之前** dequeue；仍由 G1 commit 打开 `ENCOUNTER_CARD_DRAWN` 队列。**不是**抽取步骤本身。同时拍上默认遭遇牌 **已经在 TRANSIT**（离库、未进 LIMBO 结算、未入手）。
@@ -310,7 +310,7 @@ G1 commit 打开 **`ENCOUNTER_CARD_DRAWN`** 队列；Grimoire G2–G4 由 **Fram
 | **规则性质** | **帧内不变量**（frame-scoped invariant） | **完整 timing entry**（显现类 / 订阅窗） |
 | **引擎做什么** | nest：**Register RESTRICTION** 结算（peril 检测子时点触发） | nest：显现 Composition 结算 |
 | **能力订阅** | RESTRICTION 供 L4 **查询**；子时点可登记 TimingCatalog | 卡面订 Revelation / encounter draw 等 entry |
-| **结构** | **nest** Register（非独立 `seq.check_peril`） | **nest** `seq.encounter.revelation` |
+| **结构** | **nest** Register（非独立 `seq.check_peril`） | **nest** `seq.enter_hand` |
 | **内联/nest 判据** | **是** — 遭遇结算 **peril 子时点** 触发 Register 结算 | **是** — 显现 **子时点** 触发显现类结算 |
 
 **Grimoire 读法**：peril 只规定区间内限制 **成立**，未规定 Register 时刻；引擎在 **peril 检测子时点** nest Register 以满足不变量。RESTRICTION **生效**仍靠 L4 查询，不靠 nest 开窗给玩家响应。
@@ -366,7 +366,7 @@ G1 Draw commit → emit ENCOUNTER_CARD_DRAWN
 
 **Spawn 指令语义**：`CardDefinition.spawn_instruction` / 牌面 `Spawn –` 文本 → **仅修改** `seq.encounter.spawn` handler 内 `spawn_from_encounter_draw` 的分支（location 解析、auto engage）；**不** 注册第二 timing hook。
 
-**与 nest 的关系**：priority 80 的 enemy 结算 **nest `seq.encounter.spawn`** 入栈（与 E4 nest `seq.encounter.revelation` 同型）；**触发源仍** 为 `ENCOUNTER_CARD_DRAWN`，与 treachery discard **同档不同支**。默认生成与指令生成 **共用** 同一条 nest，handler 内分支。
+**与 nest 的关系**：priority 80 的 enemy 结算 **nest `seq.encounter.spawn`** 入栈（与 E4 nest `seq.enter_hand` 同型）；**触发源仍** 为 `ENCOUNTER_CARD_DRAWN`，与 treachery discard **同档不同支**。默认生成与指令生成 **共用** 同一条 nest，handler 内分支。
 
 **禁止**：`WHILE_ENCOUNTER_FRAME` 承载 peril；`seq.encounter.spawn` 作为 **与 draw 平行的 timing entry**（禁止单独 `catalog.run` 脱离遭遇抽牌）；为默认/指令 spawn 各建 **两条** `seq.*`。
 
@@ -545,7 +545,7 @@ class RuleSequenceDef:
 | **DRAW_ENCOUNTER_WHEN_AFTER_G1** | `seq.draw.encounter` | WHEN = **G1 完成后**（默认已在 **TRANSIT**）的 95 档 |
 | **ENCOUNTER_CARD_DRAWN** | `seq.draw.encounter` | **G1 commit** 打开卡牌结算队列；「抽取时」= 其中 When 95 |
 | **ENCOUNTER_CARD_RESOLVED** | `seq.draw.encounter` G4 | 75 档 = **抽取后**（`after_encounter_card_resolved`） |
-| **ENCOUNTER_REVELATION_COMMITTED** | `seq.encounter.revelation` | 遭遇显现 nest；priority **90**；**非** `seq.enter_hand` |
+| **ENCOUNTER_REVELATION_COMMITTED** | `seq.enter_hand` | 共用显现 nest；priority **90** |
 | **MOVE_INTENT_COMMITTED** | `seq.effect.move`（行动 / 卡面 nest；含敌/附属/标记） | 狭义移动 from/to **已确定**；leave+enter **规则上同时**（一个 brick）；**不含**地点交换 |
 | **FIGHT_COMMITTED** | `seq.action.fight` | Fight 行动 **开始 RESOLVE**；默认与内嵌 test 的 AFTER **merge**（§7） |
 | **GAIN_COMMITTED** | `seq.gain_resource`（设计别名 `seq.action.gain_resource`） | 一次 gain 结算 commit（已实现竖切） |
@@ -672,7 +672,7 @@ D2  REVEAL — `reveal_batch`
     区域：TRANSIT；**尚未** HAND
 
     [同时] 抽取时 · would 然后 when · 牌在 TRANSIT
-    · 然后 `nest_batch seq.enter_hand`（过渡区显现后再 HAND；遭遇能力包进 LIMBO）
+    · 然后 `nest_batch seq.enter_hand`（过渡区显现；默认再 HAND。遭遇能力包同样先过入手手续，G4 可改道）
 
 D3  ENTER_HAND — `seq.enter_hand` 结算剩余
     区域：TRANSIT → **HAND**（或 Dilemma 等弃置）
@@ -830,7 +830,7 @@ var enter_hand_timing: EnterHandTimingPolicy = EnterHandTimingPolicy.new()
 |---|---|---|
 | 来源 | 调查员 deck（collect）；结算按能力包 §17.6 | encounter deck（collect）；结算按能力包 §17.6 |
 | 牌面默认 | D2 → **CONTROLLER** | E2 → **ALL**（Hidden 例外，§17.2） |
-| Revelation | **D3** 经 `nest_batch seq.enter_hand` | E4 经 **`seq.encounter.revelation`** |
+| Revelation | **D3** 经 `nest_batch seq.enter_hand` | E4 经同一条 **`seq.enter_hand`** |
 | 空库 | 洗弃 + 1 horror | 洗遭遇弃牌堆，**无 horror** |
 | Surge | — | 结算后延时，另开指令（§3.2）；**不是** 同帧 E1 循环 |
 | when 拍 | 抽取步骤后、显现 nest 前（§16.3） | G1 后、95 档（§17.3）；**不**包 G3/G4 |
@@ -841,7 +841,7 @@ var enter_hand_timing: EnterHandTimingPolicy = EnterHandTimingPolicy.new()
 
 | 默认能力包（cardtype） | 抽出后 | Revelation | 之后 |
 |---|---|---|---|
-| **Enemy / Treachery / Location** | `seq.encounter.resolve_card`（遭遇侧；**非** D2–D3） | E4 `seq.encounter.revelation` | spawn / discard / **地点进场**（§17 E5） |
+| **Enemy / Treachery / Location** | 抽牌默认入手手续 `seq.enter_hand`；G4 仍走遭遇侧 | E4 `seq.enter_hand` | spawn / discard / **地点进场**（§17 E5） |
 | **Asset** | 调查员 D2–D3 | 若有 → D3 `seq.enter_hand` | 作 **asset** 使用 |
 | **Event** | 调查员 D2–D3 | 若有 → D3 `seq.enter_hand` | 作 **event** 从 hand play |
 | **Skill** | 调查员 D2–D3 | 若有 → D3 `seq.enter_hand` | 作 **skill** commit（**不能** play） |
@@ -910,7 +910,7 @@ func reveal_encounter_drawn(card_id: StringName) -> void:
 | — | **E0** 意图 / push 帧 | 引擎信封；魔典无对应步 |
 | **G1 Draw** | **E1** `collect_one_step` + **E2** `reveal_encounter` | E2 为 G1 的 **L0 子步**（公开牌面）；魔典 **无** 独立 reveal 步；Hidden **跳过** E2 |
 | **G2 Check peril** | **E3** nest Register RESTRICTION | **紧接 G1**，在 G3 **之前**（Framework step 2） |
-| **G3 Revelation** | **E4** nest `seq.encounter.revelation` | treachery 在 **limbo**（暂存区）结算 |
+| **G3 Revelation** | **E4** nest `seq.enter_hand` | 牌在 **过渡区**；显现后再入手或由 G4 改道 |
 | **G4 Spawn / discard** | **E5** nest spawn / 内联 discard | 二分，非并行 |
 | **涌动（延时）** | 本条 AFTER 之后另开 `seq.draw.encounter` | **不是** 本条 E1 循环；神话 1.4 抽 1 张时看起来像 G5 |
 | — | **E7** pop 帧 | 本条指令（同时抽出的那些牌）结算完毕；**不含** 涌动再抽 |
@@ -929,10 +929,10 @@ E1  G1 · Draw（内联 collect）
 emit ENCOUNTER_CARD_DRAWN · 卡牌结算队列按 FrameworkPriority：
     100  E3 G2 nest Register RESTRICTION（peril · 卡牌结算，先于 When）
      95  [WHEN] 抽取时 · Fast / [reaction] When you draw
-     90  E4 G3 nest revelation
-     80  E5 G4 nest spawn / finalize_limbo_if_still（treachery）→ Unregister peril
+     90  E4 G3 nest `seq.enter_hand`（过渡区显现；finish_hand=false）
+     80  E5 G4 nest spawn / 仍在过渡区则 finalize discard（treachery）→ Unregister peril
 
-**G4 treachery 落点（已裁决）**：**不**单独 `move_card → encounter_discard`；与 `seq.enter_hand` 同原语 — **效果步结束后若仍在 limbo** → `finalize_limbo_discard`（`limbo_discard_pile: encounter_discard`）。Cancel revelation / 无显现后仍 limbo 亦走此路径。G4 仍负责 peril Unregister 与 enemy spawn 分支。
+**G4 treachery 落点（已裁决）**：**不**单独 `move_card → encounter_discard`；与 `seq.enter_hand` 同原语 — **效果步结束后若仍在过渡区** → `finalize_transit_discard`（`limbo_discard_pile: encounter_discard`）。Cancel revelation / 无显现后仍过渡区亦走此路径。G4 仍负责 peril Unregister 与 enemy spawn 分支。
 
      75  AFTER 抽取后 · 这条指令的同时抽出组都收完
 
@@ -940,7 +940,7 @@ E7  pop 帧
 涌动延时（若有）→ 另开 seq.draw.encounter（通常 amount=1）
 ```
 
-**无 enter_hand。** 玩家牌显现仍仅经 `seq.enter_hand`（§16）；遭遇显现 **永不** 复用该 nest。
+**共用 enter_hand。** 抽牌默认入手：牌进过渡区，显现于入手完成之前。遭遇 G3 与玩家 D3 订同一条 `seq.enter_hand`（§16）。显现或 G4 可改道（弃置、生成、进场）；未改道则入手完成。
 
 ### 17.3 同时 / 后的 **准确位置**
 
@@ -952,7 +952,7 @@ E7  pop 帧
 | **after 拍** | **同时抽出组的显现 / G4 都完成后**（75 档） | 弃牌堆或在场 | ALL 或已落场 | 「抽取后」= 本条指令结算完毕；涌动尚未发起 |
 | 信封 after | **E7 pop** | — | — | 本条指令帧结束；**不是** 涌动再抽 |
 
-**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档同时拍**（抽取步骤完成后）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于同时拍生效 → 他人 **仍 cannot** play/trigger/commit（与同时拍 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。同时拍之后再按抽出顺序进 LIMBO 结算显现；**不是** 每张完整走完再抽下一张。
+**Mandatory 步 vs 玩家窗**：G2 peril、G3 revelation、G4 spawn/discard 为 **卡牌结算队列**（G1 commit 打开）；玩家 **[reaction] When draw** 与 Fast 打出在 **95 档同时拍**（抽取步骤完成后）。G3 显现是独立类结算剩余，不是 Forced 批，也 **不是**「抽取时」。险境 Register 为 100 档，先于同时拍生效 → 他人 **仍 cannot** play/trigger/commit（与同时拍 **并存**）。`amount ≥ 2` 时 N 张同时进过渡区；中途牌库空则洗遭遇弃牌堆并完成本条指令（已在过渡区的牌不回库、无恐惧）。同时拍之后再按抽出顺序在过渡区结算显现；**不是** 每张完整走完再抽下一张。
 
 **涌动**：本条 AFTER 之后的延时；另开一条抽牌指令（新的 ENCOUNTER_CARD_DRAWN）。`EncounterResolutionFrame` 仅保留 drawer 等 **诊断**，**不** 承载 peril 粘性。
 
@@ -1028,12 +1028,12 @@ seq.encounter.spawn              # RUN · nest · priority 80 结算体（非第
     # 指令生成（Spawn –）→ resolve_spawn_location → spawn_at_location + optional auto_engage
 
 seq.encounter.resolve_card         # RUN · 已持有实例 → 遭遇侧能力体系（同 priority 队列；非来源重定向）
-  enter_limbo(card_id) → 同上 priority 队列
+  enter_transit(card_id) → 同上 priority 队列
 
-seq.encounter.revelation           # RUN · nest · priority 90 结算体（非第二 timing 锚）
+seq.enter_hand                     # NEST_BATCH · 共用显现入口（遭遇 G3 / 玩家 D3）
 ```
 
-> **架构说明**：`seq.encounter.spawn` **不是** 与 `seq.draw.encounter` **平行** 的 timing entry；**是** G4 priority 80 的 **nest 结算体**（同型于 `seq.encounter.revelation` @ 90）。~~`check_peril`~~ / ~~`dispatch`~~ 等 **独立 seq** 仍禁止 proliferate。
+> **架构说明**：`seq.encounter.spawn` **不是** 与 `seq.draw.encounter` **平行** 的 timing entry；**是** G4 priority 80 的 **nest 结算体**（同型于显现 @ 90 的 `seq.enter_hand`）。~~`check_peril`~~ / ~~`dispatch`~~ 等 **独立 seq** 仍禁止 proliferate。`seq.encounter.revelation` **已废**。
 
 ### 17.4.1 G4 Enemy：`spawn_engaged` vs 指令 `Spawn –`
 
@@ -1226,7 +1226,7 @@ func dispatch_treachery(card_id: StringName, drawer_id: StringName) -> void:
 |---|---|
 | **E2** | **跳过** `reveal_encounter`（ALL）；他人保持 HIDDEN_ALL |
 | **E3 Peril** | 照常 |
-| **E4** | nest `seq.encounter.revelation` → `commit_hidden_enter_hand` + `is_hidden=true` + CONTROLLER |
+| **E4** | nest `seq.enter_hand` → `commit_hidden_enter_hand` + `is_hidden=true` + CONTROLLER |
 | **G4** | **跳过 Framework 默认离手**（见下） |
 
 #### 为何 G4 跳过自动生成 / 默认弃置
@@ -1572,21 +1572,20 @@ collect_one_step:  empty deck → shuffle now → pop
 nested effect:   empty deck → flag defer → on subtree pop → shuffle → 若效果还需 draw 则再 collect
 ```
 
-### 17.12 CardAbilityService：遭遇 vs 玩家显现
+### 17.12 CardAbilityService：共用显现入口
 
 | 方法 | 用于 | flow_id | finalize |
 |---|---|---|---|
-| `resolve_revelations(defer=true)` | **玩家 + 遭遇** 显现步 | 各 seq G3 | 调用方末尾 `finalize_limbo_discard` |
+| `resolve_revelations(defer=true)` | **玩家 + 遭遇** 显现步 | `seq.enter_hand` | 玩家默认入手；遭遇 G4 改道弃置/生成 |
 
 ```gdscript
-# 遭遇 G3：defer_limbo_finalize=true
+# 遭遇 G3 / 玩家 D3：同一入口
 abilities.resolve_revelations(
-    game_ctx, drawer_id, card_id, &"seq.encounter.revelation", true
+    game_ctx, drawer_id, card_id, &"seq.enter_hand", true
 )
-# 玩家 seq.enter_hand：默认 defer=false → G3 末 finalize_limbo_discard
 ```
 
-**禁止** E4 调用 `seq.enter_hand` nest — 订阅键 `(seq.enter_hand, slot)` 与遭遇 draw WHEN 窗口 **不同**。
+E4 **必须** nest `seq.enter_hand`。显现订 `(seq.enter_hand, resolve)`，**无** `timing_word`。弱点不是另一种显现种类。
 
 ### 17.13 实现状态与竖切顺序
 
@@ -1618,7 +1617,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | ENC-02 | E2 ALL reveal；Hidden 跳过 |
 | ENC-03 | E5 treachery → encounter discard |
 | ENC-04 | peril priority 100 Register；G4 后 Unregister；涌动新指令 **无** 上一张 peril |
-| ENC-05 | E4 走 `seq.encounter.revelation`，**非** enter_hand |
+| ENC-05 | E4 走共用 `seq.enter_hand` |
 | ENC-06 | 涌动：本条 AFTER 后另开指令；**不是** 同 frame 下一圈 E1 |
 | ENC-07 | Mythos 1.4 框架步 → catalog.run |
 
@@ -1662,11 +1661,10 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 |---|---|---|
 | `seq.draw.investigator` | RUN | 调查员抽 N 张；D1 内联 collect；`nest_batch seq.enter_hand` |
 | `seq.draw.empty_piles_defeated` | RUN（因果 nest） | 两堆皆空 → ELIMINATED |
-| `seq.enter_hand` | NEST_BATCH | 入手 timing + Revelation Composition（**玩家牌**） |
+| `seq.enter_hand` | NEST_BATCH | 入手 timing + Revelation Composition（玩家 + 遭遇共用） |
 | `seq.gain_resource` | RUN | 资源 gain + modifier |
 | `seq.draw.encounter` | RUN | 遭遇抽 N；E1 内联；Surge 同 frame |
 | `seq.encounter.resolve_card` | RUN | 已持有实例 → 遭遇侧能力体系（同 `resolve_card_body`） |
-| `seq.encounter.revelation` | RUN（nest） | priority **90** 结算体（`ENCOUNTER_CARD_DRAWN`） |
 | `seq.encounter.spawn` | RUN（nest） | priority **80** 敌人生成结算体（`ENCOUNTER_CARD_DRAWN`）；默认/指令共用 |
 
 ---
@@ -1688,7 +1686,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | ENC-02 | 涌动：本条抽取后另开指令；新指令自己的帧 |
 | ENC-03 | 抽取后在同时抽出组都收完之后、涌动新指令之前 |
 | ENC-04 | peril per card_id；G4 后 Unregister；涌动新指令无上一张 peril |
-| ENC-05 | 遭遇 revelation 走 `seq.encounter.revelation`，**非** `seq.enter_hand` |
+| ENC-05 | 遭遇 revelation 走共用 `seq.enter_hand` |
 | ENC-21 | 遭遇 enemy 走 `seq.encounter.spawn` nest（`phase_trace` 含 `encounter_spawn`） |
 | ENC-22 | 隐秘 enemy 秘密入手；**不** nest spawn（Framework 离手禁止） |
 | ENC-23 | 隐秘 enemy：卡面 `expose_hidden` → `spawn_encounter_enemy` → unregister |
@@ -1753,6 +1751,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 日期 | 版本 | 说明 |
 |---|---|---|
 | 2026-10-20 | v0.6.20 | §4.0.5：时点→条件→nest；内联=无因果 then；同时=After 不得插组（正交） |
+| 2026-12-23 | v0.8.3 | 显现共用 `seq.enter_hand`；抽牌默认入手；过渡区显现后再入手或 G4 改道 |
 | 2026-12-23 | v0.8.2 | `slot`/`phase` 只写可听位置；原用语进 `timing_word`；大小写统一小写 |
 | 2026-12-23 | v0.8.1 | if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.8.0 | 可听位置三类：同时 → 结算 → 后；would 是同时拍用语；对照表见 15b |

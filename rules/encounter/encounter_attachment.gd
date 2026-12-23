@@ -28,6 +28,8 @@ static func attach_limbo_to_location(
 	game_ctx.state.set_aside.erase(card_id)
 	card.zone = AhcEnums.Zone.ATTACHED
 	card.attached_to = host.id
+	if game_ctx.mutator != null:
+		game_ctx.mutator.clear_from_transit(card_id)
 	if not host.attachments.has(card.id):
 		host.attachments.append(card.id)
 	if game_ctx.mutator != null:

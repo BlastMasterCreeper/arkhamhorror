@@ -36,7 +36,7 @@
 | # | 点 | 12004 | 12126 |
 |---|---|---|---|
 | 1 | **AbilityKind** | `reaction` | `revelation` |
-| 2 | **Hook** | `(seq.skill_test.st_6_determine, after, timing_word=after)` | `(seq.encounter.revelation, resolve)` — 时点由显现入口给，**不是**正文 If |
+| 2 | **Hook** | `(seq.skill_test.st_6_determine, after, timing_word=after)` | `(seq.enter_hand, resolve)` — 时点由显现入口给，**不是**正文 If |
 | 3 | **Ability.condition vs effect If** | 成功∧investigation 在 **L3 condition** | Ability.condition=`Always`；正文 If = **effect 内 Cond**（`investigator_has_no_clues`） |
 | 4 | **If / 互斥支** | 无 | then register surge · else **`skill_test`** 叶 |
 | 5 | **叶** | 单抽牌 flow | `flow` register + `skill_test` +（ST.7）`place_clue` / `deal` |
@@ -50,7 +50,7 @@
 
 | 层 | 落点 | 不是 |
 |---|---|---|
-| **时点** | 遭遇抽牌 G3 → nest `seq.encounter.revelation` → hook slot **`resolve`** | 正文 *If you have no clues* **不是**新 timing / LISTENER |
+| **时点** | 遭遇抽牌 G3 → nest `seq.enter_hand` → hook slot **`resolve`** | 正文 *If you have no clues* **不是**新 timing / LISTENER |
 | **条件（effect If）** | `investigator_has_no_clues` @ **at_entry**（G3 开步快照） | 不订 `seq.skill_test` / 不冒充 ST.6 |
 | **检定种类** | else 支是 **`skill_test`** 叶（env `skill=intellect`）；**无** `test_kind` 场合谓词（本卡不是「成功调查后」类反应） | 不绑 `seq.action.investigate` |
 
@@ -76,7 +76,7 @@ Joe 类「成功调查」仍是：hook=`(st_6_determine, after, timing_word=afte
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
+    "flow_id": "seq.enter_hand",
     "slot": "resolve"
   },
   "condition": { "always": null },
@@ -177,7 +177,7 @@ Ask 用结构化 `candidates`（filter/options）；**禁** `candidates_spec` �
 ```text
 revelation:0
 ├─ kind:      revelation
-├─ hook:      (seq.encounter.revelation, resolve)     ← 时点
+├─ hook:      (seq.enter_hand, resolve)     ← 时点
 ├─ condition: Always                                  ← 能力层 L3（无额外场合）
 ├─ limit:     unlimited
 ├─ costs:     []
@@ -237,7 +237,7 @@ load_eff_json(st7 ask)        → validate_eff → serde → load 再相等
 
 | 检查 | 结果 |
 |---|---|
-| hook 无糖 trigger | ✅ `(seq.encounter.revelation, resolve)` |
+| hook 无糖 trigger | ✅ `(seq.enter_hand, resolve)` |
 | 时点≠条件 | ✅ If 在 effect；Ability.condition=Always |
 | 无 ST.6 错名 | ✅ 本卡不订 ST.6；全局仍禁 `ST_6_RESOLVE_RESULT` |
 | ST.7 不进父 Seq | ✅ `skill_test.on_fail_by_each` 内联 EffectBody；禁 `flow.on_success` |

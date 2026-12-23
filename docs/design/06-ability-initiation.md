@@ -33,7 +33,7 @@ enum AbilityKind {
 |---|---|---|
 | Constant | 引擎 | 查询 modifier 时 |
 | Forced | 引擎 | timing point 自动 |
-| Revelation | 引擎 | 按 **能力** + **cardtype** 分流：遭遇 priority 90 / 玩家 D3 `seq.enter_hand`；weakness 路由见 [11 §10](11-investigator-campaign.md) |
+| Revelation | 引擎 | 共用入口 `seq.enter_hand`；slot `resolve`；弱点不是另一种显现。weakness 路由见 [11 §10](11-investigator-campaign.md) |
 | Free `[free]` | 玩家 | Player Window 或文本指定 |
 | Reaction `[reaction]` | 玩家 | when/at/after 条件 |
 | Action `[action]` | 玩家 | Activate action |
@@ -419,8 +419,8 @@ enum SequenceHandler.Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 
 | 入口 | 命名流程 | 档位 |
 |---|---|---|
-| 遭遇 G3 | `seq.encounter.revelation` | 90 · 在 when 拍之后 |
-| 玩家 D3 | `seq.enter_hand` 内显现 nest | 入手子时点触发；**非** When 窗 Forced 批 |
+| 遭遇 G3 | `seq.enter_hand` | 90 · 在 when 拍之后；过渡区显现 |
+| 玩家 D3 | `seq.enter_hand` 内显现 nest | 入手完成前触发；**非** When 窗 Forced 批 |
 
 **禁止**：把显现收进 when 拍 Forced 批，从而得到「Forced 整类先于 [reaction]」的假跨类序（那会挡 Ward 等 When-draw Fast）。Fast 在 when 拍内是 **打出发起**，不是 TRIGGERED 对 Forced 的全局倒置。
 

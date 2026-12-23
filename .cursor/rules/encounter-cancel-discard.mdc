@@ -14,6 +14,6 @@ alwaysApply: true
 **禁止**：
 
 - 把 Cancel revelation 译成「抽牌未发生」或跳过 G4 discard。
-- `seq.interrupt.cancel` @ `seq.encounter.revelation` 时 abort 父帧 `seq.draw.encounter`。
+- `seq.interrupt.cancel` @ `seq.enter_hand` 时 abort 父帧 `seq.draw.encounter`。
 
 **参考**：[07-effect-resolution §6.0.1](docs/design/07-effect-resolution.md)、[15-timing §17 G4](docs/design/15-timing-entry-catalog.md)、B-01。
