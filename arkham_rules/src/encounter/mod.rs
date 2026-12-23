@@ -9,11 +9,8 @@
 //! Limbo stays for non-draw procedure settlement (`as_drawn=false` reverse).
 
 use crate::characteristic::{BlankTable, DefinitionTable};
-use crate::engage::{
-    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, is_massive, EngageMode,
-    EngagePlacement, EngageSpec,
-};
-use crate::intent::{commit, guard_policy, Intent};
+use crate::engage::{after_created_at, blocks_auto_engage, expand_enemy_keywords, is_massive};
+use crate::intent::{commit, engagement_relation, guard_policy, Intent};
 use crate::mount::{
     fire_after_card_settle, FireReport, MountError, MountTable, TIMING_AFTER_CARD_SETTLE,
 };
@@ -341,7 +338,8 @@ fn nest_enter_hand(
     }
 }
 
-/// Nest `seq.encounter.spawn`: hold zone → location; default engaged or aloof/instruction.
+/// Nest `seq.encounter.spawn`: hold zone → location; default spawn-engaged
+/// enters the drawer's threat area directly. Aloof / massive / Spawn stay on location.
 pub fn spawn_from_encounter_draw(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
@@ -399,27 +397,32 @@ pub fn spawn_from_encounter_draw(
             // Massive: stay on location (virtual engage); never spawn_engaged / threat.
             let blocked = blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
             if !blocked && !instruction {
-                // Default: spawn_engaged(drawer) — L0, no auto-engage path.
+                // Default spawn-engaged: enter drawer threat + engagement fact.
+                // Not engage() and not nest seq.engage.
                 let threat = next
                     .region_id_for_place(&drawer, "threat_area")
                     .cloned()
                     .ok_or_else(|| SeqError::Halt("missing threat".into()))?;
-                let (eng, _) = engage(
+                let (placed, _) = commit(
                     next,
-                    &EngageSpec {
-                        enemy_id: cid.clone(),
-                        investigator_id: drawer.clone(),
-                        mode: EngageMode::Effect,
-                        placement: EngagePlacement::EnterThreat,
-                        relation_id: format!("eng:{cid}"),
-                        from_region: to_on2.clone(),
-                        threat_region: threat,
-                    },
-                    defs,
-                    blanks,
+                    &[
+                        Intent::MoveCard {
+                            card_id: cid.clone(),
+                            from_region: to_on2.clone(),
+                            to_region: threat,
+                        },
+                        Intent::FactInsert {
+                            relation: engagement_relation(
+                                format!("eng:{cid}"),
+                                cid.clone(),
+                                cid.clone(),
+                                drawer.clone(),
+                            ),
+                        },
+                    ],
                 )
-                .map_err(|e| SeqError::Halt(format!("spawn_eng:{e:?}")))?;
-                next = eng;
+                .map_err(|e| SeqError::Halt(format!("spawn_threat:{e:?}")))?;
+                next = placed;
             }
             // Instruction spawn / blocked (aloof): leave on location; hole-fill below.
             *snap = next;
@@ -1004,6 +1007,11 @@ mod tests {
         assert!(!rep.steps.iter().any(|s| *s == "when_draw"));
         assert!(rep.spawned);
         assert!(out.is_engaged_with("held_e", "inv1"));
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
     }
 
     #[test]
@@ -1158,6 +1166,140 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(
+            !rt.bus
+                .events
+                .iter()
+                .any(|e| e.sequence_id == "seq.engage"),
+            "default spawn-engaged must not open seq.engage"
+        );
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.encounter.spawn"));
+    }
+
+    #[test]
+    fn spawn_instruction_empty_location_stays_unengaged() {
+        let mut snap = base_snap(&["E1"]);
+        snap.data.board.cards.insert(
+            "L2".into(),
+            Card {
+                id: "L2".into(),
+                definition_id: "L2".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "on2".into(),
+            Region {
+                id: "on2".into(),
+                place: "on".into(),
+                host_card_id: "L2".into(),
+                ..Region::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                transit_region: "transit".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                spawn_location_id: Some("L2".into()),
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(!out.is_engaged_with("E1", "inv1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("on2")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
+    }
+
+    #[test]
+    fn spawn_instruction_at_drawer_location_hole_fills_via_seq_engage() {
+        let snap = base_snap(&["E1"]);
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                transit_region: "transit".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                spawn_location_id: Some("L1".into()),
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(out.is_engaged_with("E1", "inv1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(
+            rt.bus
+                .events
+                .iter()
+                .any(|e| e.sequence_id == "seq.engage"),
+            "Spawn instruction stays on location then original hole-fill seq.engage"
+        );
     }
 
     #[test]
@@ -1210,6 +1352,11 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
     }
 
     #[test]
@@ -1251,6 +1398,11 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
     }
 
     #[test]
