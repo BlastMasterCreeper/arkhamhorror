@@ -251,7 +251,7 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, after, timing_word=after)`；failed ∧ fail_by≤2 + investigation → Discover 2（无 ≥1 地板；依赖有意义差值） |
 | **01597** Paranoia | lose_resources `all:true` |
 | **01523** Dodge | attack `simultaneous` / `timing_word=would` + 同地点 → Cancel（个人版 *would attack*） |
-| **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`；treachery ∧ ¬weakness → Cancel revelation + horror |
+| **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`；个人版 *when you draw out* /「抽出时」（牌在过渡区）；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
 | **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
 | **01162** Grasping Hands | agility(3)；`in_st_7_batch` 失败支 `seq.effect.deal` kind damage amount=fail_by（FAQ 2.23 合并） |
@@ -366,3 +366,4 @@ Schema：`StepField::SucceedBy`；转译样例用显式 `cmp`（`succeed_by_at_l
 | 2026-12-19 | **多目标 PI 通用化**：01684 = `assign_amount` + `amount_leg`/`in:legs`（点数≠`subjects`）；禁 `candidates.assigned` |
 | 2026-12-22 | **伤害一律 Assign**：已译 IR 效果与 hook 改 `seq.effect.deal`；废 `take_damage` / `take_horror` / `deal.assignable` |
 | 2026-12-23 | **时点字段拆分**：`slot`/`phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
+| 2026-12-23 | **01565**：个人版改为抽出 / draw out；抽出时牌在过渡区。抽取仍是流程开始 |

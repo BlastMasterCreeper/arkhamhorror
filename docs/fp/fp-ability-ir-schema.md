@@ -594,7 +594,7 @@ EnvValue =
 | `seq.draw.investigator` | 抽玩家牌 |
 | `seq.draw.investigator.d1_collect` … `d3_enter_hand` | 可拆调查员抽取步信封 |
 | `seq.draw.encounter` | 抽遭遇 |
-| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565：`slot=simultaneous`，`timing_word=when`） |
+| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565：`slot=simultaneous`，`timing_word=when`。个人版 *draw out* / 抽出时，牌在过渡区；抽取 = 流程开始） |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Register（12126）。Constant *+N [skill]*（01518）→ **展开 FoldStat**：`lifetime:while_in_play`（§2.2）· `stat:skill_combat` · `op:add` · `value:N` · `bearer:controller`；查询站 **MOD-Q-SKILL**。装载器由 Fold 字段推导 Store `BuffSpec`（MODIFIER）。**禁** env `buff_type`（Store 判别，非卡面 IR）；**禁** factory template 糖；**禁**降成 grant 另案；**禁**省略在场 lifetime |
@@ -936,3 +936,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-23 | **拆类型+地点集合糖**：`enemies_at` / `investigators_at` 不再规范；先 `matching.entity` 再 `at`（`location_of` 等）。装载拒绝旧集合名。01578 仍用 `env.enemy` |
 | 2026-12-23 | **外层键已标明实体**：`env.enemy` / `env.investigator` 的集合不写 `matching.entity`，地点过滤直接挂在集合上。删除 `exclude_massive`；默认包含庞大，明确排除时用 `keyword_exclude: ["massive"]` |
 | 2026-12-23 | **优先级比较**：同一可听位置内，能力/效果类型整体先于时点用语。显现 90 与 when 95 分维，不入同一队列 |
+| 2026-12-23 | 01565 个人版钉抽出 / draw out；抽出时牌在过渡区。抽取 = 流程开始 |

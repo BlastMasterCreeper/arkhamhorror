@@ -6518,10 +6518,12 @@
 
 原码 `01065` · source `arkham_rules::ability_ir` · pack `rcore`
 
-**EN**
+**EN**（印刷）
 
 > Fast. Play when you draw a non-weakness treachery card.
 > Cancel that card's revelation effect. Then, take 1 horror.
+
+**个人版**：*when you draw out* /「在你抽出…时」。抽出 = draw out，牌在过渡区。抽取 = draw，整条抽取流程开始。见 [`personal-card-text.md`](../reference/personal-card-text.md)。
 
 ```json
 [

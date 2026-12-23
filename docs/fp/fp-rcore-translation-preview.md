@@ -1293,10 +1293,22 @@ Hook = `(seq.enemy.attack, simultaneous, timing_word=would)`（个人版 *would 
 
 Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *Play when…*；可拆 G1；非整段 `seq.draw.encounter`）。
 
-**EN**
+印刷 *when you draw* 指牌已离开牌库。个人版钉 **抽出 / draw out**：时点是抽出时，牌在过渡区。**抽取 / draw** 仍只表示整条抽取流程开始。对照见 [personal-card-text · 01565](../reference/personal-card-text.md#01565--ward-of-protection守护结界)。
+
+**EN**（印刷）
 
 > Fast. Play when you draw a non-weakness treachery card.
 > Cancel that card's revelation effect. Then, take 1 horror.
+
+**个人版 EN**
+
+> Fast. Play when you **draw out** a non-weakness treachery card.
+> Cancel that card's revelation effect. Then, take 1 horror.
+
+**个人版 ZH**
+
+> 快速。在你**抽出**一张非弱点的诡计卡牌时打出。
+> 取消该卡牌的显现效果。然后，受到1点恐惧。
 
 ```json
 {
@@ -16247,6 +16259,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-23 | **01565**：个人版 *when you draw out* /「抽出时」；抽出 = 牌在过渡区。印刷 *when you draw* 仍作对照 |
 | 2026-12-23 | **时点字段拆分**：预览 `hook.slot` / compiled `phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
 | 2026-12-23 | **集合实体 / 庞大**：`env.enemy` 不写 `matching.entity`；删 `exclude_massive`，默认包含庞大 |
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
