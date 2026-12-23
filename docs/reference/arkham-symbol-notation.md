@@ -84,7 +84,7 @@
 
 ## 7. PDF 抽出字形 → 本标准
 
-[`arkham-grimoire-v1.0.md`](arkham-grimoire-v1.0.md) 与 [`2026-core-rulebook.md`](2026-core-rulebook.md) 由 PDF 抽取。官方图标字体落入 Unicode **私用区**，原文会显示成 `` / `󲆍` 等无法检索的方块。抽出脚本（`tools/pdf_to_markdown.py` / `tools/arkham_symbol_escape.py`）按 Grimoire p.47 图标页转义为本表记法。
+[`arkham-grimoire-v1.0.md`](arkham-grimoire-v1.0.md) 与 [`2026-core-rulebook.md`](2026-core-rulebook.md) 由 PDF 抽取。官方图标字体落入 Unicode **私用区**，原文会显示成 `` / `󲆍` 等无法检索的方块。抽出脚本（`tools/pdf_to_markdown.py` / `tools/arkham_symbol_escape.py`）按仓库内 Grimoire v1.0 抽出所用图标页转义为本表记法（v1.0 Quick Reference 为 p.47；现行 v1.2 Quick Reference 为 p.49）。
 
 | PDF 字形（BMP） | 本标准 |
 |---|---|
