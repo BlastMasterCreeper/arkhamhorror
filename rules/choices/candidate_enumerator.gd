@@ -174,8 +174,6 @@ static func _enum_enemies(
 static func _enemy_structure_ok(
 	filter: CandidateFilter, enemy: EnemyState, controller_id: StringName
 ) -> bool:
-	if filter.exclude_massive and enemy.massive:
-		return false
 	if filter.exclude_aloof and enemy.aloof:
 		return false
 	if filter.exclude_aloof_unengaged and enemy.aloof and enemy.engaged_with == &"":

@@ -444,8 +444,7 @@
                       "entity": "enemy",
                       "at": {
                         "lit": "01111"
-                      },
-                      "exclude_massive": false
+                      }
                     }
                   }
                 }

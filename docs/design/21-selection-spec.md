@@ -56,11 +56,10 @@ ChoiceBind → RulesMemory
 | `zones` | `hand` / `play` / `threat` / `encounter_discard` / … | 卡牌所在区（`card` 用） |
 | `at` | 寻址规格 | 地点约束：`controller_location` / `source_location` / `connecting` / `memory:<key>` / 具名地点 |
 | `traits` | `StringName[]` \| `{ all?, any?, none? }` | 特性极性：数组=`all`；`none`=*non-[[Elite]]* 等。**禁**平行 `trait_exclude` / `traits_any` / bool `elite` |
-| `keywords` / `keyword_exclude` | `StringName[]` | 印刷或 gained keyword |
+| `keywords` / `keyword_exclude` | `StringName[]` | 印刷或 gained keyword。默认包含庞大；规则或卡面明确排除时写 `keyword_exclude: ["massive"]` |
 | `card_types` | `asset` / `event` / `skill` / … | 卡牌类型 |
 | `exhausted` | `bool?` | `true`=仅横置；`false`=仅未横置；省略=不限 |
 | `engaged` | `bool?` | 敌人交战态 |
-| `exclude_massive` | `bool` | 默认 true（非巨大交战选敌时常排除） |
 | `exclude_aloof` | `bool` | 可选；Fight 入口等 |
 | `owned_by` | `controller` / `any` / inv id 规格 | **所有权**（牌组/弱点归属）；**≠** 动态控制 |
 | `controlled_by` | Val（标量或 `each_in` 集合） | 动态 **控制**（`controller_id`）；*controlled by investigator at your location* → `each_in{matching{entity:investigator, at:location_of(…)}}`。GD：`AbilityVal` + `CandidateEnumerator` 已求值；空 `controller_id` 不入选；**≠** `owned_by`/`owner_id` |
@@ -71,8 +70,8 @@ ChoiceBind → RulesMemory
 
 | preset | 展开 |
 |---|---|
-| `enemy_at_connecting` | `entity=enemy` + `at=connecting` + `exclude_massive=true` |
-| `enemy_at_controller_location` | `entity=enemy` + `at=controller_location` + `exclude_massive=true` |
+| `enemy_at_connecting` | `entity=enemy` + `at=connecting`（默认含庞大） |
+| `enemy_at_controller_location` | `entity=enemy` + `at=controller_location`（默认含庞大） |
 | `location_connecting` | `entity=location` + `at=connecting` |
 
 枚举在 **客观层**完成（Domain + Restriction）；Gate 只在已枚举的 `options` 上确认。
@@ -407,6 +406,7 @@ bind:
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.11 | 删除 `exclude_massive`；默认包含庞大。明确排除时用 `keyword_exclude: ["massive"]` |
 | 2026-10-09 | v0.10 | **落地 `pick_multi`**：基数校验、默认前 N / skip、`entity_list` bind、`for_each_memory` 消费列表 |
 | 2026-10-08 | v0.9 | **落地 `choice_optional`**：`OPTIONAL` 节点 + Gate `OPTIONAL_EFFECT`；编译糖 body/steps；Python `You may take N horror/damage` |
 | 2026-09-30 | v0.8 | **落地 N**：`CandidateFilter.preds` + `CandidatePreds`（field/op/value；少量 stat_query） |

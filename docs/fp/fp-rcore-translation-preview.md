@@ -1388,7 +1388,7 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
 
 粗体 **Evade.** → `action_type: evade`（能力属性）；描述可不改。effects 只填 **`seq.effect.evade`** `automatic`；**禁止**默认躲避尝试 / `seq.action.evade`。
 
-**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{matching{entity:enemy, at:location_of(controller)}}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
+**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{at:location_of(controller)}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
 
 **EN**
 
@@ -1416,14 +1416,10 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "matching": {
-                "entity": "enemy",
-                "at": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                },
-                "exclude_massive": false
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
               }
             }
           },
@@ -4702,8 +4698,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "memory": {
                             "key": "picked_location"
                           }
-                        },
-                        "exclude_massive": false
+                        }
                       }
                     }
                   }
@@ -15799,8 +15794,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "entity": "enemy",
                 "at": {
                   "lit": "01111"
-                },
-                "exclude_massive": false
+                }
               }
             }
           }
@@ -16254,6 +16248,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 日期 | 更新 |
 |---|---|
 | 2026-12-23 | **时点字段拆分**：预览 `hook.slot` / compiled `phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
+| 2026-12-23 | **集合实体 / 庞大**：`env.enemy` 不写 `matching.entity`；删 `exclude_massive`，默认包含庞大 |
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
 | 2026-12-22 | **检定拼装点**：`seq.skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
@@ -16335,7 +16330,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
-| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in matching enemy`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
+| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in{at:location_of(controller)}`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
 | 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | **Lean Ask**：无 `Ask.role`；无 wire `exclude_aloof_unengaged`（V 收口）；Evade 默认 `engaged_with:controller`；Fold 可扩 |
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段。自动失败＝技能视为 0；**只改成败** → fail_by 无意义 |

@@ -2846,8 +2846,7 @@
                             "memory": {
                               "key": "picked_location"
                             }
-                          },
-                          "exclude_massive": false
+                          }
                         }
                       }
                     },
@@ -7795,14 +7794,10 @@
             "investigator": "controller",
             "enemy": {
               "each_in": {
-                "matching": {
-                  "entity": "enemy",
-                  "at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
-                  },
-                  "exclude_massive": false
+                "at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
                 }
               }
             }
@@ -11616,8 +11611,7 @@ pack `core_encounter`
                   "entity": "enemy",
                   "at": {
                     "lit": "01111"
-                  },
-                  "exclude_massive": false
+                  }
                 }
               }
             }

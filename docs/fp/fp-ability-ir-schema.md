@@ -258,7 +258,7 @@ Val =
   | ControllerOf Val         # 卡的控制器；you defeat 用
   | ZoneOf Val               # lit in_play | out_of_play（place_is_in_play）
   | Char { of: Val, name }   # clues | remaining_sanity
-  | Count { set }            # investigators_in_game | cards_in_hand_of | matching{entity, at}
+  | Count { set }            # investigators_in_game | cards_in_hand_of | matching{entity, at}；外层键已是 enemy/investigator 时 each_in 直接挂 at，不写 entity
   | Memory { key }
 ```
 
@@ -430,7 +430,7 @@ EffIr =
   // Success / fail are **conditions** inside `in_st_7_batch`, not insert names.
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
 // **禁**卡面私货 `candidates.assigned`。多目标 / `assign_amount` 与其它卡同形：结构化 filter。
-CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
+CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, keywords?, keyword_exclude?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
 // entity ∈ enemy|investigator|location|card|**amount_leg**
 // `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
 // `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
@@ -508,8 +508,8 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 - **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask（candidates + bind），并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
   - **candidates**：只 stamp 效果自身约束；最终选项仍走 U–S–N–V（冷漠等靠 V，不 stamp `exclude_aloof_unengaged`）。
   - **Evade 默认宇宙**（**仅** `evasion_attempt` Ask）：`engaged_with: controller`（仅交战敌人）；**不是**同地点全员。**Fold** 可扩展候选范围。
-  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{matching{entity:enemy, at:location_of(controller)}}`（无 Ask；先取敌人集合再按地点过滤，含威胁区）。
-  - **Fight 默认宇宙**：同地点敌人；`exclude_massive` 默认勿误剔庞大（preset / 装载层）。
+  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{at:location_of(controller)}`（无 Ask；先取敌人集合再按地点过滤，含威胁区）。
+  - **Fight 默认宇宙**：同地点敌人；默认包含庞大。规则或卡面明确排除时写 `keyword_exclude: ["massive"]`，不设布尔开关。
 - **ST.7 批次**：仅在 `flow` `seq.skill_test` 的 `inserts` 写 `at: in_st_7_batch`。*If you succeed/fail* 写成体内 `if` + `{ "success": true/false }`，**禁止**再开成败槽名。**禁止** `flow.apply` 或把 `inserts` 挂在其它 `flow` 上；**禁止**旧构造 `{ "skill_test": { … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `in_st_7_batch` 失败支 + `amount: { "step": "fail_by" }`（单次累计）。需逐点选择/多步依赖的 → 该失败支里 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126 / 12128 逐点 Ask。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
@@ -542,7 +542,7 @@ EnvValue =
 | `"controller_location"` | `{ "location_of": { "ref": "controller" } }` |
 | `"source_location"` | `{ "location_of": { "ref": "source" } }` |
 | `"each_at_controller_location"` | `{ "each_in": { "matching": { "entity": "investigator", "at": { "location_of": { "ref": "controller" } } } } }` |
-| `"each_enemy_at_controller_location"` | `{ "each_in": { "matching": { "entity": "enemy", "at": { "location_of": { "ref": "controller" } }, "exclude_massive": false } } }` |
+| `"each_enemy_at_controller_location"` | 外层键已是 `enemy` 时：`{ "each_in": { "at": { "location_of": { "ref": "controller" } } } }`；其它座位：`{ "each_in": { "matching": { "entity": "enemy", "at": { "location_of": { "ref": "controller" } } } } }` |
 | `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
 | `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
 | `"attack_subject"` | 承伤溯源攻击：`{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`；已在攻击帧上：`{ "step": "subject" }` |
@@ -903,7 +903,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
-| 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in matching enemy`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in{at:location_of(controller)}`（无 Ask；engaged 宇宙仅 evasion_attempt） |
 | 2026-12-15 | **01156**：`(seq.framework.phase_boundary, simultaneous, timing_word=when)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
@@ -934,3 +934,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-17 | **GD IR 装载器**：`AbilitySpecIrLoader` → Descriptor（hook/cond/effects·ask）；`install_card`+入手 timed Fast；01522/01526 控制谓词可绑 |
 | 2026-12-23 | **时点字段拆分**：`slot` 只写 `simultaneous` / `resolve` / `after`；原用语写 `timing_word`；机器字面统一小写。对照 [15b](../design/15b-timing-word-priority.md) |
 | 2026-12-23 | **拆类型+地点集合糖**：`enemies_at` / `investigators_at` 不再规范；先 `matching.entity` 再 `at`（`location_of` 等）。装载拒绝旧集合名。01578 仍用 `env.enemy` |
+| 2026-12-23 | **外层键已标明实体**：`env.enemy` / `env.investigator` 的集合不写 `matching.entity`，地点过滤直接挂在集合上。删除 `exclude_massive`；默认包含庞大，明确排除时用 `keyword_exclude: ["massive"]` |

@@ -26,7 +26,6 @@ var exhausted: Variant = null
 var engaged: Variant = null
 ## 非空时覆盖 engaged：&"controller" = 与 controller 交战；其它 = 指定调查员 id。
 var engaged_with: StringName = &""
-var exclude_massive: bool = true
 var exclude_aloof: bool = false
 ## Fight：剔除 aloof 且未与任何人交战（engaged aloof 仍合法）。
 var exclude_aloof_unengaged: bool = false
@@ -48,22 +47,18 @@ static func from_preset(preset_id: StringName) -> CandidateFilter:
 		&"enemy_at_connecting":
 			f.entity = &"enemy"
 			f.at = &"connecting"
-			f.exclude_massive = true
 		&"enemy_at_controller_location":
 			f.entity = &"enemy"
 			f.at = &"controller_location"
-			f.exclude_massive = true
 		&"enemy_fight_target":
 			## 基础 Fight：同地点；含 massive；剔未交战 aloof。
 			f.entity = &"enemy"
 			f.at = &"controller_location"
-			f.exclude_massive = false
 			f.exclude_aloof_unengaged = true
 		&"enemy_evade_target":
 			## 基础 Evade：仅与自己交战（地点不限；通常同地）。
 			f.entity = &"enemy"
 			f.at = &""
-			f.exclude_massive = false
 			f.engaged_with = &"controller"
 		&"location_investigate_target":
 			f.entity = &"location"
@@ -111,8 +106,6 @@ static func _merge_dict(f: CandidateFilter, d: Dictionary) -> void:
 		f.controlled_by = d["controlled_by"]
 	if d.has("in"):
 		f.in_set = d["in"]
-	if d.has("exclude_massive"):
-		f.exclude_massive = bool(d["exclude_massive"])
 	if d.has("exclude_aloof"):
 		f.exclude_aloof = bool(d["exclude_aloof"])
 	if d.has("exclude_aloof_unengaged"):

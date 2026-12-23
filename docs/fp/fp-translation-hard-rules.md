@@ -5,6 +5,7 @@
 
 ## 0. 初版禁糖（硬）
 - **时点字段（2026-12-23）**：`hook.slot` / compiled `phase` 只写可听位置 `simultaneous` / `resolve` / `after`。原用语写 `timing_word`：`would` / `when` / `if` / `at` / `after` / `the first time`。`would` / `when` / `if` / `at` / `the first time` 的 slot 是 `simultaneous`；`after` 的 slot 是 `after`；打出、显现、行动效果体的 slot 是 `resolve`。大小写统一小写。对照表：`docs/design/15b-timing-word-priority.md`。
+- **集合实体（2026-12-23）**：外层键已是 `enemy` 或 `investigator` 时，集合不写 `"entity"`，地点过滤直接挂在 `each_in` 上。其它座位（`target` / `bearer` / `card` / `controlled_by` / `count.set` / Ask `filter`）仍写 `matching.entity`。删除 `exclude_massive`；默认包含庞大。规则或卡面明确排除时用 `keyword_exclude: ["massive"]`。
 - **At the end of the round**（01156）：hook=`(seq.framework.round_boundary, simultaneous, timing_word=at)`；Cond 钉 `boundary=ends` + 线索 &lt; 2×调查员数。**禁** `seq.ability.resolve` `after` 冒充。
 
 **第一遍转译不要写糖。** 能拆成 Val / CandidateFilter / 显式字段的，一律展尽。
@@ -68,7 +69,7 @@
 | Fold 动态量 | Register **`value` 只写 Int / Val**。动态读数用 **`value_bind`**（QueryQty，同 `difficulty_bind`）。禁 `"value": "agility"` / `"horror_on_controller"`；引擎不得把这类字符串当金额。锚 01687 / 01504 |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
 | Evade 候选 | **仅** `evasion_attempt` Ask：默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员。**不**套到自动躲避 / 静默 REPLACE |
-| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{matching{entity:enemy, at:location_of(controller)}}`（21 §3.1.4 非 choose；无 Ask）。同地点含威胁区交战敌（先取敌人集合再按地点过滤） |
+| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{at:location_of(controller)}`（21 §3.1.4 非 choose；无 Ask）。同地点含威胁区交战敌（先取敌人集合再按地点过滤） |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
 | 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`）；01578 属此（`action_type:evade` + 仅 automatic `enemy:each_in`） |
 | `fail_by` / `succeed_by` | **有意义时 ≥ 0**（成功 `fail_by=0`；禁负）。**自动失败**＝技能视为 0，`fail_by` 仍有意义。**只改成败、不改技能值** → `fail_by` **无意义**（禁用难度/0 冒充）。**不**开 IR 下限字段；*fail by X or less*（01579）=`success:false` ∧ `fail_by ≤ X`（依赖有意义的差值；**禁止**叠 `fail_by ≥ 1` 当地板）。`fail_by_at_least` 只校验阈值 **n≥1** |
@@ -125,7 +126,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - 2）**当前挂钩帧上的实体**（如 `seq.effect.move` 移动者、`seq.enemy.attack` 攻击者/目标、ST.3 揭示标记、`g1_draw` 抽到的卡）：直接用 `{"step": "subject"}` / `{"step": "target"}` 等通用 `Val::Step`；**禁止**发明 `"mover"`、`"step_subject"`、`"attack_subject"` 等一次性字面量。
   - 3）**跨出当前效果叶，读上层场合帧**：用 `{"causing": {"land": {"flow_id": "..."}, "step": "..."}}`（场合轴，与 `cause_source` 归因轴正交）。
   - 4）**问因果归属（是谁干的 / 什么牌造成的）**：用 `{"step": "cause_source"}`（配合 `controller_of` / `proj`）；多跳归因由运行时回溯，IR 不写特判。
-  - **集合指代**：用 `{"each_in": ...}` / `SetSpec::Matching(CandidateFilter)`，**禁止** `"all_enemies"` 等短语字面量。
+  - **集合指代**：用 `{"each_in": ...}`。外层键已是 `enemy` / `investigator` 时过滤直接挂在集合上；其它座位用 `SetSpec::Matching(CandidateFilter)`。**禁止** `"all_enemies"` 等短语字面量。
   - **延续原链 vs 另起新链**：伤害分摊/替代承伤延续原 `causing` 与 `cause_source`；触发出的新能力（如看门狗反伤）另起新 `cause_source` 且不继承原 `seq.enemy.attack`。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。

@@ -2291,7 +2291,9 @@ func _resolve_ir_env_vals(
 	if _game_ctx != null and _game_ctx.sequences != null:
 		steps = _game_ctx.sequences.merged_payload()
 	for k in params.keys():
-		params[k] = _resolve_ir_val_deep(params[k], inv_id, source_card_id, steps)
+		params[k] = _resolve_ir_val_deep(
+			params[k], inv_id, source_card_id, steps, _implied_set_entity(str(k))
+		)
 	## 已定实体目标：补 primary_id / enemy_id / card_id，供 deal/take_control 读。
 	for key in ["target", "card", "enemy", "subject"]:
 		if not params.has(key):
@@ -2319,20 +2321,23 @@ func _resolve_ir_val_deep(
 	raw: Variant,
 	inv_id: StringName,
 	source_card_id: StringName,
-	steps: Dictionary
+	steps: Dictionary,
+	implied_entity: StringName = &""
 ) -> Variant:
 	if typeof(raw) == TYPE_DICTIONARY:
 		var d: Dictionary = raw
 		if _looks_like_ability_val(d):
-			return AbilityVal.eval(d, _game_ctx, inv_id, steps, source_card_id)
+			return AbilityVal.eval(d, _game_ctx, inv_id, steps, source_card_id, implied_entity)
 		var out: Dictionary = {}
 		for k in d.keys():
-			out[k] = _resolve_ir_val_deep(d[k], inv_id, source_card_id, steps)
+			out[k] = _resolve_ir_val_deep(
+				d[k], inv_id, source_card_id, steps, _implied_set_entity(str(k))
+			)
 		return out
 	if raw is Array:
 		var arr: Array = []
 		for item in raw as Array:
-			arr.append(_resolve_ir_val_deep(item, inv_id, source_card_id, steps))
+			arr.append(_resolve_ir_val_deep(item, inv_id, source_card_id, steps, implied_entity))
 		return arr
 	## 字面 ref（controller / source / performing / …）。
 	## QueryQty / catalog 字面不在这里当实体 id 求值。
@@ -2380,6 +2385,12 @@ func _looks_like_ability_val(d: Dictionary) -> bool:
 		if d.has(k):
 			return true
 	return false
+
+
+func _implied_set_entity(key: String) -> StringName:
+	if key == "enemy" or key == "investigator":
+		return StringName(key)
+	return &""
 
 
 func _as_entity_id(raw: Variant) -> StringName:

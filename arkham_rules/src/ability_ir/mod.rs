@@ -445,24 +445,27 @@ pub enum CharName {
 
 /// Closed set language for [`Val::Count`] / [`Val::EachIn`].
 ///
-/// Take an entity set first (`matching.entity`), then filter by location with
-/// existing addressing (`matching.at` = `location_of` / `ref` / `memory` / `lit`).
+/// When the outer key already names `enemy` / `investigator`, hang location
+/// (and other feature filters) on the set: `{ "at": location_of(...) }`.
+/// Do **not** repeat `"entity"` there. Other seats (`target`, `bearer`, `card`,
+/// `controlled_by`, `count.set`, Ask `filter`) still write `matching.entity`.
 /// Do **not** bake type+location into set names (`enemies_at` / `investigators_at`).
 /// Hand seats stay composable [`Val`]s — do **not** bake `*_controller_location`
 /// into the set name.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SetSpec {
     InvestigatorsInGame,
     /// Cards in an investigator's hand (`ref` controller / …).
     CardsInHandOf(Box<Val>),
     /// Entities matching a structured [`CandidateFilter`] (composable set; no phrase sugar).
     Matching(Box<CandidateFilter>),
+    /// Filter hung on the set. Entity comes from the outer key (`enemy` / `investigator`).
+    KeyedFilter(Box<KeyedSetFilter>),
 }
 
 impl SetSpec {
     /// `matching` entity set, optionally filtered by location Val.
-    pub fn matching_at(entity: FilterEntity, at: Option<Val>, exclude_massive: Option<bool>) -> Self {
+    pub fn matching_at(entity: FilterEntity, at: Option<Val>) -> Self {
         Self::Matching(Box::new(CandidateFilter {
             entity,
             zones: Vec::new(),
@@ -472,17 +475,100 @@ impl SetSpec {
             controlled_by: None,
             card_types: Vec::new(),
             traits: None,
+            keywords: Vec::new(),
+            keyword_exclude: Vec::new(),
             revealed: None,
             other_than: None,
             max_level: None,
             story: None,
-            exclude_massive,
             engaged_with: None,
             card_code: None,
             no_enemies: None,
             max_remaining_sanity: None,
             r#in: None,
         }))
+    }
+
+    /// Set whose entity is supplied by outer key `enemy` / `investigator`.
+    pub fn keyed_at(at: Val) -> Self {
+        Self::KeyedFilter(Box::new(KeyedSetFilter {
+            at: Some(at),
+            ..KeyedSetFilter::default()
+        }))
+    }
+}
+
+impl Serialize for SetSpec {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::InvestigatorsInGame => serializer.serialize_str("investigators_in_game"),
+            Self::CardsInHandOf(who) => {
+                use serde::ser::SerializeMap;
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("cards_in_hand_of", who)?;
+                map.end()
+            }
+            Self::Matching(filter) => {
+                use serde::ser::SerializeMap;
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("matching", filter)?;
+                map.end()
+            }
+            Self::KeyedFilter(filter) => filter.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SetSpec {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        match value {
+            serde_json::Value::String(s) if s == "investigators_in_game" => {
+                Ok(Self::InvestigatorsInGame)
+            }
+            serde_json::Value::Object(map) => {
+                if map.contains_key("cards_in_hand_of") {
+                    if map.len() != 1 {
+                        return Err(serde::de::Error::custom(
+                            "cards_in_hand_of set must not carry extra fields",
+                        ));
+                    }
+                    let who: Val = serde_json::from_value(
+                        map.get("cards_in_hand_of")
+                            .cloned()
+                            .unwrap_or(serde_json::Value::Null),
+                    )
+                    .map_err(serde::de::Error::custom)?;
+                    return Ok(Self::CardsInHandOf(Box::new(who)));
+                }
+                if map.contains_key("matching") {
+                    if map.len() != 1 {
+                        return Err(serde::de::Error::custom(
+                            "matching set must not carry extra fields",
+                        ));
+                    }
+                    let filter: CandidateFilter = serde_json::from_value(
+                        map.get("matching")
+                            .cloned()
+                            .unwrap_or(serde_json::Value::Null),
+                    )
+                    .map_err(serde::de::Error::custom)?;
+                    return Ok(Self::Matching(Box::new(filter)));
+                }
+                if map.contains_key("entity") {
+                    return Err(serde::de::Error::custom(
+                        "set entity belongs on matching; outer key enemy/investigator hangs filters on the set",
+                    ));
+                }
+                let filter: KeyedSetFilter =
+                    serde_json::from_value(serde_json::Value::Object(map))
+                        .map_err(serde::de::Error::custom)?;
+                Ok(Self::KeyedFilter(Box::new(filter)))
+            }
+            other => Err(serde::de::Error::custom(format!(
+                "unsupported set spec: {other}"
+            ))),
+        }
     }
 }
 
@@ -1210,6 +1296,13 @@ pub struct CandidateFilter {
     /// Trait polarity (`all` / `any` / `none`); array shorthand = all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub traits: Option<TraitsConstraint>,
+    /// Printed or gained keywords the candidate must have.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    /// Keywords the candidate must not have. Massive exclusion uses
+    /// `keyword_exclude: ["massive"]` — there is no `exclude_massive` switch.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keyword_exclude: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1219,9 +1312,6 @@ pub struct CandidateFilter {
     /// `Some(false)` = exclude story assets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub story: Option<bool>,
-    /// Massive exclusion (connecting-location filters); fight keeps massive.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exclude_massive: Option<bool>,
     /// Evade universe: engaged with this seat (usually controller).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engaged_with: Option<Val>,
@@ -1238,6 +1328,49 @@ pub struct CandidateFilter {
     /// `each_in`, …). Multi-target Ask / `assign_amount` reuse this; **not** a
     /// card-specific candidates kind. For [`FilterEntity::AmountLeg`], `in` is the
     /// assigned-amount universe (must not be `step.subjects` — recipients ≠ points).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#in: Option<Val>,
+}
+
+/// Filter hung on a set whose outer key already names `enemy` or `investigator`.
+/// Same feature fields as [`CandidateFilter`], without `entity`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyedSetFilter {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exhausted: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owned_by: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controlled_by: Option<Val>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card_types: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traits: Option<TraitsConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keyword_exclude: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revealed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_than: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_level: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engaged_with: Option<Val>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_enemies: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_remaining_sanity: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#in: Option<Val>,
 }
@@ -1752,15 +1885,44 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
     }
 }
 
-fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
+fn implied_entity_for_env_key(key: &str) -> Option<FilterEntity> {
+    match key {
+        "enemy" => Some(FilterEntity::Enemy),
+        "investigator" => Some(FilterEntity::Investigator),
+        _ => None,
+    }
+}
+
+fn validate_set_spec(set: &SetSpec, implied: Option<FilterEntity>) -> Result<(), AbilityIrError> {
     match set {
         SetSpec::InvestigatorsInGame => Ok(()),
         SetSpec::CardsInHandOf(who) => validate_val(who),
-        SetSpec::Matching(f) => validate_filter(f),
+        SetSpec::Matching(f) => {
+            if implied.is_some() {
+                return Err(AbilityIrError::Serde(
+                    "outer key enemy/investigator already names the set; hang filters on the set and do not write matching.entity"
+                        .into(),
+                ));
+            }
+            validate_filter(f)
+        }
+        SetSpec::KeyedFilter(f) => {
+            if implied.is_none() {
+                return Err(AbilityIrError::Serde(
+                    "keyed set filter requires outer key enemy or investigator; other seats write matching.entity"
+                        .into(),
+                ));
+            }
+            validate_keyed_filter(f)
+        }
     }
 }
 
 fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
+    validate_val_implied(v, None)
+}
+
+fn validate_val_implied(v: &Val, implied: Option<FilterEntity>) -> Result<(), AbilityIrError> {
     match v {
         Val::Memory { key } if key.is_empty() => Err(AbilityIrError::MemoryEqEmptyKey),
         Val::Causing { land, .. } if land.flow_id.is_empty() => Err(AbilityIrError::EmptyFlowId),
@@ -1771,12 +1933,12 @@ fn validate_val(v: &Val) -> Result<(), AbilityIrError> {
         | Val::ZoneOf(of)
         | Val::Char { of, .. }
         | Val::ThreatAreaOf(of) => validate_val(of),
-        Val::Count { set } => validate_set_spec(set),
+        Val::Count { set } => validate_set_spec(set, None),
         Val::Mul(a, b) => {
             validate_val(a)?;
             validate_val(b)
         }
-        Val::EachIn(set) => validate_set_spec(set.as_ref()),
+        Val::EachIn(set) => validate_set_spec(set.as_ref(), implied),
         Val::Lit(_) | Val::Ref(_) | Val::Step(_) | Val::Causing { .. } | Val::Memory { .. } => {
             Ok(())
         }
@@ -1884,10 +2046,10 @@ fn validate_cast_flow_env(
             }
         }
     }
-    for v in env.values() {
+    for (key, v) in env {
         match v {
             EnvValue::Int(_) => {}
-            EnvValue::Val(val) => validate_val(val)?,
+            EnvValue::Val(val) => validate_val_implied(val, implied_entity_for_env_key(key))?,
             EnvValue::Str(s) => {
                 if EnvValue::is_banned_sugar(s) {
                     return Err(AbilityIrError::NestEnvBadRef(s.clone()));
@@ -2147,6 +2309,28 @@ fn validate_filter(f: &CandidateFilter) -> Result<(), AbilityIrError> {
             }
             Some(_) => {}
         }
+    }
+    Ok(())
+}
+
+fn validate_keyed_filter(f: &KeyedSetFilter) -> Result<(), AbilityIrError> {
+    if let Some(at) = &f.at {
+        validate_val(at)?;
+    }
+    if let Some(ob) = &f.owned_by {
+        validate_val(ob)?;
+    }
+    if let Some(cb) = &f.controlled_by {
+        validate_val(cb)?;
+    }
+    if let Some(ot) = &f.other_than {
+        validate_val(ot)?;
+    }
+    if let Some(ew) = &f.engaged_with {
+        validate_val(ew)?;
+    }
+    if let Some(inn) = &f.r#in {
+        validate_val(inn)?;
     }
     Ok(())
 }
@@ -3259,7 +3443,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
 ///
 /// Target structure (hard rules): silence-eats attempt → **no** Ask / no
 /// `engaged_with` evade-candidate universe. Card text *all enemies at your
-/// location* → `env.enemy: each_in{matching{entity:enemy, at:location_of(controller), exclude_massive:false}}`
+/// location* → `env.enemy: each_in{at:location_of(controller)}`
 /// (SetSpec; 21 §3.1.4 each≠choose). Kernel param is **`enemy`** (≠ generic
 /// `target`; aligns EvadeSpec.enemy_id / skill_test env.enemy).
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
@@ -3283,14 +3467,10 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "matching": {
-                "entity": "enemy",
-                "at": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
-                },
-                "exclude_massive": false
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
               }
             }
           },
@@ -6171,8 +6351,7 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
                           "memory": {
                             "key": "picked_location"
                           }
-                        },
-                        "exclude_massive": false
+                        }
                       }
                     }
                   }
@@ -15049,8 +15228,7 @@ pub const TRAPPED_01108_ACT_JSON: &str = r#"{
                 "entity": "enemy",
                 "at": {
                   "lit": "01111"
-                },
-                "exclude_massive": false
+                }
               }
             }
           }
@@ -18531,8 +18709,7 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
                   "location_of": {
                     "ref": "source"
                   }
-                },
-                "exclude_massive": false
+                }
               }
             }
           }
@@ -19698,8 +19875,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                       "location_of": {
                         "ref": "controller"
                       }
-                    },
-                    "exclude_massive": false
+                    }
                   }
                 }
               }
@@ -23647,7 +23823,6 @@ mod tests {
                             Some(&Val::each_in(SetSpec::matching_at(
                                 FilterEntity::Investigator,
                                 Some(Val::location_of(Val::entity(EntityRef::Controller))),
-                                None,
                             ))),
                             "controlled by an investigator at your location"
                         );
@@ -23985,7 +24160,9 @@ mod tests {
                 );
                 assert_eq!(
                     env.get("enemy"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Controller))), Some(false)))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::keyed_at(
+                        Val::location_of(Val::entity(EntityRef::Controller))
+                    ))))
                 );
             }
             other => panic!("expected effect.evade flow, got {other:?}"),
@@ -25449,7 +25626,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.deal");
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Investigator, Some(Val::location_of(Val::entity(EntityRef::Controller))), None))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Investigator, Some(Val::location_of(Val::entity(EntityRef::Controller)))))))
                 );
             }
             other => panic!("expected nest, got {other:?}"),
@@ -25769,7 +25946,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Source))), Some(false)))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Source)))))))
                 );
             }
             other => panic!("expected heal nest, got {other:?}"),
@@ -26192,7 +26369,7 @@ mod tests {
                     pred.normalize(),
                     Cond::Tagged(CondTagged::Cmp {
                         left: Val::Count {
-                            set: SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Controller))), Some(false)),
+                            set: SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Controller)))),
                         },
                         op: CmpOp::Ge,
                         right: Val::lit_int(1),
@@ -27681,5 +27858,64 @@ mod tests {
         .unwrap();
         assert_eq!(legacy_if.hook.slot, HookSlot::Simultaneous);
         assert_eq!(legacy_if.hook.timing_word.as_deref(), Some("if"));
+    }
+
+    #[test]
+    fn keyed_set_omits_entity_and_rejects_exclude_massive() {
+        let keyed = load_ability_json(CUNNING_DISTRACTION_01578_PLAY_JSON).expect("01578 keyed");
+        match &keyed.effects.steps[0] {
+            EffIr::Flow { env, .. } => match env.get("enemy") {
+                Some(EnvValue::Val(Val::EachIn(set))) => {
+                    assert!(matches!(set.as_ref(), SetSpec::KeyedFilter(_)));
+                }
+                other => panic!("expected keyed each_in, got {other:?}"),
+            },
+            other => panic!("expected flow, got {other:?}"),
+        }
+
+        let repeated = r#"{
+          "ability_id":"play:0","ability_kind":"play","action_type":"evade",
+          "hook":{"flow_id":"seq.ability.resolve","slot":"resolve"},
+          "condition":{"always":null},"limit":"unlimited","costs":[],
+          "effects":[{"flow":{"flow_id":"seq.effect.evade","env":{
+            "mode":"automatic",
+            "enemy":{"each_in":{"matching":{"entity":"enemy","at":{"location_of":{"ref":"controller"}}}}},
+            "investigator":"controller"
+          }}}]
+        }"#;
+        let err = load_ability_json(repeated).expect_err("repeat entity");
+        assert!(
+            err.to_string().contains("matching.entity") || err.to_string().contains("enemy/investigator"),
+            "{err}"
+        );
+
+        let massive_switch = r#"{
+          "ability_id":"play:0","ability_kind":"play","action_type":"evade",
+          "hook":{"flow_id":"seq.ability.resolve","slot":"resolve"},
+          "condition":{"always":null},"limit":"unlimited","costs":[],
+          "effects":[{"flow":{"flow_id":"seq.effect.evade","env":{
+            "mode":"automatic",
+            "enemy":{"each_in":{"at":{"location_of":{"ref":"controller"}},"exclude_massive":false}},
+            "investigator":"controller"
+          }}}]
+        }"#;
+        assert!(
+            load_ability_json(massive_switch).is_err(),
+            "exclude_massive must be rejected"
+        );
+
+        let keyed_under_target = r#"{
+          "ability_id":"forced:0","ability_kind":"forced",
+          "hook":{"flow_id":"seq.effect.deal","slot":"resolve"},
+          "condition":{"always":null},"limit":"unlimited","costs":[],
+          "effects":[{"flow":{"flow_id":"seq.effect.deal","env":{
+            "kind":"damage","amount":1,
+            "target":{"each_in":{"at":{"location_of":{"ref":"controller"}}}}
+          }}}]
+        }"#;
+        assert!(
+            load_ability_json(keyed_under_target).is_err(),
+            "target seat must name matching.entity"
+        );
     }
 }
