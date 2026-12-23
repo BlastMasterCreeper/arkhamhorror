@@ -268,7 +268,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.phase_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "all": [
@@ -314,7 +314,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "eq": [
@@ -707,7 +707,8 @@
         "trigger": "After you enter the Attic",
         "template": "take_horror",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       }
     ],
     "ability_spec_ir": [
@@ -716,7 +717,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -810,7 +811,8 @@
         "trigger": "After you enter the Cellar",
         "template": "take_damage",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       }
     ],
     "ability_spec_ir": [
@@ -819,7 +821,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -1077,7 +1079,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -2342,7 +2344,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -2819,7 +2821,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -3156,7 +3158,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.evade",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -3919,7 +3921,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -4056,7 +4058,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -4454,7 +4456,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "all": [
@@ -4572,7 +4574,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.turn.end",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "always": null
@@ -5157,7 +5159,8 @@
           "on_success": {
             "template": "discard_source"
           }
-        }
+        },
+        "phase": "at"
       }
     ],
     "ability_spec_ir": [
@@ -5222,7 +5225,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.turn.end",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "eq": [
@@ -5334,7 +5337,8 @@
         "ability_kind": "forced",
         "status": "effect_only",
         "trigger": "At the end of the round",
-        "template": "discard_source"
+        "template": "discard_source",
+        "phase": "at"
       }
     ],
     "ability_spec_ir": [
@@ -5398,7 +5402,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "eq": [
@@ -5696,7 +5700,8 @@
         "ability_kind": "forced",
         "status": "effect_only",
         "trigger": "After attached location is successfully investigated",
-        "template": "discard_source"
+        "template": "discard_source",
+        "phase": "after"
       }
     ],
     "ability_spec_ir": [
@@ -5767,7 +5772,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -5858,7 +5863,8 @@
         "status": "effect_only",
         "trigger": "After Acolyte enters play",
         "template": "place_doom_on_source",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ],
     "spawn_instruction": {
@@ -5871,7 +5877,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -5982,7 +5988,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.phase_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "all": [
@@ -6755,7 +6761,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -7021,7 +7027,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "WHEN"
+          "slot": "at"
         },
         "condition": {
           "eq": [
@@ -7107,7 +7113,8 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "target": "each_at_source_location"
+        "target": "each_at_source_location",
+        "phase": "when"
       }
     ],
     "ability_spec_ir": [
@@ -7116,7 +7123,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.defeat",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -7208,7 +7215,8 @@
         "trigger": "After Young Deep One engages you",
         "template": "take_horror",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       }
     ],
     "prey_instruction": {
@@ -7223,7 +7231,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.engage",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [

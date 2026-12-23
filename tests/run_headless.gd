@@ -6217,7 +6217,7 @@ func _test_adb_guard_dog_e2e() -> bool:
 
 
 func _test_adb_ir_load_01684() -> bool:
-	## 01684：用语 would 订同时拍 + assign_amount max_total 5 + cancel_damage_horror。
+	## 01684：卡面 when 订同时拍 + assign_amount max_total 5 + cancel_damage_horror。
 	ArkhamDbCardLoader.load_revised_core()
 	if not CardRegistry.has_ability_spec_ir(&"01684"):
 		return false
@@ -6228,7 +6228,7 @@ func _test_adb_ir_load_01684() -> bool:
 	var hook_ok := (
 		d.hook_flow_id == &"seq.effect.deal"
 		and d.phase == AhcEnums.SequencePhase.WHEN
-		and d.timing_word == &"would"
+		and d.timing_word == &"when"
 		and not d.rewrite_head
 		and d.match_kind == &"damage"
 	)
@@ -6267,7 +6267,7 @@ func _install_01684_in_hand(h: RuleTestHarness) -> StringName:
 
 
 func _test_adb_01684_e2e() -> bool:
-	## 01684：同时拍 would 打出 → 从已分配腿减点 → Then 获等量资源。
+	## 01684：同时拍 when 打出 → 从已分配腿减点 → Then 获等量资源。
 	var h := RuleTestHarness.new(42)
 	if not h.prepare_action_phase():
 		return false

@@ -110,7 +110,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.enemy.defeat",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -499,7 +499,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.effect.deal",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -654,7 +654,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_3_reveal",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "performing_is": "controller"
@@ -1012,7 +1012,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -1176,7 +1176,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.effect.discover_clue",
-          "slot": "WOULD"
+          "slot": "would"
         },
         "condition": {
           "all": [
@@ -1228,7 +1228,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.scenario.resolution",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "cmp": {
@@ -1558,7 +1558,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.turn.begin",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -1715,7 +1715,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.scenario.resolution",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "cmp": {
@@ -1797,7 +1797,8 @@
         "status": "effect_only",
         "trigger": "After you play a [[Spell]] card",
         "template": "draw",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ],
     "duplicate_of": "01012",
@@ -1807,7 +1808,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.play_card",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -1932,7 +1933,7 @@
         "active_zone": "hand",
         "hook": {
           "flow_id": "seq.turn.end",
-          "slot": "WHEN"
+          "slot": "if"
         },
         "condition": {
           "all": [
@@ -2062,7 +2063,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.discard_card",
-          "slot": "WOULD"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -2372,7 +2373,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -2828,7 +2829,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -3160,7 +3161,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.effect.deal",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -3257,7 +3258,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.enemy.defeat",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -3329,7 +3330,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -4048,7 +4049,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -4328,7 +4329,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -4443,7 +4444,8 @@
         "status": "effect_only",
         "trigger": "After you successfully investigate",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ],
     "duplicate_of": "01033",
@@ -4480,7 +4482,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -4935,7 +4937,8 @@
         "ability_kind": "forced",
         "status": "effect_only",
         "trigger": "When an investigator leaves attached location",
-        "template": "discard_source"
+        "template": "discard_source",
+        "phase": "when"
       }
     ],
     "duplicate_of": "01038",
@@ -5005,7 +5008,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -5291,7 +5294,8 @@
         "ability_kind": "reaction",
         "status": "effect_only",
         "trigger": "When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna",
-        "template": "discard_source"
+        "template": "discard_source",
+        "phase": "when"
       }
     ],
     "duplicate_of": "01041",
@@ -5301,7 +5305,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "WHEN"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -5908,7 +5912,7 @@
           }
         ],
         "match_kind": "reveal_chaos_token",
-        "phase": "WHEN",
+        "phase": "after",
         "timing": "when_reveal_chaos_token"
       }
     ],
@@ -5919,7 +5923,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.effect.evade",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -6150,7 +6154,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -6718,7 +6722,7 @@
         "ability_kind": "skill",
         "hook": {
           "flow_id": "seq.skill_test.st_8_end",
-          "slot": "WOULD"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -7030,7 +7034,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.skill_test.st_3_reveal",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -7234,7 +7238,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -7608,7 +7612,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -7765,7 +7769,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -8001,7 +8005,8 @@
         "status": "effect_only",
         "trigger": "After Arcane Initiate enters play",
         "template": "place_doom_on_source",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ],
     "duplicate_of": "01063",
@@ -8011,7 +8016,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -8219,7 +8224,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.draw.encounter.g1_draw",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "all": [
@@ -8579,7 +8584,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.framework.phase_boundary",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -8983,7 +8988,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_3_reveal",
-          "slot": "WOULD"
+          "slot": "would"
         },
         "condition": {
           "performing_is": "controller"
@@ -9024,7 +9029,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -9185,7 +9190,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -9508,7 +9513,7 @@
           }
         ],
         "match_kind": "reveal_chaos_token",
-        "phase": "WHEN",
+        "phase": "after",
         "timing": "when_reveal_chaos_token"
       }
     ],
@@ -9519,7 +9524,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -9884,7 +9889,7 @@
         "ability_kind": "play",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -9966,7 +9971,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "WOULD"
+          "slot": "would"
         },
         "condition": {
           "all": [
@@ -10202,7 +10207,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -10314,7 +10319,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.effect.evade",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -10418,7 +10423,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "WOULD"
+          "slot": "would"
         },
         "condition": {
           "all": [
@@ -10925,7 +10930,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -11824,7 +11829,7 @@
         "amount": 1,
         "direct": true,
         "match_kind": "damage",
-        "phase": "AFTER",
+        "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "horror",
         "take_self": true
@@ -11880,7 +11885,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.deal",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -12009,7 +12014,7 @@
         "amount": 1,
         "direct": true,
         "match_kind": "damage",
-        "phase": "AFTER",
+        "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "damage",
         "take_self": true
@@ -12065,7 +12070,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.deal",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -12276,7 +12281,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "eq": [
@@ -12516,7 +12521,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -12639,7 +12644,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.effect.deal",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -12992,7 +12997,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -13230,7 +13235,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -13569,7 +13574,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -13784,7 +13789,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -13996,7 +14001,7 @@
         "ability_kind": "keyword",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "AFTER"
+          "slot": "after"
         },
         "condition": {
           "all": [
@@ -14101,7 +14106,7 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "eq": [
@@ -14213,7 +14218,7 @@
         "play_form": "fast_timing",
         "hook": {
           "flow_id": "seq.skill_test.st_3_reveal",
-          "slot": "WOULD"
+          "slot": "when"
         },
         "condition": {
           "all": [

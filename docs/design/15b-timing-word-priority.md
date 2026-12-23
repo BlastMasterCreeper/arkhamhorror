@@ -55,7 +55,7 @@
 | `the first time` / `The first time …` | 可听位置同时；无其它用语时按 `when`（优先级 1） | `first_time`；若写 `each turn` 再加每回合一次 |
 | `when` / `would` / `at` / `after` | 按 §2 | 不把时点写进条件 |
 
-翻译 JSON 继续写原词或既有 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER`）。装载器两种都认，折算结果相同。
+已译卡的翻译 JSON 写原词（`would` / `when` / `if` / `at` / `after` / `the first time`）。`RESOLVE` 不是时点用语，仍表示框架/显现/打出效果体砖。装载器仍接受旧 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER`），折算结果相同。
 
 ## 4. 优先级两维
 

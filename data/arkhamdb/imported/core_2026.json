@@ -182,7 +182,8 @@
         "trigger": "After you deal damage to an enemy",
         "template": "take_damage",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       }
     ]
   },
@@ -237,7 +238,8 @@
         "status": "partial",
         "trigger": "After you successfully investigate",
         "template": "draw",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ],
     "elder_sign": {
@@ -888,7 +890,8 @@
         "status": "effect_only",
         "trigger": "After you defeat an enemy, exhaust Logan Hastings",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ]
   },
@@ -1233,7 +1236,8 @@
         "status": "effect_only",
         "trigger": "After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ]
   },
@@ -1685,7 +1689,8 @@
         "status": "effect_only",
         "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ]
   },
@@ -1821,7 +1826,8 @@
         "status": "effect_only",
         "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "after"
       }
     ]
   },
@@ -2075,7 +2081,7 @@
           }
         ],
         "match_kind": "damage",
-        "phase": "AFTER",
+        "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "either",
         "take_self": true
@@ -2344,7 +2350,7 @@
         ],
         "translation": "full_expand",
         "match_kind": "reveal_chaos_token",
-        "phase": "WOULD",
+        "phase": "would",
         "timing": "would_reveal_chaos_token"
       }
     ],
@@ -3095,7 +3101,8 @@
         "status": "effect_only",
         "trigger": "When the investigation phase ends, if The Nameless Lurker is ready and has no doom on it",
         "template": "place_doom_on_source",
-        "amount": 1
+        "amount": 1,
+        "phase": "when"
       }
     ],
     "spawn_instruction": {
@@ -3166,7 +3173,8 @@
         "trigger": "After an enemy enters (moves into or spawns at) your location",
         "template": "take_horror",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       },
       {
         "segment_index": 2,
@@ -3248,7 +3256,8 @@
         "trigger": "After you spend 1 or more resources",
         "template": "take_damage",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "after"
       },
       {
         "segment_index": 2,
@@ -3329,7 +3338,8 @@
         "trigger": "The first time you move each turn",
         "template": "take_damage",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "the first time"
       },
       {
         "segment_index": 2,
