@@ -170,6 +170,7 @@ func shuffle_encounter_discard_into_deck() -> void:
 		var card := _state.registry.get_card(card_id)
 		if card != null:
 			card.zone = AhcEnums.Zone.DECK
+			FaceVisibilitySync.after_return_to_deck(self, card_id)
 	_state.encounter_deck = _state.encounter_discard.duplicate()
 	_state.encounter_deck.shuffle()
 	_state.encounter_discard.clear()
@@ -207,8 +208,9 @@ func pop_deck_top(inv_id: StringName) -> StringName:
 	return card_id
 
 
-## 信息层 Reveal（FaceAudience）——不是物理状态原语。
+## 信息原语 · Reveal（FaceAudience）。
 ## 惯例：Reveal 时常伴随物理 ③ 翻到 A（可见性与面向仍正交；hide 不翻面）。
+## 地点 / 场景密谋 Face B 等手续同步走 write_audience_*，不翻面。
 func reveal_to_controller(card_id: StringName, controller_id: StringName) -> bool:
 	if not _information.reveal_to_controller(card_id, controller_id):
 		return false
@@ -225,6 +227,19 @@ func reveal_to_all(card_id: StringName) -> bool:
 
 func hide_from_all(card_id: StringName) -> bool:
 	## 仅信息层可见性；不翻面。
+	return _information.hide_from_all(card_id)
+
+
+## 手续同步用：只写 audience，不翻面。
+func write_audience_controller(card_id: StringName, controller_id: StringName) -> bool:
+	return _information.reveal_to_controller(card_id, controller_id)
+
+
+func write_audience_all(card_id: StringName) -> bool:
+	return _information.reveal_to_all(card_id)
+
+
+func write_audience_hidden(card_id: StringName) -> bool:
 	return _information.hide_from_all(card_id)
 
 
@@ -327,8 +342,12 @@ func commit_enter_hand(card_id: StringName, inv_id: StringName) -> bool:
 		if card == null:
 			return false
 	if CardRegistry.enter_hand_zone(card.id.definition_id) == AhcEnums.Zone.LIMBO:
+		FaceVisibilitySync.after_enter_hand_transit(self, card_id, inv_id)
 		return true
-	return move_card(card_id, CardSlot.hand_bottom(inv_id))
+	if not move_card(card_id, CardSlot.hand_bottom(inv_id)):
+		return false
+	FaceVisibilitySync.after_commit_enter_hand(self, card_id, inv_id)
+	return true
 
 
 func enter_hand_from_deck(card_id: StringName, inv_id: StringName) -> bool:
@@ -366,6 +385,7 @@ func commit_enter_threat_area(card_id: StringName, inv_id: StringName) -> bool:
 	card.zone = AhcEnums.Zone.PLAY_AREA
 	_mirror_move_to_zone(card, AhcEnums.Zone.THREAT_AREA, inv_id)
 	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.PLAY_AREA)
+	FaceVisibilitySync.after_enter_play(self, card_id)
 	return true
 
 
@@ -391,9 +411,9 @@ func _discard_resolved_card(card_id: StringName, controller_id: StringName) -> b
 		return false
 	match CardRegistry.limbo_discard_pile(card.id.definition_id, card.face):
 		&"encounter_discard":
-			return move_card(card_id, CardSlot.encounter_discard_top())
+			return discard_to_slot(card_id, CardSlot.encounter_discard_top())
 		_:
-			return move_card(card_id, CardSlot.discard_top(controller_id))
+			return discard_to_slot(card_id, CardSlot.discard_top(controller_id))
 
 
 ## dry-run / 模拟器用。生产抽牌走 `DrawInvestigatorService`（seq.draw.investigator）。
@@ -427,6 +447,7 @@ func shuffle_discard_into_deck(inv_id: StringName) -> void:
 		var card := _state.registry.get_card(card_id)
 		if card:
 			card.zone = AhcEnums.Zone.DECK
+			FaceVisibilitySync.after_return_to_deck(self, card_id)
 	inv.deck = inv.discard.duplicate()
 	inv.deck.shuffle()
 	inv.discard.clear()
@@ -434,7 +455,23 @@ func shuffle_discard_into_deck(inv_id: StringName) -> void:
 
 
 func discard_from_hand(card_id: StringName, inv_id: StringName) -> bool:
-	return move_card(card_id, CardSlot.discard_top(inv_id))
+	return discard_to_slot(card_id, CardSlot.discard_top(inv_id))
+
+
+## 弃置手续：区划进弃牌堆后公开牌面。不从 zone 推断其它去向。
+func discard_to_slot(card_id: StringName, to: CardSlot) -> bool:
+	if not move_card(card_id, to):
+		return false
+	FaceVisibilitySync.after_discard(self, card_id)
+	return true
+
+
+## 胜利展示手续：进胜利区后公开牌面。
+func enter_victory_display(card_id: StringName) -> bool:
+	if not move_card(card_id, CardSlot.victory_display()):
+		return false
+	FaceVisibilitySync.after_victory(self, card_id)
+	return true
 
 
 func _enter_limbo(card_id: StringName, controller_id: StringName) -> bool:
@@ -503,6 +540,7 @@ func move_to_set_aside(card_id: StringName) -> bool:
 	card.zone = AhcEnums.Zone.SET_ASIDE
 	_mirror_move_to_zone(card, AhcEnums.Zone.SET_ASIDE, card.owner_id)
 	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.SET_ASIDE)
+	FaceVisibilitySync.after_set_aside(self, card_id)
 	return true
 
 
@@ -518,6 +556,7 @@ func remove_from_game(card_id: StringName) -> bool:
 	card.zone = AhcEnums.Zone.REMOVED_FROM_GAME
 	_mirror_move_to_zone(card, AhcEnums.Zone.REMOVED_FROM_GAME, card.owner_id)
 	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.REMOVED_FROM_GAME)
+	FaceVisibilitySync.after_remove_from_game(self, card_id)
 	return true
 
 

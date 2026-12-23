@@ -48,12 +48,14 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 				found.append(card_id)
 	## 搜寻期间对控制者临时揭示；结束后未取出的牌 hide（07-primitives · Search）。
 	var prev_controllers: Dictionary = {}
+	var prev_audiences: Dictionary = {}
 	if game_ctx.mutator != null and controller != &"":
 		for card_id in viewed:
 			var card := game_ctx.state.registry.get_card(card_id)
 			if card == null:
 				continue
 			prev_controllers[card_id] = card.controller_id
+			prev_audiences[card_id] = card.face_visibility.audience
 			game_ctx.mutator.reveal_to_controller(card_id, controller)
 	## 有合格对象则必须找到（Grimoire）；take 时按 take_count 取出 → limbo。
 	var take_count := int(params.get("take_count", 0))
@@ -63,15 +65,23 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			var card_id: StringName = found[i]
 			if game_ctx.mutator.enter_limbo(card_id, controller):
 				taken.append(card_id)
-	## 未取出：恢复未知 + 原 controller（搜寻不改库内牌归属）。
+	## 未取出：恢复搜寻前 audience + 原 controller（弃牌堆已公开者不得被搜完 hide）。
 	if game_ctx.mutator != null:
 		for card_id in viewed:
 			if taken.has(card_id):
 				continue
-			game_ctx.mutator.hide_from_all(card_id)
 			var rest := game_ctx.state.registry.get_card(card_id)
+			var prev_ctrl: StringName = &""
+			if prev_controllers.has(card_id):
+				prev_ctrl = prev_controllers[card_id] as StringName
+			var prev_aud: AhcEnums.FaceAudience = AhcEnums.FaceAudience.HIDDEN_ALL
+			if prev_audiences.has(card_id):
+				prev_aud = prev_audiences[card_id] as AhcEnums.FaceAudience
+			FaceVisibilitySync.restore_audience(
+				game_ctx.mutator, card_id, prev_aud, prev_ctrl
+			)
 			if rest != null and prev_controllers.has(card_id):
-				rest.controller_id = prev_controllers[card_id] as StringName
+				rest.controller_id = prev_ctrl
 	## 搜了牌库 → 洗该库（整库 / 顶 N 皆然；弃牌堆不洗）。
 	for area in areas:
 		if area == AREA_INVESTIGATOR_DECK or area == AREA_ENCOUNTER_DECK:

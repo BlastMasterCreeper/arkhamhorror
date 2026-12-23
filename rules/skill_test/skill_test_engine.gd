@@ -97,6 +97,8 @@ func commit_card(ctx: SkillTestContext, from_inv: StringName, card_id: StringNam
 	ctx.committed.append(CommittedCard.create(card_id, from_inv, bonus))
 	if from_inv != ctx.performing_investigator:
 		ctx.ally_committed = true
+	if _game_ctx != null and _game_ctx.mutator != null:
+		FaceVisibilitySync.after_commit(_game_ctx.mutator, card_id)
 	return {"ok": true}
 
 
@@ -594,6 +596,8 @@ func _discard_committed(ctx: SkillTestContext) -> void:
 		inv.hand.erase(commit.card_id)
 		card.zone = AhcEnums.Zone.DISCARD
 		inv.discard.append(commit.card_id)
+		if _game_ctx != null and _game_ctx.mutator != null:
+			FaceVisibilitySync.after_discard(_game_ctx.mutator, commit.card_id)
 
 
 func _apply_token_effect(ctx: SkillTestContext, token: ChaosToken) -> void:

@@ -502,8 +502,10 @@ static func _discard_card_instance(
 			return false
 		if game_ctx.mutator.discard_from_hand(card_id, card.owner_id):
 			return true
-		return game_ctx.mutator.move_card(card_id, CardSlot.discard_top(card.owner_id))
+		return game_ctx.mutator.discard_to_slot(card_id, CardSlot.discard_top(card.owner_id))
 	## 无弃牌堆去向（双面议程/场景等）→ 从游戏中移除。
+	if game_ctx.mutator != null:
+		return game_ctx.mutator.remove_from_game(card_id)
 	card.zone = AhcEnums.Zone.REMOVED_FROM_GAME
 	if game_ctx.state != null and not game_ctx.state.removed_from_game.has(card_id):
 		game_ctx.state.removed_from_game.append(card_id)

@@ -112,6 +112,8 @@ func spawn_engaged(game_ctx: GameContext, card_id: StringName, drawer_id: String
 	if not inv.threat_area.has(card_id):
 		inv.threat_area.append(card_id)
 	_mark_card_in_play(game_ctx, card_id)
+	if game_ctx != null and game_ctx.mutator != null:
+		FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 	EngagementStatus.grant(game_ctx, card_id, drawer_id)
 	_log.log(
 		AhcEnums.LogCategory.SCENARIO,
@@ -135,6 +137,8 @@ func spawn_at_location(
 	if not materialize.get("ok", false):
 		return materialize
 	_mark_card_in_play(game_ctx, card_id)
+	if game_ctx != null and game_ctx.mutator != null:
+		FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 	var spawned := _state.registry.get_enemy(card_id)
 	if spawned != null and spawned.massive:
 		MassiveEngagement.sync_for_enemy(game_ctx, card_id)
@@ -184,9 +188,9 @@ func discard_spawn_failed(game_ctx: GameContext, card_id: StringName) -> Diction
 	if _state.registry.get_enemy(card_id) != null:
 		_state.registry.unregister_enemy(card_id)
 	if card.owner_id == &"encounter":
-		game_ctx.mutator.move_card(card_id, CardSlot.encounter_discard_top())
+		game_ctx.mutator.discard_to_slot(card_id, CardSlot.encounter_discard_top())
 	else:
-		game_ctx.mutator.move_card(card_id, CardSlot.discard_top(card.owner_id))
+		game_ctx.mutator.discard_to_slot(card_id, CardSlot.discard_top(card.owner_id))
 	_log.log(AhcEnums.LogCategory.SCENARIO, "spawn_failed_discard", {"card_id": card_id})
 	return {"ok": true, "discarded": true, "card_id": card_id}
 

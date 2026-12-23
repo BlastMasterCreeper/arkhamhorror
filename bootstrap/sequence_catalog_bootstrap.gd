@@ -958,6 +958,9 @@ static func _nest_enter_hand_revelations(
 			var card := game_ctx.state.registry.get_card(cid) if game_ctx.state != null else null
 			if card != null and card.zone != AhcEnums.Zone.HAND and card.zone != AhcEnums.Zone.TRANSIT:
 				game_ctx.mutator.enter_transit(cid, controller_id)
+			FaceVisibilitySync.after_enter_hand_transit(
+				game_ctx.mutator, cid, controller_id
+			)
 		if abilities.has_revelation(game_ctx, cid):
 			if game_ctx.sequences == null:
 				push_error("seq.enter_hand: no ResolutionSequenceStack; vacuum refused")

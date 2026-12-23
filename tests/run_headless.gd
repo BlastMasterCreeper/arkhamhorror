@@ -481,6 +481,18 @@ func _initialize() -> void:
 	_run_test("ACT-CAT-02 action gain fires after_gain_resource", _test_act_catalog_gain_after_listener)
 	_run_test("VIS-01 draw reveal before hand", _test_vis_draw_reveal_before_hand)
 	_run_test("VIS-02 draw face known to controller only", _test_vis_draw_controller_only)
+	_run_test("VIS-03 enter_hand controller only", _test_vis_enter_hand_controller_only)
+	_run_test("VIS-04 play asset face known to all", _test_vis_play_asset_all)
+	_run_test("VIS-05 play event discard face known to all", _test_vis_play_event_discard_all)
+	_run_test("VIS-06 discard from hand face known to all", _test_vis_discard_from_hand_all)
+	_run_test("VIS-07 shuffle discard into deck hides", _test_vis_shuffle_hides_deck)
+	_run_test("VIS-08 commit reveals and ST.8 discard all", _test_vis_commit_and_discard_all)
+	_run_test("VIS-09 location reveal face known to all", _test_vis_location_reveal_all)
+	_run_test("VIS-10 act agenda current public remaining hidden", _test_vis_act_agenda_current)
+	_run_test("VIS-11 set-aside and remove from game hide", _test_vis_set_aside_rfg_hide)
+	_run_test("VIS-12 search discard leftover restores all", _test_vis_search_discard_leftover)
+	_run_test("VIS-13 hidden hand stays controller only", _test_vis_hidden_hand_controller)
+	_run_test("VIS-14 unrevealed location stays hidden", _test_vis_unrevealed_location_hidden)
 	_run_test("DRAW-02 draw two simultaneous", _test_draw_two_simultaneous)
 	_run_test("DRAW-03 draw two mid-deck shuffle", _test_draw_two_mid_shuffle)
 	GameBootstrap.register_enter_hand_test_definitions()
@@ -12066,6 +12078,299 @@ func _test_vis_draw_controller_only() -> bool:
 		return false
 	var card := h.ctx.state.registry.get_card(card_id)
 	return card.face_known_to(&"inv_1") and not card.face_known_to(&"inv_2")
+
+
+func _vis_put_in_hand(
+	h: RuleTestHarness,
+	inv_id: StringName,
+	definition_id: StringName
+) -> StringName:
+	var card_id := h.ctx.state.registry.allocate_instance_id(&"card")
+	var eid := EntityId.create(AhcEnums.EntityKind.PLAYER_CARD, card_id, definition_id)
+	var card := CardInstance.new()
+	card.id = eid
+	card.owner_id = inv_id
+	card.controller_id = inv_id
+	card.zone = AhcEnums.Zone.HAND
+	h.ctx.state.registry.register_card(card)
+	var inv := h.ctx.state.registry.get_investigator(inv_id)
+	inv.hand.append(card_id)
+	return card_id
+
+
+func _test_vis_enter_hand_controller_only() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var card_id := GameBootstrap.add_test_card_to_discard(h.ctx, &"inv_1", &"vis_hand_card")
+	var card := h.ctx.state.registry.get_card(card_id)
+	if card.face_known_to(&"inv_1"):
+		return false
+	h.ctx.sequence_catalog.nest_batch(
+		h.ctx,
+		&"seq.enter_hand",
+		{
+			"controller_id": &"inv_1",
+			"card_ids": [card_id],
+			"source_tags": [&"effect"],
+		}
+	)
+	card = h.ctx.state.registry.get_card(card_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv.hand.has(card_id)
+		and card.zone == AhcEnums.Zone.HAND
+		and card.face_known_to(&"inv_1")
+		and not card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_play_asset_all() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	CardRegistry.register_definition(&"vis_asset", {"card_type": &"asset"})
+	var card_id := _vis_put_in_hand(h, &"inv_1", &"vis_asset")
+	var res := h.ctx.actions.play_card(&"inv_1", card_id)
+	var card := h.ctx.state.registry.get_card(card_id)
+	return (
+		res.get("ok", false)
+		and card.zone == AhcEnums.Zone.PLAY_AREA
+		and card.face_known_to(&"inv_1")
+		and card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_play_event_discard_all() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	CardRegistry.register_definition(&"vis_event", {"card_type": &"event"})
+	var card_id := _vis_put_in_hand(h, &"inv_1", &"vis_event")
+	var res := h.ctx.actions.play_card(&"inv_1", card_id)
+	var card := h.ctx.state.registry.get_card(card_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		res.get("ok", false)
+		and inv.discard.has(card_id)
+		and card.zone == AhcEnums.Zone.DISCARD
+		and card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_discard_from_hand_all() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"vis_discard_card")
+	var draw_res := h.ctx.draw_investigator.draw_cards(h.ctx, &"inv_1", 1, [&"test"])
+	if not draw_res.get("ok", false):
+		return false
+	var card := h.ctx.state.registry.get_card(card_id)
+	if card.face_known_to(&"inv_2"):
+		return false
+	if not h.ctx.mutator.discard_from_hand(card_id, &"inv_1"):
+		return false
+	card = h.ctx.state.registry.get_card(card_id)
+	return (
+		card.zone == AhcEnums.Zone.DISCARD
+		and card.face_known_to(&"inv_1")
+		and card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_shuffle_hides_deck() -> bool:
+	var h := RuleTestHarness.new(42)
+	if not h.prepare_action_phase():
+		return false
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var drawn_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"vis_shuf_a")
+	var leftover_id := GameBootstrap.add_test_card_to_discard(h.ctx, &"inv_1", &"vis_shuf_b")
+	h.ctx.mutator.write_audience_all(leftover_id)
+	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
+	var first := h.draw_action()
+	if not first.ok or not first.drew or not inv.hand.has(drawn_id):
+		return false
+	if not h.ctx.mutator.discard_from_hand(drawn_id, &"inv_1"):
+		return false
+	inv.deck.clear()
+	inv.actions_remaining = 1
+	var second := h.draw_action()
+	var leftover := h.ctx.state.registry.get_card(leftover_id)
+	var drawn := h.ctx.state.registry.get_card(drawn_id)
+	var remaining_id := leftover_id if inv.deck.has(leftover_id) else drawn_id
+	var remaining := h.ctx.state.registry.get_card(remaining_id)
+	return (
+		second.ok
+		and second.drew
+		and second.shuffled
+		and remaining != null
+		and remaining.zone == AhcEnums.Zone.DECK
+		and not remaining.face_known_to(&"inv_1")
+		and not remaining.face_known_to(&"inv_2")
+		and leftover != null
+		and drawn != null
+	)
+
+
+func _test_vis_commit_and_discard_all() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	GameBootstrap.setup_chaos_bag(h.ctx, [ChaosToken.numeric(0, &"tok_vis")])
+	var card_id := GameBootstrap.add_skill_card_to_hand(
+		h.ctx, &"inv_1", AhcEnums.SkillType.INTELLECT, &"vis_skill"
+	)
+	var st := SkillTestHelper.new(h.ctx)
+	var test := st.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 2)
+	h.ctx.skill_tests.begin_test(test, h.ctx)
+	var commit_res := h.ctx.skill_tests.commit_card(test, &"inv_1", card_id)
+	var card := h.ctx.state.registry.get_card(card_id)
+	if (
+		not commit_res.get("ok", false)
+		or card.zone != AhcEnums.Zone.HAND
+		or not card.face_known_to(&"inv_2")
+	):
+		return false
+	var h2 := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h2.ctx, &"inv_2", &"test_loc")
+	GameBootstrap.setup_chaos_bag(h2.ctx, [ChaosToken.numeric(0, &"tok_vis2")])
+	var card2 := GameBootstrap.add_skill_card_to_hand(
+		h2.ctx, &"inv_1", AhcEnums.SkillType.INTELLECT, &"vis_skill2"
+	)
+	var st2 := SkillTestHelper.new(h2.ctx)
+	var test2 := st2.make_test(&"inv_1", AhcEnums.SkillType.INTELLECT, 2)
+	var commits: Array[CommittedCard] = [CommittedCard.create(card2, &"inv_1")]
+	st2.run(test2, commits)
+	var after := h2.ctx.state.registry.get_card(card2)
+	var inv := h2.ctx.state.registry.get_investigator(&"inv_1")
+	return (
+		inv.discard.has(card2)
+		and after.zone == AhcEnums.Zone.DISCARD
+		and after.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_location_reveal_all() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	GameBootstrap.setup_test_location(h.ctx, &"vis_loc", 2, 1, false, 1)
+	ScenarioLayoutSetup.materialize_card(
+		h.ctx, &"vis_loc", AhcEnums.Zone.LOCATION_AREA, &"loc", &"vis_loc"
+	)
+	var card := h.ctx.state.registry.get_card(&"vis_loc")
+	if card.face_known_to(&"inv_1"):
+		return false
+	var reveal := LocationEnterRules.reveal_and_place_clues(
+		h.ctx, {"location_id": &"vis_loc"}
+	)
+	card = h.ctx.state.registry.get_card(&"vis_loc")
+	return (
+		bool(reveal.get("ok", false))
+		and card.face_known_to(&"inv_1")
+		and card.face_known_to(&"inv_2")
+		and card.face == AhcEnums.CardFace.A
+	)
+
+
+func _test_vis_act_agenda_current() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	_prepare_sf_act_agenda_defs()
+	var setup := h.ctx.scenario.setup_act_agenda_decks([&"12109", &"12110"], [&"12106"])
+	if not setup.get("ok", false):
+		return false
+	var current := h.ctx.state.registry.get_card(h.ctx.state.current_act_card_id)
+	if current == null or not current.face_known_to(&"inv_2"):
+		return false
+	if h.ctx.state.act_deck.is_empty():
+		return false
+	var remaining := h.ctx.state.registry.get_card(h.ctx.state.act_deck[0])
+	return (
+		remaining != null
+		and remaining.zone == AhcEnums.Zone.SET_ASIDE
+		and not remaining.face_known_to(&"inv_1")
+	)
+
+
+func _test_vis_set_aside_rfg_hide() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var aside_id := GameBootstrap.add_test_card_to_discard(h.ctx, &"inv_1", &"vis_aside")
+	var rfg_id := GameBootstrap.add_test_card_to_discard(h.ctx, &"inv_1", &"vis_rfg")
+	h.ctx.mutator.write_audience_all(aside_id)
+	h.ctx.mutator.write_audience_all(rfg_id)
+	if not h.ctx.mutator.move_to_set_aside(aside_id):
+		return false
+	if not h.ctx.mutator.remove_from_game(rfg_id):
+		return false
+	var aside := h.ctx.state.registry.get_card(aside_id)
+	var rfg := h.ctx.state.registry.get_card(rfg_id)
+	return (
+		aside.zone == AhcEnums.Zone.SET_ASIDE
+		and not aside.face_known_to(&"inv_1")
+		and rfg.zone == AhcEnums.Zone.REMOVED_FROM_GAME
+		and not rfg.face_known_to(&"inv_1")
+	)
+
+
+func _test_vis_search_discard_leftover() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var leftover := GameBootstrap.add_encounter_card_to_discard(h.ctx, &"vis_search_left")
+	var taken := GameBootstrap.add_encounter_card_to_discard(h.ctx, &"vis_search_take")
+	h.ctx.mutator.write_audience_all(leftover)
+	h.ctx.mutator.write_audience_all(taken)
+	var res := h.ctx.sequence_catalog.run(
+		h.ctx,
+		&"seq.effect.search",
+		{
+			"controller_id": &"inv_1",
+			"area": SearchFlow.AREA_ENCOUNTER_DISCARD,
+			"scope": SearchFlow.SCOPE_ENTIRE,
+			"definition_id": &"vis_search_take",
+			"take_count": 1,
+		}
+	)
+	var left_card := h.ctx.state.registry.get_card(leftover)
+	var take_card := h.ctx.state.registry.get_card(taken)
+	return (
+		bool(res.get("ok", false))
+		and (res.get("taken", []) as Array).has(taken)
+		and left_card.zone == AhcEnums.Zone.DISCARD
+		and left_card.face_known_to(&"inv_2")
+		and take_card.zone == AhcEnums.Zone.LIMBO
+		and take_card.face_known_to(&"inv_1")
+		and not take_card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_hidden_hand_controller() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	var card_id := GameBootstrap.add_encounter_card_to_deck(
+		h.ctx, &"vis_hidden_t", [&"hidden"]
+	)
+	var res := h.ctx.draw_encounter.draw_one(h.ctx, &"inv_1")
+	var card := h.ctx.state.registry.get_card(card_id)
+	return (
+		bool(res.get("ok", false))
+		and card.is_hidden
+		and card.zone == AhcEnums.Zone.HAND
+		and card.face_known_to(&"inv_1")
+		and not card.face_known_to(&"inv_2")
+	)
+
+
+func _test_vis_unrevealed_location_hidden() -> bool:
+	var h := RuleTestHarness.new(42)
+	GameBootstrap.setup_investigator_at_location(h.ctx, &"inv_2", &"test_loc")
+	GameBootstrap.setup_test_location(h.ctx, &"vis_dark", 3, 2, false, 2)
+	ScenarioLayoutSetup.materialize_card(
+		h.ctx, &"vis_dark", AhcEnums.Zone.LOCATION_AREA, &"loc", &"vis_dark"
+	)
+	var card := h.ctx.state.registry.get_card(&"vis_dark")
+	return (
+		card != null
+		and card.zone == AhcEnums.Zone.LOCATION_AREA
+		and not card.face_known_to(&"inv_1")
+		and not card.face_known_to(&"inv_2")
+	)
 
 
 func _test_draw_two_simultaneous() -> bool:

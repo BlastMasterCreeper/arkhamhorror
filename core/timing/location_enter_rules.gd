@@ -65,6 +65,8 @@ static func reveal_and_place_clues(
 	var printed := resolve_printed_clues(loc)
 	var placed := PerInvestigatorScale.place_location_clues(game_ctx.state, printed)
 	loc.revealed = true
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_location_reveal(game_ctx.mutator, location_id)
 	## 经 transfer_marker 从供给池落到地点（物理层镜像）；无 mutator 时回退逻辑计数。
 	var need := maxi(placed - loc.clues, 0)
 	if need > 0 and game_ctx.mutator != null:

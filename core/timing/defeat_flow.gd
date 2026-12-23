@@ -643,10 +643,10 @@ static func _leave_asset(game_ctx: GameContext, params: Dictionary) -> Dictionar
 	var moved := false
 	var def_id := card.id.definition_id if card.id != null else &""
 	if CardRegistry.routes_to_victory_display(def_id):
-		moved = game_ctx.mutator.move_card(card_id, CardSlot.victory_display())
+		moved = game_ctx.mutator.enter_victory_display(card_id)
 		dest = &"victory_display"
 	elif game_ctx.state.registry.get_investigator(owner_id) != null:
-		moved = game_ctx.mutator.move_card(card_id, CardSlot.discard_top(owner_id))
+		moved = game_ctx.mutator.discard_to_slot(card_id, CardSlot.discard_top(owner_id))
 		dest = &"owner_discard"
 	else:
 		## 无玩家所有者（临时控制的剧情支援等）→ 从游戏中移除。

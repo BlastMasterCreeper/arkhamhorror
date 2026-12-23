@@ -30,6 +30,8 @@ static func attach_limbo_to_location(
 	card.attached_to = host.id
 	if not host.attachments.has(card.id):
 		host.attachments.append(card.id)
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_enter_play(game_ctx.mutator, card_id)
 	if game_ctx.log != null:
 		game_ctx.log.log(
 			AhcEnums.LogCategory.SCENARIO,

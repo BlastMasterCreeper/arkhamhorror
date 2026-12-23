@@ -219,8 +219,10 @@ static func _resolve_one_card(
 	var outcome := {"revelations": [], "spawn_failed_discards": []}
 	if not as_drawn:
 		## FAQ：密谋/场景翻到遭遇类型背面 — 进场+显现，不触发 when-drawn。
-		## 已翻到 Face B（遭遇印刷面）；禁止 reveal_to_all（会把 face 打回 A）。
+		## 已翻到 Face B；只写 ALL，禁止 reveal_to_all（会把 face 打回 A）。
 		_enter_limbo_for_settlement(game_ctx, drawer_id, card_id)
+		if game_ctx.mutator != null:
+			FaceVisibilitySync.write_all(game_ctx.mutator, card_id)
 		return _run_priority_queue(game_ctx, frame, drawer_id, card_id, def_id)
 	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
 	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
@@ -495,6 +497,8 @@ static func _put_drawn_location_into_play(
 		card.zone = AhcEnums.Zone.LOCATION_AREA
 		card.owner_id = &"encounter"
 		card.controller_id = &"encounter"
+		if game_ctx.mutator != null:
+			FaceVisibilitySync.after_location_reveal(game_ctx.mutator, card_id)
 	ScenarioDeckSetup.install_triggered_abilities(game_ctx, card_id)
 	if game_ctx.log != null:
 		game_ctx.log.log(

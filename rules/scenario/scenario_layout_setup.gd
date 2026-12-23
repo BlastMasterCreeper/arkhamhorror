@@ -49,6 +49,8 @@ static func install_reference_card(game_ctx: GameContext, definition_id: StringN
 		game_ctx, definition_id, AhcEnums.Zone.PLAY_AREA, &"scenario_ref"
 	)
 	game_ctx.state.scenario_reference_card_id = card_id
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_reference_reveal(game_ctx.mutator, card_id)
 	## 装载 JSON 定义，并把符号条绑成卡上印刷隐式符号能力（空白可卸）。
 	if game_ctx.config != null and game_ctx.config.setup_scenario_id != &"":
 		game_ctx.state.scenario_reference = ScenarioReferenceCatalog.load_for_scenario(
@@ -149,6 +151,8 @@ static func _register_location(
 			&"loc",
 			definition_id
 		)
+		if loc.revealed and game_ctx.mutator != null:
+			FaceVisibilitySync.after_location_reveal(game_ctx.mutator, card_id)
 		ScenarioDeckSetup.install_triggered_abilities(game_ctx, card_id)
 
 

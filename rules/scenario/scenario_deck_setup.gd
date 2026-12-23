@@ -112,6 +112,8 @@ static func _set_current(game_ctx: GameContext, card_id: StringName, is_agenda: 
 		game_ctx.state.physical_binding.ensure_physical_card(card)
 		game_ctx.state.physical_binding.mirror_flip(card_id, AhcEnums.CardFace.A)
 		game_ctx.state.physical_binding.mirror_move_to_zone(card, zone, &"")
+	if game_ctx.mutator != null:
+		FaceVisibilitySync.after_act_agenda_reveal(game_ctx.mutator, card_id)
 	install_triggered_abilities(game_ctx, card_id)
 
 
