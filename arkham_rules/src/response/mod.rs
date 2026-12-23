@@ -906,7 +906,7 @@ fn triggerable_place(place: &str) -> bool {
     place_is_in_play(place)
         || matches!(
             place,
-            "hand" | "limbo" | "scenario_reference" | "attached"
+            "hand" | "limbo" | "transit" | "scenario_reference" | "attached"
         )
 }
 

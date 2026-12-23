@@ -93,6 +93,9 @@ impl InvestigatorStepPlaces {
 pub struct EncounterStepPlaces {
     pub deck_region: String,
     pub discard_region: String,
+    /// Draw / enter-hand collection zone.
+    pub transit_region: String,
+    /// Non-draw procedure hold zone (reverse settlement, play).
     pub limbo_region: String,
     /// Card id → flags (missing → default empty flags).
     pub flags: std::collections::BTreeMap<String, EncounterCardFlags>,
@@ -261,14 +264,14 @@ pub fn draw_encounter_each(
 ) -> Result<Vec<(String, EncounterDrawReport)>, StepBodyError> {
     if places.deck_region.is_empty()
         || places.discard_region.is_empty()
-        || places.limbo_region.is_empty()
+        || places.transit_region.is_empty()
     {
         return Err(StepBodyError::MissingEncounterPlaces);
     }
     for rid in [
         &places.deck_region,
         &places.discard_region,
-        &places.limbo_region,
+        &places.transit_region,
     ] {
         if !snap.data.board.regions.contains_key(rid) {
             return Err(StepBodyError::MissingRegion(rid.clone()));
@@ -282,7 +285,7 @@ pub fn draw_encounter_each(
             drawer_id: drawer_id.clone(),
             deck_region: places.deck_region.clone(),
             discard_region: places.discard_region.clone(),
-            limbo_region: places.limbo_region.clone(),
+            transit_region: places.transit_region.clone(),
             amount: 1,
         };
         let blanks = Some(&places.blanks);
@@ -379,8 +382,17 @@ pub fn ready_all_in_play(snap: &mut Snapshot) -> Result<Vec<String>, StepBodyErr
 /// Upkeep 4.4 — each investigator draws 1 and gains 1 resource.
 pub fn upkeep_draw_and_resource(
     snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
     investigators: &[InvestigatorStepPlaces],
 ) -> Result<(Vec<(String, i32)>, Vec<(String, i32)>), StepBodyError> {
+    let transit = snap
+        .data
+        .board
+        .regions
+        .iter()
+        .find(|(_, r)| r.place == crate::zone::PLACE_TRANSIT)
+        .map(|(id, _)| id.clone())
+        .ok_or_else(|| StepBodyError::MissingRegion("transit".into()))?;
     let mut draws = Vec::new();
     let mut resources = Vec::new();
     for inv in investigators {
@@ -389,11 +401,13 @@ pub fn upkeep_draw_and_resource(
             deck_region: inv.deck_region.clone(),
             discard_region: inv.discard_region.clone(),
             hand_region: inv.hand_region.clone(),
+            transit_region: transit.clone(),
             tokens_region: inv.tokens_region.clone(),
             amount: 1,
             reveal_to_controller: true,
         };
-        let (next, rep) = draw_investigator(snap.clone(), &spec).map_err(StepBodyError::Draw)?;
+        let (next, rep) =
+            draw_investigator(snap.clone(), rt, &spec).map_err(StepBodyError::Draw)?;
         *snap = next;
         draws.push((inv.investigator_id.clone(), rep.drawn.len() as i32));
 
@@ -721,7 +735,7 @@ pub fn resolve_current_step(
             report.cards_readied = ready_all_in_play(snap)?;
         }
         FwStep::Upkeep44DrawAndResource => {
-            let (draws, resources) = upkeep_draw_and_resource(snap, &ctx.investigators)?;
+            let (draws, resources) = upkeep_draw_and_resource(snap, rt, &ctx.investigators)?;
             report.draws = draws;
             report.resources_gained = resources;
         }

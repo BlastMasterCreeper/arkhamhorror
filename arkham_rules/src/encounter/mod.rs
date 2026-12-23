@@ -1,9 +1,11 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
-//! G1 → limbo → peril settle, then when-draw listen beat (not ranked against
-//! revelation), then revelation(90) → g4 spawn(80) → after settle emit.
-//! After settle ([`TIMING_AFTER_CARD_SETTLE`]): limbo cleanup nest @80, then
+//! G1 collect → transit → peril settle, then when-draw listen beat (not ranked
+//! against revelation), then revelation(90) on `seq.enter_hand` while the card
+//! is in transit → g4 spawn / unredirected hand(80) → after settle emit.
+//! After settle ([`TIMING_AFTER_CARD_SETTLE`]): hold-zone cleanup nest @80, then
 //! After/Surge-class @75. Framework discard is not effect CREATED.
+//! Limbo stays for non-draw procedure settlement (`as_drawn=false` reverse).
 
 use crate::characteristic::{BlankTable, DefinitionTable};
 use crate::engage::{
@@ -32,7 +34,8 @@ pub struct EncounterDrawSpec {
     pub drawer_id: String,
     pub deck_region: String,
     pub discard_region: String,
-    pub limbo_region: String,
+    /// Draw / enter-hand collection zone. Not limbo.
+    pub transit_region: String,
     pub amount: i32,
 }
 
@@ -41,11 +44,15 @@ pub struct EncounterDrawSpec {
 /// `as_drawn=false` (Act/Agenda / story encounter-type reverse): enter limbo +
 /// revelation/spawn/G4 same as draw rules, but **no** `ENCOUNTER_CARD_DRAWN` /
 /// when-drawn window and **no** after-drawn Surge consume (FAQ · Ward).
+/// `as_drawn=true`: enter transit (same collection zone as draw).
 #[derive(Clone, Debug)]
 pub struct ResolveCardSpec {
     pub drawer_id: String,
     pub card_id: String,
+    /// Non-draw reverse settlement hold zone.
     pub limbo_region: String,
+    /// Drawn / as-drawn collection zone. Required when `as_drawn`.
+    pub transit_region: String,
     pub discard_region: String,
     pub as_drawn: bool,
 }
@@ -124,11 +131,11 @@ fn shuffle_discard_into_deck(
         .collect())
 }
 
-/// E1: deck → limbo. Visibility is E2 ([`reveal_encounter_drawn`]).
-fn draw_one_to_limbo(
+/// E1: deck → transit. Collection stays hidden until the draw amount is met.
+fn draw_one_to_transit(
     snap: Snapshot,
     deck: &str,
-    limbo: &str,
+    transit: &str,
 ) -> Result<(Snapshot, String), EncounterError> {
     let top = region_cards(&snap, deck)?
         .first()
@@ -139,7 +146,7 @@ fn draw_one_to_limbo(
         &[Intent::MoveCard {
             card_id: top.clone(),
             from_region: deck.into(),
-            to_region: limbo.into(),
+            to_region: transit.into(),
         }],
     )
     .map_err(EncounterError::Commit)?;
@@ -185,11 +192,11 @@ fn card_in_hand(snap: &Snapshot, card_id: &str) -> bool {
     })
 }
 
-fn card_in_limbo(snap: &Snapshot, card_id: &str, limbo_region: &str) -> bool {
+fn card_in_region(snap: &Snapshot, card_id: &str, region_id: &str) -> bool {
     snap.data
         .board
         .regions
-        .get(limbo_region)
+        .get(region_id)
         .is_some_and(|r| r.card_ids.iter().any(|id| id == card_id))
 }
 
@@ -197,9 +204,9 @@ fn commit_drawn_enter_hand(
     snap: Snapshot,
     card_id: &str,
     drawer_id: &str,
-    limbo_region: &str,
+    hold_region: &str,
 ) -> Result<Snapshot, EncounterError> {
-    if !card_in_limbo(&snap, card_id, limbo_region) {
+    if !card_in_region(&snap, card_id, hold_region) {
         return Ok(snap);
     }
     let hand = snap
@@ -211,7 +218,7 @@ fn commit_drawn_enter_hand(
         &[
             Intent::MoveCard {
                 card_id: card_id.into(),
-                from_region: limbo_region.into(),
+                from_region: hold_region.into(),
                 to_region: hand,
             },
             Intent::SetController {
@@ -311,13 +318,13 @@ fn nest_revelation(
     }
 }
 
-/// Nest `seq.encounter.spawn`: limbo → location; default engaged or aloof/instruction.
+/// Nest `seq.encounter.spawn`: hold zone → location; default engaged or aloof/instruction.
 pub fn spawn_from_encounter_draw(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
     card_id: &str,
     drawer_id: &str,
-    limbo_region: &str,
+    from_region: &str,
     flags: &EncounterCardFlags,
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
@@ -342,7 +349,7 @@ pub fn spawn_from_encounter_draw(
     };
     let instruction = flags.spawn_location_id.is_some();
     let cid = card_id.to_string();
-    let limbo = limbo_region.to_string();
+    let from = from_region.to_string();
     let drawer = drawer_id.to_string();
     let to_on2 = to_on;
 
@@ -357,7 +364,7 @@ pub fn spawn_from_encounter_draw(
                 defs,
                 blanks,
                 &cid,
-                &limbo,
+                &from,
                 &to_on2,
             )
             .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
@@ -424,11 +431,11 @@ enum Step {
     After,
 }
 
-/// Move an already-held card into limbo (no-op if already there).
-fn enter_limbo(
+/// Move an already-held card into `hold_region` (no-op if already there).
+fn enter_hold(
     snap: Snapshot,
     card_id: &str,
-    limbo_region: &str,
+    hold_region: &str,
 ) -> Result<Snapshot, EncounterError> {
     let from = snap
         .data
@@ -438,7 +445,7 @@ fn enter_limbo(
         .find(|(_, r)| r.card_ids.iter().any(|c| c == card_id))
         .map(|(id, _)| id.clone())
         .ok_or_else(|| EncounterError::MissingCard(card_id.into()))?;
-    if from == limbo_region {
+    if from == hold_region {
         return Ok(snap);
     }
     let (snap, _) = commit(
@@ -446,7 +453,7 @@ fn enter_limbo(
         &[Intent::MoveCard {
             card_id: card_id.into(),
             from_region: from,
-            to_region: limbo_region.into(),
+            to_region: hold_region.into(),
         }],
     )
     .map_err(EncounterError::Commit)?;
@@ -454,10 +461,11 @@ fn enter_limbo(
 }
 
 /// Settle one already-held encounter card via [`ENCOUNTER_BACK_FLOW`]-class entry
-/// (`seq.encounter.resolve_card`): limbo → priority drain (revelation / spawn).
+/// (`seq.encounter.resolve_card`): hold zone → priority drain (revelation / spawn).
 ///
 /// Same kernel as post-draw settle. `as_drawn=false` skips when-drawn emit/window
 /// and does **not** re-reveal (Face B / encounter reverse stays as flipped).
+/// Drawn / as-drawn cards sit in transit; reverse settlement still uses limbo.
 pub fn resolve_card(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
@@ -467,9 +475,17 @@ pub fn resolve_card(
     blanks: Option<&BlankTable>,
     mounts: Option<&MountTable>,
 ) -> Result<(Snapshot, EncounterCardReport), EncounterError> {
-    let _ = region_cards(&snap, &spec.limbo_region)?;
+    let hold_region = if spec.as_drawn {
+        if spec.transit_region.is_empty() {
+            return Err(EncounterError::MissingRegion("transit".into()));
+        }
+        spec.transit_region.as_str()
+    } else {
+        spec.limbo_region.as_str()
+    };
+    let _ = region_cards(&snap, hold_region)?;
     let _ = region_cards(&snap, &spec.discard_region)?;
-    snap = enter_limbo(snap, &spec.card_id, &spec.limbo_region)?;
+    snap = enter_hold(snap, &spec.card_id, hold_region)?;
     let revealed_to_all = if spec.as_drawn {
         let (next, revealed) = reveal_encounter_drawn(snap, &spec.card_id, defs, blanks)?;
         snap = next;
@@ -483,7 +499,7 @@ pub fn resolve_card(
         rt,
         &spec.drawer_id,
         &spec.card_id,
-        &spec.limbo_region,
+        hold_region,
         &spec.discard_region,
         flags,
         defs,
@@ -495,16 +511,16 @@ pub fn resolve_card(
     Ok((snap, report))
 }
 
-/// Settle one limbo encounter card through FrameworkPriority drain.
+/// Settle one transit encounter card through FrameworkPriority drain.
 ///
-/// Caller must already have run E1 (limbo). E2 reveal is caller's job when
+/// Caller must already have run E1 (transit). E2 reveal is caller's job when
 /// `as_drawn`; flip reverses skip public reveal.
 pub fn resolve_drawn_encounter_card(
     snap: Snapshot,
     rt: &mut SeqRuntime,
     drawer_id: &str,
     card_id: &str,
-    limbo_region: &str,
+    transit_region: &str,
     discard_region: &str,
     flags: &EncounterCardFlags,
     defs: &DefinitionTable,
@@ -516,7 +532,7 @@ pub fn resolve_drawn_encounter_card(
         rt,
         drawer_id,
         card_id,
-        limbo_region,
+        transit_region,
         discard_region,
         flags,
         defs,
@@ -531,7 +547,7 @@ fn resolve_drawn_encounter_card_inner(
     rt: &mut SeqRuntime,
     drawer_id: &str,
     card_id: &str,
-    limbo_region: &str,
+    hold_region: &str,
     discard_region: &str,
     flags: &EncounterCardFlags,
     defs: &DefinitionTable,
@@ -591,7 +607,7 @@ fn resolve_drawn_encounter_card_inner(
                         .ok_or_else(|| {
                             EncounterError::MissingHandRegion(drawer_id.into())
                         })?;
-                    let limbo = limbo_region.to_string();
+                    let hold = hold_region.to_string();
                     let drawer = drawer_id.to_string();
                     let cid = card_id.to_string();
                     match rt.nest(
@@ -603,7 +619,7 @@ fn resolve_drawn_encounter_card_inner(
                                 snap.clone(),
                                 &cid,
                                 &drawer,
-                                &limbo,
+                                &hold,
                                 &hand,
                             )
                             .map_err(|e| SeqError::Halt(format!("hidden_hand:{e:?}")))?;
@@ -631,7 +647,7 @@ fn resolve_drawn_encounter_card_inner(
             Step::G4 => {
                 open_when(&mut report, &mut when_opened);
                 snap = unregister_peril(snap, card_id)?;
-                // Hidden already in hand: left limbo — skip spawn; discard via settle skips too.
+                // Hidden already in hand: left transit — skip spawn; discard via settle skips too.
                 if diverts_hidden_encounter(&snap, card_id) && card_in_hand(&snap, card_id) {
                     report.steps.push("g4_skip_hidden");
                     continue;
@@ -650,7 +666,7 @@ fn resolve_drawn_encounter_card_inner(
                             rt,
                             card_id,
                             drawer_id,
-                            limbo_region,
+                            hold_region,
                             flags,
                             defs,
                             blanks,
@@ -658,18 +674,18 @@ fn resolve_drawn_encounter_card_inner(
                         snap = next;
                         report.spawned = spawned;
                         report.spawn_failed = failed;
-                        // Spawn failed → still limbo; after-settle limbo cleanup discards.
+                        // Spawn failed → still in hold zone; after-settle cleanup discards.
                         report.steps.push("g4_enemy");
                     }
                     _ => {
                         // Draw defaults to hand. Unredirected treachery commits to hand.
-                        // Cancel revelation or non-draw settle leaves limbo for after-settle discard.
+                        // Cancel revelation or non-draw settle leaves the hold zone for cleanup.
                         if as_drawn && !revelation_cancelled {
                             snap = commit_drawn_enter_hand(
                                 snap,
                                 card_id,
                                 drawer_id,
-                                limbo_region,
+                                hold_region,
                             )?;
                         }
                         report.steps.push("g4_type");
@@ -715,9 +731,11 @@ pub fn draw_encounter(
     }
     let _ = region_cards(&snap, &spec.deck_region)?;
     let _ = region_cards(&snap, &spec.discard_region)?;
-    let _ = region_cards(&snap, &spec.limbo_region)?;
+    let _ = region_cards(&snap, &spec.transit_region)?;
 
     let mut report = EncounterDrawReport::default();
+    // Collect the full draw into transit first. Mid-deck shuffle must not
+    // pull already-collected transit cards back into the deck.
     while (report.drawn.len() as i32) < spec.amount {
         if region_cards(&snap, &spec.deck_region)?.is_empty() {
             if region_cards(&snap, &spec.discard_region)?.is_empty() {
@@ -732,10 +750,13 @@ pub fn draw_encounter(
             continue;
         }
         let (next, card_id) =
-            draw_one_to_limbo(snap, &spec.deck_region, &spec.limbo_region)?;
+            draw_one_to_transit(snap, &spec.deck_region, &spec.transit_region)?;
         snap = next;
-        report.drawn.push(card_id.clone());
-        // E2: mount Hidden Divert if keyword; skip public All reveal when Hidden.
+        report.drawn.push(card_id);
+    }
+
+    for card_id in report.drawn.clone() {
+        // E2 after collection: mount Hidden Divert; skip public All reveal when Hidden.
         let (next, _revealed_all) =
             reveal_encounter_drawn(snap, &card_id, defs, blanks)?;
         snap = next;
@@ -745,7 +766,7 @@ pub fn draw_encounter(
             rt,
             &spec.drawer_id,
             &card_id,
-            &spec.limbo_region,
+            &spec.transit_region,
             &spec.discard_region,
             &flags,
             defs,
@@ -860,6 +881,14 @@ mod tests {
             },
         );
         regions.insert(
+            "transit".into(),
+            Region {
+                id: "transit".into(),
+                place: "transit".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
             "on1".into(),
             Region {
                 id: "on1".into(),
@@ -930,6 +959,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 card_id: "held_e".into(),
                 limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 discard_region: "enc_discard".into(),
                 as_drawn: false,
             },
@@ -957,7 +987,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags {
@@ -1078,7 +1108,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1118,7 +1148,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1170,7 +1200,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1218,7 +1248,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1256,7 +1286,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1327,7 +1357,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags {
@@ -1374,7 +1404,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1465,7 +1495,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1499,5 +1529,172 @@ mod tests {
             .values()
             .any(|r| matches!(r.place.as_str(), "threat_area" | "on") && r.card_ids.iter().any(|id| id == "E_naomi"));
         assert!(enc_in_play);
+    }
+
+    #[test]
+    fn revelation_triggers_while_card_is_in_transit() {
+        use crate::choice::AutoChoiceMode;
+        use crate::response::{
+            AbilityResponseMode, ResponseEntry, ResponseFireBody, ResponseSpec, ResponseWindowOpts,
+        };
+
+        let snap = base_snap(&["T1"]);
+        let mut rt = SeqRuntime::new();
+        rt.response_window_opts = ResponseWindowOpts {
+            pick_mode: AutoChoiceMode::RegistrationOrder,
+            seed: 1,
+            default_join: AbilityResponseMode::AutoJoin,
+        };
+        rt.response_registry.insert(ResponseEntry::new(
+            ResponseSpec::reaction("see_enter", "seq.enter_hand", TimingSlot::When, "inv1", "T1"),
+            ResponseFireBody::Trace,
+        ));
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                transit_region: "transit".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                has_revelation: true,
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].revelation_nested);
+        assert!(
+            rt.fire_log.iter().any(|id| id == "see_enter"),
+            "enter_hand responder must see T1 in a triggerable zone"
+        );
+        assert!(out.data.board.regions["hand1"]
+            .card_ids
+            .contains(&"T1".into()));
+        assert!(out.data.board.regions["transit"].card_ids.is_empty());
+        assert!(out.data.board.regions["limbo"].card_ids.is_empty());
+    }
+
+    #[test]
+    fn shuffle_does_not_pull_transit_cards_back_to_deck() {
+        let mut snap = base_snap(&[]);
+        snap.data.board.cards.insert(
+            "T0".into(),
+            Card {
+                id: "T0".into(),
+                definition_id: "T0".into(),
+                card_type: CardType::Treachery,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.cards.insert(
+            "T9".into(),
+            Card {
+                id: "T9".into(),
+                definition_id: "T9".into(),
+                card_type: CardType::Treachery,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("transit")
+            .unwrap()
+            .card_ids
+            .push("T0".into());
+        snap.data.board.regions.get_mut("enc_discard").unwrap().card_ids = vec!["T9".into()];
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                transit_region: "transit".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(rep.shuffles, 1);
+        assert_eq!(rep.drawn, vec!["T9"]);
+        assert!(out.data.board.regions["hand1"]
+            .card_ids
+            .contains(&"T9".into()));
+        assert!(out.data.board.regions["transit"]
+            .card_ids
+            .contains(&"T0".into()));
+        assert!(!out.data.board.regions["enc_deck"]
+            .card_ids
+            .contains(&"T0".into()));
+    }
+
+    #[test]
+    fn reverse_settle_still_uses_limbo_not_transit() {
+        let mut snap = base_snap(&[]);
+        snap.data.board.cards.insert(
+            "held_e".into(),
+            Card {
+                id: "held_e".into(),
+                definition_id: "held_e".into(),
+                card_type: CardType::Enemy,
+                owner_id: "encounter".into(),
+                controller_id: "encounter".into(),
+                face: Face::B,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "held".into(),
+            Region {
+                id: "held".into(),
+                place: "play_area".into(),
+                card_ids: vec!["held_e".into()],
+                ..Region::default()
+            },
+        );
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = resolve_card(
+            snap,
+            &mut rt,
+            &ResolveCardSpec {
+                drawer_id: "inv1".into(),
+                card_id: "held_e".into(),
+                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
+                discard_region: "enc_discard".into(),
+                as_drawn: false,
+            },
+            &EncounterCardFlags::default(),
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.spawned);
+        assert!(out.data.board.regions["transit"].card_ids.is_empty());
+        assert!(out.data.board.regions["limbo"].card_ids.is_empty());
     }
 }
