@@ -19,6 +19,8 @@
 | **Reveal (card)** | **揭示（卡牌）** | L0 `AtomRevealCard` |
 | **Player Interaction** | **玩家交互** | `PlayerInteractionGate` |
 | **Hidden** | **隐秘** | 秘密入手；见 [grimoire-glossary-extract §隐秘](grimoire-glossary-extract.md)（第三方简中可仍见「隐私」，非本项目规范） |
+| **draw** | **抽取** | 整条抽取流程开始；抽取时牌还在牌库 |
+| **draw out** | **抽出** | 牌已离开牌库；抽出时牌在过渡区 |
 | **Forced Ability** | **强制能力** | `Forced –`；引擎直执 |
 | **Free triggered ability** | **免费触发能力** | 魔典 `[free]`；ArkhamDB 玩家牌常标 `[fast]`；Player Window |
 | **Reaction triggered ability** | **反应触发能力** | `[reaction]` |
@@ -106,6 +108,7 @@
 | Elusive | **飘忽**；≠ 难缠；勿用「逃逸」作本项目规范译名（ArkhamDB 简中可仍见「逃逸」，引用时标明） |
 | Aloof | **冷漠**（不变） |
 | Hidden | **隐秘**；≠「隐私」（第三方/旧稿可仍见「隐私」，引用时标明非本项目规范） |
+| 抽取 / 抽出 | **抽取** = draw，流程开始且牌在牌库；**抽出** = draw out，牌在过渡区 |
 | Revelation | **显现**；≠ 弱点子类型；≠ 非规范的「揭示」「暴露」 |
 | Skill | **投入**检定；不能 **打出** |
 | Evade 四层 | **躲避**行动 ≠ **躲避尝试** ≠ **躲避效果** ≠ **自动躲避**；效果入口含成功尝试与自动躲避；自动躲避 ≠ 自动成功的尝试 |
