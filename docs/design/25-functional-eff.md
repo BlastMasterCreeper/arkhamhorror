@@ -78,7 +78,7 @@ Eff ::=
 ```text
 Flow = {
   id: FlowId,                 -- seq.draw.investigator / seq.effect.take_horror / …
-  timing: TimingEnvelope,     -- 是否开放 Would 头 / when 拍 / after 拍
+  timing: TimingEnvelope,     -- 是否开放同时拍 / 结算位 / 后
   params: ParamSpec,          -- 静态参数模式
   body: Eff                   -- 手续体（可 Nest 其它 Flow、可 Ask）
 }

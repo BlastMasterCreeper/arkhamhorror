@@ -57,7 +57,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | **禁止** | 为每张卡登记 `seq.card…`；单卡 `*Policy` | 自己开放 when/after 可听时机；取代 Catalog 调度 |
 | **运行时** | 压进 `ResolutionSequenceStack` | `CompositionExecutor.execute`；不单独占一层堆栈 |
 | **结构** | 有序 **砖块**（Brick：EFFECT / REVEAL / SUBSEQUENCE / FRAMEWORK） | 节点树：Atom、Register、Seq/Then、Simultaneous、If、Choice、Interrupt、Replace |
-| **时点** | 命名流程带 Would 头；when/if/at 同一拍，after 另一拍 | **无**自己的可听时机。Then 是树内顺序，不是 After |
+| **时点** | 命名流程可听位置三类：同时 → 结算 → 后；would 是同时拍用语 | **无**自己的可听时机。Then 是树内顺序，不是 After |
 | **谁启动** | 框架步、行动、另一条 seq nest、卡面树 nest 已有 seq | 某条 seq 的 EFFECT 砖、打出 Initiation resolve、LISTENER 开火 |
 | **嵌套** | `catalog.nest` 另一条 seq = 新 triggering condition、LIFO 子手续 | 树内顺序/同时/分支；**调用规则手续**时才 nest seq |
 | **内联** | 同 seq 内连续砖、不触发新时点 → 不 nest | Then / 普通 Seq：后段读前段 CREATED，不另开反应窗 |

@@ -37,7 +37,7 @@ static func _run_core(game_ctx: GameContext, inv_id: StringName, amount: int) ->
 	if amount <= 0:
 		return _empty_result()
 	DrawInvestigatorComposition.init_draw_state(memory, inv_id)
-	## 抽牌 Would 头推迟到抽取步骤完成；此处开 when/if/at 同一拍。
+	## 抽牌同时拍推迟到抽取步骤完成；此处开 would / when，随后结算位 if / at。
 	while DrawInvestigatorComposition.draw_slots_filled(memory, inv_id) < amount:
 		var collect := DrawSubflowHandlers.collect_one_step(game_ctx, inv_id, catalog)
 		if collect.get("defeated", false):

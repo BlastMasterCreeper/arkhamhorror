@@ -40,7 +40,7 @@ static func _register_flows(
 				drawer_id = params.get("controller_id", params.get("inv_id", &""))
 			var amount: int = int(params.get("amount", 1))
 			return DrawEncounterFlow.run(game_ctx, drawer_id, amount),
-		true ## SPLIT：Would 头推迟到抽取完成；G1 另开 when 拍（01565）
+		true ## SPLIT：同时拍推迟到抽取完成；G1 另开同时拍（01565 用语 would）
 	)
 	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。
 	catalog.register_run(

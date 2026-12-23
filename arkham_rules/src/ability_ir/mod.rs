@@ -4296,7 +4296,7 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
 /// Envelope env: `amount_plan` / `bind_cancelled` only. Handler reads assigned
 /// legs from the current frame and reduces the bound shares; **no** `legs: {step: legs}` copy.
 ///
-/// Hook `seq.effect.deal` WOULD — Would-head rewrite on the when beat, after Assign, before Apply.
+/// Hook `seq.effect.deal` WOULD — timing word would on the simultaneous beat, after Assign, before Apply.
 /// Assign PI itself is not a listenable beat. `step.legs` must be readable before the when beat opens.
 pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "ability_id": "play:0",

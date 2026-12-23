@@ -64,10 +64,10 @@
 
 | # | 项 | 说明 |
 |---|---|---|
-| T1 | **同时拍** | 每个命名流程打开同时拍（would/when）。抽牌把同时拍推迟到抽取步骤完成后 |
-| T2 | **when 拍** | when / if / at（抽牌：抽取步骤完成后；同一指令的 N 张已同时抽到，不覆盖显现 / G4） |
-| T3 | **after 拍** | 该次流程整段结算完毕；when 嵌套整组完成后才开 |
-| T4 | `TimingCatalog` 行 | `(sequence_id, when\|after)`；抽牌按卡面转译钉语义；**v1 未实现** |
+| T1 | **同时** | 每个命名流程打开同时拍（would/when）。if / at 订同时发生。抽牌把同时拍推迟到抽取步骤完成后 |
+| T2 | **结算** | 效果本身落下；if / at 与结算同时 |
+| T3 | **后** | 该次流程整段结算完毕；when 嵌套整组完成后才开 |
+| T4 | `TimingCatalog` 行 | `(sequence_id, 同时\|结算\|后)`；抽牌按卡面转译钉语义；**v1 未实现** |
 | T5 | Listener 键 | `after_timing` 与 `RegistrationStore` 订阅一致 |
 
 ### 3.3 RESOLVE 砖块
@@ -176,14 +176,14 @@
 
 | 概念 | 规则 | 实现状态 |
 |---|---|---|
-| **父 Would 头 / when 拍** | 卡面 draw 转译：Would 头改写订 when；when 拍 = 抽取步骤完成后（15 §3） | ✅ `split_timing`：头推迟，抽取完成后 `offer_slot(WHEN)`（TIM-01/02） |
-| **伤害 when 拍** | Assign = **PI**；**Would 头改写与 when/if/at 同一拍，均在 Apply 前**；取消/additional = Would 头改写（07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
+| **父同时拍** | 卡面 draw 转译：would 是同时拍用语；同时拍 = 抽取步骤完成后（15 §3） | ✅ `split_timing`：同时拍推迟，抽取完成后 `offer_slot(WHEN)`（TIM-01/02） |
+| **伤害同时拍** | Assign = **PI**；**would / when 在同时拍，均在 Apply 前**；if / at 与 Apply 同时；取消/additional = 用语 would（07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
 | **发起 impact** | when 拍 **之前** 的内联 L0（reveal / 离库 / G1） | ✅ handler 内联 |
 | **子独立 WHEN** | `TriggeringCondition.enter_hand` 每张显现 | ✅ `sequences.nest(enter_hand, …)` |
 | **AFTER merge** | 父 **仅** SUBSEQUENCE 且无 post brick → 只 emit 父 AFTER（15 §7） | **未实现** |
 | **AFTER 顺序** | 子树 pop 后父 AFTER | 部分（stack pop ✅；defer ❌） |
 
-**Invariant**：Eligibility 订阅 **`(sequence_id, 可听时机)`** 时，**子 kind 不继承父** unless 显式 tags。抽牌 when 拍 **不**用栈默认「RESOLVE 前 WHEN」代替抽取步骤完成后的 when 拍。Would 头改写订 when。after = 结算完毕。
+**Invariant**：Eligibility 订阅 **`(sequence_id, 可听位置)`** 时，**子 kind 不继承父** unless 显式 tags。抽牌同时拍 **不**用栈默认「RESOLVE 前 WHEN」代替抽取步骤完成后的同时拍。would 订同时拍。after = 结算完毕。
 
 **实例对照表** → [15 §16.3.1](15-timing-entry-catalog.md)（`seq.draw.investigator`）。
 
@@ -195,7 +195,7 @@
 | C1 | 子 flow **RUN** vs **NEST_BATCH** 登记正确 |
 | C2 | 子 `build_trigger` 的 **kind** 与 15 §18 订阅键一致 |
 | C3 | 父 handler **仅** `nest` / `nest_batch`，不 duplicate 子 RESOLVE 体 |
-| C4 | 父 after / when 拍（含 Would 头）砖块边界与 15 §3、§16/§17 对照 |
+| C4 | 父 after / 同时拍砖块边界与 15 §3、§16/§17 对照 |
 | C5 | `params` / `provenance_flow_id` 向下传递 |
 | C6 | 测试：**NS-01**（depth）+ **TIM-***（可听时机开闭）+ 域测试（ENT-*） |
 
@@ -266,7 +266,7 @@
 | **EligibilityPipeline** | L0–L5 COLLECT；与 RegistrationStore 订阅 |
 | **ResponseWindow** | 非 fire-all；接 `PlayerInteractionGate` |
 | **TimingCatalog** | 规范 when/after 拍 emit（15 §18）；抽牌按卡面转译钉语义 |
-| **draw SPLIT** | Would 头推迟到抽取完成后；when 拍 = 抽取步骤完成后（含改写）；after = 整段结算完毕 |
+| **draw SPLIT** | 同时拍推迟到抽取完成后；would / when 在同时拍；after = 整段结算完毕 |
 | **卡面 → SequenceHandler** | Forced/[reaction] 从 Buff 自动注册，非测试手填 |
 
 ### 6.3 P2 — 丰富度 / 合规
@@ -293,7 +293,7 @@
 1. 框架接线（Upkeep gain/draw → catalog）     ← 证明「回合里 seq 被调用」
 2. seq.draw.encounter 竖切（E1–E5 + peril）   ← 神话阶段可玩
 3. Eligibility + 意愿池最小版               ← 1 Forced + 2 [reaction]（一条 nest 后才 eligible）
-4. draw SPLIT：卡面 draw 转译 when 拍=抽取步骤完成后（含 Would 头改写）  ← 与 15 §3.1 一致
+4. draw SPLIT：卡面 draw 转译同时拍=抽取步骤完成后（would 然后 when）  ← 与 15 §3.1 一致
 5. Initiation nest stack                     ← 卡面能力不再绕 stack
 6. seq.action.* + RESTRICTION 入口         ← 行动与 cannot 统一
 7. PlayerInteraction 按 16 §5 逐项接        ← 与 W3 并行
@@ -322,7 +322,7 @@
 | OQ-SEQ-01 | v1 是否实现完整 `TimingCatalog` 类型，或 stack 内 hardcode 政策表 |
 | OQ-SEQ-02 | `seq.action.draw` 与 `seq.draw.investigator` 是否同一 RUN + 不同 params/tags |
 | OQ-SEQ-03 | **修订 2026-09-28**：卡牌正文 = Composition（不为每张卡 nest `seq.card…` / 不统一包 `seq.resolve.effect.*`）。**禁止真空**：Initiation resolve 必须在 **已压栈** 父手续内解释树（I2 硬门槛）；旧文「直接 `composition.execute`」废止。调用抽牌/检定等：仅 §4.0.5「是」时 nest；玩家选择走 Gate（16 §3.1）。 |
-| OQ-SEQ-04 | SPLIT 的 when 拍由 seq 政策表在抽取步骤砖块边界 emit；Would 头改写同拍。见 15 §3.1、§6。 |
+| OQ-SEQ-04 | SPLIT 的同时拍由 seq 政策表在抽取步骤砖块边界 emit；would 与 when 同拍。见 15 §3.1、§6。 |
 | OQ-SEQ-05 | AFTER **defer**（15 §7 仅 SUBSEQUENCE 无 post brick）实现策略 |
 
 ---
@@ -331,6 +331,7 @@
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.4.37 | would 是同时拍用语；if/at 与结算同时；不再开 Would 流程头 |
 | 2026-12-22 | v0.4.36 | Would 头改写订 when 拍；抽牌头推迟到抽取完成后；when/if/at 同拍 |
 | 2026-10-27 | v0.4.35 | §4.4：取消/additional 钉 WOULD；WHEN take 预留无生产卡 |
 | 2026-10-26 | v0.4.34 | §5：deal 双通道腿；AFTER 伤/恐/和或条件；GRANT 无印刷不设上限 |

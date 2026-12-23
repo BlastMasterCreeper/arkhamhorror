@@ -4,7 +4,7 @@
 > **引擎统一模型**：[06-registration-buff-model.md](06-registration-buff-model.md)（Register / Buff / Context）  
 > **规则来源**：Grimoire Ability, Triggered Abilities, Initiation Sequence (p.31)  
 > **符号记法**：[`[reaction]` / `[action]` 等](../reference/arkham-symbol-notation.md)（ArkhamDB 标准）  
-> **状态**：v0.4.17 · 2026-12-22 — hook 订可听时机；Would 头改写订 when；when/if/at 同拍
+> **状态**：v0.4.19 · 2026-12-23 — would 是同时拍用语；if / at 与结算同时；对照表见 15b
 
 ---
 
@@ -79,7 +79,7 @@ class AbilitySpec:
 
 class AbilityHook:
     var sequence_id: StringName           # RuleSequence / 事件族 id（见 15）
-    var listen: TimingListen              # when 拍（when/if/at + Would 头改写）| after 拍
+    var listen: TimingListen              # 同时（would/when）| 结算（if/at）| 后（after）
     var tier: AbilityTier                 # FORCED | TRIGGERED | REVELATION | LISTENER
 ```
 
@@ -562,6 +562,7 @@ Constant abilities 在 modifier 计算时 lazy 查询，不注册 listener。
 | 2026-09-20 | v0.4.9 | §4/§8.3：抽取时钉抽取步骤 |
 | 2026-09-20 | v0.4.10 | §8.3：抽取后 = 整段抽取结算完毕；抽取时仍只钉步骤 |
 | 2026-09-20 | v0.4.11 | §8.3：Would / When / After 的抽牌转译指称 |
+| 2026-12-23 | v0.4.19 | §4 / §8.3：would 是同时拍用语；if/at 与结算同时；对照表 15b |
 | 2026-10-22 | v0.4.18 | **§6** `ActivationPool` → `InitiationPool` / 发起池（避 Activate） |
 | 2026-10-22 | v0.4.17 | **§6** 术语对齐 16 §7.0：响应池 / 发起池 |
 | 2026-10-22 | v0.4.16 | **§6** 时点响应窗改意愿池（链 16 §7.1）；与 PlayerWindow 意图池（16 §7.3）分立 |

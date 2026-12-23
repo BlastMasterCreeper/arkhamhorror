@@ -6187,7 +6187,7 @@ func _test_adb_guard_dog_e2e() -> bool:
 	h.ctx.interaction.resolver = ScriptingChoiceResolver.new([
 		{"prompt_id": &"willingness:join", "pick": true},
 	])
-	## when 拍 Would 头：把 1 伤分到 Guard Dog（subjects 供 Cond）。
+	## 同时拍用语 would：把 1 伤分到 Guard Dog（subjects 供 Cond）。
 	var would_h := SequenceHandler.would_forced(&"damage", func() -> void: pass)
 	would_h.callback = func() -> void:
 		DamagePipeline.reassign_pending_legs(
@@ -12541,7 +12541,7 @@ func _test_transit_survives_mid_draw_shuffle() -> bool:
 
 
 func _test_tim_draw_investigator_split() -> bool:
-	## TIM-01：抽取完成后 when 拍（含 Would 头改写）；牌在 TRANSIT；显现在此后再入手。
+	## TIM-01：抽取完成后同时拍；牌在 TRANSIT；显现在此后再入手。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_test_card_to_deck(h.ctx, &"inv_1", &"tim_plain")
@@ -12587,7 +12587,7 @@ func _test_tim_draw_investigator_split() -> bool:
 
 
 func _test_tim_draw_encounter_split() -> bool:
-	## TIM-02：when 拍（含 Would 头改写）时已在 TRANSIT；显现尚未开始。
+	## TIM-02：同时拍时已在 TRANSIT；显现尚未开始。
 	var h := RuleTestHarness.new(42)
 	h.ctx.memory.clear_trace()
 	var card_id := GameBootstrap.add_encounter_card_to_deck(h.ctx, &"tim_enc_plain")
@@ -12700,7 +12700,7 @@ func _test_tim_dmg_apply_slots() -> bool:
 
 
 func _test_tim_dmg_prevent() -> bool:
-	## TIM-DMG-02：Would 头改写 reduce_pending → 同拍普通 when 见已降低的 pending。
+	## TIM-DMG-02：同时拍用语 would reduce_pending → 同拍普通 when 见已降低的 pending。
 	var h := RuleTestHarness.new(42)
 	var inv := h.ctx.state.registry.get_investigator(&"inv_1")
 	var when_pending := {"n": -1}
@@ -12810,7 +12810,7 @@ func _asn_leg_amount(legs: Array, bearer: StringName, id: StringName) -> int:
 
 
 func _test_tim_dmg_outbound_preimpact() -> bool:
-	## TIM-DMG-05：已定敌腿 when 拍（含 Would 头）在 Apply 前（pending 未写入）。
+	## TIM-DMG-05：已定敌腿同时拍在 Apply 前（pending 未写入）。
 	var h := RuleTestHarness.new(42)
 	if not h.prepare_action_phase():
 		return false
