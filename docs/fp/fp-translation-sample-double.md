@@ -163,7 +163,7 @@ play:0
 ├─ limit:     unlimited
 ├─ costs:     [Resource 2, Action 1]     ← Action 1 = FAQ 1.6 additional to play
 └─ effect:    Ask assign_amount
-              candidates: investigators_at controller_location
+              candidates: matching investigator at controller location
               default: all_to_controller
               bind: resource_shares
               └─ cont: Nest seq.effect.gain_resource

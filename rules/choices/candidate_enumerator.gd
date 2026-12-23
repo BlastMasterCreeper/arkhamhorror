@@ -21,7 +21,7 @@ static func enumerate(
 		&"location":
 			_enum_locations(filter, game_ctx, controller_id, source_card_id, out)
 		&"investigator":
-			_enum_investigators(filter, game_ctx, controller_id, out)
+			_enum_investigators(filter, game_ctx, controller_id, source_card_id, out)
 		&"card":
 			_enum_cards(filter, game_ctx, controller_id, out)
 		&"amount_leg":
@@ -70,11 +70,14 @@ static func enumerate_on_sim(
 				if sim.state.registry.get_location(loc_id) != null:
 					out.append(loc_id)
 		&"investigator":
+			var inv_locs := _location_universe_sim(filter, sim, controller_id, source_card_id)
 			for inv_id in sim.state.registry.all_investigator_ids():
 				var inv := sim.state.registry.get_investigator(inv_id)
 				if inv == null or inv.eliminated:
 					continue
 				if filter.owned_by == &"controller" and inv_id != controller_id:
+					continue
+				if not inv_locs.is_empty() and not inv_locs.has(inv.location_tag):
 					continue
 				out.append(inv_id)
 		_:
@@ -214,13 +217,17 @@ static func _enum_investigators(
 	filter: CandidateFilter,
 	game_ctx: GameContext,
 	controller_id: StringName,
+	source_card_id: StringName,
 	out: Array[StringName]
 ) -> void:
+	var locs := _location_universe(filter, game_ctx, controller_id, source_card_id)
 	for inv_id in game_ctx.state.registry.all_investigator_ids():
 		var inv := game_ctx.state.registry.get_investigator(inv_id)
 		if inv == null or inv.eliminated:
 			continue
 		if filter.owned_by == &"controller" and inv_id != controller_id:
+			continue
+		if not locs.is_empty() and not locs.has(inv.location_tag):
 			continue
 		out.append(inv_id)
 

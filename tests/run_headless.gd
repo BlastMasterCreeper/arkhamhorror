@@ -216,7 +216,7 @@ func _initialize() -> void:
 	_run_test("ADB-66 N preds controller resources gate", _test_adb_preds_controller_resources)
 	_run_test("ADB-66b controller_of card vs investigator", _test_adb_controller_of_val)
 	_run_test("ADB-66c controlled_by uses controller_id not owner", _test_adb_controlled_by_not_owned)
-	_run_test("ADB-66d controlled_by investigators_at your location", _test_adb_controlled_by_at_location)
+	_run_test("ADB-66d controlled_by investigators at your location", _test_adb_controlled_by_at_location)
 	_run_test("ADB-66e AbilityCond you-defeat controller_of", _test_adb_ability_cond_you_defeat)
 	_run_test("ADB-66f COLLECT L3 ir_condition you-defeat", _test_adb_ir_condition_collect_l3)
 	_run_test("ADB-66g seq.effect.take_control keeps owner", _test_adb_take_control_keeps_owner)
@@ -5299,7 +5299,7 @@ func _test_adb_controlled_by_not_owned() -> bool:
 
 
 func _test_adb_controlled_by_at_location() -> bool:
-	## 01526 形：controlled_by each_in investigators_at(location_of(controller))。
+	## 01526 形：controlled_by each_in matching investigator at location_of(controller)。
 	var h := RuleTestHarness.new(42)
 	if not h.prepare_action_phase():
 		return false
@@ -5331,8 +5331,9 @@ func _test_adb_controlled_by_at_location() -> bool:
 		"traits": ["Firearm"],
 		"controlled_by": {
 			"each_in": {
-				"investigators_at": {
-					"location_of": {"ref": "controller"}
+				"matching": {
+					"entity": "investigator",
+					"at": {"location_of": {"ref": "controller"}}
 				}
 			}
 		},
@@ -7031,7 +7032,8 @@ func _test_adb_compile_12132() -> bool:
 	return (
 		entry.get("register_as", "") == "forced"
 		and entry.get("template", "") == "take_horror"
-		and entry.get("target", "") == "each_at_source_location"
+		and typeof(entry.get("target", null)) == TYPE_DICTIONARY
+		and (entry.get("target") as Dictionary).has("each_in")
 		and entry.get("match_kind", "") == "enemy_defeated"
 		and str(entry.get("phase", "")) == "simultaneous"
 		and str(entry.get("timing_word", "")) == "when"

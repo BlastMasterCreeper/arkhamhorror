@@ -1646,7 +1646,18 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "target": "each_at_source_location",
+        "target": {
+          "each_in": {
+            "matching": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        },
         "match_kind": "enemy_defeated",
         "phase": "simultaneous",
         "timing": "when_enemy_defeated",
@@ -3221,7 +3232,18 @@
           "on_fail": {
             "template": "deal_damage",
             "amount": 1,
-            "target": "each_at_controller_location"
+            "target": {
+              "each_in": {
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

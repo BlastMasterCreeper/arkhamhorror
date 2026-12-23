@@ -438,7 +438,17 @@
             "flow": {
               "flow_id": "seq.effect.discard_card",
               "env": {
-                "enemies_at": "01111"
+                "card": {
+                  "each_in": {
+                    "matching": {
+                      "entity": "enemy",
+                      "at": {
+                        "lit": "01111"
+                      },
+                      "exclude_massive": false
+                    }
+                  }
+                }
               }
             }
           },
@@ -1064,9 +1074,12 @@
               "env": {
                 "bearer": {
                   "each_in": {
-                    "investigators_at": {
-                      "location_of": {
-                        "ref": "source"
+                    "matching": {
+                      "entity": "investigator",
+                      "at": {
+                        "location_of": {
+                          "ref": "source"
+                        }
                       }
                     }
                   }
@@ -2291,8 +2304,11 @@
               "env": {
                 "bearer": {
                   "each_in": {
-                    "investigators_at": {
-                      "ref": "source"
+                    "matching": {
+                      "entity": "investigator",
+                      "at": {
+                        "ref": "source"
+                      }
                     }
                   }
                 },
@@ -7138,7 +7154,18 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "target": "each_at_source_location",
+        "target": {
+          "each_in": {
+            "matching": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        },
         "phase": "simultaneous",
         "timing_word": "when"
       }
@@ -7172,9 +7199,12 @@
                 "amount": 1,
                 "target": {
                   "each_in": {
-                    "investigators_at": {
-                      "location_of": {
-                        "ref": "source"
+                    "matching": {
+                      "entity": "investigator",
+                      "at": {
+                        "location_of": {
+                          "ref": "source"
+                        }
                       }
                     }
                   }

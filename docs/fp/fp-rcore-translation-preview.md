@@ -585,9 +585,12 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
             ],
             "controlled_by": {
               "each_in": {
-                "investigators_at": {
-                  "location_of": {
-                    "ref": "controller"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -1385,7 +1388,7 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
 
 粗体 **Evade.** → `action_type: evade`（能力属性）；描述可不改。effects 只填 **`seq.effect.evade`** `automatic`；**禁止**默认躲避尝试 / `seq.action.evade`。
 
-**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{enemies_at{location_of(controller)}}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
+**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{matching{entity:enemy, at:location_of(controller)}}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
 
 **EN**
 
@@ -1413,10 +1416,14 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "enemies_at": {
-                "location_of": {
-                  "ref": "controller"
-                }
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                },
+                "exclude_massive": false
               }
             }
           },
@@ -2539,7 +2546,8 @@ Hook = `(seq.draw.encounter.g1_draw, simultaneous, timing_word=when)`（印刷 *
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -4688,10 +4696,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "enemies_at": {
-                        "memory": {
-                          "key": "picked_location"
-                        }
+                      "matching": {
+                        "entity": "enemy",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
+                        },
+                        "exclude_massive": false
                       }
                     }
                   }
@@ -4706,9 +4718,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "investigators_at": {
-                        "memory": {
-                          "key": "picked_location"
+                      "matching": {
+                        "entity": "investigator",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
                         }
                       }
                     }
@@ -4738,7 +4753,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "simultaneous", "timing_word": "would"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -4784,7 +4800,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "simultaneous", "timing_word": "would"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -4926,7 +4943,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -5190,7 +5208,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -5213,9 +5232,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "amount": 1,
           "target": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -9892,7 +9914,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "simultaneous", "timing_word": "would"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -9949,7 +9972,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -10320,7 +10344,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -11060,7 +11085,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -11117,7 +11143,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -12278,7 +12305,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "simultaneous", "timing_word": "would"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "performing_is": "controller"
@@ -13105,9 +13133,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -13220,8 +13251,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "ref": "source"
+                }
               }
             }
           },
@@ -15080,7 +15114,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -15758,7 +15793,17 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.effect.discard_card",
         "env": {
-          "enemies_at": "01111"
+          "card": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "lit": "01111"
+                },
+                "exclude_massive": false
+              }
+            }
+          }
         }
       }
     },
@@ -16274,7 +16319,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, simultaneous, timing_word=when)` → `And(seq.effect.reveal, take_horror 2)`） |
 | 2026-12-16 | **`subject_kind`**：`seq.effect.move` 主体类（MoveFlow）；01113/01114/01133/01150/01151/01538 告别误用 `proj(card_type)`；印刷 `card_type` 保留给区划/弃抽等 |
 | 2026-12-16 | **GD↔IR 对齐**：MoveFlow `subject_kind`=类、`subject`/`entity_id`=实体（不再用 `subject` 表示类） |
-| 2026-12-17 | **01526**：`controlled_by: each_in investigators_at(location_of(controller))`；own≠control；禁 `owned_by` / 仅 `at` |
+| 2026-12-17 | **01526**：`controlled_by: each_in matching investigator at location_of(controller)`；own≠control；禁 `owned_by` / 仅 `at` |
 | 2026-12-17 | **GD 控制轴**：`AbilityVal.controller_of` + `CandidateFilter.controlled_by` 已接线 Enumerator（`controller_id`） |
 | 2026-12-17 | **GD 续**：`AbilityCond` you-defeat → L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 / `is_controlled_by_player` |
 | 2026-12-17 | **GD IR 装载器**：01522/01526 控制谓词可绑（`AbilitySpecIrLoader` + install / 入手 timed Fast） |
@@ -16290,7 +16335,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
-| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in enemies_at`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
+| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in matching enemy`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
 | 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | **Lean Ask**：无 `Ask.role`；无 wire `exclude_aloof_unengaged`（V 收口）；Evade 默认 `engaged_with:controller`；Fold 可扩 |
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段。自动失败＝技能视为 0；**只改成败** → fail_by 无意义 |

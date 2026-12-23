@@ -2840,10 +2840,14 @@
                     "amount": 3,
                     "target": {
                       "each_in": {
-                        "enemies_at": {
-                          "memory": {
-                            "key": "picked_location"
-                          }
+                        "matching": {
+                          "entity": "enemy",
+                          "at": {
+                            "memory": {
+                              "key": "picked_location"
+                            }
+                          },
+                          "exclude_massive": false
                         }
                       }
                     },
@@ -2858,9 +2862,12 @@
                     "amount": 3,
                     "target": {
                       "each_in": {
-                        "investigators_at": {
-                          "memory": {
-                            "key": "picked_location"
+                        "matching": {
+                          "entity": "investigator",
+                          "at": {
+                            "memory": {
+                              "key": "picked_location"
+                            }
                           }
                         }
                       }
@@ -2976,9 +2983,12 @@
               ],
               "controlled_by": {
                 "each_in": {
-                  "investigators_at": {
-                    "location_of": {
-                      "ref": "controller"
+                  "matching": {
+                    "entity": "investigator",
+                    "at": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
                     }
                   }
                 }
@@ -7785,10 +7795,14 @@
             "investigator": "controller",
             "enemy": {
               "each_in": {
-                "enemies_at": {
-                  "location_of": {
-                    "ref": "controller"
-                  }
+                "matching": {
+                  "entity": "enemy",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  },
+                  "exclude_massive": false
                 }
               }
             }
@@ -11596,7 +11610,17 @@ pack `core_encounter`
         "flow": {
           "flow_id": "seq.effect.discard_card",
           "env": {
-            "enemies_at": "01111"
+            "card": {
+              "each_in": {
+                "matching": {
+                  "entity": "enemy",
+                  "at": {
+                    "lit": "01111"
+                  },
+                  "exclude_massive": false
+                }
+              }
+            }
           }
         }
       },
@@ -11938,9 +11962,12 @@ pack `core_encounter`
           "env": {
             "bearer": {
               "each_in": {
-                "investigators_at": {
-                  "location_of": {
-                    "ref": "source"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "source"
+                    }
                   }
                 }
               }
@@ -12607,8 +12634,11 @@ pack `core_encounter`
           "env": {
             "bearer": {
               "each_in": {
-                "investigators_at": {
-                  "ref": "source"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "ref": "source"
+                  }
                 }
               }
             },
@@ -16067,9 +16097,12 @@ pack `core_encounter`
             "amount": 1,
             "target": {
               "each_in": {
-                "investigators_at": {
-                  "location_of": {
-                    "ref": "source"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "source"
+                    }
                   }
                 }
               }

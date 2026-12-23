@@ -445,20 +445,45 @@ pub enum CharName {
 
 /// Closed set language for [`Val::Count`] / [`Val::EachIn`].
 ///
-/// Location / hand seats are **composable [`Val`]s** — do **not** bake
-/// `*_controller_location` into the set name.
+/// Take an entity set first (`matching.entity`), then filter by location with
+/// existing addressing (`matching.at` = `location_of` / `ref` / `memory` / `lit`).
+/// Do **not** bake type+location into set names (`enemies_at` / `investigators_at`).
+/// Hand seats stay composable [`Val`]s — do **not** bake `*_controller_location`
+/// into the set name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SetSpec {
     InvestigatorsInGame,
-    /// Enemies at a location Val (e.g. `location_of` controller).
-    EnemiesAt(Box<Val>),
-    /// Investigators at a location Val.
-    InvestigatorsAt(Box<Val>),
     /// Cards in an investigator's hand (`ref` controller / …).
     CardsInHandOf(Box<Val>),
     /// Entities matching a structured [`CandidateFilter`] (composable set; no phrase sugar).
     Matching(Box<CandidateFilter>),
+}
+
+impl SetSpec {
+    /// `matching` entity set, optionally filtered by location Val.
+    pub fn matching_at(entity: FilterEntity, at: Option<Val>, exclude_massive: Option<bool>) -> Self {
+        Self::Matching(Box::new(CandidateFilter {
+            entity,
+            zones: Vec::new(),
+            at,
+            exhausted: None,
+            owned_by: None,
+            controlled_by: None,
+            card_types: Vec::new(),
+            traits: None,
+            revealed: None,
+            other_than: None,
+            max_level: None,
+            story: None,
+            exclude_massive,
+            engaged_with: None,
+            card_code: None,
+            no_enemies: None,
+            max_remaining_sanity: None,
+            r#in: None,
+        }))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -750,6 +775,8 @@ pub const BANNED_ENV_SUGAR: &[&str] = &[
     "each_enemy_at_controller_location",
     "each_enemy_at_source_location",
     "enemies_at_controller_location",
+    "enemies_at",
+    "investigators_at",
     "attach_controller_location",
     "controller_threat_area",
     "source_threat_area",
@@ -1728,7 +1755,6 @@ fn validate_cond(c: &Cond) -> Result<(), AbilityIrError> {
 fn validate_set_spec(set: &SetSpec) -> Result<(), AbilityIrError> {
     match set {
         SetSpec::InvestigatorsInGame => Ok(()),
-        SetSpec::EnemiesAt(loc) | SetSpec::InvestigatorsAt(loc) => validate_val(loc),
         SetSpec::CardsInHandOf(who) => validate_val(who),
         SetSpec::Matching(f) => validate_filter(f),
     }
@@ -1949,6 +1975,8 @@ fn validate_eff(eff: &EffIr) -> Result<(), AbilityIrError> {
                 "on_fail_by_each",
                 "st7",
                 "st7_plan",
+                "enemies_at",
+                "investigators_at",
             ]
             {
                 if env.contains_key(banned) {
@@ -2523,9 +2551,12 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
             ],
             "controlled_by": {
               "each_in": {
-                "investigators_at": {
-                  "location_of": {
-                    "ref": "controller"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -3228,7 +3259,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
 ///
 /// Target structure (hard rules): silence-eats attempt → **no** Ask / no
 /// `engaged_with` evade-candidate universe. Card text *all enemies at your
-/// location* → `env.enemy: each_in{enemies_at{location_of(controller)}}`
+/// location* → `env.enemy: each_in{matching{entity:enemy, at:location_of(controller), exclude_massive:false}}`
 /// (SetSpec; 21 §3.1.4 each≠choose). Kernel param is **`enemy`** (≠ generic
 /// `target`; aligns EvadeSpec.enemy_id / skill_test env.enemy).
 pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
@@ -3252,10 +3283,14 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "enemies_at": {
-                "location_of": {
-                  "ref": "controller"
-                }
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "location_of": {
+                    "ref": "controller"
+                  }
+                },
+                "exclude_massive": false
               }
             }
           },
@@ -6130,10 +6165,14 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "enemies_at": {
-                        "memory": {
-                          "key": "picked_location"
-                        }
+                      "matching": {
+                        "entity": "enemy",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
+                        },
+                        "exclude_massive": false
                       }
                     }
                   }
@@ -6148,9 +6187,12 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "investigators_at": {
-                        "memory": {
-                          "key": "picked_location"
+                      "matching": {
+                        "entity": "investigator",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
                         }
                       }
                     }
@@ -6548,7 +6590,8 @@ pub const GOAT_SPAWN_01180_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -6571,9 +6614,12 @@ pub const GOAT_SPAWN_01180_FORCED_JSON: &str = r#"{
           "amount": 1,
           "target": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -12613,9 +12659,12 @@ pub const LITA_CHANTLER_01117_CONSTANT_JSON: &str = r#"{
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -12780,8 +12829,11 @@ pub const EASTTOWN_01132_CONSTANT_JSON: &str = r#"{
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "ref": "source"
+                }
               }
             }
           },
@@ -14991,7 +15043,17 @@ pub const TRAPPED_01108_ACT_JSON: &str = r#"{
       "flow": {
         "flow_id": "seq.effect.discard_card",
         "env": {
-          "enemies_at": "01111"
+          "card": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "lit": "01111"
+                },
+                "exclude_massive": false
+              }
+            }
+          }
         }
       }
     },
@@ -16984,9 +17046,12 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
                         "amount": 1,
                         "target": {
                           "each_in": {
-                            "investigators_at": {
-                              "location_of": {
-                                "ref": "controller"
+                            "matching": {
+                              "entity": "investigator",
+                              "at": {
+                                "location_of": {
+                                  "ref": "controller"
+                                }
                               }
                             }
                           }
@@ -17017,9 +17082,12 @@ pub const CROSSFIRE_12165_ST7_ON_FAIL_JSON: &str = r#"[
         "amount": 1,
         "target": {
           "each_in": {
-            "investigators_at": {
-              "location_of": {
-                "ref": "controller"
+            "matching": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -18457,10 +18525,14 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
           "amount": 1,
           "target": {
             "each_in": {
-              "enemies_at": {
-                "location_of": {
-                  "ref": "source"
-                }
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
+                },
+                "exclude_massive": false
               }
             }
           }
@@ -19620,10 +19692,14 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
             "left": {
               "count": {
                 "set": {
-                  "enemies_at": {
-                    "location_of": {
-                      "ref": "controller"
-                    }
+                  "matching": {
+                    "entity": "enemy",
+                    "at": {
+                      "location_of": {
+                        "ref": "controller"
+                      }
+                    },
+                    "exclude_massive": false
                   }
                 }
               }
@@ -19687,9 +19763,12 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                                     "amount": 1,
                                     "target": {
                                       "each_in": {
-                                        "investigators_at": {
-                                          "location_of": {
-                                            "ref": "controller"
+                                        "matching": {
+                                          "entity": "investigator",
+                                          "at": {
+                                            "location_of": {
+                                              "ref": "controller"
+                                            }
                                           }
                                         }
                                       }
@@ -19770,9 +19849,12 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
                                     "amount": 1,
                                     "target": {
                                       "each_in": {
-                                        "investigators_at": {
-                                          "location_of": {
-                                            "ref": "controller"
+                                        "matching": {
+                                          "entity": "investigator",
+                                          "at": {
+                                            "location_of": {
+                                              "ref": "controller"
+                                            }
                                           }
                                         }
                                       }
@@ -19843,9 +19925,12 @@ pub const MUTATED_12131_ST7_ON_FAIL_JSON: &str = r#"[
                 "amount": 1,
                 "target": {
                   "each_in": {
-                    "investigators_at": {
-                      "location_of": {
-                        "ref": "controller"
+                    "matching": {
+                      "entity": "investigator",
+                      "at": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
@@ -21865,7 +21950,8 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "simultaneous", "timing_word": "when"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -21888,9 +21974,12 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
           "amount": 1,
           "target": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -23555,9 +23644,11 @@ mod tests {
                         assert!(f.owned_by.is_none(), "owned_by is ownership, not control");
                         assert_eq!(
                             f.controlled_by.as_ref(),
-                            Some(&Val::each_in(SetSpec::InvestigatorsAt(Box::new(
-                                Val::location_of(Val::entity(EntityRef::Controller))
-                            )))),
+                            Some(&Val::each_in(SetSpec::matching_at(
+                                FilterEntity::Investigator,
+                                Some(Val::location_of(Val::entity(EntityRef::Controller))),
+                                None,
+                            ))),
                             "controlled by an investigator at your location"
                         );
                         assert!(
@@ -23894,7 +23985,7 @@ mod tests {
                 );
                 assert_eq!(
                     env.get("enemy"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Controller))), Some(false)))))
                 );
             }
             other => panic!("expected effect.evade flow, got {other:?}"),
@@ -25358,7 +25449,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.deal");
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::InvestigatorsAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Investigator, Some(Val::location_of(Val::entity(EntityRef::Controller))), None))))
                 );
             }
             other => panic!("expected nest, got {other:?}"),
@@ -25678,7 +25769,7 @@ mod tests {
                 assert_eq!(flow_id, "seq.effect.heal");
                 assert_eq!(
                     env.get("target"),
-                    Some(&EnvValue::Val(Val::each_in(SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Source)))))))
+                    Some(&EnvValue::Val(Val::each_in(SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Source))), Some(false)))))
                 );
             }
             other => panic!("expected heal nest, got {other:?}"),
@@ -26101,7 +26192,7 @@ mod tests {
                     pred.normalize(),
                     Cond::Tagged(CondTagged::Cmp {
                         left: Val::Count {
-                            set: SetSpec::EnemiesAt(Box::new(Val::location_of(Val::entity(EntityRef::Controller)))),
+                            set: SetSpec::matching_at(FilterEntity::Enemy, Some(Val::location_of(Val::entity(EntityRef::Controller))), Some(false)),
                         },
                         op: CmpOp::Ge,
                         right: Val::lit_int(1),

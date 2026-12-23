@@ -3458,10 +3458,14 @@
                         "amount": 3,
                         "target": {
                           "each_in": {
-                            "enemies_at": {
-                              "memory": {
-                                "key": "picked_location"
-                              }
+                            "matching": {
+                              "entity": "enemy",
+                              "at": {
+                                "memory": {
+                                  "key": "picked_location"
+                                }
+                              },
+                              "exclude_massive": false
                             }
                           }
                         },
@@ -3476,9 +3480,12 @@
                         "amount": 3,
                         "target": {
                           "each_in": {
-                            "investigators_at": {
-                              "memory": {
-                                "key": "picked_location"
+                            "matching": {
+                              "entity": "investigator",
+                              "at": {
+                                "memory": {
+                                  "key": "picked_location"
+                                }
                               }
                             }
                           }
@@ -3630,9 +3637,12 @@
                   ],
                   "controlled_by": {
                     "each_in": {
-                      "investigators_at": {
-                        "location_of": {
-                          "ref": "controller"
+                      "matching": {
+                        "entity": "investigator",
+                        "at": {
+                          "location_of": {
+                            "ref": "controller"
+                          }
                         }
                       }
                     }
@@ -9882,10 +9892,14 @@
                 "investigator": "controller",
                 "enemy": {
                   "each_in": {
-                    "enemies_at": {
-                      "location_of": {
-                        "ref": "controller"
-                      }
+                    "matching": {
+                      "entity": "enemy",
+                      "at": {
+                        "location_of": {
+                          "ref": "controller"
+                        }
+                      },
+                      "exclude_massive": false
                     }
                   }
                 }

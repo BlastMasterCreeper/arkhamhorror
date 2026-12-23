@@ -87,6 +87,21 @@ static func resolve(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 	var p := _normalize_params(params)
 	if game_ctx == null or game_ctx.state == null or p.is_empty():
 		return {"ok": false, "error": "invalid_params"}
+	if p.get("enemy_id") is Array:
+		var any_ok := false
+		var created_any := false
+		var last: Dictionary = {}
+		for raw in p.get("enemy_id") as Array:
+			var one := p.duplicate()
+			one["enemy_id"] = raw
+			last = resolve(game_ctx, one)
+			any_ok = any_ok or bool(last.get("ok", false))
+			created_any = created_any or bool(last.get("created", false))
+		if last.is_empty():
+			return {"ok": false, "error": "invalid_params"}
+		last["ok"] = any_ok
+		last["created"] = created_any
+		return last
 	var enemy_id: StringName = p.get("enemy_id", &"") as StringName
 	var enemy := game_ctx.state.registry.get_enemy(enemy_id)
 	if enemy == null:
@@ -153,12 +168,16 @@ static func _normalize_params(params: Dictionary) -> Dictionary:
 	if params.is_empty():
 		return {}
 	var out := params.duplicate()
-	var enemy_id: StringName = out.get(
-		"enemy_id", out.get("target_enemy_id", &"")
-	) as StringName
-	if enemy_id == &"":
-		return {}
-	out["enemy_id"] = enemy_id
+	var enemy_raw: Variant = out.get(
+		"enemy_id", out.get("target_enemy_id", out.get("enemy", &""))
+	)
+	if enemy_raw is Array:
+		out["enemy_id"] = enemy_raw
+	else:
+		var enemy_id := StringName(str(enemy_raw))
+		if enemy_id == &"":
+			return {}
+		out["enemy_id"] = enemy_id
 	var inv_id: StringName = out.get(
 		"investigator_id",
 		out.get("inv_id", out.get("controller_id", &""))

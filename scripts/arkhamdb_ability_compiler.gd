@@ -35,22 +35,30 @@ static func build_composition(
 ) -> CompositionNode:
 	match template_id:
 		"take_horror":
-			return CompositionNode.nest_take_horror(
+			var horror_target: Variant = params.get("target", "controller")
+			var horror_node := CompositionNode.nest_take_horror(
 				bind.controller_id,
 				int(params.get("amount", 1)),
 				bool(params.get("direct", false)),
-				StringName(str(params.get("target", "controller"))),
+				_compiled_target_token(horror_target),
 				bind.card_id
 			)
+			if typeof(horror_target) == TYPE_DICTIONARY:
+				horror_node.nest_env = {"target": (horror_target as Dictionary).duplicate(true)}
+			return horror_node
 		"take_damage":
 			## kind 默认 damage；target 默认 controller；source = 装载 card_id。
-			return CompositionNode.nest_take_damage(
+			var damage_target: Variant = params.get("target", "controller")
+			var damage_node := CompositionNode.nest_take_damage(
 				bind.controller_id,
 				int(params.get("amount", 1)),
 				bool(params.get("direct", false)),
-				StringName(str(params.get("target", "controller"))),
+				_compiled_target_token(damage_target),
 				bind.card_id
 			)
+			if typeof(damage_target) == TYPE_DICTIONARY:
+				damage_node.nest_env = {"target": (damage_target as Dictionary).duplicate(true)}
+			return damage_node
 		"lose_resources":
 			return CompositionNode.nest_lose_resources(
 				bind.controller_id, int(params.get("amount", 1))
@@ -195,13 +203,17 @@ static func build_composition(
 				bind.card_id, bind.controller_id, &"controller_location"
 			)
 		"deal_damage":
-			return CompositionNode.nest_deal_damage(
+			var deal_target: Variant = params.get("target", "controller")
+			var deal_node := CompositionNode.nest_deal_damage(
 				bind.controller_id,
 				int(params.get("amount", 1)),
-				StringName(str(params.get("target", "controller"))),
+				_compiled_target_token(deal_target),
 				bind.card_id,
 				bool(params.get("per_investigator", false))
 			)
+			if typeof(deal_target) == TYPE_DICTIONARY:
+				deal_node.nest_env = {"target": (deal_target as Dictionary).duplicate(true)}
+			return deal_node
 		"enter_threat_area":
 			return CompositionNode.enter_threat_area(bind.card_id, bind.controller_id)
 		"grant_surge":
@@ -678,6 +690,12 @@ static func _params_from_entry(entry: Dictionary) -> Dictionary:
 		if entry.has(key):
 			params[key] = entry[key]
 	return params
+
+
+static func _compiled_target_token(raw: Variant) -> StringName:
+	if typeof(raw) == TYPE_DICTIONARY:
+		return &"each_in"
+	return StringName(str(raw))
 
 
 static func _flag_field_from_raw(raw: Variant) -> AhcEnums.FlagField:

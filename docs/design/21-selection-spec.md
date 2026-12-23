@@ -63,7 +63,7 @@ ChoiceBind → RulesMemory
 | `exclude_massive` | `bool` | 默认 true（非巨大交战选敌时常排除） |
 | `exclude_aloof` | `bool` | 可选；Fight 入口等 |
 | `owned_by` | `controller` / `any` / inv id 规格 | **所有权**（牌组/弱点归属）；**≠** 动态控制 |
-| `controlled_by` | Val（标量或 `each_in` 集合） | 动态 **控制**（`controller_id`）；*controlled by investigator at your location* → `each_in{investigators_at{location_of(…)}}`。GD：`AbilityVal` + `CandidateEnumerator` 已求值；空 `controller_id` 不入选；**≠** `owned_by`/`owner_id` |
+| `controlled_by` | Val（标量或 `each_in` 集合） | 动态 **控制**（`controller_id`）；*controlled by investigator at your location* → `each_in{matching{entity:investigator, at:location_of(…)}}`。GD：`AbilityVal` + `CandidateEnumerator` 已求值；空 `controller_id` 不入选；**≠** `owned_by`/`owner_id` |
 | `preset` | 短 id | 糖：展开为上表字段（如 `enemy_at_connecting`） |
 | `in` | Val（集合） | 候选 ∈ 该集合（如 `step.subjects`、`step.legs`、`each_in`）。点数宇宙用 `step.legs`；**禁**用 `subjects` 冒充已分配点数。多目标 / `assign_amount` 收窄宇宙；**通用**，非单卡 candidates 种类 |
 

@@ -80,10 +80,8 @@ static func eval(
 		return _eval_mul(d["mul"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("each_in"):
 		return eval_set(d["each_in"], game_ctx, controller_id, step_fields, source_card_id)
-	if d.has("investigators_at"):
+	if d.has("matching"):
 		## 裸 SetSpec 亦可直接求值。
-		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
-	if d.has("enemies_at"):
 		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("cards_in_hand_of"):
 		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
@@ -248,30 +246,19 @@ static func eval_set(
 			if inv != null and not inv.eliminated:
 				out.append(inv_id)
 		return out
-	if d.has("investigators_at"):
-		var loc := _as_scalar_id(
-			eval(d["investigators_at"], game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("matching"):
+		var raw_filter: Variant = d["matching"]
+		var filt := CandidateFilter.from_variant(raw_filter)
+		## 集合求值默认不套 Fight 选敌的 exclude_massive；卡面要剔庞大时再显式写。
+		if (
+			typeof(raw_filter) == TYPE_DICTIONARY
+			and not (raw_filter as Dictionary).has("exclude_massive")
+			and filt.entity == &"enemy"
+		):
+			filt.exclude_massive = false
+		return CandidateEnumerator.enumerate(
+			filt, game_ctx, controller_id, source_card_id
 		)
-		if loc == &"":
-			return out
-		for inv_id in game_ctx.state.registry.all_investigator_ids():
-			var inv2 := game_ctx.state.registry.get_investigator(inv_id)
-			if inv2 == null or inv2.eliminated:
-				continue
-			if inv2.location_tag == loc:
-				out.append(inv_id)
-		return out
-	if d.has("enemies_at"):
-		var eloc := _as_scalar_id(
-			eval(d["enemies_at"], game_ctx, controller_id, step_fields, source_card_id)
-		)
-		if eloc == &"":
-			return out
-		for enemy_id in game_ctx.state.registry.all_enemy_ids():
-			var enemy := game_ctx.state.registry.get_enemy(enemy_id)
-			if enemy != null and enemy.location_tag == eloc:
-				out.append(enemy_id)
-		return out
 	if d.has("threat_area_of"):
 		return threat_area_of(
 			_as_scalar_id(

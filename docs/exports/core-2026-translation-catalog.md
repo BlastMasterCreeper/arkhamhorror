@@ -2059,7 +2059,18 @@ Each investigator at its location takes 1 horror.
   "template": "take_horror",
   "amount": 1,
   "direct": false,
-  "target": "each_at_source_location",
+  "target": {
+    "each_in": {
+      "matching": {
+        "entity": "investigator",
+        "at": {
+          "location_of": {
+            "ref": "source"
+          }
+        }
+      }
+    }
+  },
   "match_kind": "enemy_defeated",
   "phase": "simultaneous",
   "timing": "when_enemy_defeated",
@@ -2628,7 +2639,18 @@ Test [agility] (3). If you fail, each investigator at your location takes 1 dama
     "on_fail": {
       "template": "deal_damage",
       "amount": 1,
-      "target": "each_at_controller_location"
+      "target": {
+        "each_in": {
+          "matching": {
+            "entity": "investigator",
+            "at": {
+              "location_of": {
+                "ref": "controller"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

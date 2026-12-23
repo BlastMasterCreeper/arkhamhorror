@@ -412,9 +412,16 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 	catalog.register_run(
 		&"seq.effect.discard_card",
 		func(params: Dictionary) -> TriggeringCondition:
+			var card_raw: Variant = params.get("card_id", params.get("card", &""))
+			var card_id := &""
+			if card_raw is Array:
+				if not (card_raw as Array).is_empty():
+					card_id = StringName(str((card_raw as Array)[0]))
+			else:
+				card_id = StringName(str(card_raw))
 			return TriggeringCondition.discard_card(
 				params.get("controller_id", params.get("inv_id", &"")) as StringName,
-				params.get("card_id", &"") as StringName,
+				card_id,
 				&"after_discard_card",
 				StringName(str(params.get("from", ""))),
 				int(params.get("amount", 1)),

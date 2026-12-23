@@ -199,6 +199,9 @@ func _is_investigator_take(trigger: TriggeringCondition) -> bool:
 			## 地点广播仍是调查员承伤（同帧多主体；精确 per-inv 后补）。
 			return true
 		_:
+			var raw_target: Variant = trigger.payload.get("target", "controller")
+			if raw_target is Array or typeof(raw_target) == TYPE_DICTIONARY:
+				return true
 			## 实况 assignable 会把 payload.target 戳成承伤调查员 id（如 inv_1）。
 			if trigger.controller_id != &"" and target == trigger.controller_id:
 				return true

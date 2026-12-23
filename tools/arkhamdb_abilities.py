@@ -929,7 +929,14 @@ def compile_each_investigator_at_location(body: str) -> dict[str, Any] | None:
             "template": "take_horror",
             "amount": int(m.group(1)),
             "direct": bool(m.group(2)),
-            "target": "each_at_source_location",
+            "target": {
+                "each_in": {
+                    "matching": {
+                        "entity": "investigator",
+                        "at": {"location_of": {"ref": "source"}},
+                    }
+                }
+            },
         }
     m = EACH_INV_AT_LOCATION_DAMAGE.match(text)
     if m:
@@ -937,7 +944,14 @@ def compile_each_investigator_at_location(body: str) -> dict[str, Any] | None:
             "template": "take_damage",
             "amount": int(m.group(1)),
             "direct": bool(m.group(2)),
-            "target": "each_at_source_location",
+            "target": {
+                "each_in": {
+                    "matching": {
+                        "entity": "investigator",
+                        "at": {"location_of": {"ref": "source"}},
+                    }
+                }
+            },
         }
     return None
 
@@ -966,7 +980,14 @@ def compile_test_skill_fail_damage(body: str) -> dict[str, Any] | None:
             "on_fail": {
                 "template": "deal_damage",
                 "amount": int(m.group(3)),
-                "target": "each_at_controller_location",
+                "target": {
+                    "each_in": {
+                        "matching": {
+                            "entity": "investigator",
+                            "at": {"location_of": {"ref": "controller"}},
+                        }
+                    }
+                },
             },
         },
     }
