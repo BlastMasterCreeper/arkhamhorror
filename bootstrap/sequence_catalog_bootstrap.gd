@@ -916,7 +916,7 @@ static func _nest_enter_hand_revelations(
 		card_ids = [params.get("card_id")]
 	var source_tags: Array = params.get("source_tags", [])
 	var provenance_flow_id: StringName = params.get("provenance_flow_id", &"seq.enter_hand")
-	## 默认入手。遭遇抽牌传 finish_hand=false：显现后仍留在过渡区，由 G4 改道（生成/弃置/进场）。
+	## 默认入手。显现在过渡区结算；未改道则入手完成。G4 可再改道（生成/弃置/进场）。
 	var finish_hand: bool = bool(params.get("finish_hand", true))
 	var tags: Array[StringName] = []
 	for tag in source_tags:

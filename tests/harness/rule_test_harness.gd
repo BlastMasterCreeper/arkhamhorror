@@ -122,7 +122,7 @@ func run_full_round_investigators(count: int) -> bool:
 	return run_through_step(AhcEnums.FrameworkStep.UPKEEP_4_6_PHASE_ENDS)
 
 
-## 显现入口：nest 共用 `seq.enter_hand`（禁裸 resolve_revelations）。遭遇侧 finish_hand=false。
+## 显现入口：nest 共用 `seq.enter_hand`（禁裸 resolve_revelations）。默认入手完成。
 func resolve_encounter_revelation(
 	card_id: StringName,
 	drawer_id: StringName = &"inv_1"
@@ -137,7 +137,6 @@ func resolve_encounter_revelation(
 			"controller_id": drawer_id,
 			"card_id": card_id,
 			"card_ids": [card_id],
-			"finish_hand": false,
 			"provenance_flow_id": &"seq.enter_hand",
 		}
 	)

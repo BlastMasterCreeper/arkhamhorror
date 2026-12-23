@@ -9,7 +9,7 @@ alwaysApply: true
 
 - 该牌 **仍视为已 draw**（抽牌事务 / `ENCOUNTER_CARD_DRAWN` 已发生）。
 - 显现 **Card Ability 未 resolve**（无显现结算）。
-- **G4 强制步仍执行**：treachery 经 **`finalize_limbo_discard`**（仍 limbo → encounter discard pile）。
+- **G4 强制步仍执行**：默认入手后，遭遇 treachery 仍由 G4 弃入 encounter discard pile。
 
 **禁止**：
 

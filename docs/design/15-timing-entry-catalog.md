@@ -910,7 +910,7 @@ func reveal_encounter_drawn(card_id: StringName) -> void:
 | — | **E0** 意图 / push 帧 | 引擎信封；魔典无对应步 |
 | **G1 Draw** | **E1** `collect_one_step` + **E2** `reveal_encounter` | E2 为 G1 的 **L0 子步**（公开牌面）；魔典 **无** 独立 reveal 步；Hidden **跳过** E2 |
 | **G2 Check peril** | **E3** nest Register RESTRICTION | **紧接 G1**，在 G3 **之前**（Framework step 2） |
-| **G3 Revelation** | **E4** nest `seq.enter_hand` | 牌在 **过渡区**；显现后再入手或由 G4 改道 |
+| **G3 Revelation** | **E4** nest `seq.enter_hand` | 牌在 **过渡区** 显现；未改道则入手完成。G4 可再改道 |
 | **G4 Spawn / discard** | **E5** nest spawn / 内联 discard | 二分，非并行 |
 | **涌动（延时）** | 本条 AFTER 之后另开 `seq.draw.encounter` | **不是** 本条 E1 循环；神话 1.4 抽 1 张时看起来像 G5 |
 | — | **E7** pop 帧 | 本条指令（同时抽出的那些牌）结算完毕；**不含** 涌动再抽 |
@@ -929,10 +929,10 @@ E1  G1 · Draw（内联 collect）
 emit ENCOUNTER_CARD_DRAWN · 卡牌结算队列按 FrameworkPriority：
     100  E3 G2 nest Register RESTRICTION（peril · 卡牌结算，先于 When）
      95  [WHEN] 抽取时 · Fast / [reaction] When you draw
-     90  E4 G3 nest `seq.enter_hand`（过渡区显现；finish_hand=false）
-     80  E5 G4 nest spawn / 仍在过渡区则 finalize discard（treachery）→ Unregister peril
+     90  E4 G3 nest `seq.enter_hand`（过渡区显现；未改道则入手完成）
+     80  E5 G4 nest spawn / 遭遇诡计仍在手或过渡区则弃置 → Unregister peril
 
-**G4 treachery 落点（已裁决）**：**不**单独 `move_card → encounter_discard`；与 `seq.enter_hand` 同原语 — **效果步结束后若仍在过渡区** → `finalize_transit_discard`（`limbo_discard_pile: encounter_discard`）。Cancel revelation / 无显现后仍过渡区亦走此路径。G4 仍负责 peril Unregister 与 enemy spawn 分支。
+**G4 treachery 落点（已裁决）**：抽牌默认入手。显现未改道则 `seq.enter_hand` 完成入手。遭遇诡计的 G4 再把仍在手或过渡区的牌弃入遭遇弃牌堆。Cancel revelation / 无显现后亦走此路径。玩家弱点显现未改道则留在手牌。G4 仍负责 peril Unregister 与 enemy spawn 分支。
 
      75  AFTER 抽取后 · 这条指令的同时抽出组都收完
 
@@ -1376,10 +1376,10 @@ func package_for_definition(def_id) -> Package:
             return INVESTIGATOR
 ```
 
-| cardtype | 默认能力包 | 结算入口 | G4 默认（显现后仍 limbo） |
+| cardtype | 默认能力包 | 结算入口 | G4 默认（显现未改道、已入手之后） |
 |---|---|---|---|
-| **ENEMY** | ENCOUNTER | `seq.encounter.resolve_card` → E2–E6 | spawn |
-| **TREACHERY** | ENCOUNTER | 同上 | finalize → 遭遇弃牌堆 |
+| **ENEMY** | ENCOUNTER | `seq.encounter.resolve_card` → E2–E6 | spawn（可从手牌改道） |
+| **TREACHERY** | ENCOUNTER | 同上 | 遭遇牌弃入遭遇弃牌堆；玩家弱点留在手牌 |
 | **LOCATION** | ENCOUNTER | 同上（特殊冒险可抽；常带显现入场） | **进场**（LOCATION_AREA）；显现已入场则跳过 |
 | **ASSET / EVENT / SKILL** | INVESTIGATOR | D2–D3 + `seq.enter_hand`（若有显现） | — |
 
@@ -1576,7 +1576,7 @@ nested effect:   empty deck → flag defer → on subtree pop → shuffle → �
 
 | 方法 | 用于 | flow_id | finalize |
 |---|---|---|---|
-| `resolve_revelations(defer=true)` | **玩家 + 遭遇** 显现步 | `seq.enter_hand` | 玩家默认入手；遭遇 G4 改道弃置/生成 |
+| `resolve_revelations(defer=true)` | **玩家 + 遭遇** 显现步 | `seq.enter_hand` | 默认入手；显现或遭遇 G4 可改道弃置/生成 |
 
 ```gdscript
 # 遭遇 G3 / 玩家 D3：同一入口

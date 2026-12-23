@@ -252,6 +252,12 @@ func _mark_card_in_play(game_ctx: GameContext, card_id: StringName) -> void:
 	var from_zone := card.zone
 	if from_zone == AhcEnums.Zone.PLAY_AREA:
 		return
+	if from_zone == AhcEnums.Zone.HAND:
+		var holder := _state.registry.get_investigator(card.controller_id)
+		if holder == null:
+			holder = _state.registry.get_investigator(card.owner_id)
+		if holder != null:
+			holder.hand.erase(card_id)
 	card.zone = AhcEnums.Zone.PLAY_AREA
 	if game_ctx != null and game_ctx.mutator != null:
 		game_ctx.mutator.clear_from_transit(card_id)

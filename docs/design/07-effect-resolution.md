@@ -413,7 +413,7 @@ class InterruptTarget:
 | 步骤 | Cancel revelation 后 |
 |---|---|
 | G3 `seq.enter_hand` | **未施加**显现效果（或 composition 空跑）；**不在 G3 discard** |
-| G4 treachery 落点 | **G4** 调用 `finalize_transit_discard`（仍过渡区 → 按 `limbo_discard_pile`）；**非** 独立 move 砖块 |
+| G4 treachery 落点 | 默认已入手；**G4** 把仍在手或过渡区的遭遇诡计弃入遭遇弃牌堆（按 `limbo_discard_pile`）；**非** 独立 move 砖块 |
 | Surge / peril 等 | 按原 draw 事务继续（若显现未改 card 状态） |
 
 **引擎约束**：`seq.interrupt.cancel` bind `seq.enter_hand` 时 **不得** pop/abort 父帧 `seq.draw.encounter`；仅跳过/注销显现 resolve，**保留** G4 砖块。Hidden treachery 等 **卡面特规 discard** 仍走各自分支，不因 Cancel 泛化跳过。

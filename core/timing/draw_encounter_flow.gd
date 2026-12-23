@@ -196,7 +196,7 @@ static func resolve_card(
 		pushed_frame = true
 	frame.current_card_id = card_id
 	var card := game_ctx.state.registry.get_card(card_id) if game_ctx.state != null else null
-	## 抽牌默认入手：卡先在过渡区；显现 / G4 在过渡区结算。setup / 弃牌再结算亦进过渡区。
+	## 抽牌默认入手：卡先在过渡区；显现在过渡区结算，未改道则入手。G4 可再改道。setup / 弃牌再结算亦进过渡区。
 	if card == null or card.zone != AhcEnums.Zone.TRANSIT:
 		game_ctx.mutator.enter_transit(card_id, drawer_id)
 	var body := _resolve_one_card(
@@ -227,7 +227,7 @@ static func _resolve_one_card(
 	_reveal_encounter_drawn(game_ctx, card_id, drawer_id, def_id)
 	_emit_encounter_card_drawn(game_ctx, drawer_id, card_id)
 	if not already_drawn_when:
-		## SPLIT WHEN：抽取步骤完成（过渡区）；显现 / G4 仍在过渡区，入手尚未完成。
+		## SPLIT WHEN：抽取步骤完成（过渡区）；显现于入手完成前，G4 可再改道。
 		_offer_draw_slot(game_ctx, AhcEnums.SequencePhase.WHEN)
 	_ensure_transit_for_settlement(game_ctx, drawer_id, card_id)
 	if game_ctx.sequences != null:
@@ -384,7 +384,7 @@ static func _step_revelation(ctx: Dictionary) -> void:
 	var outcome: Dictionary = ctx.get("outcome", {})
 	if game_ctx == null or game_ctx.card_abilities == null:
 		return
-	## 抽牌默认入手：when 之后走共用 `seq.enter_hand`（过渡区显现），finish_hand=false 把落点留给 G4。
+	## 抽牌默认入手：when 之后走共用 `seq.enter_hand`（过渡区显现，未改道则入手完成）。G4 可再改道。
 	if (
 		game_ctx.sequence_catalog == null
 		or not game_ctx.sequence_catalog.has_flow(&"seq.enter_hand")
@@ -399,7 +399,6 @@ static func _step_revelation(ctx: Dictionary) -> void:
 			"controller_id": drawer_id,
 			"card_id": card_id,
 			"card_ids": [card_id],
-			"finish_hand": false,
 			"provenance_flow_id": &"seq.enter_hand",
 		}
 	)
@@ -460,23 +459,45 @@ static func _step_g4_resolve(ctx: Dictionary) -> void:
 		return
 	if card.is_hidden and card.zone == AhcEnums.Zone.HAND:
 		return  # 隐私 treachery · Framework 不得离手 → 跳过
-	## 显现已入场 / 入手 / 附着 → G4 不再默认弃置。
+	## 显现已入场 / 附着 / 地点区 → G4 不再改道。入手是抽牌默认落点，不是跳过条件。
 	if (
-		card.zone == AhcEnums.Zone.HAND
-		or card.zone == AhcEnums.Zone.PLAY_AREA
+		card.zone == AhcEnums.Zone.PLAY_AREA
 		or card.zone == AhcEnums.Zone.ATTACHED
 		or card.zone == AhcEnums.Zone.LOCATION_AREA
 	):
 		return
-	## 地点：常靠显现入场；若仍 limbo → Framework 默认进场（非弃牌）。
+	## 地点：常靠显现入场；若仍在手/过渡区 → Framework 默认进场（非弃牌）。
 	if ctype == &"location":
 		_put_drawn_location_into_play(game_ctx, card_id, def_id)
 		return
-	## 遭遇 treachery 默认落点 =「显现后仍在过渡区 → finalize」（共用 seq.enter_hand；G4 改道弃置）
+	## 玩家弱点：显现未改道则留在手牌；G4 不按遭遇诡计弃置。
+	if CardRegistry.is_weakness(def_id):
+		return
+	## 遭遇 treachery：默认已入手；G4 把仍在手/过渡区的牌改道弃置。
+	_discard_g4_leftover(game_ctx, card, drawer_id)
+
+
+static func _discard_g4_leftover(
+	game_ctx: GameContext,
+	card: CardInstance,
+	drawer_id: StringName
+) -> void:
+	if game_ctx == null or game_ctx.mutator == null or card == null:
+		return
+	var card_id := card.id.instance_id
 	if card.zone == AhcEnums.Zone.TRANSIT:
 		game_ctx.mutator.finalize_transit_discard(card_id, drawer_id)
-	else:
+		return
+	if card.zone == AhcEnums.Zone.LIMBO:
 		game_ctx.mutator.finalize_limbo_discard(card_id, drawer_id)
+		return
+	if card.zone != AhcEnums.Zone.HAND:
+		return
+	match CardRegistry.limbo_discard_pile(card.id.definition_id, card.face):
+		&"encounter_discard":
+			game_ctx.mutator.discard_to_slot(card_id, CardSlot.encounter_discard_top())
+		_:
+			game_ctx.mutator.discard_to_slot(card_id, CardSlot.discard_top(drawer_id))
 
 
 static func _put_drawn_location_into_play(
@@ -498,6 +519,10 @@ static func _put_drawn_location_into_play(
 		)
 	var card := game_ctx.state.registry.get_card(card_id)
 	if card != null:
+		if card.zone == AhcEnums.Zone.HAND:
+			var holder := game_ctx.state.registry.get_investigator(card.controller_id)
+			if holder != null:
+				holder.hand.erase(card_id)
 		card.zone = AhcEnums.Zone.LOCATION_AREA
 		card.owner_id = &"encounter"
 		card.controller_id = &"encounter"

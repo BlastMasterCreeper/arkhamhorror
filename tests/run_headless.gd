@@ -4688,9 +4688,14 @@ func _test_enc_12127_fail() -> bool:
 	if not h.resolve_encounter_revelation(card_id):
 		return false
 	inv = h.ctx.state.registry.get_investigator(&"inv_1")
+	var card := h.ctx.state.registry.get_card(card_id)
+	## 显现于过渡区，失败弃 1 张原手牌；未改道则入手完成。G4 尚未跑，本牌留在手牌。
 	return (
 		inv.damage_taken == 1
-		and inv.hand.size() == hand_before - 1
+		and inv.hand.size() == hand_before
+		and inv.hand.has(card_id)
+		and card != null
+		and card.zone == AhcEnums.Zone.HAND
 		and h.ctx.composition.last_skill_test_fail_by() >= 1
 	)
 
@@ -12496,7 +12501,7 @@ func _revelation_hook_flow_id(definition_id: StringName) -> String:
 
 
 func _test_rev_share_encounter() -> bool:
-	## 遭遇抽牌：过渡区显现，共用 seq.enter_hand；显现未改入手则 G4 弃置。
+	## 遭遇抽牌：过渡区显现，共用 seq.enter_hand；默认入手，显现未改道则 G4 弃置。
 	var h := RuleTestHarness.new(42)
 	ArkhamDbCardLoader.load_imported_file("res://data/arkhamdb/imported/core_encounter.json")
 	if _revelation_hook_flow_id(&"01135") != "seq.enter_hand":
