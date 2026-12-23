@@ -2,6 +2,7 @@
 
 > **Source:** `arkham-grimoire-v1.0.pdf`  
 > **Pages:** 48  
+> **Status:** 仓库内 **历史抽出**。现行官方版本是 Grimoire **v1.2**，见 [`grimoire-v1.2-changelog.md`](grimoire-v1.2-changelog.md) 与 [官方 PDF](https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/12/Arkham-Grimoire-v1.2-web.pdf)。与 v1.2 冲突时以 v1.2 为准。  
 > **Note:** Machine extraction for agent/search use; authoritative wording is the PDF.  
 > **Symbols:** Custom PDF glyphs are escaped to ArkhamDB `[symbol]` notation (see [`arkham-symbol-notation.md`](arkham-symbol-notation.md)).
 

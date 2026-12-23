@@ -2,7 +2,7 @@
 
 > **在线来源：** [https://zh.arkhamdb.com/rules](https://zh.arkhamdb.com/rules)  
 > **内容：** 第一版 Core Set Rules Reference，含豪华扩增订（站内标红）与旧版官方 FAQ 增补（站内标蓝）  
-> **本项目：** **次级参考**；引擎裁定以 [2026 Grimoire](arkham-grimoire-v1.0.pdf) 为准。社区经验：2.0 Rules Reference 与此合集 **几乎无出入**。  
+> **本项目：** **次级参考**；引擎裁定以现行官方 [Grimoire v1.2](https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/12/Arkham-Grimoire-v1.2-web.pdf) 为准（对照 [`grimoire-v1.2-changelog.md`](grimoire-v1.2-changelog.md)；仓库内 [`v1.0 抽出`](arkham-grimoire-v1.0.pdf) 为历史文本）。社区经验：2.0 Rules Reference 与此合集 **几乎无出入**。  
 > **刷新：** `python tools/fetch_arkhamdb_rules.py`
 
 ---

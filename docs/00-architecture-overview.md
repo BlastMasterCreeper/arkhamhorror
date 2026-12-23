@@ -1,7 +1,7 @@
 # 00 — 架构总览
 
 > **版本**：设计草案 v0.3  
-> **规则基准**：2026 Core Set Rulebook + Arkham Grimoire v1.0  
+> **规则基准**：2026 Core Set Rulebook + Arkham Grimoire **v1.2**（仓库内 v1.0 抽出为历史文本；对照 [`reference/grimoire-v1.2-changelog.md`](reference/grimoire-v1.2-changelog.md)）  
 > **范围**：规则引擎抽象层；不含 UI、不含完整卡牌数据库
 
 ---

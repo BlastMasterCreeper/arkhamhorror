@@ -1,6 +1,6 @@
 # Arkham Horror LCG — 规则引擎设计文档
 
-本目录为 2026 Core Set + Grimoire v1.0 规则引擎的设计规格。
+本目录为 2026 Core Set + Arkham Grimoire 规则引擎的设计规格。现行官方 Grimoire 为 **v1.2**（见 [`reference/README.md`](reference/README.md)）；仓库内仍保留 v1.0 历史抽出。
 
 **实现代码**见项目根目录 [`README.md`](../README.md)（`core/`、`rules/`、`tests/run_headless.gd`）。
 
@@ -55,7 +55,7 @@
 
 ## 官方规则 PDF
 
-见 [`reference/`](reference/README.md)（2026 PDF/Markdown、[ArkhamDB 规则](https://zh.arkhamdb.com/rules) 镜像）。
+见 [`reference/`](reference/README.md)（现行 Grimoire v1.2 官方 PDF 与对照说明、仓库内 v1.0 历史抽出、2026 规则书、[ArkhamDB 规则](https://zh.arkhamdb.com/rules) 镜像）。
 
 **符号记法**（`[reaction]`、`[action]`、`[willpower]` 等）：[`reference/arkham-symbol-notation.md`](reference/arkham-symbol-notation.md)
 
@@ -67,7 +67,7 @@
 
 | 优先级 | 来源 |
 |---|---|
-| **1** | [`reference/arkham-grimoire-v1.0.pdf`](reference/arkham-grimoire-v1.0.pdf) — 2026 Grimoire（**裁定优先**） |
+| **1** | 官方 [Grimoire v1.2 PDF](https://cdn.svc.asmodee.net/production-fantasyflightgames/uploads/2026/12/Arkham-Grimoire-v1.2-web.pdf)（**裁定优先**）；对照 [`reference/grimoire-v1.2-changelog.md`](reference/grimoire-v1.2-changelog.md)。仓库内 [`reference/arkham-grimoire-v1.0.pdf`](reference/arkham-grimoire-v1.0.pdf) 为 v1.0 历史抽出 |
 | **2** | [`reference/2026-core-rulebook.pdf`](reference/2026-core-rulebook.pdf) — 2026 Core Set Rulebook |
 | **3** | [ArkhamDB 规则合集（中文站）](https://zh.arkhamdb.com/rules) · 离线 [`arkhamdb-rules-reference.md`](reference/arkhamdb-rules-reference.md) — 第一版 RR+FAQ；与 2.0 **几乎无出入**；与 Grimoire 冲突时以 Grimoire 为准 |
 
