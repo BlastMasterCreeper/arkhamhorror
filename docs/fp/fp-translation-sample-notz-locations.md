@@ -27,7 +27,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.effect.discover_clue, AFTER)` |
+| hook | `(seq.effect.discover_clue, after, timing_word=after)` |
 | condition | `at_source_location`（`location_of(source)`） |
 | effect | Nest draw 1 · `investigator=triggerer` |
 

@@ -263,7 +263,9 @@ enum StatKey {
 
 enum StatCompareOp { EQ, GE, LE }
 
-## WOULD 在 WHEN 前（SPLIT 抽牌等）；ALIAS 流程可跳过 WOULD。
+## 可听位置：WHEN = 同时（would/when/if/at/the first time）；RESOLVE = 结算；AFTER = 后。
+## IR `slot` / compiled `phase` 写 `simultaneous` / `resolve` / `after`。
+## WOULD 仅兼容旧订阅；运行时并入同时拍，用语为 would。
 enum SequencePhase { WOULD, WHEN, RESOLVE, AFTER }
 
 enum PileKind {

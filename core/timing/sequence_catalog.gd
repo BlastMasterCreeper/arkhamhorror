@@ -6,7 +6,7 @@ enum EntryKind { RUN, NEST_BATCH }
 var _entries: Dictionary = {}
 
 
-## `split_timing`：信封头 WOULD（抽牌 SPLIT）。`no_envelope_slot`：信封不开槽，
+## `split_timing`：同时拍推迟到抽取砖完成（抽牌）。`no_envelope_slot`：信封不开同时拍，
 ## 由 handler 在砖块边界 `offer_slot`（伤害 Apply 等）。
 func register_run(
 	flow_id: StringName,
@@ -82,6 +82,8 @@ func nest(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) -
 	if entry.is_empty():
 		push_warning("SequenceCatalog: unknown flow %s" % flow_id)
 		return {}
+	if entry.get("kind", EntryKind.RUN) == EntryKind.NEST_BATCH:
+		return nest_batch(game_ctx, flow_id, params)
 	if entry.get("kind", EntryKind.RUN) != EntryKind.RUN:
 		push_warning("SequenceCatalog: %s is not a RUN flow" % flow_id)
 		return {}

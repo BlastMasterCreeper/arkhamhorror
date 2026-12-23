@@ -389,7 +389,7 @@ pub fn hidden_ability_legal_for_bearer(
     snap.hidden_ability_legal_for_bearer(card_id, bearer_id)
 }
 
-/// E4 secret enter-hand: limbo → hand, controller=drawer, Audience=Controller,
+/// E4 secret enter-hand: transit → hand, controller=drawer, Audience=Controller,
 /// Hidden Divert + LeaveHand Guard, [`RelationBody::HiddenAsIfBearer`] Proposition
 /// for ability eligibility (constant active + trigger feasibility).
 ///
@@ -399,14 +399,14 @@ pub fn commit_hidden_enter_hand(
     mut snap: Snapshot,
     card_id: &str,
     drawer_id: &str,
-    limbo_region: &str,
+    from_region: &str,
     hand_region: &str,
 ) -> Result<Snapshot, RestrictionError> {
     if !snap.data.board.cards.contains_key(card_id) {
         return Err(RestrictionError::MissingCard(card_id.into()));
     }
-    if snap.data.board.regions.get(limbo_region).is_none() {
-        return Err(RestrictionError::MissingRegion(limbo_region.into()));
+    if snap.data.board.regions.get(from_region).is_none() {
+        return Err(RestrictionError::MissingRegion(from_region.into()));
     }
     if snap.data.board.regions.get(hand_region).is_none() {
         return Err(RestrictionError::MissingRegion(hand_region.into()));
@@ -416,7 +416,7 @@ pub fn commit_hidden_enter_hand(
     let mut intents = vec![
         Intent::MoveCard {
             card_id: card_id.into(),
-            from_region: limbo_region.into(),
+            from_region: from_region.into(),
             to_region: hand_region.into(),
         },
         Intent::SetController {

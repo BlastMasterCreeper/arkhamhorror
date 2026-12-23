@@ -269,7 +269,7 @@ effects:
 CompositionNode.seq([
     CompositionNode.interrupt_cancel(
         InterruptTarget.sequence(
-            &"seq.encounter.revelation",
+            &"seq.enter_hand",
             {"card_id": trigger_card_id, "controller_id": initiator_id}
         )
     ),
@@ -294,7 +294,7 @@ func _on_ward(_ctx, _inst, payload: Dictionary) -> void:
         "controller_id": _ctx.performing_investigator_id(),
         "target": {
             "kind": "sequence",
-            "flow_id": &"seq.encounter.revelation",
+            "flow_id": &"seq.enter_hand",
             "bind": {"card_id": treachery.id.instance_id},
         },
     })

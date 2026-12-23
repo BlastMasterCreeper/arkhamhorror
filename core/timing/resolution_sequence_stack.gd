@@ -101,8 +101,9 @@ func is_self_response_blocked(source_id: StringName) -> bool:
 	return source_id in _causation_stack
 
 
-## `split_timing`：信封头 **WOULD**（抽牌第一块前）。
-## `no_envelope_slot`：信封不开槽（伤害等：时点只挂 Apply 砖，见 `offer_slot`）。
+## 每个命名流程：同时（would/when/if/at）→ 结算（效果本身落下）→ 后。
+## `split_timing`：同时拍推迟到抽取砖完成后再开。
+## `no_envelope_slot`：信封不开同时拍，由 handler 在砖边界 `offer_slot`。
 func run(
 	trigger: TriggeringCondition,
 	resolve_fn: Callable,
@@ -110,11 +111,8 @@ func run(
 	no_envelope_slot: bool = false
 ) -> void:
 	_push_frame(trigger)
-	if not no_envelope_slot:
-		if split_timing:
-			_run_response_loop(AhcEnums.SequencePhase.WOULD)
-		else:
-			_run_response_loop(AhcEnums.SequencePhase.WHEN)
+	if not no_envelope_slot and not split_timing:
+		_run_response_loop(AhcEnums.SequencePhase.WHEN)
 	_run_phase(AhcEnums.SequencePhase.RESOLVE, resolve_fn)
 	_run_response_loop(AhcEnums.SequencePhase.AFTER)
 	_pop_frame()
@@ -129,8 +127,8 @@ func nest(
 	run(trigger, resolve_fn, split_timing, no_envelope_slot)
 
 
-## RESOLVE 砖块边界打开 WOULD / WHEN（当前帧，不 push）。
-## 抽牌：信封 WOULD + 入手后 WHEN；伤害：Apply 前 WOULD→WHEN（均 PreImpact）。
+## RESOLVE 砖块边界打开同时拍（would/when/if/at）（当前帧，不 push）。
+## 传入 WOULD 视为打开同时拍，不再另开一拍。结算拍只留给效果本身落下。
 func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 	if _frames.is_empty():
 		return
@@ -138,11 +136,11 @@ func offer_slot(phase: AhcEnums.SequencePhase) -> void:
 		phase != AhcEnums.SequencePhase.WOULD
 		and phase != AhcEnums.SequencePhase.WHEN
 	):
-		push_warning("ResolutionSequenceStack.offer_slot: only WOULD/WHEN (%s)" % phase)
+		push_warning("ResolutionSequenceStack.offer_slot: only simultaneous beat (%s)" % phase)
 		return
 	var frame := _frames[_frames.size() - 1]
 	var previous_phase := frame.phase
-	_run_response_loop(phase)
+	_run_response_loop(AhcEnums.SequencePhase.WHEN)
 	frame.phase = previous_phase
 
 
@@ -244,7 +242,7 @@ func _dispatch_handlers(frame: ResolutionSequenceFrame, phase: AhcEnums.Sequence
 		else:
 			auto_batch.append(handler)
 	auto_batch.sort_custom(func(a: SequenceHandler, b: SequenceHandler) -> bool:
-		return int(a.tier) < int(b.tier)
+		return SequenceHandler.orders_before(a, b)
 	)
 	var handled := 0
 	for handler in auto_batch:
@@ -253,6 +251,9 @@ func _dispatch_handlers(frame: ResolutionSequenceFrame, phase: AhcEnums.Sequence
 		_mark_handler_resolved(handler)
 		handler.callback.call()
 		handled += 1
+	willingness_candidates.sort_custom(func(a: SequenceHandler, b: SequenceHandler) -> bool:
+		return SequenceHandler.orders_before(a, b)
+	)
 	handled += _run_willingness_round(willingness_candidates)
 	return handled
 
@@ -262,10 +263,12 @@ func _collect_matched_handlers(
 	phase: AhcEnums.SequencePhase
 ) -> Array[SequenceHandler]:
 	## L0 = matches(kind)；其后 EligibilityPipeline COLLECT L1–L5（06 §5）。
+	## 同时拍：每轮 COLLECT 前从 pending 腿刷新 subjects。
+	_refresh_deal_listen_payload(frame, phase)
 	var matched: Array[SequenceHandler] = []
 	var app_ctx := build_application_context(phase)
 	for handler in _handlers:
-		if handler.phase != phase:
+		if not _handler_listens_on(handler, phase):
 			continue
 		if not handler.matches(frame.trigger):
 			continue
@@ -280,6 +283,51 @@ func _collect_matched_handlers(
 			continue
 		matched.append(handler)
 	return matched
+
+
+func _refresh_deal_listen_payload(
+	frame: ResolutionSequenceFrame,
+	phase: AhcEnums.SequencePhase
+) -> void:
+	if (
+		_game_ctx == null
+		or frame == null
+		or frame.trigger == null
+		or phase != AhcEnums.SequencePhase.WHEN
+		or frame.trigger.kind != &"damage"
+	):
+		return
+	var scope_id := frame.trigger.controller_id
+	if scope_id == &"":
+		return
+	var d_legs: Array = DamagePipeline.pending_legs(_game_ctx, scope_id)
+	var h_legs: Array = DamagePipeline.pending_horror_legs(_game_ctx, scope_id)
+	if d_legs.is_empty() and h_legs.is_empty():
+		d_legs = DealPreImpact.pending_legs(_game_ctx, scope_id)
+		h_legs = DealPreImpact.pending_horror_legs(_game_ctx, scope_id)
+	if d_legs.is_empty() and h_legs.is_empty():
+		return
+	var target_id: StringName = frame.trigger.payload.get("target", scope_id) as StringName
+	DealAfflictionReport.patch_assigned_window(_game_ctx, target_id, d_legs, h_legs)
+
+
+func _handler_listens_on(handler: SequenceHandler, phase: AhcEnums.SequencePhase) -> bool:
+	if handler == null:
+		return false
+	var word := handler.timing_word
+	if word == &"":
+		if handler.phase == AhcEnums.SequencePhase.WOULD:
+			word = &"would"
+		elif handler.phase == AhcEnums.SequencePhase.AFTER:
+			word = &"after"
+		elif handler.phase == AhcEnums.SequencePhase.WHEN:
+			word = &"when"
+	var fire_at := TimingWordPriority.listen_position(word)
+	if phase == AhcEnums.SequencePhase.WHEN or phase == AhcEnums.SequencePhase.WOULD:
+		return fire_at == TimingWordPriority.LISTEN_SIMULTANEOUS
+	if phase == AhcEnums.SequencePhase.AFTER:
+		return fire_at == TimingWordPriority.LISTEN_AFTER or handler.phase == phase
+	return false
 
 
 func _is_willingness_candidate(handler: SequenceHandler) -> bool:

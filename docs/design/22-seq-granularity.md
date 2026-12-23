@@ -33,7 +33,7 @@
 |---|---|---|
 | `seq.framework.*` / `seq.mythos.*` / `seq.agenda.*` / `seq.act.*` | Framework / 密谋·场景 | `seq.mythos.place_doom` |
 | `seq.draw.*` | Drawing Cards（调查员 / 遭遇） | `seq.draw.investigator` |
-| `seq.encounter.*` | 遭遇卡结算 nest 体 | `seq.encounter.revelation` |
+| `seq.encounter.*` | 遭遇卡结算 nest 体 | `seq.encounter.spawn` |
 | `seq.enter_hand` | 入手显现入口（跨来源） | NEST_BATCH |
 | `seq.skill_test` | Skill Test Timing | 一条 + `params.skill` |
 | `seq.action.*` | 基本/指定行动 **外壳**（耗 action、AOO） | `seq.action.fight` |
@@ -64,8 +64,8 @@
 | ~~`seq.draw.encounter.resolve_bound`~~ | （已废）重定向 | **删除** → `seq.encounter.resolve_card`（卡面能力包；非来源重定向） |
 | `seq.encounter.resolve_card` | 已持有实例 → 遭遇侧能力体系 | **保留**：与抽遭遇后结算同体 |
 | `seq.draw.empty_piles_defeated` | 空库+空弃 → defeated | **保留**：因果 nest 子手续 |
-| `seq.enter_hand` | Revelation @ 入手 | **保留**：跨 draw/add 共用入口 |
-| `seq.encounter.revelation` | Revelation（遭遇帧 E4） | **保留**：与 `enter_hand` 分源（遭遇 vs 玩家入手） |
+| `seq.enter_hand` | Revelation @ 入手 | **保留**：遭遇 G3 与玩家 D3 共用入口 |
+| ~~`seq.encounter.revelation`~~ | （已废）遭遇专用显现 | **删除** → `seq.enter_hand` |
 | `seq.encounter.spawn` | Spawn / G4 enemy | **保留**：与 treachery discard 同档不同支 |
 | `seq.keyword.surge` | Surge（延时再抽） | **保留**：开火 ≠ 创建 |
 
@@ -250,7 +250,7 @@
 |---|---|
 | `seq.action.*` vs 内核 `seq.draw.*` / `seq.skill_test` / `seq.engage` | 外壳有耗 action / AOO / 窗口；内核可被非行动入口 nest |
 | `seq.mythos.place_doom` vs `seq.effect.place_doom` | 议程进度 vs 卡面效果；订阅语义不同 |
-| `seq.enter_hand` vs `seq.encounter.revelation` | 玩家入手显现 vs 遭遇帧显现；来源与隐秘不同 |
+| `seq.enter_hand` | 抽牌默认入手；显现于过渡区、入手完成前。遭遇与玩家弱点共用 |
 | `seq.effect.discover_clue` vs `seq.effect.place_clue` | 发现（调查员获得）vs 放置（放到地点） |
 | `seq.effect.register` vs `seq.keyword.surge` | 创建标记 vs 开火 |
 

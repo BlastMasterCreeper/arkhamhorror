@@ -63,7 +63,8 @@
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": { "always": null },
   "limit": "unlimited",

@@ -8,7 +8,6 @@ const SLOT_AFTER_DRAWN_CARD: StringName = &"AFTER_DRAWN_CARD"
 
 const FLOW_DRAW_ENCOUNTER: StringName = &"seq.draw.encounter"
 const FLOW_DRAW_INVESTIGATOR: StringName = &"seq.draw.investigator"
-const FLOW_ENCOUNTER_REVELATION: StringName = &"seq.encounter.revelation"
 const FLOW_ENCOUNTER_SPAWN: StringName = &"seq.encounter.spawn"
 const FLOW_ENTER_HAND: StringName = &"seq.enter_hand"
 const FLOW_SETUP: StringName = &"seq.setup"
@@ -219,7 +218,7 @@ static func _all() -> Array[KeywordProfile]:
 	))
 	profiles.append(_row(
 		&"hidden", BUFF_RESTRICTION,
-		FLOW_ENCOUNTER_REVELATION, SLOT_ENTER_HAND,
+		FLOW_ENTER_HAND, SLOT_ENTER_HAND,
 		&"", SLOT_LEAVE_HAND,
 		ZONE_HAND, LIFE_HIDDEN_HAND
 	))

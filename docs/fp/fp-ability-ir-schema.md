@@ -11,7 +11,7 @@
 
 | # | 裁决 | IR 后果 |
 |---|---|---|
-| 1 | **时点 ≠ 条件** | `hook` 只订 `(flow_id, slot)`；成功/失败、检定种类等一律进 `condition` |
+| 1 | **时点 ≠ 条件** | `hook` 订 `(flow_id, slot)`，原用语另写 `timing_word`；成功/失败、检定种类等一律进 `condition` |
 | 2 | **禁糖 trigger** | 无 `trigger` 字符串字段；无 `successfully_investigate` / `after_fight` 等合并键 |
 | 3 | **调查场合 = `test_kind: investigation`** | 不绑 `seq.action.investigate`；行动只是衍生入口之一 |
 | 4 | **ST.6 = Determine success/failure** | 槽名 **`ST_6_DETERMINE`**；禁止 `ST_6_RESOLVE_RESULT` / 把 ST.6 叫成 resolve/apply |
@@ -62,7 +62,7 @@ AbilitySpecIr {
 |---|---|---|---|
 | `play_action`（默认；可省略） | 非 Fast 打出 | Play 行动通道收 **1 action**（∉ costs） | 行动窗 |
 | `fast_window` | 无时点 Fast | **不收** 行动 | 玩家窗；*during your turn* 另写 Cond（§4.2） |
-| `fast_timing` | 有时点 Fast（*Play when/after…*） | **不收** 行动 | hook 已订 WHEN/AFTER/WOULD |
+| `fast_timing` | 有时点 Fast（*Play when/after…*） | **不收** 行动 | hook 已订 `simultaneous` / `after` + `timing_word` |
 
 | 规则 | |
 |---|---|
@@ -119,9 +119,9 @@ AbilitySpecIr {
 | `action` | 否（规则） | 激活触发 `[action]` | Activate / 行动窗 |
 | **`play`** | 否（规则） | **打出正文**（asset/event；Initiation=`PLAY_CARD`） | 卡面打出描述即本能力；Fast 只改窗/花费，**kind 仍是 `play`** |
 | `constant` | 否（规则） | Constant（持续能力） | **同形** AbilitySpecIr。*You get +N [skill]* → effects = `seq.effect.register` FoldStat（`lifetime` 见 §2.2 · `stat:skill_*` · MOD-Q-SKILL）；kind 驱动挂载策略（同 `play`→事件外壳）。**≠** Permanent 额外 slot Grant（01694；无 AbilitySpec）。锚 **01518** / **01533** / **12018** / **12046** |
-| `skill` | **是（铸造）** | 技能卡投入后效果（*If this test is successful…* 等） | 规则书未给技能卡 ST.7 效果独立种名；投入进 `LIMBO/COMMITTED` 后挂 `(seq.skill_test.st_7_apply, RESOLVE)`（或 ST.8 `WOULD`）；≠ `play` |
-| `keyword` | 否（规则） | 关键词能力（如 `Uses (N ammo/charges/supplies/secrets)` 等） | 关键词是一类独立能力；`Uses` 挂进场 `(seq.zone.move, AFTER)` 放 token，不写为 `constant` |
-| `revelation` | 否（规则） | 显现（Revelation） | 入口 nest 体；hook 常订显现 RESOLVE |
+| `skill` | **是（铸造）** | 技能卡投入后效果（*If this test is successful…* 等） | 规则书未给技能卡 ST.7 效果独立种名；投入进 `LIMBO/COMMITTED` 后挂 `(seq.skill_test.st_7_apply, resolve)`（或 ST.8 `after`，如 01553）；≠ `play` |
+| `keyword` | 否（规则） | 关键词能力（如 `Uses (N ammo/charges/supplies/secrets)` 等） | 关键词是一类独立能力；`Uses` 挂进场 `(seq.zone.move, after, timing_word=after)` 放 token，不写为 `constant` |
+| `revelation` | 否（规则） | 显现（Revelation） | hook `(seq.enter_hand, resolve)`；无 `timing_word`；弱点不是另一种显现 |
 
 ### 2.2 Constant 生效区 / lifetime（翻译硬门槛）
 
@@ -168,27 +168,29 @@ AbilitySpecIr {
 
 ```text
 AbilityHookIr {
-  flow_id: FlowId     // Catalog 命名流程 id；非空
-  slot:    HookSlot   // 封闭
+  flow_id:      FlowId     // Catalog 命名流程 id；非空
+  slot:         HookSlot   // 可听位置：simultaneous / resolve / after；或 ST 砖
+  timing_word?: string     // 原时点用语；resolve 不写
 }
 ```
 
 JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。反序列化 **只认** `flow_id`；`sequence_id` 视为未知字段 → 拒绝（逼迁移）。
 
-无时点的普通打出：效果体挂在装载帧 — 典型 hook=`(seq.ability.resolve, RESOLVE)`（与触发能力共用外壳）。有时点的 Fast 打出（*Play after…*）则 hook 订该时点槽；kind 仍是 `play`。
+无时点的普通打出：效果体挂在装载帧 — 典型 hook=`(seq.ability.resolve, resolve)`（与触发能力共用外壳）。有时点的 Fast 打出（*Play after…*）则 `slot=after` 且 `timing_word=after`；kind 仍是 `play`。
 
 ### 3.1 `HookSlot`（封闭）
 
-两类槽位共处同一枚举——**都是 L0 订阅身份**，不是 condition。
+两类订阅身份共处同一枚举——**都是 L0 订阅身份**，不是 condition。IR 字段名仍是 `slot`。`slot` 只写可听位置；原时点用语写 `timing_word`。机器字面统一小写。
 
-#### A. 信封槽（design/15 · `seq::TimingSlot`）
+#### A. 信封可听位置（design/15 · 15b）
 
-| IR 字面 | `TimingSlot` | 用途 |
+| `slot` | 可听位置 | 用途 |
 |---|---|---|
-| `WOULD` | `Would` | PreImpact / Cancel 锚 |
-| `WHEN` | `When` | 步骤完成态窗 |
-| `RESOLVE` | `Resolve` | 框架/显现/打出效果体砖（非「成功判定」） |
-| `AFTER` | `After` | 整段手续收尾 |
+| `simultaneous` | 同时 | `timing_word` 为 `would` / `when` / `if` / `at` / `the first time` |
+| `resolve` | 结算 | 框架/显现/打出/行动效果体砖；不写 `timing_word` |
+| `after` | 后 | `timing_word` 为 `after` |
+
+对照表全文见 [15b-timing-word-priority.md](../design/15b-timing-word-priority.md)。同一可听位置内，能力/效果类型整体先于时点用语；类型不同时只比类型。显现优先级与 when 优先级是两维，禁止把 90 与 95 放进同一队列。装载器仍接受旧字面，折算结果相同。
 
 #### B. 检定砖槽（Grimoire IV · design/04 API 名）
 
@@ -203,7 +205,7 @@ JSON 字段名：`flow_id`（与样例一致；等同旧稿 `sequence_id`）。�
 | `ST_7_APPLY` | Apply results | `ST_7_APPLY` | |
 | `ST_8_END` | End | `ST_8_END` | |
 
-**Joe / FAQ 1.7**：成功/失败类 *After*（reaction·Forced·timed Fast）订 **`(seq.skill_test.st_6_determine, AFTER)`** — 可拆 ST.6 信封 + 信封槽 AFTER；不是整段 `(seq.skill_test, AFTER)`（≈ST.8），也不是砖槽 `ST_6_DETERMINE` / `ST_7_APPLY`。
+**Joe / FAQ 1.7**：成功/失败类 *After*（reaction·Forced·timed Fast）订 **`(seq.skill_test.st_6_determine, after, timing_word=after)`** — 可拆 ST.6 信封；不是整段 `(seq.skill_test, after)`（≈ST.8），也不是砖槽 `ST_6_DETERMINE` / `ST_7_APPLY`。
 
 **可拆检定信封**：`flow_id` 用**编号**步名 `st_1_begin` … `st_8_end`（常量 `SKILL_TEST_ST_N_*` / `SKILL_TEST_STEP_FLOWS`）；`run_linear_in_seq` 逐步 nest emit WHEN/AFTER。
 
@@ -256,7 +258,7 @@ Val =
   | ControllerOf Val         # 卡的控制器；you defeat 用
   | ZoneOf Val               # lit in_play | out_of_play（place_is_in_play）
   | Char { of: Val, name }   # clues | remaining_sanity
-  | Count { set }            # investigators_in_game
+  | Count { set }            # investigators_in_game | cards_in_hand_of | matching{entity, at}；外层键已是 enemy/investigator 时 each_in 直接挂 at，不写 entity
   | Memory { key }
 ```
 
@@ -428,7 +430,7 @@ EffIr =
   // Success / fail are **conditions** inside `in_st_7_batch`, not insert names.
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
 // **禁**卡面私货 `candidates.assigned`。多目标 / `assign_amount` 与其它卡同形：结构化 filter。
-CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
+CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, exhausted?, traits?, keywords?, keyword_exclude?, owned_by?: Val（所有权）, controlled_by?: Val（动态控制）, … }
 // entity ∈ enemy|investigator|location|card|**amount_leg**
 // `amount_leg` = AmountPlan 已分配腿（subject + 种类 + **点数**），**不是**世界实体。
 // `in`：候选 ∈ 求值集合。点数宇宙用 `{ "step": "legs" }`；**禁** `amount_leg` + `in: step.subjects`。
@@ -506,8 +508,8 @@ CandidateFilter = { entity, at?: Val, in?: Val（成员 ∈ 集合）, zones?, e
 - **隐式目标（21 §3.2）**：`test_kind` 为 `attack` / `investigation` / `evasion_attempt` 时，须外层 Ask（candidates + bind），并在 `env` 钉 `enemy` / `location`（`memory:picked_*`）；**不能漏**。**选取**在 **perform 该行动效果**时开始。**静默吃检定**（标示词仍在、正文吃掉默认尝试/检定）→ **无**该 Ask 管线；自动躲避同。发起仅检合法目标可否存在（有检定叶时）。
   - **candidates**：只 stamp 效果自身约束；最终选项仍走 U–S–N–V（冷漠等靠 V，不 stamp `exclude_aloof_unengaged`）。
   - **Evade 默认宇宙**（**仅** `evasion_attempt` Ask）：`engaged_with: controller`（仅交战敌人）；**不是**同地点全员。**Fold** 可扩展候选范围。
-  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{enemies_at{location_of(controller)}}`（无 Ask；`enemies_at`＝规则同地点，含威胁区）。
-  - **Fight 默认宇宙**：同地点敌人；`exclude_massive` 默认勿误剔庞大（preset / 装载层）。
+  - **`seq.effect.evade` env**：钉 **`enemy`**（`enemy_id`；**禁** `target`）。自动躲避单敌 / ST.7 成功叶同。*all enemies at your location*（01578）→ `enemy: each_in{at:location_of(controller)}`（无 Ask；先取敌人集合再按地点过滤，含威胁区）。
+  - **Fight 默认宇宙**：同地点敌人；默认包含庞大。规则或卡面明确排除时写 `keyword_exclude: ["massive"]`，不设布尔开关。
 - **ST.7 批次**：仅在 `flow` `seq.skill_test` 的 `inserts` 写 `at: in_st_7_batch`。*If you succeed/fail* 写成体内 `if` + `{ "success": true/false }`，**禁止**再开成败槽名。**禁止** `flow.apply` 或把 `inserts` 挂在其它 `flow` 上；**禁止**旧构造 `{ "skill_test": { … } }`；**禁止**嵌套 `"st7": {…}` / `env.st7_plan`；**禁止**把 ST.7 做成第二份 AbilitySpec / 父 Seq 后缀。
 - **For each 合并（FAQ 2.23）**：可同时结算的 fail-by 伤害/线索等 → `in_st_7_batch` 失败支 + `amount: { "step": "fail_by" }`（单次累计）。需逐点选择/多步依赖的 → 该失败支里 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126 / 12128 逐点 Ask。
 - 装载/执行时对照父帧，按设计 **15 §4.0.5** 判定：上一步是否打开本步 Would/When/After → 压子帧 nest，否则同帧解释。
@@ -539,8 +541,8 @@ EnvValue =
 |---|---|
 | `"controller_location"` | `{ "location_of": { "ref": "controller" } }` |
 | `"source_location"` | `{ "location_of": { "ref": "source" } }` |
-| `"each_at_controller_location"` | `{ "each_in": { "investigators_at": { "location_of": { "ref": "controller" } } } }` |
-| `"each_enemy_at_controller_location"` | `{ "each_in": { "enemies_at": { "location_of": { "ref": "controller" } } } }` |
+| `"each_at_controller_location"` | `{ "each_in": { "matching": { "entity": "investigator", "at": { "location_of": { "ref": "controller" } } } } }` |
+| `"each_enemy_at_controller_location"` | 外层键已是 `enemy` 时：`{ "each_in": { "at": { "location_of": { "ref": "controller" } } } }`；其它座位：`{ "each_in": { "matching": { "entity": "enemy", "at": { "location_of": { "ref": "controller" } } } } }` |
 | `"controller_threat_area"` | `{ "threat_area_of": { "ref": "controller" } }` |
 | `"count:cards_in_controller_hand"` | `{ "count": { "set": { "cards_in_hand_of": { "ref": "controller" } } } }` |
 | `"attack_subject"` | 承伤溯源攻击：`{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }`；已在攻击帧上：`{ "step": "subject" }` |
@@ -592,7 +594,8 @@ EnvValue =
 | `seq.draw.investigator` | 抽玩家牌 |
 | `seq.draw.investigator.d1_collect` … `d3_enter_hand` | 可拆调查员抽取步信封 |
 | `seq.draw.encounter` | 抽遭遇 |
-| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（01565 挂 `(g1_draw, WOULD)`） |
+| `seq.draw.encounter.g1_draw` … `g4_resolve` | 可拆遭遇抽取步信封（遗留 unpack；抽出时 / 01565 不再订 `g1_draw`） |
+| `seq.enter_hand` | 入手手续。抽出时 = simultaneous when，牌在过渡区。显现 = resolve。01565 hook `(seq.enter_hand, simultaneous, timing_word=when)` |
 | `seq.effect.gain_resource` | 得资源（铸造） |
 | `seq.ability.resolve` | 能力开火外壳（`ABILITY_RESOLVE_FLOW`） |
 | `seq.effect.register` | Register（12126）。Constant *+N [skill]*（01518）→ **展开 FoldStat**：`lifetime:while_in_play`（§2.2）· `stat:skill_combat` · `op:add` · `value:N` · `bearer:controller`；查询站 **MOD-Q-SKILL**。装载器由 Fold 字段推导 Store `BuffSpec`（MODIFIER）。**禁** env `buff_type`（Store 判别，非卡面 IR）；**禁** factory template 糖；**禁**降成 grant 另案；**禁**省略在场 lifetime |
@@ -683,7 +686,7 @@ Pay 叶例（perform only）：
 | `AbilitySpecIr` | `ability_ir::AbilitySpecIr` | `deny_unknown_fields` |
 | `AbilityKind` | `ability_ir::AbilityKind`（含 **`Play`**） | IR `free` ↔ runtime `FreeTriggered`；`play` ↔ `PLAY_CARD` Initiation |
 | `hook.flow_id` | `ResponseSpec.sequence_id` | 同义；IR 字段名统一 `flow_id` |
-| `hook.slot` 信封 | `TimingSlot` | 直接映射 |
+| `hook.slot` 信封 | `TimingSlot` | `simultaneous`→同时拍；`resolve`→结算；`after`→后。`timing_word` 另折优先级 |
 | `hook.slot` ST 砖 | `StStep` | **`ST_6_DETERMINE` ↔ 现状 `St6ResolveResult` / `"ST_6_RESOLVE_RESULT"`**（错名待改；IR 不跟错） |
 | `Cond` | 无完整评估器；tags 糖不够 | 评估器后置；须读 `SkillTest` + 未来 `test_kind` |
 | `EffIr` | `eff::Eff` | Nest/Seq/If/Empty/Pass/Ask 同构；Env Ref 解析在装载→解释边界 |
@@ -766,7 +769,8 @@ Pay 叶例（perform only）：
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "success": true,
@@ -792,7 +796,7 @@ Pay 叶例（perform only）：
 
 | 检查 | 结果 |
 |---|---|
-| hook 无糖 trigger | ✅ `(seq.skill_test.st_6_determine, AFTER)` |
+| hook 无糖 trigger | ✅ `(seq.skill_test.st_6_determine, after, timing_word=after)` |
 | 成功在 condition | ✅ `success: true` |
 | 调查 = test_kind 非行动 | ✅ `investigation`；未订 `seq.action.investigate` |
 | ST.6 槽名 Determine | ✅ `ST_6_DETERMINE`；非 RESOLVE/APPLY |
@@ -805,7 +809,7 @@ Pay 叶例（perform only）：
 ```text
 reaction:0
 ├─ kind:      reaction
-├─ hook:      (seq.skill_test.st_6_determine, AFTER)
+├─ hook:      (seq.skill_test.st_6_determine, after, timing_word=after)
 ├─ condition: success ∧ test_kind=investigation
 ├─ limit:     once_per round
 ├─ costs:     []
@@ -824,7 +828,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 |---|---|
 | `"trigger": "After you successfully investigate"` | 未知字段 / 糖 |
 | `"slot": "ST_6_RESOLVE_RESULT"` | 非封闭 HookSlot |
-| `"slot": "AFTER"` + 无 condition 冒充成功调查 | 合法槽但 **语义错**（过晚）；样例规范不用。结构上 AFTER 可装载，**审卡**用 §0 否决 |
+| `"slot": "after"` + 无 condition 冒充成功调查 | 合法字面但 **语义错**（过晚）；样例规范不用。结构上 `after` 可装载，**审卡**用 §0 否决 |
 | `"condition": { "from_action": "investigate" }` | 未知 atom |
 | `"effects": { "template": "draw", "amount": 1 }` | 未知构造；非 Nest |
 | `"effects": { "nest": { "flow_id": "seq.card.12004" } }` | 禁卡面 seq；且不在白名单 |
@@ -879,7 +883,7 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-09 | 费用轴 0：编译可有 amount 0；Pay 展开后仍 0 则丢弃、不 settle；validate 不拒载 |
 | 2026-12-09 | **通道 vs perform**：印刷资源 / Activate N action ∉ costs；AbilitySpec 只编冒号附加费+效果 |
 | 2026-12-10 | `EntityRef::triggerer`：地点/无控制者卡 *you*；禁 controller；禁笼统 active_investigator 顶替 |
-| 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, WOULD)` |
+| 2026-12-10 | 可拆抽牌步：`seq.draw.encounter.g1_draw` 等；01565 → `(g1_draw, simultaneous, timing_word=would)` |
 | 2026-12-11 | **`Flow.st7: St7PlanIr`**：ST.7 后果内联（`on_success` / `on_fail` / `on_fail_by_each` / `after`）；**禁** `env.st7_plan` 字符串指针；锚 01162/01163 |
 | 2026-12-11 | **For each 合并（FAQ 2.23）**：可同时结算 → `on_fail`+`amount:fail_by`（01162/01163/01136/12130）；逐点选择仍 `on_fail_by_each` |
 | 2026-12-12 | 攻击伤 *+N damage*：展开 Register Fold（plan_kind/op/value/duration…）+ deal base 1；禁 factory template 糖 / deal.`damage_bonus` / 预加总×3 |
@@ -900,8 +904,8 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-12 | **禁 filter `elite` / `trait_exclude` / `traits_any`**：统一 `traits` 极性（`all`/`any`/`none`）；*non-[[Elite]]* → `{ none:["Elite"] }`；锚 01576 |
 | 2026-12-12 | **`StepField::causing_flow`**：多跳溯源命名手续；01521 + `causing_flow=seq.enemy.attack`（禁仅 cause 卡种） |
 | 2026-12-12 | **`includes` + `step.subjects`**：承伤多腿；01521 = `includes(subjects,source)` ∧ `causing_flow`；**禁** `eq(target,source)` |
-| 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in enemies_at`（无 Ask；engaged 宇宙仅 evasion_attempt） |
-| 2026-12-15 | **01156**：`(seq.framework.phase_boundary, WHEN)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
+| 2026-12-14 | **`seq.effect.evade` env.enemy**：禁 `target`；01578 静默全体=`each_in{at:location_of(controller)}`（无 Ask；engaged 宇宙仅 evasion_attempt） |
+| 2026-12-15 | **01156**：`(seq.framework.phase_boundary, simultaneous, timing_word=when)` + Cond `phase=upkeep∧boundary=ends∧clues<2×PI`；`StepField::{Phase,Boundary}` · `Val::Mul` |
 | 2026-12-15 | **take_damage env.target**：统一承受者；禁 investigator/enemy 轴（≠ evade.enemy） |
 | 2026-12-17 | **take_horror env.target**：与 take_damage 对齐；禁 investigator/enemy 轴；01113 等从 `investigator` 迁出 |
 | 2026-12-19 | **多目标 PI 通用化**：废 `candidates.assigned`。`CandidateFilter.in` + `FilterEntity::AmountLeg`。01684 点数宇宙 = `amount_leg`/`in: step.legs`（**≠** `subjects` 接收者）；AmountPlan Assign 确认份额 |
@@ -923,9 +927,15 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-15 | **`seq.framework.round_boundary` + 条件审计收口**：新增独立轮次边界（解耦阶段跳过），迁 01156/01107/01165/01179；新增 `StepField::TokenModifier`、`CharName::{Resources,Horror}`、`SetSpec::Matching(CandidateFilter)`、`CandidateFilter::{card_code,no_enemies,max_remaining_sanity}`；补全 27 张卡的时点钩子、条件与 `If` 分支 |
 | 2026-12-16 | **`StepField::subject_kind`**：`seq.effect.move` 主体类（MoveFlow `SUBJECT_*`）；01113/01114/01133/01150/01151/01538 从误用 `proj(card_type)` 迁出；`card_type` 仅印刷类型；席位≠移动主体 |
 | 2026-12-16 | **GD MoveFlow 字段对齐 IR**：结果/入参 `subject_kind`=类，`subject`/`entity_id`=实体；废止 GD `subject` 表示类 |
-| 2026-12-17 | **01526 *controlled by***：`controlled_by: each_in investigators_at(location_of(controller))`；**禁** `owned_by`（所有权≠控制）；禁仅 `at` |
+| 2026-12-17 | **01526 *controlled by***：`controlled_by: each_in matching investigator at location_of(controller)`；**禁** `owned_by`（所有权≠控制）；禁仅 `at` |
 | 2026-12-17 | **GD 控制轴落地**：`AbilityVal.controller_of` / `controlled_by` → `CandidateFilter`+`CandidateEnumerator`（比 `controller_id`）；空控制者不入选 |
 | 2026-12-17 | **GD 续**：`AbilityCond`（you-defeat `eq`）→ COLLECT L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 `encounter`/`scenario` + `is_controlled_by_player` |
 | 2026-12-17 | **GD 续**：`seq.effect.place_token` / `release_control`；Cond Flat/`success`/`performing_is`/`controlled_by_player`；Val `zone_of`/`memory`/`threat_area_of` |
 | 2026-12-17 | **GD 续**：Val `proj`/`char`/`count`；ST.6 envelope stamp；Loader Then/And/costs；01522 play E2E |
 | 2026-12-17 | **GD IR 装载器**：`AbilitySpecIrLoader` → Descriptor（hook/cond/effects·ask）；`install_card`+入手 timed Fast；01522/01526 控制谓词可绑 |
+| 2026-12-23 | **时点字段拆分**：`slot` 只写 `simultaneous` / `resolve` / `after`；原用语写 `timing_word`；机器字面统一小写。对照 [15b](../design/15b-timing-word-priority.md) |
+| 2026-12-23 | **拆类型+地点集合糖**：`enemies_at` / `investigators_at` 不再规范；先 `matching.entity` 再 `at`（`location_of` 等）。装载拒绝旧集合名。01578 仍用 `env.enemy` |
+| 2026-12-23 | **外层键已标明实体**：`env.enemy` / `env.investigator` 的集合不写 `matching.entity`，地点过滤直接挂在集合上。删除 `exclude_massive`；默认包含庞大，明确排除时用 `keyword_exclude: ["massive"]` |
+| 2026-12-23 | **优先级比较**：同一可听位置内，能力/效果类型整体先于时点用语。显现 90 与 when 95 分维，不入同一队列 |
+| 2026-12-23 | 01565 个人版钉抽出 / draw out；抽出时牌在过渡区。抽取 = 流程开始 |
+| 2026-12-23 | 01565 hook 改订 `(seq.enter_hand, simultaneous, when)`；装载拒绝 `g1_draw` |

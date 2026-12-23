@@ -18,6 +18,11 @@ use crate::restriction::{
 };
 use crate::world::{CardType, Snapshot, TOKEN_SUPPLY};
 
+/// Draw / enter-hand collection place. Distinct from limbo settlement.
+pub const PLACE_TRANSIT: &str = "transit";
+/// Procedure settlement place (play, reverse, leftover discard). Not the draw gate.
+pub const PLACE_LIMBO: &str = "limbo";
+
 /// Places that count as in-play (Grimoire; ATTACHED included for cascade).
 pub fn place_is_in_play(place: &str) -> bool {
     matches!(

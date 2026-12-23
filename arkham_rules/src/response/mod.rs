@@ -6,7 +6,7 @@
 //! (prefs: PI 不落世界). Timing itself has no priority; [`ResponseSpec::priority`]
 //! belongs to the responder.
 //!
-//! SeqRuntime WHEN/WOULD/AFTER → COLLECT → Forced auto nest → optional pool
+//! SeqRuntime simultaneous (would/when/if/at) / after → COLLECT → Forced auto nest → optional pool
 //! pick → nest `seq.ability.resolve`. No UI countdown.
 //! PlayerWindow active pool → [`crate::initiation_pool`] (≠ this module).
 
@@ -55,6 +55,15 @@ impl ResponseAbilityKind {
     pub fn enters_response_pool(self) -> bool {
         matches!(self, Self::Reaction | Self::FreeTriggered)
     }
+
+    /// Ability-type rank (smaller first). Forced as a whole before Reaction /
+    /// FreeTriggered. Timing-word rank is compared only after this.
+    pub fn type_rank(self) -> u8 {
+        match self {
+            Self::Forced => 0,
+            Self::Reaction | Self::FreeTriggered => 1,
+        }
+    }
 }
 
 /// Thin AbilitySpec stand-in for COLLECT / pool (not a full Initiation path).
@@ -69,8 +78,12 @@ pub struct ResponseSpec {
     pub kind: ResponseAbilityKind,
     /// L0 subscription: named flow id.
     pub sequence_id: String,
-    /// L0 subscription: WOULD / WHEN / AFTER.
+    /// L0 subscription: simultaneous (`When`/`Would`) / AFTER.
     pub slot: TimingSlot,
+    /// 时点用语维（15b 对照表）。
+    pub timing_word: crate::seq::TimingWord,
+    /// 兼容旧字段；would 已是用语。
+    pub rewrite_head: bool,
     /// Responder FrameworkPriority band (not a property of the timing).
     pub priority: i32,
     pub enabled: bool,
@@ -101,6 +114,14 @@ impl ResponseSpec {
             kind: ResponseAbilityKind::Reaction,
             sequence_id: sequence_id.into(),
             slot,
+            timing_word: if matches!(slot, TimingSlot::After) {
+                crate::seq::TimingWord::After
+            } else if matches!(slot, TimingSlot::Would) {
+                crate::seq::TimingWord::Would
+            } else {
+                crate::seq::TimingWord::When
+            },
+            rewrite_head: false,
             priority: 0,
             enabled: true,
             limit_remaining: -1,
@@ -266,6 +287,16 @@ pub fn decide_join(mode: AbilityResponseMode, ask: Option<&dyn Fn() -> bool>) ->
     }
 }
 
+fn fires_in_window(spec: &ResponseSpec, window: TimingSlot) -> bool {
+    match window {
+        TimingSlot::When | TimingSlot::Would => spec.timing_word.listen_simultaneous(),
+        TimingSlot::Resolve => spec.timing_word.listen_resolve(),
+        TimingSlot::After => {
+            spec.timing_word == crate::seq::TimingWord::After || spec.slot == TimingSlot::After
+        }
+    }
+}
+
 /// L0–L5 COLLECT: first failing gate, or `None` if eligible.
 ///
 /// L0 = `(sequence_id, slot)` match. L6/L7 are **not** run.
@@ -274,7 +305,7 @@ pub fn first_fail_collect(
     snap: &Snapshot,
     ctx: &CollectCtx<'_>,
 ) -> Option<GateFail> {
-    if spec.sequence_id != ctx.sequence_id || spec.slot != ctx.slot {
+    if spec.sequence_id != ctx.sequence_id || !fires_in_window(spec, ctx.slot) {
         return Some(GateFail::new(0, "l0_subscribe_mismatch"));
     }
     if let Some(f) = gate_l1(spec, snap) {
@@ -298,8 +329,10 @@ pub fn passes_collect(spec: &ResponseSpec, snap: &Snapshot, ctx: &CollectCtx<'_>
 
 /// Collect eligible Forced vs optional (reaction / free-triggered) candidates.
 ///
-/// Optional list is sorted by `priority` desc then `id` asc (responder order;
-/// timing itself unordered). Forced sorted the same way for auto-batch.
+/// Forced and optional are already split (ability type as a whole). Within a
+/// list: ability-type rank, then responder `priority` desc, then timing-word
+/// rank, then `id` asc. Timing itself has no priority; a timing word must not
+/// outrank a higher ability type.
 pub fn collect_eligible(
     specs: &[ResponseSpec],
     snap: &Snapshot,
@@ -325,8 +358,11 @@ pub fn collect_eligible(
 
 fn sort_by_responder_priority(list: &mut [ResponseSpec]) {
     list.sort_by(|a, b| {
-        b.priority
-            .cmp(&a.priority)
+        a.kind
+            .type_rank()
+            .cmp(&b.kind.type_rank())
+            .then_with(|| b.priority.cmp(&a.priority))
+            .then_with(|| a.timing_word.rank().cmp(&b.timing_word.rank()))
             .then_with(|| a.id.cmp(&b.id))
     });
 }
@@ -402,6 +438,11 @@ pub enum ResponseFireBody {
     RememberTokenCount {
         subject_id: String,
         token_type: String,
+        key: String,
+    },
+    /// Read the card's current region `place` at fire time → ChronicleRemember.
+    RecordCardPlace {
+        card_id: String,
         key: String,
     },
     /// Read `snap.run.memory[ns][key]` → ChronicleRemember (Assign 后 legs 可读).
@@ -508,7 +549,7 @@ pub struct WindowReport {
 
 /// Open sticky ResponseWindow on the current seq frame slot (16 §7.1).
 ///
-/// Called from [`SeqRuntime`] WHEN/WOULD/AFTER emits. Empty registry → no-op.
+/// Called from [`SeqRuntime`] simultaneous / resolve / after emits. Empty registry → no-op.
 pub fn run_response_window(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -724,6 +765,26 @@ fn apply_fire_body(snap: &mut Snapshot, body: &ResponseFireBody) -> Result<(), S
             *snap = next;
             Ok(())
         }
+        ResponseFireBody::RecordCardPlace { card_id, key } => {
+            let place = snap
+                .data
+                .board
+                .regions
+                .values()
+                .find(|r| r.card_ids.iter().any(|id| id == card_id))
+                .map(|r| r.place.clone())
+                .unwrap_or_default();
+            let (next, _) = commit(
+                snap.clone(),
+                &[Intent::ChronicleRemember {
+                    key: key.clone(),
+                    value: place,
+                }],
+            )
+            .map_err(|e| SeqError::Halt(format!("response_fire:{e:?}")))?;
+            *snap = next;
+            Ok(())
+        }
         ResponseFireBody::RememberRunMemory {
             ns,
             key,
@@ -870,7 +931,7 @@ fn triggerable_place(place: &str) -> bool {
     place_is_in_play(place)
         || matches!(
             place,
-            "hand" | "limbo" | "scenario_reference" | "attached"
+            "hand" | "limbo" | "transit" | "scenario_reference" | "attached"
         )
 }
 
@@ -1163,6 +1224,52 @@ mod tests {
         let rep = collect_eligible(&[low, high], &snap, &c);
         assert_eq!(rep.optional[0].id, "high");
         assert_eq!(rep.optional[1].id, "low");
+    }
+
+    #[test]
+    fn same_priority_orders_would_before_when_and_if_on_simultaneous() {
+        let snap = empty_snap();
+        let tags: Vec<String> = vec![];
+        let causation: Vec<String> = vec![];
+        let when_ctx = ctx("seq.x", TimingSlot::When, &tags, &causation);
+        let resolve_ctx = ctx("seq.x", TimingSlot::Resolve, &tags, &causation);
+        let mut if_word = ResponseSpec::reaction("if_word", "seq.x", TimingSlot::When, "inv1", "");
+        if_word.timing_word = crate::seq::TimingWord::If;
+        let when_word = ResponseSpec::reaction("when_word", "seq.x", TimingSlot::When, "inv1", "");
+        let would = ResponseSpec::forced("would", "seq.x", TimingSlot::Would, "");
+        let simultaneous = collect_eligible(&[if_word.clone(), when_word.clone()], &snap, &when_ctx);
+        assert_eq!(simultaneous.optional.len(), 2);
+        assert_eq!(simultaneous.optional[0].id, "when_word");
+        assert_eq!(simultaneous.optional[1].id, "if_word");
+        let at_resolve = collect_eligible(&[if_word, when_word], &snap, &resolve_ctx);
+        assert_eq!(at_resolve.optional.len(), 0);
+        let forced = collect_eligible(
+            &[would, ResponseSpec::forced("plain", "seq.x", TimingSlot::When, "")],
+            &snap,
+            &when_ctx,
+        );
+        assert_eq!(forced.forced[0].id, "would");
+        assert_eq!(forced.forced[1].id, "plain");
+    }
+
+    #[test]
+    fn ability_type_ranks_before_timing_word() {
+        let snap = empty_snap();
+        let tags: Vec<String> = vec![];
+        let causation: Vec<String> = vec![];
+        let c = ctx("seq.x", TimingSlot::When, &tags, &causation);
+        let mut forced_if = ResponseSpec::forced("forced_if", "seq.x", TimingSlot::When, "");
+        forced_if.timing_word = crate::seq::TimingWord::If;
+        let mut reaction_would =
+            ResponseSpec::reaction("reaction_would", "seq.x", TimingSlot::When, "inv1", "");
+        reaction_would.timing_word = crate::seq::TimingWord::Would;
+        let mut mixed = vec![reaction_would, forced_if];
+        sort_by_responder_priority(&mut mixed);
+        assert_eq!(mixed[0].id, "forced_if");
+        assert_eq!(mixed[1].id, "reaction_would");
+        let collected = collect_eligible(&mixed, &snap, &c);
+        assert_eq!(collected.forced[0].id, "forced_if");
+        assert_eq!(collected.optional[0].id, "reaction_would");
     }
 
     #[test]

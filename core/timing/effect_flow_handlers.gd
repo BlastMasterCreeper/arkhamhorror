@@ -454,7 +454,25 @@ static func discard_card(game_ctx: GameContext, params: Dictionary) -> Dictionar
 	if from_zone == &"hand":
 		return _discard_cards_from_hand(game_ctx, params)
 	var inv_id := _controller_id(game_ctx, params)
-	var card_id: StringName = params.get("card_id", &"")
+	var card_raw: Variant = params.get("card_id", params.get("card", &""))
+	if card_raw is Array:
+		var discarded: Array = []
+		var any_ok := false
+		for item in card_raw as Array:
+			var one := params.duplicate()
+			one["card_id"] = item
+			one.erase("card")
+			var res := discard_card(game_ctx, one)
+			any_ok = any_ok or bool(res.get("ok", false))
+			if bool(res.get("ok", false)):
+				discarded.append(res.get("card_id", item))
+		return {
+			"ok": any_ok,
+			"card_ids": discarded,
+			"amount": discarded.size(),
+			"from": from_zone,
+		}
+	var card_id := StringName(str(card_raw))
 	if card_id == &"":
 		card_id = _pick_discard_target(game_ctx, params, inv_id)
 	if card_id == &"":

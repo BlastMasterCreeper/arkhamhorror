@@ -1,10 +1,11 @@
 //! Named-flow stack + Timing bus shell (AHLP-26 P6 · design/17).
 //!
-//! Thin cut: WOULD / WHEN → RESOLVE → AFTER envelope; `offer_slot` for brick
-//! boundaries; nest = LIFO push. Mount fire lives in [`crate::mount`] (unified
-//! rules-builtin + keyword path). Timing-window COLLECT → ResponsePool → nest:
-//! [`crate::response`] (Forced auto + optional pick; no UI countdown).
-//! PlayerWindow COLLECT → InitiationPool → nest: [`crate::initiation_pool`].
+//! Thin cut: simultaneous (would/when/if/at) → RESOLVE (impact) → AFTER;
+//! `offer_slot` for brick boundaries; nest = LIFO push. Mount fire lives in
+//! [`crate::mount`] (unified rules-builtin + keyword path). Timing-window
+//! COLLECT → ResponsePool → nest: [`crate::response`] (Forced auto + optional
+//! pick; no UI countdown). PlayerWindow COLLECT → InitiationPool → nest:
+//! [`crate::initiation_pool`].
 
 use std::collections::BTreeMap;
 
@@ -15,6 +16,9 @@ use crate::response::{self, ResponseRegistry, ResponseWindowOpts, WindowReport};
 use crate::world::{Frame, Snapshot};
 
 /// Sequence phase (17 · AhcEnums.SequencePhase).
+///
+/// Listenable positions: simultaneous (`When`) → resolve → after.
+/// `Would` is a compatibility alias of the simultaneous beat, not a separate head.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimingSlot {
     Would,
@@ -31,6 +35,45 @@ impl TimingSlot {
             Self::Resolve => "RESOLVE",
             Self::After => "AFTER",
         }
+    }
+
+    /// would / when / if / at 订同时拍。
+    pub fn same_listen_beat(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::When | Self::Would, Self::When | Self::Would)
+        ) || self == other
+    }
+}
+
+/// 时点用语（卡面 would / when / if / at / after）。对照表见 design/15b。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimingWord {
+    Would,
+    When,
+    If,
+    At,
+    After,
+}
+
+impl TimingWord {
+    /// 用语优先级：越小越先。
+    pub fn rank(self) -> i32 {
+        match self {
+            Self::Would => 0,
+            Self::When => 1,
+            Self::If | Self::At => 2,
+            Self::After => 3,
+        }
+    }
+
+    pub fn listen_simultaneous(self) -> bool {
+        matches!(self, Self::Would | Self::When | Self::If | Self::At)
+    }
+
+    /// 结算拍只留给效果本身落下；时点用语不在此听。
+    pub fn listen_resolve(self) -> bool {
+        false
     }
 }
 
@@ -219,9 +262,6 @@ impl SeqRuntime {
     /// Emit slot, then open ResponseWindow (COLLECT → pool → nest) for WOULD/WHEN/AFTER.
     fn run_slot(&mut self, snap: &mut Snapshot, slot: TimingSlot) -> Result<(), SeqError> {
         self.emit_current(slot);
-        if slot == TimingSlot::Resolve {
-            return Ok(());
-        }
         response::run_response_window(snap, self, slot)?;
         Ok(())
     }
@@ -241,7 +281,8 @@ impl SeqRuntime {
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             return Err(SeqError::Cancelled);
         }
-        self.run_slot(snap, slot)
+        // 打开同时拍（would/when/if/at）；传入 Would 不再另开一拍。结算只留给效果落下。
+        self.run_slot(snap, TimingSlot::When)
     }
 
     /// Merge string payload onto the current named-flow frame (Assign 后戳 legs / subjects / target).
@@ -276,11 +317,12 @@ impl SeqRuntime {
         mut resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
     ) -> Result<R, SeqError> {
         self.push_frame(snap, trigger, opts);
-        if !opts.no_envelope_slot {
-            if opts.split_timing {
-                self.run_slot(snap, TimingSlot::Would)?;
-            } else {
-                self.run_slot(snap, TimingSlot::When)?;
+        if !opts.no_envelope_slot && !opts.split_timing {
+            // 默认信封：同时拍 would/when/if/at。结算拍只跑效果体。
+            self.run_slot(snap, TimingSlot::When)?;
+            if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
+                self.pop_frame(snap);
+                return Err(SeqError::Cancelled);
             }
         }
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
@@ -431,7 +473,7 @@ mod tests {
     }
 
     #[test]
-    fn split_timing_opens_would() {
+    fn split_timing_defers_when_beat() {
         let mut rt = SeqRuntime::new();
         let mut snap = Snapshot::default();
         rt.run(
@@ -444,9 +486,8 @@ mod tests {
             |_s, _rt| Ok(()),
         )
         .unwrap();
-        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
-        assert_eq!(rt.bus.events[1].slot, TimingSlot::Resolve);
-        assert_eq!(rt.bus.events[2].slot, TimingSlot::After);
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Resolve);
+        assert_eq!(rt.bus.events[1].slot, TimingSlot::After);
     }
 
     #[test]
@@ -462,7 +503,6 @@ mod tests {
             },
             |s, rt| {
                 rt.offer_slot(s, TimingSlot::Would)?;
-                rt.offer_slot(s, TimingSlot::When)?;
                 Ok(())
             },
         )
@@ -470,12 +510,7 @@ mod tests {
         let slots: Vec<_> = rt.bus.events.iter().map(|e| e.slot).collect();
         assert_eq!(
             slots,
-            vec![
-                TimingSlot::Resolve,
-                TimingSlot::Would,
-                TimingSlot::When,
-                TimingSlot::After
-            ]
+            vec![TimingSlot::Resolve, TimingSlot::When, TimingSlot::After]
         );
     }
 
@@ -508,8 +543,8 @@ mod tests {
         assert!(rt.stack.is_empty());
         // parent WHEN, RESOLVE, child WHEN, RESOLVE, AFTER, parent AFTER
         assert_eq!(rt.bus.events.len(), 6);
-        assert_eq!(rt.bus.events[2].sequence_id, "seq.child");
-        assert_eq!(rt.bus.events[2].depth, 2);
+        assert_eq!(rt.bus.events[3].sequence_id, "seq.child");
+        assert_eq!(rt.bus.events[3].depth, 2);
     }
 
     #[test]
@@ -566,7 +601,7 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"C1".into()));
-        assert_eq!(rt.bus.events[0].slot, TimingSlot::Would);
+        assert_eq!(rt.bus.events[0].slot, TimingSlot::Resolve);
         assert!(rt.stack.is_empty());
     }
 }

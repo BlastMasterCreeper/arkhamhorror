@@ -60,7 +60,7 @@ pub enum MountBody {
     SurgeRedraw {
         deck_region: String,
         discard_region: String,
-        limbo_region: String,
+        transit_region: String,
         drawer_id: String,
     },
     /// Keyword Elusive — disengage, move adjacent (prefer empty), exhaust.
@@ -344,7 +344,7 @@ fn fire_one(
         MountBody::SurgeRedraw {
             deck_region,
             discard_region,
-            limbo_region,
+            transit_region,
             drawer_id,
         } => {
             let subject = mount.subject_id.clone().unwrap_or_default();
@@ -355,7 +355,7 @@ fn fire_one(
                 drawer_id,
                 deck_region,
                 discard_region,
-                limbo_region,
+                transit_region,
                 defs,
                 blanks,
             )
@@ -408,8 +408,17 @@ fn fire_one(
 
 /// Region id where `card_id` sits if that region is limbo; else `None` (already left).
 pub fn card_limbo_region(snap: &Snapshot, card_id: &str) -> Option<String> {
+    card_region_with_place(snap, card_id, crate::zone::PLACE_LIMBO)
+}
+
+/// Region id where `card_id` sits if that region is transit; else `None`.
+pub fn card_transit_region(snap: &Snapshot, card_id: &str) -> Option<String> {
+    card_region_with_place(snap, card_id, crate::zone::PLACE_TRANSIT)
+}
+
+fn card_region_with_place(snap: &Snapshot, card_id: &str, place: &str) -> Option<String> {
     snap.data.board.regions.iter().find_map(|(id, region)| {
-        if region.place == "limbo" && region.card_ids.iter().any(|c| c == card_id) {
+        if region.place == place && region.card_ids.iter().any(|c| c == card_id) {
             Some(id.clone())
         } else {
             None
@@ -445,17 +454,18 @@ pub fn infer_limbo_discard_region(
     }
 }
 
-/// Framework intents: still-limbo card → discard. Empty when already left limbo.
+/// Framework intents: still-limbo or still-transit card → discard.
+/// Empty when the card already left both hold places (hand / play / …).
 pub fn finalize_limbo_discard_intents(
     snap: &Snapshot,
     card_id: &str,
     discard_region: Option<&str>,
 ) -> Option<Vec<Intent>> {
-    let limbo = card_limbo_region(snap, card_id)?;
+    let hold = card_limbo_region(snap, card_id).or_else(|| card_transit_region(snap, card_id))?;
     let discard = infer_limbo_discard_region(snap, card_id, discard_region)?;
     Some(vec![Intent::MoveCard {
         card_id: card_id.into(),
-        from_region: limbo,
+        from_region: hold,
         to_region: discard,
     }])
 }
@@ -472,7 +482,7 @@ fn fire_limbo_cleanup(
     let Some(intents) =
         finalize_limbo_discard_intents(snap, &card_id, discard_override.as_deref())
     else {
-        // Already left limbo (hand / play / attached / …) — Hidden-in-hand skips here.
+        // Already left limbo / transit (hand / play / attached / …) — Hidden-in-hand skips here.
         return Ok(FireOne::Skipped);
     };
     match rt.nest(
@@ -845,7 +855,7 @@ fn fire_surge(
     drawer_id: &str,
     deck_region: &str,
     discard_region: &str,
-    limbo_region: &str,
+    transit_region: &str,
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireOne, MountError> {
@@ -856,7 +866,7 @@ fn fire_surge(
     let drawer = drawer_id.to_string();
     let deck = deck_region.to_string();
     let discard = discard_region.to_string();
-    let limbo = limbo_region.to_string();
+    let transit = transit_region.to_string();
     let nested = rt.nest(
         snap,
         Trigger::new("seq.keyword.surge"),
@@ -870,7 +880,7 @@ fn fire_surge(
                     drawer_id: drawer.clone(),
                     deck_region: deck.clone(),
                     discard_region: discard.clone(),
-                    limbo_region: limbo.clone(),
+                    transit_region: transit.clone(),
                     amount: 1,
                 },
                 &|_| crate::encounter::EncounterCardFlags::default(),
@@ -1292,7 +1302,7 @@ pub fn mount_keyword_surge(
     drawer_id: impl Into<String>,
     deck_region: impl Into<String>,
     discard_region: impl Into<String>,
-    limbo_region: impl Into<String>,
+    transit_region: impl Into<String>,
 ) {
     let card_id = card_id.into();
     let id = format!("keyword.surge.{card_id}");
@@ -1307,7 +1317,7 @@ pub fn mount_keyword_surge(
         body: MountBody::SurgeRedraw {
             deck_region: deck_region.into(),
             discard_region: discard_region.into(),
-            limbo_region: limbo_region.into(),
+            transit_region: transit_region.into(),
             drawer_id: drawer_id.into(),
         },
         subject_id: Some(card_id),
@@ -1754,12 +1764,29 @@ mod tests {
             },
         );
         regions.insert(
+            "transit".into(),
+            Region {
+                id: "transit".into(),
+                place: "transit".into(),
+                ..Region::default()
+            },
+        );
+        regions.insert(
             "on1".into(),
             Region {
                 id: "on1".into(),
                 place: "on".into(),
                 host_card_id: "L1".into(),
                 card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        regions.insert(
+            "hand1".into(),
+            Region {
+                id: "hand1".into(),
+                place: "hand".into(),
+                host_card_id: "inv1".into(),
                 ..Region::default()
             },
         );
@@ -1783,7 +1810,7 @@ mod tests {
             "inv1",
             "enc_deck",
             "enc_discard",
-            "limbo",
+            "transit",
         );
         let mut rt = SeqRuntime::new();
         let (out, rep) = draw_encounter(
@@ -1793,7 +1820,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                transit_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1803,18 +1830,23 @@ mod tests {
         )
         .unwrap();
         let after = &rep.cards[0].after_mounts;
-        assert!(after.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
         assert!(after.iter().any(|id| id == "keyword.surge.T1"));
-        // Same emit: limbo cleanup (80) before Surge After-class (75).
-        let limbo_i = after.iter().position(|id| id == MOUNT_LIMBO_CLEANUP).unwrap();
-        let surge_i = after.iter().position(|id| id == "keyword.surge.T1").unwrap();
-        assert!(limbo_i < surge_i);
-        // Surge nested a second draw → T2 also discarded.
+        // Unredirected treacheries stay in hand; limbo cleanup skips.
+        assert!(!after.iter().any(|id| id == MOUNT_LIMBO_CLEANUP));
         assert!(out
             .data
             .board
             .regions
-            .get("enc_discard")
+            .get("hand1")
+            .unwrap()
+            .card_ids
+            .contains(&"T1".into()));
+        // Surge nested a second draw → T2 also stays in hand.
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("hand1")
             .unwrap()
             .card_ids
             .contains(&"T2".into()));
@@ -1896,7 +1928,7 @@ mod tests {
             Some(settle_pri::LIMBO_CLEANUP)
         );
 
-        // Already left limbo (e.g. Hidden in hand) → skip.
+        // Already left limbo / transit (e.g. Hidden in hand) → skip.
         snap.data.board.cards.insert(
             "T2".into(),
             Card {

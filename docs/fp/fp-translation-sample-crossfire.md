@@ -6,8 +6,8 @@
 
 | | |
 |---|---|
-| hook | `(seq.encounter.revelation, RESOLVE)` |
+| hook | `(seq.enter_hand, resolve)` |
 | effect | **`skill_test`** 叶 agility/3；内联 `on_fail`（**一次**，非 ×fail_by） |
-| ST.7 | `seq.effect.deal` · `kind: damage` · `target=each_at_controller_location` |
+| ST.7 | `seq.effect.deal` · `kind: damage` · `target=each_in matching investigator at location_of(controller)` |
 
 常量：`CROSSFIRE_12165_REVELATION_JSON` · `CROSSFIRE_12165_ST7_ON_FAIL_JSON`。

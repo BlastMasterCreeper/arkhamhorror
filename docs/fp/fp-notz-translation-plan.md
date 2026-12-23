@@ -221,7 +221,7 @@
 | **01693** Emergency Cache↑ | Seq Gain 3 + Draw 1 |
 | **01564** Drawn to the Flame | Then 序列组：encounter draw → Discover 2 |
 | **01537** Working a Hunch | Fast；Discover 1 |
-| **01522** Evidence! | Fast；defeat AFTER；`controller_of(cause_source)==controller` → Discover 1 |
+| **01522** Evidence! | Fast；defeat `after` / `timing_word=after`；`controller_of(cause_source)==controller` → Discover 1 |
 | **01552** Sneak Attack | Ask exhausted enemy → `seq.effect.deal` damage 2 |
 
 Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simplest_player_plays_load`。
@@ -232,14 +232,14 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 |---|---|
 | **01526** Extra Ammunition | Ask Firearm → place_token ammo×3 |
 | **01543** Cryptic Research | Fast；Ask 调查员 → draw 3 |
-| **01546** Pickpocketing | evade AFTER + exhaust → draw 1 |
-| **01575** Rabbit's Foot | `(seq.skill_test.st_6_determine, AFTER)` + fail∧performing=controller + exhaust source → draw 1 |
+| **01546** Pickpocketing | evade `after` / `timing_word=after` + exhaust → draw 1 |
+| **01575** Rabbit's Foot | `(seq.skill_test.st_6_determine, after, timing_word=after)` + fail∧performing=controller + exhaust source → draw 1 |
 | **01126** Southside | action draw 3；once/game |
 | **01128** St. Mary's | action heal damage 3；once/game |
 | **01130** Downtown | action gain 3；once/game |
 | **01131** Downtown | action heal horror 3；once/game |
-| **01113** Attic | move AFTER dest=source → horror mover |
-| **01114** Cellar | move AFTER dest=source → damage mover |
+| **01113** Attic | move `after` / `timing_word=after` dest=source → horror mover |
+| **01114** Cellar | move `after` / `timing_word=after` dest=source → damage mover |
 
 测 `rcore_r2_player_and_locations_load`；预览已同步。
 
@@ -248,10 +248,10 @@ Fixture + `imported/rcore.json` 字段 `ability_spec_ir`；测 `rcore_r1_simples
 | 卡 | 要点 |
 |---|---|
 | **01551** Backstab | `action_type: fight`；展开 Register Fold（attack_damage add +2 · this_skill_test）→ `flow` `seq.skill_test` → deal base 1；禁 factory template / `seq.action.fight` / deal.`damage_bonus` |
-| **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, AFTER)`；failed ∧ fail_by≤2 + investigation → Discover 2（无 ≥1 地板；依赖有意义差值） |
+| **01579** Look what I found! | Fast；`(seq.skill_test.st_6_determine, after, timing_word=after)`；failed ∧ fail_by≤2 + investigation → Discover 2（无 ≥1 地板；依赖有意义差值） |
 | **01597** Paranoia | lose_resources `all:true` |
-| **01523** Dodge | attack **WOULD** + 同地点 → Cancel（对齐 Counterattack） |
-| **01565** Ward of Protection | `(seq.draw.encounter.g1_draw, WOULD)`；treachery ∧ ¬weakness → Cancel revelation + horror |
+| **01523** Dodge | attack `simultaneous` / `timing_word=would` + 同地点 → Cancel（个人版 *would attack*） |
+| **01565** Ward of Protection | `(seq.enter_hand, simultaneous, timing_word=when)`；个人版 *when you draw out* /「抽出时」（牌在过渡区）；treachery ∧ ¬weakness → Cancel revelation + horror |
 | **01578** Cunning Distraction | `seq.effect.evade` `automatic` 各地点敌人（不进行躲避尝试；Action=能力属性） |
 | **01166** Ancient Evils | `Then(place_doom@agenda → agenda.advance)`（放置成功才阈值检测） |
 | **01162** Grasping Hands | agility(3)；`in_st_7_batch` 失败支 `seq.effect.deal` kind damage amount=fail_by（FAQ 2.23 合并） |
@@ -273,8 +273,8 @@ Schema：`StepField::FailBy`；`ProjField::IsWeakness`；Nest 加 `seq.effect.ev
 | **01587** Flashlight | supply Investigate；`after_st_1_frame` Register FoldStat SHROUD −2 · THIS_SKILL_TEST（**禁** `shroud_modifier`） |
 | **01518** Beat Cop | Constant +1 combat = `register` FoldStat `WHILE_IN_PLAY`；free DiscardSelf → Ask 敌伤 1 |
 | **01576** Stray Cat | free DiscardSelf → Ask `traits:{none:[Elite]}` 自动躲避（**禁** `elite`/`trait_exclude`） |
-| **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success AFTER → gain 1 |
-| **01521** Guard Dog | `seq.effect.deal` WHEN；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` ∧ `damage>0` → 伤 `kind:damage` `target:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封；承受键统一 `target`） |
+| **01533** Dr. Milan | Constant +1 intellect FoldStat `WHILE_IN_PLAY`；investigate success `after` / `timing_word=after` → gain 1 |
+| **01521** Guard Dog | `seq.effect.deal` `simultaneous` / `timing_word=when`；Cond `includes(subjects,source)` ∧ `causing_flow=seq.enemy.attack` ∧ `damage>0` → 伤 `kind:damage` `target:{causing:{land:seq.enemy.attack,step:subject}}`（最近祖先攻击信封；承受键统一 `target`） |
 | **01513** Dark Memory | `Then(place_doom@agenda → agenda.advance)` + 回合末手牌 `forced:0`（reveal & 2 horror） |
 
 Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
@@ -284,14 +284,14 @@ Schema：`CostIr::DiscardSelf`。测 `rcore_r4_weapons_allies_signature_load`。
 | 卡 | 要点 |
 |---|---|
 | **01683** First Aid | supply → Ask investigator/Ally → And heal damage+horror |
-| **01684** I've had worse | Fast `seq.effect.deal` **WOULD**；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
+| **01684** I've had worse | Fast `seq.effect.deal` `simultaneous` / `timing_word=when`；Ask `assign_amount` `max_total: 5` + `amount_leg`/`in:legs`/`controlled_by` → `seq.effect.cancel_damage_horror`（handler 拆封减少）；Then 获资源；0 点不结算 |
 | **01685** Seeking Answers | Investigate + ST.7 Ask `assign_amount` `max_total: 2`（本地点∪连接地点线索份额）→ instead discover `memory:clue_shares` |
 | **01686** Old Book of Lore | **deferred**（search / immediate play） |
 | **01687** Lockpicks | exhaust Investigate；`skill_agility` Fold；`after_st_6_after_window` not succeed-by≥2 → remove supply |
 | **01688** .41 Derringer | ammo Fight +2；`damage_bonus_gate:succeed_by_at_least:1`；ST.7 succeed-by≥3 may additional action |
 | **01689** Rite of Seeking | charge Investigate willpower +2；ST.7 +1 clue（符号 end_turn 缺口） |
 | **01690** Scrying | **deferred**（look-at） |
-| **01691** Aquinnah | enemy.attack WHEN；exhaust+horror → cancel attack_damage + Ask divert |
+| **01691** Aquinnah | enemy.attack `simultaneous` / `timing_word=when`；exhaust+horror → cancel attack_damage + Ask divert |
 | **01692** Eucatastrophe | Fast ST.3 Reveal；cancel token `treat_as:elder_sign` |
 | **01693** | （R1 已译） |
 | **01694** Charisma | **grant** 额外 ally slot |
@@ -355,13 +355,16 @@ Schema：`StepField::SucceedBy`；转译样例用显式 `cmp`（`succeed_by_at_l
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 `AFTER`；硬规则补 timed Fast 与 reaction 同座；**不**恢复 `AFTER` |
 | 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast；非 ST_6_DETERMINE） |
 | 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
-| 2026-12-10 | **裁决**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, after, timing_word=after)`（bug=flow_id） |
+| 2026-12-10 | **裁决**：`st_N_*` 编号；Joe/01533/01575/01579/Sticky → `(st_6_determine, after, timing_word=after)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → WOULD（取消攻击 PreImpact） |
-| 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, WOULD)`；可拆 draw 步 + nest |
+| 2026-12-10 | **01565 Ward**：`(seq.draw.encounter.g1_draw, simultaneous, timing_word=would)`；可拆 draw 步 + nest |
 | 2026-12-10 | **01578 Cunning**：不进行躲避尝试；Action=能力属性；IR `seq.effect.evade` `automatic` |
 | 2026-12-21 | **01684**：*up to 5* 在 Ask `max_total`；flow 不带上限。hook 仍 WOULD |
 | 2026-12-21 | **01684**：命名流程 `seq.effect.cancel_damage_horror`；handler 拆封减少。hook 仍 WOULD |
 | 2026-12-21 | **01684**：WOULD + `seq.effect.reduce`（纸面 Cancel 统称）；FAQ 2.12 候选含控制支援 |
 | 2026-12-19 | **多目标 PI 通用化**：01684 = `assign_amount` + `amount_leg`/`in:legs`（点数≠`subjects`）；禁 `candidates.assigned` |
 | 2026-12-22 | **伤害一律 Assign**：已译 IR 效果与 hook 改 `seq.effect.deal`；废 `take_damage` / `take_horror` / `deal.assignable` |
+| 2026-12-23 | **时点字段拆分**：`slot`/`phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
+| 2026-12-23 | **01565**：个人版改为抽出 / draw out；抽出时牌在过渡区。抽取仍是流程开始 |
+| 2026-12-23 | **01565**：hook 改订 `seq.enter_hand` 同时拍；不再订 `g1_draw` |

@@ -379,6 +379,7 @@ func commit_enter_threat_area(card_id: StringName, inv_id: StringName) -> bool:
 	var from_zone := card.zone
 	inv.hand.erase(card_id)
 	inv.deck.erase(card_id)
+	_erase_from_transit(card_id)
 	if not inv.threat_area.has(card_id):
 		inv.threat_area.append(card_id)
 	card.controller_id = inv_id
@@ -504,6 +505,10 @@ func _enter_transit(card_id: StringName, controller_id: StringName) -> bool:
 	_mirror_move_to_zone(card, AhcEnums.Zone.TRANSIT, controller_id)
 	_emit_zone_move(card_id, from_zone, AhcEnums.Zone.TRANSIT)
 	return true
+
+
+func clear_from_transit(card_id: StringName) -> void:
+	_erase_from_transit(card_id)
 
 
 func _erase_from_transit(card_id: StringName) -> void:

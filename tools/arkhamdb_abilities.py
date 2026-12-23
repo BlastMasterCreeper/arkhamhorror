@@ -24,28 +24,29 @@ TRIGGERED = re.compile(
 
 STRIP_HTML = re.compile(r"<[^>]+>")
 
-# Forced / Reaction / LISTENER 共用触发短语 → match_kind / SequencePhase。
+# Forced / Reaction / LISTENER 共用触发短语 → match_kind / 原时点用语。
 # 仅映射已有命名流程 kind；未映射则 JSON 可带效果但不 register_triggered。
+# compiled `phase` 只写可听位置 simultaneous / after；原用语写 timing_word。
 TRIGGER_PHRASE_MAP: list[tuple[re.Pattern[str], str, str]] = [
     (
         re.compile(r"^After doom is placed on the agenda\.?$", re.I),
         "mythos_place_doom",
-        "AFTER",
+        "after",
     ),
     (
         re.compile(r"^After you discover 1 or more clues(?: at .+)?\.?$", re.I),
         "discover_clue",
-        "AFTER",
+        "after",
     ),
     (
         re.compile(r"^When the investigation phase ends\.?$", re.I),
         "investigation_phase_ends",
-        "WHEN",
+        "when",
     ),
     (
         re.compile(r"^When this enemy is defeated\.?$", re.I),
         "enemy_defeated",
-        "WHEN",
+        "when",
     ),
     (
         re.compile(
@@ -53,7 +54,7 @@ TRIGGER_PHRASE_MAP: list[tuple[re.Pattern[str], str, str]] = [
             re.I,
         ),
         "enemy_attack",
-        "AFTER",
+        "after",
     ),
     (
         re.compile(
@@ -61,14 +62,20 @@ TRIGGER_PHRASE_MAP: list[tuple[re.Pattern[str], str, str]] = [
             re.I,
         ),
         "reveal_chaos_token",
-        "WHEN",
+        "would",
     ),
 ]
 
+
+def listen_fields_for_word(word: str) -> dict[str, str]:
+    """原用语 → compiled phase + timing_word（15b）。"""
+    slot = "after" if word == "after" else "simultaneous"
+    return {"phase": slot, "timing_word": word}
+
 # 「受到伤/恐」：match_kind 恒 damage；affliction_filter 分条件；take_self=true。
 # 允许 trigger 尾部挂费用（, exhaust X）。
-# would take → WOULD（取消/防止/降低/additional 02221 均在此）；
-# when take（无 would）→ WHEN（预留；现无生产卡）；after take → AFTER。
+# would take → timing_word=would（取消/防止/降低/additional 02221 均在此）；
+# when take（无 would）→ timing_word=when（预留；现无生产卡）；after take → after。
 _TAKE_AFFLICTION = (
     r"(?:damage and/or horror|horror and/or damage|"
     r"damage or horror|horror or damage|"
@@ -319,18 +326,20 @@ def match_take_trigger_phrase(trigger: str) -> dict[str, str] | None:
         return None
     slot = m.group("slot")
     would = bool(m.group("would"))
-    # would take → WOULD（含 cancel/additional）；裸 when take → WHEN（预留）。
+    # would take → would（含 cancel/additional）；裸 when take → when（预留）。
     if would:
-        phase = "WOULD"
+        word = "would"
     elif slot.lower() == "when":
-        phase = "WHEN"
+        word = "when"
     else:
-        phase = "AFTER"
+        word = "after"
     filt = _affliction_filter_from_take_text(cleaned)
+    fields = listen_fields_for_word(word)
     return {
         "match_kind": "damage",
-        "phase": phase,
-        "timing": f"{phase.lower()}_damage",
+        "phase": fields["phase"],
+        "timing_word": fields["timing_word"],
+        "timing": f"{word}_damage",
         "affliction_filter": filt,
         "take_self": True,
     }
@@ -343,12 +352,14 @@ def match_trigger_phrase(trigger: str) -> dict[str, Any] | None:
     take = match_take_trigger_phrase(text)
     if take is not None:
         return take
-    for pattern, match_kind, phase in TRIGGER_PHRASE_MAP:
+    for pattern, match_kind, word in TRIGGER_PHRASE_MAP:
         if pattern.match(text):
+            fields = listen_fields_for_word(word)
             return {
                 "match_kind": match_kind,
-                "phase": phase,
-                "timing": f"{phase.lower()}_{match_kind}",
+                "phase": fields["phase"],
+                "timing_word": fields["timing_word"],
+                "timing": f"{word}_{match_kind}",
             }
     return None
 
@@ -918,7 +929,14 @@ def compile_each_investigator_at_location(body: str) -> dict[str, Any] | None:
             "template": "take_horror",
             "amount": int(m.group(1)),
             "direct": bool(m.group(2)),
-            "target": "each_at_source_location",
+            "target": {
+                "each_in": {
+                    "matching": {
+                        "entity": "investigator",
+                        "at": {"location_of": {"ref": "source"}},
+                    }
+                }
+            },
         }
     m = EACH_INV_AT_LOCATION_DAMAGE.match(text)
     if m:
@@ -926,7 +944,14 @@ def compile_each_investigator_at_location(body: str) -> dict[str, Any] | None:
             "template": "take_damage",
             "amount": int(m.group(1)),
             "direct": bool(m.group(2)),
-            "target": "each_at_source_location",
+            "target": {
+                "each_in": {
+                    "matching": {
+                        "entity": "investigator",
+                        "at": {"location_of": {"ref": "source"}},
+                    }
+                }
+            },
         }
     return None
 
@@ -955,7 +980,14 @@ def compile_test_skill_fail_damage(body: str) -> dict[str, Any] | None:
             "on_fail": {
                 "template": "deal_damage",
                 "amount": int(m.group(3)),
-                "target": "each_at_controller_location",
+                "target": {
+                    "each_in": {
+                        "matching": {
+                            "entity": "investigator",
+                            "at": {"location_of": {"ref": "controller"}},
+                        }
+                    }
+                },
             },
         },
     }

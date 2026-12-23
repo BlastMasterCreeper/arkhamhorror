@@ -125,7 +125,7 @@ GD 仍是完整 LCG 宿主；Rust 核负责可证明的基础手续，经 `host`
 ## 6. 建议下一刀（非本总览范围）
 
 1. ~~**统一挂载开火**~~：**已竖切** `mount`（auto-engage + Hunter）；续：AOO / 伤恐击败 / Patrol 同表；Mount 持久化进 Data/Register。
-2. **遭遇抽 + 显现**：`seq.draw.encounter` / `seq.encounter.revelation` 进 FP。
+2. **遭遇抽 + 显现**：`seq.draw.encounter` / `seq.enter_hand` 进 FP。
 3. **ST.7 Composition**：success/fail/fail-by 内联 plan。
 4. **真 AOO**：挂载表一行；Pay 后时点 nest 攻击；读 SkipAoo。
 5. **pi-catalog**：竖切触及再填种类行（见 `pi-catalog.md`）。

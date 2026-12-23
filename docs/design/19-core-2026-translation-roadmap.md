@@ -129,7 +129,7 @@
 
 ### 12116 / 12122 / 12132 ✅
 - 12116 Free：`pick_target(location_connecting)` → `nest_move_to` + `investigators_in_game_1_or_2`（Group limit → partial）
-- 12132 Forced：`seq.enemy.defeat` WHEN → `take_horror` @ `each_at_source_location`
+- 12132 Forced：`seq.enemy.defeat` WHEN → `take_horror` @ each_in matching investigator at location_of(source)
 - 12122 Forced：`seq.enemy.attack` AFTER → `discard_card` @ `controlled_assets`
 - 敌人进场 `install_triggered_abilities`；击败/弃置离场卸载
 

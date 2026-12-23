@@ -4,7 +4,12 @@
 形与细则镜像：[fp-ability-ir-schema.md](fp-ability-ir-schema.md) §5.0 / §5.0.1。
 
 ## 0. 初版禁糖（硬）
-- **At the end of the round**（01156）：hook=`(seq.framework.phase_boundary, WHEN)`；Cond 钉 `phase=upkeep` ∧ `boundary=ends` + 线索 &lt; 2×调查员数。**禁** `seq.ability.resolve` AFTER 冒充。
+- **时点字段（2026-12-23）**：`hook.slot` / compiled `phase` 只写可听位置 `simultaneous` / `resolve` / `after`。原用语写 `timing_word`：`would` / `when` / `if` / `at` / `after` / `the first time`。`would` / `when` / `if` / `at` / `the first time` 的 slot 是 `simultaneous`；`after` 的 slot 是 `after`；打出、显现、行动效果体的 slot 是 `resolve`。大小写统一小写。对照表：`docs/design/15b-timing-word-priority.md`。
+- **显现入口（2026-12-23）**：遭遇显现与玩家/弱点显现共用 `seq.enter_hand`。抽牌默认入手：牌进过渡区，显现于入手完成前；显现或 G4 可改道。抽牌未改道留在手牌。hook `(seq.enter_hand, resolve)`，无 `timing_word`。弱点不是另一种显现。禁止再写 `seq.encounter.revelation`。
+- **抽取 / 抽出（2026-12-23）**：**抽取 = draw**，整条抽取流程开始，牌还在牌库。**抽出 = draw out**，牌在过渡区。效果句「抽取 N 张 / Draw N」保留抽取。印刷 *when you draw* 若指牌已离开牌库，个人版钉 **抽出 / draw out**。抽出时 hook `(seq.enter_hand, simultaneous, timing_word=when)`。已译锚 **01565** 个人版已改为 *when you draw out* /「在你抽出…时」。未译卡不新开。禁止再订 `seq.draw.encounter.g1_draw`。
+- **优先级比较（2026-12-23）**：同一可听位置内，能力/效果类型整体先于时点用语。时点用语不得越过更高类型。显现优先级与 when 优先级是两维，禁止把显现 90 与 when 95 放进同一队列排序。
+- **集合实体（2026-12-23）**：外层键已是 `enemy` 或 `investigator` 时，集合不写 `"entity"`，地点过滤直接挂在 `each_in` 上。其它座位（`target` / `bearer` / `card` / `controlled_by` / `count.set` / Ask `filter`）仍写 `matching.entity`。删除 `exclude_massive`；默认包含庞大。规则或卡面明确排除时用 `keyword_exclude: ["massive"]`。
+- **At the end of the round**（01156）：hook=`(seq.framework.round_boundary, simultaneous, timing_word=at)`；Cond 钉 `boundary=ends` + 线索 &lt; 2×调查员数。**禁** `seq.ability.resolve` `after` 冒充。
 
 **第一遍转译不要写糖。** 能拆成 Val / CandidateFilter / 显式字段的，一律展尽。
 
@@ -67,7 +72,7 @@
 | Fold 动态量 | Register **`value` 只写 Int / Val**。动态读数用 **`value_bind`**（QueryQty，同 `difficulty_bind`）。禁 `"value": "agility"` / `"horror_on_controller"`；引擎不得把这类字符串当金额。锚 01687 / 01504 |
 | 隐式目标 | `attack` / `investigation` / `evasion_attempt` → Ask（candidates+bind）+ `env.enemy`/`location`；**不能漏**（21 §3.2）；不 stamp `role` / `exclude_aloof_unengaged` |
 | Evade 候选 | **仅** `evasion_attempt` Ask：默认 `engaged_with: controller`（仅交战）；**Fold** 可扩范围；禁默认同地点全员。**不**套到自动躲避 / 静默 REPLACE |
-| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{enemies_at{location_of(controller)}}`（21 §3.1.4 非 choose；无 Ask）。`enemies_at`＝规则「在该地点」含威胁区交战敌 |
+| 自动躲避目标 | `seq.effect.evade` 钉 **`env.enemy`**（对齐 `enemy_id`；**禁** `env.target`）。单敌=`memory:`/`ref`；*all enemies at your location*（01578）=`each_in{at:location_of(controller)}`（21 §3.1.4 非 choose；无 Ask）。同地点含威胁区交战敌（先取敌人集合再按地点过滤） |
 | 隐式目标何时 | **选取**在 **perform 对应行动效果**时开始（Ask 挂在该结算叶上）；发起仅检「能否有合法目标」；**非**悬空的先验步骤 |
 | 静默吃检定 | 带行动标示但正文**静默吃掉**默认检定/尝试的能力 → **无**该隐式目标流程（无 `attack`/`investigation`/`evasion_attempt` 叶则无 Ask `implicit_*`）；01578 属此（`action_type:evade` + 仅 automatic `enemy:each_in`） |
 | `fail_by` / `succeed_by` | **有意义时 ≥ 0**（成功 `fail_by=0`；禁负）。**自动失败**＝技能视为 0，`fail_by` 仍有意义。**只改成败、不改技能值** → `fail_by` **无意义**（禁用难度/0 冒充）。**不**开 IR 下限字段；*fail by X or less*（01579）=`success:false` ∧ `fail_by ≤ X`（依赖有意义的差值；**禁止**叠 `fail_by ≥ 1` 当地板）。`fail_by_at_least` 只校验阈值 **n≥1** |
@@ -84,16 +89,16 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - 印刷 **Fast.** → AbilitySpec **`play_form: "fast_window"`**（无时点）或 **`"fast_timing"`**（hook 时点）；kind 仍 `play`；禁止只写在标题/注释。ArkhamDB `[fast]` 免费触发 ≠ 本字段（用 `free`）。
 - *Play only during your turn* → Cond **`Eq(controller, active_investigator)`**；禁止 `always`。（玩家牌；地点见下条。）
 - **地点 / 无控制者冒险卡（硬）**：卡本身 **无** controller。地点指称用 **`source`** / `location_of(source)`。正文 *you* = **`triggerer`**（触发该能力的调查员：Activate / 反应 / Forced / 免费等同理）——**禁止** `controller`；**禁止**笼统写 `active_investigator` 顶替 *you*（仅当 Cond 需要「在你的回合」才与 triggerer 并列，如 `Eq(triggerer, active_investigator)`）。进场 Forced 等可用更具体步指称（如 `mover`）。
-- **硬裁决**：纸面 ***After*** you fail/succeed a skill test… = **检定第六步**。检定信封**可拆** → hook **`(seq.skill_test.st_6_determine, AFTER)`**（Joe / 01533 / 01575 / 01579 / Sticky Fingers 等同形；含 timed Fast 与 reaction·Forced）。  
+- **硬裁决**：纸面 ***After*** you fail/succeed a skill test… = **检定第六步**。检定信封**可拆** → hook **`(seq.skill_test.st_6_determine, after, timing_word=after)`**（Joe / 01533 / 01575 / 01579 / Sticky Fingers 等同形；含 timed Fast 与 reaction·Forced）。  
   - *you fail/succeed* → `performing_is:controller` + `success`（玩家牌）。  
-  - **保留** 信封槽 **`AFTER`**；`flow_id` 钉 **编号** 第六步子手续 `st_6_determine`（勿整段 `seq.skill_test`）。  
-  - **禁止** `(seq.skill_test, AFTER)`（整段收尾 ≈ ST.8）。  
+  - **保留** `slot=after` 与 `timing_word=after`；`flow_id` 钉 **编号** 第六步子手续 `st_6_determine`（勿整段 `seq.skill_test`）。  
+  - **禁止** `(seq.skill_test, after, timing_word=after)`（整段收尾 ≈ ST.8）。  
   - **禁止** `(seq.skill_test, ST_6_DETERMINE)` 砖槽顶替可拆信封（成功/失败 *After* 类）。  
   - **内核**：`seq.skill_test.st_{1_begin…8_end}`（`SKILL_TEST_STEP_FLOWS` + nest 白名单）；`run_linear_in_seq` 逐步 nest。
 - **战斗 / 攻击 / 武力（简中）**：**Fight=战斗**（行动类型）；**Attack=攻击**（敌人攻击 / *this attack*）；**Combat=武力**（技能 `[combat]`，对齐意志/智慧/敏捷）。禁混用。
-- **取消攻击**：*Cancel that attack*（Dodge / Counterattack 等）→ hook **`(seq.enemy.attack, WOULD)`**（PreImpact）；禁止 WHEN。
-- **取消显现（抽遭遇）**：*Cancel that card's revelation*（Ward 01565 等）→ hook **`(seq.draw.encounter.g1_draw, WOULD)`**（可拆 G1 PreImpact）；**禁止**整段 `(seq.draw.encounter, WHEN|WOULD)`。  
-  - **内核**：`seq.draw.encounter.g{1_draw,2_peril,4_resolve}` / `seq.draw.investigator.d{1_collect,2_reveal,3_enter_hand}`（`DRAW_*_STEP_FLOWS` + nest 白名单）；`run_encounter_steps_in_seq` 逐步 nest。
+- **取消攻击**：*Cancel that attack*（Dodge / Counterattack 等）→ hook **`(seq.enemy.attack, simultaneous, timing_word=would)`**（个人版 *would attack*；订同时拍）。
+- **取消显现（抽遭遇）**：*Cancel that card's revelation*（Ward 01565 等）→ hook **`(seq.enter_hand, simultaneous, timing_word=when)`**（印刷 *Play when you draw…*；个人版 *when you draw out* /「抽出时」，牌在过渡区）。显现仍订同一条 `seq.enter_hand` 的 `resolve`。**禁止**再订 `seq.draw.encounter.g1_draw`；**禁止**整段 `(seq.draw.encounter, simultaneous)`。  
+  - **内核**：抽遭遇收进过渡区后 nest `seq.enter_hand`；同时拍 = 抽出时。`as_drawn=false` 翻面结算不开抽出时。
 - **Action 是能力属性**：粗体指示符（Fight./Evade./Investigate. 等）与能力来源（如 Activate）**赋行动类型**；**不**产生固定 `seq.action.*` flow。AbilitySpec **译原生效果**。  
   - **模式**：`action_type` ← 指示符和/或来源（属性；非 effects 挂壳）；`effects` ← 能力实际结算。  
   - **perform（已裁决）**：**整条**带 `action_type` 的能力结算（一次发起 → 一次 perform）。**必然不花行动**（通道 / `[action]` 在发起）。Ammo/exhaust 等 = perform **自带**额外费。  
@@ -106,7 +111,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
 - **For each / for every（FAQ 2.23）**：能同时算出并一次结算的 for-each → **合并**成单次效果，量用 Val（例：`amount: { "step": "fail_by" }`），挂 `in_st_7_batch` 失败支。**禁止**拆成逐点 `repeat` + `amount: 1` 让引擎暗乘（看不出合并）。需逐点选择/多步依赖的（choice per point）→ `in_st_7_batch` 失败支 `repeat` + `times: { "step": "fail_by" }`。例：01162/01163 合并；01158 / 12126/12128 逐点 Ask。`step:fail_by` **继承域非负**（无下限字段）。
 - **放置毁灭 ≠ 默认推进（已裁决）**：`seq.effect.place_doom` **无** `may_advance` env（禁糖）。卡文 *can cause … to advance* → **`Then`**：`before`=place@`current_agenda`，`then`=`seq.agenda.advance`（CREATED≥1 才跑；只做阈值；IR 不写 `source`/`explicit`）。放置失败不检测。例：01166 / 01513 / 12124。
 - Cond 可组合 Val/Proj/Eq/Cmp；禁短语 flat bool。检定 Cond：**保留** CondFlat / `*_at_least` 机器；转译优先显式 `cmp`（`step.succeed_by`/`fail_by` + `ge`）与 `all`（见 §0）；**不要**为短而写 `{ "succeed_by_at_least": n }`。
-- ***controlled by an investigator at your location***（01526 等）：候选须显式 **`controlled_by: each_in{investigators_at{location_of(controller)}}`**（动态 **控制**轴；可用 `controller_of` 读头在 Cond 里比）。**禁止**用 **`owned_by`**（牌组/弱点 **所有权**）冒充控制。**禁止**只用 `at: location_of(controller)`——在场地点 ≠ 必有玩家控制器。`own ≠ control`。GD 运行时：`AbilityVal` 求 `controller_of` / 集合；`CandidateEnumerator` 按 **`controller_id`** 过滤（空控制者剔除）。
+- ***controlled by an investigator at your location***（01526 等）：候选须显式 **`controlled_by: each_in{matching{entity:investigator, at:location_of(controller)}}`**（动态 **控制**轴；可用 `controller_of` 读头在 Cond 里比）。**禁止**用 **`owned_by`**（牌组/弱点 **所有权**）冒充控制。**禁止**只用 `at: location_of(controller)`——在场地点 ≠ 必有玩家控制器。`own ≠ control`。GD 运行时：`AbilityVal` 求 `controller_of` / 集合；`CandidateEnumerator` 按 **`controller_id`** 过滤（空控制者剔除）。
 - ***you defeat***：Cond `eq[controller_of(step:cause_source), ref:controller]`。GD：`AbilityCond` + COLLECT L3 `SequenceHandler.ir_condition`（step 字段来自 TC/app payload）。
 - ***take control***：效果 nest **`seq.effect.take_control`**（只改 `controller_id`，不改 `owner_id`）；冒险控制哨兵 `encounter`/`scenario`（或空）≠ 玩家。
 - **IR 装载**：`AbilitySpecIrLoader` 把 `ability_spec_ir` 装成 Descriptor（hook→match_kind、cond→`ir_condition`、ask.filter→SelectionSpec）；`install_card` / 入手 timed Fast 自动装。
@@ -121,10 +126,10 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - 直接挂在 `seq.enemy.attack` 上的能力（Aquinnah / Counterattack）：当前帧即攻击帧 → 可用 `{ "step": "subject" }`（不必 Causing）。
 - **效果指代与溯源链条（通用四档口诀，禁发明一次性指代词）**：
   - 1）**同能力跨步骤**（`ask` → `cont`、`look_at` → `if`）：用 `{"memory": {"key": "..."}}`（或 `memory:...`）。
-  - 2）**当前挂钩帧上的实体**（如 `seq.effect.move` 移动者、`seq.enemy.attack` 攻击者/目标、ST.3 揭示标记、`g1_draw` 抽到的卡）：直接用 `{"step": "subject"}` / `{"step": "target"}` 等通用 `Val::Step`；**禁止**发明 `"mover"`、`"step_subject"`、`"attack_subject"` 等一次性字面量。
+  - 2）**当前挂钩帧上的实体**（如 `seq.effect.move` 移动者、`seq.enemy.attack` 攻击者/目标、ST.3 揭示标记、抽出时抽到的卡）：直接用 `{"step": "subject"}` / `{"step": "target"}` 等通用 `Val::Step`；**禁止**发明 `"mover"`、`"step_subject"`、`"attack_subject"` 等一次性字面量。
   - 3）**跨出当前效果叶，读上层场合帧**：用 `{"causing": {"land": {"flow_id": "..."}, "step": "..."}}`（场合轴，与 `cause_source` 归因轴正交）。
   - 4）**问因果归属（是谁干的 / 什么牌造成的）**：用 `{"step": "cause_source"}`（配合 `controller_of` / `proj`）；多跳归因由运行时回溯，IR 不写特判。
-  - **集合指代**：用 `{"each_in": ...}` / `SetSpec::Matching(CandidateFilter)`，**禁止** `"all_enemies"` 等短语字面量。
+  - **集合指代**：用 `{"each_in": ...}`。外层键已是 `enemy` / `investigator` 时过滤直接挂在集合上；其它座位用 `SetSpec::Matching(CandidateFilter)`。**禁止** `"all_enemies"` 等短语字面量。
   - **延续原链 vs 另起新链**：伤害分摊/替代承伤延续原 `causing` 与 `cause_source`；触发出的新能力（如看门狗反伤）另起新 `cause_source` 且不继承原 `seq.enemy.attack`。
 - **通道费 vs perform（硬）**：
   - **打出印刷资源费** = `PLAY_CARD` 通道 FoldCost → **不进** AbilitySpec。
@@ -142,7 +147,7 @@ Catalog 有条目 ≠ 必须 nest。Ask/PI ≠ nest。
   - 横置/弃置冒号费：`seq.effect.exhaust` / `seq.effect.discard_card`。
 - Ask：`kind` + **结构化** `candidates`（filter / any_of / options）+ bind/cont；**无** `candidates_spec` / `default_spec` / `role` / 卡面私货 **`assigned`**。`candidates` = 效果自身约束；最终选项走 U–S–N–V。`assign_amount` 的纸面 *up to N* 写 Ask **`max_total`**，不写 flow env。
 - **多目标 PI / `assign_amount`（通用）**：与 Uptown / Southside / Bank Job 同形——Ask `assign_amount` + `CandidateFilter`（可 `any_of`）。动态宇宙用通用 **`in: Val`**（候选 ∈ 集合）。对**已分配点数**选额：`entity: amount_leg` + `in: { step: legs }`（AmountPlan 已 Assign 腿 = subject + 种类 + **点数**）。**`subjects` = 接收者，≠ 点数**。份额由运行时 **AmountPlan Assign** 确认（prefs：Assign≠settle），不另开 `candidates.assigned`。
-- ***Cancel up to N damage and/or horror***（01684）：hook **`seq.effect.deal` WOULD**（Assign 之后、Apply 之前）。伤/恐 **Assign PI 不挂时点**。PI = 通用 `assign_amount`：candidates **`filter: { entity: amount_leg, in: { step: legs }, controlled_by: { ref: controller } }`**（本包已分配伤/恐**点数**；FAQ 2.12 *dealt to you* 含你控制的支援）。翻译命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧）。Ask `cont` **只写这一条**；**禁**翻译层写 `seq.effect.reduce` / `inner` 拆封。handler 实现里拆封为减少已分配伤/恐点数。**不是** `seq.interrupt.cancel`，**不是** IMPACT。纸面 *up to N* 写 Ask **`max_total: N`**（01684 = 5），**禁** flow env `max_total`。env **只**留 `amount_plan: memory:cancel_shares`、`bind_cancelled: cancelled_amount`。流程读份额并减少；上限由 Ask 约束。腿由流程从当前帧已分配腿读取；**禁** `legs: {step: legs}`。纸面 **Then** 仅获资源（`memory:cancelled_amount`）；**0 点不结算**。WOULD 打开前 `step.legs` 必须可读。**禁** `take_damage` / `take_horror` 单钩；**禁** `candidates.assigned`；**禁** `in: step.subjects` 冒充点数宇宙；**禁** `target_kind: damage_and_horror` / `target: controller`。
+- ***Cancel up to N damage and/or horror***（01684）：hook **`seq.effect.deal` `simultaneous` / `timing_word=when`**（印刷 *Play when you would take…*；订同时拍，Assign 之后、Apply 之前）。伤/恐 **Assign PI 不挂时点**。PI = 通用 `assign_amount`：candidates **`filter: { entity: amount_leg, in: { step: legs }, controlled_by: { ref: controller } }`**（本包已分配伤/恐**点数**；FAQ 2.12 *dealt to you* 含你控制的支援）。翻译命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧）。Ask `cont` **只写这一条**；**禁**翻译层写 `seq.effect.reduce` / `inner` 拆封。handler 实现里拆封为减少已分配伤/恐点数。**不是** `seq.interrupt.cancel`，**不是** IMPACT。纸面 *up to N* 写 Ask **`max_total: N`**（01684 = 5），**禁** flow env `max_total`。env **只**留 `amount_plan: memory:cancel_shares`、`bind_cancelled: cancelled_amount`。流程读份额并减少；上限由 Ask 约束。腿由流程从当前帧已分配腿读取；**禁** `legs: {step: legs}`。纸面 **Then** 仅获资源（`memory:cancelled_amount`）；**0 点不结算**。同时拍打开前 `step.legs` 必须可读。**禁** `take_damage` / `take_horror` 单钩；**禁** `candidates.assigned`；**禁** `in: step.subjects` 冒充点数宇宙；**禁** `target_kind: damage_and_horror` / `target: controller`。
 - 基线：Revised Core（rcore + core_encounter），非 core_2026。
 
 ## 4. 工作方式

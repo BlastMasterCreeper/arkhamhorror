@@ -252,8 +252,9 @@
         "template": "lead_draw_topmost_encounter_discard_copy",
         "definition_id": "12129",
         "match_kind": "mythos_place_doom",
-        "phase": "AFTER",
-        "timing": "after_mythos_place_doom"
+        "phase": "after",
+        "timing": "after_mythos_place_doom",
+        "timing_word": "after"
       }
     ]
   },
@@ -762,8 +763,9 @@
         "amount": 1,
         "mode": "choose",
         "match_kind": "discover_clue",
-        "phase": "AFTER",
-        "timing": "after_discover_clue"
+        "phase": "after",
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -815,8 +817,9 @@
         "template": "draw",
         "amount": 1,
         "match_kind": "discover_clue",
-        "phase": "AFTER",
-        "timing": "after_discover_clue"
+        "phase": "after",
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -965,8 +968,9 @@
         "mode": "choose",
         "at": "controlled_assets",
         "match_kind": "enemy_attack",
-        "phase": "AFTER",
-        "timing": "after_enemy_attack"
+        "phase": "after",
+        "timing": "after_enemy_attack",
+        "timing_word": "after"
       }
     ]
   },
@@ -1141,8 +1145,9 @@
         "amount": 1,
         "direct": false,
         "match_kind": "discover_clue",
-        "phase": "AFTER",
-        "timing": "after_discover_clue"
+        "phase": "after",
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       },
       {
         "segment_index": 2,
@@ -1455,8 +1460,9 @@
         "direct": true,
         "target": "non_elite_with_health_at_attached_location",
         "match_kind": "investigation_phase_ends",
-        "phase": "WHEN",
-        "timing": "when_investigation_phase_ends"
+        "phase": "simultaneous",
+        "timing": "when_investigation_phase_ends",
+        "timing_word": "when"
       },
       {
         "segment_index": 2,
@@ -1640,10 +1646,22 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "target": "each_at_source_location",
+        "target": {
+          "each_in": {
+            "matching": {
+              "entity": "investigator",
+              "at": {
+                "location_of": {
+                  "ref": "source"
+                }
+              }
+            }
+          }
+        },
         "match_kind": "enemy_defeated",
-        "phase": "WHEN",
-        "timing": "when_enemy_defeated"
+        "phase": "simultaneous",
+        "timing": "when_enemy_defeated",
+        "timing_word": "when"
       }
     ]
   },
@@ -1882,7 +1900,9 @@
         "trigger": "When your turn ends",
         "template": "take_damage",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "simultaneous",
+        "timing_word": "when"
       },
       {
         "segment_index": 2,
@@ -2257,8 +2277,9 @@
         "template": "gain_resources",
         "amount": 1,
         "match_kind": "discover_clue",
-        "phase": "AFTER",
-        "timing": "after_discover_clue"
+        "phase": "after",
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -2882,7 +2903,9 @@
         "ability_kind": "forced",
         "status": "effect_only",
         "trigger": "When the round ends",
-        "template": "discard_source"
+        "template": "discard_source",
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -3151,7 +3174,9 @@
               "target": "controller"
             }
           }
-        ]
+        ],
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "prey_instruction": {
@@ -3207,7 +3232,18 @@
           "on_fail": {
             "template": "deal_damage",
             "amount": 1,
-            "target": "each_at_controller_location"
+            "target": {
+              "each_in": {
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3985,7 +4021,9 @@
         "status": "effect_only",
         "trigger": "After you enter this location",
         "template": "lose_action",
-        "amount": 1
+        "amount": 1,
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -4037,7 +4075,9 @@
         "trigger": "When you end your turn at this location",
         "template": "take_horror",
         "amount": 1,
-        "direct": false
+        "direct": false,
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4087,7 +4127,9 @@
         "status": "effect_only",
         "trigger": "When you end your turn at this location",
         "template": "gain_resources",
-        "amount": 1
+        "amount": 1,
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4142,7 +4184,9 @@
         "from": "hand",
         "investigator": "controller",
         "amount": 1,
-        "mode": "choose"
+        "mode": "choose",
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4198,7 +4242,9 @@
         "status": "effect_only",
         "trigger": "After this enemy enters play",
         "template": "place_doom_on_source",
-        "amount": 1
+        "amount": 1,
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -4256,7 +4302,9 @@
         "status": "effect_only",
         "trigger": "When the round ends",
         "template": "place_doom_nearest_to_source",
-        "amount": 1
+        "amount": 1,
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },

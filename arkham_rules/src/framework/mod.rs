@@ -872,6 +872,10 @@ mod step_body_tests {
             region("limbo", "limbo", "", "", vec![]),
         );
         regions.insert(
+            "transit".into(),
+            region("transit", "transit", "", "", vec![]),
+        );
+        regions.insert(
             "on1".into(),
             Region {
                 id: "on1".into(),
@@ -911,6 +915,7 @@ mod step_body_tests {
         EncounterStepPlaces {
             deck_region: "enc_deck".into(),
             discard_region: "enc_discard".into(),
+            transit_region: "transit".into(),
             limbo_region: "limbo".into(),
             flags,
             defs,
@@ -995,11 +1000,11 @@ mod step_body_tests {
         assert_eq!(reps[1].0, "inv2");
         assert_eq!(reps[0].1.drawn, vec!["T1".to_string()]);
         assert_eq!(reps[1].1.drawn, vec!["T2".to_string()]);
-        // Treacheries finalize to encounter discard.
-        assert!(snap.data.board.regions["enc_discard"]
+        // Unredirected encounter treacheries stay in the drawer's hand.
+        assert!(snap.data.board.regions["hand"]
             .card_ids
             .contains(&"T1".to_string()));
-        assert!(snap.data.board.regions["enc_discard"]
+        assert!(snap.data.board.regions["hand2"]
             .card_ids
             .contains(&"T2".to_string()));
         assert!(snap.data.board.regions["enc_deck"].card_ids.is_empty());
@@ -1015,7 +1020,8 @@ mod step_body_tests {
         assert!(!snap.data.board.cards["asset1"].exhausted);
 
         let places = vec![inv_places()];
-        let (draws, resources) = upkeep_draw_and_resource(&mut snap, &places).unwrap();
+        let mut rt = SeqRuntime::new();
+        let (draws, resources) = upkeep_draw_and_resource(&mut snap, &mut rt, &places).unwrap();
         assert_eq!(draws, vec![("inv1".into(), 1)]);
         assert_eq!(resources, vec![("inv1".into(), 1)]);
         assert_eq!(snap.resources_of("P1"), 1);

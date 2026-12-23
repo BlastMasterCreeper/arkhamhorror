@@ -19,7 +19,8 @@ static func eval(
 	game_ctx: GameContext,
 	controller_id: StringName,
 	step_fields: Dictionary = {},
-	source_card_id: StringName = &""
+	source_card_id: StringName = &"",
+	implied_entity: StringName = &""
 ) -> Variant:
 	if val == null:
 		return &""
@@ -79,14 +80,16 @@ static func eval(
 	if d.has("mul"):
 		return _eval_mul(d["mul"], game_ctx, controller_id, step_fields, source_card_id)
 	if d.has("each_in"):
-		return eval_set(d["each_in"], game_ctx, controller_id, step_fields, source_card_id)
-	if d.has("investigators_at"):
+		return eval_set(
+			d["each_in"], game_ctx, controller_id, step_fields, source_card_id, implied_entity
+		)
+	if d.has("matching"):
 		## 裸 SetSpec 亦可直接求值。
-		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
-	if d.has("enemies_at"):
-		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
+		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id, implied_entity)
 	if d.has("cards_in_hand_of"):
-		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id)
+		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id, implied_entity)
+	if _is_keyed_set_filter(d):
+		return eval_set(d, game_ctx, controller_id, step_fields, source_card_id, implied_entity)
 	return &""
 
 
@@ -234,7 +237,8 @@ static func eval_set(
 	game_ctx: GameContext,
 	controller_id: StringName,
 	step_fields: Dictionary = {},
-	source_card_id: StringName = &""
+	source_card_id: StringName = &"",
+	implied_entity: StringName = &""
 ) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if set_spec == null or game_ctx == null or game_ctx.state == null:
@@ -248,30 +252,21 @@ static func eval_set(
 			if inv != null and not inv.eliminated:
 				out.append(inv_id)
 		return out
-	if d.has("investigators_at"):
-		var loc := _as_scalar_id(
-			eval(d["investigators_at"], game_ctx, controller_id, step_fields, source_card_id)
+	if d.has("matching"):
+		var raw_filter: Variant = d["matching"]
+		var filt := CandidateFilter.from_variant(raw_filter)
+		return CandidateEnumerator.enumerate(
+			filt, game_ctx, controller_id, source_card_id
 		)
-		if loc == &"":
+	if _is_keyed_set_filter(d):
+		## 外层键已是 enemy / investigator 时，过滤直接挂在集合上，实体由父键补。
+		if implied_entity != &"enemy" and implied_entity != &"investigator":
 			return out
-		for inv_id in game_ctx.state.registry.all_investigator_ids():
-			var inv2 := game_ctx.state.registry.get_investigator(inv_id)
-			if inv2 == null or inv2.eliminated:
-				continue
-			if inv2.location_tag == loc:
-				out.append(inv_id)
-		return out
-	if d.has("enemies_at"):
-		var eloc := _as_scalar_id(
-			eval(d["enemies_at"], game_ctx, controller_id, step_fields, source_card_id)
+		var keyed := CandidateFilter.from_variant(d)
+		keyed.entity = implied_entity
+		return CandidateEnumerator.enumerate(
+			keyed, game_ctx, controller_id, source_card_id
 		)
-		if eloc == &"":
-			return out
-		for enemy_id in game_ctx.state.registry.all_enemy_ids():
-			var enemy := game_ctx.state.registry.get_enemy(enemy_id)
-			if enemy != null and enemy.location_tag == eloc:
-				out.append(enemy_id)
-		return out
 	if d.has("threat_area_of"):
 		return threat_area_of(
 			_as_scalar_id(
@@ -637,6 +632,36 @@ static func _eval_count(
 		set_spec = (raw as Dictionary)["set"]
 	var ids := eval_set(set_spec, game_ctx, controller_id, step_fields, source_card_id)
 	return StringName(str(ids.size()))
+
+
+static func _is_keyed_set_filter(d: Dictionary) -> bool:
+	if d.has("matching") or d.has("cards_in_hand_of") or d.has("investigators_in_game"):
+		return false
+	if d.has("entity"):
+		return false
+	for k in [
+		"at",
+		"zones",
+		"exhausted",
+		"owned_by",
+		"controlled_by",
+		"card_types",
+		"traits",
+		"keywords",
+		"keyword_exclude",
+		"revealed",
+		"other_than",
+		"max_level",
+		"story",
+		"engaged_with",
+		"card_code",
+		"no_enemies",
+		"max_remaining_sanity",
+		"in",
+	]:
+		if d.has(k):
+			return true
+	return false
 
 
 static func _eval_mul(

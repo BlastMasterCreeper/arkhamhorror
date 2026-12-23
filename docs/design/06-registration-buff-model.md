@@ -563,7 +563,7 @@ on_card_leave_play(card)
 |---|---|---|---|---|---|
 | **Surge** 涌动 | LISTENER 延时 | `seq.draw.encounter` **WHEN**（抽取步骤后；gained：效果 `GRANT` 砖） | 同流程 **AFTER** 开火 = `FIRED` | `UNTIL_FIRED` | **LIMBO** |
 | **Peril** 险境 | RESTRICTION | `seq.draw.encounter` **G2** | 同流程 **G4**（`unregister_by_drawn_card`；**不是** `LEAVE_PLAY`） | `WHILE_DRAWN_CARD_RESOLVING` | **LIMBO** |
-| **Hidden** 隐秘 | RESTRICTION | `seq.encounter.revelation` / `seq.enter_hand` 的 **ENTER_HAND** | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
+| **Hidden** 隐秘 | RESTRICTION | `seq.enter_hand` 的 **ENTER_HAND** | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
 | **Aloof / Massive** | RESTRICTION | **ENTER_PLAY**（`seq.encounter.spawn` / 打出已有 L0） | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Hunter / Patrol** | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
 | **Retaliate / Alert / Elusive** 飘忽 | LISTENER | **ENTER_PLAY** | **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
@@ -589,7 +589,7 @@ on_card_leave_play(card)
 | 地点 Constant / `[free]` | 地点揭示进场 | 地点离场 / 被替换 | `WHILE_IN_PLAY` | PLAY |
 | 密谋（Agenda）/ 场景（Act）Forced、Constant | 成为当前卡（`seq.setup` 或推进后进场） | **翻面离场**（a 面卸 `WHILE_IN_PLAY`；效果造的 `DURATION`/`UNTIL_FIRED` **保留**） | `WHILE_IN_PLAY` | PLAY |
 | 调查员卡能力 | `seq.setup`（调查员开局即在场） | 淘汰 **LEAVE_PLAY** | `WHILE_IN_PLAY` | PLAY |
-| **显现** Revelation | **不**长期 Register；抽到时 nest `seq.encounter.revelation` / `seq.enter_hand` | 子流程 pop | 无 | LIMBO / 入手瞬间 |
+| **显现** Revelation | **不**长期 Register；抽到时 nest `seq.enter_hand` | 子流程 pop | 无 | 过渡区 / 入手瞬间 |
 | 隐秘牌上的 Constant / Forced / `[reaction]` | **ENTER_HAND**（与 Hidden 同时） | **LEAVE_HAND** | `WHILE_HIDDEN_IN_HAND` | **HAND** |
 | Fast 事件「Play when/after …」 | **不**挂场上 LISTENER；`PLAY_FAST_TIMING`，种类仍是 `PLAY_CARD` | 打出后进 limbo 结算 | 无 | **HAND** |
 | 效果创造的延时 | 效果 `GRANT` / Register 砖 | `FIRED` | `UNTIL_FIRED` | 不绑源卡 zone |
@@ -608,7 +608,7 @@ on_card_leave_play(card)
 | `seq.draw.encounter` **WHEN** | 涌动 LISTENER（印刷）；不挂 Hunter |
 | `seq.draw.encounter` **G2** | 险境 RESTRICTION（已有 `_step_peril_register`） |
 | `seq.draw.encounter` **G4** | `unregister_by_drawn_card`：**仅**该卡 Peril RESTRICTION；**不**卸 KEYWORD 标记 / 涌动 LISTENER |
-| `seq.encounter.revelation` / `seq.enter_hand` → **ENTER_HAND**；离手 L0 | `WHILE_HIDDEN_IN_HAND`、`WHILE_IN_HAND` |
+| `seq.enter_hand` → **ENTER_HAND**；离手 L0 | `WHILE_HIDDEN_IN_HAND`、`WHILE_IN_HAND` |
 | 离库 L0 | `WHILE_IN_DECK`（Starting 离开牌库） |
 | **LEAVE_SET_ASIDE** | `WHILE_SET_ASIDE`（绑定被召唤） |
 | `seq.setup` | Starting 在库；永久 **ENTER_PLAY**；绑定 **ENTER_SET_ASIDE**；换牌后砖开火 Starting |

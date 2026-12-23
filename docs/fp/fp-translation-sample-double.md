@@ -87,7 +87,7 @@ prefs / schema：**「additional cost to play」锚在打出将结算（Play Res
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": { "always": null },
   "limit": "unlimited",
@@ -132,7 +132,7 @@ prefs / schema：**「additional cost to play」锚在打出将结算（Play Res
 | 字段 | 本卡取值 | 说明 |
 |---|---|---|
 | `ability_kind` | `play` | 与 01088 同级 |
-| `hook` | `(seq.ability.resolve, RESOLVE)` | 无时点打出 |
+| `hook` | `(seq.ability.resolve, resolve)` | 无时点打出 |
 | `costs[0]` | spend_action **1** | FAQ 1.6 additional（印刷 2 在通道） |
 | `costs[1]` | action **1** | **additional to play**（settle）；≠ 通道 |
 | `effects` | Ask → flow `seq.effect.gain_resource` | 分配 = PI（Ask）；获资源 = flow 叶；`memory:resource_shares` 为确认后份额 |
@@ -158,12 +158,12 @@ prefs / schema：**「additional cost to play」锚在打出将结算（Play Res
 ```text
 play:0
 ├─ kind:      play
-├─ hook:      (seq.ability.resolve, RESOLVE)
+├─ hook:      (seq.ability.resolve, resolve)
 ├─ condition: Always
 ├─ limit:     unlimited
 ├─ costs:     [Resource 2, Action 1]     ← Action 1 = FAQ 1.6 additional to play
 └─ effect:    Ask assign_amount
-              candidates: investigators_at controller_location
+              candidates: matching investigator at controller location
               default: all_to_controller
               bind: resource_shares
               └─ cont: Nest seq.effect.gain_resource

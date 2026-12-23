@@ -27,6 +27,8 @@
 
 > \[reaction\]你成功调查后：抽取1张卡牌。(每轮仅限一次)
 
+「抽取1张」是发起抽取，牌还在牌库。这不是抽出时。抽出 = draw out，只用于牌已在过渡区的时点。
+
 ---
 
 ## 3. 行动 ≠ 检定种类
@@ -81,7 +83,8 @@
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "success": true,
@@ -108,7 +111,7 @@ Ability.effect =
   Nest("seq.draw.investigator", { amount: 1, investigator: controller })
 
 reaction:0
-├─ hook:      (seq.skill_test.st_6_determine, AFTER)
+├─ hook:      (seq.skill_test.st_6_determine, after, timing_word=after)
 ├─ condition: success ∧ test_kind=investigation
 ├─ limit:     once/round
 └─ effect:    Nest seq.draw.investigator (amount=1, investigator=controller)
@@ -118,7 +121,7 @@ reaction:0
 
 ## 7. 与旧编译差异（一句）
 
-旧 JSON 用糖 trigger「After you successfully investigate」+ `"template": "draw"`；FP 样例改为 **`(seq.skill_test.st_6_determine, AFTER)` + `{ success, test_kind: investigation }`**，效果 Nest `seq.draw.investigator`。
+旧 JSON 用糖 trigger「After you successfully investigate」+ `"template": "draw"`；FP 样例改为 **`(seq.skill_test.st_6_determine, after, timing_word=after)` + `{ success, test_kind: investigation }`**，效果 Nest `seq.draw.investigator`。
 
 ---
 

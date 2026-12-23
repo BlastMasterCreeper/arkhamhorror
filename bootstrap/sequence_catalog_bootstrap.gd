@@ -40,7 +40,7 @@ static func _register_flows(
 				drawer_id = params.get("controller_id", params.get("inv_id", &""))
 			var amount: int = int(params.get("amount", 1))
 			return DrawEncounterFlow.run(game_ctx, drawer_id, amount),
-		true ## SPLIT：外层信封 WOULD；可拆 G1 另有 WOULD（01565）
+		true ## SPLIT：同时拍推迟到抽取完成；G1 另开同时拍（01565 用语 would）
 	)
 	## 可拆遭遇抽取步（平行 skill_test.st_*）：hook 挂 g1_draw 等，非整段信封。
 	catalog.register_run(
@@ -53,7 +53,7 @@ static func _register_flows(
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return DrawEncounterFlow.resolve_g1_draw_step(game_ctx, params),
 		false,
-		true ## no_envelope_slot：砖边界 offer WOULD/WHEN（已知 subject）
+		true ## no_envelope_slot：砖边界开 when 拍（已知 subject）
 	)
 	catalog.register_run(
 		&"seq.draw.encounter.g2_peril",
@@ -125,15 +125,6 @@ static func _register_flows(
 			)
 	)
 	catalog.register_run(
-		&"seq.encounter.revelation",
-		func(params: Dictionary) -> TriggeringCondition:
-			var drawer_id: StringName = params.get("drawer_id", &"")
-			var card_id: StringName = params.get("card_id", &"")
-			return TriggeringCondition.encounter_revelation(drawer_id, card_id),
-		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return _resolve_encounter_revelation(game_ctx, params, card_abilities)
-	)
-	catalog.register_run(
 		&"seq.encounter.spawn",
 		func(params: Dictionary) -> TriggeringCondition:
 			var drawer_id: StringName = params.get("drawer_id", &"")
@@ -155,7 +146,7 @@ static func _register_flows(
 			return TriggeringCondition.draw_investigator(inv_id, amount, tags),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return _resolve_draw_investigator(game_ctx, params, mutator, catalog),
-		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
+		true ## SPLIT：when 拍在抽取砖完成边界 emit
 	)
 	## M4：正式 id = seq.effect.gain_resource；旧 id 保留为别名。
 	var gain_build := func(params: Dictionary) -> TriggeringCondition:
@@ -412,9 +403,16 @@ static func _register_effect_flows(catalog: SequenceCatalog) -> void:
 	catalog.register_run(
 		&"seq.effect.discard_card",
 		func(params: Dictionary) -> TriggeringCondition:
+			var card_raw: Variant = params.get("card_id", params.get("card", &""))
+			var card_id := &""
+			if card_raw is Array:
+				if not (card_raw as Array).is_empty():
+					card_id = StringName(str((card_raw as Array)[0]))
+			else:
+				card_id = StringName(str(card_raw))
 			return TriggeringCondition.discard_card(
 				params.get("controller_id", params.get("inv_id", &"")) as StringName,
-				params.get("card_id", &"") as StringName,
+				card_id,
 				&"after_discard_card",
 				StringName(str(params.get("from", ""))),
 				int(params.get("amount", 1)),
@@ -655,7 +653,7 @@ static func _register_skill_test_flows(catalog: SequenceCatalog) -> void:
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return SkillTestFlowHandlers.run_revelation_test(game_ctx, params)
 	)
-	## 可拆 ST.6：判定已在引擎内完成；本信封只开 WHEN/AFTER 时点槽（灌 payload）。
+	## 可拆 ST.6：判定已在引擎内完成；本信封只开 when 拍 / after 拍（灌 payload）。
 	catalog.register_run(
 		&"seq.skill_test.st_6_determine",
 		func(params: Dictionary) -> TriggeringCondition:
@@ -878,31 +876,6 @@ static func _resolve_draw_investigator(
 	return result
 
 
-static func _resolve_encounter_revelation(
-	game_ctx: GameContext,
-	params: Dictionary,
-	abilities: CardAbilityService
-) -> Dictionary:
-	var drawer_id: StringName = params.get("drawer_id", &"")
-	var card_id: StringName = params.get("card_id", &"")
-	if abilities != null and abilities.has_revelation(game_ctx, card_id):
-		var ok := abilities.resolve_revelations(
-			game_ctx, drawer_id, card_id, &"seq.encounter.revelation", true
-		)
-		return {"resolved": ok}
-	var card := game_ctx.state.registry.get_card(card_id) if game_ctx != null else null
-	if card == null:
-		return {"resolved": false}
-	if CardRegistry.is_hidden(card.id.definition_id) and game_ctx.mutator != null:
-		var ok_hidden := game_ctx.mutator.commit_hidden_enter_hand(card_id, drawer_id)
-		if ok_hidden:
-			EncounterPrivacy.register_leave_hand_restriction(game_ctx, card_id, drawer_id)
-			game_ctx.mutator.finalize_limbo_discard(card_id, drawer_id)
-			game_ctx.mutator.finalize_transit_discard(card_id, drawer_id)
-		return {"resolved": ok_hidden}
-	return {"resolved": false}
-
-
 static func _resolve_encounter_spawn(
 	game_ctx: GameContext,
 	params: Dictionary
@@ -936,9 +909,15 @@ static func _nest_enter_hand_revelations(
 	abilities: CardAbilityService
 ) -> Dictionary:
 	var controller_id: StringName = params.get("controller_id", &"")
+	if controller_id == &"":
+		controller_id = params.get("drawer_id", &"")
 	var card_ids: Array = params.get("card_ids", [])
+	if card_ids.is_empty() and params.has("card_id"):
+		card_ids = [params.get("card_id")]
 	var source_tags: Array = params.get("source_tags", [])
 	var provenance_flow_id: StringName = params.get("provenance_flow_id", &"seq.enter_hand")
+	## 默认入手。显现在过渡区结算；未改道则入手完成。G4 可再改道（生成/进场/Cancel 弃置）。
+	var finish_hand: bool = bool(params.get("finish_hand", true))
 	var tags: Array[StringName] = []
 	for tag in source_tags:
 		tags.append(tag as StringName)
@@ -950,10 +929,10 @@ static func _nest_enter_hand_revelations(
 	)
 	var resolved: Array[StringName] = []
 	if game_ctx == null:
-		return {"revelations": resolved}
+		return {"revelations": resolved, "resolved": false}
 	for card_id in ordered_cards:
 		var cid := card_id as StringName
-		## 任何加入手牌的牌先过过渡区；显现在过渡区结算，再入手或弃置。
+		## 抽牌默认入手：先过过渡区；显现在过渡区结算，再入手，或由显现/G4 改道。未改道留在手牌。
 		if game_ctx.mutator != null:
 			var card := game_ctx.state.registry.get_card(cid) if game_ctx.state != null else null
 			if card != null and card.zone != AhcEnums.Zone.HAND and card.zone != AhcEnums.Zone.TRANSIT:
@@ -961,7 +940,7 @@ static func _nest_enter_hand_revelations(
 			FaceVisibilitySync.after_enter_hand_transit(
 				game_ctx.mutator, cid, controller_id
 			)
-		if abilities.has_revelation(game_ctx, cid):
+		if abilities != null and abilities.has_revelation(game_ctx, cid):
 			if game_ctx.sequences == null:
 				push_error("seq.enter_hand: no ResolutionSequenceStack; vacuum refused")
 			else:
@@ -974,8 +953,26 @@ static func _nest_enter_hand_revelations(
 						)
 				)
 				resolved.append(cid)
-		_finish_enter_hand_from_transit(game_ctx, controller_id, cid)
-	return {"revelations": resolved}
+		_commit_hidden_from_transit(game_ctx, controller_id, cid)
+		if finish_hand:
+			_finish_enter_hand_from_transit(game_ctx, controller_id, cid)
+	return {"revelations": resolved, "resolved": not resolved.is_empty()}
+
+
+static func _commit_hidden_from_transit(
+	game_ctx: GameContext,
+	controller_id: StringName,
+	card_id: StringName
+) -> void:
+	if game_ctx == null or game_ctx.mutator == null or game_ctx.state == null:
+		return
+	var card := game_ctx.state.registry.get_card(card_id)
+	if card == null or not CardRegistry.is_hidden(card.id.definition_id):
+		return
+	if card.zone != AhcEnums.Zone.TRANSIT and card.zone != AhcEnums.Zone.LIMBO:
+		return
+	if game_ctx.mutator.commit_hidden_enter_hand(card_id, controller_id):
+		EncounterPrivacy.register_leave_hand_restriction(game_ctx, card_id, controller_id)
 
 
 static func _finish_enter_hand_from_transit(

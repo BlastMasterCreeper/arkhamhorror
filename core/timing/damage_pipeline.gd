@@ -5,7 +5,7 @@ extends RefCounted
 ## - **有分配** `seq.effect.deal.assignable`：伤/恐可同入参；Assign 后 **同时** Apply。
 ## - **无分配** `seq.effect.deal`：已定 legs / 单点，无 Assign。
 ## - 分摊约束：`RestrictionKind.ASSIGN_CONSTRAINT`（DamageAssigner 原流程读取）。
-## - **WOULD / WHEN 均在 Apply 之前**（栈相位 PreImpact）。
+## - **would / when / if / at 在同时拍，均在 Apply 之前**；结算拍只 Apply。
 ## Assign = PI：`PlayerInteractionGate.ask_assign_*`（逾期 / headless → 默认腿表）。
 
 
@@ -64,14 +64,6 @@ static func deal_investigator_bundle(
 	if game_ctx.sequences != null:
 		DealAfflictionReport.patch_assigned_window(
 			game_ctx, inv_id, d_legs, h_legs
-		)
-		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
-		## WOULD 可能减点/改分配：WHEN 前再戳剩余腿。
-		DealAfflictionReport.patch_assigned_window(
-			game_ctx,
-			inv_id,
-			pending_legs(game_ctx, inv_id),
-			pending_horror_legs(game_ctx, inv_id)
 		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	## 分通道读回（伤=PRIMARY 当 d_req>0；恐=HORROR 通道）。
@@ -157,20 +149,12 @@ static func apply_investigator_bundle_legs(
 		horror_legs if h_req > 0 else []
 	)
 	if game_ctx.sequences != null:
-		## WOULD 前戳已分配腿（含资产腿），供 01684 Ask / Guard Dog Cond。
+		## when 拍前戳已分配腿（含资产腿），供 01684 Ask / Guard Dog Cond。
 		DealAfflictionReport.patch_assigned_window(
 			game_ctx,
 			inv_id,
 			damage_legs if d_req > 0 else [],
 			horror_legs if h_req > 0 else []
-		)
-		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WOULD)
-		## WOULD 可能 reassign / reduce：WHEN 前再戳一次。
-		DealAfflictionReport.patch_assigned_window(
-			game_ctx,
-			inv_id,
-			pending_legs(game_ctx, inv_id) if d_req > 0 else [],
-			pending_horror_legs(game_ctx, inv_id) if h_req > 0 else []
 		)
 		game_ctx.sequences.offer_slot(AhcEnums.SequencePhase.WHEN)
 	var final_d := 0
@@ -444,7 +428,7 @@ static func _assign_investigator(
 	)
 
 
-## WOULD 窗内改分配：替换腿表（须校验守恒与约束）；供 Key of Ys 等后挂。
+## 同时拍用语 would 改分配：替换腿表（须校验守恒与约束）；供 Key of Ys 等后挂。
 static func reassign_pending_legs(game_ctx: GameContext, inv_id: StringName, legs: Array) -> bool:
 	if game_ctx == null or game_ctx.memory == null:
 		return false

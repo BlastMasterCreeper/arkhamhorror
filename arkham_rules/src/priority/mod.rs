@@ -4,17 +4,21 @@
 //! *responders / settlement bodies* → drain **higher priority first**.
 //! Tie-break: `stable_key` ascending, then insertion order.
 //!
-//! Encounter constants mirror GD `EncounterDrawPriority`. Note:
+//! Encounter constants mirror GD `EncounterDrawPriority`.
+//! Revelation priority and when priority are **separate dimensions**.
+//! Do **not** enqueue `PLAYER_WHEN_DRAW` (95) and `REVELATION` (90) on one
+//! queue and drain them as if they were the same ranking.
 //! `PLAYER_WHEN_DRAW` is the band for reactions / Fast that answer the draw
-//! **WHEN** window (card left deck + visible to drawer) — not a priority of
-//! the “when you draw” timing itself. Whether encounter should stay as one
-//! emit+queue vs envelope WHEN + later nests is still under discussion.
+//! WHEN window — not a priority of the “when you draw” timing itself.
+//! `REVELATION` is the independent revelation-class settlement band.
 
 /// Encounter-draw FrameworkPriority bands (design/15 · GD EncounterDrawPriority).
 pub mod encounter {
     pub const PERIL_REGISTER: i32 = 100;
     /// Responders in the draw WHEN window (reaction / Fast) — not “timing=95”.
+    /// Not comparable with [`REVELATION`].
     pub const PLAYER_WHEN_DRAW: i32 = 95;
+    /// Revelation-class settlement. Not a when-window rank.
     pub const REVELATION: i32 = 90;
     pub const G4_TYPE_RESOLVE: i32 = 80;
     pub const AFTER_CARD: i32 = 75;
@@ -115,7 +119,10 @@ impl<T> PriorityQueue<T> {
     }
 }
 
-/// Seed the encounter-draw framework bands for one card (skeleton for P-ENC).
+/// Seed the encounter-draw **settlement** bands for one card (skeleton for P-ENC).
+///
+/// When-draw is a simultaneous listen beat, not a queue item ranked against
+/// revelation. Callers open that beat separately.
 pub fn enqueue_encounter_draw_framework(
     q: &mut PriorityQueue<&'static str>,
     card_id: &str,
@@ -124,11 +131,6 @@ pub fn enqueue_encounter_draw_framework(
         encounter::PERIL_REGISTER,
         format!("peril:{card_id}"),
         "peril",
-    );
-    q.enqueue(
-        encounter::PLAYER_WHEN_DRAW,
-        format!("when_draw:{card_id}"),
-        "when_draw",
     );
     q.enqueue(
         encounter::REVELATION,
@@ -157,11 +159,11 @@ mod tests {
         q.enqueue(80, "g4", "g4");
         q.enqueue(100, "peril", "peril");
         q.enqueue(90, "rev", "rev");
-        q.enqueue(95, "when", "when");
+        q.enqueue(70, "low", "low");
         q.enqueue(75, "after", "after");
         assert_eq!(
             q.drain_sorted(),
-            vec!["peril", "when", "rev", "g4", "after"]
+            vec!["peril", "rev", "g4", "after", "low"]
         );
     }
 
@@ -180,11 +182,12 @@ mod tests {
         enqueue_encounter_draw_framework(&mut q, "C1");
         assert_eq!(
             q.drain_sorted(),
-            vec!["peril", "when_draw", "revelation", "g4", "after_card"]
+            vec!["peril", "revelation", "g4", "after_card"]
         );
         assert_eq!(encounter::REVELATION, 90);
-        assert!(encounter::PLAYER_WHEN_DRAW > encounter::REVELATION);
+        assert_eq!(encounter::PLAYER_WHEN_DRAW, 95);
         assert!(encounter::REVELATION > encounter::G4_TYPE_RESOLVE);
+        // 95 and 90 are different dimensions; do not rank them against each other.
     }
 
     #[test]

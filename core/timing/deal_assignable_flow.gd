@@ -46,6 +46,18 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		return _each_subject(
 			game_ctx, params, target_raw as Array, dmg, hor, direct_dmg, direct_hor, inv_id
 		)
+	if typeof(target_raw) == TYPE_DICTIONARY:
+		var source_id: StringName = params.get(
+			"source_card_id", params.get("source", params.get("card_id", &""))
+		)
+		var resolved: Variant = AbilityVal.eval(
+			target_raw, game_ctx, inv_id, {}, source_id
+		)
+		if resolved is Array:
+			return _each_subject(
+				game_ctx, params, resolved as Array, dmg, hor, direct_dmg, direct_hor, inv_id
+			)
+		target_raw = resolved
 	var target := StringName(str(target_raw))
 	match target:
 		&"enemy", &"enemies", &"subjects", &"among_candidates":

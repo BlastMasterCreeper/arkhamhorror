@@ -61,7 +61,8 @@
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "success": true,

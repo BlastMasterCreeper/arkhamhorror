@@ -1,7 +1,7 @@
 # 个人版卡面改写（Personal Card Text）
 
 > **性质**：仓库维护者个人版；**不是**官方 errata / FAQ。  
-> **用途**：让「持续效果 / 延时 / 仍投入才生效 / `may` 辖域 / 取消攻击时点」从描述自明，供编译与引擎落地。  
+> **用途**：让「持续效果 / 延时 / 仍投入才生效 / `may` 辖域 / 取消攻击时点 / 抽取与抽出时点」从描述自明，供编译与引擎落地。  
 > **引擎落地（已裁决 2026-11-28）**：卡面效果实现 **必须** 按本文件个人版正文；官方印刷 / ArkhamDB / FAQ 仅作 **对照**，不直接驱动编译或运行时。  
 > **对照栏**：各卡仍保留官方印刷（及 FAQ 摘要）以便对照；与个人版冲突时以个人版为准。
 
@@ -19,6 +19,21 @@
 | **attack attempt** | **攻击尝试** | 调查员攻击过程中的武力技能检定（平行「躲避尝试」）；**禁**「战斗尝试」 |
 
 例：*Fight. This attack uses [agility]…* → **战斗。**本次**攻击**使用敏捷……（Fight perform → 结算为攻击）；*Cancel that attack* → 取消该次**攻击**（≠ 取消 `action_type`）。
+
+---
+
+## 术语改写 · 抽取 / 抽出（已裁决 2026-12-23）
+
+个人版把抽牌手续拆成两个词。官方印刷与第三方简中仍可写 *draw* /「抽取」，对照栏保留原文。
+
+| English | 简中 | 时点 | 牌所在区 |
+|---------|------|------|----------|
+| **draw** | **抽取** | **抽取时** = 整条抽取流程开始 | 牌还在牌库 |
+| **draw out** | **抽出** | **抽出时** = 牌已离开牌库 | 牌在**过渡区**（transit） |
+
+- 效果句「抽取 N 张」「将其抽取」「抽取该卡牌」是发起整条抽取流程，保留 **抽取 / draw**。
+- 时点句若指牌已经离开牌库，个人版改 **抽出 / draw out**。例：01565 *when you draw* → *when you draw out* /「在你抽出…时」。
+- **抽出时**对应过渡区；显现、入手、G4 另算，不算抽出时。
 
 ---
 
@@ -401,7 +416,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 句 | 译法 |
 |---|---|
-| Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, WOULD)`** + Cond 目标与控制者同地点 |
+| Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, simultaneous, timing_word=would)`** + Cond 目标与控制者同地点 |
 | Cancel that attack | Nest `seq.interrupt.cancel` @ current sequence |
 
 （对齐 **12026** Counterattack 的 Cancel 锚。）
@@ -419,9 +434,65 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 | 句 | 译法 |
 |---|---|
 | **Evade.** | `action_type: evade`（能力属性）；**禁止**默认挂 `seq.action.evade` |
-| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + **`enemy:`** `each_in{enemies_at{location_of(controller)}}`（**无** Ask；**非** `engaged_with`；**禁** `env.target`） |
+| Automatically evade all enemies at your location | 仅 **`seq.effect.evade`** `mode: automatic` + **`enemy:`** `each_in{at:location_of(controller)}`（**无** Ask；**非** `engaged_with`；**禁** `env.target`） |
 
 01078 同文；本批 rcore 只落 01578 IR（01078 imported 尚无 `ability_spec_ir`）。
+
+---
+
+## 01565 · Ward of Protection（守护结界）
+
+已译条目。原码 **01065** 尚无 `ability_spec_ir`，本条不新开该卡翻译；中文对照取 01065 的 ArkhamDB 简中。
+
+### 官方印刷（ArkhamDB）
+
+> Fast. Play when you draw a non-weakness treachery card.  
+> Cancel that card's revelation effect. Then, take 1 horror.
+
+### 第三方简中（01065 对照，非个人版）
+
+> 快速。在你抽取一张非弱点的诡计卡牌时打出。  
+> 取消该卡牌的显现效果。然后，受到1点恐惧。
+
+### 问题
+
+印刷 *when you draw* /「在你抽取…时」没有把时点钉在牌已离开牌库之后。该窗应对 **抽出时**：诡计已在**过渡区**，显现尚未开始。若仍写「抽取」，会读成整条抽取流程开始、牌还在牌库。
+
+### 个人版改写
+
+**EN**
+
+> Fast. Play when you **draw out** a non-weakness treachery card.  
+> Cancel that card's revelation effect. Then, take 1 horror.
+
+**ZH**
+
+> 快速。在你**抽出**一张非弱点的诡计卡牌时打出。  
+> 取消该卡牌的显现效果。然后，受到1点恐惧。
+
+### 引擎映射（个人版）
+
+| 句 | 译法 |
+|---|---|
+| Play when you draw out a non-weakness treachery | 抽出时；牌在过渡区。IR hook `(seq.enter_hand, simultaneous, timing_word=when)` |
+| Cancel that card's revelation effect. Then, take 1 horror | 效果体不改；Cancel 显现后 Then 恐惧 |
+
+---
+
+## 已译条目里保留的「抽取」
+
+下列已译卡中文对照里的「抽取」都是发起整条抽取流程，牌尚未因该句进入过渡区。个人版不改成「抽出」。未译卡（含 01065、12005、12065）不新开。
+
+| 卡 | 句子 | 时点 |
+|---|---|---|
+| 01012 / 01046 / 01075 / 01124 / 01126 / 01178 / 12004 / 12060 | 抽取 N 张卡牌 | 抽取流程开始；牌还在牌库 |
+| 01063 | 找出一张法术并将其抽取 | 查找结束后开始抽取该牌；牌仍在牌库顶 3 张 |
+| 01123 | 抽取异教徒牌库顶的卡牌 | 抽取流程开始；牌还在该牌库顶 |
+| 01176 | 抽取该卡牌 | 查找牌库后开始抽取；牌还在牌库 |
+| 01106 | 调查员队长抽取该敌人 | 弃牌找到后开始抽取该敌人；牌在遭遇弃牌堆，尚未进过渡区 |
+| 01171 | 找出并抽取一个异教徒敌人 | 查找后开始抽取；牌在遭遇牌库或弃牌堆，尚未进过渡区 |
+
+已有个人版原先没有「抽取 / 抽出」。01565 是本次唯一把「牌已离开牌库」的抽牌时点改成「抽出 / draw out」的已译卡。
 
 ---
 
@@ -429,7 +500,9 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 日期 | 卡 / 主题 | 摘要 |
 |---|---|---|
-| 2026-12-14 | 01078 / 01578 Cunning | 目标键 `env.enemy`（非 `target`）；无 Ask / 非 engaged 候选；`each_in enemies_at` |
+| 2026-12-23 | 抽取 / 抽出 · 01565 | 抽取 = draw，流程开始且牌在牌库；抽出 = draw out，牌在过渡区。01565 个人版改为抽出 / draw out |
+| 2026-12-23 | 01565 hook | 抽出时改订 `(seq.enter_hand, simultaneous, when)`；不再订 `g1_draw` |
+| 2026-12-14 | 01078 / 01578 Cunning | 目标键 `env.enemy`（非 `target`）；无 Ask / 非 engaged 候选；`each_in{at:location_of(controller)}` |
 | 2026-12-11 | 01078 / 01578 Cunning | 不改描述；`action_type: evade` + 仅 automatic evade；禁默认躲避尝试 |
 | 2026-12-11 | Fight / Attack / Combat | 战斗 / 攻击 / 武力；禁「战斗尝试」；Fight perform 结算为攻击 |
 | 2026-12-10 | 01078 / 01578 Cunning Distraction | Action=能力属性；IR `seq.effect.evade` `automatic` |

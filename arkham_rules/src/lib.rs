@@ -252,7 +252,7 @@ pub use encounter::{
     TIMING_ENCOUNTER_CARD_DRAWN,
 };
 pub use mount::{
-    after_location_move, after_location_move_with_clues, card_limbo_region,
+    after_location_move, after_location_move_with_clues, card_limbo_region, card_transit_region,
     effect_move_then_mounts, finalize_limbo_discard_intents, fire, fire_after_card_settle,
     fire_after_enemy_attack, fire_after_was_attacked, fire_enemy_3_2, fire_on_defeat,
     fire_post_st7_fail, infer_limbo_discard_region, mount_keyword_alert, mount_keyword_doomed,
@@ -273,7 +273,7 @@ pub use priority::{
 };
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
-    TimingSlot, Trigger,
+    TimingSlot, TimingWord, Trigger,
 };
 pub use skill_test::{
     begin as skill_test_begin, close_player_window as skill_test_close_player_window,
@@ -318,5 +318,5 @@ pub use restriction::{
 pub use zone::{
     leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play,
     while_in_play_expire_intents, zone_move, zone_move_with_unique_listeners, LeaveDestKind,
-    LeaveRoutes, ZoneError, ZoneMoveReport,
+    LeaveRoutes, ZoneError, ZoneMoveReport, PLACE_LIMBO, PLACE_TRANSIT,
 };

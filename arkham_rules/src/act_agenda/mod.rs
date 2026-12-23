@@ -378,6 +378,7 @@ fn apply_flip_body_inner(
                             drawer_id: drawer.clone(),
                             card_id: cid.clone(),
                             limbo_region: limbo.clone(),
+                            transit_region: String::new(),
                             discard_region: discard.clone(),
                             as_drawn: false,
                         },

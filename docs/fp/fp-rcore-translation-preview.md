@@ -234,7 +234,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -267,7 +267,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -300,7 +300,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -346,7 +346,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -398,7 +398,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -447,7 +447,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -494,7 +495,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -550,7 +551,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -584,9 +585,12 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
             ],
             "controlled_by": {
               "each_in": {
-                "investigators_at": {
-                  "location_of": {
-                    "ref": "controller"
+                "matching": {
+                  "entity": "investigator",
+                  "at": {
+                    "location_of": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -613,7 +617,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -670,7 +674,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -715,7 +720,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 > [reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.
 
-Hook = `(seq.skill_test.st_6_determine, AFTER)`（失败类 *After*；可拆 ST.6 信封）。  
+Hook = `(seq.skill_test.st_6_determine, after, timing_word=after)`（失败类 *After*；可拆 ST.6 信封）。  
 Cond = `success:false` ∧ `performing_is:controller`（*you* fail）。  
 Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立 CostIr）。
 
@@ -725,7 +730,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -776,7 +782,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -811,7 +817,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -847,7 +853,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -882,7 +888,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -918,7 +924,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -977,7 +984,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -1043,7 +1051,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1132,8 +1140,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ### 01579 "Look what I found!" · `play`
 
-Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。  
-**裁决**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, AFTER)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
+Hook = `(seq.skill_test.st_6_determine, after, timing_word=after)` + `play_form: fast_timing`。  
+**裁决**：纸面 *After* = **检定第六步**；检定信封可拆 → **保留 AFTER**，`flow_id` 钉 `seq.skill_test.st_6_determine`（勿 `(seq.skill_test, after, timing_word=after)` 整段 ≈ ST.8；勿改成砖槽 `ST_6_DETERMINE` 顶替）。
 
 **EN**
 
@@ -1147,7 +1155,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -1205,8 +1214,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1229,8 +1238,8 @@ Hook = `(seq.skill_test.st_6_determine, AFTER)` + `play_form: fast_timing`。
 
 ### 01523 Dodge · `play`
 
-Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Counterattack）。  
-印刷 *Play when… attacks* → 个人版 **would attack** → **勿** WHEN。  
+Hook = `(seq.enemy.attack, simultaneous, timing_word=would)`（个人版 *would attack*；订同时拍；同 **12026** Counterattack）。  
+印刷 *Play when… attacks* → 个人版 **would attack**。  
 对照见 [personal-card-text · Dodge](../reference/personal-card-text.md#01023--01523--dodge躲避)。
 
 | | 正文 |
@@ -1247,7 +1256,8 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -1281,12 +1291,24 @@ Hook = `(seq.enemy.attack, WOULD)`（取消攻击 = PreImpact；同 **12026** Co
 
 ### 01565 Ward of Protection · `play` · **Then**
 
-Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `seq.draw.encounter`）。
+Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…*；抽出时，牌在过渡区；显现仍订同条 `resolve`）。
 
-**EN**
+印刷 *when you draw* 指牌已离开牌库。个人版钉 **抽出 / draw out**：时点是抽出时，牌在过渡区。**抽取 / draw** 仍只表示整条抽取流程开始。对照见 [personal-card-text · 01565](../reference/personal-card-text.md#01565--ward-of-protection守护结界)。
+
+**EN**（印刷）
 
 > Fast. Play when you draw a non-weakness treachery card.
 > Cancel that card's revelation effect. Then, take 1 horror.
+
+**个人版 EN**
+
+> Fast. Play when you **draw out** a non-weakness treachery card.
+> Cancel that card's revelation effect. Then, take 1 horror.
+
+**个人版 ZH**
+
+> 快速。在你**抽出**一张非弱点的诡计卡牌时打出。
+> 取消该卡牌的显现效果。然后，受到1点恐惧。
 
 ```json
 {
@@ -1294,8 +1316,9 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw.encounter.g1_draw",
-    "slot": "WOULD"
+    "flow_id": "seq.enter_hand",
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -1377,7 +1400,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 
 粗体 **Evade.** → `action_type: evade`（能力属性）；描述可不改。effects 只填 **`seq.effect.evade`** `automatic`；**禁止**默认躲避尝试 / `seq.action.evade`。
 
-**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{enemies_at{location_of(controller)}}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
+**目标结构**：静默吃掉躲避尝试 → **无** Ask / **无** `engaged_with` 默认宇宙（那只绑 `evasion_attempt`）。正文 *all enemies at your location* → **`env.enemy: each_in{at:location_of(controller)}`**（21 §3.1.4 非 choose）。核参数键是 **`enemy`**（对齐 `enemy_id`；**禁** 泛 `target`）。
 
 **EN**
 
@@ -1390,7 +1413,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1405,7 +1428,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
           "mode": "automatic",
           "enemy": {
             "each_in": {
-              "enemies_at": {
+              "at": {
                 "location_of": {
                   "ref": "controller"
                 }
@@ -1433,8 +1456,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1478,8 +1501,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1542,8 +1565,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1605,7 +1628,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1688,7 +1711,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1809,7 +1832,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -1887,7 +1911,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -1982,7 +2006,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2109,7 +2133,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2210,7 +2234,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2287,7 +2312,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2319,7 +2344,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2381,7 +2406,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2453,7 +2478,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2477,7 +2502,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 }
 ```
 
-**`[reaction]`** · Hook = `(seq.skill_test.st_6_determine, AFTER)`
+**`[reaction]`** · Hook = `(seq.skill_test.st_6_determine, after, timing_word=after)`
 
 ```json
 {
@@ -2485,7 +2510,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2528,7 +2554,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -2596,7 +2623,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 > **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
-放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：**`active_zone: "hand"`**（入手挂载 `WHILE_IN_HAND`、离手卸下）+ `hook: (seq.turn.end, WHEN)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, seq.effect.deal kind horror 2)`。
+放置成功才推进：`Then(place → agenda.advance)`；回合末手牌强制：**`active_zone: "hand"`**（入手挂载 `WHILE_IN_HAND`、离手卸下）+ `hook: (seq.turn.end, simultaneous, timing_word=at)` + `zone_of(source)==hand` ∧ `controller==active_investigator` → `And(reveal, seq.effect.deal kind horror 2)`。
 
 **`play:0`**
 
@@ -2606,7 +2633,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2646,7 +2673,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "active_zone": "hand",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "if"
   },
   "condition": {
     "all": [
@@ -2723,7 +2751,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2813,7 +2841,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2881,7 +2910,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2922,7 +2951,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -2997,7 +3027,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3096,7 +3126,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3228,7 +3258,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -3296,7 +3327,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3337,7 +3368,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3540,7 +3571,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -3614,7 +3646,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3724,7 +3756,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -3796,7 +3829,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -3883,7 +3917,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -3972,7 +4007,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4005,7 +4040,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4039,7 +4074,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4072,7 +4107,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4120,7 +4155,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -4249,7 +4285,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4297,8 +4333,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4369,8 +4405,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4469,7 +4505,7 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4501,7 +4537,8 @@ Hook = `(seq.draw.encounter.g1_draw, WOULD)`（可拆 G1 PreImpact；非整段 `
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -4622,7 +4659,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4667,9 +4704,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "enemies_at": {
-                        "memory": {
-                          "key": "picked_location"
+                      "matching": {
+                        "entity": "enemy",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
                         }
                       }
                     }
@@ -4685,9 +4725,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   "amount": 3,
                   "target": {
                     "each_in": {
-                      "investigators_at": {
-                        "memory": {
-                          "key": "picked_location"
+                      "matching": {
+                        "entity": "investigator",
+                        "at": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
                         }
                       }
                     }
@@ -4717,7 +4760,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -4763,7 +4807,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -4818,7 +4863,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -4904,7 +4950,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -4951,7 +4998,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5000,7 +5047,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5048,7 +5095,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -5093,7 +5141,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -5166,7 +5215,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -5189,9 +5239,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "amount": 1,
           "target": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -5219,7 +5272,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.engage",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -5262,7 +5316,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -5350,7 +5405,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5389,7 +5444,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5432,7 +5487,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5482,7 +5537,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5525,7 +5580,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5575,7 +5630,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5618,7 +5673,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5668,7 +5723,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5711,7 +5766,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5761,7 +5816,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5804,7 +5859,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5854,7 +5909,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5886,7 +5941,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5961,7 +6016,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6060,7 +6115,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -6128,7 +6184,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6166,7 +6222,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "investigation"
@@ -6199,7 +6255,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6231,7 +6287,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "investigation"
@@ -6263,7 +6319,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -6310,7 +6366,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6340,7 +6396,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6453,7 +6509,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6483,7 +6539,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6626,7 +6682,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -6699,7 +6756,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6777,7 +6834,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -6868,7 +6926,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6900,7 +6958,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -6955,7 +7013,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7041,7 +7099,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7107,7 +7165,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -7175,7 +7234,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7212,7 +7271,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -7303,7 +7363,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7351,7 +7411,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -7394,7 +7455,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -7441,7 +7502,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -7485,7 +7546,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_8_end",
-    "slot": "WOULD"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -7533,7 +7595,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7570,7 +7632,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -7604,7 +7666,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -7742,7 +7804,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -7771,7 +7833,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7809,7 +7871,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -7838,7 +7900,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7876,7 +7938,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -7905,7 +7967,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7943,7 +8005,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -7972,7 +8034,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8015,7 +8077,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -8060,7 +8123,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8126,7 +8189,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8159,7 +8222,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8217,7 +8280,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -8265,7 +8328,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8323,7 +8386,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -8394,7 +8458,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8451,7 +8515,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "performing_is": "controller"
@@ -8534,7 +8599,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8621,7 +8686,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8687,7 +8752,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8811,7 +8876,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -8883,7 +8949,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -8957,7 +9024,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9011,7 +9078,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9084,7 +9152,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9192,7 +9260,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9267,7 +9336,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9333,7 +9403,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9383,7 +9453,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9449,7 +9519,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9489,7 +9559,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9529,7 +9599,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9571,7 +9641,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9727,7 +9797,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9802,8 +9873,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9850,7 +9921,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -9907,7 +9979,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -9957,8 +10030,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10005,7 +10078,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10036,7 +10109,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -10081,7 +10154,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10157,7 +10230,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.turn.begin",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -10203,8 +10277,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10239,7 +10313,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10277,7 +10351,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -10324,7 +10399,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.play_card",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -10387,7 +10463,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10417,7 +10493,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.discard_card",
-    "slot": "WOULD"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -10482,8 +10559,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10532,7 +10609,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10700,7 +10777,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10823,7 +10900,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -10897,7 +10975,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -10944,7 +11022,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10979,7 +11057,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11014,7 +11092,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -11071,7 +11150,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -11161,7 +11241,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11241,7 +11321,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11277,7 +11357,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11315,7 +11395,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -11386,7 +11466,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11418,7 +11498,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11508,7 +11588,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -11560,7 +11641,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11744,7 +11825,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -11817,7 +11899,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11983,7 +12065,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12164,7 +12246,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -12229,7 +12312,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous",
+    "timing_word": "would"
   },
   "condition": {
     "performing_is": "controller"
@@ -12275,7 +12359,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12343,7 +12428,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12381,7 +12466,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12541,7 +12626,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -12582,8 +12667,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12620,8 +12705,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12656,7 +12741,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12688,7 +12773,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12725,8 +12810,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12761,7 +12846,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12814,7 +12900,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12851,8 +12937,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12887,7 +12973,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12940,7 +13027,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12978,7 +13065,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -13039,7 +13126,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13053,9 +13140,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "location_of": {
-                  "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "location_of": {
+                    "ref": "source"
+                  }
                 }
               }
             }
@@ -13079,7 +13169,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -13153,7 +13244,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13167,8 +13258,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "env": {
           "bearer": {
             "each_in": {
-              "investigators_at": {
-                "ref": "source"
+              "matching": {
+                "entity": "investigator",
+                "at": {
+                  "ref": "source"
+                }
               }
             }
           },
@@ -13195,7 +13289,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13231,7 +13325,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13267,7 +13361,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13303,7 +13397,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "all": [
@@ -13373,8 +13468,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13516,8 +13611,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13552,7 +13647,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13583,7 +13678,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "eq": [
@@ -13654,8 +13750,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13690,7 +13786,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13720,7 +13816,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "eq": [
@@ -13760,8 +13857,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13884,8 +13981,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13921,7 +14018,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13957,7 +14054,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -14009,8 +14107,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14081,8 +14179,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14202,8 +14300,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14234,7 +14332,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14268,7 +14366,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14341,8 +14439,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14423,8 +14521,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14522,8 +14620,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
   "hook": {
-    "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "flow_id": "seq.enter_hand",
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14558,7 +14656,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14602,7 +14700,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14669,7 +14767,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14709,7 +14807,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14762,7 +14860,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "always": null
@@ -14792,7 +14891,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -14849,7 +14948,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "all": [
@@ -14908,7 +15008,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "evasion_attempt"
@@ -14948,7 +15048,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -15021,7 +15121,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -15123,7 +15224,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "eq": [
@@ -15166,7 +15268,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15249,7 +15351,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15298,7 +15400,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "all": [
@@ -15349,7 +15452,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous",
+    "timing_word": "at"
   },
   "condition": {
     "eq": [
@@ -15387,7 +15491,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15427,7 +15531,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15486,7 +15590,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15548,7 +15652,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15623,7 +15727,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15668,7 +15772,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15696,7 +15800,16 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "flow": {
         "flow_id": "seq.effect.discard_card",
         "env": {
-          "enemies_at": "01111"
+          "card": {
+            "each_in": {
+              "matching": {
+                "entity": "enemy",
+                "at": {
+                  "lit": "01111"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -15739,7 +15852,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15791,7 +15904,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15847,7 +15960,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15886,7 +15999,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15926,7 +16039,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15977,7 +16090,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -16023,7 +16136,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16104,7 +16217,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -16146,6 +16259,10 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 
 | 日期 | 更新 |
 |---|---|
+| 2026-12-23 | **01565**：hook 改订 `(seq.enter_hand, simultaneous, when)`。抽出时牌在过渡区。不再订 `g1_draw` |
+| 2026-12-23 | **01565**：个人版 *when you draw out* /「抽出时」；抽出 = 牌在过渡区。印刷 *when you draw* 仍作对照 |
+| 2026-12-23 | **时点字段拆分**：预览 `hook.slot` / compiled `phase` 只写 `simultaneous` / `resolve` / `after`；原用语进 `timing_word`；大小写统一小写 |
+| 2026-12-23 | **集合实体 / 庞大**：`env.enemy` 不写 `matching.entity`；删 `exclude_massive`，默认包含庞大 |
 | 2026-12-22 | **检定步槽**：`begin` / `determine` / `apply` / `after`；成败折进 `apply` 的 `if success`；逐点 fail-by 用 `repeat` |
 | 2026-12-22 | **01687 ST.6**：*not succeed by at least 2* 改挂 `skill_test.determine`；ST.6 锁定 `succeed_by` |
 | 2026-12-22 | **检定拼装点**：`seq.skill_test.inserts`；01687 差值句挂 `after_st_6_after_window`；开检定后生效的 Fold 挂 `after_st_1_frame` |
@@ -16194,11 +16311,11 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-10 | **澄清 01579**：纸面 *after* ≠ 信封 AFTER；不恢复 AFTER；硬规则补 timed Fast |
 | 2026-12-10 | **01579**：hook.slot 恢复 **AFTER**（timed Fast Play after fail） |
 | 2026-12-10 | **01579 澄清**：纸面 After = 检定第六步 → `ST_6_DETERMINE`（非信封 AFTER） |
-| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, AFTER)`（bug=flow_id） |
+| 2026-12-10 | **01579**：保留 AFTER；可拆信封 → `(seq.skill_test.st_6_determine, after, timing_word=after)`（bug=flow_id） |
 | 2026-12-10 | **内核**：登记 `seq.skill_test.st_*`（含 `st_6_determine`）；`run_linear_in_seq` 逐步 nest；01579 hook 不变 |
-| 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, AFTER)` |
+| 2026-12-10 | **裁决**：flow id 编号 `st_N_*`（`st_6_determine`）；Joe/01533/01575/01579/Sticky → `(st_6_determine, after, timing_word=after)` |
 | 2026-12-10 | **01523 Dodge**：hook WHEN → **WOULD**（取消攻击 PreImpact；对齐 Counterattack） |
-| 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, WOULD)`；`DRAW_*_STEP_FLOWS` + nest |
+| 2026-12-10 | **01565 Ward**：unpack draw → `(seq.draw.encounter.g1_draw, simultaneous, timing_word=would)`；`DRAW_*_STEP_FLOWS` + nest |
 | 2026-12-15 | **01156**：hook → `phase_boundary` WHEN + Cond clues&lt;2×PI |
 | 2026-12-15 | **take_damage**：`investigator`/`enemy` → 统一 `target`（含 01521 causing） |
 | 2026-12-15 | **01521**：`causing.land.flow_id=seq.enemy.attack` + `step.subject`（最近祖先攻击信封） |
@@ -16208,10 +16325,10 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-15 | **succeed_by_at_least → cmp**：01544/547/553/573/687/688 样例改显式 `cmp`；标签机器保留 |
 | 2026-12-15 | **CondFlat 少糖**：01525/539/553/573/575/580/581/584 等多键检定 Cond → tagged `all`；schema 保留 CondFlat |
 | 2026-12-15 | **关键词种类裁决**：新增 `AbilityKind::Keyword`（`"keyword"`）；全部 16 张 `Uses` 能力由 `constant:uses` 改为 `keyword:uses`（`ability_kind: "keyword"`） |
-| 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, WHEN)` → `And(seq.effect.reveal, take_horror 2)`） |
+| 2026-12-15 | **01513 Dark Memory**：补齐回合末手牌 `forced:0`（`(seq.turn.end, simultaneous, timing_word=when)` → `And(seq.effect.reveal, take_horror 2)`） |
 | 2026-12-16 | **`subject_kind`**：`seq.effect.move` 主体类（MoveFlow）；01113/01114/01133/01150/01151/01538 告别误用 `proj(card_type)`；印刷 `card_type` 保留给区划/弃抽等 |
 | 2026-12-16 | **GD↔IR 对齐**：MoveFlow `subject_kind`=类、`subject`/`entity_id`=实体（不再用 `subject` 表示类） |
-| 2026-12-17 | **01526**：`controlled_by: each_in investigators_at(location_of(controller))`；own≠control；禁 `owned_by` / 仅 `at` |
+| 2026-12-17 | **01526**：`controlled_by: each_in matching investigator at location_of(controller)`；own≠control；禁 `owned_by` / 仅 `at` |
 | 2026-12-17 | **GD 控制轴**：`AbilityVal.controller_of` + `CandidateFilter.controlled_by` 已接线 Enumerator（`controller_id`） |
 | 2026-12-17 | **GD 续**：`AbilityCond` you-defeat → L3 `ir_condition`；`seq.effect.take_control`；冒险哨兵 / `is_controlled_by_player` |
 | 2026-12-17 | **GD IR 装载器**：01522/01526 控制谓词可绑（`AbilitySpecIrLoader` + install / 入手 timed Fast） |
@@ -16227,7 +16344,7 @@ The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Belo
 | 2026-12-12 | **废嵌套 `st7`**：ST.7 槽扁平到 `skill_test` 叶（`on_success`/`on_fail`/…）；01551 等同级 |
 | 2026-12-12 | **`EffIr::SkillTest`**：成败槽仅此叶；**禁** generic `flow.on_success` / flow `seq.skill_test` |
 | 2026-12-12 | **统一** `skill_test` 键形=`flow_id`+`env`（同 Flow）；**`on_begin`** 挂 THIS_SKILL_TEST；**禁**先验 sibling |
-| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in enemies_at`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
+| 2026-12-14 | **01578 / evade 目标键**：`seq.effect.evade` 用 `env.enemy`（禁 `target`）；静默全体=`each_in{at:location_of(controller)}`、无 Ask、非 engaged 默认宇宙；01566/69/76 同键 |
 | 2026-12-12 | **隐式目标**：`test_kind` attack / investigation / evasion_attempt → Ask（隐式目标） + env.enemy/location；**不能漏** |
 | 2026-12-12 | **Lean Ask**：无 `Ask.role`；无 wire `exclude_aloof_unengaged`（V 收口）；Evade 默认 `engaged_with:controller`；Fold 可扩 |
 | 2026-12-12 | **`fail_by`/`succeed_by` 有意义时 ≥ 0**：成功=0；无 IR 下限字段。自动失败＝技能视为 0；**只改成败** → fail_by 无意义 |

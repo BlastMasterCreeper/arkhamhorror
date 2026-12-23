@@ -863,9 +863,6 @@ pub fn deal_assignable_bundle(
             // Assign 完成 → 戳 legs / subjects / target，再开将承窗。
             store_pending_plans(snap, &dmg_plan, &hor_plan);
             stamp_assignable_payload(rt, &primary, &dmg_plan, &hor_plan);
-            rt.offer_slot(snap, TimingSlot::Would)?;
-            reload_pending_plans(snap, &mut dmg_plan, &mut hor_plan);
-            stamp_assignable_payload(rt, &primary, &dmg_plan, &hor_plan);
             rt.offer_slot(snap, TimingSlot::When)?;
             reload_pending_plans(snap, &mut dmg_plan, &mut hor_plan);
             let at_will_take = snap.token_on_card(&primary, "damage");
@@ -1539,7 +1536,7 @@ mod tests {
             .expect("AFTER fired");
         assert!(wi < ai);
 
-        // Bus: Resolve → Would → When → (Apply) → After
+        // Bus: Resolve → simultaneous (would/when/if/at) → (Apply) → After
         let deal_slots: Vec<_> = rt
             .bus
             .events
@@ -1549,12 +1546,7 @@ mod tests {
             .collect();
         assert_eq!(
             deal_slots,
-            vec![
-                TimingSlot::Resolve,
-                TimingSlot::Would,
-                TimingSlot::When,
-                TimingSlot::After
-            ]
+            vec![TimingSlot::Resolve, TimingSlot::When, TimingSlot::After]
         );
     }
 
