@@ -93,7 +93,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 | 神话阶段抽遭遇 | `seq.draw.encounter` 整段 G0–G4 | 无「这张阶段」专用树 |
 | 12160 显现正文 | 跑在 `seq.encounter.revelation` 里 | `Seq(nest 放毁灭 → if 没 CREATED 则 nest 创建涌动)` |
 | 卡面「gains surge」 | nest `seq.effect.register`（KEYWORD/LISTENER 模板） | 创建；**开火**仍是 `seq.keyword.surge` |
-| Forced – When you draw, take 1 horror | hook = `(seq.draw.investigator, WHEN)` | 树 = 造成 1 恐惧 |
+| Forced – When you draw, take 1 horror | hook = `(seq.draw.investigator, simultaneous, timing_word=when)` | 树 = 造成 1 恐惧 |
 | 事件「Draw 1 card. Then take 1 horror.」 | 树节点 nest `seq.draw.investigator` | `Seq(nest 抽牌, 恐惧)`；Then 不另开窗 |
 | Ward 取消显现 | hook 订显现相关可听时机 | Interrupt 节点 nest `seq.interrupt.cancel` |
 
@@ -185,7 +185,7 @@ AbilitySpec.effect             ← 卡牌正文 = 一棵 Composition（不是 se
 ```json
 {
   "register_as": "revelation",
-  "hook": { "sequence_id": "seq.encounter.revelation", "slot": "RESOLVE" },
+  "hook": { "sequence_id": "seq.encounter.revelation", "slot": "resolve" },
   "effect": {
     "template": "seq",
     "steps": [

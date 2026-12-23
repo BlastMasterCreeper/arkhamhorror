@@ -2,7 +2,7 @@
 
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md), [14-nested-sequences.md](14-nested-sequences.md), [06-registration-buff-model.md](06-registration-buff-model.md), [07-effect-primitives.md](07-effect-primitives.md)  
 > **符号记法**：[ArkhamDB 标准](../reference/arkham-symbol-notation.md)  
-> **状态**：v0.8.1 · 2026-12-23 — if / at / the first time 订同时拍；结算只留给效果落下；对照表见 15b
+> **状态**：v0.8.2 · 2026-12-23 — `slot` / `phase` 只写 `simultaneous` / `resolve` / `after`；原用语在 `timing_word`；对照表见 15b
 
 ---
 
@@ -10,7 +10,7 @@
 
 为卡牌能力订阅提供 **唯一权威的 Timing Entry Catalog**。卡面/魔典时点行文常不细；**转译时把语义钉死到 catalog**，不为原文买单。引擎以 catalog + Triggering Anchor Policy 为准，不临时 `emit_timing` 字符串。
 
-**已裁决（2026-12-23）：** 可听位置三类：**同时 → 结算 → 后**。时点用语含 **would / when / if / at / after**。**Would 是同时拍里的高优先级用语。** would / when / if / at / the first time 在同时拍听；用语优先级仍 would 0、when 1、if/at 2。结算拍只留给效果本身落下。after 听后。不再为 Would 单开流程头。用语优先级对照表由系统出具，见 [15b](15b-timing-word-priority.md)；翻译保留原词，运行时按表折算。下文不再把可听位置叫作「槽」。
+**已裁决（2026-12-23）：** 可听位置三类：**同时 → 结算 → 后**。IR `slot` / compiled `phase` 只写 `simultaneous` / `resolve` / `after`。原时点用语另放 `timing_word`：**would / when / if / at / after / the first time**。**Would 是同时拍里的高优先级用语。** would / when / if / at / the first time 的 slot 是同时；after 的 slot 是后；打出、显现、行动效果体的 slot 是结算。用语优先级仍 would 0、when 1、if/at 2、after 3。结算拍只留给效果本身落下。不再为 Would 单开流程头。用语优先级对照表由系统出具，见 [15b](15b-timing-word-priority.md)。机器字面统一小写。下文不再把可听位置叫作「槽」。
 
 ---
 
@@ -1753,6 +1753,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 日期 | 版本 | 说明 |
 |---|---|---|
 | 2026-10-20 | v0.6.20 | §4.0.5：时点→条件→nest；内联=无因果 then；同时=After 不得插组（正交） |
+| 2026-12-23 | v0.8.2 | `slot`/`phase` 只写可听位置；原用语进 `timing_word`；大小写统一小写 |
 | 2026-12-23 | v0.8.1 | if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.8.0 | 可听位置三类：同时 → 结算 → 后；would 是同时拍用语；对照表见 15b |
 | 2026-12-22 | v0.7.0 | 用语与可听时机分开；when/if/at 同拍；Would 头改写订 when；不再称槽 |

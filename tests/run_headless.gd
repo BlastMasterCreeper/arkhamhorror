@@ -4807,7 +4807,8 @@ func _test_adb_compile_12129_fire_forced() -> bool:
 		CardRegistry.has_triggered(&"12129")
 		and forced.get("template", "") == "deal_damage"
 		and forced.get("match_kind", "") == "investigation_phase_ends"
-		and str(forced.get("phase", "")).to_upper() == "WHEN"
+		and str(forced.get("phase", "")) == "simultaneous"
+		and str(forced.get("timing_word", "")) == "when"
 		and forced.get("target", "") == "non_elite_with_health_at_attached_location"
 	)
 
@@ -5805,7 +5806,7 @@ func _test_adb_loader_then_costs() -> bool:
 	var spec := {
 		"ability_id": "play:cost_then",
 		"ability_kind": "play",
-		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 		"condition": {"always": null},
 		"costs": [
 			{
@@ -5909,7 +5910,7 @@ func _test_adb_loader_if_exec() -> bool:
 	var spec := {
 		"ability_id": "forced:if",
 		"ability_kind": "forced",
-		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 		"condition": {"always": null},
 		"costs": [],
 		"effects": [
@@ -5963,7 +5964,7 @@ func _test_adb_spend_token_cost() -> bool:
 	var spec := {
 		"ability_id": "action:ammo",
 		"ability_kind": "action",
-		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 		"condition": {"always": null},
 		"costs": [
 			{
@@ -6021,7 +6022,7 @@ func _test_adb_skill_test_st7_take_control() -> bool:
 	var spec := {
 		"ability_id": "action:parley",
 		"ability_kind": "action",
-		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 		"condition": {"not": {"controlled_by_player": {"lit": str(lita_id)}}},
 		"costs": [],
 		"effects": [
@@ -6118,7 +6119,7 @@ func _test_adb_lita_parley_ir() -> bool:
 			"ability_id": "action:parley",
 			"ability_kind": "action",
 			"action_type": "parley",
-			"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+			"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 			"condition": parley.ir_condition,
 			"costs": [],
 			"effects": [
@@ -6603,7 +6604,7 @@ func _test_adb_on_begin_this_skill_test() -> bool:
 	var spec := {
 		"ability_id": "action:on_begin",
 		"ability_kind": "action",
-		"hook": {"flow_id": "seq.ability.resolve", "slot": "RESOLVE"},
+		"hook": {"flow_id": "seq.ability.resolve", "slot": "resolve"},
 		"costs": [],
 		"effects": [
 			{
@@ -7032,7 +7033,8 @@ func _test_adb_compile_12132() -> bool:
 		and entry.get("template", "") == "take_horror"
 		and entry.get("target", "") == "each_at_source_location"
 		and entry.get("match_kind", "") == "enemy_defeated"
-		and str(entry.get("phase", "")).to_upper() == "WHEN"
+		and str(entry.get("phase", "")) == "simultaneous"
+		and str(entry.get("timing_word", "")) == "when"
 		and entry.get("status", "") == "full"
 		and CardRegistry.has_triggered(&"12132")
 	)
@@ -9923,7 +9925,7 @@ func _test_bag_wire_compile_12068() -> bool:
 	var entry: Dictionary = compiled[0]
 	if str(entry.get("match_kind", "")) != "reveal_chaos_token":
 		return false
-	if str(entry.get("phase", "")).to_upper() != "WOULD":
+	if str(entry.get("phase", "")) != "simultaneous" or str(entry.get("timing_word", "")) != "would":
 		return false
 	if str(entry.get("template", "")) != "seq":
 		return false
@@ -13270,7 +13272,7 @@ func _test_timing_if_at_when_same_beat() -> bool:
 		{
 			"ability_id": "when:0",
 			"ability_kind": "forced",
-			"hook": {"flow_id": "seq.effect.deal", "slot": "WHEN"},
+			"hook": {"flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "when"},
 			"effects": [{"pass": true}],
 		},
 		&"inv_1",
@@ -13281,7 +13283,7 @@ func _test_timing_if_at_when_same_beat() -> bool:
 		{
 			"ability_id": "if:0",
 			"ability_kind": "forced",
-			"hook": {"flow_id": "seq.effect.deal", "slot": "IF"},
+			"hook": {"flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "if"},
 			"effects": [{"pass": true}],
 		},
 		&"inv_1",
@@ -13292,7 +13294,7 @@ func _test_timing_if_at_when_same_beat() -> bool:
 		{
 			"ability_id": "at:0",
 			"ability_kind": "forced",
-			"hook": {"flow_id": "seq.effect.deal", "slot": "AT"},
+			"hook": {"flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "at"},
 			"effects": [{"pass": true}],
 		},
 		&"inv_1",
@@ -13303,7 +13305,7 @@ func _test_timing_if_at_when_same_beat() -> bool:
 		{
 			"ability_id": "would:0",
 			"ability_kind": "forced",
-			"hook": {"flow_id": "seq.effect.deal", "slot": "WOULD"},
+			"hook": {"flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "would"},
 			"effects": [{"pass": true}],
 		},
 		&"inv_1",
@@ -13390,7 +13392,8 @@ func _test_timing_wording_split() -> bool:
 			"ability_kind": "forced",
 			"hook": {
 				"flow_id": "seq.effect.deal",
-				"slot": "If each remaining investigator is defeated",
+				"slot": "simultaneous",
+				"timing_word": "If each remaining investigator is defeated",
 			},
 			"effects": [{"pass": true}],
 		},
@@ -13404,7 +13407,8 @@ func _test_timing_wording_split() -> bool:
 			"ability_kind": "forced",
 			"hook": {
 				"flow_id": "seq.effect.move",
-				"slot": "The first time you move each turn",
+				"slot": "simultaneous",
+				"timing_word": "The first time you move each turn",
 			},
 			"effects": [{"pass": true}],
 		},
@@ -13416,7 +13420,7 @@ func _test_timing_wording_split() -> bool:
 		{
 			"ability_id": "would:word",
 			"ability_kind": "forced",
-			"hook": {"flow_id": "seq.effect.deal", "slot": "would"},
+			"hook": {"flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "would"},
 			"effects": [{"pass": true}],
 		},
 		&"inv_1",

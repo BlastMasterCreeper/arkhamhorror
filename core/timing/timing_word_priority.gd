@@ -47,6 +47,9 @@ static func split_wording(raw: Variant) -> Dictionary:
 	if text == "":
 		return out
 	var lower := text.to_lower()
+	if lower == "simultaneous" or text == "同时" or text == "后":
+		out["word"] = &""
+		return out
 	## 短语：the first time …
 	if lower.begins_with("the first time") or lower.begins_with("first time"):
 		out["first_time"] = true
@@ -83,7 +86,7 @@ static func split_wording(raw: Variant) -> Dictionary:
 			out["word"] = &"at"
 		"AFTER":
 			out["word"] = &"after"
-		"RESOLVE":
+		"RESOLVE", "SIMULTANEOUS":
 			out["word"] = &""
 		_:
 			if lower.begins_with("whenever"):

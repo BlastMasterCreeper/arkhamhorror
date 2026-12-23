@@ -183,7 +183,8 @@
         "template": "take_damage",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -239,7 +240,8 @@
         "trigger": "After you successfully investigate",
         "template": "draw",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "elder_sign": {
@@ -891,7 +893,8 @@
         "trigger": "After you defeat an enemy, exhaust Logan Hastings",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -1237,7 +1240,8 @@
         "trigger": "After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -1690,7 +1694,8 @@
         "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -1827,7 +1832,8 @@
         "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -2084,7 +2090,8 @@
         "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "either",
-        "take_self": true
+        "take_self": true,
+        "timing_word": "after"
       }
     ]
   },
@@ -2350,8 +2357,9 @@
         ],
         "translation": "full_expand",
         "match_kind": "reveal_chaos_token",
-        "phase": "would",
-        "timing": "would_reveal_chaos_token"
+        "phase": "simultaneous",
+        "timing": "would_reveal_chaos_token",
+        "timing_word": "would"
       }
     ],
     "uses": {
@@ -3102,7 +3110,8 @@
         "trigger": "When the investigation phase ends, if The Nameless Lurker is ready and has no doom on it",
         "template": "place_doom_on_source",
         "amount": 1,
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ],
     "spawn_instruction": {
@@ -3174,7 +3183,8 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       },
       {
         "segment_index": 2,
@@ -3257,7 +3267,8 @@
         "template": "take_damage",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       },
       {
         "segment_index": 2,
@@ -3339,7 +3350,8 @@
         "template": "take_damage",
         "amount": 1,
         "direct": false,
-        "phase": "the first time"
+        "phase": "simultaneous",
+        "timing_word": "the first time"
       },
       {
         "segment_index": 2,

@@ -401,7 +401,7 @@ FAQ（2024-03）：Chuck 给的 Fast **不能**用来在回合外打出——须
 
 | 句 | 译法 |
 |---|---|
-| Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, WOULD)`** + Cond 目标与控制者同地点 |
+| Play when an enemy would attack … at your location | hook **`(seq.enemy.attack, simultaneous, timing_word=would)`** + Cond 目标与控制者同地点 |
 | Cancel that attack | Nest `seq.interrupt.cancel` @ current sequence |
 
 （对齐 **12026** Counterattack 的 Cancel 锚。）

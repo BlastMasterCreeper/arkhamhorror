@@ -17,7 +17,7 @@ enum AbilityKind {
 var id: StringName = &""
 var match_kind: StringName = &""
 var phase: AhcEnums.SequencePhase = AhcEnums.SequencePhase.AFTER
-## 时点用语：`would` | `when` | `if` | `at` | `after`。
+## 时点用语：`would` | `when` | `if` | `at` | `after` | `the first time`。
 var timing_word: StringName = &"after"
 ## 兼容旧字段；would 已是用语。
 var rewrite_head: bool = false
@@ -168,11 +168,12 @@ static func from_registry_unit(
 	desc.match_kind = unit.get("match_kind", &"") as StringName
 	if unit.has("listen_raw"):
 		desc.apply_hook_listen(unit.get("listen_raw"))
+	elif unit.has("timing_word") and str(unit.get("timing_word", "")) != "":
+		desc.apply_hook_listen(unit.get("timing_word"))
 	else:
 		desc.apply_hook_listen(unit.get("phase", AhcEnums.SequencePhase.AFTER))
 	if unit.has("timing_word") and str(unit.get("timing_word", "")) != "":
-		desc.timing_word = StringName(str(unit.get("timing_word")))
-		desc.phase = TimingWordPriority.phase_for_word(desc.timing_word)
+		desc.apply_hook_listen(unit.get("timing_word"))
 	desc.first_time = bool(unit.get("first_time", desc.first_time))
 	desc.first_time_each_turn = bool(unit.get("first_time_each_turn", desc.first_time_each_turn))
 	desc.controller_id = controller_id
@@ -256,6 +257,25 @@ func apply_listen_from_phase(raw_phase: AhcEnums.SequencePhase) -> void:
 	apply_hook_listen(raw_phase)
 
 
+## IR hook：`slot` 只写可听位置；原用语在 `timing_word`。旧字面仍可装载。
+func apply_hook(hook: Dictionary) -> void:
+	var slot_raw: Variant = hook.get("slot", "after")
+	var word_raw := str(hook.get("timing_word", "")).strip_edges()
+	var slot_code := str(slot_raw).strip_edges()
+	var slot_lower := slot_code.to_lower()
+	if (
+		slot_lower == "resolve"
+		or slot_code.to_upper() == "RESOLVE"
+		or slot_code == "结算"
+	):
+		apply_hook_listen("resolve")
+		return
+	if word_raw != "":
+		apply_hook_listen(word_raw)
+		return
+	apply_hook_listen(slot_raw)
+
+
 ## IR / 注册表听点：按 15b 对照表折算原用语。
 func apply_hook_listen(raw: Variant) -> void:
 	rewrite_head = false
@@ -273,9 +293,18 @@ func apply_hook_listen(raw: Variant) -> void:
 		phase = TimingWordPriority.phase_for_word(timing_word)
 		return
 	var code := str(raw).strip_edges()
-	if code.to_upper() == "RESOLVE":
+	var lower := code.to_lower()
+	if lower == "resolve" or code.to_upper() == "RESOLVE" or code == "结算":
 		phase = AhcEnums.SequencePhase.RESOLVE
 		timing_word = &""
+		return
+	if lower == "simultaneous" or code == "同时":
+		phase = AhcEnums.SequencePhase.WHEN
+		timing_word = &"when"
+		return
+	if code == "后":
+		phase = AhcEnums.SequencePhase.AFTER
+		timing_word = &"after"
 		return
 	var split := TimingWordPriority.split_wording(code)
 	timing_word = split.get("word", &"") as StringName

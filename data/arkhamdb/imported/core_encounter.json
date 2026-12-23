@@ -85,7 +85,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -188,7 +188,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -268,7 +268,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.phase_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "all": [
@@ -314,7 +315,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "eq": [
@@ -347,7 +349,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -408,7 +410,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -497,7 +499,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -567,7 +569,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -708,7 +710,8 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "ability_spec_ir": [
@@ -717,7 +720,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -812,7 +816,8 @@
         "template": "take_damage",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "ability_spec_ir": [
@@ -821,7 +826,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -935,7 +941,7 @@
         "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1044,7 +1050,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1079,7 +1085,8 @@
         "ability_kind": "reaction",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "when"
+          "slot": "simultaneous",
+          "timing_word": "when"
         },
         "condition": {
           "all": [
@@ -1145,7 +1152,7 @@
         "action_type": "parley",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "not": {
@@ -1390,7 +1397,7 @@
         "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1462,7 +1469,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1551,7 +1558,7 @@
         "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1614,7 +1621,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1648,7 +1655,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -1725,7 +1732,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1851,7 +1858,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1918,7 +1925,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -1989,7 +1996,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2057,7 +2064,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2144,7 +2151,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2211,7 +2218,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2270,7 +2277,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2344,7 +2351,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -2505,7 +2513,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2582,7 +2590,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2684,7 +2692,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2821,7 +2829,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "when"
+          "slot": "simultaneous",
+          "timing_word": "when"
         },
         "condition": {
           "eq": [
@@ -2904,7 +2913,7 @@
         "action_type": "parley",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -2990,7 +2999,7 @@
         "action_type": "parley",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -3074,7 +3083,7 @@
         "action_type": "parley",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -3158,7 +3167,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.evade",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "eq": [
@@ -3245,7 +3255,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3321,7 +3331,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -3378,7 +3388,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3480,7 +3490,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.agenda.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3543,7 +3553,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3614,7 +3624,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3686,7 +3696,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -3762,7 +3772,7 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.act.advance",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "eq": [
@@ -3856,7 +3866,7 @@
         "action_type": "resign",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -3921,7 +3931,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -4058,7 +4069,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.effect.move",
-          "slot": "when"
+          "slot": "simultaneous",
+          "timing_word": "when"
         },
         "condition": {
           "all": [
@@ -4165,7 +4177,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -4223,7 +4235,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -4281,7 +4293,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -4348,7 +4360,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -4456,7 +4468,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "all": [
@@ -4574,7 +4587,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.turn.end",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "always": null
@@ -4599,7 +4613,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "cmp": {
@@ -4680,7 +4694,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -4954,7 +4968,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5045,7 +5059,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5160,7 +5174,8 @@
             "template": "discard_source"
           }
         },
-        "phase": "at"
+        "phase": "simultaneous",
+        "timing_word": "at"
       }
     ],
     "ability_spec_ir": [
@@ -5169,7 +5184,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5199,7 +5214,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5225,7 +5240,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.turn.end",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "eq": [
@@ -5338,7 +5354,8 @@
         "status": "effect_only",
         "trigger": "At the end of the round",
         "template": "discard_source",
-        "phase": "at"
+        "phase": "simultaneous",
+        "timing_word": "at"
       }
     ],
     "ability_spec_ir": [
@@ -5347,7 +5364,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5377,7 +5394,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5402,7 +5419,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "eq": [
@@ -5471,7 +5489,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5543,7 +5561,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5701,7 +5719,8 @@
         "status": "effect_only",
         "trigger": "After attached location is successfully investigated",
         "template": "discard_source",
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "ability_spec_ir": [
@@ -5710,7 +5729,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5741,7 +5760,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -5772,7 +5791,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.skill_test.st_6_determine",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -5864,7 +5884,8 @@
         "trigger": "After Acolyte enters play",
         "template": "place_doom_on_source",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "spawn_instruction": {
@@ -5877,7 +5898,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.zone.move",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "all": [
@@ -5988,7 +6010,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.phase_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "all": [
@@ -6072,7 +6095,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6172,7 +6195,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "test_kind": "evasion_attempt"
@@ -6234,7 +6257,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6385,7 +6408,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6411,7 +6434,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6440,7 +6463,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6548,7 +6571,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "cmp": {
@@ -6646,7 +6669,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -6761,7 +6784,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.attack",
-          "slot": "when"
+          "slot": "simultaneous",
+          "timing_word": "when"
         },
         "condition": {
           "eq": [
@@ -6890,7 +6914,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -7027,7 +7051,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.framework.round_boundary",
-          "slot": "at"
+          "slot": "simultaneous",
+          "timing_word": "at"
         },
         "condition": {
           "eq": [
@@ -7114,7 +7139,8 @@
         "amount": 1,
         "direct": false,
         "target": "each_at_source_location",
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ],
     "ability_spec_ir": [
@@ -7123,7 +7149,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.enemy.defeat",
-          "slot": "when"
+          "slot": "simultaneous",
+          "timing_word": "when"
         },
         "condition": {
           "eq": [
@@ -7216,7 +7243,8 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "prey_instruction": {
@@ -7231,7 +7259,8 @@
         "ability_kind": "forced",
         "hook": {
           "flow_id": "seq.engage",
-          "slot": "after"
+          "slot": "after",
+          "timing_word": "after"
         },
         "condition": {
           "eq": [
@@ -7337,7 +7366,7 @@
         "ability_kind": "revelation",
         "hook": {
           "flow_id": "seq.encounter.revelation",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -7367,7 +7396,7 @@
         "ability_kind": "constant",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null
@@ -7406,7 +7435,7 @@
         "ability_kind": "action",
         "hook": {
           "flow_id": "seq.ability.resolve",
-          "slot": "RESOLVE"
+          "slot": "resolve"
         },
         "condition": {
           "always": null

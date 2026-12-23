@@ -1,10 +1,10 @@
 # 15b — 时点用语优先级对照表
 
 > **依赖**：[15-timing-entry-catalog.md](15-timing-entry-catalog.md)、[06-ability-initiation.md](06-ability-initiation.md)  
-> **状态**：v1.1.0 · 2026-12-23 — if / at / the first time 订同时拍；结算拍只留给效果落下  
+> **状态**：v1.2.0 · 2026-12-23 — `slot` / `phase` 只写可听位置；原用语另放 `timing_word`；机器字面统一小写  
 > **代码**：Godot `core/timing/timing_word_priority.gd` · Rust `arkham_rules/src/seq/mod.rs` `TimingWord`
 
-本表由系统根据已裁口径与魔典用语出具。翻译字段保留原词（`would` / `when` / `if` / `at` / `after` / `the first time` 等），**不**改成纯数字。装载器查本表，得到可听位置与用语优先级。
+本表由系统根据已裁口径与魔典用语出具。翻译保留原词（`would` / `when` / `if` / `at` / `after` / `the first time`），写在 `timing_word`，**不**写进 `slot` / `phase`，也**不**改成纯数字。装载器查本表，得到可听位置与用语优先级。
 
 ## 1. 可听位置
 
@@ -14,11 +14,15 @@
 同时 → 结算 → 后
 ```
 
-| 可听位置 | 含义 |
-|---|---|
-| **同时** | 触发条件发起之后、效果尚未落下之前。`would` / `when` / `if` / `at` / `the first time` 在此听 |
-| **结算** | 效果本身落下。时点用语不在此听 |
-| **后** | 整组（含 when 嵌套）完成后。`after` 在此听 |
+| 可听位置 | IR `slot` / compiled `phase` | 含义 |
+|---|---|---|
+| **同时** | `simultaneous` | 触发条件发起之后、效果尚未落下之前。`would` / `when` / `if` / `at` / `the first time` 在此听 |
+| **结算** | `resolve` | 效果本身落下。打出、显现、行动效果体订此位置。时点用语不在此听 |
+| **后** | `after` | 整组（含 when 嵌套）完成后。`after` 在此听 |
+
+`slot` / `phase` **只**写这三类。`when` / `if` / `at` / `would` 不进 `slot`。
+
+大小写统一为**小写**。检定砖名 `ST_1_BEGIN` … `ST_8_END` 仍是 API 名，不是时点用语。
 
 不再把可听位置叫作时点槽。不再为 Would 单开流程头。
 
@@ -28,15 +32,15 @@
 
 `would` / `when` / `if` / `at` / `the first time` **都听同时拍**。用语优先级仍分档：`would` 0、`when` 1、`if` / `at` 2。结算拍只留给效果本身落下。`after` 听后。
 
-| 原用语 | 可听位置 | 用语优先级 |
+| 原用语 `timing_word` | 可听位置 `slot` | 用语优先级 |
 |---|---|---:|
-| `would` | 同时 | **0** |
-| `when` | 同时 | **1** |
-| `whenever` | 同时 | **1**（按 `when`） |
-| `if` | 同时 | **2** |
-| `at` | 同时 | **2** |
-| `after` | 后 | **3** |
-| `the first time` | 同时（见 §3） | （见 §3） |
+| `would` | `simultaneous` | **0** |
+| `when` | `simultaneous` | **1** |
+| `whenever` | `simultaneous` | **1**（按 `when`） |
+| `if` | `simultaneous` | **2** |
+| `at` | `simultaneous` | **2** |
+| `after` | `after` | **3** |
+| `the first time` | `simultaneous`（见 §3） | （见 §3） |
 
 对应关系：
 
@@ -55,7 +59,17 @@
 | `the first time` / `The first time …` | 可听位置同时；无其它用语时按 `when`（优先级 1） | `first_time`；若写 `each turn` 再加每回合一次 |
 | `when` / `would` / `at` / `after` | 按 §2 | 不把时点写进条件 |
 
-已译卡的翻译 JSON 写原词（`would` / `when` / `if` / `at` / `after` / `the first time`）。`RESOLVE` 不是时点用语，仍表示框架/显现/打出效果体砖。装载器仍接受旧 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER`），折算结果相同。
+已译卡：
+
+```json
+{ "flow_id": "seq.enemy.attack", "slot": "simultaneous", "timing_word": "when" }
+{ "flow_id": "seq.enemy.defeat", "slot": "after", "timing_word": "after" }
+{ "flow_id": "seq.ability.resolve", "slot": "resolve" }
+```
+
+compiled `phase` 同样只写 `simultaneous` / `resolve` / `after`；原词在 `timing_word`。
+
+装载器仍接受旧 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER` / `RESOLVE`，以及把原词写在 `slot` 里的过渡写法），折算到上表位置与用语。
 
 ## 4. 优先级两维
 
@@ -66,11 +80,11 @@
 
 ## 5. 兼容字面
 
-| 翻译字面 | 折算原用语 |
+| 旧字面 | 折算 |
 |---|---|
-| `WOULD` / `would` | `would` |
-| `WHEN` / `when` | `when` |
-| `IF` / `if` | `if` |
-| `AT` / `at` | `at` |
-| `AFTER` / `after` | `after` |
-| `RESOLVE` | 结算砖（框架/显现/打出效果体），不是时点用语 |
+| `WOULD` / `would` 写在旧 `slot` | `slot=simultaneous`，`timing_word=would` |
+| `WHEN` / `when` | `slot=simultaneous`，`timing_word=when` |
+| `IF` / `if` | `slot=simultaneous`，`timing_word=if` |
+| `AT` / `at` | `slot=simultaneous`，`timing_word=at` |
+| `AFTER` / `after`（旧：用语写在 slot） | `slot=after`，`timing_word=after` |
+| `RESOLVE` | `slot=resolve` |

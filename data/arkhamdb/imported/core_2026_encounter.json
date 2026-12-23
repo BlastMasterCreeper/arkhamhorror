@@ -253,7 +253,8 @@
         "definition_id": "12129",
         "match_kind": "mythos_place_doom",
         "phase": "after",
-        "timing": "after_mythos_place_doom"
+        "timing": "after_mythos_place_doom",
+        "timing_word": "after"
       }
     ]
   },
@@ -763,7 +764,8 @@
         "mode": "choose",
         "match_kind": "discover_clue",
         "phase": "after",
-        "timing": "after_discover_clue"
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -816,7 +818,8 @@
         "amount": 1,
         "match_kind": "discover_clue",
         "phase": "after",
-        "timing": "after_discover_clue"
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -966,7 +969,8 @@
         "at": "controlled_assets",
         "match_kind": "enemy_attack",
         "phase": "after",
-        "timing": "after_enemy_attack"
+        "timing": "after_enemy_attack",
+        "timing_word": "after"
       }
     ]
   },
@@ -1142,7 +1146,8 @@
         "direct": false,
         "match_kind": "discover_clue",
         "phase": "after",
-        "timing": "after_discover_clue"
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       },
       {
         "segment_index": 2,
@@ -1455,8 +1460,9 @@
         "direct": true,
         "target": "non_elite_with_health_at_attached_location",
         "match_kind": "investigation_phase_ends",
-        "phase": "when",
-        "timing": "when_investigation_phase_ends"
+        "phase": "simultaneous",
+        "timing": "when_investigation_phase_ends",
+        "timing_word": "when"
       },
       {
         "segment_index": 2,
@@ -1642,8 +1648,9 @@
         "direct": false,
         "target": "each_at_source_location",
         "match_kind": "enemy_defeated",
-        "phase": "when",
-        "timing": "when_enemy_defeated"
+        "phase": "simultaneous",
+        "timing": "when_enemy_defeated",
+        "timing_word": "when"
       }
     ]
   },
@@ -1883,7 +1890,8 @@
         "template": "take_damage",
         "amount": 1,
         "direct": false,
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       },
       {
         "segment_index": 2,
@@ -2259,7 +2267,8 @@
         "amount": 1,
         "match_kind": "discover_clue",
         "phase": "after",
-        "timing": "after_discover_clue"
+        "timing": "after_discover_clue",
+        "timing_word": "after"
       }
     ]
   },
@@ -2884,7 +2893,8 @@
         "status": "effect_only",
         "trigger": "When the round ends",
         "template": "discard_source",
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -3154,7 +3164,8 @@
             }
           }
         ],
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ],
     "prey_instruction": {
@@ -3989,7 +4000,8 @@
         "trigger": "After you enter this location",
         "template": "lose_action",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -4042,7 +4054,8 @@
         "template": "take_horror",
         "amount": 1,
         "direct": false,
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4093,7 +4106,8 @@
         "trigger": "When you end your turn at this location",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4149,7 +4163,8 @@
         "investigator": "controller",
         "amount": 1,
         "mode": "choose",
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -4206,7 +4221,8 @@
         "trigger": "After this enemy enters play",
         "template": "place_doom_on_source",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -4265,7 +4281,8 @@
         "trigger": "When the round ends",
         "template": "place_doom_nearest_to_source",
         "amount": 1,
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },

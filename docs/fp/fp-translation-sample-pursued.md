@@ -26,14 +26,14 @@
 
 | | |
 |---|---|
-| hook | `(seq.enter_hand, RESOLVE)` — 玩家弱点入手显现入口（≠遭遇 `seq.encounter.revelation`） |
+| hook | `(seq.enter_hand, resolve)` — 玩家弱点入手显现入口（≠遭遇 `seq.encounter.revelation`） |
 | effect | Nest **`seq.zone.move`** → `controller_threat_area`（进场是区划结果，不铸 `seq.effect.enter_play`） |
 
 ### 2.2 `forced:1`
 
 | | |
 |---|---|
-| hook | `(seq.zone.move, AFTER)` — 印刷 *After*；与 12036 的 *when*/WHEN 同一步不同槽 |
+| hook | `(seq.zone.move, after, timing_word=after)` — 印刷 *After*；与 12036 的 *when* 同一步、不同 `timing_word` |
 | condition | `proj(step.subject, card_type)=enemy` ∧ `destination=location_of(controller)` — 印刷类型（`seq.zone.move`）；≠ `subject_kind` |
 | effect | `seq.effect.deal`（`kind: horror`）×1 |
 
@@ -41,7 +41,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.ability.resolve, RESOLVE)` |
+| hook | `(seq.ability.resolve, resolve)` |
 | costs | `[]` — 印刷 \[action\]\[action\] = Activate **通道** ×2，不进 AbilitySpec |
 | effect | Nest `seq.effect.discard_card` card=`self` |
 
@@ -55,7 +55,8 @@
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -92,5 +93,5 @@
 
 | 卡 | hook | limit | effect |
 |---|---|---|---|
-| 12103 | `(seq.effect.spend_resources, AFTER)` — 花费信封（核仍 lose_resources） | unlimited | `seq.effect.deal`（`kind: damage`） |
-| 12104 | `(seq.effect.move, AFTER)` + Cond `subject_kind=investigator ∧ subject=controller` | **`once_per: turn`** | `seq.effect.deal`（`kind: damage`） |
+| 12103 | `(seq.effect.spend_resources, after, timing_word=after)` — 花费信封（核仍 lose_resources） | unlimited | `seq.effect.deal`（`kind: damage`） |
+| 12104 | `(seq.effect.move, after, timing_word=after)` + Cond `subject_kind=investigator ∧ subject=controller` | **`once_per: turn`** | `seq.effect.deal`（`kind: damage`） |

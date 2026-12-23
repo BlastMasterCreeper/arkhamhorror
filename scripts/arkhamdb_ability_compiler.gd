@@ -577,9 +577,11 @@ static func _register_entry(definition_id: StringName, entry: Dictionary) -> boo
 		var match_kind := StringName(str(entry.get("match_kind", "")))
 		if match_kind == &"":
 			return false
-		var listen_raw: Variant = entry.get("phase", "AFTER")
+		var listen_raw: Variant = entry.get("timing_word", "")
+		if str(listen_raw).strip_edges() == "":
+			listen_raw = entry.get("phase", "after")
 		var trigger_text := str(entry.get("trigger", "")).strip_edges()
-		if trigger_text != "":
+		if str(entry.get("timing_word", "")).strip_edges() == "" and trigger_text != "":
 			var split := TimingWordPriority.split_wording(trigger_text)
 			if str(split.get("word", "")) != "":
 				listen_raw = trigger_text

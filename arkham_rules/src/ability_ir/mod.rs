@@ -53,23 +53,36 @@ pub enum ActionTypeIr {
     Resign,
 }
 
-/// L0 subscription slot — envelope TimingSlot **or** skill-test brick.
+/// L0 subscription slot — listenable position **or** skill-test brick.
 ///
-/// ST.6 uses Grimoire *Determine* (`ST_6_DETERMINE`). Legacy runtime string
-/// `ST_6_RESOLVE_RESULT` is **not** accepted here.
+/// Envelope slots write only the three listenable positions:
+/// `simultaneous` / `resolve` / `after`. Original timing words live in
+/// [`AbilityHookIr::timing_word`]. ST.6 uses Grimoire *Determine*
+/// (`ST_6_DETERMINE`). Legacy runtime string `ST_6_RESOLVE_RESULT` is **not**
+/// accepted here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HookSlot {
-    #[serde(rename = "WOULD", alias = "would", alias = "Would")]
-    Would,
-    #[serde(rename = "WHEN", alias = "when", alias = "When", alias = "whenever")]
-    When,
-    #[serde(rename = "IF", alias = "if", alias = "If")]
-    If,
-    #[serde(rename = "AT", alias = "at", alias = "At")]
-    At,
-    #[serde(rename = "RESOLVE", alias = "resolve")]
+    #[serde(
+        rename = "simultaneous",
+        alias = "同时",
+        alias = "WHEN",
+        alias = "when",
+        alias = "When",
+        alias = "WOULD",
+        alias = "would",
+        alias = "Would",
+        alias = "IF",
+        alias = "if",
+        alias = "If",
+        alias = "AT",
+        alias = "at",
+        alias = "At",
+        alias = "whenever"
+    )]
+    Simultaneous,
+    #[serde(rename = "resolve", alias = "RESOLVE", alias = "Resolve", alias = "结算")]
     Resolve,
-    #[serde(rename = "AFTER", alias = "after", alias = "After")]
+    #[serde(rename = "after", alias = "AFTER", alias = "After", alias = "后")]
     After,
     #[serde(rename = "ST_1_BEGIN")]
     St1Begin,
@@ -92,12 +105,9 @@ pub enum HookSlot {
 impl HookSlot {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Would => "WOULD",
-            Self::When => "WHEN",
-            Self::If => "IF",
-            Self::At => "AT",
-            Self::Resolve => "RESOLVE",
-            Self::After => "AFTER",
+            Self::Simultaneous => "simultaneous",
+            Self::Resolve => "resolve",
+            Self::After => "after",
             Self::St1Begin => "ST_1_BEGIN",
             Self::St2Commit => "ST_2_COMMIT",
             Self::St3Reveal => "ST_3_REVEAL",
@@ -129,26 +139,13 @@ impl HookSlot {
         Some(step.as_str())
     }
 
-    /// would / when / if / at 订同时拍。RESOLVE 是效果落下砖。AFTER 为后。
+    /// 同时 / 结算 / 后。ST 砖不是信封可听位置。
     pub fn to_timing_slot(self) -> Option<crate::seq::TimingSlot> {
         use crate::seq::TimingSlot;
         Some(match self {
-            Self::Would | Self::When | Self::If | Self::At => TimingSlot::When,
+            Self::Simultaneous => TimingSlot::When,
             Self::Resolve => TimingSlot::Resolve,
             Self::After => TimingSlot::After,
-            _ => return None,
-        })
-    }
-
-    /// 时点用语（15b）。Would 是用语。
-    pub fn timing_word(self) -> Option<crate::seq::TimingWord> {
-        use crate::seq::TimingWord;
-        Some(match self {
-            Self::Would => TimingWord::Would,
-            Self::When => TimingWord::When,
-            Self::If => TimingWord::If,
-            Self::At => TimingWord::At,
-            Self::After => TimingWord::After,
             _ => return None,
         })
     }
@@ -159,11 +156,141 @@ impl HookSlot {
     }
 }
 
+/// 原时点用语（15b）。翻译保留原词，不写进 `slot`。
+pub fn canonical_timing_word(raw: &str) -> Option<String> {
+    let text = raw.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let lower = text.to_ascii_lowercase();
+    if lower.starts_with("the first time") || lower.starts_with("first time") {
+        return Some("the first time".into());
+    }
+    if lower == "if" || lower.starts_with("if ") {
+        return Some("if".into());
+    }
+    if lower.contains("would") {
+        return Some("would".into());
+    }
+    if lower.starts_with("whenever") || lower.starts_with("when") || lower == "when" {
+        return Some("when".into());
+    }
+    if lower == "at" || lower.starts_with("at ") {
+        return Some("at".into());
+    }
+    if lower.starts_with("after") {
+        return Some("after".into());
+    }
+    match lower.as_str() {
+        "would" | "when" | "if" | "at" | "after" | "the first time" => Some(lower),
+        _ => None,
+    }
+}
+
+fn listen_slot_for_word(word: &str) -> HookSlot {
+    match word {
+        "after" => HookSlot::After,
+        _ => HookSlot::Simultaneous,
+    }
+}
+
+fn legacy_word_from_slot_literal(raw: &str) -> Option<String> {
+    canonical_timing_word(raw)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct AbilityHookIrWire {
+    flow_id: FlowId,
+    slot: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    timing_word: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AbilityHookIr {
     pub flow_id: FlowId,
     pub slot: HookSlot,
+    pub timing_word: Option<String>,
+}
+
+impl AbilityHookIr {
+    pub fn timing_word_enum(&self) -> Option<crate::seq::TimingWord> {
+        use crate::seq::TimingWord;
+        match self.timing_word.as_deref() {
+            Some("would") => Some(TimingWord::Would),
+            Some("when") | Some("the first time") => Some(TimingWord::When),
+            Some("if") => Some(TimingWord::If),
+            Some("at") => Some(TimingWord::At),
+            Some("after") => Some(TimingWord::After),
+            _ => None,
+        }
+    }
+}
+
+impl Serialize for AbilityHookIr {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        AbilityHookIrWire {
+            flow_id: self.flow_id.clone(),
+            slot: self.slot.as_str().to_string(),
+            timing_word: self.timing_word.clone(),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for AbilityHookIr {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let wire = AbilityHookIrWire::deserialize(deserializer)?;
+        let slot = parse_hook_slot(&wire.slot).map_err(serde::de::Error::custom)?;
+        let mut timing_word = wire
+            .timing_word
+            .as_deref()
+            .and_then(canonical_timing_word);
+        if timing_word.is_none() {
+            timing_word = legacy_word_from_slot_literal(&wire.slot);
+        }
+        let slot = match (slot, timing_word.as_deref()) {
+            (HookSlot::Simultaneous | HookSlot::After, Some(word)) => listen_slot_for_word(word),
+            (other, _) => other,
+        };
+        if matches!(slot, HookSlot::Resolve) {
+            timing_word = None;
+        }
+        Ok(Self {
+            flow_id: wire.flow_id,
+            slot,
+            timing_word,
+        })
+    }
+}
+
+fn parse_hook_slot(raw: &str) -> Result<HookSlot, String> {
+    let text = raw.trim();
+    if let Some(word) = canonical_timing_word(text) {
+        return Ok(listen_slot_for_word(&word));
+    }
+    match text {
+        "simultaneous" | "同时" | "WHEN" | "when" | "When" | "WOULD" | "would" | "IF" | "if"
+        | "AT" | "at" | "whenever" => Ok(HookSlot::Simultaneous),
+        "resolve" | "RESOLVE" | "Resolve" | "结算" => Ok(HookSlot::Resolve),
+        "after" | "AFTER" | "After" | "后" => Ok(HookSlot::After),
+        "ST_1_BEGIN" => Ok(HookSlot::St1Begin),
+        "ST_2_COMMIT" => Ok(HookSlot::St2Commit),
+        "ST_3_REVEAL" => Ok(HookSlot::St3Reveal),
+        "ST_4_SYMBOL" => Ok(HookSlot::St4Symbol),
+        "ST_5_CALCULATE" => Ok(HookSlot::St5Calculate),
+        "ST_6_DETERMINE" => Ok(HookSlot::St6Determine),
+        "ST_7_APPLY" => Ok(HookSlot::St7Apply),
+        "ST_8_END" => Ok(HookSlot::St8End),
+        other => Err(format!("unknown hook.slot {other}")),
+    }
 }
 
 /// Skill-test kind for occasion predicates — not an action shell.
@@ -1420,6 +1547,23 @@ pub fn validate(spec: &AbilitySpecIr) -> Result<(), AbilityIrError> {
     if spec.hook.flow_id.is_empty() {
         return Err(AbilityIrError::EmptyFlowId);
     }
+    match spec.hook.slot {
+        HookSlot::Simultaneous | HookSlot::After => {
+            if spec.hook.timing_word.as_deref().unwrap_or("").is_empty() {
+                return Err(AbilityIrError::Serde(
+                    "hook.timing_word is required when slot is simultaneous or after".into(),
+                ));
+            }
+        }
+        HookSlot::Resolve => {
+            if spec.hook.timing_word.is_some() {
+                return Err(AbilityIrError::Serde(
+                    "hook.timing_word is not used on resolve".into(),
+                ));
+            }
+        }
+        _ => {}
+    }
     if is_retired_deal_flow(&spec.hook.flow_id) {
         return Err(AbilityIrError::Serde(format!(
             "hook.flow_id {} is retired; damage/horror hooks use seq.effect.deal",
@@ -2010,7 +2154,8 @@ pub const JOE_12004_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2053,7 +2198,7 @@ pub const EMERGENCY_CACHE_01088_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2087,7 +2232,7 @@ pub const HOT_STREAK_01557_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2116,7 +2261,7 @@ pub const EMERGENCY_CACHE_01693_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2159,7 +2304,7 @@ pub const DRAWN_TO_THE_FLAME_01564_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2207,7 +2352,7 @@ pub const WORKING_A_HUNCH_01537_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -2253,7 +2398,8 @@ pub const EVIDENCE_01522_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -2293,7 +2439,7 @@ pub const SNEAK_ATTACK_01552_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2343,7 +2489,7 @@ pub const EXTRA_AMMUNITION_01526_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2400,7 +2546,7 @@ pub const CRYPTIC_RESEARCH_01543_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -2450,7 +2596,8 @@ pub const PICKPOCKETING_01546_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -2499,7 +2646,8 @@ pub const RABBITS_FOOT_01575_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2543,7 +2691,7 @@ pub const SOUTHSIDE_01126_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2571,7 +2719,7 @@ pub const ST_MARYS_01128_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2602,7 +2750,7 @@ pub const DOWNTOWN_01130_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2630,7 +2778,7 @@ pub const DOWNTOWN_01131_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2659,7 +2807,8 @@ pub const ATTIC_01113_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2711,7 +2860,8 @@ pub const CELLAR_01114_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2772,7 +2922,7 @@ pub const BACKSTAB_01551_PLAY_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2872,7 +3022,8 @@ pub const LOOK_WHAT_I_FOUND_01579_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -2924,7 +3075,7 @@ pub const PARANOIA_01597_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -2954,7 +3105,7 @@ pub const DODGE_01523_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -2995,7 +3146,7 @@ pub const WARD_OF_PROTECTION_01565_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.draw.encounter.g1_draw",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -3086,7 +3237,7 @@ pub const CUNNING_DISTRACTION_01578_PLAY_JSON: &str = r#"{
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3123,7 +3274,7 @@ pub const ANCIENT_EVILS_01166_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3159,7 +3310,7 @@ pub const GRASPING_HANDS_01162_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3230,7 +3381,7 @@ pub const ROTTING_REMAINS_01163_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3301,7 +3452,7 @@ pub const ARKHAM_WOODS_01155_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3372,7 +3523,7 @@ pub const AUTOMATIC_45_01516_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3491,7 +3642,7 @@ pub const KNIFE_01586_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3583,7 +3734,7 @@ pub const KNIFE_01586_ACTION_DISCARD_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3707,7 +3858,7 @@ pub const FLASHLIGHT_01587_ACTION_JSON: &str = r#"{
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3811,7 +3962,7 @@ pub const BEAT_COP_01518_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3840,7 +3991,7 @@ pub const BEAT_COP_01518_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3897,7 +4048,7 @@ pub const STRAY_CAT_01576_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3955,7 +4106,7 @@ pub const DR_MILAN_01533_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -3984,7 +4135,8 @@ pub const DR_MILAN_01533_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -4027,7 +4179,7 @@ pub const GUARD_DOG_01521_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -4093,7 +4245,7 @@ pub const DARK_MEMORY_01513_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4130,7 +4282,7 @@ pub const DARK_MEMORY_01513_FORCED_JSON: &str = r#"{
   "active_zone": "hand",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -4198,7 +4350,7 @@ pub const FIRST_AID_01683_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4304,7 +4456,7 @@ pub const IVE_HAD_WORSE_01684_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -4370,7 +4522,7 @@ pub const SEEKING_ANSWERS_01685_PLAY_JSON: &str = r#"{
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4508,7 +4660,7 @@ pub const LOCKPICKS_01687_ACTION_JSON: &str = r#"{
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4675,7 +4827,7 @@ pub const DERRINGER_41_01688_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -4986,7 +5138,7 @@ pub const RITE_OF_SEEKING_01689_ACTION_JSON: &str = r#"{
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5113,7 +5265,7 @@ pub const AQUINNAH_01691_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -5192,7 +5344,7 @@ pub const EUCATASTROPHE_01692_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -5255,7 +5407,7 @@ pub const PARLOR_01115_ACTION_JSON: &str = r#"{
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5281,7 +5433,7 @@ pub const PREDATOR_OR_PREY_01121A_ACTION_JSON: &str = r#"{
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5309,7 +5461,7 @@ pub const TIME_IS_RUNNING_SHORT_01122_ACTION_JSON: &str = r#"{
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5337,7 +5489,7 @@ pub const MAIN_PATH_01149_ACTION_JSON: &str = r#"{
   "action_type": "resign",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5364,7 +5516,7 @@ pub const YOUR_HOUSE_01124_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5405,7 +5557,7 @@ pub const NORTHSIDE_01134_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5446,7 +5598,7 @@ pub const HUNTING_SHADOW_01135_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5511,7 +5663,7 @@ pub const FALSE_LEAD_01136_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -5621,7 +5773,8 @@ pub const ARKHAM_WOODS_01150_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -5750,7 +5903,8 @@ pub const GRAVEYARD_01133_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -5931,7 +6085,7 @@ pub const DYNAMITE_BLAST_01524_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6018,7 +6172,7 @@ pub const LUCKY_01580_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -6056,7 +6210,7 @@ pub const LUCKY_01584_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -6103,7 +6257,8 @@ pub const CLOSE_CALL_01583_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -6179,7 +6334,7 @@ pub const WOLF_MAN_DREW_01137_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -6216,7 +6371,7 @@ pub const PETER_WARREN_01139_ACTION_JSON: &str = r#"{
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6255,7 +6410,7 @@ pub const VICTORIA_DEVEREUX_01140_ACTION_JSON: &str = r#"{
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6293,7 +6448,8 @@ pub const RUTH_TURNER_01141_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -6328,7 +6484,8 @@ pub const ACOLYTE_01169_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -6391,7 +6548,7 @@ pub const GOAT_SPAWN_01180_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -6433,7 +6590,8 @@ pub const YOUNG_DEEP_ONE_01181_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.engage",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -6469,7 +6627,7 @@ pub const ARKHAM_WOODS_01151_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -6550,7 +6708,7 @@ pub const HOLY_ROSARY_01559_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6579,7 +6737,7 @@ pub const PHYSICAL_TRAINING_01517_FREE_0_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6619,7 +6777,7 @@ pub const PHYSICAL_TRAINING_01517_FREE_1_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6659,7 +6817,7 @@ pub const HYPERAWARENESS_01534_FREE_0_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6699,7 +6857,7 @@ pub const HYPERAWARENESS_01534_FREE_1_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6739,7 +6897,7 @@ pub const HARD_KNOCKS_01549_FREE_0_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6779,7 +6937,7 @@ pub const HARD_KNOCKS_01549_FREE_1_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6819,7 +6977,7 @@ pub const ARCANE_STUDIES_01562_FREE_0_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6859,7 +7017,7 @@ pub const ARCANE_STUDIES_01562_FREE_1_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6899,7 +7057,7 @@ pub const DIG_DEEP_01577_FREE_0_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6939,7 +7097,7 @@ pub const DIG_DEEP_01577_FREE_1_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -6979,7 +7137,7 @@ pub const BEAT_COP_01528_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7008,7 +7166,7 @@ pub const BEAT_COP_01528_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7075,7 +7233,7 @@ pub const FIRST_AID_01519_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7171,7 +7329,7 @@ pub const MAGNIFYING_GLASS_01530_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "investigation"
@@ -7200,7 +7358,7 @@ pub const MAGNIFYING_GLASS_01540_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "investigation"
@@ -7229,7 +7387,7 @@ pub const MAGNIFYING_GLASS_01540_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -7273,7 +7431,7 @@ pub const SWITCHBLADE_01544_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7383,7 +7541,7 @@ pub const DERRINGER_41_01547_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7524,7 +7682,7 @@ pub const BURGLARY_01545_ACTION_JSON: &str = r#"{
   "action_type": "investigate",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7595,7 +7753,7 @@ pub const AQUINNAH_01582_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -7676,7 +7834,7 @@ pub const POLICE_BADGE_01527_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7705,7 +7863,7 @@ pub const POLICE_BADGE_01527_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -7753,7 +7911,7 @@ pub const MEDICAL_TEXTS_01535_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7831,7 +7989,7 @@ pub const FORBIDDEN_KNOWLEDGE_01558_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -7894,7 +8052,8 @@ pub const SCAVENGING_01573_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -7974,7 +8133,7 @@ pub const MOB_ENFORCER_01601_ACTION_JSON: &str = r#"{
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8011,7 +8170,8 @@ pub const SILVER_TWILIGHT_ACOLYTE_01602_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -8047,7 +8207,7 @@ pub const VICIOUS_BLOW_01525_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8088,7 +8248,7 @@ pub const DEDUCTION_01539_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8124,7 +8284,7 @@ pub const OPPORTUNIST_01553_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_8_end",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -8169,7 +8329,7 @@ pub const FEARLESS_01567_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -8196,7 +8356,7 @@ pub const SURVIVAL_INSTINCT_01581_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8326,7 +8486,7 @@ pub const GUTS_01589_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -8352,7 +8512,7 @@ pub const PERCEPTION_01590_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -8378,7 +8538,7 @@ pub const OVERPOWER_01591_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -8404,7 +8564,7 @@ pub const MANUAL_DEXTERITY_01592_SKILL_JSON: &str = r#"{
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test.st_7_apply",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "success": true
@@ -8430,7 +8590,8 @@ pub const ROLAND_BANKS_01501_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -8472,7 +8633,7 @@ pub const ROLAND_BANKS_01501_ELDER_SIGN_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8525,7 +8686,7 @@ pub const DAISY_WALKER_01502_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -8555,7 +8716,7 @@ pub const DAISY_WALKER_01502_ELDER_SIGN_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8600,7 +8761,7 @@ pub const SKIDS_OTOOLE_01503_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -8645,7 +8806,7 @@ pub const SKIDS_OTOOLE_01503_ELDER_SIGN_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8690,7 +8851,8 @@ pub const AGNES_BAKER_01504_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -8758,7 +8920,7 @@ pub const AGNES_BAKER_01504_ELDER_SIGN_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8802,7 +8964,7 @@ pub const WENDY_ADAMS_01505_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "performing_is": "controller"
@@ -8882,7 +9044,7 @@ pub const WENDY_ADAMS_01505_ELDER_SIGN_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_4_symbol",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -8962,7 +9124,7 @@ pub const OLD_BOOK_OF_LORE_01531_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9020,7 +9182,7 @@ pub const OLD_BOOK_OF_LORE_01686_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9141,7 +9303,8 @@ pub const RESEARCH_LIBRARIAN_01532_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9207,7 +9370,7 @@ pub const SCRYING_01561_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9258,7 +9421,7 @@ pub const SCRYING_01690_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9363,7 +9526,8 @@ pub const ARCANE_INITIATE_01563_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -9426,7 +9590,7 @@ pub const ARCANE_INITIATE_01563_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9468,7 +9632,7 @@ pub const BOOK_OF_SHADOWS_01570_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9527,7 +9691,7 @@ pub const SOUTHSIDE_01127_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9560,7 +9724,7 @@ pub const MISKATONIC_UNIVERSITY_01129_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9597,7 +9761,7 @@ pub const ROLANDS_38_SPECIAL_01506_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9750,7 +9914,7 @@ pub const COVER_UP_01507_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9794,7 +9958,7 @@ pub const COVER_UP_01507_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -9848,7 +10012,7 @@ pub const COVER_UP_01507_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -9888,7 +10052,7 @@ pub const NECRONOMICON_01509_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9932,7 +10096,7 @@ pub const NECRONOMICON_01509_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -9961,7 +10125,7 @@ pub const NECRONOMICON_01509_CONSTANT_1_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -10002,7 +10166,7 @@ pub const NECRONOMICON_01509_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10069,7 +10233,8 @@ pub const ON_THE_LAM_01510_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.turn.begin",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -10105,7 +10270,7 @@ pub const HOSPITAL_DEBTS_01511_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10137,7 +10302,7 @@ pub const HOSPITAL_DEBTS_01511_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10172,7 +10337,7 @@ pub const HOSPITAL_DEBTS_01511_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "cmp": {
@@ -10211,7 +10376,8 @@ pub const HEIRLOOM_OF_HYPERBOREA_01512_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.play_card",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -10263,7 +10429,7 @@ pub const WENDYS_AMULET_01514_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10290,7 +10456,7 @@ pub const WENDYS_AMULET_01514_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.discard_card",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "all": [
@@ -10349,7 +10515,7 @@ pub const ABANDONED_AND_ALONE_01515_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10391,7 +10557,7 @@ pub const MACHETE_01520_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10551,7 +10717,7 @@ pub const SHOTGUN_01529_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10672,7 +10838,7 @@ pub const MIND_OVER_MATTER_01536_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -10708,7 +10874,7 @@ pub const BARRICADE_01538_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10740,7 +10906,7 @@ pub const BARRICADE_01538_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10772,7 +10938,7 @@ pub const BARRICADE_01538_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -10822,7 +10988,7 @@ pub const DISC_OF_ITZAMNA_01541_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -10905,7 +11071,7 @@ pub const ENCYCLOPEDIA_01542_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -10978,7 +11144,7 @@ pub const LEO_DE_LUCA_01548_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11007,7 +11173,7 @@ pub const LEO_DE_LUCA_01554_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11037,7 +11203,7 @@ pub const ELUSIVE_01550_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -11098,7 +11264,7 @@ pub const CAT_BURGLAR_01555_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11127,7 +11293,7 @@ pub const CAT_BURGLAR_01555_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11209,7 +11375,8 @@ pub const SURE_GAMBLE_01556_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -11253,7 +11420,7 @@ pub const SHRIVELLING_01560_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11435,7 +11602,7 @@ pub const BLINDING_LIGHT_01566_PLAY_JSON: &str = r#"{
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11594,7 +11761,7 @@ pub const BLINDING_LIGHT_01569_PLAY_JSON: &str = r#"{
   "action_type": "evade",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -11767,7 +11934,8 @@ pub const MIND_WIPE_01568_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -11824,7 +11992,7 @@ pub const GROTESQUE_STATUE_01571_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_3_reveal",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "performing_is": "controller"
@@ -11868,7 +12036,7 @@ pub const BASEBALL_BAT_01574_ACTION_JSON: &str = r#"{
   "action_type": "fight",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12020,7 +12188,7 @@ pub const WILL_TO_SURVIVE_01585_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -12055,7 +12223,7 @@ pub const AMNESIA_01596_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12082,7 +12250,7 @@ pub const HAUNTED_01598_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12114,7 +12282,7 @@ pub const HAUNTED_01598_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12143,7 +12311,7 @@ pub const HAUNTED_01598_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12170,7 +12338,7 @@ pub const PSYCHOSIS_01599_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12202,7 +12370,8 @@ pub const PSYCHOSIS_01599_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12252,7 +12421,7 @@ pub const PSYCHOSIS_01599_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12279,7 +12448,7 @@ pub const HYPOCHONDRIA_01600_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12311,7 +12480,8 @@ pub const HYPOCHONDRIA_01600_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12361,7 +12531,7 @@ pub const HYPOCHONDRIA_01600_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12388,7 +12558,7 @@ pub const STUBBORN_DETECTIVE_01603_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -12429,7 +12599,7 @@ pub const LITA_CHANTLER_01117_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12466,7 +12636,8 @@ pub const LITA_CHANTLER_01117_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -12536,7 +12707,7 @@ pub const LITA_CHANTLER_01117_PARLEY_JSON: &str = r#"{
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "not": {
@@ -12595,7 +12766,7 @@ pub const EASTTOWN_01132_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12630,7 +12801,7 @@ pub const ARKHAM_WOODS_01152_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12659,7 +12830,7 @@ pub const ARKHAM_WOODS_01153_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12688,7 +12859,7 @@ pub const ARKHAM_WOODS_01154_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12721,7 +12892,7 @@ pub const RITUAL_SITE_01156_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -12785,7 +12956,7 @@ pub const UMORDHOTHS_WRATH_01158_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12917,7 +13088,7 @@ pub const FROZEN_IN_FEAR_01164_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12949,7 +13120,7 @@ pub const FROZEN_IN_FEAR_01164_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -12977,7 +13148,7 @@ pub const FROZEN_IN_FEAR_01164_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -13038,7 +13209,7 @@ pub const DISSONANT_VOICES_01165_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13070,7 +13241,7 @@ pub const DISSONANT_VOICES_01165_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13097,7 +13268,7 @@ pub const DISSONANT_VOICES_01165_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -13131,7 +13302,7 @@ pub const CRYPT_CHILL_01167_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13244,7 +13415,7 @@ pub const OBSCURING_FOG_01168_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13277,7 +13448,7 @@ pub const OBSCURING_FOG_01168_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13310,7 +13481,8 @@ pub const OBSCURING_FOG_01168_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -13356,7 +13528,7 @@ pub const MYSTERIOUS_CHANTING_01171_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13421,7 +13593,7 @@ pub const ON_WINGS_OF_DARKNESS_01173_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13531,7 +13703,7 @@ pub const LOCKED_DOOR_01174_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13559,7 +13731,7 @@ pub const LOCKED_DOOR_01174_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13590,7 +13762,7 @@ pub const LOCKED_DOOR_01174_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13657,7 +13829,7 @@ pub const THE_YELLOW_SIGN_01176_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13729,7 +13901,7 @@ pub const OFFER_OF_POWER_01178_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13817,7 +13989,7 @@ pub const DREAMS_OF_RLYEH_01182_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13849,7 +14021,7 @@ pub const DREAMS_OF_RLYEH_01182_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13890,7 +14062,7 @@ pub const DREAMS_OF_RLYEH_01182_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13944,7 +14116,7 @@ pub const THE_MASKED_HUNTER_01121B_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -13974,7 +14146,7 @@ pub const HERMAN_COLLINS_01138_ACTION_JSON: &str = r#"{
   "action_type": "parley",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14013,7 +14185,7 @@ pub const UMORDHOTH_01157_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.turn.end",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "always": null
@@ -14040,7 +14212,7 @@ pub const UMORDHOTH_01157_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -14086,7 +14258,7 @@ pub const WIZARD_OF_THE_ORDER_01170_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -14135,7 +14307,7 @@ pub const HUNTING_NIGHTGAUNT_01172_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "test_kind": "evasion_attempt"
@@ -14164,7 +14336,7 @@ pub const SCREECHING_BYAKHEE_01175_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "cmp": {
@@ -14227,7 +14399,7 @@ pub const YITHIAN_OBSERVER_01177_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -14319,7 +14491,7 @@ pub const RELENTLESS_DARK_YOUNG_01179_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -14355,7 +14527,7 @@ pub const WHATS_GOING_ON_01105_AGENDA_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14431,7 +14603,7 @@ pub const RISE_OF_THE_GHOULS_01106_AGENDA_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14468,7 +14640,7 @@ pub const THEYRE_GETTING_OUT_01107_FORCED_0_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.phase_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -14516,7 +14688,7 @@ pub const THEYRE_GETTING_OUT_01107_FORCED_1_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.framework.round_boundary",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -14551,7 +14723,7 @@ pub const THEYRE_GETTING_OUT_01107_ADVANCE_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14584,7 +14756,7 @@ pub const ARKHAM_WOODS_01143_AGENDA_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14633,7 +14805,7 @@ pub const THE_RITUAL_BEGINS_01144_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14692,7 +14864,7 @@ pub const THE_RITUAL_BEGINS_01144_ADVANCE_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14756,7 +14928,7 @@ pub const VENGEANCE_AWAITS_01145_AGENDA_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.agenda.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14791,7 +14963,7 @@ pub const TRAPPED_01108_ACT_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14852,7 +15024,7 @@ pub const THE_BARRIER_01109_ACT_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14894,7 +15066,7 @@ pub const WHAT_HAVE_YOU_DONE_01110_ACT_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -14939,7 +15111,7 @@ pub const UNCOVERING_THE_CONSPIRACY_01123_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -14975,7 +15147,7 @@ pub const UNCOVERING_THE_CONSPIRACY_01123_ADVANCE_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15007,7 +15179,7 @@ pub const INVESTIGATING_THE_TRAIL_01146_ACT_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15050,7 +15222,7 @@ pub const INTO_THE_DARKNESS_01147_ACT_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15085,7 +15257,7 @@ pub const DISRUPTING_THE_RITUAL_01148_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15163,7 +15335,7 @@ pub const DISRUPTING_THE_RITUAL_01148_ADVANCE_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.act.advance",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "eq": [
@@ -15198,7 +15370,8 @@ pub const ROLANDS_38_SPECIAL_01506_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15262,7 +15435,8 @@ pub const AUTOMATIC_45_01516_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15326,7 +15500,8 @@ pub const FIRST_AID_01519_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15390,7 +15565,7 @@ pub const FIRST_AID_01519_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15419,7 +15594,8 @@ pub const SHOTGUN_01529_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15483,7 +15659,8 @@ pub const DERRINGER_41_01547_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15547,7 +15724,8 @@ pub const FORBIDDEN_KNOWLEDGE_01558_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15611,7 +15789,7 @@ pub const FORBIDDEN_KNOWLEDGE_01558_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15640,7 +15818,8 @@ pub const SHRIVELLING_01560_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15704,7 +15883,8 @@ pub const SCRYING_01561_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15768,7 +15948,8 @@ pub const GROTESQUE_STATUE_01571_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15832,7 +16013,7 @@ pub const GROTESQUE_STATUE_01571_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -15861,7 +16042,8 @@ pub const FLASHLIGHT_01587_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15925,7 +16107,8 @@ pub const FIRST_AID_01683_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -15989,7 +16172,7 @@ pub const FIRST_AID_01683_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16018,7 +16201,8 @@ pub const OLD_BOOK_OF_LORE_01686_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -16082,7 +16266,8 @@ pub const LOCKPICKS_01687_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -16146,7 +16331,7 @@ pub const LOCKPICKS_01687_DISCARD_EMPTY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16175,7 +16360,8 @@ pub const DERRINGER_41_01688_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -16239,7 +16425,8 @@ pub const RITE_OF_SEEKING_01689_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -16303,7 +16490,8 @@ pub const SCRYING_01690_USES_KEYWORD_JSON: &str = r#"{
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -16368,7 +16556,7 @@ pub const MAGNIFYING_GLASS_01530_FAST_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16389,7 +16577,7 @@ pub const MAGNIFYING_GLASS_01540_FAST_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16410,7 +16598,7 @@ pub const SWITCHBLADE_01544_FAST_PLAY_JSON: &str = r#"{
   "play_form": "fast_window",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16430,7 +16618,7 @@ pub const GUTS_01589_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16459,7 +16647,7 @@ pub const PERCEPTION_01590_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16488,7 +16676,7 @@ pub const OVERPOWER_01591_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16517,7 +16705,7 @@ pub const MANUAL_DEXTERITY_01592_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16546,7 +16734,7 @@ pub const UNEXPECTED_COURAGE_01593_MAX_COMMIT_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16575,7 +16763,7 @@ pub const OPPORTUNIST_01553_COMMIT_ONLY_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16604,7 +16792,7 @@ pub const DOWNPOUR_12158_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16764,7 +16952,7 @@ pub const CROSSFIRE_12165_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16851,7 +17039,7 @@ pub const M1911_12019_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16894,7 +17082,7 @@ pub const RAISING_SUSPICIONS_12160_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16946,7 +17134,7 @@ pub const ORNE_LIBRARY_12120_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -16974,7 +17162,7 @@ pub const DORMITORIES_12117_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17018,7 +17206,8 @@ pub const WARREN_OBSERVATORY_12119_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -17055,7 +17244,8 @@ pub const SCIENCE_HALL_12118_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -17116,7 +17306,7 @@ pub const MISKATONIC_QUAD_12116_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -17205,7 +17395,7 @@ pub const YOUR_FRIENDS_ROOM_12113_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17294,7 +17484,8 @@ pub const HELLHOUND_12122_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -17376,7 +17567,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17405,7 +17596,8 @@ pub const UNSPEAKABLE_TRUTHS_12125_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "always": null
@@ -17431,7 +17623,7 @@ pub const UNSPEAKABLE_TRUTHS_12125_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17456,7 +17648,7 @@ pub const NOXIOUS_SMOKE_12130_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17540,7 +17732,7 @@ pub const PUTRID_VAPORS_12192_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -17683,7 +17875,7 @@ pub const MERCHANT_DISTRICT_12151_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "all": [
@@ -17770,7 +17962,8 @@ pub const COVERT_OPS_12008_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "always": null
@@ -17865,7 +18058,7 @@ pub const BODYGUARD_12016_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.defeat",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -17916,7 +18109,7 @@ pub const BODYGUARD_12027_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.defeat",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -17967,7 +18160,7 @@ pub const UNNATURAL_DECAY_12191_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18153,7 +18346,8 @@ pub const BLACK_CHAMBER_12009_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -18239,7 +18433,8 @@ pub const HERALD_OF_FLAME_12178_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -18281,7 +18476,7 @@ pub const MARK_OF_ELOKOSS_12137_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18310,7 +18505,7 @@ pub const MARK_OF_ELOKOSS_12137_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18337,7 +18532,7 @@ pub const DETECTIVES_INTUITION_12005_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18416,7 +18611,7 @@ pub const UPTOWN_12147_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18478,7 +18673,7 @@ pub const NORTHSIDE_12149_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18535,7 +18730,8 @@ pub const DOWNTOWN_12146_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -18604,7 +18800,7 @@ pub const RED_HERRING_12161_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18780,7 +18976,7 @@ pub const ASHEN_REBIRTH_12176_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -18928,7 +19124,7 @@ pub const WILL_OF_THE_COSMOS_12066_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19018,7 +19214,7 @@ pub const BROKEN_BOTTLE_12086_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19176,7 +19372,7 @@ pub const SOUTHSIDE_12153_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19221,7 +19417,7 @@ pub const CLOAK_OF_RESONANCE_12058_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -19300,7 +19496,7 @@ pub const QUEENS_KNIGHT_12177_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -19353,7 +19549,7 @@ pub const GOLD_BUG_12098_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19382,7 +19578,7 @@ pub const GOLD_BUG_12098_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19409,7 +19605,7 @@ pub const MUTATED_12131_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19677,7 +19873,7 @@ pub const SHOVE_OFF_12079_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19743,7 +19939,7 @@ pub const HAND_CRANK_FLASHLIGHT_12088_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -19904,7 +20100,7 @@ pub const DISSONANCE_12194_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20028,7 +20224,7 @@ pub const TORMENT_12195_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20127,7 +20323,8 @@ pub const ELOKOSS_12179B_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.evade",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -20176,7 +20373,7 @@ pub const COUNTERATTACK_12026_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "WOULD"
+    "slot": "simultaneous", "timing_word": "would"
   },
   "condition": {
     "eq": [
@@ -20229,7 +20426,7 @@ pub const SLEDGEHAMMER_12028_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20258,7 +20455,7 @@ pub const SLEDGEHAMMER_12028_ACTION_HEAVY_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20415,7 +20612,7 @@ pub const DECISIVE_STRIKE_12055_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20483,7 +20680,7 @@ pub const JUMPSUIT_12075_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20545,7 +20742,7 @@ pub const FRENCH_HILL_12154_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20640,7 +20837,7 @@ pub const SEWER_CULVERT_12182_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20665,7 +20862,7 @@ pub const AERIAL_PURSUIT_12163_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20723,7 +20920,7 @@ pub const M1903_12045_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20764,7 +20961,7 @@ pub const EMERGENT_EVILS_12135_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20789,7 +20986,7 @@ pub const EXTRAPLANAR_VISIONS_12127_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -20906,7 +21103,8 @@ pub const HUNTERS_INSTINCT_12074_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.engage",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "always": null
@@ -20977,7 +21175,7 @@ pub const THROUGH_THE_CRACKS_12037_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21171,7 +21369,7 @@ pub const THROUGH_THE_CRACKS_12041_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21289,7 +21487,8 @@ pub const SEWER_TUNNELS_12183_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -21326,7 +21525,7 @@ pub const ARCANE_LOCK_12157_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21369,7 +21568,7 @@ pub const ARCANE_LOCK_12157_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21444,7 +21643,8 @@ pub const DOWNTOWN_12145_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -21479,7 +21679,7 @@ pub const OLIVIER_BISHOP_12046_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21508,7 +21708,7 @@ pub const OLIVIER_BISHOP_12046_FREE_JSON: &str = r#"{
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21563,7 +21763,8 @@ pub const SEWER_TUNNELS_12184_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -21602,7 +21803,8 @@ pub const ZEALOT_12188_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -21663,7 +21865,7 @@ pub const MUTATED_EXPERIMENT_12132_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "eq": [
@@ -21707,7 +21909,8 @@ pub const ROGUE_GANGSTER_12164_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.engage",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -21769,7 +21972,8 @@ pub const LESSON_LEARNED_12022_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.enemy.attack",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -21807,7 +22011,7 @@ pub const BREAKING_POINT_12015_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21913,7 +22117,7 @@ pub const BANK_JOB_10069_PLAY_JSON: &str = r#"{
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -21969,7 +22173,7 @@ pub const FORBIDDEN_SECRETS_12126_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22165,7 +22369,8 @@ pub const STICKY_FINGERS_12048_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test.st_6_determine",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -22209,7 +22414,7 @@ pub const LOGAN_HASTINGS_12018_CONSTANT_JSON: &str = r#"{
   "ability_kind": "constant",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22241,7 +22446,8 @@ pub const LOGAN_HASTINGS_12018_REACTION_JSON: &str = r#"{
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.defeat",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "eq": [
@@ -22293,7 +22499,7 @@ pub const GATHER_INTEL_12036_PLAY_JSON: &str = r#"{
   "play_form": "fast_timing",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "all": [
@@ -22347,7 +22553,7 @@ pub const PURSUED_12102_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.enter_hand",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22379,7 +22585,8 @@ pub const PURSUED_12102_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.zone.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -22436,7 +22643,7 @@ pub const PURSUED_12102_ACTION_JSON: &str = r#"{
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22464,7 +22671,8 @@ pub const SYNDICATE_12103_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.spend_resources",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "always": null
@@ -22494,7 +22702,8 @@ pub const WOUNDED_12104_FORCED_JSON: &str = r#"{
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
-    "slot": "AFTER"
+    "slot": "after",
+    "timing_word": "after"
   },
   "condition": {
     "all": [
@@ -22547,7 +22756,7 @@ pub const COSMIC_EVILS_12124_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22647,7 +22856,7 @@ pub const WILD_COMPULSION_12128_REVELATION_JSON: &str = r#"{
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.encounter.revelation",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -22926,7 +23135,7 @@ mod tests {
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.draw.investigator",
-    "slot": "WHEN"
+    "slot": "simultaneous", "timing_word": "when"
   },
   "condition": {
     "always": null
@@ -23094,7 +23303,7 @@ mod tests {
   "ability_id": "reaction:0",
   "ability_kind": "reaction",
   "play_form": "fast_window",
-  "hook": { "flow_id": "seq.enemy.defeat", "slot": "AFTER" },
+  "hook": { "flow_id": "seq.enemy.defeat", "slot": "after", "timing_word": "after" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -23112,7 +23321,7 @@ mod tests {
         assert_eq!(spec.ability_kind, AbilityKind::Play);
         assert_eq!(spec.play_form, PlayForm::FastTiming);
         assert_eq!(spec.hook.flow_id, "seq.zone.move");
-        assert_eq!(spec.hook.slot, HookSlot::When);
+        assert_eq!(spec.hook.slot, HookSlot::Simultaneous);
         assert!(spec.costs.steps().is_empty(), "printed resource is Play channel");
         let norm = spec.condition.normalize();
         match norm {
@@ -23620,7 +23829,7 @@ mod tests {
 
         let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
         assert_eq!(dodge.hook.flow_id, "seq.enemy.attack");
-        assert_eq!(dodge.hook.slot, HookSlot::Would);
+        assert_eq!(dodge.hook.slot, HookSlot::Simultaneous);
         match &dodge.effects.steps[0] {
             EffIr::Flow { flow_id, .. } => assert_eq!(flow_id, "seq.interrupt.cancel"),
             other => panic!("expected cancel, got {other:?}"),
@@ -23628,7 +23837,7 @@ mod tests {
 
         let ward = load_ability_json(WARD_OF_PROTECTION_01565_PLAY_JSON).expect("01565");
         assert_eq!(ward.hook.flow_id, "seq.draw.encounter.g1_draw");
-        assert_eq!(ward.hook.slot, HookSlot::Would);
+        assert_eq!(ward.hook.slot, HookSlot::Simultaneous);
         assert_eq!(
             ward.condition.normalize(),
             Cond::all(vec![
@@ -24014,7 +24223,7 @@ mod tests {
 
         let dog = load_ability_json(GUARD_DOG_01521_REACTION_JSON).expect("01521");
         assert_eq!(dog.hook.flow_id, "seq.effect.deal");
-        assert_eq!(dog.hook.slot, HookSlot::When);
+        assert_eq!(dog.hook.slot, HookSlot::Simultaneous);
         assert_eq!(
             dog.condition.normalize(),
             Cond::all(vec![
@@ -24077,7 +24286,7 @@ mod tests {
         assert_eq!(dark_forced.ability_kind, AbilityKind::Forced);
         assert_eq!(dark_forced.active_zone, Some(ActiveZoneIr::Hand));
         assert_eq!(dark_forced.hook.flow_id, "seq.turn.end");
-        assert_eq!(dark_forced.hook.slot, HookSlot::When);
+        assert_eq!(dark_forced.hook.slot, HookSlot::Simultaneous);
         assert!(matches!(&dark_forced.effects.steps[0], EffIr::And { .. }));
 
         for json in [
@@ -24147,7 +24356,7 @@ mod tests {
         let worse = load_ability_json(IVE_HAD_WORSE_01684_PLAY_JSON).expect("01684");
         assert_eq!(worse.play_form, PlayForm::FastTiming);
         assert_eq!(worse.hook.flow_id, "seq.effect.deal");
-        assert_eq!(worse.hook.slot, HookSlot::Would);
+        assert_eq!(worse.hook.slot, HookSlot::Simultaneous);
         match &worse.effects.steps[0] {
             EffIr::Then { before, then } => {
                 match &before.group[0] {
@@ -24422,7 +24631,7 @@ mod tests {
 
         let aquinnah = load_ability_json(AQUINNAH_01691_REACTION_JSON).expect("01691");
         assert_eq!(aquinnah.hook.flow_id, "seq.enemy.attack");
-        assert_eq!(aquinnah.hook.slot, HookSlot::Would);
+        assert_eq!(aquinnah.hook.slot, HookSlot::Simultaneous);
         assert!(aquinnah.costs.steps().iter().any(|c| c == &pay_exhaust_source()));
         match &aquinnah.effects.steps[0] {
             EffIr::Ask { cont, .. } => match cont.as_ref() {
@@ -24434,7 +24643,7 @@ mod tests {
 
         let euca = load_ability_json(EUCATASTROPHE_01692_PLAY_JSON).expect("01692");
         assert_eq!(euca.hook.flow_id, "seq.skill_test.st_3_reveal");
-        assert_eq!(euca.hook.slot, HookSlot::Would);
+        assert_eq!(euca.hook.slot, HookSlot::Simultaneous);
         match &euca.effects.steps[0] {
             EffIr::Flow { flow_id, env, .. } => {
                 assert_eq!(flow_id, "seq.interrupt.cancel");
@@ -24621,7 +24830,7 @@ mod tests {
         let lucky0 = load_ability_json(LUCKY_01580_PLAY_JSON).expect("01580");
         assert_eq!(lucky0.play_form, PlayForm::FastTiming);
         assert_eq!(lucky0.hook.flow_id, "seq.skill_test.st_6_determine");
-        assert_eq!(lucky0.hook.slot, HookSlot::Would);
+        assert_eq!(lucky0.hook.slot, HookSlot::Simultaneous);
 
         let lucky2 = load_ability_json(LUCKY_01584_PLAY_JSON).expect("01584");
         assert_eq!(lucky2.effects.steps.len(), 2);
@@ -24639,7 +24848,7 @@ mod tests {
 
         let woods51 = load_ability_json(ARKHAM_WOODS_01151_FORCED_JSON).expect("01151");
         assert_eq!(woods51.hook.flow_id, "seq.effect.move");
-        assert_eq!(woods51.hook.slot, HookSlot::Would);
+        assert_eq!(woods51.hook.slot, HookSlot::Simultaneous);
 
         for json in [
             DYNAMITE_BLAST_01524_PLAY_JSON,
@@ -24820,7 +25029,7 @@ mod tests {
     fn rcore_r12_remaining_encounter_cards_load() {
         let ritual = load_ability_json(RITUAL_SITE_01156_FORCED_JSON).expect("01156");
         assert_eq!(ritual.hook.flow_id, "seq.framework.round_boundary");
-        assert_eq!(ritual.hook.slot, HookSlot::When);
+        assert_eq!(ritual.hook.slot, HookSlot::Simultaneous);
         match ritual.condition.normalize() {
             Cond::Tagged(CondTagged::All(parts)) => {
                 assert_eq!(parts.len(), 2);
@@ -25665,7 +25874,7 @@ mod tests {
         }
 
         let mutated = load_ability_json(MUTATED_EXPERIMENT_12132_FORCED_JSON).expect("12132");
-        assert_eq!(mutated.hook.slot, HookSlot::When);
+        assert_eq!(mutated.hook.slot, HookSlot::Simultaneous);
         assert_eq!(mutated.hook.flow_id, "seq.enemy.defeat");
 
         let gangster = load_ability_json(ROGUE_GANGSTER_12164_FORCED_JSON).expect("12164");
@@ -25828,7 +26037,7 @@ mod tests {
         }
 
         let cloak = load_ability_json(CLOAK_OF_RESONANCE_12058_REACTION_JSON).expect("12058");
-        assert_eq!(cloak.hook.slot, HookSlot::When);
+        assert_eq!(cloak.hook.slot, HookSlot::Simultaneous);
         assert_eq!(cloak.costs, PayBody::one(pay_exhaust_source()));
         assert_eq!(
             cloak.condition.normalize(),
@@ -25985,7 +26194,7 @@ mod tests {
         #[test]
     fn b12_counterattack_sledge_decisive_load() {
         let ca = load_ability_json(COUNTERATTACK_12026_PLAY_JSON).expect("12026");
-        assert_eq!(ca.hook.slot, HookSlot::Would);
+        assert_eq!(ca.hook.slot, HookSlot::Simultaneous);
         assert_eq!(
             ca.condition.normalize(),
             Cond::eq(
@@ -26320,7 +26529,7 @@ mod tests {
         let play_res = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [{ "flow": { "flow_id": "seq.effect.spend_resources", "env": { "amount": 2, "investigator": "controller" } } }],
@@ -26333,7 +26542,7 @@ mod tests {
         let act_action = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [{ "flow": { "flow_id": "seq.effect.spend_action", "env": { "amount": 1, "investigator": "controller" } } }],
@@ -26467,7 +26676,7 @@ mod tests {
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -26504,7 +26713,7 @@ mod tests {
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -26539,7 +26748,7 @@ mod tests {
         let as_flow = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -26565,7 +26774,7 @@ mod tests {
         let old_leaf = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -26588,7 +26797,7 @@ mod tests {
         let on_flow = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -26606,7 +26815,7 @@ mod tests {
         let inserts_elsewhere = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -26630,7 +26839,7 @@ mod tests {
         let json = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -26659,7 +26868,7 @@ mod tests {
         let elite = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26685,7 +26894,7 @@ mod tests {
         let exclude = r#"{
   "ability_id": "free:0",
   "ability_kind": "free",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26715,7 +26924,7 @@ mod tests {
         let json = r#"{
   "ability_id": "action:0",
   "ability_kind": "action",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26746,7 +26955,7 @@ mod tests {
         let json = r#"{
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26776,7 +26985,7 @@ mod tests {
         let json = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
-  "hook": { "flow_id": "seq.effect.move", "slot": "AFTER" },
+  "hook": { "flow_id": "seq.effect.move", "slot": "after", "timing_word": "after" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26804,7 +27013,7 @@ mod tests {
         let json = r#"{
   "ability_id": "forced:0",
   "ability_kind": "forced",
-  "hook": { "flow_id": "seq.effect.move", "slot": "AFTER" },
+  "hook": { "flow_id": "seq.effect.move", "slot": "after", "timing_word": "after" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26834,7 +27043,7 @@ mod tests {
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
-  "hook": { "flow_id": "seq.effect.deal", "slot": "WOULD" },
+  "hook": { "flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "would" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26867,7 +27076,7 @@ mod tests {
   "ability_id": "play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
-  "hook": { "flow_id": "seq.effect.deal", "slot": "WOULD" },
+  "hook": { "flow_id": "seq.effect.deal", "slot": "simultaneous", "timing_word": "would" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
@@ -26898,7 +27107,7 @@ mod tests {
         let json = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "costs": [],
@@ -26942,7 +27151,7 @@ mod tests {
         let json = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "costs": [],
@@ -26973,7 +27182,7 @@ mod tests {
         let json = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "costs": [],
@@ -27001,7 +27210,7 @@ mod tests {
         let bad = r#"{
   "ability_id": "play:0",
   "ability_kind": "play",
-  "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "effects": [{
@@ -27027,7 +27236,7 @@ mod tests {
         let bad = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "effects": [
@@ -27050,7 +27259,7 @@ mod tests {
         let ok = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "effects": [
@@ -27075,7 +27284,7 @@ mod tests {
         let bad = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "effects": [
@@ -27097,7 +27306,7 @@ mod tests {
         let ok = r#"{
           "ability_id": "play:0",
           "ability_kind": "play",
-          "hook": { "flow_id": "seq.ability.resolve", "slot": "RESOLVE" },
+          "hook": { "flow_id": "seq.ability.resolve", "slot": "resolve" },
           "condition": { "always": null },
           "limit": "unlimited",
           "effects": [
@@ -27127,7 +27336,7 @@ mod tests {
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": {
     "always": null
@@ -27289,7 +27498,7 @@ mod tests {
         ] {
             let spec = load_ability_json(json).unwrap();
             assert_eq!(spec.hook.flow_id, "seq.framework.round_boundary");
-            assert_eq!(spec.hook.slot, HookSlot::When);
+            assert_eq!(spec.hook.slot, HookSlot::Simultaneous);
         }
 
         // Phase & turn hooks replaced placeholder seq.ability.resolve.
@@ -27336,38 +27545,50 @@ mod tests {
     #[test]
     fn if_at_and_would_listen_on_when_beat() {
         let dodge = load_ability_json(DODGE_01523_PLAY_JSON).expect("01523");
-        assert_eq!(dodge.hook.slot, HookSlot::Would);
+        assert_eq!(dodge.hook.slot, HookSlot::Simultaneous);
         assert!(!dodge.hook.slot.is_rewrite_head());
         assert_eq!(
             dodge.hook.slot.to_timing_slot(),
             Some(crate::seq::TimingSlot::When)
         );
+        assert_eq!(dodge.hook.timing_word.as_deref(), Some("would"));
         assert_eq!(
-            dodge.hook.slot.timing_word(),
+            dodge.hook.timing_word_enum(),
             Some(crate::seq::TimingWord::Would)
         );
 
         let mut if_spec = dodge.clone();
-        if_spec.hook.slot = HookSlot::If;
+        if_spec.hook.timing_word = Some("if".into());
+        assert_eq!(if_spec.hook.slot, HookSlot::Simultaneous);
         assert_eq!(
             if_spec.hook.slot.to_timing_slot(),
             Some(crate::seq::TimingSlot::When)
         );
         assert_eq!(
-            if_spec.hook.slot.timing_word(),
+            if_spec.hook.timing_word_enum(),
             Some(crate::seq::TimingWord::If)
         );
         assert!(!if_spec.hook.slot.is_rewrite_head());
 
-        let parsed_if: HookSlot = serde_json::from_str("\"IF\"").unwrap();
-        let parsed_at: HookSlot = serde_json::from_str("\"AT\"").unwrap();
-        let parsed_would: HookSlot = serde_json::from_str("\"would\"").unwrap();
-        assert_eq!(parsed_if, HookSlot::If);
-        assert_eq!(parsed_at, HookSlot::At);
-        assert_eq!(parsed_would, HookSlot::Would);
-        assert_eq!(
-            parsed_at.to_timing_slot(),
-            Some(crate::seq::TimingSlot::When)
-        );
+        let parsed_if: HookSlot = serde_json::from_str("\"simultaneous\"").unwrap();
+        let parsed_resolve: HookSlot = serde_json::from_str("\"resolve\"").unwrap();
+        let parsed_after: HookSlot = serde_json::from_str("\"after\"").unwrap();
+        assert_eq!(parsed_if, HookSlot::Simultaneous);
+        assert_eq!(parsed_resolve, HookSlot::Resolve);
+        assert_eq!(parsed_after, HookSlot::After);
+        let legacy_if = load_ability_json(
+            r#"{
+              "ability_id":"forced:0",
+              "ability_kind":"forced",
+              "hook":{"flow_id":"seq.effect.deal","slot":"IF"},
+              "condition":{"always":null},
+              "limit":"unlimited",
+              "costs":[],
+              "effects":[{"pass":null}]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(legacy_if.hook.slot, HookSlot::Simultaneous);
+        assert_eq!(legacy_if.hook.timing_word.as_deref(), Some("if"));
     }
 }

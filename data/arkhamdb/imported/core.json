@@ -595,7 +595,8 @@
         "trigger": "After you play a [[Spell]] card",
         "template": "draw",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -1393,7 +1394,8 @@
         "trigger": "After you successfully investigate",
         "template": "gain_resources",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -1584,7 +1586,8 @@
         "status": "effect_only",
         "trigger": "When an investigator leaves attached location",
         "template": "discard_source",
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -1703,7 +1706,8 @@
         "status": "effect_only",
         "trigger": "When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna",
         "template": "discard_source",
-        "phase": "when"
+        "phase": "simultaneous",
+        "timing_word": "when"
       }
     ]
   },
@@ -1907,7 +1911,8 @@
         ],
         "match_kind": "reveal_chaos_token",
         "phase": "after",
-        "timing": "when_reveal_chaos_token"
+        "timing": "when_reveal_chaos_token",
+        "timing_word": "after"
       }
     ]
   },
@@ -2530,7 +2535,8 @@
         "trigger": "After Arcane Initiate enters play",
         "template": "place_doom_on_source",
         "amount": 1,
-        "phase": "after"
+        "phase": "after",
+        "timing_word": "after"
       }
     ]
   },
@@ -2955,7 +2961,8 @@
         ],
         "match_kind": "reveal_chaos_token",
         "phase": "after",
-        "timing": "when_reveal_chaos_token"
+        "timing": "when_reveal_chaos_token",
+        "timing_word": "after"
       }
     ]
   },
@@ -3789,7 +3796,8 @@
         "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "horror",
-        "take_self": true
+        "take_self": true,
+        "timing_word": "after"
       },
       {
         "segment_index": 2,
@@ -3868,7 +3876,8 @@
         "phase": "after",
         "timing": "after_damage",
         "affliction_filter": "damage",
-        "take_self": true
+        "take_self": true,
+        "timing_word": "after"
       },
       {
         "segment_index": 2,

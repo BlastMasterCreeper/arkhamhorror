@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | kind | `revelation` |
-| hook | `(seq.encounter.revelation, RESOLVE)` |
+| hook | `(seq.encounter.revelation, resolve)` |
 | effect | **Seq**：Nest `seq.effect.place_doom`（target=`nearest_enemy_without_doom`）→ **If** `previous_step_not_created` → Nest register `keyword_surge` · else Pass |
 
 常量：`RAISING_SUSPICIONS_12160_REVELATION_JSON`。Schema 本批扩 Cond `previous_step_not_created`。

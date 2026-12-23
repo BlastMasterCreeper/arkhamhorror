@@ -1,6 +1,6 @@
 # Core 2026 · 已编译能力原文对照
 
-> 生成日期：2026-12-10  ·  数据源：`data/arkhamdb/imported/*.json`
+> 生成日期：2026-12-23  ·  数据源：`data/arkhamdb/imported/*.json`
 >
 > 仅列出 **已有** `compiled_abilities` 的卡段；未编译段落不在此表。
 > `status`：`full` 完整展开 · `partial` 部分 · `effect_only` 仅效果体（hook/费用等未齐）。
@@ -80,6 +80,7 @@ Take 1 damage and place 1 damage on In Harm's Way. If there is 3 or more damage 
 
 - **trigger**：After you deal damage to an enemy
 - **template**：`take_damage`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -93,7 +94,9 @@ Take 1 damage and place 1 damage on In Harm's Way. If there is 3 or more damage 
   "trigger": "After you deal damage to an enemy",
   "template": "take_damage",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -112,6 +115,7 @@ After you successfully investigate: Draw 1 card. (Limit once per round.)
 
 - **trigger**：After you successfully investigate
 - **template**：`draw`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -124,7 +128,9 @@ After you successfully investigate: Draw 1 card. (Limit once per round.)
   "status": "partial",
   "trigger": "After you successfully investigate",
   "template": "draw",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -235,6 +241,7 @@ After you defeat an enemy, exhaust Logan Hastings: Gain 1 resource.
 
 - **trigger**：After you defeat an enemy, exhaust Logan Hastings
 - **template**：`gain_resources`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -247,7 +254,9 @@ After you defeat an enemy, exhaust Logan Hastings: Gain 1 resource.
   "status": "effect_only",
   "trigger": "After you defeat an enemy, exhaust Logan Hastings",
   "template": "gain_resources",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -266,6 +275,7 @@ After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons: G
 
 - **trigger**：After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons
 - **template**：`gain_resources`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -278,7 +288,9 @@ After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons: G
   "status": "effect_only",
   "trigger": "After you successfully investigate by exactly 1 or 3, exhaust Dorothy Simmons",
   "template": "gain_resources",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -343,6 +355,7 @@ After you successfully evade an enemy, exhaust Sticky Fingers: Gain 1 resource.
 
 - **trigger**：After you successfully evade an enemy, exhaust Sticky Fingers
 - **template**：`gain_resources`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -355,7 +368,9 @@ After you successfully evade an enemy, exhaust Sticky Fingers: Gain 1 resource.
   "status": "effect_only",
   "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
   "template": "gain_resources",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -374,6 +389,7 @@ After you successfully evade an enemy, exhaust Sticky Fingers: Gain 1 resource.
 
 - **trigger**：After you successfully evade an enemy, exhaust Sticky Fingers
 - **template**：`gain_resources`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -386,7 +402,9 @@ After you successfully evade an enemy, exhaust Sticky Fingers: Gain 1 resource.
   "status": "effect_only",
   "trigger": "After you successfully evade an enemy, exhaust Sticky Fingers",
   "template": "gain_resources",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -472,7 +490,7 @@ After you take damage and/or horror, exhaust Jim Culver: Draw 1 card.
 - **trigger**：After you take damage and/or horror
 - **template**：`seq`
 - **translation**：`full_expand`
-- **hook**：match=`damage` · phase=`AFTER` · timing=`after_damage`
+- **hook**：match=`damage` · phase=`after` · timing=`after_damage`
 
 **编译 JSON**
 
@@ -496,10 +514,11 @@ After you take damage and/or horror, exhaust Jim Culver: Draw 1 card.
     }
   ],
   "match_kind": "damage",
-  "phase": "AFTER",
+  "phase": "after",
   "timing": "after_damage",
   "affliction_filter": "either",
-  "take_self": true
+  "take_self": true,
+  "timing_word": "after"
 }
 ```
 
@@ -519,7 +538,7 @@ When you would reveal a chaos token, spend 1 charge: Reveal 1 additional token. 
 - **trigger**：When you would reveal a chaos token
 - **template**：`seq`
 - **translation**：`full_expand`
-- **hook**：match=`reveal_chaos_token` · phase=`WHEN` · timing=`when_reveal_chaos_token`
+- **hook**：match=`reveal_chaos_token` · phase=`simultaneous` · timing=`would_reveal_chaos_token`
 
 **编译 JSON**
 
@@ -555,8 +574,9 @@ When you would reveal a chaos token, spend 1 charge: Reveal 1 additional token. 
   ],
   "translation": "full_expand",
   "match_kind": "reveal_chaos_token",
-  "phase": "WHEN",
-  "timing": "when_reveal_chaos_token"
+  "phase": "simultaneous",
+  "timing": "would_reveal_chaos_token",
+  "timing_word": "would"
 }
 ```
 
@@ -668,6 +688,7 @@ Place 1 doom on it.
 
 - **trigger**：When the investigation phase ends, if The Nameless Lurker is ready and has no doom on it
 - **template**：`place_doom_on_source`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -680,7 +701,9 @@ Place 1 doom on it.
   "status": "effect_only",
   "trigger": "When the investigation phase ends, if The Nameless Lurker is ready and has no doom on it",
   "template": "place_doom_on_source",
-  "amount": 1
+  "amount": 1,
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -721,6 +744,7 @@ Take 1 horror.
 
 - **trigger**：After an enemy enters (moves into or spawns at) your location
 - **template**：`take_horror`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -734,7 +758,9 @@ Take 1 horror.
   "trigger": "After an enemy enters (moves into or spawns at) your location",
   "template": "take_horror",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -804,6 +830,7 @@ Take 1 damage.
 
 - **trigger**：After you spend 1 or more resources
 - **template**：`take_damage`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -817,7 +844,9 @@ Take 1 damage.
   "trigger": "After you spend 1 or more resources",
   "template": "take_damage",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -887,6 +916,7 @@ Take 1 damage.
 
 - **trigger**：The first time you move each turn
 - **template**：`take_damage`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -900,7 +930,9 @@ Take 1 damage.
   "trigger": "The first time you move each turn",
   "template": "take_damage",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "simultaneous",
+  "timing_word": "the first time"
 }
 ```
 
@@ -1123,7 +1155,7 @@ The lead investigator draws the topmost copy of Fire! in the encounter discard p
 
 - **trigger**：After doom is placed on the agenda
 - **template**：`lead_draw_topmost_encounter_discard_copy`
-- **hook**：match=`mythos_place_doom` · phase=`AFTER` · timing=`after_mythos_place_doom`
+- **hook**：match=`mythos_place_doom` · phase=`after` · timing=`after_mythos_place_doom`
 
 **编译 JSON**
 
@@ -1138,8 +1170,9 @@ The lead investigator draws the topmost copy of Fire! in the encounter discard p
   "template": "lead_draw_topmost_encounter_discard_copy",
   "definition_id": "12129",
   "match_kind": "mythos_place_doom",
-  "phase": "AFTER",
-  "timing": "after_mythos_place_doom"
+  "phase": "after",
+  "timing": "after_mythos_place_doom",
+  "timing_word": "after"
 }
 ```
 
@@ -1393,7 +1426,7 @@ Choose and discard 1 card from your hand.
 
 - **trigger**：After you discover 1 or more clues at Science Hall
 - **template**：`discard_card`
-- **hook**：match=`discover_clue` · phase=`AFTER` · timing=`after_discover_clue`
+- **hook**：match=`discover_clue` · phase=`after` · timing=`after_discover_clue`
 
 **编译 JSON**
 
@@ -1412,8 +1445,9 @@ Choose and discard 1 card from your hand.
   "amount": 1,
   "mode": "choose",
   "match_kind": "discover_clue",
-  "phase": "AFTER",
-  "timing": "after_discover_clue"
+  "phase": "after",
+  "timing": "after_discover_clue",
+  "timing_word": "after"
 }
 ```
 
@@ -1432,7 +1466,7 @@ After you discover 1 or more clues at this location: Draw 1 card. (Limit once pe
 
 - **trigger**：After you discover 1 or more clues at this location
 - **template**：`draw`
-- **hook**：match=`discover_clue` · phase=`AFTER` · timing=`after_discover_clue`
+- **hook**：match=`discover_clue` · phase=`after` · timing=`after_discover_clue`
 
 **编译 JSON**
 
@@ -1447,8 +1481,9 @@ After you discover 1 or more clues at this location: Draw 1 card. (Limit once pe
   "template": "draw",
   "amount": 1,
   "match_kind": "discover_clue",
-  "phase": "AFTER",
-  "timing": "after_discover_clue"
+  "phase": "after",
+  "timing": "after_discover_clue",
+  "timing_word": "after"
 }
 ```
 
@@ -1502,7 +1537,7 @@ Choose and discard 1 asset you control.
 
 - **trigger**：After Hellhound attacks you during the enemy phase
 - **template**：`discard_card`
-- **hook**：match=`enemy_attack` · phase=`AFTER` · timing=`after_enemy_attack`
+- **hook**：match=`enemy_attack` · phase=`after` · timing=`after_enemy_attack`
 
 **编译 JSON**
 
@@ -1519,8 +1554,9 @@ Choose and discard 1 asset you control.
   "mode": "choose",
   "at": "controlled_assets",
   "match_kind": "enemy_attack",
-  "phase": "AFTER",
-  "timing": "after_enemy_attack"
+  "phase": "after",
+  "timing": "after_enemy_attack",
+  "timing_word": "after"
 }
 ```
 
@@ -1615,7 +1651,7 @@ Take 1 horror.
 
 - **trigger**：After you discover 1 or more clues
 - **template**：`take_horror`
-- **hook**：match=`discover_clue` · phase=`AFTER` · timing=`after_discover_clue`
+- **hook**：match=`discover_clue` · phase=`after` · timing=`after_discover_clue`
 
 **编译 JSON**
 
@@ -1631,8 +1667,9 @@ Take 1 horror.
   "amount": 1,
   "direct": false,
   "match_kind": "discover_clue",
-  "phase": "AFTER",
-  "timing": "after_discover_clue"
+  "phase": "after",
+  "timing": "after_discover_clue",
+  "timing_word": "after"
 }
 ```
 
@@ -1877,7 +1914,7 @@ Each non-[[Elite]] card with health at this location takes 1 direct damage.
 
 - **trigger**：When the investigation phase ends
 - **template**：`deal_damage`
-- **hook**：match=`investigation_phase_ends` · phase=`WHEN` · timing=`when_investigation_phase_ends`
+- **hook**：match=`investigation_phase_ends` · phase=`simultaneous` · timing=`when_investigation_phase_ends`
 
 **编译 JSON**
 
@@ -1894,8 +1931,9 @@ Each non-[[Elite]] card with health at this location takes 1 direct damage.
   "direct": true,
   "target": "non_elite_with_health_at_attached_location",
   "match_kind": "investigation_phase_ends",
-  "phase": "WHEN",
-  "timing": "when_investigation_phase_ends"
+  "phase": "simultaneous",
+  "timing": "when_investigation_phase_ends",
+  "timing_word": "when"
 }
 ```
 
@@ -2006,7 +2044,7 @@ Each investigator at its location takes 1 horror.
 
 - **trigger**：When this enemy is defeated
 - **template**：`take_horror`
-- **hook**：match=`enemy_defeated` · phase=`WHEN` · timing=`when_enemy_defeated`
+- **hook**：match=`enemy_defeated` · phase=`simultaneous` · timing=`when_enemy_defeated`
 
 **编译 JSON**
 
@@ -2023,8 +2061,9 @@ Each investigator at its location takes 1 horror.
   "direct": false,
   "target": "each_at_source_location",
   "match_kind": "enemy_defeated",
-  "phase": "WHEN",
-  "timing": "when_enemy_defeated"
+  "phase": "simultaneous",
+  "timing": "when_enemy_defeated",
+  "timing_word": "when"
 }
 ```
 
@@ -2151,6 +2190,7 @@ Take 1 damage. Assign that damage to an asset you control, if able.
 
 - **trigger**：When your turn ends
 - **template**：`take_damage`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2164,7 +2204,9 @@ Take 1 damage. Assign that damage to an asset you control, if able.
   "trigger": "When your turn ends",
   "template": "take_damage",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -2212,7 +2254,7 @@ After you discover 1 or more clues at this location: Gain 1 resource.
 
 - **trigger**：After you discover 1 or more clues at this location
 - **template**：`gain_resources`
-- **hook**：match=`discover_clue` · phase=`AFTER` · timing=`after_discover_clue`
+- **hook**：match=`discover_clue` · phase=`after` · timing=`after_discover_clue`
 
 **编译 JSON**
 
@@ -2227,8 +2269,9 @@ After you discover 1 or more clues at this location: Gain 1 resource.
   "template": "gain_resources",
   "amount": 1,
   "match_kind": "discover_clue",
-  "phase": "AFTER",
-  "timing": "after_discover_clue"
+  "phase": "after",
+  "timing": "after_discover_clue",
+  "timing_word": "after"
 }
 ```
 
@@ -2398,6 +2441,7 @@ Discard Flash Flood.
 
 - **trigger**：When the round ends
 - **template**：`discard_source`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2409,7 +2453,9 @@ Discard Flash Flood.
   "ability_kind": "forced",
   "status": "effect_only",
   "trigger": "When the round ends",
-  "template": "discard_source"
+  "template": "discard_source",
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -2517,6 +2563,7 @@ Lose 1 resource. If you cannot, this enemy attacks you.
 
 - **trigger**：After Rogue Gangster engages you
 - **template**：`seq`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -2545,7 +2592,9 @@ Lose 1 resource. If you cannot, this enemy attacks you.
         "target": "controller"
       }
     }
-  ]
+  ],
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -2643,6 +2692,7 @@ Lose 1 action.
 
 - **trigger**：After you enter this location
 - **template**：`lose_action`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -2655,7 +2705,9 @@ Lose 1 action.
   "status": "effect_only",
   "trigger": "After you enter this location",
   "template": "lose_action",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -2674,6 +2726,7 @@ Take 1 horror.
 
 - **trigger**：When you end your turn at this location
 - **template**：`take_horror`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2687,7 +2740,9 @@ Take 1 horror.
   "trigger": "When you end your turn at this location",
   "template": "take_horror",
   "amount": 1,
-  "direct": false
+  "direct": false,
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -2706,6 +2761,7 @@ When you end your turn at this location: Gain 1 resource.
 
 - **trigger**：When you end your turn at this location
 - **template**：`gain_resources`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2718,7 +2774,9 @@ When you end your turn at this location: Gain 1 resource.
   "status": "effect_only",
   "trigger": "When you end your turn at this location",
   "template": "gain_resources",
-  "amount": 1
+  "amount": 1,
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -2737,6 +2795,7 @@ Choose and discard 1 card from your hand.
 
 - **trigger**：When you end your turn at this location
 - **template**：`discard_card`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2753,7 +2812,9 @@ Choose and discard 1 card from your hand.
   "from": "hand",
   "investigator": "controller",
   "amount": 1,
-  "mode": "choose"
+  "mode": "choose",
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 
@@ -2772,6 +2833,7 @@ Place 1 doom on it.
 
 - **trigger**：After this enemy enters play
 - **template**：`place_doom_on_source`
+- **hook**：match=`` · phase=`after` · timing=``
 
 **编译 JSON**
 
@@ -2784,7 +2846,9 @@ Place 1 doom on it.
   "status": "effect_only",
   "trigger": "After this enemy enters play",
   "template": "place_doom_on_source",
-  "amount": 1
+  "amount": 1,
+  "phase": "after",
+  "timing_word": "after"
 }
 ```
 
@@ -2803,6 +2867,7 @@ Place 1 doom on the enemy with no doom on it nearest to Dark Magician.
 
 - **trigger**：When the round ends
 - **template**：`place_doom_nearest_to_source`
+- **hook**：match=`` · phase=`simultaneous` · timing=``
 
 **编译 JSON**
 
@@ -2815,7 +2880,9 @@ Place 1 doom on the enemy with no doom on it nearest to Dark Magician.
   "status": "effect_only",
   "trigger": "When the round ends",
   "template": "place_doom_nearest_to_source",
-  "amount": 1
+  "amount": 1,
+  "phase": "simultaneous",
+  "timing_word": "when"
 }
 ```
 

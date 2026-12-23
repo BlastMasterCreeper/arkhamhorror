@@ -65,7 +65,7 @@ Double 事件 *As an additional cost to play …, spend an action*：该 **actio
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.ability.resolve",
-    "slot": "RESOLVE"
+    "slot": "resolve"
   },
   "condition": { "always": null },
   "limit": "unlimited",
@@ -85,7 +85,7 @@ Double 事件 *As an additional cost to play …, spend an action*：该 **actio
 | 字段 | 本卡取值 | 说明 |
 |---|---|---|
 | `ability_kind` | `play` | 与 reaction/free/action **同级** kind |
-| `hook` | `(seq.ability.resolve, RESOLVE)` | 无时点打出：效果体装载帧（与触发共用外壳） |
+| `hook` | `(seq.ability.resolve, resolve)` | 无时点打出：效果体装载帧（与触发共用外壳） |
 | `condition` | Always | 无额外场合谓词 |
 | `costs` | `[]` | 印刷资源在通道；无 perform 冒号费 |
 | `effect` | Nest `seq.effect.gain_resource` | 正文；∈ 白名单 |
@@ -116,7 +116,7 @@ Double 事件 *As an additional cost to play …, spend an action*：该 **actio
 ```text
 play:0
 ├─ kind:      play                         ← 卡面打出正文 = 能力
-├─ hook:      (seq.ability.resolve, RESOLVE)
+├─ hook:      (seq.ability.resolve, resolve)
 ├─ condition: Always
 ├─ limit:     unlimited
 ├─ costs:     [Resource 0]                 ← 印刷费；通道 1 action 不在此

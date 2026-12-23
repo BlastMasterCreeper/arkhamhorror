@@ -21,7 +21,7 @@
 
 | | |
 |---|---|
-| hook | `(seq.encounter.revelation, RESOLVE)` |
+| hook | `(seq.encounter.revelation, resolve)` |
 | effect | **Ask** `choose_branch`（must）→ If → agenda Nest **或** Seq(直伤, 直恐, register surge) |
 | Ask kind | pi-catalog **`choose_branch`**（非自造 `choice_must` 糖名） |
 | Direct | Nest env `direct: "true"`（Direct Assign 基线由运行时读） |
@@ -35,7 +35,7 @@
 {
   "ability_id": "revelation:0",
   "ability_kind": "revelation",
-  "hook": { "flow_id": "seq.encounter.revelation", "slot": "RESOLVE" },
+  "hook": { "flow_id": "seq.encounter.revelation", "slot": "resolve" },
   "condition": { "always": null },
   "limit": "unlimited",
   "costs": [],
