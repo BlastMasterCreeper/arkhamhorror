@@ -1,6 +1,6 @@
 //! Named-flow stack + Timing bus shell (AHLP-26 P6 · design/17).
 //!
-//! Thin cut: simultaneous (would/when) → RESOLVE (impact + if/at) → AFTER;
+//! Thin cut: simultaneous (would/when/if/at) → RESOLVE (impact) → AFTER;
 //! `offer_slot` for brick boundaries; nest = LIFO push. Mount fire lives in
 //! [`crate::mount`] (unified rules-builtin + keyword path). Timing-window
 //! COLLECT → ResponsePool → nest: [`crate::response`] (Forced auto + optional
@@ -37,7 +37,7 @@ impl TimingSlot {
         }
     }
 
-    /// would / when 订同时拍。
+    /// would / when / if / at 订同时拍。
     pub fn same_listen_beat(self, other: Self) -> bool {
         matches!(
             (self, other),
@@ -68,11 +68,12 @@ impl TimingWord {
     }
 
     pub fn listen_simultaneous(self) -> bool {
-        matches!(self, Self::Would | Self::When)
+        matches!(self, Self::Would | Self::When | Self::If | Self::At)
     }
 
+    /// 结算拍只留给效果本身落下；时点用语不在此听。
     pub fn listen_resolve(self) -> bool {
-        matches!(self, Self::If | Self::At)
+        false
     }
 }
 
@@ -280,9 +281,8 @@ impl SeqRuntime {
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             return Err(SeqError::Cancelled);
         }
-        // 打开同时拍；传入 Would 不再另开一拍。随后 if/at 在结算位落下。
-        self.run_slot(snap, TimingSlot::When)?;
-        self.run_slot(snap, TimingSlot::Resolve)
+        // 打开同时拍（would/when/if/at）；传入 Would 不再另开一拍。结算只留给效果落下。
+        self.run_slot(snap, TimingSlot::When)
     }
 
     /// Merge string payload onto the current named-flow frame (Assign 后戳 legs / subjects / target).
@@ -318,13 +318,12 @@ impl SeqRuntime {
     ) -> Result<R, SeqError> {
         self.push_frame(snap, trigger, opts);
         if !opts.no_envelope_slot && !opts.split_timing {
-            // 默认信封：同时拍 would/when，再结算位 if/at。
+            // 默认信封：同时拍 would/when/if/at。结算拍只跑效果体。
             self.run_slot(snap, TimingSlot::When)?;
             if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
                 self.pop_frame(snap);
                 return Err(SeqError::Cancelled);
             }
-            self.run_slot(snap, TimingSlot::Resolve)?;
         }
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             self.pop_frame(snap);
@@ -467,12 +466,7 @@ mod tests {
         let slots: Vec<_> = rt.bus.events.iter().map(|e| e.slot).collect();
         assert_eq!(
             slots,
-            vec![
-                TimingSlot::When,
-                TimingSlot::Resolve,
-                TimingSlot::Resolve,
-                TimingSlot::After
-            ]
+            vec![TimingSlot::When, TimingSlot::Resolve, TimingSlot::After]
         );
         assert!(rt.stack.is_empty());
         assert!(snap.run.stack.is_empty());
@@ -516,12 +510,7 @@ mod tests {
         let slots: Vec<_> = rt.bus.events.iter().map(|e| e.slot).collect();
         assert_eq!(
             slots,
-            vec![
-                TimingSlot::Resolve,
-                TimingSlot::When,
-                TimingSlot::Resolve,
-                TimingSlot::After
-            ]
+            vec![TimingSlot::Resolve, TimingSlot::When, TimingSlot::After]
         );
     }
 
@@ -552,8 +541,8 @@ mod tests {
         .unwrap();
         assert_eq!(depths, vec![1, 2, 1]);
         assert!(rt.stack.is_empty());
-        // parent WHEN, RESOLVE(if/at), RESOLVE, child WHEN, RESOLVE(if/at), RESOLVE, AFTER, parent AFTER
-        assert_eq!(rt.bus.events.len(), 8);
+        // parent WHEN, RESOLVE, child WHEN, RESOLVE, AFTER, parent AFTER
+        assert_eq!(rt.bus.events.len(), 6);
         assert_eq!(rt.bus.events[3].sequence_id, "seq.child");
         assert_eq!(rt.bus.events[3].depth, 2);
     }

@@ -223,7 +223,7 @@ Grimoire p.8：
 玩家在会话内对目标 **增减** 分配量，直到「已分配合计 = `pending_total`」，再 **确认**。  
 交互期间引擎按当前临时表 **重算可分配性**（容量、PRIOR_FILL、MIN、MAX_TO_MATCH 等）：某目标满额 / 违约束 → 该方向增减禁用或自动回退；不是另开 nest，也不是 LISTENER。
 
-确认后腿表写入 pending → 才开 **同时拍**（would 然后 when）；if / at 与随后结算同时。
+确认后腿表写入 pending → 才开 **同时拍**（would，然后 when，然后 if / at）；Apply 是结算拍。
 **禁止**：把增减做成多条 nest seq；禁止前端自算规则绕过 `DamageAssigner.validate`。
 
 #### 分摊约束（`AssignConstraintOp`）
@@ -254,19 +254,19 @@ Grimoire p.8：
 - 若未 apply 任何 → 未 successfully dealt
 - 检查 defeat：investigator / enemy / asset
 
-**would / when 在同时拍，均在 Apply 之前**。if / at 与 Apply 结算同时。不挂信封，也不挂 Assign：
+**would / when / if / at 在同时拍，均在 Apply 之前**。结算拍只 Apply。不挂信封，也不挂 Assign：
 
 | 可听位置 | 时刻 | 卡面钉法 |
 |---|---|---|
 | **同时 · would** | Assign 后、Apply 前 | 印刷 *would take* 的取消 / 防止 / 降低 / 改分配 / additional（02221）；用语 **would**，优先级 0 |
 | **同时 · when** | 同一同时拍 | *when you take* 等；同类型时 would 先于 when |
-| **结算 · if / at** | 与 Apply 同时 | 订同时发生；落下在结算 |
+| **同时 · if / at** | 同一同时拍 | 与 when 同拍；同类型时 when（1）先于 if / at（2） |
 | **AFTER** | Apply + **defeat nest 完成**后 / seq pop | *after you take…*：**同一时点**；条件分「受到伤害后」（damage>0）/「受到恐惧后」（horror>0）/「受到伤害和/或恐惧后」（至少一种）。TC.kind 仍 `damage`；payload 恒带 `damage`/`horror`（可一侧为 0）；`SequenceHandler.affliction_filter` + `take_self`。编译：`TRIGGER` take 短语 → `match_kind=damage` + filter；**禁止**把 cap 检测挪到父 AFTER 之后（击败须在 RESOLVE 内 nest，父 AFTER 才能看见已击败局面） |
 
 ```gdscript
 # Assign = PI（非时点）→ pending legs
-offer_slot(WHEN)    # 同时拍 would/when，再结算位 if/at
-apply legs          # 每腿 L0 / DefeatFlow
+offer_slot(WHEN)    # 同时拍 would / when / if / at
+apply legs          # 每腿 L0 / DefeatFlow；结算拍只留给效果落下
 check_defeat
 # AFTER on pop
 ```
@@ -855,6 +855,7 @@ Lasting expires **before**「at end of phase」abilities（Grimoire Lasting Effe
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.6.22 | §4：if / at 订同时拍，Apply 前；结算拍只留给效果落下 |
 | 2026-12-23 | v0.6.21 | §4 / §7：would 是同时拍用语；取消/additional 先于同类 when |
 | 2026-12-22 | v0.6.20 | §4 / §7：Would 头改写订 when 拍；取消/additional 不再另开一拍 |
 | 2026-10-27 | v0.6.19 | §4：明示取消/additional 钉 WOULD；WHEN take 预留、现无生产卡 |

@@ -4,7 +4,7 @@
 > **引擎统一模型**：[06-registration-buff-model.md](06-registration-buff-model.md)（Register / Buff / Context）  
 > **规则来源**：Grimoire Ability, Triggered Abilities, Initiation Sequence (p.31)  
 > **符号记法**：[`[reaction]` / `[action]` 等](../reference/arkham-symbol-notation.md)（ArkhamDB 标准）  
-> **状态**：v0.4.19 · 2026-12-23 — would 是同时拍用语；if / at 与结算同时；对照表见 15b
+> **状态**：v0.4.20 · 2026-12-23 — if / at / the first time 订同时拍；结算只留给效果落下；对照表见 15b
 
 ---
 
@@ -79,12 +79,12 @@ class AbilitySpec:
 
 class AbilityHook:
     var sequence_id: StringName           # RuleSequence / 事件族 id（见 15）
-    var listen: TimingListen              # 同时（would/when）| 结算（if/at）| 后（after）
+    var listen: TimingListen              # 同时（would/when/if/at）| 后（after）
     var tier: AbilityTier                 # FORCED | TRIGGERED | REVELATION | LISTENER
 ```
 
 > **v0.3 兼容**：旧字段 `event_family` + `SequencePhase` 迁移为 `(sequence_id, slot)`，见 [15 §2–§3](15-timing-entry-catalog.md)。  
-> 卡面 would / when / if / at / after **保留原词**，装载按 [15b](15b-timing-word-priority.md) 折算。would / when 订同时拍；if / at 与结算同时；after 听后。抽牌同时拍 = 抽取步骤完成后。显现 / G4 ≠ 「抽取时」。
+> 卡面 would / when / if / at / after **保留原词**，装载按 [15b](15b-timing-word-priority.md) 折算。would / when / if / at / the first time 订同时拍；用语优先级仍 would 0、when 1、if/at 2。结算拍只留给效果本身落下。after 听后。抽牌同时拍 = 抽取步骤完成后。显现 / G4 ≠ 「抽取时」。
 
 | 部分 | 引擎含义 | 参与订阅？ | 参与门槛？ |
 |---|---|---|---|
@@ -441,9 +441,9 @@ enum SequenceHandler.Tier { FORCED, FRAMEWORK, TRIGGERED, REVELATION, LISTENER }
 
 | | 是什么 | 可听位置 |
 |---|---|---|
-| **would / when** | 时点用语 | **同时**；would 优先级高于 when |
-| **if / at** | 时点用语 | **结算**；与效果落下同时 |
+| **would / when / if / at** | 时点用语 | **同时**；would 0、when 1、if/at 2 |
 | **after** | 时点用语 | **后**；when 嵌套整组完成后才开 |
+| **结算** | 不是时点用语听点 | 效果本身落下 |
 
 优先级属于能力/效果，两维：类型，以及时点用语。对照表见 [15b](15b-timing-word-priority.md)。
 
@@ -562,6 +562,7 @@ Constant abilities 在 modifier 计算时 lazy 查询，不注册 listener。
 | 2026-09-20 | v0.4.9 | §4/§8.3：抽取时钉抽取步骤 |
 | 2026-09-20 | v0.4.10 | §8.3：抽取后 = 整段抽取结算完毕；抽取时仍只钉步骤 |
 | 2026-09-20 | v0.4.11 | §8.3：Would / When / After 的抽牌转译指称 |
+| 2026-12-23 | v0.4.20 | §4 / §8.3：if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.4.19 | §4 / §8.3：would 是同时拍用语；if/at 与结算同时；对照表 15b |
 | 2026-10-22 | v0.4.18 | **§6** `ActivationPool` → `InitiationPool` / 发起池（避 Activate） |
 | 2026-10-22 | v0.4.17 | **§6** 术语对齐 16 §7.0：响应池 / 发起池 |

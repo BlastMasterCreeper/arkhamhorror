@@ -384,8 +384,8 @@ mod tests {
                 .iter()
                 .filter(|e| e.sequence_id == FLOW)
                 .count(),
-            4
-        ); // WHEN + RESOLVE(if/at) + RESOLVE + AFTER
+            3
+        ); // WHEN + RESOLVE + AFTER
     }
 
     #[test]

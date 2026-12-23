@@ -521,7 +521,7 @@ func _initialize() -> void:
 	_run_test("TIM-DMG-07 AFTER affliction filters", _test_tim_dmg_after_affliction_filters)
 	_run_test("TIM-DMG-08 AFTER take after nested defeat", _test_tim_dmg_after_take_after_defeat)
 	_run_test("TIMING-REV-01 revelation own priority class", _test_revelation_own_priority_class)
-	_run_test("TIMING-BEAT-01 would/when simultaneous; if/at at resolve", _test_timing_if_at_when_same_beat)
+	_run_test("TIMING-BEAT-01 would/when/if/at simultaneous", _test_timing_if_at_when_same_beat)
 	_run_test("TIMING-PRI-01 type then timing word", _test_timing_priority_type_and_word)
 	_run_test("TIMING-NEST-01 when nest simultaneous before After", _test_timing_when_nest_before_after)
 	_run_test("TIMING-SPLIT-01 if/first-time wording split", _test_timing_wording_split)
@@ -13265,7 +13265,7 @@ func _test_revelation_own_priority_class() -> bool:
 
 
 func _test_timing_if_at_when_same_beat() -> bool:
-	## would/when 同时拍；if/at 在结算位。WOULD 装成用语 would。
+	## would/when/if/at 都在同时拍。WOULD 装成用语 would。结算只留给效果落下。
 	var when_d := AbilitySpecIrLoader.from_spec(
 		{
 			"ability_id": "when:0",
@@ -13316,10 +13316,10 @@ func _test_timing_if_at_when_same_beat() -> bool:
 	var fired: Array[String] = []
 	var if_h := SequenceHandler.when_forced(&"beat_probe", func() -> void: fired.append("if"))
 	if_h.timing_word = &"if"
-	if_h.phase = AhcEnums.SequencePhase.RESOLVE
+	if_h.phase = AhcEnums.SequencePhase.WHEN
 	var at_h := SequenceHandler.when_forced(&"beat_probe", func() -> void: fired.append("at"))
 	at_h.timing_word = &"at"
-	at_h.phase = AhcEnums.SequencePhase.RESOLVE
+	at_h.phase = AhcEnums.SequencePhase.WHEN
 	h.ctx.sequences.register_handler(if_h)
 	h.ctx.sequences.register_handler(at_h)
 	h.ctx.sequences.register_handler(
@@ -13334,8 +13334,8 @@ func _test_timing_if_at_when_same_beat() -> bool:
 	)
 	return (
 		when_d.phase == AhcEnums.SequencePhase.WHEN
-		and if_d.phase == AhcEnums.SequencePhase.RESOLVE
-		and at_d.phase == AhcEnums.SequencePhase.RESOLVE
+		and if_d.phase == AhcEnums.SequencePhase.WHEN
+		and at_d.phase == AhcEnums.SequencePhase.WHEN
 		and would_d.phase == AhcEnums.SequencePhase.WHEN
 		and when_d.timing_word == &"when"
 		and if_d.timing_word == &"if"
@@ -13348,17 +13348,19 @@ func _test_timing_if_at_when_same_beat() -> bool:
 		and fired.has("would")
 		and fired.find("would") < fired.find("when")
 		and fired.find("when") < fired.find("if")
+		and fired.find("when") < fired.find("at")
 		and fired.find("if") < fired.find("resolve")
+		and fired.find("at") < fired.find("resolve")
 	)
 
 
 func _test_timing_priority_type_and_word() -> bool:
-	## 同时拍内先类型再时点用语；if 在结算位，晚于 when（含 Triggered when）。
+	## 同时拍内先类型再时点用语；Forced if 仍先于 Triggered when。
 	var h := RuleTestHarness.new(42)
 	var order: Array[String] = []
 	var forced_if := SequenceHandler.when_forced(&"pri_probe", func() -> void: order.append("forced_if"))
 	forced_if.timing_word = &"if"
-	forced_if.phase = AhcEnums.SequencePhase.RESOLVE
+	forced_if.phase = AhcEnums.SequencePhase.WHEN
 	var trig_when := SequenceHandler.new()
 	trig_when.match_kind = &"pri_probe"
 	trig_when.phase = AhcEnums.SequencePhase.WHEN
@@ -13377,7 +13379,7 @@ func _test_timing_priority_type_and_word() -> bool:
 	h.ctx.sequences.register_handler(forced_when)
 	h.ctx.sequences.register_handler(forced_would)
 	h.ctx.sequences.run(TriggeringCondition.custom(&"pri_probe", &"inv_1"), func() -> void: pass)
-	return order == ["forced_would", "forced_when", "trig_when", "forced_if"]
+	return order == ["forced_would", "forced_when", "forced_if", "trig_when"]
 
 
 func _test_timing_wording_split() -> bool:
@@ -13427,11 +13429,15 @@ func _test_timing_wording_split() -> bool:
 		if_d.timing_word == &"if"
 		and if_d.timing_condition_text.contains("each remaining investigator")
 		and first_d.timing_word == &"when"
+		and first_d.phase == AhcEnums.SequencePhase.WHEN
 		and first_d.first_time
 		and first_d.first_time_each_turn
+		and if_d.phase == AhcEnums.SequencePhase.WHEN
 		and would_word.timing_word == &"would"
 		and TimingWordPriority.rank(&"would") < TimingWordPriority.rank(&"when")
-		and TimingWordPriority.listen_position(&"if") == TimingWordPriority.LISTEN_RESOLVE
+		and TimingWordPriority.rank(&"when") < TimingWordPriority.rank(&"if")
+		and TimingWordPriority.listen_position(&"if") == TimingWordPriority.LISTEN_SIMULTANEOUS
+		and TimingWordPriority.listen_position(&"at") == TimingWordPriority.LISTEN_SIMULTANEOUS
 	)
 
 
@@ -13495,9 +13501,7 @@ func _test_ns_lifo_nest() -> bool:
 	var expected := [
 		"WHEN:parent_effect@0",
 		"RESOLVE:parent_effect@0",
-		"RESOLVE:parent_effect@0",
 		"WHEN:child_effect@1",
-		"RESOLVE:child_effect@1",
 		"RESOLVE:child_effect@1",
 		"AFTER:child_effect@1",
 		"AFTER:parent_effect@0",

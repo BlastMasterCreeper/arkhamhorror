@@ -2,7 +2,7 @@
 
 > **依赖**：[06-ability-initiation.md](06-ability-initiation.md), [14-nested-sequences.md](14-nested-sequences.md), [06-registration-buff-model.md](06-registration-buff-model.md), [07-effect-primitives.md](07-effect-primitives.md)  
 > **符号记法**：[ArkhamDB 标准](../reference/arkham-symbol-notation.md)  
-> **状态**：v0.8.0 · 2026-12-23 — 可听位置三类：同时 → 结算 → 后；would 是用语；对照表见 15b
+> **状态**：v0.8.1 · 2026-12-23 — if / at / the first time 订同时拍；结算只留给效果落下；对照表见 15b
 
 ---
 
@@ -10,7 +10,7 @@
 
 为卡牌能力订阅提供 **唯一权威的 Timing Entry Catalog**。卡面/魔典时点行文常不细；**转译时把语义钉死到 catalog**，不为原文买单。引擎以 catalog + Triggering Anchor Policy 为准，不临时 `emit_timing` 字符串。
 
-**已裁决（2026-12-23）：** 可听位置三类：**同时 → 结算 → 后**。时点用语含 **would / when / if / at / after**。**Would 是同时拍里的高优先级用语。** when、would 在同时拍打断；if / at 与结算同时；after 听后。结算是效果本身落下。不再为 Would 单开流程头。用语优先级对照表由系统出具，见 [15b](15b-timing-word-priority.md)；翻译保留原词，运行时按表折算。下文不再把可听位置叫作「槽」。
+**已裁决（2026-12-23）：** 可听位置三类：**同时 → 结算 → 后**。时点用语含 **would / when / if / at / after**。**Would 是同时拍里的高优先级用语。** would / when / if / at / the first time 在同时拍听；用语优先级仍 would 0、when 1、if/at 2。结算拍只留给效果本身落下。after 听后。不再为 Would 单开流程头。用语优先级对照表由系统出具，见 [15b](15b-timing-word-priority.md)；翻译保留原词，运行时按表折算。下文不再把可听位置叫作「槽」。
 
 ---
 
@@ -22,16 +22,16 @@
 | **TimingEntry** | catalog 登记项：`(sequence_id, 可听时机)` |
 | **TimingOffer** | 运行时一次 emit：`entry + ApplicationContext` |
 | **push / pop** | 嵌套栈压入 / 弹出；抽牌 **抽取后** 在该次抽取整段结算完毕时 emit（调查员常随 pop；遭遇单卡在 G4 后、信封 pop 前） |
-| **同时拍** | 每个命名流程信封打开；would / when 在此打断 |
+| **同时拍** | 每个命名流程信封打开；would / when / if / at 在此听 |
 | **Triggering Anchor** | **抽取时** = 抽取步骤完成后的 **同时拍**（**不**由 zone 坐标推导） |
 
 ```gdscript
-## 可听位置：WHEN = 同时（would/when）；RESOLVE = 结算（if/at + 效果落下）；AFTER = 后。
+## 可听位置：WHEN = 同时（would/when/if/at）；RESOLVE = 结算（效果本身落下）；AFTER = 后。
 ## 代码枚举仍留 WOULD 作兼容名，运行时打开的是同时拍，用语为 would。
 enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 ```
 
-**订阅键（Eligibility L0）** = `(sequence_id, 可听位置)`。`would` / `when` / `if` / `at` 都听同时发生；落下位置见 [15b](15b-timing-word-priority.md)。
+**订阅键（Eligibility L0）** = `(sequence_id, 可听位置)`。`would` / `when` / `if` / `at` / `the first time` 都听同时拍；见 [15b](15b-timing-word-priority.md)。
 **情景、tags、framework_step** → `ApplicationContext` + Condition（L3），见 [06 §4.1](06-ability-initiation.md)、[06b §12](06-registration-buff-model.md)。
 
 **卡面时点描述不细 → 转译钉语义（已裁决）**：卡面「draw」写得粗，转译时把指称钉死，不把显现 / G4 / 涌动吞进「抽取时」。
@@ -41,7 +41,7 @@ enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 | **抽取步骤**（引擎） | 遭遇 **G1 Draw**；调查员 **离库进入过渡区 + 揭示/可见性同步** | 抽牌管线**中间一步**；不是 G2–G5、不是显现 nest；入手或进 LIMBO 属 when 拍之后的结算剩余 |
 | **when you would draw**（印刷 would） | `(seq.draw.*, 同时)`，用语 **would** | would 高于同类 when。抽牌同时拍推迟到抽取步骤完成后 |
 | **抽取时** / when you draw | `(seq.draw.*, 同时)`，用语 **when** | **抽取步骤刚完成**：牌已离库并在 **TRANSIT**，且对抽取者可见。显现、入手与 G4 **尚未**开始 |
-| **if / at**（时点用语） | 订同时发生；落下在 **结算** | 与效果落下同时；优先级 2 |
+| **if / at**（时点用语） | `(seq.*, 同时)`，用语 **if** / **at** | 同时拍；优先级 2。结算拍只留给效果落下 |
 | **抽取后** / after you draw | `(seq.draw.*, 后)` | **这条抽牌指令**整段结算完毕。涌动不是本条指令的下一张，见 §3.2 |
 
 `seq.draw.*` 仍可作管线。订阅只认上表转译结果，不跟卡面模糊「draw」走。
@@ -52,7 +52,7 @@ enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 
 ## 3. 可听位置：同时 / 结算 / 后
 
-**已裁决**：时点用语 = would / when / if / at / after。同时拍：would 然后 when。结算：效果落下，if / at 同时。后：整组完成后。对照表见 [15b](15b-timing-word-priority.md)。
+**已裁决**：时点用语 = would / when / if / at / after。同时拍：would，然后 when，然后 if / at。结算拍只留给效果落下。后：整组完成后。对照表见 [15b](15b-timing-word-priority.md)。
 
 卡面「draw」不标明指抽取步骤还是整段结算，**转译时钉死指称**：
 
@@ -65,15 +65,15 @@ enum TimingSlot { WOULD, WHEN, RESOLVE, AFTER }
 |---|---|---|
 | would | 同时 | 用语优先级 0；高于同类 when |
 | when | 同时 | 打断并先于结算；优先级 1 |
-| if / at | 结算 | 订同时发生；与效果落下同时；优先级 2 |
+| if / at | 同时 | 与 when 同一同时拍；优先级 2 |
 | after | 后 | 整段结算完毕；优先级 3 |
 | 抽取时 vs 抽取步骤 | 抽取步骤在同时拍之前完成 | 发起 impact（离库 / 可见性）之后才开同时拍 |
 
 ```text
 抽取步骤：同一指令的 N 张同时离库 / 揭示
    │
-[同时]  would 然后 when · 这 N 张已在 TRANSIT
-[结算]  if / at 与效果落下同时
+[同时]  would，然后 when，然后 if / at · 这 N 张已在 TRANSIT
+[结算]  效果本身落下
 
 ── 显现 / G2 险境 / G4 ──
 
@@ -573,7 +573,7 @@ inv.location := to    # leave + enter 一次提交；不拆 leave/enter 两个 e
 
 **要点：**
 
-- would / when 订同时拍并在同时落下；if / at 订同时发生、在结算落下；after 听后。
+- would / when / if / at 订同时拍并在同时落下；结算拍只留给效果本身落下；after 听后。
 - SPLIT（draw）：抽取完成后开同时拍；**不可**把显现 / G4 算进同时拍。
 - **Cancel/Replace** 绑 **pending 生命周期**（`replaceable_until`），不绑 would/when 字面。
 - 运行时：默认信封开同时拍；SPLIT 在抽取步骤砖块边界开同时拍；after 在结算完毕 emit。
@@ -1753,6 +1753,7 @@ P-ENC-7  ENC-01～07 测试 + Mythos 1.4 框架集成测试
 | 日期 | 版本 | 说明 |
 |---|---|---|
 | 2026-10-20 | v0.6.20 | §4.0.5：时点→条件→nest；内联=无因果 then；同时=After 不得插组（正交） |
+| 2026-12-23 | v0.8.1 | if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.8.0 | 可听位置三类：同时 → 结算 → 后；would 是同时拍用语；对照表见 15b |
 | 2026-12-22 | v0.7.0 | 用语与可听时机分开；when/if/at 同拍；Would 头改写订 when；不再称槽 |
 | 2026-09-21 | v0.6.19 | §4.0.1：卡牌正文译 Composition；禁止 `seq.card…` |

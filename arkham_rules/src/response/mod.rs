@@ -6,7 +6,7 @@
 //! (prefs: PI 不落世界). Timing itself has no priority; [`ResponseSpec::priority`]
 //! belongs to the responder.
 //!
-//! SeqRuntime simultaneous (would/when) / resolve (if/at) / after → COLLECT → Forced auto nest → optional pool
+//! SeqRuntime simultaneous (would/when/if/at) / after → COLLECT → Forced auto nest → optional pool
 //! pick → nest `seq.ability.resolve`. No UI countdown.
 //! PlayerWindow active pool → [`crate::initiation_pool`] (≠ this module).
 
@@ -1189,7 +1189,7 @@ mod tests {
     }
 
     #[test]
-    fn same_priority_orders_would_before_when_and_if_at_resolve() {
+    fn same_priority_orders_would_before_when_and_if_on_simultaneous() {
         let snap = empty_snap();
         let tags: Vec<String> = vec![];
         let causation: Vec<String> = vec![];
@@ -1200,11 +1200,11 @@ mod tests {
         let when_word = ResponseSpec::reaction("when_word", "seq.x", TimingSlot::When, "inv1", "");
         let would = ResponseSpec::forced("would", "seq.x", TimingSlot::Would, "");
         let simultaneous = collect_eligible(&[if_word.clone(), when_word.clone()], &snap, &when_ctx);
-        assert_eq!(simultaneous.optional.len(), 1);
+        assert_eq!(simultaneous.optional.len(), 2);
         assert_eq!(simultaneous.optional[0].id, "when_word");
+        assert_eq!(simultaneous.optional[1].id, "if_word");
         let at_resolve = collect_eligible(&[if_word, when_word], &snap, &resolve_ctx);
-        assert_eq!(at_resolve.optional.len(), 1);
-        assert_eq!(at_resolve.optional[0].id, "if_word");
+        assert_eq!(at_resolve.optional.len(), 0);
         let forced = collect_eligible(
             &[would, ResponseSpec::forced("plain", "seq.x", TimingSlot::When, "")],
             &snap,

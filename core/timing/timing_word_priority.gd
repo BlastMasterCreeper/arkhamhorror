@@ -5,7 +5,6 @@ extends RefCounted
 ## 翻译保留原词；装载时折算可听位置与用语优先级。数值越小越先。
 
 const LISTEN_SIMULTANEOUS := &"simultaneous"
-const LISTEN_RESOLVE := &"resolve"
 const LISTEN_AFTER := &"after"
 
 const RANK_WOULD := 0
@@ -102,10 +101,8 @@ static func split_wording(raw: Variant) -> Dictionary:
 
 static func listen_position(word: StringName) -> StringName:
 	match word:
-		&"would", &"when", &"whenever":
+		&"would", &"when", &"whenever", &"if", &"at":
 			return LISTEN_SIMULTANEOUS
-		&"if", &"at":
-			return LISTEN_RESOLVE
 		&"after":
 			return LISTEN_AFTER
 		_:
@@ -130,12 +127,10 @@ static func phase_for_word(word: StringName) -> AhcEnums.SequencePhase:
 	match listen_position(word):
 		LISTEN_SIMULTANEOUS:
 			return AhcEnums.SequencePhase.WHEN
-		LISTEN_RESOLVE:
-			return AhcEnums.SequencePhase.RESOLVE
 		LISTEN_AFTER:
 			return AhcEnums.SequencePhase.AFTER
 		_:
-			return AhcEnums.SequencePhase.RESOLVE
+			return AhcEnums.SequencePhase.WHEN
 
 
 static func _contains_word(lower: String, word: String) -> bool:

@@ -1,7 +1,7 @@
 # 15b — 时点用语优先级对照表
 
 > **依赖**：[15-timing-entry-catalog.md](15-timing-entry-catalog.md)、[06-ability-initiation.md](06-ability-initiation.md)  
-> **状态**：v1.0.0 · 2026-12-23 — 系统出具；运行时按本表折算  
+> **状态**：v1.1.0 · 2026-12-23 — if / at / the first time 订同时拍；结算拍只留给效果落下  
 > **代码**：Godot `core/timing/timing_word_priority.gd` · Rust `arkham_rules/src/seq/mod.rs` `TimingWord`
 
 本表由系统根据已裁口径与魔典用语出具。翻译字段保留原词（`would` / `when` / `if` / `at` / `after` / `the first time` 等），**不**改成纯数字。装载器查本表，得到可听位置与用语优先级。
@@ -16,9 +16,9 @@
 
 | 可听位置 | 含义 |
 |---|---|
-| **同时** | 触发条件发起之后、效果尚未落下之前。`would` 与 `when` 在此打断 |
-| **结算** | 效果本身落下。`if` / `at` 与结算同时 |
-| **后** | 整组（含 when 嵌套）完成后 |
+| **同时** | 触发条件发起之后、效果尚未落下之前。`would` / `when` / `if` / `at` / `the first time` 在此听 |
+| **结算** | 效果本身落下。时点用语不在此听 |
+| **后** | 整组（含 when 嵌套）完成后。`after` 在此听 |
 
 不再把可听位置叫作时点槽。不再为 Would 单开流程头。
 
@@ -26,23 +26,23 @@
 
 用语优先级数值 **越小越先**。只在**同一可听位置、同一能力/效果类型**内比较。类型维仍先于用语维。
 
-`would` / `when` / `if` / `at` **都听同时拍**（订在这条流程的同时发生上）。落下位置按魔典嵌套序列：`would` / `when` 在同时打断；`if` / `at` 与结算同时；`after` 听后。
+`would` / `when` / `if` / `at` / `the first time` **都听同时拍**。用语优先级仍分档：`would` 0、`when` 1、`if` / `at` 2。结算拍只留给效果本身落下。`after` 听后。
 
 | 原用语 | 可听位置 | 用语优先级 |
 |---|---|---:|
 | `would` | 同时 | **0** |
 | `when` | 同时 | **1** |
 | `whenever` | 同时 | **1**（按 `when`） |
-| `if` | 结算（与效果落下同时；仍订同时发生） | **2** |
-| `at` | 结算（与效果落下同时；仍订同时发生） | **2** |
+| `if` | 同时 | **2** |
+| `at` | 同时 | **2** |
 | `after` | 后 | **3** |
-| `the first time` | （见 §3） | （见 §3） |
+| `the first time` | 同时（见 §3） | （见 §3） |
 
-魔典对应：
+对应关系：
 
 - **would** 高于不含 would 的同类触发（*When X would occur* 先于 *When X occurs*）。
 - **when** 打断触发条件，并先于结算。
-- **at** / **if** 与结算同时；`if` 按带条件的 `at`。
+- **if** / **at** 与 `when` 同在同时拍；同类型时 `when`（1）先于 `if` / `at`（2）。`if` 按带条件的 `at`。
 - **after** 在整组完成后。
 
 ## 3. 装载拆分
@@ -51,8 +51,8 @@
 
 | 翻译原词 | 时点（查表） | 条件 |
 |---|---|---|
-| `if` / `If …` | 用语 `if`，可听位置结算 | 其后从句仍是条件 |
-| `the first time` / `The first time …` | 无其它用语时按 `when`（同时，优先级 1） | `first_time`；若写 `each turn` 再加每回合一次 |
+| `if` / `If …` | 用语 `if`，可听位置同时，优先级 2 | 其后从句仍是条件 |
+| `the first time` / `The first time …` | 可听位置同时；无其它用语时按 `when`（优先级 1） | `first_time`；若写 `each turn` 再加每回合一次 |
 | `when` / `would` / `at` / `after` | 按 §2 | 不把时点写进条件 |
 
 翻译 JSON 继续写原词或既有 IR 字面（`WOULD` / `WHEN` / `IF` / `AT` / `AFTER`）。装载器两种都认，折算结果相同。
@@ -62,7 +62,7 @@
 1. **能力/效果类型**（Forced 整类先于 Triggered 等）
 2. **时点用语**（本表数值）
 
-同类型时：`would`（0）先于 `when`（1）。`if` / `at` 在结算位置落下，不与同时拍上的 `when` 抢同一窗。
+同类型、同一同时拍时：`would`（0）先于 `when`（1），`when` 先于 `if` / `at`（2）。类型维仍先于用语维：Forced `if` 先于 Triggered `when`。
 
 ## 5. 兼容字面
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## - **有分配** `seq.effect.deal.assignable`：伤/恐可同入参；Assign 后 **同时** Apply。
 ## - **无分配** `seq.effect.deal`：已定 legs / 单点，无 Assign。
 ## - 分摊约束：`RestrictionKind.ASSIGN_CONSTRAINT`（DamageAssigner 原流程读取）。
-## - **would / when 在同时拍，均在 Apply 之前**；if / at 与 Apply 同时。
+## - **would / when / if / at 在同时拍，均在 Apply 之前**；结算拍只 Apply。
 ## Assign = PI：`PlayerInteractionGate.ask_assign_*`（逾期 / headless → 默认腿表）。
 
 

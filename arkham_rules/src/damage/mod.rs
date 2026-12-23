@@ -1536,7 +1536,7 @@ mod tests {
             .expect("AFTER fired");
         assert!(wi < ai);
 
-        // Bus: Resolve → simultaneous (would/when) → resolve if/at → (Apply) → After
+        // Bus: Resolve → simultaneous (would/when/if/at) → (Apply) → After
         let deal_slots: Vec<_> = rt
             .bus
             .events
@@ -1546,12 +1546,7 @@ mod tests {
             .collect();
         assert_eq!(
             deal_slots,
-            vec![
-                TimingSlot::Resolve,
-                TimingSlot::When,
-                TimingSlot::Resolve,
-                TimingSlot::After
-            ]
+            vec![TimingSlot::Resolve, TimingSlot::When, TimingSlot::After]
         );
     }
 

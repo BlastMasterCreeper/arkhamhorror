@@ -129,12 +129,12 @@ impl HookSlot {
         Some(step.as_str())
     }
 
-    /// would / when / if / at 订同时发生；if / at 在结算位落下。AFTER 为后。
+    /// would / when / if / at 订同时拍。RESOLVE 是效果落下砖。AFTER 为后。
     pub fn to_timing_slot(self) -> Option<crate::seq::TimingSlot> {
         use crate::seq::TimingSlot;
         Some(match self {
-            Self::Would | Self::When => TimingSlot::When,
-            Self::If | Self::At | Self::Resolve => TimingSlot::Resolve,
+            Self::Would | Self::When | Self::If | Self::At => TimingSlot::When,
+            Self::Resolve => TimingSlot::Resolve,
             Self::After => TimingSlot::After,
             _ => return None,
         })
@@ -27351,7 +27351,7 @@ mod tests {
         if_spec.hook.slot = HookSlot::If;
         assert_eq!(
             if_spec.hook.slot.to_timing_slot(),
-            Some(crate::seq::TimingSlot::Resolve)
+            Some(crate::seq::TimingSlot::When)
         );
         assert_eq!(
             if_spec.hook.slot.timing_word(),
@@ -27367,7 +27367,7 @@ mod tests {
         assert_eq!(parsed_would, HookSlot::Would);
         assert_eq!(
             parsed_at.to_timing_slot(),
-            Some(crate::seq::TimingSlot::Resolve)
+            Some(crate::seq::TimingSlot::When)
         );
     }
 }

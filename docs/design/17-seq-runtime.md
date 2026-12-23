@@ -1,7 +1,7 @@
 # 17 — 命名流程运行时 (seq.* Runtime)
 
 > **依赖**：[14-nested-sequences.md](14-nested-sequences.md)、[15-timing-entry-catalog.md](15-timing-entry-catalog.md)、[06-ability-initiation.md](06-ability-initiation.md)、[16-player-interaction.md](16-player-interaction.md)、[effect-translation.mdc](../../.cursor/rules/effect-translation.mdc)  
-> **状态**：v0.4.22 · 2026-09-22 — seq 时点 vs 条件；统一 damage / skill_test / lose_resources
+> **状态**：v0.4.38 · 2026-12-23 — if / at / the first time 订同时拍；结算只留给效果落下
 
 ---
 
@@ -9,7 +9,7 @@
 
 定义一条 **`seq.*` 要在游戏里真正跑起来**，除 handler 内 RESOLVE 砖块外，还必须具备哪些 **运行时横切件**；并列出 **当前实现缺口**（相对完整 LCG 回合）。
 
-**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 **同时（would/when）→ 结算（效果落下 + if/at）→ 后** + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
+**命名流程（named flow / `seq.*`）** = 规则书里那套 **有名字、可复用、带时点** 的手续：`SequenceCatalog` 条目 + `ResolutionSequenceStack` 上的 **同时（would/when/if/at）→ 结算（效果本身落下）→ 后** + 可 `nest` 子 flow。抽牌、遭遇抽牌、检定、行动内核、入手/显现入口、共享 Cancel/Instead 都是命名流程。
 
 **不是命名流程**：卡牌正文（译效果组合）、打出（`PLAY_CARD`）。能力只 **订阅** 某条 seq 的可听时机当 hook；effect 仍是 Composition。禁止为每张卡登记 `seq.card…`。与效果组合的逐项对照见 [07-composition §1.2](07-composition.md#12-与命名流程对照)。
 
@@ -64,8 +64,8 @@
 
 | # | 项 | 说明 |
 |---|---|---|
-| T1 | **同时** | 每个命名流程打开同时拍（would/when）。if / at 订同时发生。抽牌把同时拍推迟到抽取步骤完成后 |
-| T2 | **结算** | 效果本身落下；if / at 与结算同时 |
+| T1 | **同时** | 每个命名流程打开同时拍（would/when/if/at）。抽牌把同时拍推迟到抽取步骤完成后 |
+| T2 | **结算** | 效果本身落下；时点用语不在此听 |
 | T3 | **后** | 该次流程整段结算完毕；when 嵌套整组完成后才开 |
 | T4 | `TimingCatalog` 行 | `(sequence_id, 同时\|结算\|后)`；抽牌按卡面转译钉语义；**v1 未实现** |
 | T5 | Listener 键 | `after_timing` 与 `RegistrationStore` 订阅一致 |
@@ -177,7 +177,7 @@
 | 概念 | 规则 | 实现状态 |
 |---|---|---|
 | **父同时拍** | 卡面 draw 转译：would 是同时拍用语；同时拍 = 抽取步骤完成后（15 §3） | ✅ `split_timing`：同时拍推迟，抽取完成后 `offer_slot(WHEN)`（TIM-01/02） |
-| **伤害同时拍** | Assign = **PI**；**would / when 在同时拍，均在 Apply 前**；if / at 与 Apply 同时；取消/additional = 用语 would（07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
+| **伤害同时拍** | Assign = **PI**；**would / when / if / at 在同时拍，均在 Apply 前**；取消/additional = 用语 would（07 §4）；`increase_pending`+`assign_delta`；外向/已定腿同构 `DealPreImpact` | ✅ 承伤 pipeline + 外向 `DealPreImpact`（TIM-DMG-01–06） |
 | **发起 impact** | when 拍 **之前** 的内联 L0（reveal / 离库 / G1） | ✅ handler 内联 |
 | **子独立 WHEN** | `TriggeringCondition.enter_hand` 每张显现 | ✅ `sequences.nest(enter_hand, …)` |
 | **AFTER merge** | 父 **仅** SUBSEQUENCE 且无 post brick → 只 emit 父 AFTER（15 §7） | **未实现** |
@@ -331,6 +331,7 @@
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.4.38 | if / at / the first time 订同时拍；结算拍只留给效果落下 |
 | 2026-12-23 | v0.4.37 | would 是同时拍用语；if/at 与结算同时；不再开 Would 流程头 |
 | 2026-12-22 | v0.4.36 | Would 头改写订 when 拍；抽牌头推迟到抽取完成后；when/if/at 同拍 |
 | 2026-10-27 | v0.4.35 | §4.4：取消/additional 钉 WOULD；WHEN take 预留无生产卡 |

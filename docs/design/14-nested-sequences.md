@@ -30,8 +30,8 @@
 
 | 条目 | 引擎含义 |
 |---|---|
-| **would / when** | 同时拍打断；would 高于同类 when |
-| **if / at** | 订同时发生；与结算同时 |
+| **would / when / if / at** | 同时拍；would 0、when 1、if/at 2 |
+| **结算** | 效果本身落下；时点用语不在此听 |
 | **After** | `SequencePhase.AFTER`（when 嵌套整组完成后） |
 | **Then** | Composition `Seq` **内联**（不是时点、不另开反应窗）；后段读前段 CREATED；整段 Seq 完后再 flush 前段 after |
 | **Forced 优先于 [reaction]** | WHEN/AFTER 窗口内 handler tier |
@@ -240,6 +240,7 @@ sequences.end_ability_resolution()
 
 | 日期 | 版本 | 说明 |
 |---|---|---|
+| 2026-12-23 | v0.5.5 | §2：if / at 订同时拍；结算拍只留给效果落下 |
 | 2026-10-22 | v0.5.4 | **§5 / §8** `InitiationPool` / 发起池（替 ActivationPool） |
 | 2026-10-22 | v0.5.3 | **§5 / §8** 术语对齐响应池 / 发起池（16 §7.0） |
 | 2026-10-22 | v0.5.2 | **§5 / §8** 时点窗改意愿池（链 16 §7.1）；废整批 ORDER 可选响应 |
