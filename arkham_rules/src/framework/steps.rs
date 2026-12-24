@@ -619,6 +619,9 @@ pub fn resolve_current_step(
         sync_player_order(snap, &order);
     }
 
+    rt.bind_auto_engage_tables(&ctx.defs, Some(&ctx.blanks));
+    let _wb = crate::engage::enter_writeback_session(&ctx.defs, Some(&ctx.blanks));
+
     let mut report = StepBodyReport {
         step: step.as_str().into(),
         ..StepBodyReport::default()
@@ -730,6 +733,8 @@ pub fn resolve_current_step(
         }
         _ => {}
     }
+    crate::engage::flush_auto_engage_writeback(snap, rt)
+        .map_err(|e| StepBodyError::Seq(SeqError::Halt(format!("auto_engage:{e:?}"))))?;
     Ok(report)
 }
 

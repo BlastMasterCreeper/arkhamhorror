@@ -9,9 +9,7 @@ use std::collections::BTreeMap;
 use crate::action::{self, ActionError, MoveKind, MoveSpec};
 use crate::attack::{self, AttackError, AttackKind, AttackReport, AttackSpec};
 use crate::characteristic::{BlankTable, DefinitionTable};
-use crate::engage::{
-    after_created_at, AutoEngageError, EngageError, EngageReport,
-};
+use crate::engage::{AutoEngageError, EngageError, EngageReport};
 use crate::intent::{commit, Intent};
 use crate::priority::{after_settle as settle_pri, mount_band, PriorityQueue};
 use crate::restriction::player_discard_region_id;
@@ -1362,8 +1360,9 @@ fn first_step_toward(snap: &Snapshot, from: &str, to: &str) -> Option<String> {
     cons.into_iter().next()
 }
 
-/// After a successful location move: rules auto-engage hole fill + optional mounts
-/// still registered on [`TIMING_COLOCATION`] (none by default) + unrevealed reveal.
+/// After a successful location move: optional mounts still registered on
+/// [`TIMING_COLOCATION`] (none by default) + unrevealed reveal.
+/// Auto-engage is CREATED writeback, not this post-move hook.
 pub fn after_location_move(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -1396,18 +1395,6 @@ pub fn after_location_move_with_clues(
     blanks: Option<&BlankTable>,
     unrevealed_clue_count: i32,
 ) -> Result<FireReport, MountError> {
-    // Base rules: fill auto-engage holes at destination (not a colocation nest anchor).
-    let auto = after_created_at(
-        snap,
-        rt,
-        defs,
-        blanks,
-        &[destination_location_id.to_string()],
-        &crate::prey::WhoPick::default(),
-        None,
-    )
-    .map_err(MountError::AutoEngage)?;
-
     let mut report = fire(
         snap,
         rt,
@@ -1421,9 +1408,8 @@ pub fn after_location_move_with_clues(
         defs,
         blanks,
     )?;
-    if !auto.engaged.is_empty() {
+    if rt.fire_log.iter().any(|id| id == "rules.auto_engage") {
         report.fired.push("rules.auto_engage".into());
-        report.engage_reports.extend(auto.engaged);
     }
     let reveal = crate::location::maybe_reveal_on_enter(
         snap,
@@ -1439,7 +1425,8 @@ pub fn after_location_move_with_clues(
     Ok(report)
 }
 
-/// Enemy phase 3.2: emit ENEMY_3_2 and fire Hunter (etc.) mounts; then colocation if moved.
+/// Enemy phase 3.2: emit ENEMY_3_2 and fire Hunter / Patrol mounts.
+/// Auto-engage is CREATED writeback after those moves, not a post-scan.
 pub fn fire_enemy_3_2(
     snap: &mut Snapshot,
     rt: &mut SeqRuntime,
@@ -1447,6 +1434,7 @@ pub fn fire_enemy_3_2(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<FireReport, MountError> {
+    rt.bind_auto_engage_tables(defs, blanks);
     let mut report = fire(
         snap,
         rt,
@@ -1458,15 +1446,10 @@ pub fn fire_enemy_3_2(
         defs,
         blanks,
     )?;
-    // Hunter moves establish colocation — fire auto-engage via same mount table.
-    let moved = report.hunter_moved.clone();
-    for enemy_id in moved {
-        if let Some(loc) = snap.location_of(&enemy_id).cloned() {
-            let sub = after_location_move(snap, rt, table, &loc, &enemy_id, defs, blanks)?;
-            report.engage_reports.extend(sub.engage_reports);
-            report.fired.extend(sub.fired);
-            report.considered.extend(sub.considered);
-        }
+    if rt.fire_log.iter().any(|id| id == "rules.auto_engage")
+        && !report.fired.iter().any(|id| id == "rules.auto_engage")
+    {
+        report.fired.push("rules.auto_engage".into());
     }
     Ok(report)
 }
@@ -1480,11 +1463,14 @@ pub fn effect_move_then_mounts(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<(Snapshot, action::ActionReport, FireReport), MountError> {
+    rt.bind_auto_engage_tables(defs, blanks);
+    let _wb = crate::engage::enter_writeback_session(defs, blanks);
     let (snap, move_rep) = action::effect_move(snap, spec).map_err(MountError::Action)?;
     if !move_rep.moved {
         return Ok((snap, move_rep, FireReport::default()));
     }
     let mut snap = snap;
+    crate::engage::flush_auto_engage_writeback(&mut snap, rt).map_err(MountError::AutoEngage)?;
     let fire_rep = after_location_move(
         &mut snap,
         rt,
@@ -1650,6 +1636,19 @@ mod tests {
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        let engagements = snap
+            .data
+            .facts
+            .relations
+            .values()
+            .filter(|r| {
+                matches!(
+                    &r.body,
+                    crate::world::RelationBody::Engagement { enemy_id, .. } if enemy_id == "E1"
+                )
+            })
+            .count();
+        assert_eq!(engagements, 1);
     }
 
     #[test]
@@ -1696,14 +1695,28 @@ mod tests {
         let mut rt = SeqRuntime::new();
         let report = fire_enemy_3_2(&mut snap, &mut rt, &table, &defs, None).unwrap();
         assert!(report.patrol_moved.iter().any(|id| id == "E1"));
+        assert!(snap.is_engaged_with("E1", "inv1"));
         assert!(snap
             .data
             .board
             .regions
-            .get("on1")
+            .get("threat")
             .unwrap()
             .card_ids
             .contains(&"E1".into()));
+        let engagements = snap
+            .data
+            .facts
+            .relations
+            .values()
+            .filter(|r| {
+                matches!(
+                    &r.body,
+                    crate::world::RelationBody::Engagement { enemy_id, .. } if enemy_id == "E1"
+                )
+            })
+            .count();
+        assert_eq!(engagements, 1);
     }
 
     #[test]

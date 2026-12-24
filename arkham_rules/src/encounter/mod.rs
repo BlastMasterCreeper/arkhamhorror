@@ -6,10 +6,8 @@
 //! After/Surge-class @75. Framework discard is not effect CREATED.
 
 use crate::characteristic::{BlankTable, DefinitionTable};
-use crate::engage::{
-    after_created_at, blocks_auto_engage, engage, expand_enemy_keywords, is_massive, EngageMode,
-    EngagePlacement, EngageSpec,
-};
+use crate::engage::{blocks_auto_engage, expand_enemy_keywords, is_massive};
+use crate::intent::engagement_relation;
 use crate::intent::{commit, guard_policy, Intent};
 use crate::mount::{
     fire_after_card_settle, FireReport, MountError, MountTable, TIMING_AFTER_CARD_SETTLE,
@@ -272,7 +270,11 @@ fn nest_revelation(
     }
 }
 
-/// Nest `seq.encounter.spawn`: limbo → location; default engaged or aloof/instruction.
+/// Nest `seq.encounter.spawn`.
+///
+/// Default (no Spawn–, not Aloof/Massive): enter drawer threat area and write
+/// Engagement — **not** `seq.engage`. Aloof / Massive / Spawn instruction land
+/// on a location; CREATED writeback fills auto-engage holes.
 pub fn spawn_from_encounter_draw(
     mut snap: Snapshot,
     rt: &mut SeqRuntime,
@@ -283,6 +285,7 @@ pub fn spawn_from_encounter_draw(
     defs: &DefinitionTable,
     blanks: Option<&BlankTable>,
 ) -> Result<(Snapshot, bool, bool), EncounterError> {
+    rt.bind_auto_engage_tables(defs, blanks);
     let card = snap
         .data
         .board
@@ -312,66 +315,58 @@ pub fn spawn_from_encounter_draw(
         Trigger::new("seq.encounter.spawn"),
         RunOpts::default(),
         |snap, _rt| {
-            // Unique encounter enter may Simultaneous-discard player unique (Grimoire).
-            let (mut next, _) = crate::restriction::enter_play_with_unique_displace(
-                snap.clone(),
-                defs,
-                blanks,
-                &cid,
-                &limbo,
-                &to_on2,
-            )
-            .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
-
-            // Deriver: unpack keywords → Register elements (aloof/massive…).
-            next = expand_enemy_keywords(next, defs, blanks, &cid)
+            // Expand before landing so Aloof/Massive Divert exist at enter-play.
+            let mut next = expand_enemy_keywords(snap.clone(), defs, blanks, &cid)
                 .map_err(|e| SeqError::Halt(format!("expand_kw:{e:?}")))?;
 
-            // Massive: stay on location (virtual engage); never spawn_engaged / threat.
-            let blocked = blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
-            if !blocked && !instruction {
-                // Default: spawn_engaged(drawer) — L0, no auto-engage path.
+            let land_on_location =
+                instruction || blocks_auto_engage(&next, &cid) || is_massive(&next, &cid);
+            if land_on_location {
+                let (moved, _) = crate::restriction::enter_play_with_unique_displace(
+                    next,
+                    defs,
+                    blanks,
+                    &cid,
+                    &limbo,
+                    &to_on2,
+                )
+                .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
+                next = moved;
+            } else {
+                // Default: threat area + Engagement Fact. No engage / seq.engage.
                 let threat = next
                     .region_id_for_place(&drawer, "threat_area")
                     .cloned()
                     .ok_or_else(|| SeqError::Halt("missing threat".into()))?;
-                let (eng, _) = engage(
+                let (moved, _) = crate::restriction::enter_play_with_unique_displace(
                     next,
-                    &EngageSpec {
-                        enemy_id: cid.clone(),
-                        investigator_id: drawer.clone(),
-                        mode: EngageMode::Effect,
-                        placement: EngagePlacement::EnterThreat,
-                        relation_id: format!("eng:{cid}"),
-                        from_region: to_on2.clone(),
-                        threat_region: threat,
-                    },
                     defs,
                     blanks,
+                    &cid,
+                    &limbo,
+                    &threat,
+                )
+                .map_err(|e| SeqError::Halt(format!("spawn_move:{e:?}")))?;
+                next = moved;
+                let (engaged, _) = commit(
+                    next,
+                    &[Intent::FactInsert {
+                        relation: engagement_relation(
+                            format!("eng:{cid}"),
+                            cid.clone(),
+                            cid.clone(),
+                            drawer.clone(),
+                        ),
+                    }],
                 )
                 .map_err(|e| SeqError::Halt(format!("spawn_eng:{e:?}")))?;
-                next = eng;
+                next = engaged;
             }
-            // Instruction spawn / blocked (aloof): leave on location; hole-fill below.
             *snap = next;
             Ok(true)
         },
     ) {
-        Ok(true) => {
-            // Rules layer when still on location (instruction or aloof-block).
-            if instruction || blocks_auto_engage(&snap, card_id) {
-                let _ = after_created_at(
-                    &mut snap,
-                    rt,
-                    defs,
-                    blanks,
-                    &[loc],
-                    &crate::prey::WhoPick::default(),
-                    None,
-                );
-            }
-            Ok((snap, true, false))
-        }
+        Ok(true) => Ok((snap, true, false)),
         Ok(false) | Err(SeqError::Cancelled) => Ok((snap, false, false)),
         Err(e) => Err(EncounterError::Seq(e)),
     }
@@ -429,6 +424,7 @@ pub fn resolve_card(
     blanks: Option<&BlankTable>,
     mounts: Option<&MountTable>,
 ) -> Result<(Snapshot, EncounterCardReport), EncounterError> {
+    rt.bind_auto_engage_tables(defs, blanks);
     let _ = region_cards(&snap, &spec.limbo_region)?;
     let _ = region_cards(&snap, &spec.discard_region)?;
     snap = enter_limbo(snap, &spec.card_id, &spec.limbo_region)?;
@@ -656,6 +652,7 @@ pub fn draw_encounter(
     blanks: Option<&BlankTable>,
     mounts: Option<&MountTable>,
 ) -> Result<(Snapshot, EncounterDrawReport), EncounterError> {
+    rt.bind_auto_engage_tables(defs, blanks);
     if spec.amount <= 0 {
         return Err(EncounterError::NonPositiveAmount(spec.amount));
     }
@@ -1031,6 +1028,60 @@ mod tests {
         .unwrap();
         assert!(rep.cards[0].spawned);
         assert!(out.is_engaged_with("E1", "inv1"));
+        assert!(out
+            .data
+            .board
+            .regions
+            .get("threat")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+        assert!(!rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
+        assert!(!out
+            .data
+            .board
+            .regions
+            .get("on1")
+            .unwrap()
+            .card_ids
+            .contains(&"E1".into()));
+    }
+
+    #[test]
+    fn spawn_instruction_lands_then_auto_engages() {
+        let snap = base_snap(&["E1"]);
+        let mut rt = SeqRuntime::new();
+        let defs = DefinitionTable::default();
+        let (out, rep) = draw_encounter(
+            snap,
+            &mut rt,
+            &EncounterDrawSpec {
+                drawer_id: "inv1".into(),
+                deck_region: "enc_deck".into(),
+                discard_region: "enc_discard".into(),
+                limbo_region: "limbo".into(),
+                amount: 1,
+            },
+            &|_| EncounterCardFlags {
+                spawn_location_id: Some("L1".into()),
+                ..EncounterCardFlags::default()
+            },
+            &defs,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(rep.cards[0].spawned);
+        assert!(out.is_engaged_with("E1", "inv1"));
+        assert!(rt
+            .bus
+            .events
+            .iter()
+            .any(|e| e.sequence_id == "seq.engage"));
         assert!(out
             .data
             .board

@@ -22,6 +22,8 @@ pub struct RulesSession {
     snap: Snapshot,
     catalog: Catalog,
     pending: Option<PendingAsk>,
+    defs: crate::characteristic::DefinitionTable,
+    blanks: crate::characteristic::BlankTable,
 }
 
 #[derive(Clone, Debug)]
@@ -148,6 +150,8 @@ impl RulesSession {
             snap,
             catalog: Catalog::new(),
             pending: None,
+            defs: crate::characteristic::DefinitionTable::default(),
+            blanks: crate::characteristic::BlankTable::default(),
         }
     }
 
@@ -155,6 +159,8 @@ impl RulesSession {
         self.snap = Snapshot::default();
         self.catalog = Catalog::new();
         self.pending = None;
+        self.defs = crate::characteristic::DefinitionTable::default();
+        self.blanks = crate::characteristic::BlankTable::default();
     }
 
     pub fn gen(&self) -> u64 {
@@ -209,7 +215,12 @@ impl RulesSession {
     // —— commit / dry_run ——
 
     pub fn commit_intents(&mut self, intents: &[Intent]) -> Result<CommitReportDto, HostError> {
-        let (snap, report) = commit(self.snap.clone(), intents).map_err(HostError::Commit)?;
+        let mut rt = crate::seq::SeqRuntime::new();
+        rt.bind_auto_engage_tables(&self.defs, Some(&self.blanks));
+        let _wb = crate::engage::enter_writeback_session(&self.defs, Some(&self.blanks));
+        let (mut snap, report) = commit(self.snap.clone(), intents).map_err(HostError::Commit)?;
+        crate::engage::flush_auto_engage_writeback(&mut snap, &mut rt)
+            .map_err(|e| HostError::Commit(crate::intent::CommitError::Writeback(format!("{e:?}"))))?;
         self.snap = snap;
         Ok(CommitReportDto {
             created: report.created,
