@@ -143,6 +143,20 @@ pub struct SeqRuntime {
     pub last_window: Option<WindowReport>,
     /// Last PlayerWindow drive report.
     pub last_player_window: Option<PlayerWindowReport>,
+    /// Printed tables for auto-engage Prey / hole fill (not Data).
+    pub auto_engage_defs: crate::characteristic::DefinitionTable,
+    pub auto_engage_blanks: Option<crate::characteristic::BlankTable>,
+}
+
+impl SeqRuntime {
+    pub fn bind_auto_engage_tables(
+        &mut self,
+        defs: &crate::characteristic::DefinitionTable,
+        blanks: Option<&crate::characteristic::BlankTable>,
+    ) {
+        self.auto_engage_defs = defs.clone();
+        self.auto_engage_blanks = blanks.cloned();
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -264,6 +278,22 @@ impl SeqRuntime {
         snap: &mut Snapshot,
         trigger: Trigger,
         opts: RunOpts,
+        resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
+    ) -> Result<R, SeqError> {
+        let defs = self.auto_engage_defs.clone();
+        let blanks = self.auto_engage_blanks.clone();
+        let _wb = crate::engage::enter_writeback_session(&defs, blanks.as_ref());
+        crate::engage::enter_writeback_run();
+        let outcome = self.run_envelope(snap, trigger, opts, resolve);
+        crate::engage::leave_writeback_run();
+        outcome
+    }
+
+    fn run_envelope<R>(
+        &mut self,
+        snap: &mut Snapshot,
+        trigger: Trigger,
+        opts: RunOpts,
         mut resolve: impl FnMut(&mut Snapshot, &mut SeqRuntime) -> Result<R, SeqError>,
     ) -> Result<R, SeqError> {
         self.push_frame(snap, trigger, opts);
@@ -273,6 +303,8 @@ impl SeqRuntime {
             } else {
                 self.run_slot(snap, TimingSlot::When)?;
             }
+            crate::engage::flush_auto_engage_writeback(snap, self)
+                .map_err(|e| SeqError::Halt(format!("auto_engage:{e:?}")))?;
         }
         if self.stack.current().map(|f| f.cancelled).unwrap_or(false) {
             self.pop_frame(snap);
@@ -280,9 +312,13 @@ impl SeqRuntime {
         }
         self.emit_current(TimingSlot::Resolve);
         let result = resolve(snap, self);
+        crate::engage::flush_auto_engage_writeback(snap, self)
+            .map_err(|e| SeqError::Halt(format!("auto_engage:{e:?}")))?;
         let cancelled = self.stack.current().map(|f| f.cancelled).unwrap_or(false);
         if !cancelled {
             self.run_slot(snap, TimingSlot::After)?;
+            crate::engage::flush_auto_engage_writeback(snap, self)
+                .map_err(|e| SeqError::Halt(format!("auto_engage:{e:?}")))?;
         }
         // Mirror cancel onto Run frame before pop.
         if let Some(rf) = snap.run.stack.last_mut() {

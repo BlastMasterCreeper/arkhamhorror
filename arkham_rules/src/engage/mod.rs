@@ -10,8 +10,11 @@ mod auto_rules;
 mod expand;
 
 pub use auto_rules::{
-    after_created, after_created_at, fill_holes_at, holes_at_location, is_hole, scopes_from_intents,
-    AutoEngageError, AutoEngageReport,
+    after_commit_writeback, after_created, after_created_at, enter_dry_run as auto_rules_enter_dry_run,
+    enter_writeback_run, enter_writeback_session, fill_holes_at, flush_auto_engage_writeback,
+    holes_at_location, is_hole, leave_dry_run as auto_rules_leave_dry_run,
+    leave_writeback_run, scopes_from_intents, scopes_from_writeback, writeback_session_active,
+    AutoEngageError, AutoEngageReport, WritebackGuard,
 };
 pub use expand::{
     expand_enemy_keywords, is_massive, is_massive_virtually_engaged,
@@ -746,5 +749,117 @@ mod tests {
         .unwrap();
         assert!(report.engaged);
         assert!(out.is_engaged_with("E1", "inv1"));
+    }
+
+    fn writeback_colocation_snap() -> Snapshot {
+        let mut snap = base_snap(false);
+        snap.data.board.cards.insert(
+            "L1".into(),
+            Card {
+                id: "L1".into(),
+                definition_id: "L1".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data.board.regions.insert(
+            "away".into(),
+            Region {
+                id: "away".into(),
+                place: "on".into(),
+                host_card_id: "L2".into(),
+                card_ids: vec!["inv1".into()],
+                ..Region::default()
+            },
+        );
+        snap.data.board.cards.insert(
+            "L2".into(),
+            Card {
+                id: "L2".into(),
+                definition_id: "L2".into(),
+                card_type: CardType::Location,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap
+    }
+
+    #[test]
+    fn commit_writeback_fills_after_investigator_move() {
+        use crate::seq::SeqRuntime;
+        let snap = writeback_colocation_snap();
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let _wb = enter_writeback_session(&defs, None);
+        let (mut snap, report) = commit(
+            snap,
+            &[Intent::MoveCard {
+                card_id: "inv1".into(),
+                from_region: "away".into(),
+                to_region: "loc_on".into(),
+            }],
+        )
+        .unwrap();
+        assert!(report.created);
+        flush_auto_engage_writeback(&mut snap, &mut rt).unwrap();
+        assert!(snap.is_engaged_with("E1", "inv1"));
+    }
+
+    #[test]
+    fn commit_writeback_fills_after_ready() {
+        use crate::seq::SeqRuntime;
+        let mut snap = writeback_colocation_snap();
+        snap.data.board.regions.get_mut("away").unwrap().card_ids.clear();
+        snap.data
+            .board
+            .regions
+            .get_mut("loc_on")
+            .unwrap()
+            .card_ids
+            .push("inv1".into());
+        snap.data.board.cards.get_mut("E1").unwrap().exhausted = true;
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let _wb = enter_writeback_session(&defs, None);
+        let (mut snap, _) = commit(
+            snap,
+            &[Intent::SetExhausted {
+                card_id: "E1".into(),
+                exhausted: false,
+            }],
+        )
+        .unwrap();
+        flush_auto_engage_writeback(&mut snap, &mut rt).unwrap();
+        assert!(snap.is_engaged_with("E1", "inv1"));
+    }
+
+    #[test]
+    fn commit_writeback_fills_after_clear_suppress() {
+        use crate::seq::SeqRuntime;
+        let mut snap = writeback_colocation_snap();
+        snap.data.board.regions.get_mut("away").unwrap().card_ids.clear();
+        snap.data
+            .board
+            .regions
+            .get_mut("loc_on")
+            .unwrap()
+            .card_ids
+            .push("inv1".into());
+        snap = register_block_auto_engage(snap, "E1", "sup_E1", "card").unwrap();
+        let defs = DefinitionTable::default();
+        let mut rt = SeqRuntime::new();
+        let _wb = enter_writeback_session(&defs, None);
+        let (mut snap, cleared) = clear_block_auto_engage(snap, "E1").unwrap();
+        assert_eq!(cleared.len(), 1);
+        flush_auto_engage_writeback(&mut snap, &mut rt).unwrap();
+        assert!(snap.is_engaged_with("E1", "inv1"));
     }
 }

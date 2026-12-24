@@ -132,10 +132,17 @@ pub enum CommitError {
     /// Leave-hand Guard forbid — bare [`Intent::MoveCard`] hand→non-hand blocked.
     /// Prefer [`crate::zone::zone_move`] (same gate + leave cleanup).
     ForbiddenLeaveHand(String),
+    /// Auto-engage writeback flush failed after a CREATED write.
+    Writeback(String),
 }
 
 /// Apply intents in order. `created` iff settlement-sort Data changed (Audience ignored).
+///
+/// CREATED writeback records auto-engage hole scopes when a rules session is
+/// active. Fill runs at the session idle exit or at seq RESOLVE end — not inside
+/// effect kernels.
 pub fn commit(mut snap: Snapshot, intents: &[Intent]) -> Result<(Snapshot, CommitReport), CommitError> {
+    let snap_before = snap.clone();
     let before = settlement_fingerprint(&snap.data);
     for intent in intents {
         apply_one(&mut snap, intent)?;
@@ -143,14 +150,19 @@ pub fn commit(mut snap: Snapshot, intents: &[Intent]) -> Result<(Snapshot, Commi
     let created = settlement_fingerprint(&snap.data) != before;
     if created {
         snap.gen = snap.gen.saturating_add(1);
+        crate::engage::after_commit_writeback(&snap_before, &snap, intents);
     }
     Ok((snap, CommitReport { created }))
 }
 
 /// Sandbox commit: clone → apply → report; **does not** mutate `snap`.
 /// Same CREATED rule as [`commit`] (Audience writes do not set `created`).
+/// Dry-run never fills auto-engage holes.
 pub fn dry_run(snap: &Snapshot, intents: &[Intent]) -> Result<CommitReport, CommitError> {
-    let (_sandbox, report) = commit(snap.clone(), intents)?;
+    crate::engage::auto_rules_enter_dry_run();
+    let result = commit(snap.clone(), intents);
+    crate::engage::auto_rules_leave_dry_run();
+    let (_sandbox, report) = result?;
     Ok(report)
 }
 

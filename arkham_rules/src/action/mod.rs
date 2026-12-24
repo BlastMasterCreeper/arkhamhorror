@@ -62,6 +62,7 @@ pub enum ActionError {
     Commit(crate::intent::CommitError),
     SkillTest(SkillTestError),
     Attack(crate::attack::AttackError),
+    AutoEngage(crate::engage::AutoEngageError),
 }
 
 fn spend_action_intent(snap: &Snapshot, seat_id: &str) -> Result<Intent, ActionError> {
@@ -202,13 +203,28 @@ pub fn effect_move(snap: Snapshot, spec: &MoveSpec) -> Result<(Snapshot, ActionR
 }
 
 /// Basic Move action: spend action → AOO stub → effect move.
+///
+/// Effect move itself does not engage. CREATED writeback fills holes when a
+/// rules session is active; this shell opens a thin session if none is.
 pub fn action_move(
     snap: Snapshot,
     seat_id: &str,
     spec: &MoveSpec,
 ) -> Result<(Snapshot, ActionReport), ActionError> {
+    let mut rt = crate::seq::SeqRuntime::new();
+    let defs = crate::characteristic::DefinitionTable::default();
+    let owned = !crate::engage::writeback_session_active();
+    let _wb = if owned {
+        Some(crate::engage::enter_writeback_session(&defs, None))
+    } else {
+        None
+    };
     let (snap, mut report) = pay_shell(snap, seat_id, &spec.subject_id, true)?;
-    let (snap, move_rep) = effect_move(snap, spec)?;
+    let (mut snap, move_rep) = effect_move(snap, spec)?;
+    if owned {
+        crate::engage::flush_auto_engage_writeback(&mut snap, &mut rt)
+            .map_err(ActionError::AutoEngage)?;
+    }
     report.moved = move_rep.moved;
     Ok((snap, report))
 }
