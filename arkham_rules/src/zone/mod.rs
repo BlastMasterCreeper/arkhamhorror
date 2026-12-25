@@ -18,11 +18,35 @@ use crate::restriction::{
 };
 use crate::world::{CardType, Snapshot, TOKEN_SUPPLY};
 
+/// Category literals. Not zone names and not `move_card` destinations.
+pub const ZONE_CLASS_IN_PLAY: &str = "in_play";
+pub const ZONE_CLASS_OUT_OF_PLAY: &str = "out_of_play";
+
+/// True when `name` is a play-class literal rather than a specific zone.
+pub fn is_zone_class_name(name: &str) -> bool {
+    matches!(name, ZONE_CLASS_IN_PLAY | ZONE_CLASS_OUT_OF_PLAY)
+}
+
+/// Class of a specific zone. `in_play` / `out_of_play` are not zones.
+///
+/// Schema §4.0 lists `play` · `play_area` · threat. Kernel also keeps locations
+/// (`on`), attachments, and current act/agenda as in-play so existing boards stay valid.
+pub fn zone_class(place: &str) -> Option<&'static str> {
+    if is_zone_class_name(place) {
+        return None;
+    }
+    if place_is_in_play(place) {
+        Some(ZONE_CLASS_IN_PLAY)
+    } else {
+        Some(ZONE_CLASS_OUT_OF_PLAY)
+    }
+}
+
 /// Places that count as in-play (Grimoire; ATTACHED included for cascade).
 pub fn place_is_in_play(place: &str) -> bool {
     matches!(
         place,
-        "play_area" | "threat_area" | "attached" | "on" | "current_agenda" | "current_act"
+        "play" | "play_area" | "threat_area" | "attached" | "on" | "current_agenda" | "current_act"
     )
 }
 
@@ -121,6 +145,10 @@ pub struct ZoneMoveReport {
     pub moved: bool,
     pub enter_play: bool,
     pub leave_play: bool,
+    /// `move_card` origin zone (`Region.place`).
+    pub origin: String,
+    /// `move_card` destination zone (`Region.place`).
+    pub destination: String,
     pub tokens_returned: i32,
     pub attachments_discarded: Vec<String>,
     pub lasting_removed: Vec<String>,
@@ -138,6 +166,8 @@ pub enum ZoneError {
     ForbiddenLeavePlay(String),
     /// Hidden（隐秘）RESTRICTION — cannot leave hand (except card-text unregister).
     ForbiddenLeaveHand(String),
+    /// `in_play` / `out_of_play` are classes, not zone names.
+    ClassNameNotZone(String),
     Commit(crate::intent::CommitError),
 }
 
@@ -382,8 +412,15 @@ fn zone_move_inner(
         return Err(ZoneError::CardNotInFrom(card_id));
     }
 
-    let was_in_play = place_is_in_play(&from_place);
-    let now_in_play = place_is_in_play(&to_place);
+    if is_zone_class_name(&from_place) {
+        return Err(ZoneError::ClassNameNotZone(from_place));
+    }
+    if is_zone_class_name(&to_place) {
+        return Err(ZoneError::ClassNameNotZone(to_place));
+    }
+
+    let was_in_play = zone_class(&from_place) == Some(ZONE_CLASS_IN_PLAY);
+    let now_in_play = zone_class(&to_place) == Some(ZONE_CLASS_IN_PLAY);
     let leave = was_in_play && !now_in_play;
     let enter = !was_in_play && now_in_play;
 
@@ -404,6 +441,8 @@ fn zone_move_inner(
         moved: true,
         enter_play: enter,
         leave_play: leave,
+        origin: from_place.clone(),
+        destination: to_place.clone(),
         ..ZoneMoveReport::default()
     };
 
@@ -877,5 +916,67 @@ mod tests {
         let routes = leave_routes();
         let (_, kind) = leave_destination(&snap, &defs, None, "lita", &routes);
         assert_eq!(kind, LeaveDestKind::Removed);
+    }
+
+    #[test]
+    fn zone_of_reads_specific_place_and_zone_class_reads_category() {
+        let snap = leave_snap();
+        assert_eq!(snap.zone_of("gun"), Some("play_area"));
+        assert_eq!(zone_class("play_area"), Some(ZONE_CLASS_IN_PLAY));
+        assert_eq!(zone_class("hand"), Some(ZONE_CLASS_OUT_OF_PLAY));
+        assert_eq!(zone_class("play"), Some(ZONE_CLASS_IN_PLAY));
+        assert_eq!(zone_class(ZONE_CLASS_IN_PLAY), None);
+        assert_eq!(zone_class(ZONE_CLASS_OUT_OF_PLAY), None);
+        assert!(!place_is_in_play(ZONE_CLASS_IN_PLAY));
+    }
+
+    #[test]
+    fn enter_play_filters_by_zone_class_not_class_name() {
+        let mut snap = leave_snap();
+        snap.data.board.regions.get_mut("play").unwrap().card_ids.clear();
+        snap.data.board.regions.insert(
+            "hand".into(),
+            Region {
+                id: "hand".into(),
+                place: "hand".into(),
+                host_player_id: "P1".into(),
+                card_ids: vec!["gun".into()],
+                ..Region::default()
+            },
+        );
+        let (_out, rep) = zone_move(snap, "gun", "hand", "play", None).unwrap();
+        assert_eq!(rep.origin, "hand");
+        assert_eq!(rep.destination, "play_area");
+        assert!(rep.enter_play);
+        assert!(!rep.leave_play);
+        assert_eq!(zone_class(&rep.origin), Some(ZONE_CLASS_OUT_OF_PLAY));
+        assert_eq!(zone_class(&rep.destination), Some(ZONE_CLASS_IN_PLAY));
+    }
+
+    #[test]
+    fn leave_play_filters_by_zone_class() {
+        let (out, rep) = zone_move(leave_snap(), "gun", "play", "disc", None).unwrap();
+        assert_eq!(rep.origin, "play_area");
+        assert_eq!(rep.destination, "discard");
+        assert!(rep.leave_play);
+        assert!(!rep.enter_play);
+        assert_eq!(zone_class(&rep.origin), Some(ZONE_CLASS_IN_PLAY));
+        assert_eq!(zone_class(&rep.destination), Some(ZONE_CLASS_OUT_OF_PLAY));
+        assert_eq!(out.zone_of("gun"), Some("discard"));
+    }
+
+    #[test]
+    fn move_card_rejects_class_name_destination() {
+        let mut snap = leave_snap();
+        snap.data.board.regions.insert(
+            "class_dest".into(),
+            Region {
+                id: "class_dest".into(),
+                place: "out_of_play".into(),
+                ..Region::default()
+            },
+        );
+        let err = zone_move(snap, "gun", "play", "class_dest", None).unwrap_err();
+        assert!(matches!(err, ZoneError::ClassNameNotZone(name) if name == "out_of_play"));
     }
 }

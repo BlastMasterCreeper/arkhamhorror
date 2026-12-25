@@ -1,6 +1,6 @@
 //! Encounter draw + priority settle (23 #7/#11/#12 · 15 §4.0.5.2).
 //!
-//! G1 → limbo → [`PriorityQueue`] drain:
+//! G1 → transit → [`PriorityQueue`] drain:
 //! peril(100) → when_draw(95) → revelation(90) → g4 spawn(80) → after settle emit.
 //! After settle ([`TIMING_AFTER_CARD_SETTLE`]): limbo cleanup nest @80, then
 //! After/Surge-class @75. Framework discard is not effect CREATED.
@@ -124,11 +124,11 @@ fn shuffle_discard_into_deck(
         .collect())
 }
 
-/// E1: deck → limbo. Visibility is E2 ([`reveal_encounter_drawn`]).
-fn draw_one_to_limbo(
+/// E1: deck → transit. Visibility is E2 ([`reveal_encounter_drawn`]).
+fn draw_one_to_transit(
     snap: Snapshot,
     deck: &str,
-    limbo: &str,
+    transit: &str,
 ) -> Result<(Snapshot, String), EncounterError> {
     let top = region_cards(&snap, deck)?
         .first()
@@ -139,7 +139,7 @@ fn draw_one_to_limbo(
         &[Intent::MoveCard {
             card_id: top.clone(),
             from_region: deck.into(),
-            to_region: limbo.into(),
+            to_region: transit.into(),
         }],
     )
     .map_err(EncounterError::Commit)?;
@@ -259,7 +259,7 @@ fn nest_revelation(
     let cid = card_id.to_string();
     match rt.nest(
         snap,
-        Trigger::new("seq.encounter.revelation"),
+        Trigger::new("seq.enter_hand"),
         RunOpts::default(),
         |_snap, _rt| {
             let _ = &cid;
@@ -556,7 +556,7 @@ fn resolve_drawn_encounter_card_inner(
                     let cid = card_id.to_string();
                     match rt.nest(
                         &mut snap,
-                        Trigger::new("seq.encounter.revelation"),
+                        Trigger::new("seq.enter_hand"),
                         RunOpts::default(),
                         |snap, _rt| {
                             let next = commit_hidden_enter_hand(
@@ -678,7 +678,7 @@ pub fn draw_encounter(
             continue;
         }
         let (next, card_id) =
-            draw_one_to_limbo(snap, &spec.deck_region, &spec.limbo_region)?;
+            draw_one_to_transit(snap, &spec.deck_region, &spec.limbo_region)?;
         snap = next;
         report.drawn.push(card_id.clone());
         // E2: mount Hidden Divert if keyword; skip public All reveal when Hidden.
@@ -798,10 +798,10 @@ mod tests {
             },
         );
         regions.insert(
-            "limbo".into(),
+            "transit".into(),
             Region {
-                id: "limbo".into(),
-                place: "limbo".into(),
+                id: "transit".into(),
+                place: "transit".into(),
                 ..Region::default()
             },
         );
@@ -875,7 +875,7 @@ mod tests {
             &ResolveCardSpec {
                 drawer_id: "inv1".into(),
                 card_id: "held_e".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 discard_region: "enc_discard".into(),
                 as_drawn: false,
             },
@@ -903,7 +903,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags {
@@ -1020,7 +1020,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1060,7 +1060,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1112,7 +1112,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1160,7 +1160,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1198,7 +1198,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1269,7 +1269,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags {
@@ -1308,7 +1308,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),
@@ -1399,7 +1399,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),

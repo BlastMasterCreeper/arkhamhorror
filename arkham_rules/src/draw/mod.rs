@@ -1,8 +1,8 @@
-//! Investigator draw kernel (AHLP-26 P1 · `seq.draw.investigator` shape).
+//! Draw kernel (`seq.draw`; default source = investigator deck).
 //!
-//! Thin cut: deck → hand via [`Intent::MoveCard`]; empty deck → shuffle discard
-//! into deck + 1 horror (inline then · 23 #6); both piles empty → nest
-//! `seq.draw.empty_piles_defeated` (23 #8). No revelation / encounter draw.
+//! `seq.draw` only extracts from the source into transit. Empty-pile rules
+//! follow the source and stay inside draw. Enter-hand / revelation is
+//! [`complete_enter_hand`] (`seq.enter_hand`), not bound to the deck.
 
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
@@ -90,9 +90,51 @@ fn horror_intent(tokens_region: &str) -> Option<Intent> {
     })
 }
 
+const TRANSIT_REGION: &str = "transit";
+
+fn ensure_transit(mut snap: Snapshot) -> Snapshot {
+    snap.data
+        .board
+        .regions
+        .entry(TRANSIT_REGION.into())
+        .or_insert_with(|| crate::world::Region {
+            id: TRANSIT_REGION.into(),
+            place: "transit".into(),
+            ..crate::world::Region::default()
+        });
+    snap
+}
+
+/// Move one card from transit into hand. Shared enter-hand physical step.
+pub fn complete_enter_hand(
+    snap: Snapshot,
+    card_id: &str,
+    hand_region: &str,
+) -> Result<Snapshot, DrawError> {
+    let snap = ensure_transit(snap);
+    let from = if region_cards(&snap, TRANSIT_REGION)?
+        .iter()
+        .any(|id| id == card_id)
+    {
+        TRANSIT_REGION
+    } else {
+        return Err(DrawError::MissingRegion(format!("transit:{card_id}")));
+    };
+    let (next, _) = commit(
+        snap,
+        &[Intent::MoveCard {
+            card_id: card_id.into(),
+            from_region: from.into(),
+            to_region: hand_region.into(),
+        }],
+    )
+    .map_err(DrawError::Commit)?;
+    Ok(next)
+}
+
 /// Draw up to `amount` cards for one investigator (empty-deck shuffle+horror).
 ///
-/// Does **not** nest `seq.enter_hand` revelation — physical hand only this cut.
+/// Cards stop in transit. Call [`complete_enter_hand`] for `seq.enter_hand`.
 pub fn draw_investigator(
     mut snap: Snapshot,
     spec: &DrawInvestigatorSpec,
@@ -100,6 +142,7 @@ pub fn draw_investigator(
     if spec.amount <= 0 {
         return Err(DrawError::NonPositiveAmount(spec.amount));
     }
+    snap = ensure_transit(snap);
     // Validate regions exist up front.
     let _ = region_cards(&snap, &spec.deck_region)?;
     let _ = region_cards(&snap, &spec.discard_region)?;
@@ -134,7 +177,7 @@ pub fn draw_investigator(
         let mut pack = vec![Intent::MoveCard {
             card_id: top.clone(),
             from_region: spec.deck_region.clone(),
-            to_region: spec.hand_region.clone(),
+            to_region: TRANSIT_REGION.into(),
         }];
         if spec.reveal_to_controller {
             pack.push(Intent::SetAudience {
@@ -162,7 +205,7 @@ pub fn empty_piles_defeated(
     let out = out_region.to_string();
     let nested = rt.nest(
         snap,
-        Trigger::new("seq.draw.empty_piles_defeated"),
+        Trigger::new("seq.effect.defeat"),
         RunOpts::default(),
         |snap, _rt| {
             // Mark eliminated then leave-play via zone_move.
@@ -342,10 +385,15 @@ mod tests {
         assert_eq!(rep.drawn, vec!["a", "b"]);
         assert!(!rep.shortfall);
         assert_eq!(rep.shuffles, 0);
-        assert!(out.data.board.regions["hand_inv1"]
+        assert!(out.data.board.regions["transit"]
             .card_ids
             .contains(&"a".into()));
+        assert!(out.data.board.regions["hand_inv1"].card_ids.is_empty());
         assert_eq!(out.data.audience.get("a"), Some(&Audience::Controller));
+        let entered = complete_enter_hand(out, "a", "hand_inv1").unwrap();
+        assert!(entered.data.board.regions["hand_inv1"]
+            .card_ids
+            .contains(&"a".into()));
     }
 
     #[test]

@@ -11,6 +11,6 @@ func _init(catalog: SequenceCatalog) -> void:
 func draw_one(game_ctx: GameContext, drawer_id: StringName) -> Dictionary:
 	return _catalog.run(
 		game_ctx,
-		&"seq.draw.encounter",
+		&"seq.draw",
 		{"drawer_id": drawer_id}
 	)

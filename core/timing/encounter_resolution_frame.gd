@@ -1,7 +1,7 @@
 class_name EncounterResolutionFrame
 extends RefCounted
 
-## 单次 seq.draw.encounter run 的诊断帧；险境 RESTRICTION 按 card_id 生命周期，不挂本对象。
+## 单次 seq.draw run 的诊断帧；险境 RESTRICTION 按 card_id 生命周期，不挂本对象。
 
 var id: StringName = &""
 var drawer_id: StringName = &""

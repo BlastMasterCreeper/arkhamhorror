@@ -91,7 +91,7 @@ static func seq(nodes: Array) -> CompositionNode:
 
 
 ## L2 宏 · 调查员抽牌指令（展开为 DrawInvestigatorFlow 原子链）。
-## 兼容旧名：展开为 nest `seq.draw.investigator`（禁糖 Atom `draw`）。
+## 兼容旧名：展开为 nest `seq.draw`（禁糖 Atom `draw`）。
 static func draw(inv_id: StringName, amount: int = 1) -> CompositionNode:
 	return nest_draw_investigator(inv_id, amount)
 
@@ -1089,12 +1089,12 @@ static func nest_discard_card(
 	return n
 
 
-## 调查员抽牌 · nest `seq.draw.investigator`。
+## 调查员抽牌 · nest `seq.draw`。
 static func nest_draw_investigator(
 	controller_id: StringName,
 	amount: int = 1
 ) -> CompositionNode:
-	var n := _nest_leaf(&"nest_draw_investigator", &"seq.draw.investigator")
+	var n := _nest_leaf(&"nest_draw_investigator", &"seq.draw")
 	n.inv_id = controller_id
 	n.draw_amount = maxi(amount, 1)
 	return n
@@ -1186,7 +1186,7 @@ static func nest_resign(inv_id: StringName) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
 	n.atom_name = &"nest_resign"
-	n.nest_flow_id = &"seq.effect.resign"
+	n.nest_flow_id = &"seq.initiation"
 	n.inv_id = inv_id
 	return n
 

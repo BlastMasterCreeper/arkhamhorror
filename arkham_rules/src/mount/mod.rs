@@ -69,7 +69,7 @@ pub enum MountBody {
     RetaliateAttack,
     /// Keyword Alert — post agility-fail attack (ready + colocated; no engage req).
     AlertAttack,
-    /// Keyword Doomed — on defeat, nest `seq.mythos.place_doom` (+1 on current agenda).
+    /// Keyword Doomed — on defeat, transfer +1 doom onto the current agenda.
     /// Discard is not defeat and must not emit [`TIMING_ON_DEFEAT`].
     DoomedPlaceAgendaDoom,
     /// Rules-builtin: after settle, still in limbo → framework discard (not effect CREATED).
@@ -385,7 +385,7 @@ fn fire_one(
                 defs,
                 AttackKind::Retaliate,
                 "combat",
-                "seq.attack.retaliate",
+                "seq.enemy.attack",
             )
         }
         MountBody::AlertAttack => {
@@ -397,7 +397,7 @@ fn fire_one(
                 defs,
                 AttackKind::Alert,
                 "agility",
-                "seq.attack.alert",
+                "seq.enemy.attack",
             )
         }
         MountBody::DoomedPlaceAgendaDoom => fire_doomed(snap, rt, mount, ctx),
@@ -409,7 +409,9 @@ fn fire_one(
 /// Region id where `card_id` sits if that region is limbo; else `None` (already left).
 pub fn card_limbo_region(snap: &Snapshot, card_id: &str) -> Option<String> {
     snap.data.board.regions.iter().find_map(|(id, region)| {
-        if region.place == "limbo" && region.card_ids.iter().any(|c| c == card_id) {
+        if (region.place == "limbo" || region.place == "transit")
+            && region.card_ids.iter().any(|c| c == card_id)
+        {
             Some(id.clone())
         } else {
             None
@@ -631,38 +633,27 @@ fn fire_doomed(
     let Some(tokens_region) = snap.region_id_for_place(&agenda_id, "tokens").cloned() else {
         return Ok(FireOne::Skipped);
     };
-    let nested = rt.nest(
-        snap,
-        Trigger::new("seq.mythos.place_doom"),
-        RunOpts::default(),
-        |snap, _rt| {
-            let (next, _) = commit(
-                snap.clone(),
-                &[Intent::TransferToken {
-                    token_type: "doom".into(),
-                    amount: 1,
-                    from_region: TOKEN_SUPPLY.into(),
-                    to_region: tokens_region.clone(),
-                }],
-            )
-            .map_err(|e| SeqError::Halt(format!("doomed_doom:{e:?}")))?;
-            *snap = next;
-            Ok(true)
-        },
-    );
-    match nested {
-        Ok(true) => Ok(FireOne::Fired {
-            engage: None,
-            hunter: None,
-            patrol: None,
-            surge: None,
-            elusive: None,
-            retaliate_alert: None,
-            doomed: Some(subject),
-        }),
-        Ok(false) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
-        Err(e) => Err(MountError::Seq(e)),
-    }
+    let (next, _) = commit(
+        snap.clone(),
+        &[Intent::TransferToken {
+            token_type: "doom".into(),
+            amount: 1,
+            from_region: TOKEN_SUPPLY.into(),
+            to_region: tokens_region,
+        }],
+    )
+    .map_err(|e| MountError::Seq(SeqError::Halt(format!("doomed_doom:{e:?}"))))?;
+    *snap = next;
+    let _ = rt;
+    Ok(FireOne::Fired {
+        engage: None,
+        hunter: None,
+        patrol: None,
+        surge: None,
+        elusive: None,
+        retaliate_alert: None,
+        doomed: Some(subject),
+    })
 }
 
 fn fire_hunter(
@@ -719,7 +710,7 @@ fn fire_hunter(
 
     let moved = rt.nest(
         snap,
-        Trigger::new("seq.keyword.hunter"),
+        Trigger::new("seq.effect.move"),
         RunOpts::default(),
         |snap, _rt| {
             match action::effect_move(
@@ -802,7 +793,7 @@ fn fire_patrol(
     };
     let moved = rt.nest(
         snap,
-        Trigger::new("seq.keyword.patrol"),
+        Trigger::new("seq.effect.move"),
         RunOpts::default(),
         |snap, _rt| {
             match action::effect_move(
@@ -857,47 +848,39 @@ fn fire_surge(
     let deck = deck_region.to_string();
     let discard = discard_region.to_string();
     let limbo = limbo_region.to_string();
-    let nested = rt.nest(
-        snap,
-        Trigger::new("seq.keyword.surge"),
-        RunOpts::default(),
-        |snap, rt| {
-            // Nested new draw instruction (amount=1); no recursive surge mounts this cut.
-            match crate::encounter::draw_encounter(
-                snap.clone(),
-                rt,
-                &crate::encounter::EncounterDrawSpec {
-                    drawer_id: drawer.clone(),
-                    deck_region: deck.clone(),
-                    discard_region: discard.clone(),
-                    limbo_region: limbo.clone(),
-                    amount: 1,
-                },
-                &|_| crate::encounter::EncounterCardFlags::default(),
-                defs,
-                blanks,
-                None,
-            ) {
-                Ok((next, rep)) => {
-                    *snap = next;
-                    Ok(rep.drawn)
-                }
-                Err(e) => Err(SeqError::Halt(format!("surge:{e:?}"))),
-            }
+    // Keyword index: call the existing encounter-draw sequence; do not mint seq.keyword.surge.
+    match crate::encounter::draw_encounter(
+        snap.clone(),
+        rt,
+        &crate::encounter::EncounterDrawSpec {
+            drawer_id: drawer,
+            deck_region: deck,
+            discard_region: discard,
+            limbo_region: limbo,
+            amount: 1,
         },
-    );
-    match nested {
-        Ok(drawn) if !drawn.is_empty() => Ok(FireOne::Fired {
-            engage: None,
-            hunter: None,
-            patrol: None,
-            surge: Some(drawn),
-            elusive: None,
-            retaliate_alert: None,
-            doomed: None,
-        }),
-        Ok(_) | Err(SeqError::Cancelled) => Ok(FireOne::Skipped),
-        Err(e) => Err(MountError::Seq(e)),
+        &|_| crate::encounter::EncounterCardFlags::default(),
+        defs,
+        blanks,
+        None,
+    ) {
+        Ok((next, rep)) => {
+            *snap = next;
+            if rep.drawn.is_empty() {
+                Ok(FireOne::Skipped)
+            } else {
+                Ok(FireOne::Fired {
+                    engage: None,
+                    hunter: None,
+                    patrol: None,
+                    surge: Some(rep.drawn),
+                    elusive: None,
+                    retaliate_alert: None,
+                    doomed: None,
+                })
+            }
+        }
+        Err(e) => Err(MountError::Seq(SeqError::Halt(format!("surge:{e:?}")))),
     }
 }
 
@@ -921,82 +904,90 @@ fn fire_elusive(
         return Ok(FireOne::Skipped);
     };
 
-    let fled = rt.nest(
-        snap,
-        Trigger::new("seq.keyword.elusive"),
-        RunOpts::default(),
-        |snap, _rt| {
-            // 1) Clear engagement relations.
-            let mut intents: Vec<Intent> = snap
-                .data
-                .facts
-                .relations
-                .iter()
-                .filter_map(|(id, r)| match &r.body {
-                    RelationBody::Engagement {
-                        enemy_id: e,
-                        ..
-                    } if e == &enemy_id => Some(Intent::CompanionRemove { id: id.clone() }),
-                    _ => None,
-                })
-                .collect();
+    // Keyword index: disengage, move, exhaust — no seq.keyword.elusive.
+    let fled = (|| -> Result<bool, SeqError> {
+        let mut intents: Vec<Intent> = snap
+            .data
+            .facts
+            .relations
+            .iter()
+            .filter_map(|(id, r)| match &r.body {
+                RelationBody::Engagement {
+                    enemy_id: e,
+                    ..
+                } if e == &enemy_id => Some(Intent::CompanionRemove { id: id.clone() }),
+                _ => None,
+            })
+            .collect();
 
-            // 2) If in threat_area, return to location `on` first.
-            let on_region = snap
-                .region_id_for_place(&from_loc, "on")
-                .cloned()
-                .ok_or_else(|| SeqError::Halt("elusive:missing on".into()))?;
-            if from_region != on_region {
-                intents.push(Intent::MoveCard {
-                    card_id: enemy_id.clone(),
-                    from_region: from_region.clone(),
-                    to_region: on_region.clone(),
-                });
-            }
-            if !intents.is_empty() {
-                let (next, _) = commit(snap.clone(), &intents)
-                    .map_err(|e| SeqError::Halt(format!("elusive_disengage:{e:?}")))?;
-                *snap = next;
-            }
-
-            // 3) Pick adjacent (prefer no investigator) and move if any.
-            if let Some(dest) = pick_flee_destination(snap, &from_loc) {
-                if dest != from_loc {
-                    let to_region = snap
-                        .region_id_for_place(&dest, "on")
-                        .cloned()
-                        .ok_or_else(|| SeqError::Halt("elusive:missing dest".into()))?;
-                    match action::effect_move(
-                        snap.clone(),
-                        &MoveSpec {
-                            subject_id: enemy_id.clone(),
-                            from_region: on_region.clone(),
-                            to_region,
-                            destination_location_id: dest,
-                            kind: MoveKind::Move,
-                        },
-                    ) {
-                        Ok((next, _)) => *snap = next,
-                        Err(e) => {
-                            return Err(SeqError::Halt(format!("elusive_move:{e:?}")));
-                        }
-                    }
-                }
-            }
-
-            // 4) Exhaust (ability resolves even if nowhere to flee).
-            let (next, _) = commit(
-                snap.clone(),
-                &[Intent::SetExhausted {
-                    card_id: enemy_id.clone(),
-                    exhausted: true,
-                }],
-            )
-            .map_err(|e| SeqError::Halt(format!("elusive_exhaust:{e:?}")))?;
+        let on_region = snap
+            .region_id_for_place(&from_loc, "on")
+            .cloned()
+            .ok_or_else(|| SeqError::Halt("elusive:missing on".into()))?;
+        if from_region != on_region {
+            intents.push(Intent::MoveCard {
+                card_id: enemy_id.clone(),
+                from_region: from_region.clone(),
+                to_region: on_region.clone(),
+            });
+        }
+        if !intents.is_empty() {
+            let (next, _) = commit(snap.clone(), &intents)
+                .map_err(|e| SeqError::Halt(format!("elusive_disengage:{e:?}")))?;
             *snap = next;
-            Ok(true)
-        },
-    );
+        }
+
+        if let Some(dest) = pick_flee_destination(snap, &from_loc) {
+            if dest != from_loc {
+                let to_region = snap
+                    .region_id_for_place(&dest, "on")
+                    .cloned()
+                    .ok_or_else(|| SeqError::Halt("elusive:missing dest".into()))?;
+                rt.nest(
+                    snap,
+                    Trigger::new("seq.effect.move"),
+                    RunOpts::default(),
+                    |snap, _rt| {
+                        match action::effect_move(
+                            snap.clone(),
+                            &MoveSpec {
+                                subject_id: enemy_id.clone(),
+                                from_region: on_region.clone(),
+                                to_region: to_region.clone(),
+                                destination_location_id: dest.clone(),
+                                kind: MoveKind::Move,
+                            },
+                        ) {
+                            Ok((next, _)) => {
+                                *snap = next;
+                                Ok(())
+                            }
+                            Err(e) => Err(SeqError::Halt(format!("elusive_move:{e:?}"))),
+                        }
+                    },
+                )?;
+            }
+        }
+
+        rt.nest(
+            snap,
+            Trigger::new("seq.effect.exhaust"),
+            RunOpts::default(),
+            |snap, _rt| {
+                let (next, _) = commit(
+                    snap.clone(),
+                    &[Intent::SetExhausted {
+                        card_id: enemy_id.clone(),
+                        exhausted: true,
+                    }],
+                )
+                .map_err(|e| SeqError::Halt(format!("elusive_exhaust:{e:?}")))?;
+                *snap = next;
+                Ok(())
+            },
+        )?;
+        Ok(true)
+    })();
     match fled {
         Ok(true) => Ok(FireOne::Fired {
             engage: None,
@@ -1746,10 +1737,10 @@ mod tests {
             },
         );
         regions.insert(
-            "limbo".into(),
+            "transit".into(),
             Region {
-                id: "limbo".into(),
-                place: "limbo".into(),
+                id: "transit".into(),
+                place: "transit".into(),
                 ..Region::default()
             },
         );
@@ -1783,7 +1774,7 @@ mod tests {
             "inv1",
             "enc_deck",
             "enc_discard",
-            "limbo",
+            "transit",
         );
         let mut rt = SeqRuntime::new();
         let (out, rep) = draw_encounter(
@@ -1793,7 +1784,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),

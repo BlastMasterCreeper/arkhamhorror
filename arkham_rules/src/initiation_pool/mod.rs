@@ -24,7 +24,7 @@ use crate::zone::place_is_in_play;
 use crate::world::Snapshot;
 
 /// Named flow nested when a PlayerWindow pool entry is released (thin Initiation stand-in).
-pub const INITIATION_RESOLVE_FLOW: &str = "seq.initiation.resolve";
+pub const INITIATION_RESOLVE_FLOW: &str = "seq.initiation";
 
 /// Safety cap for sticky-pool refresh rounds in one PlayerWindow.
 const MAX_WINDOW_ROUNDS: u32 = 64;
@@ -975,7 +975,7 @@ fn triggerable_place(place: &str) -> bool {
     place_is_in_play(place)
         || matches!(
             place,
-            "hand" | "limbo" | "scenario_reference" | "attached"
+            "hand" | "limbo" | "transit" | "scenario_reference" | "attached"
         )
 }
 

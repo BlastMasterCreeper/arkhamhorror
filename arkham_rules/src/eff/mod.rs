@@ -199,7 +199,7 @@ pub fn step(snap: Snapshot, catalog: &Catalog, eff: Eff) -> StepResult {
             };
             let mut snap = snap;
             snap.run.stack.push(Frame {
-                flow_id: flow_id.clone(),
+                flow_id: crate::named::canonical_flow_id(&flow_id).to_string(),
                 env,
                 step_index: 0,
                 cancelled: false,
@@ -451,14 +451,14 @@ mod tests {
         let body = draw_one_eff("I", &s0).unwrap();
         let mut cat = Catalog::new();
         cat.insert(
-            "seq.draw.investigator".into(),
+            "seq.draw".into(),
             Flow {
-                id: "seq.draw.investigator".into(),
+                id: "seq.draw".into(),
                 body,
             },
         );
         let eff = Eff::Nest {
-            flow_id: "seq.draw.investigator".into(),
+            flow_id: "seq.draw".into(),
             env: BTreeMap::from([("who".into(), "I".into())]),
         };
         let out = run_to_ask_or_done(s0, &cat, eff, 8);

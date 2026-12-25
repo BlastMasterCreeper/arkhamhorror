@@ -311,7 +311,7 @@ pub fn resolve_aoo(
         let eid = enemy_id.clone();
         let nested = rt.nest(
             snap,
-            Trigger::new("seq.attack.opportunity"),
+            Trigger::new("seq.enemy.attack"),
             RunOpts::default(),
             |snap, rt| {
                 perform_attack(

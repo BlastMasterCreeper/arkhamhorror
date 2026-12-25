@@ -1,7 +1,7 @@
 class_name DrawEncounterFlow
 extends RefCounted
 
-## seq.draw.encounter · 抽取步骤 + 卡牌结算队列。关键词消费经 KeywordConsumer nest。
+## seq.draw · 遭遇来源抽出后的卡牌结算。关键词消费经 KeywordConsumer nest。
 
 
 static func run(game_ctx: GameContext, drawer_id: StringName) -> Dictionary:
@@ -239,13 +239,13 @@ static func _step_revelation(ctx: Dictionary) -> void:
 		return
 	if (
 		game_ctx.sequence_catalog == null
-		or not game_ctx.sequence_catalog.has_flow(&"seq.encounter.revelation")
+		or not game_ctx.sequence_catalog.has_flow(&"seq.enter_hand")
 	):
-		push_error("DrawEncounterFlow: seq.encounter.revelation missing; vacuum refused")
+		push_error("DrawEncounterFlow: seq.enter_hand missing; vacuum refused")
 		return
 	var nest_result := game_ctx.sequence_catalog.nest(
 		game_ctx,
-		&"seq.encounter.revelation",
+		&"seq.enter_hand",
 		{"drawer_id": drawer_id, "card_id": card_id}
 	)
 	if nest_result.get("resolved", false):

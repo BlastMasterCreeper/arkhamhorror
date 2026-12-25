@@ -74,7 +74,7 @@
         "steps": [
           {
             "template": "nest_resign",
-            "flow_id": "seq.effect.resign"
+            "flow_id": "seq.initiation"
           }
         ],
         "translation": "full_expand"
@@ -204,7 +204,7 @@
         "steps": [
           {
             "template": "nest_resign",
-            "flow_id": "seq.effect.resign"
+            "flow_id": "seq.initiation"
           }
         ],
         "translation": "full_expand"

@@ -114,6 +114,75 @@ impl FwStep {
         }
     }
 
+    /// Phase envelope the round cursor points at.
+    pub fn round_envelope(self) -> &'static str {
+        match self {
+            Self::Mythos11PhaseBegins
+            | Self::Mythos12PlaceDoom
+            | Self::Mythos13CheckDoomThreshold
+            | Self::Mythos14DrawEncounterEach
+            | Self::Mythos15PhaseEnds => crate::cursor::ROUND_MYTHOS,
+            Self::Inv21PhaseBegins
+            | Self::Inv22TurnBegins
+            | Self::Inv221TakeAction
+            | Self::Inv222TurnEnds
+            | Self::Inv23PhaseEnds => crate::cursor::ROUND_INVESTIGATION,
+            Self::Enemy31PhaseBegins
+            | Self::Enemy32HunterPatrolMove
+            | Self::Enemy33EngagedAttacks
+            | Self::Enemy34PhaseEnds => crate::cursor::ROUND_ENEMY,
+            Self::Upkeep41PhaseBegins
+            | Self::Upkeep42FlipMiniCards
+            | Self::Upkeep43ReadyExhausted
+            | Self::Upkeep44DrawAndResource
+            | Self::Upkeep45CheckHandSize
+            | Self::Upkeep46PhaseEnds => crate::cursor::ROUND_UPKEEP,
+            Self::ScenarioResolution => "",
+            _ => "seq.setup",
+        }
+    }
+
+    /// Named step (paper phrase), not a step number.
+    pub fn named_step(self) -> &'static str {
+        match self {
+            Self::Setup01ChooseInvestigators => "choose_investigators",
+            Self::Setup02ApplyTrauma => "apply_trauma",
+            Self::Setup03ChooseLeadInvestigator => "choose_lead",
+            Self::Setup04ShuffleInvestigatorDecks => "shuffle_decks",
+            Self::Setup05AssembleTokenPool => "assemble_token_pool",
+            Self::Setup06AssembleChaosBag => "assemble_chaos_bag",
+            Self::Setup07StartingResources => "starting_resources",
+            Self::Setup08OpeningHandsMulligan => "opening_hands",
+            Self::Setup09ReadScenarioIntro => "read_intro",
+            Self::Setup10ScenarioSetup => "scenario_setup",
+            Self::Setup11SetAgendaDeck => "set_agenda_deck",
+            Self::Setup12SetActDeck => "set_act_deck",
+            Self::Setup13PlaceScenarioReference => "place_reference",
+            Self::Setup14GameBeginsAbout => "game_begins",
+            Self::Mythos11PhaseBegins
+            | Self::Inv21PhaseBegins
+            | Self::Enemy31PhaseBegins
+            | Self::Upkeep41PhaseBegins => "phase_begins",
+            Self::Mythos12PlaceDoom => "place_doom",
+            Self::Mythos13CheckDoomThreshold => "check_doom_threshold",
+            Self::Mythos14DrawEncounterEach => "draw_encounter",
+            Self::Inv22TurnBegins => "turn_begins",
+            Self::Inv221TakeAction => "take_action",
+            Self::Inv222TurnEnds => "turn_ends",
+            Self::Enemy32HunterPatrolMove => "hunter_patrol_move",
+            Self::Enemy33EngagedAttacks => "engaged_attacks",
+            Self::Upkeep42FlipMiniCards => "flip_mini_cards",
+            Self::Upkeep43ReadyExhausted => "ready_exhausted",
+            Self::Upkeep44DrawAndResource => "draw_and_resource",
+            Self::Upkeep45CheckHandSize => "check_hand_size",
+            Self::Mythos15PhaseEnds
+            | Self::Inv23PhaseEnds
+            | Self::Enemy34PhaseEnds
+            | Self::Upkeep46PhaseEnds => "phase_ends",
+            Self::ScenarioResolution => "scenario_resolution",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "SETUP_01_CHOOSE_INVESTIGATORS" => Self::Setup01ChooseInvestigators,
@@ -250,6 +319,7 @@ fn enter_step(snap: &mut Snapshot, step: FwStep) {
         c.waiting_player_window = false;
         c.pending_player_window.clear();
     }
+    crate::cursor::write_round_cursors(snap, step.round_envelope(), step.named_step());
 }
 
 fn next_setup_step(step: FwStep) -> Option<FwStep> {
@@ -418,6 +488,37 @@ pub fn advance(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
     let next = next_step(snap, step)?;
     enter_step(snap, next);
     Ok(next)
+}
+
+/// Skip the current phase: round cursor moves to the next phase envelope.
+/// The skipped phase never begins or ends.
+pub fn skip_current_phase(snap: &mut Snapshot) -> Result<FwStep, FrameworkError> {
+    let step = FwStep::parse(&cursor(snap).step)
+        .ok_or_else(|| FrameworkError::UnknownStep(cursor(snap).step.clone()))?;
+    let next = match step.round_envelope() {
+        crate::cursor::ROUND_MYTHOS => FwStep::Inv21PhaseBegins,
+        crate::cursor::ROUND_INVESTIGATION => FwStep::Enemy31PhaseBegins,
+        crate::cursor::ROUND_ENEMY => FwStep::Upkeep41PhaseBegins,
+        crate::cursor::ROUND_UPKEEP => {
+            return Err(FrameworkError::RoundAlreadyEnded);
+        }
+        _ => return Err(FrameworkError::UnknownStep(cursor(snap).step.clone())),
+    };
+    enter_step(snap, next);
+    Ok(next)
+}
+
+/// After a phase ends, move the round cursor back to that phase's begin.
+pub fn repeat_phase(snap: &mut Snapshot, phase: &str) -> Result<FwStep, FrameworkError> {
+    let start = match phase {
+        crate::cursor::ROUND_MYTHOS => FwStep::Mythos11PhaseBegins,
+        crate::cursor::ROUND_INVESTIGATION => FwStep::Inv21PhaseBegins,
+        crate::cursor::ROUND_ENEMY => FwStep::Enemy31PhaseBegins,
+        crate::cursor::ROUND_UPKEEP => FwStep::Upkeep41PhaseBegins,
+        _ => return Err(FrameworkError::UnknownStep(phase.into())),
+    };
+    enter_step(snap, start);
+    Ok(start)
 }
 
 /// Close the open Player Window focus and clear the waiting flag.
@@ -868,8 +969,8 @@ mod step_body_tests {
             region("enc_discard", "encounter_discard", "", "", vec![]),
         );
         regions.insert(
-            "limbo".into(),
-            region("limbo", "limbo", "", "", vec![]),
+            "transit".into(),
+            region("transit", "transit", "", "", vec![]),
         );
         regions.insert(
             "on1".into(),
@@ -911,7 +1012,7 @@ mod step_body_tests {
         EncounterStepPlaces {
             deck_region: "enc_deck".into(),
             discard_region: "enc_discard".into(),
-            limbo_region: "limbo".into(),
+            limbo_region: "transit".into(),
             flags,
             defs,
             ..EncounterStepPlaces::default()

@@ -28,7 +28,7 @@ static func run(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 		}
 	var nested: Dictionary = game_ctx.sequence_catalog.nest(
 		game_ctx,
-		&"seq.draw.encounter",
+		&"seq.draw",
 		{"drawer_id": drawer_id}
 	)
 	var cards: Array[StringName] = []

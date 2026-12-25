@@ -511,6 +511,12 @@ pub struct Framework {
     pub active_investigator_id: String,
     pub current_act_id: String,
     pub current_agenda_id: String,
+    /// Round cursor: phase envelope (`seq.mythos` · `seq.investigation` · …).
+    pub round_cursor: String,
+    /// Named step within the current phase envelope (paper phrase, not a step number).
+    pub phase_cursor: String,
+    /// Named skill-test step cursor (`begin` · `commit` · `reveal` · …).
+    pub skill_test_cursor: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -682,6 +688,16 @@ impl Snapshot {
         self.region_for_player_place(player_id, "resource_pool")
             .and_then(|r| r.token_stacks.get("resource").copied())
             .unwrap_or(0)
+    }
+
+    /// Card's current specific zone name (`Region.place`). Not a play-class.
+    pub fn zone_of(&self, card_id: &str) -> Option<&str> {
+        for region in self.data.board.regions.values() {
+            if region.card_ids.iter().any(|id| id == card_id) {
+                return Some(region.place.as_str());
+            }
+        }
+        None
     }
 
     pub fn location_of(&self, card_id: &str) -> Option<&CardId> {

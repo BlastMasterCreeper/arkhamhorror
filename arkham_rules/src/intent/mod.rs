@@ -132,6 +132,8 @@ pub enum CommitError {
     /// Leave-hand Guard forbid — bare [`Intent::MoveCard`] hand→non-hand blocked.
     /// Prefer [`crate::zone::zone_move`] (same gate + leave cleanup).
     ForbiddenLeaveHand(String),
+    /// `in_play` / `out_of_play` are classes, not `move_card` destinations.
+    ClassNameNotZone(String),
 }
 
 /// Apply intents in order. `created` iff settlement-sort Data changed (Audience ignored).
@@ -204,6 +206,12 @@ fn apply_one(snap: &mut Snapshot, intent: &Intent) -> Result<(), CommitError> {
                 .ok_or_else(|| CommitError::MissingRegion(to_region.clone()))?
                 .place
                 .clone();
+            if crate::zone::is_zone_class_name(&from_place) {
+                return Err(CommitError::ClassNameNotZone(from_place));
+            }
+            if crate::zone::is_zone_class_name(&to_place) {
+                return Err(CommitError::ClassNameNotZone(to_place));
+            }
             if from_place == "hand"
                 && to_place != "hand"
                 && legal(
@@ -803,6 +811,29 @@ mod tests {
         // seats live on Data, not Board
         let board = serde_json::to_value(&s1.data.board).unwrap();
         assert!(!board.as_object().unwrap().contains_key("seats"));
+    }
+
+    #[test]
+    fn move_card_rejects_class_name_destination() {
+        let mut s0 = mini_snap();
+        s0.data.board.regions.insert(
+            "class_dest".into(),
+            Region {
+                id: "class_dest".into(),
+                place: "in_play".into(),
+                ..Region::default()
+            },
+        );
+        let err = commit(
+            s0,
+            &[Intent::MoveCard {
+                card_id: "C1".into(),
+                from_region: "deck_I".into(),
+                to_region: "class_dest".into(),
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(err, CommitError::ClassNameNotZone(name) if name == "in_play"));
     }
 
     #[test]

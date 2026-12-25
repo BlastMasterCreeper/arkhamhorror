@@ -21,10 +21,11 @@ impl Catalog {
     }
 
     pub fn insert(&mut self, id: String, flow: Flow) {
+        let id = crate::named::canonical_flow_id(&id).to_string();
         self.flows.insert(id, flow);
     }
 
     pub fn get(&self, id: &str) -> Option<&Flow> {
-        self.flows.get(id)
+        self.flows.get(crate::named::canonical_flow_id(id))
     }
 }

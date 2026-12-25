@@ -402,6 +402,95 @@ fn settle_plan(
     Ok(intents)
 }
 
+fn assigned_subjects_legs(
+    dmg_plan: &AmountPlan,
+    hor_plan: &AmountPlan,
+) -> (Vec<String>, Vec<(String, i32)>) {
+    let mut subjects = Vec::new();
+    let mut legs = Vec::new();
+    for plan in [dmg_plan, hor_plan] {
+        for leg in &plan.legs {
+            if leg.amount <= 0 {
+                continue;
+            }
+            if !subjects.iter().any(|s| s == &leg.subject_id) {
+                subjects.push(leg.subject_id.clone());
+            }
+            if let Some((_, n)) = legs.iter_mut().find(|(id, _)| id == &leg.subject_id) {
+                *n += leg.amount;
+            } else {
+                legs.push((leg.subject_id.clone(), leg.amount));
+            }
+        }
+    }
+    (subjects, legs)
+}
+
+/// DETERMINED multi-target on `seq.effect.deal`: one settlement, one WHEN.
+///
+/// Distinct from the [`deal`] short-cut (no seq window). Plural `target` stays
+/// one “when dealt damage” timing; L0 still applies per subject.
+pub fn deal_determined_targets(
+    snap: &mut Snapshot,
+    rt: &mut SeqRuntime,
+    affliction: Affliction,
+    legs: &[(String, i32)],
+) -> Result<DealReport, DamageError> {
+    let positive: Vec<(String, i32)> = legs.iter().filter(|(_, n)| *n > 0).cloned().collect();
+    if positive.is_empty() {
+        return Ok(DealReport::default());
+    }
+    for (id, _) in &positive {
+        let _ = tokens_region(snap, id)?;
+    }
+    let targets: Vec<String> = positive.iter().map(|(id, _)| id.clone()).collect();
+    let aff = affliction;
+    let legs_in = positive.clone();
+    crate::multi_target::settle_simultaneous(
+        snap,
+        rt,
+        DEAL_FLOW,
+        &targets,
+        &positive,
+        RunOpts::default(),
+        |snap, _rt| {
+            let mut intents = Vec::new();
+            for (subject_id, amount) in &legs_in {
+                let mut plan = build_plan(
+                    aff.plan_kind(),
+                    AmountEffectShape::Determined,
+                    *amount,
+                    subject_id,
+                    vec![subject_id.clone()],
+                );
+                apply_folds(&snap.data, &mut plan);
+                intents.extend(
+                    settle_plan(snap, &plan, aff).map_err(|e| SeqError::Halt(format!("{e:?}")))?,
+                );
+            }
+            if !intents.is_empty() {
+                let (next, _) = commit(snap.clone(), &intents)
+                    .map_err(|e| SeqError::Halt(format!("commit:{e:?}")))?;
+                *snap = next;
+            }
+            Ok(())
+        },
+    )
+    .map_err(DamageError::Seq)?;
+    let dealt: i32 = positive.iter().map(|(_, n)| *n).sum();
+    let (dealt_damage, dealt_horror) = match affliction {
+        Affliction::Damage => (dealt, 0),
+        Affliction::Horror => (0, dealt),
+    };
+    Ok(DealReport {
+        dealt,
+        dealt_damage,
+        dealt_horror,
+        defeated: false,
+        primary_tokens_at_will_take: None,
+    })
+}
+
 fn dealt_from(intents: &[Intent]) -> i32 {
     intents
         .iter()
@@ -656,6 +745,9 @@ pub fn deal_assignable_bundle(
                     .map_err(|e| SeqError::Halt(format!("assign_horror:{e:?}")))?;
             }
             // Assign 完成 → 将承窗（WOULD 早档 / WHEN = when you take）。
+            // 多腿仍是一次造成伤害：一条将承窗；listeners 用 subjects / legs 过滤。
+            let (subjects, legs) = assigned_subjects_legs(&dmg_plan, &hor_plan);
+            rt.stamp_settlement_targets(snap, &subjects, &legs)?;
             rt.offer_slot(snap, TimingSlot::Would)?;
             rt.offer_slot(snap, TimingSlot::When)?;
             let at_will_take = snap.token_on_card(&primary, "damage");
@@ -1769,5 +1861,69 @@ mod tests {
         assert_eq!(rep.dealt, 1);
         assert_eq!(out.token_on_card("inv1", "horror"), 1);
         assert_eq!(out.token_on_card("asset1", "horror"), 0);
+    }
+
+    #[test]
+    fn determined_multi_target_is_one_when_dealt_window() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        let mut on_asset = ResponseSpec::forced("on_asset", DEAL_FLOW, TimingSlot::When, "");
+        on_asset.required_subjects = vec!["asset1".into()];
+        on_asset.required_leg_subjects = vec!["asset1".into()];
+        rt.response_registry.insert(ResponseEntry::trace(on_asset));
+        let mut on_other = ResponseSpec::forced("on_other", DEAL_FLOW, TimingSlot::When, "");
+        on_other.required_subjects = vec!["e9".into()];
+        rt.response_registry.insert(ResponseEntry::trace(on_other));
+
+        let rep = deal_determined_targets(
+            &mut snap,
+            &mut rt,
+            Affliction::Damage,
+            &[("inv1".into(), 1), ("asset1".into(), 2)],
+        )
+        .unwrap();
+        assert_eq!(rep.dealt, 3);
+        assert_eq!(snap.token_on_card("inv1", "damage"), 1);
+        assert_eq!(snap.token_on_card("asset1", "damage"), 2);
+        let when_n = rt
+            .bus
+            .events
+            .iter()
+            .filter(|e| e.sequence_id == DEAL_FLOW && e.slot == TimingSlot::When)
+            .count();
+        assert_eq!(when_n, 1);
+        assert!(rt.fire_log.iter().any(|id| id == "on_asset"));
+        assert!(!rt.fire_log.iter().any(|id| id == "on_other"));
+    }
+
+    #[test]
+    fn assignable_multi_leg_one_will_take_filters_subjects() {
+        let mut snap = inv_assignable_snap();
+        let mut rt = SeqRuntime::new();
+        let mut on_asset =
+            ResponseSpec::forced("on_asset", DEAL_ASSIGNABLE_FLOW, TimingSlot::When, "");
+        on_asset.required_subjects = vec!["asset1".into()];
+        on_asset.required_leg_subjects = vec!["asset1".into()];
+        rt.response_registry.insert(ResponseEntry::trace(on_asset));
+
+        let rep = deal_assignable(
+            &mut snap,
+            &mut rt,
+            "inv1",
+            vec!["inv1".into(), "asset1".into()],
+            Affliction::Damage,
+            3,
+            &[("inv1".into(), 1), ("asset1".into(), 2)],
+        )
+        .unwrap();
+        assert_eq!(rep.dealt, 3);
+        let when_n = rt
+            .bus
+            .events
+            .iter()
+            .filter(|e| e.sequence_id == DEAL_ASSIGNABLE_FLOW && e.slot == TimingSlot::When)
+            .count();
+        assert_eq!(when_n, 1);
+        assert!(rt.fire_log.iter().any(|id| id == "on_asset"));
     }
 }

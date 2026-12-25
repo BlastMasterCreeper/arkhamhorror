@@ -13,6 +13,7 @@ pub mod black_market;
 pub mod campaign;
 pub mod catalog;
 pub mod characteristic;
+pub mod cursor;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
@@ -24,6 +25,7 @@ pub mod lead;
 pub mod encounter;
 pub mod evade;
 pub mod location;
+pub mod multi_target;
 pub mod eff;
 pub mod engage;
 pub mod framework;
@@ -33,6 +35,7 @@ pub mod intent;
 pub mod legal;
 pub mod choice;
 pub mod mount;
+pub mod named;
 pub mod prey;
 pub mod priority;
 pub mod query;
@@ -72,7 +75,8 @@ pub use cost::{
 };
 pub use damage::{
     assign_candidates, assign_candidates_direct, card_assign_remaining, deal, deal_assignable,
-    deal_assignable_bundle, deal_assignable_with_opts, deal_direct, deal_then_defeat,
+    deal_assignable_bundle, deal_assignable_with_opts, deal_determined_targets, deal_direct,
+    deal_then_defeat,
     deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
     register_assign_include_permit, Affliction, DamageError, DealAssignOpts, DealReport,
     DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
@@ -123,8 +127,9 @@ pub use initiation_pool::{
     PlayerWindowCtx, PlayerWindowOpts, PlayerWindowReport, PulseOutcome, INITIATION_RESOLVE_FLOW,
 };
 pub use draw::{
-    draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
-    empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
+    complete_enter_hand, draw_investigator, draw_investigator_by_places,
+    draw_investigator_resolving_empty, empty_piles_defeated, DrawError, DrawInvestigatorSpec,
+    DrawReport,
 };
 pub use eliminate::{
     after_eliminate_hooks, eliminate, eliminate_body, EliminateError, EliminateReport,
@@ -254,6 +259,12 @@ pub use priority::{
     after_settle as after_settle_priority, enqueue_encounter_draw_framework,
     encounter as encounter_priority, mount_band, PriorityQueue,
 };
+pub use multi_target::{
+    payload_leg_subjects, payload_subjects, settle_and, settle_for_each, settle_sequential,
+    settle_simultaneous, write_target_payload, AndSegment, PAYLOAD_LEGS, PAYLOAD_SUBJECTS,
+    PAYLOAD_TARGET,
+};
+pub use named::{canonical_flow_id, is_closed, split_hook};
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
     TimingSlot, Trigger,
@@ -297,6 +308,7 @@ pub use restriction::{
 };
 pub use zone::{
     leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play,
-    while_in_play_expire_intents, zone_move, zone_move_with_unique_listeners, LeaveDestKind,
-    LeaveRoutes, ZoneError, ZoneMoveReport,
+    while_in_play_expire_intents, zone_class, zone_move, zone_move_with_unique_listeners,
+    is_zone_class_name, LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
+    ZONE_CLASS_IN_PLAY, ZONE_CLASS_OUT_OF_PLAY,
 };
