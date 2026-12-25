@@ -51,6 +51,17 @@ impl Trigger {
             payload: BTreeMap::new(),
         }
     }
+
+    /// Plural `target` on one named flow: one settlement, one timing envelope.
+    pub fn with_targets(
+        sequence_id: impl Into<String>,
+        targets: &[String],
+        legs: &[(String, i32)],
+    ) -> Self {
+        let mut trigger = Self::new(sequence_id);
+        crate::multi_target::write_target_payload(&mut trigger.payload, targets, legs);
+        trigger
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -195,7 +206,11 @@ impl SeqRuntime {
         // Mirror onto Run.stack so Eff / host see the named-flow frame.
         snap.run.stack.push(Frame {
             flow_id,
-            env: BTreeMap::new(),
+            env: self
+                .stack
+                .current()
+                .map(|f| f.trigger.payload.clone())
+                .unwrap_or_default(),
             step_index: 0,
             cancelled: false,
             created: false,
@@ -243,6 +258,21 @@ impl SeqRuntime {
             return Err(SeqError::Cancelled);
         }
         self.run_slot(snap, slot)
+    }
+
+    /// Stamp plural `target` / `subjects` / `legs` on the live frame (Assign → 将承).
+    pub fn stamp_settlement_targets(
+        &mut self,
+        snap: &mut Snapshot,
+        targets: &[String],
+        legs: &[(String, i32)],
+    ) -> Result<(), SeqError> {
+        let frame = self.stack.current_mut().ok_or(SeqError::EmptyStack)?;
+        crate::multi_target::write_target_payload(&mut frame.trigger.payload, targets, legs);
+        if let Some(rf) = snap.run.stack.last_mut() {
+            rf.env = frame.trigger.payload.clone();
+        }
+        Ok(())
     }
 
     /// Mark current frame cancelled (WOULD/WHEN interrupt). AFTER still skipped.

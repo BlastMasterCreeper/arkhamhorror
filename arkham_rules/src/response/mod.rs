@@ -80,6 +80,11 @@ pub struct ResponseSpec {
     pub limit_remaining: i32,
     /// Thin L3: every tag must appear in the window tag set (empty = always ok).
     pub required_tags: Vec<String>,
+    /// L3: at least one id must appear in window `subjects` / plural `target`.
+    /// Empty = no subject filter (simultaneous multi-target still one window).
+    pub required_subjects: Vec<String>,
+    /// L3: at least one id must appear as a window `legs` subject. Empty = no leg filter.
+    pub required_leg_subjects: Vec<String>,
     /// No card instance / test synthetic — skip L1 zone presence.
     pub synthetic: bool,
 }
@@ -108,6 +113,8 @@ impl ResponseSpec {
             enabled: true,
             limit_remaining: -1,
             required_tags: Vec::new(),
+            required_subjects: Vec::new(),
+            required_leg_subjects: Vec::new(),
             synthetic: source_id.is_empty(),
         };
         s.apply_hook(&sequence_id.into());
@@ -160,6 +167,8 @@ pub struct CollectCtx<'a> {
     pub tags: &'a [String],
     /// Sources currently resolving — L2 self-response block.
     pub causation_stack: &'a [String],
+    /// Live settlement payload (`subjects` / `legs` / plural `target`).
+    pub payload: &'a BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -576,12 +585,18 @@ pub fn run_response_window(
         report.rounds = round;
         let causation = rt.causation_stack().to_vec();
         let live_step = live_named_step(snap, &sequence_id);
+        let payload = rt
+            .stack
+            .current()
+            .map(|f| f.trigger.payload.clone())
+            .unwrap_or_default();
         let ctx = CollectCtx {
             sequence_id: &sequence_id,
             step: &live_step,
             slot,
             tags: &tags,
             causation_stack: &causation,
+            payload: &payload,
         };
         let specs = rt.response_registry.specs();
         let mut collect = collect_eligible(&specs, snap, &ctx);
@@ -611,12 +626,18 @@ pub fn run_response_window(
         // Re-collect tags/causation may have changed after Forced nests.
         let causation = rt.causation_stack().to_vec();
         let live_step = live_named_step(snap, &sequence_id);
+        let payload = rt
+            .stack
+            .current()
+            .map(|f| f.trigger.payload.clone())
+            .unwrap_or_default();
         let ctx = CollectCtx {
             sequence_id: &sequence_id,
             step: &live_step,
             slot,
             tags: &tags,
             causation_stack: &causation,
+            payload: &payload,
         };
         let specs = rt.response_registry.specs();
         let mut optional = collect_eligible(&specs, snap, &ctx).optional;
@@ -812,12 +833,29 @@ fn gate_l2(spec: &ResponseSpec, ctx: &CollectCtx<'_>) -> Option<GateFail> {
 }
 
 fn gate_l3(spec: &ResponseSpec, ctx: &CollectCtx<'_>) -> Option<GateFail> {
-    if spec.required_tags.is_empty() {
-        return None;
-    }
     for tag in &spec.required_tags {
         if !ctx.tags.iter().any(|t| t == tag) {
             return Some(GateFail::new(3, "situational_fail"));
+        }
+    }
+    if !spec.required_subjects.is_empty() {
+        let subjects = crate::multi_target::payload_subjects(ctx.payload);
+        if !spec
+            .required_subjects
+            .iter()
+            .any(|id| subjects.iter().any(|s| s == id))
+        {
+            return Some(GateFail::new(3, "subject_filter"));
+        }
+    }
+    if !spec.required_leg_subjects.is_empty() {
+        let legs = crate::multi_target::payload_leg_subjects(ctx.payload);
+        if !spec
+            .required_leg_subjects
+            .iter()
+            .any(|id| legs.iter().any(|s| s == id))
+        {
+            return Some(GateFail::new(3, "leg_filter"));
         }
     }
     None
@@ -884,6 +922,11 @@ mod tests {
         Snapshot::default()
     }
 
+    fn empty_payload() -> &'static BTreeMap<String, String> {
+        static EMPTY: std::sync::OnceLock<BTreeMap<String, String>> = std::sync::OnceLock::new();
+        EMPTY.get_or_init(BTreeMap::new)
+    }
+
     fn ctx<'a>(
         seq: &'a str,
         slot: TimingSlot,
@@ -896,6 +939,7 @@ mod tests {
             slot,
             tags,
             causation_stack: causation,
+            payload: empty_payload(),
         }
     }
 

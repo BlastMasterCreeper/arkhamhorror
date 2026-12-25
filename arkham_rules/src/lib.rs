@@ -25,6 +25,7 @@ pub mod lead;
 pub mod encounter;
 pub mod evade;
 pub mod location;
+pub mod multi_target;
 pub mod eff;
 pub mod engage;
 pub mod framework;
@@ -74,7 +75,8 @@ pub use cost::{
 };
 pub use damage::{
     assign_candidates, assign_candidates_direct, card_assign_remaining, deal, deal_assignable,
-    deal_assignable_bundle, deal_assignable_with_opts, deal_direct, deal_then_defeat,
+    deal_assignable_bundle, deal_assignable_with_opts, deal_determined_targets, deal_direct,
+    deal_then_defeat,
     deal_then_defeat_routed, defeat_if_threshold, defeat_if_threshold_routed,
     register_assign_include_permit, Affliction, DamageError, DealAssignOpts, DealReport,
     DEAL_ASSIGNABLE_FLOW, DEAL_FLOW,
@@ -256,6 +258,11 @@ pub use query::{
 pub use priority::{
     after_settle as after_settle_priority, enqueue_encounter_draw_framework,
     encounter as encounter_priority, mount_band, PriorityQueue,
+};
+pub use multi_target::{
+    payload_leg_subjects, payload_subjects, settle_and, settle_for_each, settle_sequential,
+    settle_simultaneous, write_target_payload, AndSegment, PAYLOAD_LEGS, PAYLOAD_SUBJECTS,
+    PAYLOAD_TARGET,
 };
 pub use named::{canonical_flow_id, is_closed, split_hook};
 pub use seq::{
