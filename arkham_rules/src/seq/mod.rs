@@ -428,7 +428,7 @@ mod tests {
         let mut snap = Snapshot::default();
         rt.run(
             &mut snap,
-            Trigger::new("seq.draw.investigator"),
+            Trigger::new("seq.draw"),
             RunOpts {
                 split_timing: true,
                 ..RunOpts::default()

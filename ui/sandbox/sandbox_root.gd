@@ -227,7 +227,7 @@ func _act_draw_encounter() -> void:
 	_run_safe("抽遭遇牌", func() -> Dictionary:
 		return _ctx.sequence_catalog.run(
 			_ctx,
-			&"seq.draw.encounter",
+			&"seq.draw",
 			{"drawer_id": _active_inv(), "amount": 1}
 		)
 	)

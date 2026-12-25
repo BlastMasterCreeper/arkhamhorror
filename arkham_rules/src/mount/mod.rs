@@ -409,7 +409,9 @@ fn fire_one(
 /// Region id where `card_id` sits if that region is limbo; else `None` (already left).
 pub fn card_limbo_region(snap: &Snapshot, card_id: &str) -> Option<String> {
     snap.data.board.regions.iter().find_map(|(id, region)| {
-        if region.place == "limbo" && region.card_ids.iter().any(|c| c == card_id) {
+        if (region.place == "limbo" || region.place == "transit")
+            && region.card_ids.iter().any(|c| c == card_id)
+        {
             Some(id.clone())
         } else {
             None
@@ -1735,10 +1737,10 @@ mod tests {
             },
         );
         regions.insert(
-            "limbo".into(),
+            "transit".into(),
             Region {
-                id: "limbo".into(),
-                place: "limbo".into(),
+                id: "transit".into(),
+                place: "transit".into(),
                 ..Region::default()
             },
         );
@@ -1772,7 +1774,7 @@ mod tests {
             "inv1",
             "enc_deck",
             "enc_discard",
-            "limbo",
+            "transit",
         );
         let mut rt = SeqRuntime::new();
         let (out, rep) = draw_encounter(
@@ -1782,7 +1784,7 @@ mod tests {
                 drawer_id: "inv1".into(),
                 deck_region: "enc_deck".into(),
                 discard_region: "enc_discard".into(),
-                limbo_region: "limbo".into(),
+                limbo_region: "transit".into(),
                 amount: 1,
             },
             &|_| EncounterCardFlags::default(),

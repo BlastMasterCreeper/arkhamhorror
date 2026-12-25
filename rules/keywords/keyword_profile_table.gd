@@ -6,9 +6,9 @@ extends RefCounted
 
 const SLOT_AFTER_DRAWN_CARD: StringName = &"AFTER_DRAWN_CARD"
 
-const FLOW_DRAW_ENCOUNTER: StringName = &"seq.draw.encounter"
-const FLOW_DRAW_INVESTIGATOR: StringName = &"seq.draw.investigator"
-const FLOW_ENCOUNTER_REVELATION: StringName = &"seq.encounter.revelation"
+const FLOW_DRAW_ENCOUNTER: StringName = &"seq.draw"
+const FLOW_DRAW_INVESTIGATOR: StringName = &"seq.draw"
+const FLOW_ENCOUNTER_REVELATION: StringName = &"seq.enter_hand"
 const FLOW_ENCOUNTER_SPAWN: StringName = &"seq.encounter.spawn"
 const FLOW_ENTER_HAND: StringName = &"seq.enter_hand"
 const FLOW_SETUP: StringName = &"seq.setup"

@@ -254,7 +254,8 @@ pub fn check_doom_threshold(
 
 /// Mythos 1.4 — each investigator draws 1 encounter card (player order).
 ///
-/// Delegates to [`draw_encounter`] (`seq.draw.encounter` kernel) with `amount = 1`.
+/// Delegates to [`draw_encounter`] (`seq.draw` kernel) with `amount = 1`.
+/// Drawn cards land in the holding region (`limbo_region`; transit in production).
 /// Surge recursion stays inside that kernel; this step does not push a second outer draw.
 pub fn draw_encounter_each(
     snap: &mut Snapshot,
@@ -294,7 +295,7 @@ pub fn draw_encounter_each(
         let nested = if rt.stack.depth() > 0 {
             rt.nest(
                 snap,
-                Trigger::new("seq.draw.encounter"),
+                Trigger::new("seq.draw"),
                 RunOpts::default(),
                 |snap, rt| {
                     draw_encounter(
@@ -312,7 +313,7 @@ pub fn draw_encounter_each(
         } else {
             rt.run(
                 snap,
-                Trigger::new("seq.draw.encounter"),
+                Trigger::new("seq.draw"),
                 RunOpts::default(),
                 |snap, rt| {
                     draw_encounter(
@@ -398,6 +399,10 @@ pub fn upkeep_draw_and_resource(
         };
         let (next, rep) = draw_investigator(snap.clone(), &spec).map_err(StepBodyError::Draw)?;
         *snap = next;
+        for card_id in &rep.drawn {
+            *snap = crate::draw::complete_enter_hand(snap.clone(), card_id, &inv.hand_region)
+                .map_err(StepBodyError::Draw)?;
+        }
         draws.push((inv.investigator_id.clone(), rep.drawn.len() as i32));
 
         if !snap

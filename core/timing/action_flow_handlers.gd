@@ -12,7 +12,7 @@ static func resolve_action_draw(
 	var tags := _merge_tags([&"draw_action"], params.get("source_tags", []))
 	return catalog.nest(
 		game_ctx,
-		&"seq.draw.investigator",
+		&"seq.draw",
 		{
 			"inv_id": inv_id,
 			"amount": amount,

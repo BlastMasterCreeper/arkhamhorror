@@ -9,9 +9,7 @@ pub const CLOSED: &[&str] = &[
     "seq.initiation",
     "seq.perform",
     "seq.draw",
-    "seq.draw.encounter",
     "seq.enter_hand",
-    "seq.encounter.revelation",
     "seq.encounter.spawn",
     "seq.skill_test",
     "seq.chaos.reveal",
@@ -50,7 +48,8 @@ pub const CLOSED: &[&str] = &[
 /// engineering frames such as `seq.effect.deal.assignable`).
 pub fn canonical_flow_id(id: &str) -> &str {
     match id {
-        "seq.draw.investigator" => "seq.draw",
+        "seq.draw.investigator" | "seq.draw.encounter" => "seq.draw",
+        "seq.encounter.revelation" => "seq.enter_hand",
         "seq.gain_resource" => "seq.effect.gain_resource",
         "seq.effect.damage" | "seq.effect.damage.horror" => "seq.effect.deal",
         "seq.enemy.move" | "seq.keyword.hunter" | "seq.keyword.patrol" => "seq.effect.move",
@@ -63,7 +62,7 @@ pub fn canonical_flow_id(id: &str) -> &str {
         | "seq.attack.retaliate"
         | "seq.attack.alert"
         | "seq.enemy.phase_attacks" => "seq.enemy.attack",
-        "seq.keyword.surge" => "seq.draw.encounter",
+        "seq.keyword.surge" => "seq.draw",
         "seq.action.draw"
         | "seq.action.gain_resource"
         | "seq.action.move"
@@ -140,6 +139,10 @@ mod tests {
     #[test]
     fn aliases_canonicalize_to_closed_set() {
         assert_eq!(canonical_flow_id("seq.draw.investigator"), "seq.draw");
+        assert_eq!(canonical_flow_id("seq.draw.encounter"), "seq.draw");
+        assert_eq!(canonical_flow_id("seq.encounter.revelation"), "seq.enter_hand");
+        assert!(!CLOSED.contains(&"seq.draw.encounter"));
+        assert!(!CLOSED.contains(&"seq.encounter.revelation"));
         assert_eq!(canonical_flow_id("seq.act_agenda.advance"), "seq.advance");
         assert_eq!(canonical_flow_id("seq.ability.resolve"), "seq.perform");
         assert_eq!(canonical_flow_id("seq.attack.retaliate"), "seq.enemy.attack");

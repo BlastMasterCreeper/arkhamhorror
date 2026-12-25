@@ -125,8 +125,9 @@ pub use initiation_pool::{
     PlayerWindowCtx, PlayerWindowOpts, PlayerWindowReport, PulseOutcome, INITIATION_RESOLVE_FLOW,
 };
 pub use draw::{
-    draw_investigator, draw_investigator_by_places, draw_investigator_resolving_empty,
-    empty_piles_defeated, DrawError, DrawInvestigatorSpec, DrawReport,
+    complete_enter_hand, draw_investigator, draw_investigator_by_places,
+    draw_investigator_resolving_empty, empty_piles_defeated, DrawError, DrawInvestigatorSpec,
+    DrawReport,
 };
 pub use eliminate::{
     after_eliminate_hooks, eliminate, eliminate_body, EliminateError, EliminateReport,

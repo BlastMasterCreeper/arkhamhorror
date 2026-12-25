@@ -2056,7 +2056,7 @@ func _execute_nest_draw_investigator(node: CompositionNode) -> bool:
 	var amount := maxi(node.draw_amount, 1)
 	var result := _game_ctx.sequence_catalog.nest(
 		_game_ctx,
-		&"seq.draw.investigator",
+		&"seq.draw",
 		{
 			"inv_id": inv_id,
 			"amount": amount,

@@ -19,7 +19,7 @@ func draw_cards(
 		return _empty_ok()
 	return _catalog.run(
 		game_ctx,
-		&"seq.draw.investigator",
+		&"seq.draw",
 		{
 			"inv_id": inv_id,
 			"amount": amount,

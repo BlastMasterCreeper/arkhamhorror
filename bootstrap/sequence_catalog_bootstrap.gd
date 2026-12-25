@@ -30,13 +30,23 @@ static func _register_flows(
 			return DrawSubflowHandlers.resolve_empty_piles_defeated(game_ctx, inv_id)
 	)
 	catalog.register_run(
-		&"seq.draw.encounter",
+		&"seq.draw",
 		func(params: Dictionary) -> TriggeringCondition:
-			var drawer_id: StringName = params.get("drawer_id", &"")
-			return TriggeringCondition.draw_encounter(drawer_id),
+			if params.has("drawer_id") and not params.has("inv_id"):
+				var drawer_id: StringName = params.get("drawer_id", &"")
+				return TriggeringCondition.draw_encounter(drawer_id)
+			var inv_id: StringName = params.get("inv_id", &"")
+			var amount: int = int(params.get("amount", 1))
+			var source_tags: Array = params.get("source_tags", [])
+			var tags: Array[StringName] = [&"draw_investigator"]
+			for tag in source_tags:
+				tags.append(tag as StringName)
+			return TriggeringCondition.draw_investigator(inv_id, amount, tags),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			var drawer_id: StringName = params.get("drawer_id", &"")
-			return DrawEncounterFlow.run(game_ctx, drawer_id),
+			if params.has("drawer_id") and not params.has("inv_id"):
+				var drawer_id: StringName = params.get("drawer_id", &"")
+				return DrawEncounterFlow.run(game_ctx, drawer_id)
+			return _resolve_draw_investigator(game_ctx, params, mutator, catalog),
 		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
 	)
 	## 已持有实例 → 遭遇侧能力体系（与抽库后卡面结算同体；非来源重定向）。
@@ -54,15 +64,6 @@ static func _register_flows(
 			return DrawEncounterFlow.resolve_card(game_ctx, drawer_id, card_id, as_drawn)
 	)
 	catalog.register_run(
-		&"seq.encounter.revelation",
-		func(params: Dictionary) -> TriggeringCondition:
-			var drawer_id: StringName = params.get("drawer_id", &"")
-			var card_id: StringName = params.get("card_id", &"")
-			return TriggeringCondition.encounter_revelation(drawer_id, card_id),
-		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return _resolve_encounter_revelation(game_ctx, params, card_abilities)
-	)
-	catalog.register_run(
 		&"seq.encounter.spawn",
 		func(params: Dictionary) -> TriggeringCondition:
 			var drawer_id: StringName = params.get("drawer_id", &"")
@@ -71,20 +72,6 @@ static func _register_flows(
 			return TriggeringCondition.encounter_spawn(drawer_id, card_id, &"after_encounter_spawn", from_hand),
 		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
 			return _resolve_encounter_spawn(game_ctx, params)
-	)
-	catalog.register_run(
-		&"seq.draw.investigator",
-		func(params: Dictionary) -> TriggeringCondition:
-			var inv_id: StringName = params.get("inv_id", &"")
-			var amount: int = int(params.get("amount", 1))
-			var source_tags: Array = params.get("source_tags", [])
-			var tags: Array[StringName] = [&"draw_investigator"]
-			for tag in source_tags:
-				tags.append(tag as StringName)
-			return TriggeringCondition.draw_investigator(inv_id, amount, tags),
-		func(game_ctx: GameContext, params: Dictionary) -> Dictionary:
-			return _resolve_draw_investigator(game_ctx, params, mutator, catalog),
-		true ## SPLIT：WOULD/WHEN 在抽取砖块边界 emit（15 §3.1）
 	)
 	## M4：正式 id = seq.effect.gain_resource；旧 id 保留为别名。
 	var gain_build := func(params: Dictionary) -> TriggeringCondition:
@@ -114,6 +101,8 @@ static func _register_flows(
 static func _register_named_aliases(catalog: SequenceCatalog) -> void:
 	## Closed-set ids from the named-sequence table; retired ids stay as aliases.
 	catalog.register_alias(&"seq.draw.investigator", &"seq.draw")
+	catalog.register_alias(&"seq.draw.encounter", &"seq.draw")
+	catalog.register_alias(&"seq.encounter.revelation", &"seq.enter_hand")
 	catalog.register_alias(&"seq.ability.resolve", &"seq.perform")
 	catalog.register_alias(&"seq.effect.resign", &"seq.initiation")
 	catalog.register_alias(&"seq.initiation.resolve", &"seq.initiation")
@@ -691,7 +680,7 @@ static func _resolve_draw_investigator(
 			"controller_id": inv_id,
 			"card_ids": drawn,
 			"source_tags": source_tags,
-			"provenance_flow_id": &"seq.draw.investigator",
+			"provenance_flow_id": &"seq.draw",
 		}
 	)
 	result["revelations"] = nest.get("revelations", [])
@@ -707,7 +696,7 @@ static func _resolve_encounter_revelation(
 	var card_id: StringName = params.get("card_id", &"")
 	if abilities != null and abilities.has_revelation(game_ctx, card_id):
 		var ok := abilities.resolve_revelations(
-			game_ctx, drawer_id, card_id, &"seq.encounter.revelation", true
+			game_ctx, drawer_id, card_id, &"seq.enter_hand", true
 		)
 		return {"resolved": ok}
 	var card := game_ctx.state.registry.get_card(card_id) if game_ctx != null else null
@@ -754,7 +743,25 @@ static func _nest_enter_hand_revelations(
 	params: Dictionary,
 	abilities: CardAbilityService
 ) -> Dictionary:
-	var controller_id: StringName = params.get("controller_id", &"")
+	if params.has("card_id") and not params.has("card_ids"):
+		var drawer_id: StringName = params.get("drawer_id", params.get("controller_id", &""))
+		var card_id: StringName = params.get("card_id", &"")
+		var resolved: Array[bool] = [false]
+		var resolve_fn := func() -> void:
+			var encounter := _resolve_encounter_revelation(game_ctx, params, abilities)
+			resolved[0] = bool(encounter.get("resolved", false))
+		if game_ctx != null and game_ctx.sequences != null:
+			game_ctx.sequences.nest(
+				TriggeringCondition.enter_hand(drawer_id, card_id),
+				resolve_fn
+			)
+		else:
+			resolve_fn.call()
+		return {
+			"resolved": resolved[0],
+			"revelations": [card_id] if resolved[0] else [],
+		}
+	var controller_id: StringName = params.get("controller_id", params.get("drawer_id", &""))
 	var card_ids: Array = params.get("card_ids", [])
 	var source_tags: Array = params.get("source_tags", [])
 	var provenance_flow_id: StringName = params.get("provenance_flow_id", &"seq.enter_hand")

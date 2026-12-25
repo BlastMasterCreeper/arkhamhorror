@@ -250,7 +250,7 @@ func _initialize() -> void:
 	_run_test("REPL-01 most recent replacement wins", _test_repl_most_recent_wins)
 	_run_test("REPL-02 composition cancel replace resolve", _test_repl_composition_pipeline)
 	_run_test("REPL-03 catalog replace instead pending", _test_repl_catalog_instead)
-	_run_test("ENC-01 seq.draw.encounter catalog", _test_enc_draw_catalog)
+	_run_test("ENC-01 seq.draw catalog", _test_enc_draw_catalog)
 	_run_test("ENC-02 default spawn engaged", _test_enc_spawn_default_engaged)
 	_run_test("ENC-17 default spawn drawer not prey auto engage", _test_enc_default_spawn_drawer_not_prey)
 	_run_test("ENC-03 spawn instruction at location", _test_enc_spawn_instruction_at_location)
@@ -6094,7 +6094,7 @@ func _test_can_enc_ward_cancel_revelation() -> bool:
 	h.ctx.memory.push_encounter_frame(EncounterResolutionFrame.create(&"inv_1"))
 	var cancel := h.ctx.effects.apply_interrupt_cancel(
 		InterruptTarget.sequence(
-			&"seq.encounter.revelation",
+			&"seq.enter_hand",
 			{"card_id": card_id, "controller_id": &"inv_1"}
 		)
 	)
@@ -6972,7 +6972,7 @@ func _test_enc_revelation_nest() -> bool:
 		var line := str(entry)
 		if line.begins_with("RESOLVE:encounter_card_drawn@"):
 			has_card_drawn = true
-		if line.begins_with("RESOLVE:encounter_revelation@"):
+		if line.begins_with("RESOLVE:enter_hand@"):
 			has_revelation = true
 	return (
 		res.get("ok", false)

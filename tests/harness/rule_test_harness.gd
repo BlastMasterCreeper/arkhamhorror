@@ -122,7 +122,7 @@ func run_full_round_investigators(count: int) -> bool:
 	return run_through_step(AhcEnums.FrameworkStep.UPKEEP_4_6_PHASE_ENDS)
 
 
-## 遭遇显现入口：nest `seq.encounter.revelation`（禁裸 resolve_revelations）。
+## 遭遇显现入口：nest `seq.enter_hand`（禁裸 resolve_revelations）。
 func resolve_encounter_revelation(
 	card_id: StringName,
 	drawer_id: StringName = &"inv_1"
@@ -131,7 +131,7 @@ func resolve_encounter_revelation(
 		return false
 	var nest_result := ctx.sequence_catalog.nest(
 		ctx,
-		&"seq.encounter.revelation",
+		&"seq.enter_hand",
 		{"drawer_id": drawer_id, "card_id": card_id}
 	)
 	return bool(nest_result.get("resolved", false))

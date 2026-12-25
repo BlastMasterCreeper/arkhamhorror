@@ -969,8 +969,8 @@ mod step_body_tests {
             region("enc_discard", "encounter_discard", "", "", vec![]),
         );
         regions.insert(
-            "limbo".into(),
-            region("limbo", "limbo", "", "", vec![]),
+            "transit".into(),
+            region("transit", "transit", "", "", vec![]),
         );
         regions.insert(
             "on1".into(),
@@ -1012,7 +1012,7 @@ mod step_body_tests {
         EncounterStepPlaces {
             deck_region: "enc_deck".into(),
             discard_region: "enc_discard".into(),
-            limbo_region: "limbo".into(),
+            limbo_region: "transit".into(),
             flags,
             defs,
             ..EncounterStepPlaces::default()
