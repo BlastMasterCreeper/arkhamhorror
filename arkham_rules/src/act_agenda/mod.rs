@@ -33,7 +33,7 @@ use crate::world::{CardType, Face, Snapshot, TOKEN_SUPPLY};
 use crate::zone::while_in_play_expire_intents;
 
 /// Shared flip + promote named flow (Act and Agenda).
-pub const ADVANCE_FLOW: &str = "seq.act_agenda.advance";
+pub const ADVANCE_FLOW: &str = "seq.advance";
 /// Flip-face settle nested from advance (and story flip). Instruction / nest /
 /// `(→R#)` / encounter-type reverse.
 pub const RESOLVE_BACK_FLOW: &str = "seq.act_agenda.resolve_back";
@@ -941,7 +941,7 @@ mod tests {
 
     #[test]
     fn act_and_agenda_share_advance_flow_id() {
-        assert_eq!(ADVANCE_FLOW, "seq.act_agenda.advance");
+        assert_eq!(ADVANCE_FLOW, "seq.advance");
         assert_eq!(RESOLVE_BACK_FLOW, "seq.act_agenda.resolve_back");
         let mut snap = base_snap();
         snap.data.board.cards.get_mut("ag1").unwrap().card_type = CardType::Act;

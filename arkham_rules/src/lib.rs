@@ -13,6 +13,7 @@ pub mod black_market;
 pub mod campaign;
 pub mod catalog;
 pub mod characteristic;
+pub mod cursor;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
@@ -33,6 +34,7 @@ pub mod intent;
 pub mod legal;
 pub mod choice;
 pub mod mount;
+pub mod named;
 pub mod prey;
 pub mod priority;
 pub mod query;
@@ -254,6 +256,7 @@ pub use priority::{
     after_settle as after_settle_priority, enqueue_encounter_draw_framework,
     encounter as encounter_priority, mount_band, PriorityQueue,
 };
+pub use named::{canonical_flow_id, is_closed, split_hook};
 pub use seq::{
     insert_flow, RunOpts, SeqError, SeqFrame, SeqRuntime, SeqStack, TimingBus, TimingEvent,
     TimingSlot, Trigger,

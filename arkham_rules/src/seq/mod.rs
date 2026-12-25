@@ -44,8 +44,9 @@ pub struct Trigger {
 
 impl Trigger {
     pub fn new(sequence_id: impl Into<String>) -> Self {
+        let raw = sequence_id.into();
         Self {
-            sequence_id: sequence_id.into(),
+            sequence_id: crate::named::canonical_flow_id(&raw).to_string(),
             tags: Vec::new(),
             payload: BTreeMap::new(),
         }
@@ -319,7 +320,7 @@ impl SeqRuntime {
             .map(|f| f.body.clone())
             .ok_or_else(|| SeqError::UnknownFlow(flow_id.into()))?;
         let trigger = Trigger {
-            sequence_id: flow_id.into(),
+            sequence_id: crate::named::canonical_flow_id(flow_id).to_string(),
             tags: Vec::new(),
             payload: env.clone(),
         };

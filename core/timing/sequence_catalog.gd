@@ -35,6 +35,15 @@ func has_flow(flow_id: StringName) -> bool:
 	return _entries.has(flow_id)
 
 
+## Copy an existing flow entry onto a closed-set id (or keep a retired alias).
+## Never overwrite a distinct handler already registered under either id.
+func register_alias(alias_id: StringName, canonical_id: StringName) -> void:
+	if _entries.has(canonical_id) and not _entries.has(alias_id):
+		_entries[alias_id] = _entries[canonical_id]
+	elif _entries.has(alias_id) and not _entries.has(canonical_id):
+		_entries[canonical_id] = _entries[alias_id]
+
+
 func run(game_ctx: GameContext, flow_id: StringName, params: Dictionary = {}) -> Dictionary:
 	var entry: Dictionary = _entries.get(flow_id, {})
 	if entry.is_empty():

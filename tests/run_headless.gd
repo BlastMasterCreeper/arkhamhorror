@@ -4557,7 +4557,7 @@ func _test_adb_compile_12130_skill_choice() -> bool:
 		and test.get("skill", "") == "memory:picked_skill"
 		and int(test.get("difficulty", 0)) == 3
 		and each.get("template", "") == "take_damage"
-		and each.get("flow_id", "") == "seq.effect.damage"
+		and each.get("flow_id", "") == "seq.effect.deal"
 		and each.get("kind", "") == "damage"
 		and each.get("target", "") == "controller"
 		and test.get("investigator", "") == "controller"
@@ -4593,7 +4593,7 @@ func _test_adb_compile_12127() -> bool:
 		and test.get("investigator", "") == "controller"
 		and fail_steps is Array
 		and (fail_steps as Array).size() == 2
-		and ((fail_steps as Array)[0] as Dictionary).get("flow_id", "") == "seq.effect.damage"
+		and ((fail_steps as Array)[0] as Dictionary).get("flow_id", "") == "seq.effect.deal"
 		and ((fail_steps as Array)[0] as Dictionary).get("kind", "") == "damage"
 		and ((fail_steps as Array)[0] as Dictionary).get("target", "") == "controller"
 		and ((fail_steps as Array)[1] as Dictionary).get("flow_id", "")
@@ -4835,7 +4835,7 @@ func _test_adb_compile_12112() -> bool:
 		and str(resign_entry.get("translation", "")) == "full_expand"
 		and not resign_entry.has("provokes_aoo")
 		and str(r0.get("template", "")) == "nest_resign"
-		and str(r0.get("flow_id", "")) == "seq.effect.resign"
+		and str(r0.get("flow_id", "")) == "seq.initiation"
 		and (types as Array).has("activate")
 		and (types as Array).has("resign")
 		and str(free_entry.get("template", "")) == "seq"
@@ -4855,11 +4855,11 @@ func _test_adb_resign_inline_initiation() -> bool:
 	inv.actions_remaining = 1
 	var loc := h.ctx.state.registry.get_location(&"test_loc")
 	var clues_before := loc.clues
-	## nest seq.effect.resign 信封；经 seq.ability.resolve 装载（禁真空）。
+	## nest seq.initiation（撤退是激活种类）；经 seq.perform 装载（禁真空）。
 	var body := CompositionNode.nest_resign(&"inv_1")
 	if str(body.atom_name) != "nest_resign":
 		return false
-	if body.nest_flow_id != &"seq.effect.resign":
+	if body.nest_flow_id != &"seq.initiation":
 		return false
 	var intent := InitiationIntent.action_ability(
 		&"inv_1",
@@ -4877,8 +4877,8 @@ func _test_adb_resign_inline_initiation() -> bool:
 		and inv.clues_on_card == 0
 		and loc.clues == clues_before + 2
 		and inv.actions_remaining == 0
-		and h.ctx.sequence_catalog.has_flow(&"seq.ability.resolve")
-		and h.ctx.sequence_catalog.has_flow(&"seq.effect.resign")
+		and h.ctx.sequence_catalog.has_flow(&"seq.perform")
+		and h.ctx.sequence_catalog.has_flow(&"seq.initiation")
 	)
 
 

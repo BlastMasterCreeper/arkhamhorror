@@ -1130,10 +1130,16 @@ func _execute_nest_resign(node: CompositionNode) -> bool:
 	var result: Dictionary = {}
 	if (
 		_game_ctx.sequence_catalog != null
-		and _game_ctx.sequence_catalog.has_flow(&"seq.effect.resign")
+		and (
+			_game_ctx.sequence_catalog.has_flow(&"seq.initiation")
+			or _game_ctx.sequence_catalog.has_flow(&"seq.effect.resign")
+		)
 	):
+		var resign_flow := &"seq.initiation"
+		if not _game_ctx.sequence_catalog.has_flow(resign_flow):
+			resign_flow = &"seq.effect.resign"
 		result = _game_ctx.sequence_catalog.nest(
-			_game_ctx, &"seq.effect.resign", {"investigator_id": inv_id}
+			_game_ctx, resign_flow, {"investigator_id": inv_id}
 		)
 	else:
 		result = InvestigatorElimination.resign(_game_ctx, inv_id)

@@ -1186,7 +1186,7 @@ static func nest_resign(inv_id: StringName) -> CompositionNode:
 	var n := CompositionNode.new()
 	n.kind = AhcEnums.CompositionNodeKind.ATOM
 	n.atom_name = &"nest_resign"
-	n.nest_flow_id = &"seq.effect.resign"
+	n.nest_flow_id = &"seq.initiation"
 	n.inv_id = inv_id
 	return n
 

@@ -108,6 +108,18 @@ static func _register_flows(
 	_register_act_agenda_back_flows(catalog)
 	_register_enemy_flows(catalog)
 	_register_effect_flows(catalog)
+	_register_named_aliases(catalog)
+
+
+static func _register_named_aliases(catalog: SequenceCatalog) -> void:
+	## Closed-set ids from the named-sequence table; retired ids stay as aliases.
+	catalog.register_alias(&"seq.draw.investigator", &"seq.draw")
+	catalog.register_alias(&"seq.ability.resolve", &"seq.perform")
+	catalog.register_alias(&"seq.effect.resign", &"seq.initiation")
+	catalog.register_alias(&"seq.initiation.resolve", &"seq.initiation")
+	## Act / agenda Godot handlers stay distinct until a shared seq.advance dispatcher exists.
+	catalog.register_alias(&"seq.effect.damage", &"seq.effect.deal")
+	catalog.register_alias(&"seq.enemy.move", &"seq.effect.move")
 
 
 static func _register_effect_flows(catalog: SequenceCatalog) -> void:

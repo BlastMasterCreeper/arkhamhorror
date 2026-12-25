@@ -511,6 +511,12 @@ pub struct Framework {
     pub active_investigator_id: String,
     pub current_act_id: String,
     pub current_agenda_id: String,
+    /// Round cursor: phase envelope (`seq.mythos` · `seq.investigation` · …).
+    pub round_cursor: String,
+    /// Named step within the current phase envelope (paper phrase, not a step number).
+    pub phase_cursor: String,
+    /// Named skill-test step cursor (`begin` · `commit` · `reveal` · …).
+    pub skill_test_cursor: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

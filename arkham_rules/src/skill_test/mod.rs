@@ -64,27 +64,27 @@ pub enum StStep {
 impl StStep {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::St1Begin => "ST_1_BEGIN",
-            Self::St2Commit => "ST_2_COMMIT",
-            Self::St3Reveal => "ST_3_REVEAL",
-            Self::St4Symbol => "ST_4_SYMBOL",
-            Self::St5Calculate => "ST_5_CALCULATE",
-            Self::St6ResolveResult => "ST_6_RESOLVE_RESULT",
-            Self::St7Apply => "ST_7_APPLY",
-            Self::St8End => "ST_8_END",
+            Self::St1Begin => crate::named::skill_test_step::BEGIN,
+            Self::St2Commit => crate::named::skill_test_step::COMMIT,
+            Self::St3Reveal => crate::named::skill_test_step::REVEAL,
+            Self::St4Symbol => crate::named::skill_test_step::APPLY_SYMBOLS,
+            Self::St5Calculate => crate::named::skill_test_step::DETERMINE_SKILL,
+            Self::St6ResolveResult => crate::named::skill_test_step::DETERMINE_SUCCESS,
+            Self::St7Apply => crate::named::skill_test_step::APPLY_RESULTS,
+            Self::St8End => crate::named::skill_test_step::END,
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
-            "ST_1_BEGIN" => Self::St1Begin,
-            "ST_2_COMMIT" => Self::St2Commit,
-            "ST_3_REVEAL" => Self::St3Reveal,
-            "ST_4_SYMBOL" => Self::St4Symbol,
-            "ST_5_CALCULATE" => Self::St5Calculate,
-            "ST_6_RESOLVE_RESULT" => Self::St6ResolveResult,
-            "ST_7_APPLY" => Self::St7Apply,
-            "ST_8_END" => Self::St8End,
+            "begin" | "ST_1_BEGIN" => Self::St1Begin,
+            "commit" | "ST_2_COMMIT" => Self::St2Commit,
+            "reveal" | "ST_3_REVEAL" => Self::St3Reveal,
+            "apply_symbols" | "ST_4_SYMBOL" => Self::St4Symbol,
+            "determine_skill" | "ST_5_CALCULATE" => Self::St5Calculate,
+            "determine_success" | "ST_6_RESOLVE_RESULT" => Self::St6ResolveResult,
+            "apply_results" | "ST_7_APPLY" => Self::St7Apply,
+            "end" | "ST_8_END" => Self::St8End,
             _ => return None,
         })
     }
@@ -244,6 +244,7 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
         st7_bodies: Vec::new(),
         st7_apply_log: Vec::new(),
     });
+    crate::cursor::write_skill_test_cursor(snap, StStep::St1Begin.as_str());
 }
 
 /// Enqueue an ST.7 result with Trace body (call before ST.7; applied one-at-a-time).
@@ -387,6 +388,7 @@ pub fn step(snap: &mut Snapshot) -> Result<StStep, SkillTestError> {
         snap.data.chaos_bag.return_all_revealed();
     }
     current_mut(snap)?.st_step = next.as_str().into();
+    crate::cursor::write_skill_test_cursor(snap, next.as_str());
 
     // Player Window boundaries (OQ-04-01): after leaving the step body.
     match step {
@@ -464,7 +466,13 @@ pub fn pop_ended(snap: &mut Snapshot) -> Option<SkillTest> {
         .map(|t| t.st_step == StStep::St8End.as_str())
         .unwrap_or(false);
     if ended {
-        snap.run.skill_tests.pop()
+        let popped = snap.run.skill_tests.pop();
+        if snap.run.skill_tests.is_empty() {
+            snap.data.framework.skill_test_cursor.clear();
+        } else if let Some(st) = snap.run.skill_tests.last() {
+            snap.data.framework.skill_test_cursor = st.st_step.clone();
+        }
+        popped
     } else {
         None
     }
@@ -499,7 +507,7 @@ mod tests {
     fn linear_fail_by_without_folds() {
         let mut snap = Snapshot::default();
         let st = run_linear(&mut snap, req(2, 3)).unwrap();
-        assert_eq!(st.st_step, "ST_8_END");
+        assert_eq!(st.st_step, "end");
         assert_eq!(st.success, Some(false));
         assert_eq!(st.fail_by, 1);
         assert_eq!(st.modified_skill, 2);
@@ -531,7 +539,7 @@ mod tests {
     fn step_order_is_linear_st1_through_st8() {
         let mut snap = Snapshot::default();
         begin(&mut snap, req(5, 3));
-        let mut seen = vec!["ST_1_BEGIN".to_string()];
+        let mut seen = vec!["begin".to_string()];
         for _ in 0..7 {
             let s = step(&mut snap).unwrap();
             if waiting_player_window(&snap) {
@@ -542,14 +550,14 @@ mod tests {
         assert_eq!(
             seen,
             [
-                "ST_1_BEGIN",
-                "ST_2_COMMIT",
-                "ST_3_REVEAL",
-                "ST_4_SYMBOL",
-                "ST_5_CALCULATE",
-                "ST_6_RESOLVE_RESULT",
-                "ST_7_APPLY",
-                "ST_8_END",
+                "begin",
+                "commit",
+                "reveal",
+                "apply_symbols",
+                "determine_skill",
+                "determine_success",
+                "apply_results",
+                "end",
             ]
         );
         assert!(step(&mut snap).is_err());

@@ -1,8 +1,8 @@
-//! Investigator draw kernel (AHLP-26 P1 · `seq.draw.investigator` shape).
+//! Investigator draw kernel (`seq.draw`; default source = investigator deck).
 //!
 //! Thin cut: deck → hand via [`Intent::MoveCard`]; empty deck → shuffle discard
-//! into deck + 1 horror (inline then · 23 #6); both piles empty → nest
-//! `seq.draw.empty_piles_defeated` (23 #8). No revelation / encounter draw.
+//! into deck + 1 horror (inline then · 23 #6); both piles empty → stay in draw
+//! then nest `seq.effect.defeat`. No revelation / encounter draw.
 
 use crate::intent::{commit, Intent};
 use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
@@ -162,7 +162,7 @@ pub fn empty_piles_defeated(
     let out = out_region.to_string();
     let nested = rt.nest(
         snap,
-        Trigger::new("seq.draw.empty_piles_defeated"),
+        Trigger::new("seq.effect.defeat"),
         RunOpts::default(),
         |snap, _rt| {
             // Mark eliminated then leave-play via zone_move.

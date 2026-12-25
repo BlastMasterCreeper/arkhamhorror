@@ -186,10 +186,10 @@ impl From<FrameworkError> for StepBodyError {
     }
 }
 
-/// Mythos 1.2 — nest `seq.mythos.place_doom`: +1 doom on current agenda.
+/// Mythos 1.2 — transfer 1 doom onto the current agenda (not a named sequence).
 pub fn place_mythos_doom(
     snap: &mut Snapshot,
-    rt: &mut SeqRuntime,
+    _rt: &mut SeqRuntime,
     agenda_tokens_region: &str,
 ) -> Result<bool, StepBodyError> {
     if agenda_tokens_region.is_empty()
@@ -199,31 +199,18 @@ pub fn place_mythos_doom(
             agenda_tokens_region.into(),
         ));
     }
-    let region = agenda_tokens_region.to_string();
-    let nested = rt.nest(
-        snap,
-        Trigger::new("seq.mythos.place_doom"),
-        RunOpts::default(),
-        |snap, _rt| {
-            let intents = [Intent::TransferToken {
-                token_type: "doom".into(),
-                amount: 1,
-                from_region: TOKEN_SUPPLY.into(),
-                to_region: region.clone(),
-            }];
-            match commit(snap.clone(), &intents) {
-                Ok((next, _)) => {
-                    *snap = next;
-                    Ok(true)
-                }
-                Err(e) => Err(SeqError::Halt(format!("place_doom:{e:?}"))),
-            }
-        },
-    );
-    match nested {
-        Ok(v) => Ok(v),
-        Err(SeqError::Cancelled) => Ok(false),
-        Err(e) => Err(StepBodyError::Seq(e)),
+    let intents = [Intent::TransferToken {
+        token_type: "doom".into(),
+        amount: 1,
+        from_region: TOKEN_SUPPLY.into(),
+        to_region: agenda_tokens_region.into(),
+    }];
+    match commit(snap.clone(), &intents) {
+        Ok((next, _)) => {
+            *snap = next;
+            Ok(true)
+        }
+        Err(e) => Err(StepBodyError::Commit(e)),
     }
 }
 
@@ -239,14 +226,30 @@ pub fn check_doom_threshold(
     agenda_has_objective: bool,
     places: &ActAgendaPlaces,
 ) -> Result<(bool, i32, AdvanceReport), StepBodyError> {
-    if !mythos_doom_threshold_met(snap, printed_threshold, agenda_has_objective) {
-        return Ok((false, 0, AdvanceReport::default()));
+    let threshold = printed_threshold;
+    let objective = agenda_has_objective;
+    let places = places.clone();
+    let nested = rt.nest(
+        snap,
+        Trigger::new("seq.mythos.check_doom_threshold"),
+        RunOpts::default(),
+        |snap, rt| {
+            if !mythos_doom_threshold_met(snap, threshold, objective) {
+                return Ok((false, 0, AdvanceReport::default()));
+            }
+            let (next, cleared) = clear_all_doom(snap.clone())
+                .map_err(|e| SeqError::Halt(format!("clear_doom:{e:?}")))?;
+            *snap = next;
+            let rep = act_agenda_advance(snap, rt, ActAgendaKind::Agenda, &places)
+                .map_err(|e| SeqError::Halt(format!("advance:{e:?}")))?;
+            Ok((rep.advanced, cleared, rep))
+        },
+    );
+    match nested {
+        Ok(v) => Ok(v),
+        Err(SeqError::Cancelled) => Ok((false, 0, AdvanceReport::default())),
+        Err(e) => Err(StepBodyError::Seq(e)),
     }
-    let (next, cleared) = clear_all_doom(snap.clone()).map_err(StepBodyError::Commit)?;
-    *snap = next;
-    let rep = act_agenda_advance(snap, rt, ActAgendaKind::Agenda, places)
-        .map_err(StepBodyError::ActAgenda)?;
-    Ok((rep.advanced, cleared, rep))
 }
 
 /// Mythos 1.4 — each investigator draws 1 encounter card (player order).
@@ -569,7 +572,7 @@ pub fn resolve_enemy_phase_attacks(
             let eid = enemy_id.clone();
             let nested = rt.nest(
                 snap,
-                Trigger::new("seq.attack.enemy_phase"),
+                Trigger::new("seq.enemy.attack"),
                 RunOpts::default(),
                 |snap, rt| {
                     perform_attack(

@@ -1,10 +1,10 @@
-//! Reveal location nest (23 #5 · `seq.effect.reveal_location`).
+//! Reveal location: `set_face` then clue `transfer_marker` (not a named seq).
 //!
 //! When an investigator enters an unrevealed location: flip face + place clues.
 //! Thin: unrevealed = [`Face::B`]; revealed = [`Face::A`].
 
 use crate::intent::{commit, Intent};
-use crate::seq::{RunOpts, SeqError, SeqRuntime, Trigger};
+use crate::seq::{SeqError, SeqRuntime};
 use crate::world::{CardType, Face, Snapshot, TOKEN_SUPPLY};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -76,10 +76,11 @@ pub fn reveal_location(
     ))
 }
 
-/// After investigator enters a location: if unrevealed, nest reveal_location.
+/// After investigator enters a location: if unrevealed, flip + place clues
+/// (`set_face` + `transfer_marker`). Not a named sequence.
 pub fn maybe_reveal_on_enter(
     snap: &mut Snapshot,
-    rt: &mut SeqRuntime,
+    _rt: &mut SeqRuntime,
     location_id: &str,
     mover_id: &str,
     clue_count: i32,
@@ -94,23 +95,12 @@ pub fn maybe_reveal_on_enter(
     if !is_inv || !is_unrevealed(snap, location_id) {
         return Ok(RevealReport::default());
     }
-    let loc = location_id.to_string();
-    let nested = rt.nest(
-        snap,
-        Trigger::new("seq.effect.reveal_location"),
-        RunOpts::default(),
-        |snap, _rt| match reveal_location(snap.clone(), &loc, clue_count) {
-            Ok((next, rep)) => {
-                *snap = next;
-                Ok(rep)
-            }
-            Err(e) => Err(SeqError::Halt(format!("reveal:{e:?}"))),
-        },
-    );
-    match nested {
-        Ok(rep) => Ok(rep),
-        Err(SeqError::Cancelled) => Ok(RevealReport::default()),
-        Err(e) => Err(LocationError::Seq(e)),
+    match reveal_location(snap.clone(), location_id, clue_count) {
+        Ok((next, rep)) => {
+            *snap = next;
+            Ok(rep)
+        }
+        Err(e) => Err(e),
     }
 }
 

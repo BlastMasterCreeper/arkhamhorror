@@ -23,7 +23,7 @@ use crate::zone::place_is_in_play;
 use crate::world::Snapshot;
 
 /// Named flow nested when a collected responder is released (thin Initiation stand-in).
-pub const ABILITY_RESOLVE_FLOW: &str = "seq.ability.resolve";
+pub const ABILITY_RESOLVE_FLOW: &str = "seq.perform";
 
 /// Safety cap for sticky-pool refresh rounds in one timing window.
 const MAX_WINDOW_ROUNDS: u32 = 64;
@@ -69,6 +69,8 @@ pub struct ResponseSpec {
     pub kind: ResponseAbilityKind,
     /// L0 subscription: named flow id.
     pub sequence_id: String,
+    /// Named step within the envelope. Empty = any step of that flow.
+    pub step: String,
     /// L0 subscription: WOULD / WHEN / AFTER.
     pub slot: TimingSlot,
     /// Responder FrameworkPriority band (not a property of the timing).
@@ -92,21 +94,35 @@ impl ResponseSpec {
     ) -> Self {
         let id = id.into();
         let source_id = source_id.into();
-        Self {
+        let mut s = Self {
             ability_id: id.clone(),
             id,
             source_id: source_id.clone(),
             controller_id: controller_id.into(),
             definition_id: String::new(),
             kind: ResponseAbilityKind::Reaction,
-            sequence_id: sequence_id.into(),
+            sequence_id: String::new(),
+            step: String::new(),
             slot,
             priority: 0,
             enabled: true,
             limit_remaining: -1,
             required_tags: Vec::new(),
             synthetic: source_id.is_empty(),
-        }
+        };
+        s.apply_hook(&sequence_id.into());
+        s
+    }
+
+    fn apply_hook(&mut self, raw: &str) {
+        let (flow, step) = crate::named::split_hook(raw);
+        self.sequence_id = flow;
+        self.step = step;
+    }
+
+    pub fn with_step(mut self, step: impl Into<String>) -> Self {
+        self.step = step.into();
+        self
     }
 
     pub fn free_triggered(
@@ -138,6 +154,8 @@ impl ResponseSpec {
 #[derive(Clone, Debug)]
 pub struct CollectCtx<'a> {
     pub sequence_id: &'a str,
+    /// Live named step. Empty = envelope-wide window.
+    pub step: &'a str,
     pub slot: TimingSlot,
     pub tags: &'a [String],
     /// Sources currently resolving — L2 self-response block.
@@ -274,8 +292,25 @@ pub fn first_fail_collect(
     snap: &Snapshot,
     ctx: &CollectCtx<'_>,
 ) -> Option<GateFail> {
-    if spec.sequence_id != ctx.sequence_id || spec.slot != ctx.slot {
+    let (spec_flow, spec_step_from_id) = crate::named::split_hook(&spec.sequence_id);
+    let (ctx_flow, ctx_step_from_id) = crate::named::split_hook(ctx.sequence_id);
+    if spec_flow != ctx_flow || spec.slot != ctx.slot {
         return Some(GateFail::new(0, "l0_subscribe_mismatch"));
+    }
+    let spec_step = if spec.step.is_empty() {
+        spec_step_from_id.as_str()
+    } else {
+        spec.step.as_str()
+    };
+    if !spec_step.is_empty() {
+        let live = if !ctx.step.is_empty() {
+            ctx.step
+        } else {
+            ctx_step_from_id.as_str()
+        };
+        if live != spec_step {
+            return Some(GateFail::new(0, "l0_step_mismatch"));
+        }
     }
     if let Some(f) = gate_l1(spec, snap) {
         return Some(f);
@@ -494,6 +529,16 @@ pub struct WindowReport {
     pub declined: Vec<String>,
 }
 
+fn live_named_step(snap: &Snapshot, sequence_id: &str) -> String {
+    match crate::named::canonical_flow_id(sequence_id) {
+        "seq.skill_test" => snap.data.framework.skill_test_cursor.clone(),
+        "seq.mythos" | "seq.investigation" | "seq.enemy" | "seq.upkeep" => {
+            snap.data.framework.phase_cursor.clone()
+        }
+        _ => String::new(),
+    }
+}
+
 /// Open sticky ResponseWindow on the current seq frame slot (16 §7.1).
 ///
 /// Called from [`SeqRuntime`] WHEN/WOULD/AFTER emits. Empty registry → no-op.
@@ -530,8 +575,10 @@ pub fn run_response_window(
     for round in 1..=MAX_WINDOW_ROUNDS {
         report.rounds = round;
         let causation = rt.causation_stack().to_vec();
+        let live_step = live_named_step(snap, &sequence_id);
         let ctx = CollectCtx {
             sequence_id: &sequence_id,
+            step: &live_step,
             slot,
             tags: &tags,
             causation_stack: &causation,
@@ -563,8 +610,10 @@ pub fn run_response_window(
 
         // Re-collect tags/causation may have changed after Forced nests.
         let causation = rt.causation_stack().to_vec();
+        let live_step = live_named_step(snap, &sequence_id);
         let ctx = CollectCtx {
             sequence_id: &sequence_id,
+            step: &live_step,
             slot,
             tags: &tags,
             causation_stack: &causation,
@@ -843,6 +892,7 @@ mod tests {
     ) -> CollectCtx<'a> {
         CollectCtx {
             sequence_id: seq,
+            step: "",
             slot,
             tags,
             causation_stack: causation,
@@ -914,6 +964,29 @@ mod tests {
         assert!(rep.rejected.is_empty());
         assert!(rep.optional.iter().any(|s| s.id == "r1"));
         assert!(rep.optional.iter().any(|s| s.id == "free1"));
+    }
+
+    #[test]
+    fn named_step_hook_matches_live_cursor() {
+        let snap = empty_snap();
+        let tags: Vec<String> = vec![];
+        let causation: Vec<String> = vec![];
+        let spec = ResponseSpec::forced(
+            "after_determine",
+            "seq.skill_test.st_6_determine",
+            TimingSlot::After,
+            "",
+        );
+        assert_eq!(spec.sequence_id, "seq.skill_test");
+        assert_eq!(spec.step, "determine_success");
+        let mut c = ctx("seq.skill_test", TimingSlot::After, &tags, &causation);
+        c.step = "determine_success";
+        assert!(first_fail_collect(&spec, &snap, &c).is_none());
+        c.step = "apply_results";
+        assert_eq!(
+            first_fail_collect(&spec, &snap, &c).unwrap().reason,
+            "l0_step_mismatch"
+        );
     }
 
     #[test]
