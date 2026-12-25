@@ -46,6 +46,10 @@ pub struct ActionReport {
     pub aoo_skipped: bool,
     pub moved: bool,
     pub test_success: Option<bool>,
+    /// `seq.effect.move` origin location. Empty when this report is not a location move.
+    pub origin: String,
+    /// `seq.effect.move` destination location.
+    pub destination: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,11 +175,11 @@ pub fn effect_move(snap: Snapshot, spec: &MoveSpec) -> Result<(Snapshot, ActionR
     if !from_reg.card_ids.iter().any(|id| id == &spec.subject_id) {
         return Err(ActionError::SubjectNotAtFrom);
     }
+    let from_loc = snap
+        .location_of(&spec.subject_id)
+        .cloned()
+        .unwrap_or_else(|| from_reg.host_card_id.clone());
     if spec.kind == MoveKind::Move {
-        let from_loc = snap
-            .location_of(&spec.subject_id)
-            .cloned()
-            .unwrap_or_else(|| from_reg.host_card_id.clone());
         if !locations_connected(&snap, &from_loc, &spec.destination_location_id)? {
             return Err(ActionError::NotConnected {
                 from: from_loc,
@@ -183,6 +187,7 @@ pub fn effect_move(snap: Snapshot, spec: &MoveSpec) -> Result<(Snapshot, ActionR
             });
         }
     }
+    let destination = spec.destination_location_id.clone();
     let (snap, _) = commit(
         snap,
         &[Intent::MoveCard {
@@ -196,6 +201,8 @@ pub fn effect_move(snap: Snapshot, spec: &MoveSpec) -> Result<(Snapshot, ActionR
         snap,
         ActionReport {
             moved: true,
+            origin: from_loc,
+            destination,
             ..ActionReport::default()
         },
     ))
@@ -210,6 +217,8 @@ pub fn action_move(
     let (snap, mut report) = pay_shell(snap, seat_id, &spec.subject_id, true)?;
     let (snap, move_rep) = effect_move(snap, spec)?;
     report.moved = move_rep.moved;
+    report.origin = move_rep.origin;
+    report.destination = move_rep.destination;
     Ok((snap, report))
 }
 
@@ -389,6 +398,8 @@ mod tests {
         assert!(rep.spent_action);
         assert!(rep.aoo_stubbed);
         assert!(rep.moved);
+        assert_eq!(rep.origin, "L1");
+        assert_eq!(rep.destination, "L2");
         assert_eq!(out.data.seats["inv1"].actions_remaining, 2);
         assert!(out
             .data

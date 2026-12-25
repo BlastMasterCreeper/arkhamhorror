@@ -690,6 +690,16 @@ impl Snapshot {
             .unwrap_or(0)
     }
 
+    /// Card's current specific zone name (`Region.place`). Not a play-class.
+    pub fn zone_of(&self, card_id: &str) -> Option<&str> {
+        for region in self.data.board.regions.values() {
+            if region.card_ids.iter().any(|id| id == card_id) {
+                return Some(region.place.as_str());
+            }
+        }
+        None
+    }
+
     pub fn location_of(&self, card_id: &str) -> Option<&CardId> {
         for (loc_id, card) in &self.data.board.cards {
             if card.card_type != CardType::Location {

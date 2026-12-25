@@ -474,7 +474,7 @@ mod tests {
             "out".into(),
             Region {
                 id: "out".into(),
-                place: "out_of_play".into(),
+                place: "removed".into(),
                 ..Region::default()
             },
         );

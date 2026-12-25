@@ -59,7 +59,7 @@ fn place_counts_in_play(place: &str) -> bool {
     // Mirror [`crate::zone::place_is_in_play`] — avoid zone↔restriction cycle.
     matches!(
         place,
-        "play_area" | "threat_area" | "attached" | "on"
+        "play" | "play_area" | "threat_area" | "attached" | "on" | "current_agenda" | "current_act"
     )
 }
 

@@ -308,6 +308,7 @@ pub use restriction::{
 };
 pub use zone::{
     leave_destination, leave_play_cleanup_intents, leave_play_routed, place_is_in_play,
-    while_in_play_expire_intents, zone_move, zone_move_with_unique_listeners, LeaveDestKind,
-    LeaveRoutes, ZoneError, ZoneMoveReport,
+    while_in_play_expire_intents, zone_class, zone_move, zone_move_with_unique_listeners,
+    is_zone_class_name, LeaveDestKind, LeaveRoutes, ZoneError, ZoneMoveReport,
+    ZONE_CLASS_IN_PLAY, ZONE_CLASS_OUT_OF_PLAY,
 };

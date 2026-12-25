@@ -309,7 +309,7 @@ mod tests {
             "out".into(),
             Region {
                 id: "out".into(),
-                place: "out_of_play".into(),
+                place: "removed".into(),
                 host_card_id: "scenario".into(),
                 ..Region::default()
             },
