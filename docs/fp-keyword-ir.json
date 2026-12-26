@@ -1,0 +1,1982 @@
+[
+  {
+    "ability_id": "hunter:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.enemy",
+            "step": "hunter_move",
+            "slot": "simultaneous",
+            "timing_word": "at"
+          },
+          "fires": "hunter:move"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hunter:move",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "hunter_move",
+      "slot": "simultaneous",
+      "timing_word": "at"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "exhausted"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "engaged"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "investigator",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "step": "subject"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "lit": 0
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "proj": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "field": "prey_only_mounted"
+                }
+              },
+              {
+                "lit": true
+              }
+            ]
+          },
+          "then": {
+            "query": {
+              "bind_key": "hunter_related",
+              "val": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "prey_designated_target": {
+                      "of": {
+                        "step": "subject"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "query": {
+              "bind_key": "hunter_related",
+              "val": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "each_in": {
+                      "entity": "investigator"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "query": {
+          "bind_key": "hunter_nearest",
+          "val": {
+            "each_in": {
+              "entity": "location",
+              "in": {
+                "each_in": {
+                  "nearest_by_path_from": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "step": "subject"
+                      }
+                    }
+                  },
+                  "in": {
+                    "memory": {
+                      "key": "hunter_related"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": {
+                    "each_in": {
+                      "entity": "location",
+                      "in": {
+                        "memory": {
+                          "key": "hunter_nearest"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "op": "gt",
+              "right": {
+                "lit": 1
+              }
+            }
+          },
+          "then": {
+            "seq": [
+              {
+                "query": {
+                  "bind_key": "hunter_tie_inv",
+                  "val": {
+                    "each_in": {
+                      "entity": "investigator",
+                      "at": {
+                        "memory": {
+                          "key": "hunter_nearest"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "query": {
+                  "bind_key": "hunter_prey_inv",
+                  "val": {
+                    "each_in": {
+                      "entity": "investigator",
+                      "in": {
+                        "each_in": {
+                          "prey_redirect": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "among": "nearest_by_path"
+                          },
+                          "in": {
+                            "memory": {
+                              "key": "hunter_tie_inv"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "query": {
+                  "bind_key": "hunter_targets",
+                  "val": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "memory": {
+                          "key": "hunter_prey_inv"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "query": {
+              "bind_key": "hunter_targets",
+              "val": {
+                "memory": {
+                  "key": "hunter_nearest"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "candidates": {
+          "bind_key": "hunter_step",
+          "filter": {
+            "entity": "location",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "shortest_distance_eq": {
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "step": "subject"
+                      }
+                    }
+                  },
+                  "equals": {
+                    "lit": 1
+                  }
+                }
+              }
+            },
+            "in": {
+              "connected_to": {
+                "memory": {
+                  "key": "hunter_targets"
+                }
+              }
+            },
+            "shortest_distance_eq": {
+              "to": {
+                "memory": {
+                  "key": "hunter_targets"
+                }
+              },
+              "equals": {
+                "sub": [
+                  {
+                    "shortest_distance": {
+                      "from": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "step": "subject"
+                          }
+                        }
+                      },
+                      "to": {
+                        "memory": {
+                          "key": "hunter_targets"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "lit": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "move_kind": "move",
+            "subject_kind": "enemy",
+            "subject": {
+              "step": "subject"
+            },
+            "destination": {
+              "memory": {
+                "key": "hunter_step"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "patrol:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.enemy",
+            "step": "hunter_move",
+            "slot": "simultaneous",
+            "timing_word": "at"
+          },
+          "fires": "patrol:move"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "patrol:move",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "hunter_move",
+      "slot": "simultaneous",
+      "timing_word": "at"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "exhausted"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "engaged"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "candidates": {
+          "bind_key": "patrol_target",
+          "filter": {
+            "entity": "location",
+            "designated_patrol_target": {
+              "of": {
+                "step": "subject"
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "step": "subject"
+                  }
+                }
+              },
+              {
+                "memory": {
+                  "key": "patrol_target"
+                }
+              }
+            ]
+          },
+          "then": {
+            "pass": null
+          },
+          "else": {
+            "seq": [
+              {
+                "candidates": {
+                  "bind_key": "patrol_step",
+                  "filter": {
+                    "entity": "location",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "shortest_distance_eq": {
+                          "to": {
+                            "each_in": {
+                              "entity": "location",
+                              "at": {
+                                "step": "subject"
+                              }
+                            }
+                          },
+                          "equals": {
+                            "lit": 1
+                          }
+                        }
+                      }
+                    },
+                    "in": {
+                      "connected_to": {
+                        "memory": {
+                          "key": "patrol_target"
+                        }
+                      }
+                    },
+                    "shortest_distance_eq": {
+                      "to": {
+                        "memory": {
+                          "key": "patrol_target"
+                        }
+                      },
+                      "equals": {
+                        "sub": [
+                          {
+                            "shortest_distance": {
+                              "from": {
+                                "each_in": {
+                                  "entity": "location",
+                                  "at": {
+                                    "step": "subject"
+                                  }
+                                }
+                              },
+                              "to": {
+                                "memory": {
+                                  "key": "patrol_target"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "lit": 1
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.move",
+                  "env": {
+                    "move_kind": "move",
+                    "subject_kind": "enemy",
+                    "subject": {
+                      "step": "subject"
+                    },
+                    "destination": {
+                      "memory": {
+                        "key": "patrol_step"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "surge:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "until_fired",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.enter_hand",
+            "slot": "after",
+            "timing_word": "after"
+          },
+          "fires": "surge:redraw"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "surge:redraw",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "any": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "treachery"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.draw",
+          "env": {
+            "amount": 1,
+            "investigator": {
+              "step": "investigator"
+            },
+            "source": "encounter_deck"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "peril:forbid_play",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_play",
+          "lifetime": "while_drawn_card_resolving",
+          "except": {
+            "step": "investigator"
+          },
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "peril:forbid_trigger",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_trigger",
+          "lifetime": "while_drawn_card_resolving",
+          "except": {
+            "step": "investigator"
+          },
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "peril:forbid_commit",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_commit_to_test",
+          "lifetime": "while_drawn_card_resolving",
+          "except": {
+            "step": "investigator"
+          },
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "peril:unregister",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "any": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "treachery"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "unregister": {
+          "lifetime": "while_drawn_card_resolving",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:skip_public_reveal",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "divert": "skip_public_reveal",
+          "lifetime": "while_drawn_card_resolving",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:secret_revelation",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "has_revelation"
+          }
+        },
+        {
+          "lit": false
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.initiation",
+          "env": {
+            "card": {
+              "step": "subject"
+            },
+            "ability_kind": "revelation",
+            "investigator": {
+              "step": "investigator"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:secret_enter_hand",
+    "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.perform",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "move_card": {
+          "card": {
+            "step": "card"
+          },
+          "to": {
+            "each_in": {
+              "entity": "region",
+              "zones": [
+                "hand"
+              ],
+              "host": {
+                "step": "investigator"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:as_if_threat",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "lit": "hand"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "proposition": "as_if_threat_area",
+          "lifetime": "while_hidden_in_hand",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:bearer_only",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "lit": "hand"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "abilities_bearer_only",
+          "lifetime": "while_hidden_in_hand",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:forbid_leave_hand",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        {
+          "lit": "hand"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_leave_hand",
+          "lifetime": "while_hidden_in_hand",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:skip_g4",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enter_hand",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "divert": "skip_default_g4",
+          "lifetime": "while_drawn_card_resolving",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "hidden:discard_to_encounter",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.effect.discard_card",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "move_card": {
+          "card": {
+            "step": "subject"
+          },
+          "to": "encounter_discard"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "aloof:spawn_unengaged",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.encounter.spawn",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "divert": "spawn_unengaged",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "aloof:suppress_auto_engage",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "suppress_auto_engage",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "aloof:forbid_attack_unengaged",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_attack_unengaged",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "massive:spawn_at_location",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.encounter.spawn",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "divert": "spawn_unengaged",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "massive:virtual_engage",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "proposition": "massive_virtual_engage",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "massive:no_threat_area",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "restriction": "forbid_threat_area",
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "massive:phase_attacks",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "engaged_attacks",
+      "slot": "resolve"
+    },
+    "condition": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
+        },
+        {
+          "lit": false
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "repeat": {
+          "over": {
+            "each_in": {
+              "entity": "investigator",
+              "at": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "step": "subject"
+                  }
+                }
+              }
+            }
+          },
+          "bind_key": "massive_target",
+          "body": [
+            {
+              "flow": {
+                "flow_id": "seq.enemy.attack",
+                "env": {
+                  "attack_kind": "phase",
+                  "enemy": {
+                    "step": "subject"
+                  },
+                  "investigator": {
+                    "memory": {
+                      "key": "massive_target"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "massive:exhaust_after_all",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "engaged_attacks",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
+        },
+        {
+          "lit": false
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.effect.exhaust",
+          "env": {
+            "card": {
+              "step": "subject"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "retaliate:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.skill_test",
+            "slot": "after",
+            "timing_word": "after",
+            "step": "apply_results"
+          },
+          "fires": "retaliate:attack"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "retaliate:attack",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.skill_test",
+      "step": "apply_results",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "test_kind": "attack"
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "enemy"
+                },
+                "field": "exhausted"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.enemy.attack",
+          "env": {
+            "attack_kind": "retaliate",
+            "enemy": {
+              "step": "enemy"
+            },
+            "investigator": "performing",
+            "exhaust_after": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "alert:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.skill_test",
+            "slot": "after",
+            "timing_word": "after",
+            "step": "apply_results"
+          },
+          "fires": "alert:attack"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "alert:attack",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.skill_test",
+      "step": "apply_results",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "success": false
+        },
+        {
+          "test_kind": "evasion_attempt"
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "enemy"
+                },
+                "field": "exhausted"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "flow": {
+          "flow_id": "seq.enemy.attack",
+          "env": {
+            "attack_kind": "alert",
+            "enemy": {
+              "step": "enemy"
+            },
+            "investigator": "performing",
+            "exhaust_after": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elusive:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.enemy.attack",
+            "slot": "after",
+            "timing_word": "after"
+          },
+          "fires": "elusive:flee"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "elusive:flee",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.enemy.attack",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
+        },
+        {
+          "lit": false
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "group": [
+              {
+                "candidates": {
+                  "bind_key": "flee_location",
+                  "filter": {
+                    "entity": "location",
+                    "shortest_distance_eq": {
+                      "to": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "step": "subject"
+                          }
+                        }
+                      },
+                      "equals": {
+                        "lit": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.move",
+                  "env": {
+                    "move_kind": "move",
+                    "subject_kind": "enemy",
+                    "subject": {
+                      "step": "subject"
+                    },
+                    "destination": {
+                      "memory": {
+                        "key": "flee_location"
+                      }
+                    },
+                    "disengage_all": true
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.effect.exhaust",
+              "env": {
+                "card": {
+                  "step": "subject"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "doomed:arm",
+    "ability_kind": "keyword",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "listener_fire": {
+            "flow_id": "seq.effect.defeat",
+            "slot": "simultaneous",
+            "timing_word": "when"
+          },
+          "fires": "doomed:place_doom"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "doomed:place_doom",
+    "ability_kind": "keyword",
+    "hook": {
+      "flow_id": "seq.effect.defeat",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "card_type"
+          }
+        },
+        {
+          "lit": "enemy"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "then": {
+          "before": {
+            "transfer_marker": {
+              "kind": "doom",
+              "amount": 1,
+              "from": "$supply",
+              "to": "current_agenda"
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.advance",
+              "env": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+]
