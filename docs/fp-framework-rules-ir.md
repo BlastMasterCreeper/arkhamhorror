@@ -1092,30 +1092,20 @@ ability framework:enter_hand : forced {
   effects {
     if !(subject in transit) && !(subject in step.investigator.hand) {
       move_card(card: subject, to: transit)
-    } else {
-      pass
     }
-    then
-    if subject.skip_public_reveal == true {
-      pass
-    } else if subject.card_type == enemy
-      || subject.card_type == treachery
-      || subject.has_revelation == true {
+    if subject.skip_public_reveal != true
+      && (subject.card_type == enemy
+        || subject.card_type == treachery
+        || subject.has_revelation == true) {
       seq.effect.reveal(card: subject)
-    } else {
-      pass
     }
-    then
     if subject.has_revelation == true {
       seq.initiation(
         card: subject,
         ability_kind: revelation,
         investigator: step.investigator
       )
-    } else {
-      pass
     }
-    then
     if subject in transit {
       if subject.skip_default_g4 == true {
         move_card(card: subject, to: step.investigator.hand)
@@ -1130,8 +1120,6 @@ ability framework:enter_hand : forced {
       } else {
         move_card(card: subject, to: step.investigator.hand)
       }
-    } else {
-      pass
     }
   }
 }
@@ -1173,28 +1161,22 @@ ability framework:initiation : forced {
   effects {
     if gate_mounted == true {
       empty
+    } else if step.limit_remaining == 0 {
+      empty
     } else {
-      if step.limit_remaining == 0 {
-        empty
-      } else {
-        consume_limit()
-        then
-        if step.ability_kind == revelation {
-          if step.card in hand {
-            move_card(card: step.card, to: limbo)
-          } else {
-            if step.card in transit {
-              move_card(card: step.card, to: limbo)
-            } else {
-              pass
-            }
-          }
+      consume_limit()
+      then
+      if step.ability_kind == revelation {
+        if step.card in hand || step.card in transit {
+          move_card(card: step.card, to: limbo)
         } else {
           pass
         }
-        then
-        seq.perform(card: step.card, ability_kind: step.ability_kind, action_type: step.action_type, investigator: step.investigator)
+      } else {
+        pass
       }
+      then
+      seq.perform(card: step.card, ability_kind: step.ability_kind, action_type: step.action_type, investigator: step.investigator)
     }
   }
 }
