@@ -3062,7 +3062,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "discard_if_zero_token": "supply"
+        "rule": "discard_if_zero_token",
+        "token": "supply"
       }
     }
   ]
@@ -3354,7 +3355,14 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                   "duration": "this_skill_test",
                   "stat": "skill_value",
                   "op": "add",
-                  "value_bind": "skill_agility"
+                  "value": {
+                    "char": {
+                      "of": {
+                        "ref": "controller"
+                      },
+                      "name": "agility"
+                    }
+                  }
                 }
               }
             ]
@@ -3514,7 +3522,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "discard_if_zero_token": "supply"
+        "rule": "discard_if_zero_token",
+        "token": "supply"
       }
     }
   ]
@@ -6849,7 +6858,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "discard_if_zero_token": "supply"
+        "rule": "discard_if_zero_token",
+        "token": "supply"
       }
     }
   ]
@@ -7933,7 +7943,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "discard_if_zero_token": "secret"
+        "rule": "discard_if_zero_token",
+        "token": "secret"
       }
     }
   ]
@@ -8324,7 +8335,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "commit_only": "performing_is_controller"
+        "rule": "commit_only_own_test"
       }
     }
   ]
@@ -8566,7 +8577,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "max_committed_per_test": 1
+        "rule": "max_committed_per_test",
+        "max": 1
       }
     }
   ]
@@ -8628,7 +8640,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "max_committed_per_test": 1
+        "rule": "max_committed_per_test",
+        "max": 1
       }
     }
   ]
@@ -8690,7 +8703,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "max_committed_per_test": 1
+        "rule": "max_committed_per_test",
+        "max": 1
       }
     }
   ]
@@ -8752,7 +8766,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "max_committed_per_test": 1
+        "rule": "max_committed_per_test",
+        "max": 1
       }
     }
   ]
@@ -8957,8 +8972,57 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "duration": "this_skill_test",
         "stat": "skill_value",
         "op": "add",
-        "value": 0,
-        "on_success_draw_per_trait": "Tome"
+        "value": 0
+      }
+    },
+    {
+      "register": {
+        "bearer": "controller",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": true
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.draw",
+                  "env": {
+                    "amount": {
+                      "count": {
+                        "set": {
+                          "each_in": {
+                            "entity": "card",
+                            "zones": [
+                              "play"
+                            ],
+                            "controlled_by": {
+                              "ref": "controller"
+                            },
+                            "traits": [
+                              "Tome"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "investigator": "controller"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -9061,8 +9125,40 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "duration": "this_skill_test",
         "stat": "skill_value",
         "op": "add",
-        "value": 2,
-        "on_success_gain_resource": 2
+        "value": 2
+      }
+    },
+    {
+      "register": {
+        "bearer": "controller",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": true
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.gain_resource",
+                  "env": {
+                    "amount": 2,
+                    "investigator": "controller"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -9196,7 +9292,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "duration": "this_skill_test",
         "stat": "skill_value",
         "op": "add",
-        "value_bind": "horror"
+        "value": {
+          "char": {
+            "of": {
+              "ref": "controller"
+            },
+            "name": "horror"
+          }
+        }
       }
     }
   ]
@@ -9376,7 +9479,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "bearer": "controller",
             "lifetime": "duration",
             "duration": "this_skill_test",
-            "auto_succeed": true
+            "rule": "auto_succeed"
           }
         },
         "else": {
@@ -10566,7 +10669,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_hand",
-        "max_committed_per_test": 1
+        "rule": "max_committed_per_test",
+        "max": 1
       }
     }
   ]
@@ -11038,7 +11142,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "controller",
         "lifetime": "while_in_play",
-        "treat_token": "elder_sign",
+        "rule": "treat_chaos_token",
+        "from_token": "elder_sign",
         "as_token": "auto_fail"
       }
     }
@@ -11076,7 +11181,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "forbid_intent": "leave_play"
+        "restriction": "forbid_leave_play"
       }
     }
   ]
@@ -11200,7 +11305,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "bearer": "controller",
         "lifetime": "duration",
         "duration": "end_of_round",
-        "forbid_intent": "enemy_attack",
+        "restriction": "forbid_enemy_attack",
         "exclude_trait": "Elite"
       }
     }
@@ -11416,7 +11521,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "controller",
         "lifetime": "while_in_play",
-        "grant_play_from": "top_discard_event"
+        "rule": "grant_play_from_top_discard",
+        "card_type": "event"
       }
     }
   ]
@@ -12044,8 +12150,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "bearer": "controller",
         "lifetime": "duration",
         "duration": "end_of_round",
-        "substitute_skill": "intellect",
-        "for_skills": "combat,agility"
+        "rule": "substitute_skill",
+        "skill": "intellect",
+        "for_skills": [
+          "combat",
+          "agility"
+        ]
       }
     }
   ]
@@ -12121,7 +12231,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "lifetime": "while_in_play",
-        "forbid_intent": "enemy_move_into",
+        "restriction": "forbid_enemy_move_into",
         "exclude_trait": "Elite"
       }
     }
@@ -13454,7 +13564,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         },
         "lifetime": "duration",
         "duration": "end_of_phase",
-        "blank_text_box": true
+        "rule": "blank_text_box"
       }
     }
   ]
@@ -13601,7 +13711,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "discard_if_zero_token": "charge"
+        "rule": "discard_if_zero_token",
+        "token": "charge"
       }
     }
   ]
@@ -13820,7 +13931,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "bearer": "controller",
         "lifetime": "duration",
         "duration": "end_of_turn",
-        "forbid_intent": "reveal_chaos_token"
+        "restriction": "forbid_reveal_chaos_token"
       }
     }
   ]
@@ -14413,7 +14524,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "controller",
         "lifetime": "while_in_play",
-        "blank_text_box": true
+        "rule": "blank_text_box"
       }
     }
   ]
@@ -14582,7 +14693,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "lifetime": "while_in_play",
-        "play_cost_delta": -2,
+        "rule": "play_cost_delta",
+        "delta": -2,
         "card_type": "asset",
         "trait": "Ally"
       }
@@ -14612,7 +14724,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "investigation_skill_override": "willpower"
+        "rule": "override_investigation_skill",
+        "skill": "willpower"
       }
     }
   ]
@@ -14640,7 +14753,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "investigation_skill_override": "agility"
+        "rule": "override_investigation_skill",
+        "skill": "agility"
       }
     }
   ]
@@ -14668,7 +14782,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "investigation_skill_override": "combat"
+        "rule": "override_investigation_skill",
+        "skill": "combat"
       }
     }
   ]
@@ -15035,7 +15150,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "triggerer",
         "lifetime": "while_in_play",
-        "first_action_extra_cost": "move,fight,evade",
+        "rule": "first_action_extra_cost",
+        "actions": [
+          "move",
+          "fight",
+          "evade"
+        ],
         "extra_actions": 1
       }
     }
@@ -15171,7 +15291,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "triggerer",
         "lifetime": "while_in_play",
-        "forbid_intent": "play_asset_or_event"
+        "restriction": "forbid_play_asset_or_event"
       }
     }
   ]
@@ -15848,7 +15968,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "lifetime": "while_in_play",
-        "forbid_intent": "investigate"
+        "restriction": "forbid_investigate"
       }
     }
   ]
@@ -16348,7 +16468,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "forbid_engaged_intent": "discover_or_spend_clues"
+        "restriction": "forbid_engaged_clues"
       }
     }
   ]
@@ -16739,7 +16859,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "source",
         "lifetime": "while_in_play",
-        "double_negative_chaos_modifiers": true
+        "rule": "double_negative_chaos_modifiers"
       }
     }
   ]

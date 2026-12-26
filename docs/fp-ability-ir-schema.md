@@ -30,12 +30,13 @@
 
 ```text
 AbilitySpecIr {
-  ability_id:     AbilityId          // 非空稳定 id，如 "reaction:0" / "play:0"
+  card_code:      string?            // 可选；卡牌语料（fp-cards-ir.json）每条必填，由顶层 card "<code>" { ... } 自动注入
+  ability_id:     AbilityId          // 非空全局唯一 id；卡牌语料自动规范化为 "<card_code>:<ability_id>"
   ability_kind:   AbilityKind        // 封闭枚举（含 play；同级）
   active_zone:    ActiveZoneIr?      // 可选；仅非默认区生效能力显式标明具体区名（hand / committed / discard）。省略 = 默认场上区 play。框架正文写 play_area，与 play 同属场上区。in_play / out_of_play 不是区名
   action_type:    ActionTypeIr?      // 可选；粗体标示词 Fight./Evade./… → 能力属性（≠ 自动挂 seq.initiation）
   play_form:      PlayForm           // 默认 play_action；仅 play 可 fast_*（省略 = play_action）
-  hook:           AbilityHookIr?     // L0 订阅键。基本行动默认正文不订时点，由 resolve_effects 结算
+  hook:           AbilityHookIr?     // L0 订阅键。基本行动与静态持续（constant）不写 hook
   condition:      Cond               // L3；可 Always
   limit:          LimitIr            // L5；可 Unlimited
   costs:          PayBody (= EffIr[]) // Pay 挂载；与 effects 同构；可空
@@ -761,7 +762,7 @@ EnvValue =
 
 **难度绑定**（`difficulty_bind`）= 上表某 `query_id` 的消费者之一（常见：`shroud` / `enemy_fight` / `enemy_evade` / `hand_count` / `literal`）。见 [04 §3.6.1](../design/04-skill-test-engine.md)。
 
-**Fold 量绑定**（`value_bind`）= 同一 QueryQty 消费者：Register `value` 只写 Int 或 Val；动态量写 `value_bind`（如 01687 `skill_agility`、01504 `horror`）。**禁** `"value": "agility"` / `"value": "horror_on_controller"`。
+**Fold 动态量**：Register `value` 直接接受 `Int` 或任意合法 `Val` 表达式（如 `{ "char": { "of": { "ref": "controller" }, "name": "agility" } }`、`{ "char": { "of": { "ref": "controller" }, "name": "horror" } }`）。原 `value_bind` 键已退场并禁用。**禁** `"value": "agility"` / `"value": "horror_on_controller"` 等字符串糖。
 
 **扩表规则**：新卡需要新「叫得出来的量」→ 先查本表 → 无则扩一行（写清消费者 + 是否有 Fold 站）→ 再译卡。禁止 `env` 糖、禁止把查询量伪装成世界字段去真空改。
 
@@ -805,6 +806,21 @@ EnvValue =
 | `forbid_reaction` | 本场范围。不写 `bearer`。寿命 `while_setup` | 反应发起：响应窗 resolve 对 `collected_reactions` 逐条发起时 | 该条反应不发起，也不计入 `limit` |
 
 游戏设置期间由 `framework:setup_forbid` 挂上 `forbid_revelation` 与 `forbid_reaction`。Setup 14 结束后，`framework:setup_lift` 先写 `unregister(lifetime: while_setup)`，然后才开局显现。卸下后这两道门不再挂着。
+
+### 5.1.3 `register` 封闭 9 族载荷、`unregister` 闭集与 `seq.replace.instead` 结构化替换体
+
+- **`register` 9 族判别闭集**：每条 `register` 必含 `lifetime`（`duration` 当且仅当 `lifetime == "duration"` 时必填），且必须**恰含下列 9 个判别键之一**（未知键 / 跨族混写 / 退场旧键一律拒绝）：
+  1. `stat`：`stat`（闭集或动态 `Val`）、`op?`、`value?`、`bearer?`、`restrict_trait?`、`enemy?`、`investigator?`、`scenario_special_types?`。
+  2. `plan_kind`：`bearer`、`plan_kind`、`op`、`value`、`apply_mode?`。
+  3. `divert`：`bearer`、`divert`、`spawn_legal?`、`spawn_prey?`（详见 §5.1.1）。
+  4. `gate`：`gate`、`bearer?`、`criterion?`（详见 §5.1.2）。
+  5. `restriction`：`bearer`、`restriction`（含原 `forbid_intent` / `forbid_engaged_intent` 合并后的完整闭集：`abilities_bearer_only` / `forbid_attack_unengaged` / `forbid_commit_to_test` / `forbid_enemy_attack` / `forbid_enemy_move_into` / `forbid_engaged_clues` / `forbid_investigate` / `forbid_leave_hand` / `forbid_leave_play` / `forbid_play` / `forbid_play_asset_or_event` / `forbid_reveal_chaos_token` / `forbid_threat_area` / `forbid_trigger` / `skip_aoo` / `suppress_auto_engage`）、`except?`、`exclude_trait?`。
+  6. `proposition`：`bearer`、`proposition`、`designated?`。
+  7. `listener_fire`：`bearer`、`listener_fire`（合法挂钩对象），且 `fires`（引用已有能力 id）与 `body: EffIr[]`（非空内联延时效果体，按 `listener_fire` 分帧校验）恰二选一。
+  8. `keyword`：`bearer`、`keyword`。
+  9. `rule`：`bearer`、`rule`（闭集：`auto_succeed` / `blank_text_box` / `commit_only_own_test` / `double_negative_chaos_modifiers` / `discard_if_zero_token(token)` / `max_committed_per_test(max)` / `treat_chaos_token(from_token, as_token)` / `override_investigation_skill(skill)` / `substitute_skill(skill, for_skills: Skill[])` / `play_cost_delta(delta, card_type?, trait?)` / `grant_play_from_top_discard(card_type)` / `first_action_extra_cost(actions: ActionType[], extra_actions)`）。
+- **`unregister` 闭集**：非空对象，仅允许键 `lifetime` / `bearer` / `stat` / `divert` / `gate` / `restriction` / `investigator` / `scope`。
+- **`seq.replace.instead` 结构化替换体**：`Flow` 节点仅在 `flow_id == "seq.replace.instead"` 时允许并要求非空 `"body": EffIr[]`；`env` 封闭为 `{"target_kind", "sequence"}`，禁用旧扁平字符串键 `replacement`。`move_card` 增枚举键 `index: top | bottom` 表达牌库顶/底落位。
 
 `seq.encounter.spawn` 的 env / 帧字段 `spawn_at` 是这次调用给出的地点。它覆盖印刷指示。它与改道名 `spawn_at` 分属两处：调用参数读 `step.spawn_at`；印刷指示读 `proj(subject, spawn_divert) == spawn_at`。
 
@@ -1259,3 +1275,6 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-27 | `Candidates` 改名并升级为 `Select`（文本 IR `select [optional] [assign] [<Qty>] <name> from <Spec>`，JSON `select` 节点增 `mode?: "pick" \| "assign"`、`quantity?: { exact } \| { min, max? }`、`optional?: bool`），彻底补回先前去掉 `Ask` 后丢失的选取基数、可选性与分摊上限/总额语义（修复 `01684`/`01685`/`DEAL`/`UPKEEP_4_5`/`MULLIGAN`/`ST_2`/`01581`/`01138`/`01596`，并在 `seq.effect.discard_card` 禁用旧键 `keep`）。 |
 | 2026-12-27 | 集合查询升级为完整**两层布尔代数** + 极值算子：文本 IR 新增集合间 `\|`（并）、`&`（交）、`\` 与 `except`（差）、元素谓词 `where [x =>] <Cond>`（默认 `it`）、极值 `max_by`/`min_by`、布尔属性直写与 `attached_to`/`keywords`/`cost`；旧简写（`union`/`other_than`/`without_traits`/`any_traits`/`keyword_exclude`/`no_enemies`/`no_investigators`/`max_remaining_sanity`/`has_revelation`）继续兼容并统一脱糖为规范 JSON（`set_union`/`set_intersect`/`set_diff`/`filter_where`/`extrema` + 词法 `{"var": ...}`）；`select` 统一收口为 `from: SetExpr \| options`，彻底清理 `01174` 单卡私货 `target_most_clues_without`。 |
 | 2026-12-27 | 直接发起能力（`action`/`free`/`revelation`/非 `timed` 的 `play`）缺省 `on` 自动编译到 `(seq.perform, resolve)`（框架基本行动 `action:<type>` 仍不带 `hook`）；`constant` 正式区分两类：静态持续能力不写 `on` 且 JSON 省略 `hook`（编译器校验仅含声明式 `register`、无 `costs`/`limit`、无 `step.*`，并联动校验 `zone hand` ↔ `while_in_hand`），带时点的持续替代/被动触发能力直接写 `on <时点>` 并保留 `ability_kind: "constant"`；禁用假的 `constant` + `on seq.perform resolve`。 |
+| 2026-12-27 | 新增顶层 `card "<card_code>" { ... }` 块：卡牌语料全部能力自动注入 `"card_code"` 并将 `ability_id` 规范化为全局唯一 `"<card_code>:<ability_id>"`，`fp-cards-ir.json` 成为自包含可独立装载包（编译器与装载器强制全局唯一性）。 |
+| 2026-12-27 | `seq.replace.instead` 升级为结构化替换体 `Flow.body: EffIr[]`（文本 IR `seq.replace.instead(...) { ... }`），封闭其 `env` 为 `{"target_kind", "sequence"}` 并禁用旧扁平 `replacement` 字符串黑盒；`move_card` 增 `index: top \| bottom` 取代伪区名 `deck_bottom`；全量迁移语料 8 处替换效果。 |
+| 2026-12-27 | 收紧 `register` / `unregister` 为封闭结构化 schema：`register` 须恰匹配 9 族判别载荷之一（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`），`duration` 与 `lifetime: duration` 双向约束，`listener_fire` 新增内联延时效果块 `body: EffIr[]`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头取代 `value_bind`；退场 `forbid_intent`/`forbid_engaged_intent`/`on_success_*`/CSV 列表与散装 rule 键；全量迁移 33 处卡牌 `register` 调用。 |

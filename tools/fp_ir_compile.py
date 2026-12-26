@@ -248,6 +248,10 @@ CHAR_FIELDS = {
     "physical_trauma",
     "mental_trauma",
     "cost",
+    "willpower",
+    "intellect",
+    "combat",
+    "agility",
 }
 PROJ_FIELDS = {
     "card_type",
@@ -846,26 +850,14 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "as_token": CHAOS_SYMBOLS,
     "attack_kind": {"alert", "opportunity", "phase", "retaliate"},
     "card_type": CARD_TYPES,
-    "commit_only": {"performing_is_controller"},
     "destination": ZONES,
     "difficulty_bind": {"enemy_evade", "enemy_fight", "shroud"},
-    "discard_if_zero_token": TOKEN_KINDS,
     "divert": DIVERT_NAMES,
     "duration": DURATIONS,
     "face": {"a", "b", "faceup", "facedown"},
-    "forbid_engaged_intent": {"discover_or_spend_clues"},
-    "forbid_intent": {
-        "enemy_attack",
-        "enemy_move_into",
-        "investigate",
-        "leave_play",
-        "play_asset_or_event",
-        "reveal_chaos_token",
-    },
+    "from_token": CHAOS_SYMBOLS,
     "gate": {"forbid_reaction", "forbid_revelation", "prey_tie_narrow"},
-    "grant_play_from": {"top_discard_event"},
     "index": {"top", "bottom"},
-    "investigation_skill_override": {"willpower", "intellect", "combat", "agility"},
     "keyword": KEYWORDS,
     "kind": TOKEN_KINDS,
     "lifetime": LIFETIMES,
@@ -877,17 +869,37 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "placement": PLACEMENT_MODES,
     "plan_kind": {"attack_damage", "attack_horror", "discover_clue_amount"},
     "proposition": {"as_if_threat_area", "massive_virtual_engage", "prey_only_target"},
-    "replacement": PRIMITIVES | FLOW_IDS,
     "restriction": {
         "abilities_bearer_only",
         "forbid_attack_unengaged",
         "forbid_commit_to_test",
+        "forbid_enemy_attack",
+        "forbid_enemy_move_into",
+        "forbid_engaged_clues",
+        "forbid_investigate",
         "forbid_leave_hand",
+        "forbid_leave_play",
         "forbid_play",
+        "forbid_play_asset_or_event",
+        "forbid_reveal_chaos_token",
         "forbid_threat_area",
         "forbid_trigger",
         "skip_aoo",
         "suppress_auto_engage",
+    },
+    "rule": {
+        "auto_succeed",
+        "blank_text_box",
+        "commit_only_own_test",
+        "discard_if_zero_token",
+        "double_negative_chaos_modifiers",
+        "first_action_extra_cost",
+        "grant_play_from_top_discard",
+        "max_committed_per_test",
+        "override_investigation_skill",
+        "play_cost_delta",
+        "substitute_skill",
+        "treat_chaos_token",
     },
     "scope": {"all_engaged", "each_other_engaged"},
     "sequence": {"current"},
@@ -896,7 +908,6 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "stat": STATS,
     "step": ALL_NAMED_STEPS,
     "subject_kind": SUBJECT_KINDS,
-    "substitute_skill": {"willpower", "intellect", "combat", "agility"},
     "target_kind": {
         "attack_damage",
         "chaos_token",
@@ -914,9 +925,71 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "to": ZONES,
     "token": TOKEN_KINDS,
     "treat_as": CHAOS_SYMBOLS,
-    "treat_token": CHAOS_SYMBOLS,
-    "value_bind": CHAR_FIELDS | {"skill_willpower", "skill_intellect", "skill_combat", "skill_agility"},
 }
+REGISTER_DISCRIMINATORS = (
+    "stat",
+    "plan_kind",
+    "divert",
+    "gate",
+    "restriction",
+    "proposition",
+    "listener_fire",
+    "keyword",
+    "rule",
+)
+REGISTER_FAMILY_SCHEMAS: dict[str, tuple[set[str], set[str]]] = {
+    "stat": (
+        {"stat"},
+        {"stat", "bearer", "op", "value", "restrict_trait", "enemy", "investigator", "scenario_special_types"},
+    ),
+    "plan_kind": (
+        {"bearer", "plan_kind", "op", "value"},
+        {"bearer", "plan_kind", "op", "value", "apply_mode"},
+    ),
+    "divert": (
+        {"bearer", "divert"},
+        {"bearer", "divert", "spawn_legal", "spawn_prey"},
+    ),
+    "gate": (
+        {"gate"},
+        {"gate", "bearer", "criterion"},
+    ),
+    "restriction": (
+        {"bearer", "restriction"},
+        {"bearer", "restriction", "except", "exclude_trait"},
+    ),
+    "proposition": (
+        {"bearer", "proposition"},
+        {"bearer", "proposition", "designated"},
+    ),
+    "listener_fire": (
+        {"bearer", "listener_fire"},
+        {"bearer", "listener_fire", "fires", "body"},
+    ),
+    "keyword": (
+        {"bearer", "keyword"},
+        {"bearer", "keyword"},
+    ),
+    "rule": (
+        {"bearer", "rule"},
+        {"bearer", "rule"},
+    ),
+}
+REGISTER_RULE_SCHEMAS: dict[str, tuple[set[str], set[str]]] = {
+    "auto_succeed": (set(), set()),
+    "blank_text_box": (set(), set()),
+    "commit_only_own_test": (set(), set()),
+    "double_negative_chaos_modifiers": (set(), set()),
+    "discard_if_zero_token": ({"token"}, {"token"}),
+    "max_committed_per_test": ({"max"}, {"max"}),
+    "treat_chaos_token": ({"from_token", "as_token"}, {"from_token", "as_token"}),
+    "override_investigation_skill": ({"skill"}, {"skill"}),
+    "substitute_skill": ({"skill", "for_skills"}, {"skill", "for_skills"}),
+    "play_cost_delta": ({"delta"}, {"delta", "card_type", "trait"}),
+    "grant_play_from_top_discard": ({"card_type"}, {"card_type"}),
+    "first_action_extra_cost": ({"actions", "extra_actions"}, {"actions", "extra_actions"}),
+}
+UNREGISTER_ALLOWED = {"lifetime", "bearer", "stat", "divert", "gate", "restriction", "investigator", "scope"}
 OBJECT_BARE_ENUMS: set[str] = (
     FLOW_IDS
     | ALL_NAMED_STEPS
@@ -1636,7 +1709,7 @@ class Parser:
         flow_id = self.eat(kind="flow").value
         self.eat("(")
         env = self.parse_named_map()
-        self.eat(")")
+        close = self.eat(")")
         node: dict[str, Any] = {"flow_id": flow_id, "env": env}
         if self.cur().value == "{":
             if flow_id == "seq.skill_test":
@@ -1646,7 +1719,7 @@ class Parser:
                 if not body:
                     raise self.err("seq.replace.instead 替换体不能空")
                 node["body"] = body
-            else:
+            elif self.cur().line == close.line:
                 raise self.err("花括号块只许 seq.skill_test（拼装点）或 seq.replace.instead（替换效果体）")
         return {"flow": node}
 
@@ -1674,7 +1747,21 @@ class Parser:
         name = self.eat().value
         self.eat("(")
         env = self.parse_named_map()
-        self.eat(")")
+        close = self.eat(")")
+        if self.cur().value == "{":
+            if name == "register" and "listener_fire" in env and "fires" not in env:
+                if not isinstance(env["listener_fire"], dict):
+                    raise self.err("listener_fire 须为挂钩对象")
+                self.frame_stack.append(frame_ctx_from_hook(env["listener_fire"]))
+                try:
+                    body = self.parse_block_body()
+                finally:
+                    self.frame_stack.pop()
+                if not body:
+                    raise self.err("register 内联延时效果体不能空")
+                env["body"] = body
+            elif self.cur().line == close.line:
+                raise self.err("原语后的花括号块只许 register(listener_fire: ...) { ... } 内联延时效果")
         return {name: env}
 
     def parse_named_map(self) -> dict[str, Any]:
@@ -1697,7 +1784,7 @@ class Parser:
             self.register_bind(name)
             return name
         if self.cur().value == "[":
-            return self.parse_kind_list()
+            return self.parse_kind_list(key)
         if self.cur().value == "{":
             return self.parse_object_lit()
         if self.cur().kind == "flow":
@@ -1747,18 +1834,24 @@ class Parser:
             raise self.err(f"实体参数 {key} 不能传裸枚举 {val['lit']!r}（请传变量、座位或加引号）")
         return encode_expr_for_env(val, key)
 
-    def parse_kind_list(self) -> list[str]:
+    def parse_kind_list(self, key: str = "") -> list[str]:
         self.eat("[")
         items: list[str] = []
+        if key == "for_skills":
+            allowed = {"willpower", "intellect", "combat", "agility"}
+        elif key == "actions":
+            allowed = ACTION_TYPES
+        else:
+            allowed = TOKEN_KINDS
         if self.cur().value != "]":
             while True:
                 t = self.cur()
                 if t.kind == "string":
                     items.append(self.eat(kind="string").value)
-                elif t.kind in {"ident", "kw"} and t.value in TOKEN_KINDS:
+                elif t.kind in {"ident", "kw"} and t.value in allowed:
                     items.append(self.eat().value)
                 else:
-                    raise self.err(f"标记种类列表含非法项 {t.value!r}（允许：{sorted(TOKEN_KINDS)}）")
+                    raise self.err(f"列表参数 {key or 'list'} 含非法项 {t.value!r}（允许：{sorted(allowed)}）")
                 if not self.accept(","):
                     break
         self.eat("]")
@@ -2987,8 +3080,105 @@ PRIMITIVE_SCHEMAS: dict[str, tuple[set[str], set[str] | None]] = {
     "chronicle_log": ({"text"}, {"text", "round"}),
     "chronicle_remember": ({"key", "value"}, {"key", "value"}),
     "register": ({"lifetime"}, None),
-    "unregister": (set(), None),
+    "unregister": (set(), UNREGISTER_ALLOWED),
 }
+
+
+def _check_reg_enum(val: dict[str, Any], key: str, allowed: set[str], path: str, allow_val: bool = False) -> None:
+    if key not in val:
+        return
+    v = val[key]
+    if isinstance(v, str):
+        if v not in allowed:
+            raise LoadError(f"{path}: register 未知 {key} {v!r}")
+        return
+    if allow_val and isinstance(v, dict):
+        return
+    raise LoadError(f"{path}: register 非法 {key} {v!r}")
+
+
+def _validate_register_args(val: dict[str, Any], path: str) -> None:
+    lt = val.get("lifetime")
+    if not isinstance(lt, str) or lt not in LIFETIMES:
+        raise LoadError(f"{path}: register 未知 lifetime {lt!r}")
+    if lt == "duration":
+        dur = val.get("duration")
+        if not isinstance(dur, str) or dur not in DURATIONS:
+            raise LoadError(f"{path}: register(lifetime=duration) 须写合法 duration，收到 {dur!r}")
+    elif "duration" in val:
+        raise LoadError(f"{path}: register 仅 lifetime=duration 时允许 duration")
+    discs = [d for d in REGISTER_DISCRIMINATORS if d in val]
+    if len(discs) != 1:
+        raise LoadError(
+            f"{path}: register 须恰匹配 1 类载荷 {list(REGISTER_DISCRIMINATORS)}，收到 {discs}（键：{sorted(val)}）"
+        )
+    family = discs[0]
+    payload_keys = set(val) - {"lifetime", "duration"}
+    if family == "rule":
+        rname = val["rule"]
+        if not isinstance(rname, str) or rname not in REGISTER_RULE_SCHEMAS:
+            raise LoadError(f"{path}: register 未知 rule {rname!r}")
+        r_req, r_allow = REGISTER_RULE_SCHEMAS[rname]
+        req = {"bearer", "rule"} | r_req
+        allowed = {"bearer", "rule"} | r_allow
+    else:
+        req, allowed = REGISTER_FAMILY_SCHEMAS[family]
+    missing = req - payload_keys
+    if missing:
+        raise LoadError(f"{path}: register({family}) 缺必填参数 {sorted(missing)}")
+    extra = payload_keys - allowed
+    if extra:
+        raise LoadError(f"{path}: register({family}) 含未允许参数 {sorted(extra)}")
+    if family == "listener_fire":
+        has_fires = "fires" in val
+        has_body = "body" in val
+        if has_fires == has_body:
+            raise LoadError(f"{path}: register(listener_fire) 须恰含 fires 或内联 body 之一")
+        lf = val["listener_fire"]
+        if not isinstance(lf, dict) or not ({"flow_id", "flow_ids", "primitive"} & set(lf)):
+            raise LoadError(f"{path}: register.listener_fire 须为有效挂钩对象")
+        if "flow_id" in lf and lf["flow_id"] not in FLOW_IDS:
+            raise LoadError(f"{path}: register.listener_fire 未列 flow_id {lf['flow_id']!r}")
+        if "flow_ids" in lf:
+            if not isinstance(lf["flow_ids"], list) or any(f not in FLOW_IDS for f in lf["flow_ids"]):
+                raise LoadError(f"{path}: register.listener_fire 非法 flow_ids {lf['flow_ids']!r}")
+        if "primitive" in lf and lf["primitive"] not in PRIMITIVES:
+            raise LoadError(f"{path}: register.listener_fire 未知 primitive {lf['primitive']!r}")
+        if has_body and (not isinstance(val["body"], list) or not val["body"]):
+            raise LoadError(f"{path}: register(listener_fire).body 须为非空效果数组")
+    elif family == "restriction":
+        _check_reg_enum(val, "restriction", ENV_KEY_ENUMS["restriction"], path)
+    elif family == "divert":
+        _check_reg_enum(val, "divert", DIVERT_NAMES, path)
+    elif family == "gate":
+        _check_reg_enum(val, "gate", ENV_KEY_ENUMS["gate"], path)
+    elif family == "proposition":
+        _check_reg_enum(val, "proposition", ENV_KEY_ENUMS["proposition"], path)
+    elif family == "keyword":
+        _check_reg_enum(val, "keyword", KEYWORDS, path)
+    elif family == "stat":
+        _check_reg_enum(val, "stat", STATS, path, allow_val=True)
+        _check_reg_enum(val, "op", ENV_KEY_ENUMS["op"], path)
+    elif family == "plan_kind":
+        _check_reg_enum(val, "plan_kind", ENV_KEY_ENUMS["plan_kind"], path)
+        _check_reg_enum(val, "op", ENV_KEY_ENUMS["op"], path)
+        _check_reg_enum(val, "apply_mode", ENV_KEY_ENUMS["apply_mode"], path)
+    elif family == "rule":
+        _check_reg_enum(val, "token", TOKEN_KINDS, path, allow_val=True)
+        _check_reg_enum(val, "from_token", CHAOS_SYMBOLS, path, allow_val=True)
+        _check_reg_enum(val, "as_token", CHAOS_SYMBOLS, path, allow_val=True)
+        _check_reg_enum(val, "skill", ENV_KEY_ENUMS["skill"], path, allow_val=True)
+        _check_reg_enum(val, "card_type", CARD_TYPES, path, allow_val=True)
+        if "for_skills" in val:
+            if not isinstance(val["for_skills"], list) or not val["for_skills"] or any(
+                s not in ENV_KEY_ENUMS["skill"] for s in val["for_skills"]
+            ):
+                raise LoadError(f"{path}: register(rule) 非法 for_skills {val['for_skills']!r}")
+        if "actions" in val:
+            if not isinstance(val["actions"], list) or not val["actions"] or any(
+                a not in ACTION_TYPES for a in val["actions"]
+            ):
+                raise LoadError(f"{path}: register(rule) 非法 actions {val['actions']!r}")
 
 
 def _validate_primitive_args(prim: str, val: dict[str, Any], path: str) -> None:
@@ -3005,6 +3195,8 @@ def _validate_primitive_args(prim: str, val: dict[str, Any], path: str) -> None:
         extra = set(val) - allowed
         if extra:
             raise LoadError(f"{path}: {prim} 含未允许参数 {sorted(extra)}")
+    if prim == "register":
+        _validate_register_args(val, path)
 
 
 def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
@@ -3102,8 +3294,13 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
         if not isinstance(val, dict):
             raise LoadError(f"{path}: 原语参数须对象")
         _validate_primitive_args(key, val, path)
-        for ev in val.values():
-            load_env_value(ev, path, frame_ctx)
+        for ek, ev in val.items():
+            if key == "register" and ek == "body":
+                lf_ctx = frame_ctx_from_hook(val.get("listener_fire"))
+                for item in ev:
+                    load_eff(item, path, in_skill=False, frame_ctx=lf_ctx)
+            else:
+                load_env_value(ev, path, frame_ctx)
         return
     if key == "flow":
         fid = val.get("flow_id")

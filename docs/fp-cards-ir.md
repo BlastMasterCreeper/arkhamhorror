@@ -1249,7 +1249,8 @@ card "01683" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        discard_if_zero_token: supply
+        rule: discard_if_zero_token,
+        token: supply
       )
     }
   }
@@ -1344,7 +1345,7 @@ card "01687" {
             duration: this_skill_test,
             stat: skill_value,
             op: add,
-            value_bind: skill_agility
+            value: controller.agility
           )
         }
         after_st_6 {
@@ -1391,7 +1392,8 @@ card "01687" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        discard_if_zero_token: supply
+        rule: discard_if_zero_token,
+        token: supply
       )
     }
   }
@@ -2753,7 +2755,8 @@ card "01519" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        discard_if_zero_token: supply
+        rule: discard_if_zero_token,
+        token: supply
       )
     }
   }
@@ -3151,7 +3154,8 @@ card "01558" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        discard_if_zero_token: secret
+        rule: discard_if_zero_token,
+        token: secret
       )
     }
   }
@@ -3314,7 +3318,7 @@ card "01553" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        commit_only: performing_is_controller
+        rule: commit_only_own_test
       )
     }
   }
@@ -3408,7 +3412,8 @@ card "01589" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        max_committed_per_test: 1
+        rule: max_committed_per_test,
+        max: 1
       )
     }
   }
@@ -3438,7 +3443,8 @@ card "01590" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        max_committed_per_test: 1
+        rule: max_committed_per_test,
+        max: 1
       )
     }
   }
@@ -3468,7 +3474,8 @@ card "01591" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        max_committed_per_test: 1
+        rule: max_committed_per_test,
+        max: 1
       )
     }
   }
@@ -3498,7 +3505,8 @@ card "01592" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        max_committed_per_test: 1
+        rule: max_committed_per_test,
+        max: 1
       )
     }
   }
@@ -3579,9 +3587,25 @@ card "01502" {
         duration: this_skill_test,
         stat: skill_value,
         op: add,
-        value: 0,
-        on_success_draw_per_trait: "Tome"
+        value: 0
       )
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if success {
+          seq.draw(
+            amount: count(card in play controlled_by controller traits ["Tome"]),
+            investigator: controller
+          )
+        }
+      }
     }
   }
 }
@@ -3628,9 +3652,22 @@ card "01503" {
         duration: this_skill_test,
         stat: skill_value,
         op: add,
-        value: 2,
-        on_success_gain_resource: 2
+        value: 2
       )
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if success {
+          seq.effect.gain_resource(amount: 2, investigator: controller)
+        }
+      }
     }
   }
 }
@@ -3672,7 +3709,7 @@ card "01504" {
         duration: this_skill_test,
         stat: skill_value,
         op: add,
-        value_bind: horror
+        value: controller.horror
       )
     }
   }
@@ -3720,7 +3757,7 @@ card "01505" {
           bearer: controller,
           lifetime: duration,
           duration: this_skill_test,
-          auto_succeed: true
+          rule: auto_succeed
         )
       } else {
         register(
@@ -4093,7 +4130,8 @@ card "01593" {
       register(
         bearer: source,
         lifetime: while_in_hand,
-        max_committed_per_test: 1
+        rule: max_committed_per_test,
+        max: 1
       )
     }
   }
@@ -4266,7 +4304,8 @@ card "01509" {
       register(
         bearer: controller,
         lifetime: while_in_play,
-        treat_token: elder_sign,
+        rule: treat_chaos_token,
+        from_token: elder_sign,
         as_token: auto_fail
       )
     }
@@ -4278,7 +4317,7 @@ card "01509" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        forbid_intent: leave_play
+        restriction: forbid_leave_play
       )
     }
   }
@@ -4320,7 +4359,7 @@ card "01510" {
         bearer: controller,
         lifetime: duration,
         duration: end_of_round,
-        forbid_intent: enemy_attack,
+        restriction: forbid_enemy_attack,
         exclude_trait: "Elite"
       )
     }
@@ -4404,7 +4443,8 @@ card "01514" {
       register(
         bearer: controller,
         lifetime: while_in_play,
-        grant_play_from: top_discard_event
+        rule: grant_play_from_top_discard,
+        card_type: event
       )
     }
   }
@@ -4606,8 +4646,9 @@ card "01536" {
         bearer: controller,
         lifetime: duration,
         duration: end_of_round,
-        substitute_skill: intellect,
-        for_skills: "combat,agility"
+        rule: substitute_skill,
+        skill: intellect,
+        for_skills: [combat, agility]
       )
     }
   }
@@ -4633,7 +4674,7 @@ card "01538" {
       register(
         bearer: source.location,
         lifetime: while_in_play,
-        forbid_intent: enemy_move_into,
+        restriction: forbid_enemy_move_into,
         exclude_trait: "Elite"
       )
     }
@@ -5054,7 +5095,7 @@ card "01568" {
         bearer: picked_enemy,
         lifetime: duration,
         duration: end_of_phase,
-        blank_text_box: true
+        rule: blank_text_box
       )
     }
   }
@@ -5113,7 +5154,8 @@ card "01571" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        discard_if_zero_token: charge
+        rule: discard_if_zero_token,
+        token: charge
       )
     }
   }
@@ -5193,7 +5235,7 @@ card "01585" {
         bearer: controller,
         lifetime: duration,
         duration: end_of_turn,
-        forbid_intent: reveal_chaos_token
+        restriction: forbid_reveal_chaos_token
       )
     }
   }
@@ -5347,7 +5389,7 @@ card "01603" {
       register(
         bearer: controller,
         lifetime: while_in_play,
-        blank_text_box: true
+        rule: blank_text_box
       )
     }
   }
@@ -5417,7 +5459,8 @@ card "01132" {
       register(
         bearer: investigator at source,
         lifetime: while_in_play,
-        play_cost_delta: -2,
+        rule: play_cost_delta,
+        delta: -2,
         card_type: asset,
         trait: "Ally"
       )
@@ -5439,7 +5482,8 @@ card "01152" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        investigation_skill_override: willpower
+        rule: override_investigation_skill,
+        skill: willpower
       )
     }
   }
@@ -5459,7 +5503,8 @@ card "01153" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        investigation_skill_override: agility
+        rule: override_investigation_skill,
+        skill: agility
       )
     }
   }
@@ -5479,7 +5524,8 @@ card "01154" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        investigation_skill_override: combat
+        rule: override_investigation_skill,
+        skill: combat
       )
     }
   }
@@ -5590,7 +5636,8 @@ card "01164" {
       register(
         bearer: triggerer,
         lifetime: while_in_play,
-        first_action_extra_cost: "move,fight,evade",
+        rule: first_action_extra_cost,
+        actions: [move, fight, evade],
         extra_actions: 1
       )
     }
@@ -5636,7 +5683,7 @@ card "01165" {
       register(
         bearer: triggerer,
         lifetime: while_in_play,
-        forbid_intent: play_asset_or_event
+        restriction: forbid_play_asset_or_event
       )
     }
   }
@@ -5845,7 +5892,7 @@ card "01174" {
       register(
         bearer: source.location,
         lifetime: while_in_play,
-        forbid_intent: investigate
+        restriction: forbid_investigate
       )
     }
   }
@@ -6025,7 +6072,7 @@ card "01121b" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        forbid_engaged_intent: discover_or_spend_clues
+        restriction: forbid_engaged_clues
       )
     }
   }
@@ -6153,7 +6200,7 @@ card "01172" {
       register(
         bearer: source,
         lifetime: while_in_play,
-        double_negative_chaos_modifiers: true
+        rule: double_negative_chaos_modifiers
       )
     }
   }

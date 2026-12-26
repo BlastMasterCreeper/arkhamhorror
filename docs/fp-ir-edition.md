@@ -26,13 +26,15 @@
 | 指令 | [fp-instruction-ir.json](fp-instruction-ir.json) |
 | Revised Core | [fp-cards-ir.json](fp-cards-ir.json) |
 
-装载形由 [`tools/fp_ir_compile.py`](../tools/fp_ir_compile.py) 从文本 IR 编译。文本 IR 不写问询：`candidates` 之后直接写确认后的结算。编译后的 JSON 不写 `ask`。
+装载形由 [`tools/fp_ir_compile.py`](../tools/fp_ir_compile.py) 从文本 IR 编译。文本 IR 不写问询：`select` 之后直接写确认后的结算。编译后的 JSON 不写 `ask`。
 
 ## 体例
 
-- 每条能力一段 `ability … { on / effects }`。无额外条件省略 `when`；有条件再写。
+- 卡牌语料按卡包裹在 `card "<card_code>" { ... }` 顶层块内，编译器自动注入 `card_code` 与全局唯一 `<card_code>:<ability_id>`。
+- 每条能力一段 `ability … { [on] / [when] / [limit] / [costs] / effects }`。直接发起能力与静态持续省略 `on`；无额外条件省略 `when`。
 - 检定钩写具名步：`on seq.skill_test step determine_success after`。
 - 进场 / 离场写 `on move_card after`，条件再用 `zone_class` 过滤区划类别。
+- 替换效果写结构化块 `seq.replace.instead(...) { ... }`；`register` 严格按 9 族封闭载荷书写，延时触发支持 `register(listener_fire: ...) { ... }`。
 - 放置标记写 `transfer_marker`，不另铸序列。
 - 框架手续体写 `on … resolve`；具名步手续写 `on seq.… step … resolve`。响应窗 resolve 写 `on response_window`。
 - grant 无 AbilitySpecIr，只保留挂载说明。
@@ -102,3 +104,6 @@
 | 2026-12-27 | `candidates` 改名并升级为 `select`（`select [optional] [assign] [<Qty>] <name> from <Spec>` → JSON `select` 含 `mode?`/`quantity?`/`optional?`），全量迁移 4 份语料 85+ 处选取点，补回 `01684`（`assign up_to 5`）、`01685`（`assign 2`）、`DEAL`（`assign step.amount`）、`UPKEEP_4_5`（`count-8`）、`MULLIGAN`（`any`）、`ST_2`（主检定 `any` / 他人 `optional`）、`01581`（`optional` 移动）、`01138`（`4` 张）、`01596`（`count-1` 张）的选取基数、可选性与分摊上限语义 |
 | 2026-12-27 | 集合查询升级为两层布尔代数（`\|` 并、`&` 交、`\` / `except` 差、`where [x =>] <Cond>`、`max_by`/`min_by`、布尔属性直写、`attached_to`/`keywords`/`cost`）；旧过滤简写保持兼容并全部脱糖为规范 `set_union`/`set_intersect`/`set_diff`/`filter_where`/`extrema` + `{"var": ...}`；`select` 统一使用 `from: SetExpr \| options`，消除 `01174` 单卡私货 `target_most_clues_without` |
 | 2026-12-27 | 直接发起能力（`action`/`free`/`revelation`/非 `timed` `play`）省略 `on` 默认补 `(seq.perform, resolve)`，清掉全库 160 处机械 `on seq.perform resolve` 样板；`constant` 拆清静态持续（省略 `on`、JSON 无 `hook`、仅许声明式 `register` 并校验 `zone hand` ↔ `while_in_hand`，补齐 6 条手牌持续能力的 `zone hand`）与带时点持续（直写 `on <时点>`，禁 `on seq.perform resolve`） |
+| 2026-12-27 | 新增 `card "<card_code>" { ... }` 顶层块包裹 `fp-cards-ir.md` 全量 180 张卡（270 条能力），编译自动注入 `card_code` 与全局唯一 `<card_code>:<ability_id>`，`fp-cards-ir.json` 可自包含独立装载 |
+| 2026-12-27 | `seq.replace.instead` 改为结构化替换效果块 `{ ... }`（JSON `flow.body: EffIr[]`），禁用旧扁平 `replacement:` 字符串并新增 `move_card.index: top \| bottom`，迁移全库 8 处替换效果 |
+| 2026-12-27 | 收紧 `register` 为 9 族封闭判别载荷（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`）并封闭 `unregister` 键集；`listener_fire` 新增内联延时效果块 `{ ... }`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头，退场 `forbid_intent`/`forbid_engaged_intent`/`value_bind`/`on_success_*`/CSV 列表与散装规则键，迁移全库 33 处 `register` 调用 |

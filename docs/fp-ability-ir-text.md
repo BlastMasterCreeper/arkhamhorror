@@ -56,7 +56,7 @@ Bool       = "true" | "false"
 保留字：
 
 ```text
-ability on when limit costs effects
+card ability on when limit costs effects
 always success test_kind performing created exists
 let if else then and repeat until empty pass
 select from where except max_by min_by
@@ -74,19 +74,23 @@ true false null
 ## 2. 程序与能力
 
 ```text
-Program  = { Ability }
+Program   = { CardBlock | Ability }
 
-Ability  = "ability" AbilityId ":" AbilityKind "{"
-             [ Hook ]
-             [ When ]
-             [ Limit ]
-             [ Costs ]
-             Effects
-           "}"
+CardBlock = "card" String "{" { Ability } "}"
+
+Ability   = "ability" AbilityId ":" AbilityKind "{"
+              [ Hook ]
+              [ When ]
+              [ Limit ]
+              [ Costs ]
+              Effects
+            "}"
 
 AbilityKind = reaction | forced | free | action | play
             | constant | skill | keyword | revelation | instruction
 ```
+
+卡牌语料（[fp-cards-ir.md](fp-cards-ir.md)）中的全部能力须包裹在 `card "<card_code>" { ... }` 顶层块内（不得为空块）：编译器自动为块内每条能力注入 `"card_code": "<card_code>"`，并将局部 `ability_id` 规范化为全局唯一的 `"<card_code>:<ability_id>"`（例如 `card "01516"` 内的 `action:0` 编译为 `"01516:action:0"`；单文件与全库装载器均强制全局 `ability_id` 唯一）。框架规则、关键词与指令文件仍直接写顶层 `ability`。
 
 `instruction` 是能力来源 **指令**（instruction）。猎物（Prey）、指定目标 only、生成指示（Spawn –）走本种类。指令可以挂成能力，因为它们改道既有手续；指令自己不开时点。既有手续读取已挂上的指令后自行改道。生成指示订 `seq.encounter.spawn when` 挂改道；无生成指示时框架走默认威胁区。`keyword` 仍只表示关键词展开来源。
 
@@ -274,7 +278,7 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 | `E.owner` | `{ "each_in": { "entity": "investigator", "owns": E } }`（`investigator owns E`） |
 | `E.controller` | `{ "each_in": { "entity": "investigator", "controls": E } }`（`investigator controls E`） |
 | `E.hand` / `E.deck` / `E.discard` / `E.threat_area` / `E.opening_weakness` / `E.mulligan_aside` | `{ "each_in": { "entity": "region", "zones": ["…"], "host": E } }`（席位宿主区域对象，其中 `deck`→`investigator_deck`，`discard`→`investigator_discard`） |
-| `E.<char>`（`clues` / `clue_value` / `doom` / `doom_threshold` / `resources` / `actions_remaining` / `damage` / `horror` / `health` / `sanity` / `remaining_sanity` / `shroud` / `enemy_damage` / `enemy_horror` / `physical_trauma` / `mental_trauma` 等） | `{ "char": { "of": E, "name": "<char>" } }`（与 `char(E, <char>)` 同义） |
+| `E.<char>`（`clues` / `clue_value` / `doom` / `doom_threshold` / `resources` / `actions_remaining` / `damage` / `horror` / `health` / `sanity` / `remaining_sanity` / `shroud` / `enemy_damage` / `enemy_horror` / `physical_trauma` / `mental_trauma` / `cost` / `willpower` / `intellect` / `combat` / `agility` 等） | `{ "char": { "of": E, "name": "<char>" } }`（与 `char(E, <char>)` 同义） |
 | `E.<proj>`（`card_type` / `card_code` / `traits` / `is_weakness` / `hidden` / `has_revelation` / `has_objective` / `revealed` / `exhausted` / `engaged` / `skip_default_g4` / `skip_public_reveal` / `spawn_divert` / `spawn_legal` / `spawn_prey` 等） | `{ "proj": { "of": E, "field": "<proj>" } }`（与 `proj(E, <proj>)` 同义） |
 
 链式组合示例：
@@ -583,7 +587,25 @@ seq.effect.move(
 
 具名实参 → JSON `env`。未加引号的枚举字面（`move`、`enemy`、`damage`）编译为字符串。座位名 `controller` 按 schema §5.1 短字面。
 
-原语写入与流程调用同形。`register` 的 `lifetime` 用上面的 `Lifetime` 闭集。`while_in_campaign` 是剧本范围事实；`while_in_game` 是本场范围事实。`while_setup` 是游戏设置期间：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不自动卸。Setup 14 结束后，`SETUP_LIFT` 先写 `unregister(lifetime: while_setup)`，然后才开局显现。`register` 的集合值写 `KindList`，一次写入多种类，不拆成每种一条。
+原语写入与流程调用同形。
+
+**替换块 `seq.replace.instead(...) { ... }`**：「Instead」替代效果不再把替代动作塞进扁平字符串 `replacement:`，而是在 `seq.replace.instead(target_kind: ..., sequence: current) { ... }` 后直接接结构化效果体 `{ ... }`（编译为 `flow.body: EffIr[]`，完整受 `load_eff` 静态校验；原 `replacement` 键已禁用）。牌库顶/底放回配合 `move_card(..., index: top | bottom)`。
+
+**封闭 9 族 `register` 与封闭 `unregister`**：
+
+- `register` 必带 `lifetime`（且 `duration` 仅在 `lifetime: duration` 时必填、其余寿命禁用），并且**恰匹配 9 个封闭判别族之一**（禁自由发明键，禁 `forbid_intent` / `forbid_engaged_intent` / `value_bind` / `on_success_*` / 逗号拼接字符串）：
+  1. `stat`：数值/状态修正（`stat`、`op`、`value`、`bearer`、`restrict_trait`、`enemy`、`investigator`、`scenario_special_types`；动态量直写 `Val` 表达式，如 `value: controller.agility` / `value: controller.horror`）。
+  2. `plan_kind`：单次计划量修正（`bearer`、`plan_kind`、`op`、`value`、`apply_mode?`）。
+  3. `divert`：流程改道（`bearer`、`divert`、`spawn_legal?`、`spawn_prey?`）。
+  4. `gate`：规则门禁（`gate`、`bearer?`、`criterion?`）。
+  5. `restriction`：行为禁令（`bearer`、`restriction`、`except?`、`exclude_trait?`；原 `forbid_intent` / `forbid_engaged_intent` 全量并入 `restriction` 闭集）。
+  6. `proposition`：持续命题（`bearer`、`proposition`、`designated?`）。
+  7. `listener_fire`：延时/监听注册（`bearer`、`listener_fire`；与 `fires` 能力引用或尾随内联效果体 `{ ... }` 二选一）。内联延时效果 `register(..., listener_fire: { ... }) { ... }` 编译为 `register.body: EffIr[]`，体内按目标 `listener_fire` 挂钩分帧校验。
+  8. `keyword`：临时赋予关键词（`bearer`、`keyword`）。
+  9. `rule`：具名规则修饰闭集（`bearer`、`rule` + 按 `rule` 严格校验的专用参数，如 `discard_if_zero_token(token)`、`max_committed_per_test(max)`、`commit_only_own_test`、`blank_text_box`、`auto_succeed`、`double_negative_chaos_modifiers`、`treat_chaos_token(from_token, as_token)`、`override_investigation_skill(skill)`、`substitute_skill(skill, for_skills: [...])`、`play_cost_delta(delta, card_type?, trait?)`、`grant_play_from_top_discard(card_type)`、`first_action_extra_cost(actions: [...], extra_actions)`）。
+- `unregister` 仅允许闭集键 `{ lifetime, bearer, stat, divert, gate, restriction, investigator, scope }`，且不能为空参。
+
+`while_in_campaign` 是剧本范围事实；`while_in_game` 是本场范围事实。`while_setup` 是游戏设置期间：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不自动卸。Setup 14 结束后，`SETUP_LIFT` 先写 `unregister(lifetime: while_setup)`，然后才开局显现。`register` 的集合值写 `KindList`（如 `[combat, agility]` / `[move, fight, evade]`），一次写入多种类，不拆成每种一条，也不再写逗号拼接字符串。
 
 `gate` 是 Register 载荷。闭集与读法见 schema §5.1.2。现行写法：`register` 写 `gate` + `lifetime`。有挂靠实体时再写 `bearer`。猎物平手门另写 `criterion`。设置禁令写 `gate: forbid_revelation` / `gate: forbid_reaction`，寿命 `while_setup`，不写 `bearer`。既有入口在发起或候选收窄时读取已挂上的 gate。流程正文不写 gate 分支。结算区写区名 `limbo`。
 
@@ -686,6 +708,7 @@ then seq.advance()
 
 | 源程序 | JSON |
 |---|---|
+| `card "01516" { ability action:0 : action { ... } }` | 注入 `"card_code": "01516"`，`"ability_id": "01516:action:0"` |
 | `ability hunter:move : keyword` | `ability_id` + `ability_kind` |
 | `ability prey_only:mount : instruction` | `ability_id` + `ability_kind`（来源为指令） |
 | `on seq.enemy at` | hook 三元组 |
@@ -713,6 +736,8 @@ then seq.advance()
 | `S where [x =>] P` | `{ "filter_where": { "over": S, "bind": "it"\|"x", "pred": P } }` |
 | `S max_by [x =>] E` / `min_by` | `{ "extrema": { "over": S, "bind": "it"\|"x", "order": "max"\|"min", "by": E } }` |
 | `seq.foo(a: 1)` | `{ "flow": { "flow_id": "seq.foo", "env": { "a": 1 } } }` |
+| `seq.replace.instead(target_kind: ..., sequence: current) { S… }` | `{ "flow": { "flow_id": "seq.replace.instead", "env": { ... }, "body": [ S… ] } }` |
+| `register(..., listener_fire: { ... }) { S… }` | `{ "register": { ..., "listener_fire": { ... }, "body": [ S… ] } }` |
 | `if C { T } else { E }` | `{ "if": … }`；块内多语句 → `seq` |
 | `A then B` | `{ "then": { "before": A, "then": B } }` |
 | `A and B` | `{ "and": { "left": A, "right": B } }` |
