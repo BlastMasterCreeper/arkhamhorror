@@ -110,6 +110,12 @@ STEP_FIELDS = {
     "skill",
     "round",
     "action_type",
+    "kind",
+    "token",
+    "actor",
+    "performing",
+    "resolution",
+    "placement",
 }
 FILTER_KEYS = {
     "at",
@@ -122,6 +128,7 @@ FILTER_KEYS = {
     "keyword_exclude",
     "card_types",
     "owned_by",
+    "owns",
     "controlled_by",
     "controls",
     "host",
@@ -129,7 +136,10 @@ FILTER_KEYS = {
     "revealed",
     "card_code",
     "has_revelation",
+    "no_enemies",
     "no_investigators",
+    "max_remaining_sanity",
+    "matching_skill",
     "nearest",
     "farthest",
     "distance_to",
@@ -251,6 +261,7 @@ FLOW_IDS = {
     "seq.effect.evade",
     "seq.effect.defeat",
     "seq.investigator.eliminate",
+    "seq.round",
     "seq.mythos",
     "seq.investigation",
     "seq.enemy",
@@ -310,6 +321,7 @@ CANDIDATE_KEYS = {
     "card_types",
     "card_code",
     "owned_by",
+    "owns",
     "controlled_by",
     "controls",
     "host",
@@ -438,6 +450,18 @@ class Parser:
         self.toks = tokenize(src)
         self.i = 0
         self.binds: set[str] = set()
+        self.block_binds: set[str] = set()
+        self.partial_binds: set[str] = set()
+
+    def register_bind(self, name: str) -> None:
+        forbidden = RESERVED | REFS | ZONES | NAMED_SETS | ENTITIES | {"subject", "step", "gate_mounted"}
+        if name in forbidden:
+            raise self.err(f"绑定名 {name!r} 与保留字/座位/区名/集合名冲突")
+        if name in self.block_binds or name in self.binds:
+            raise self.err(f"重复绑定 {name!r}")
+        self.binds.add(name)
+        self.block_binds.add(name)
+        self.partial_binds.discard(name)
 
     def cur(self) -> Tok:
         return self.toks[self.i]
@@ -550,9 +574,15 @@ class Parser:
         self.eat("on")
         if self.accept("response_window"):
             return {"window": "response", "slot": "resolve"}
-        if self.cur().kind == "flow":
+        if self.accept("["):
+            flows = [self.eat(kind="flow").value]
+            while self.accept(","):
+                flows.append(self.eat(kind="flow").value)
+            self.eat("]")
+            hook: dict[str, Any] = {"flow_ids": flows}
+        elif self.cur().kind == "flow":
             flow_id = self.eat(kind="flow").value
-            hook: dict[str, Any] = {"flow_id": flow_id}
+            hook = {"flow_id": flow_id}
         else:
             prim = self.eat().value
             if prim not in PRIMITIVES:
@@ -598,7 +628,11 @@ class Parser:
         self.eat("{")
         stmts = []
         while self.cur().value != "}":
-            stmts.append(self.parse_stmt())
+            st = self.parse_stmt()
+            if isinstance(st, list):
+                st = st[0] if len(st) == 1 else {"seq": st}
+            _check_untruncated_connector(st, self)
+            stmts.append(st)
         self.eat("}")
         return stmts
 
@@ -618,6 +652,11 @@ class Parser:
 
     def parse_primary_stmt(self) -> Any:
         v = self.cur().value
+        if v == "{":
+            stmts = self.parse_block_body()
+            if not stmts:
+                raise self.err("序列组块不能空")
+            return stmts
         if v == "let":
             return self.parse_let()
         if v == "if":
@@ -654,30 +693,51 @@ class Parser:
     def parse_let(self) -> Any:
         self.eat("let")
         name = self.eat().value
-        if name in RESERVED:
-            raise self.err("let 名不能是保留字")
         self.eat("=")
         val = self.parse_value(prefer_set=True)
-        self.binds.add(name)
+        self.register_bind(name)
         return {"query": {"bind_key": name, "val": as_val(val)}}
 
     def parse_if(self) -> Any:
         self.eat("if")
         pred = self.parse_cond()
+        outer_binds = set(self.binds)
+        outer_block = set(self.block_binds)
+        outer_partial = set(self.partial_binds)
+
+        self.binds = set(outer_binds)
+        self.block_binds = set()
         then_body = self.parse_block_body()
+        then_new = self.binds - outer_binds
+
         else_body: Any
         if self.accept("else"):
+            self.binds = set(outer_binds)
+            self.block_binds = set()
             else_stmts = self.parse_block_body()
+            else_new = self.binds - outer_binds
             else_body = body_as_eff(else_stmts)
         else:
+            else_new = set()
             else_body = {"pass": None}
+
+        both_new = then_new & else_new
+        only_one = (then_new ^ else_new)
+        self.binds = outer_binds | both_new
+        self.block_binds = outer_block | both_new
+        self.partial_binds = (outer_partial | only_one) - self.binds
         return {"if": {"pred": pred, "then": body_as_eff(then_body), "else": else_body}}
 
     def parse_repeat(self) -> Any:
         self.eat("repeat")
         if self.accept("until"):
             pred = self.parse_cond()
+            outer_binds = set(self.binds)
+            outer_block = set(self.block_binds)
+            self.block_binds = set()
             body = self.parse_block_body()
+            self.binds = outer_binds
+            self.block_binds = outer_block
             if not body:
                 raise self.err("repeat 体不能空")
             return {"repeat": {"until": pred, "body": body}}
@@ -691,8 +751,13 @@ class Parser:
             if self.accept("order"):
                 self.eat("player_order")
                 order = "player_order"
-            self.binds.add(name)
+            outer_binds = set(self.binds)
+            outer_block = set(self.block_binds)
+            self.block_binds = set()
+            self.register_bind(name)
             body = self.parse_block_body()
+            self.binds = outer_binds
+            self.block_binds = outer_block
             if not body:
                 raise self.err("repeat 体不能空")
             node = {"over": as_set_val(over), "bind_key": name, "body": body}
@@ -700,7 +765,12 @@ class Parser:
                 node["order"] = order
             return {"repeat": node}
         times = self.parse_expr()
+        outer_binds = set(self.binds)
+        outer_block = set(self.block_binds)
+        self.block_binds = set()
         body = self.parse_block_body()
+        self.binds = outer_binds
+        self.block_binds = outer_block
         if not body:
             raise self.err("repeat 体不能空")
         return {"repeat": {"times": as_val(times), "body": body}}
@@ -714,7 +784,7 @@ class Parser:
         name = self.eat().value
         self.eat("from")
         spec = self.parse_candidate_spec()
-        self.binds.add(name)
+        self.register_bind(name)
         node = {"bind_key": name}
         node.update(spec)
         return {"candidates": node}
@@ -852,15 +922,20 @@ class Parser:
         t = self.cur()
         if t.value == "(":
             nxt = self.peek().value
-            return nxt in ENTITIES or nxt in NAMED_SETS or nxt in {"each", "union"}
-        if t.value in ENTITIES or t.value in NAMED_SETS:
+            nxt2 = self.peek(2).value
+            if nxt in NAMED_SETS or nxt in {"each", "union"}:
+                return True
+            if nxt in ENTITIES and nxt2 in FILTER_KEYS:
+                return True
+            if nxt in self.binds and nxt2 in FILTER_KEYS:
+                return True
+            return False
+        if t.value in NAMED_SETS or t.value in {"each", "union"}:
             return True
-        if t.value in {"each", "union"}:
-            return True
+        if t.value in ENTITIES:
+            return self.peek().value in FILTER_KEYS
         if t.value in self.binds and self.peek().value not in {".", "("}:
-            # bind used as set if next is filter or end
-            nxt = self.peek().value
-            return nxt in FILTER_KEYS or nxt in {",", ")", "]", "}"}
+            return self.peek().value in FILTER_KEYS
         return False
 
     def parse_value(self, prefer_set: bool = False) -> Any:
@@ -970,8 +1045,9 @@ class Parser:
             op = self.eat().value
             right = self.parse_prod()
             if op == "+":
-                raise self.err("本版无加法")
-            left = {"sub": [as_val(left), as_val(right)]}
+                left = {"add": [as_val(left), as_val(right)]}
+            else:
+                left = {"sub": [as_val(left), as_val(right)]}
         return left
 
     def parse_prod(self) -> Any:
@@ -1032,6 +1108,8 @@ class Parser:
             return {"ref": name}
         if name in self.binds:
             return {"memory": {"key": name}}
+        if name in self.partial_binds:
+            raise self.err(f"{name!r} 只在 if 单个分支绑定，不能在分支外读取")
         return {"lit": name}
 
     def apply_field(self, node: Any, field: str) -> Any:
@@ -1058,6 +1136,8 @@ class Parser:
                     k = self.eat().value
                     self.eat(":")
                     kwargs[k] = self.parse_set_or_expr()
+                elif name in {"each", "count", "union"}:
+                    args.append(self.parse_set())
                 else:
                     args.append(self.parse_set_or_expr())
                 if not self.accept(","):
@@ -1152,10 +1232,14 @@ class Parser:
                     spec.setdefault("zones", []).append(self.eat().value)
                 else:
                     spec["in"] = as_set_val(self.parse_set_or_expr())
-            elif key in {"exhausted", "engaged", "revealed", "has_revelation", "no_investigators"}:
+            elif key in {"exhausted", "engaged", "revealed", "has_revelation", "no_enemies", "no_investigators"}:
                 spec[key] = self.eat().value == "true"
-            elif key in {"engaged_with", "owned_by", "controlled_by", "controls", "host", "other_than"}:
+            elif key in {"engaged_with", "owned_by", "owns", "controlled_by", "controls", "host", "other_than"}:
                 spec[key] = encode_filter_val(self.parse_set_or_expr())
+            elif key == "max_remaining_sanity":
+                spec[key] = int(self.eat(kind="int").value)
+            elif key == "matching_skill":
+                spec[key] = as_val(self.parse_expr())
             elif key in {"traits"}:
                 spec[key] = self.parse_traits()
             elif key in {"keywords", "keyword_exclude", "card_types"}:
@@ -1248,6 +1332,27 @@ class Parser:
         if "expr" in parsed:
             return {"entity": "card", "in": as_val(parsed["expr"])}
         raise CompileError("候选集合无法收成 filter")
+
+
+def _rightmost_connector_leaf(node: Any) -> Any:
+    if isinstance(node, dict):
+        if "then" in node:
+            return _rightmost_connector_leaf(node["then"]["then"])
+        if "and" in node:
+            return _rightmost_connector_leaf(node["and"]["right"])
+    return node
+
+
+def _check_untruncated_connector(stmt: Any, parser: Parser) -> None:
+    if isinstance(stmt, dict) and ("then" in stmt or "and" in stmt):
+        op = "then" if "then" in stmt else "and"
+        lhs = stmt[op]["before" if op == "then" else "left"]
+        rhs = _rightmost_connector_leaf(stmt)
+        for side_name, side in (("左侧", lhs), ("右侧", rhs)):
+            if isinstance(side, dict) and ("query" in side or "candidates" in side):
+                raise parser.err(
+                    f"{op} {side_name}只有孤立 let/candidates，后续语句掉出连接词；请用 {{ ... }} 包起多步序列组"
+                )
 
 
 def group_of(stmt: Any) -> Any:
@@ -1384,7 +1489,7 @@ def compile_source(src: str, filename: str = "") -> dict[str, Any]:
 
 
 def compile_markdown(path: Path, ids: set[str] | None = None) -> list[dict[str, Any]]:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     out = []
     for i, src in enumerate(extract_abilities(text)):
         ability = compile_source(src, f"{path.name}#{i+1}")
@@ -1412,16 +1517,21 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
         raise LoadError(f"{path}: PlayFormOnNonPlay")
     hook = ability.get("hook")
     if hook is not None:
-        keys = [k for k in ("flow_id", "primitive", "window") if k in hook]
+        keys = [k for k in ("flow_id", "flow_ids", "primitive", "window") if k in hook]
         if len(keys) != 1:
-            raise LoadError(f"{path}: hook 须恰有 flow_id/primitive/window 之一")
-        if "flow_id" in hook and not hook["flow_id"]:
-            raise LoadError(f"{path}: hook.flow_id 空")
+            raise LoadError(f"{path}: hook 须恰有 flow_id/flow_ids/primitive/window 之一")
+        if "flow_id" in hook:
+            if hook["flow_id"] not in FLOW_IDS:
+                raise LoadError(f"{path}: 未列 hook.flow_id {hook['flow_id']!r}")
+        if "flow_ids" in hook:
+            fids = hook["flow_ids"]
+            if not isinstance(fids, list) or len(fids) < 2 or any(f not in FLOW_IDS for f in fids):
+                raise LoadError(f"{path}: 非法 hook.flow_ids {fids!r}")
         if hook.get("slot") not in {"simultaneous", "resolve", "after"}:
             raise LoadError(f"{path}: 未知 slot")
         if hook.get("slot") == "resolve" and "timing_word" in hook:
             raise LoadError(f"{path}: resolve 不写 timing_word")
-        extra_h = set(hook) - {"flow_id", "primitive", "window", "step", "slot", "timing_word"}
+        extra_h = set(hook) - {"flow_id", "flow_ids", "primitive", "window", "step", "slot", "timing_word"}
         if extra_h:
             raise LoadError(f"{path}: hook 未知字段 {extra_h}")
     elif not (
@@ -1526,13 +1636,72 @@ def load_val(val: Any, path: str) -> None:
     if key == "count":
         load_set_spec(inner["set"] if isinstance(inner, dict) and "set" in inner else inner, path)
         return
-    if key in {"mul", "sub"}:
+    if key in {"add", "mul", "sub"}:
         load_val(inner[0], path)
         load_val(inner[1], path)
         return
     if key in {"memory", "proj", "char", "causing", "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set"}:
         return
     raise LoadError(f"{path}: 未知 Val {key}")
+
+
+PRIMITIVE_SCHEMAS: dict[str, tuple[set[str], set[str] | None]] = {
+    "move_card": ({"card", "to"}, {"card", "to", "index"}),
+    "transfer_marker": ({"kind", "amount", "from", "to"}, {"kind", "amount", "from", "to"}),
+    "set_face": ({"card", "face"}, {"card", "face"}),
+    "set_exhausted": ({"card", "exhausted"}, {"card", "exhausted"}),
+    "swap_places": ({"a", "b"}, {"a", "b"}),
+    "shuffle": ({"region"}, {"region"}),
+    "chronicle_log": ({"text"}, {"text", "round"}),
+    "chronicle_remember": ({"key", "value"}, {"key", "value"}),
+    "register": ({"lifetime"}, None),
+    "unregister": (set(), None),
+}
+
+
+def _validate_primitive_args(prim: str, val: dict[str, Any], path: str) -> None:
+    for pk, pv in val.items():
+        if pv is None:
+            raise LoadError(f"{path}: {prim}.{pk} 不能为 null")
+    if prim == "unregister" and not val:
+        raise LoadError(f"{path}: unregister 参数不能空")
+    req, allowed = PRIMITIVE_SCHEMAS[prim]
+    missing = req - set(val)
+    if missing:
+        raise LoadError(f"{path}: {prim} 缺必填参数 {sorted(missing)}")
+    if allowed is not None:
+        extra = set(val) - allowed
+        if extra:
+            raise LoadError(f"{path}: {prim} 含未允许参数 {sorted(extra)}")
+
+
+def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
+    for pk, pv in env.items():
+        if pv is None:
+            raise LoadError(f"{path}: {fid} env.{pk} 不能为 null")
+    if fid == "seq.effect.discard_card":
+        if "destination" not in env:
+            raise LoadError(f"{path}: seq.effect.discard_card 缺 destination")
+        if not ({"card", "cards", "from"} & set(env)):
+            raise LoadError(f"{path}: seq.effect.discard_card 缺 card/cards/from")
+        if "zone" in env:
+            raise LoadError(f"{path}: seq.effect.discard_card 禁旧键 zone")
+    elif fid == "seq.effect.search":
+        banned = {"shuffle", "area", "filter_trait", "then_draw", "take_count"} & set(env)
+        if banned:
+            raise LoadError(f"{path}: seq.effect.search 禁旧键 {sorted(banned)}（洗牌请走 seq.effect.shuffle）")
+    elif fid == "seq.effect.deal":
+        missing = {"kind", "amount", "target"} - set(env)
+        if missing:
+            raise LoadError(f"{path}: seq.effect.deal 缺必填参数 {sorted(missing)}")
+        if "redirect_friendly_fire" in env:
+            raise LoadError(f"{path}: seq.effect.deal 禁糖键 redirect_friendly_fire")
+    elif fid == "seq.effect.heal":
+        missing = {"kind", "amount", "target"} - set(env)
+        if missing:
+            raise LoadError(f"{path}: seq.effect.heal 缺必填参数 {sorted(missing)}")
+        if "investigator" in env:
+            raise LoadError(f"{path}: seq.effect.heal 禁 investigator（用 target）")
 
 
 def load_eff(node: Any, path: str, in_skill: bool) -> None:
@@ -1545,6 +1714,7 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
     if key in PRIMITIVES:
         if not isinstance(val, dict):
             raise LoadError(f"{path}: 原语参数须对象")
+        _validate_primitive_args(key, val, path)
         for ev in val.values():
             load_env_value(ev, path)
         return
@@ -1555,7 +1725,9 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
         extra = set(val) - {"flow_id", "env", "inserts"}
         if extra:
             raise LoadError(f"{path}: flow 未知字段 {extra}")
-        for ev in (val.get("env") or {}).values():
+        env_map = val.get("env") or {}
+        _validate_flow_args(fid, env_map, path)
+        for ev in env_map.values():
             load_env_value(ev, path)
         if "inserts" in val:
             if fid != "seq.skill_test":
@@ -1649,12 +1821,14 @@ def load_set_spec(spec: Any, path: str) -> None:
     if extra:
         raise LoadError(f"{path}: 集合未知键 {extra}")
     for key, val in spec.items():
-        if key in {"at", "in", "owned_by", "controlled_by", "controls", "host", "other_than", "engaged_with", "nearest_by_path_from", "farthest_by_path_from"}:
+        if key in {"at", "in", "owned_by", "owns", "controlled_by", "controls", "host", "other_than", "engaged_with", "nearest_by_path_from", "farthest_by_path_from"}:
             load_val(val, path) if not (isinstance(val, dict) and ("entity" in val or "matching" in val or "set" in val)) else load_set_spec(val, path)
 
 
 def load_env_value(val: Any, path: str) -> None:
-    if val is None or isinstance(val, (int, bool, str)):
+    if val is None:
+        raise LoadError(f"{path}: env 值不能为 null")
+    if isinstance(val, (int, bool, str)):
         return
     if isinstance(val, list):
         for item in val:
@@ -1664,7 +1838,7 @@ def load_env_value(val: Any, path: str) -> None:
         if len(val) == 1 and next(iter(val)) in {
             "lit", "ref", "step", "location_of", "controller_of", "zone_of", "zone_class",
             "threat_area_of", "connecting_to", "connected_to", "prey_designated_target",
-            "each_in", "count", "mul", "sub", "memory", "proj", "char", "causing",
+            "each_in", "count", "add", "mul", "sub", "memory", "proj", "char", "causing",
             "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set",
         }:
             load_val(val, path)
@@ -1676,7 +1850,7 @@ def load_env_value(val: Any, path: str) -> None:
 
 
 def load_file(path: Path) -> list[dict[str, Any]]:
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise LoadError(f"{path}: 顶层须数组")
     for i, ability in enumerate(data):
@@ -1703,7 +1877,7 @@ def dump_json(data: Any) -> str:
 
 def sync_fences(md_name: str, abilities: list[dict[str, Any]]) -> None:
     path = DOCS / md_name
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     fences = list(re.finditer(r"```json\n(.*?)```", text, flags=re.S))
     if md_name == "fp-instruction-translation.md":
         return
@@ -1718,12 +1892,12 @@ def sync_fences(md_name: str, abilities: list[dict[str, Any]]) -> None:
         out.append("\n```")
         last = fence.end()
     out.append(text[last:])
-    path.write_text("".join(out))
+    path.write_text("".join(out), encoding="utf-8", newline="\n")
 
 
 def sync_instruction_fences(abilities: list[dict[str, Any]]) -> None:
     path = DOCS / "fp-instruction-translation.md"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     fences = list(re.finditer(r"```json\n(.*?)```", text, flags=re.S))
     by_id = {a["ability_id"]: a for a in abilities}
     out = []
@@ -1742,7 +1916,7 @@ def sync_instruction_fences(abilities: list[dict[str, Any]]) -> None:
             out.append("\n```")
             last = fence.end()
     out.append(text[last:])
-    path.write_text("".join(out))
+    path.write_text("".join(out), encoding="utf-8", newline="\n")
 
 
 def compile_all(write: bool) -> dict[str, list[dict[str, Any]]]:
@@ -1755,7 +1929,7 @@ def compile_all(write: bool) -> dict[str, list[dict[str, Any]]]:
         for i, ability in enumerate(parsed):
             load_ability(ability, f"{js}[{i}]")
         if write:
-            (DOCS / js).write_text(raw)
+            (DOCS / js).write_text(raw, encoding="utf-8", newline="\n")
     if write:
         for md, js in FENCES:
             sync_fences(md, compiled[js])
@@ -1777,7 +1951,7 @@ def main() -> int:
         print(f"{js}: {len(abilities)}")
     if args.check and not args.write:
         for md, js, ids in TARGETS:
-            current = json.loads((DOCS / js).read_text())
+            current = json.loads((DOCS / js).read_text(encoding="utf-8"))
             if current != compiled[js]:
                 print(f"{js}: 与文本 IR 编译结果不一致", file=sys.stderr)
                 return 1

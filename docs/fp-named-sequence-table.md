@@ -209,7 +209,8 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 
 | 指代 | 简中 | 边界 | 现行 id |
 |---|---|---|---|
-| Mythos phase | 神话阶段 | 信封。1.1 开始，1.5 结束。里面跑放置毁灭、检查阈值、抽遭遇牌 | `seq.mythos` |
+| Round | 一轮 | 信封。`round_begins` 开始，一轮游标依次指向阶段信封（第一轮直接指向调查），`round_ends` 结束并卸 `until_end_of_round`。与具体阶段解耦，跳过神话或维护阶段不丢失轮次时点 | `seq.round` |
+| Mythos phase | 神话阶段 | 信封。`phase_begins` 开始，`phase_ends` 结束。里面跑 `place_doom`、检查阈值、`draw_encounter` | `seq.mythos` |
 | Place 1 doom on the current agenda | 在当前密谋上放置 1 毁灭 | 仅神话 1.2。写入是搬毁灭标记 | — |
 | Check doom threshold | 检查毁灭阈值 | 神话 1.3。达标则推进当前密谋 | `seq.mythos.check_doom_threshold` |
 | Advance | 推进 | 推进当前场景或当前密谋。清该牌上的标记；推进密谋时另清场上全部毁灭。翻面、读背面、换下一张。花费线索、毁灭阈值、卡面指示是入口，不拆序列 | `seq.advance` |
@@ -258,7 +259,8 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 | `seq.draw.empty_piles_defeated` | 删出命名。双空留在抽牌内，再走击败 |
 | `seq.encounter.resolve_card` | 删出命名。路由 |
 | `seq.enemy.3_2` · `seq.enemy.phase_attacks` · `seq.enemy.resolve_location` | 删出命名。步骤壳或辅助 |
-| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 新钉。四个阶段信封 |
+| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 新钉。四个阶段信封（具名步 `phase_begins` / … / `phase_ends`） |
+| `seq.round` | 新钉。一轮信封（`round_begins` / 阶段游标 / `round_ends`） |
 | `seq.framework.phase_boundary` | 删出命名。阶段开始 / 结束是对应阶段信封的时点 |
 | `seq.ability.resolve` · `seq.initiation.resolve` | 旧工程帧。发起、perform 改钉 `seq.initiation` · `seq.perform` |
 | `seq.effect.deal.assignable` | 删出命名。分配窗 |

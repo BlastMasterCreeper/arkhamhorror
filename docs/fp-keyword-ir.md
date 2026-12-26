@@ -65,7 +65,7 @@ ability hunter:arm : keyword {
     register(
       lifetime: while_in_play,
       bearer: subject,
-      listener_fire: { flow_id: seq.enemy, slot: simultaneous, timing_word: at },
+      listener_fire: { flow_id: seq.enemy, step: hunter_move, slot: simultaneous, timing_word: at },
       fires: "hunter:move"
     )
   }
@@ -80,7 +80,7 @@ ability hunter:arm : keyword {
 
 ```text
 ability hunter:move : keyword {
-  on seq.enemy at
+  on seq.enemy step hunter_move at
 
   when subject.exhausted == false
     && subject.engaged == false
@@ -89,7 +89,7 @@ ability hunter:move : keyword {
     if proj(subject, prey_only_mounted) == true {
       let hunter_related = (location at prey_designated_target(subject))
     } else {
-      let hunter_related = (location at investigator)
+      let hunter_related = (location at each(investigator))
     }
     let hunter_nearest = location in hunter_related nearest from (location at subject)
     if count(location in hunter_nearest) > 1 {
@@ -127,7 +127,7 @@ ability patrol:arm : keyword {
     register(
       lifetime: while_in_play,
       bearer: subject,
-      listener_fire: { flow_id: seq.enemy, slot: simultaneous, timing_word: at },
+      listener_fire: { flow_id: seq.enemy, step: hunter_move, slot: simultaneous, timing_word: at },
       fires: "patrol:move"
     )
   }
@@ -142,7 +142,7 @@ ability patrol:arm : keyword {
 
 ```text
 ability patrol:move : keyword {
-  on seq.enemy at
+  on seq.enemy step hunter_move at
 
   when subject.exhausted == false
     && subject.engaged == false
@@ -576,16 +576,17 @@ ability massive:no_threat_area : keyword {
 
 ```text
 ability massive:phase_attacks : keyword {
-  on seq.enemy resolve
+  on seq.enemy step engaged_attacks resolve
 
   when subject.exhausted == false
   effects {
-    candidates massive_targets from investigator at (location at subject)
-    seq.enemy.attack(
-      attack_kind: phase,
-      enemy: subject,
-      investigator: massive_targets
-    )
+    repeat massive_target in (investigator at (location at subject)) {
+      seq.enemy.attack(
+        attack_kind: phase,
+        enemy: subject,
+        investigator: massive_target
+      )
+    }
   }
 }
 ```
@@ -598,7 +599,7 @@ ability massive:phase_attacks : keyword {
 
 ```text
 ability massive:exhaust_after_all : keyword {
-  on seq.enemy after
+  on seq.enemy step engaged_attacks after
 
   when subject.exhausted == false
   effects {
@@ -739,14 +740,16 @@ ability elusive:flee : keyword {
 
   when subject.exhausted == false
   effects {
-    candidates flee_location from location distance_to(location at subject) == 1
-    seq.effect.move(
-      move_kind: move,
-      subject_kind: enemy,
-      subject: subject,
-      destination: flee_location,
-      disengage_all: true
-    )
+    {
+      candidates flee_location from location distance_to(location at subject) == 1
+      seq.effect.move(
+        move_kind: move,
+        subject_kind: enemy,
+        subject: subject,
+        destination: flee_location,
+        disengage_all: true
+      )
+    }
     then
     seq.effect.exhaust(card: subject)
   }
@@ -792,7 +795,6 @@ ability doomed:place_doom : keyword {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: current_agenda,
       from: "$supply",
       to: current_agenda
     )

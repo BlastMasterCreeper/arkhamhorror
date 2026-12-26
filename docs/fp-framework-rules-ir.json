@@ -45,55 +45,45 @@
     "costs": [],
     "effects": [
       {
-        "then": {
-          "before": {
-            "query": {
-              "bind_key": "already_placed",
-              "val": {
-                "each_in": {
-                  "entity": "card",
-                  "card_types": [
-                    "investigator"
-                  ],
-                  "zones": [
-                    "play_area"
-                  ]
-                }
-              }
+        "query": {
+          "bind_key": "already_placed",
+          "val": {
+            "each_in": {
+              "entity": "card",
+              "card_types": [
+                "investigator"
+              ],
+              "zones": [
+                "play_area"
+              ]
             }
-          },
-          "then": {
-            "then": {
-              "before": {
-                "candidates": {
-                  "bind_key": "picked_investigator",
-                  "filter": {
-                    "entity": "card",
-                    "in": {
-                      "set": "campaign_investigator_cards"
-                    },
-                    "other_than": {
-                      "memory": {
-                        "key": "already_placed"
-                      }
-                    }
-                  }
-                }
-              },
-              "then": {
-                "move_card": {
-                  "card": {
-                    "each_in": {
-                      "memory": {
-                        "key": "picked_investigator"
-                      }
-                    }
-                  },
-                  "to": "play_area"
-                }
+          }
+        }
+      },
+      {
+        "candidates": {
+          "bind_key": "picked_investigator",
+          "filter": {
+            "entity": "card",
+            "in": {
+              "set": "campaign_investigator_cards"
+            },
+            "other_than": {
+              "memory": {
+                "key": "already_placed"
               }
             }
           }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "picked_investigator"
+            }
+          },
+          "to": "play_area"
         }
       }
     ]
@@ -179,10 +169,8 @@
           "lifetime": "while_in_campaign",
           "stat": "lead",
           "bearer": {
-            "each_in": {
-              "memory": {
-                "key": "lead_investigator"
-              }
+            "memory": {
+              "key": "lead_investigator"
             }
           }
         }
@@ -407,15 +395,40 @@
     "costs": [],
     "effects": [
       {
+        "query": {
+          "bind_key": "agenda_cards",
+          "val": {
+            "each_in": {
+              "entity": "card",
+              "zones": [
+                "set_aside"
+              ],
+              "card_types": [
+                "agenda"
+              ]
+            }
+          }
+        }
+      },
+      {
         "then": {
           "before": {
             "set_face": {
-              "card": null,
+              "card": {
+                "memory": {
+                  "key": "agenda_cards"
+                }
+              },
               "face": "a"
             }
           },
           "then": {
             "move_card": {
+              "card": {
+                "memory": {
+                  "key": "agenda_cards"
+                }
+              },
               "to": "agenda_deck"
             }
           }
@@ -437,15 +450,40 @@
     "costs": [],
     "effects": [
       {
+        "query": {
+          "bind_key": "act_cards",
+          "val": {
+            "each_in": {
+              "entity": "card",
+              "zones": [
+                "set_aside"
+              ],
+              "card_types": [
+                "act"
+              ]
+            }
+          }
+        }
+      },
+      {
         "then": {
           "before": {
             "set_face": {
-              "card": null,
+              "card": {
+                "memory": {
+                  "key": "act_cards"
+                }
+              },
               "face": "a"
             }
           },
           "then": {
             "move_card": {
+              "card": {
+                "memory": {
+                  "key": "act_cards"
+                }
+              },
               "to": "act_deck"
             }
           }
@@ -467,15 +505,40 @@
     "costs": [],
     "effects": [
       {
+        "query": {
+          "bind_key": "reference_card",
+          "val": {
+            "each_in": {
+              "entity": "card",
+              "zones": [
+                "set_aside"
+              ],
+              "card_types": [
+                "scenario_reference"
+              ]
+            }
+          }
+        }
+      },
+      {
         "then": {
           "before": {
             "set_face": {
-              "card": null,
+              "card": {
+                "memory": {
+                  "key": "reference_card"
+                }
+              },
               "face": "a"
             }
           },
           "then": {
             "move_card": {
+              "card": {
+                "memory": {
+                  "key": "reference_card"
+                }
+              },
               "to": "scenario_reference"
             }
           }
@@ -537,10 +600,8 @@
                     "flow_id": "seq.effect.revelation",
                     "env": {
                       "investigator": {
-                        "each_in": {
-                          "memory": {
-                            "key": "current_investigator"
-                          }
+                        "memory": {
+                          "key": "current_investigator"
                         }
                       }
                     }
@@ -558,19 +619,12 @@
     "ability_id": "framework:round_begin",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.mythos",
-      "slot": "simultaneous",
-      "timing_word": "at"
+      "flow_id": "seq.round",
+      "step": "round_begins",
+      "slot": "resolve"
     },
     "condition": {
-      "eq": [
-        {
-          "step": "boundary"
-        },
-        {
-          "lit": "begins"
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
@@ -590,19 +644,13 @@
           "then": {
             "flow": {
               "flow_id": "seq.investigation",
-              "env": {
-                "phase": "investigation",
-                "boundary": "begins"
-              }
+              "env": {}
             }
           },
           "else": {
             "flow": {
               "flow_id": "seq.mythos",
-              "env": {
-                "phase": "mythos",
-                "boundary": "begins"
-              }
+              "env": {}
             }
           }
         }
@@ -614,31 +662,11 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.mythos",
+      "step": "phase_begins",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "lit": "mythos"
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "begins"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
@@ -666,7 +694,6 @@
         "transfer_marker": {
           "kind": "doom",
           "amount": 1,
-          "target": "current_agenda",
           "from": "$supply",
           "to": "current_agenda"
         }
@@ -721,22 +748,9 @@
             }
           },
           "then": {
-            "then": {
-              "before": {
-                "transfer_marker": {
-                  "kind": "doom",
-                  "amount": 0,
-                  "target": "clear_all_in_play",
-                  "from": "$supply",
-                  "to": "clear_all_in_play"
-                }
-              },
-              "then": {
-                "flow": {
-                  "flow_id": "seq.advance",
-                  "env": {}
-                }
-              }
+            "flow": {
+              "flow_id": "seq.advance",
+              "env": {}
             }
           },
           "else": {
@@ -760,40 +774,204 @@
     "costs": [],
     "effects": [
       {
-        "then": {
-          "before": {
-            "flow": {
-              "flow_id": "seq.act_agenda.resolve_back",
-              "env": {
-                "kind": "agenda"
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "proj": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "field": "card_type"
+                }
+              },
+              {
+                "lit": "agenda"
               }
-            }
+            ]
           },
           "then": {
-            "then": {
-              "before": {
-                "and": {
-                  "left": {
-                    "move_card": {
-                      "card": "current_agenda",
-                      "to": "removed_from_game"
+            "seq": [
+              {
+                "repeat": {
+                  "over": {
+                    "each_in": {
+                      "entity": "card",
+                      "zones": [
+                        "play_area"
+                      ]
                     }
                   },
-                  "right": {
-                    "set_face": {
-                      "card": "next_agenda",
-                      "face": "a"
+                  "bind_key": "doom_card",
+                  "body": [
+                    {
+                      "if": {
+                        "pred": {
+                          "cmp": {
+                            "left": {
+                              "char": {
+                                "of": {
+                                  "memory": {
+                                    "key": "doom_card"
+                                  }
+                                },
+                                "name": "doom"
+                              }
+                            },
+                            "op": "gt",
+                            "right": {
+                              "lit": 0
+                            }
+                          }
+                        },
+                        "then": {
+                          "transfer_marker": {
+                            "kind": "doom",
+                            "amount": {
+                              "char": {
+                                "of": {
+                                  "memory": {
+                                    "key": "doom_card"
+                                  }
+                                },
+                                "name": "doom"
+                              }
+                            },
+                            "from": {
+                              "memory": {
+                                "key": "doom_card"
+                              }
+                            },
+                            "to": "$supply"
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "then": {
+                  "before": {
+                    "flow": {
+                      "flow_id": "seq.act_agenda.resolve_back",
+                      "env": {
+                        "kind": "agenda"
+                      }
+                    }
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "move_card": {
+                          "card": "current_agenda",
+                          "to": "removed_from_game"
+                        }
+                      },
+                      "right": {
+                        "then": {
+                          "before": {
+                            "set_face": {
+                              "card": "next_agenda",
+                              "face": "a"
+                            }
+                          },
+                          "then": {
+                            "move_card": {
+                              "card": "next_agenda",
+                              "to": "current_agenda"
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }
+              }
+            ]
+          },
+          "else": {
+            "seq": [
+              {
+                "if": {
+                  "pred": {
+                    "cmp": {
+                      "left": {
+                        "char": {
+                          "of": {
+                            "lit": "current_act"
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "op": "gt",
+                      "right": {
+                        "lit": 0
+                      }
+                    }
+                  },
+                  "then": {
+                    "transfer_marker": {
+                      "kind": "clue",
+                      "amount": {
+                        "char": {
+                          "of": {
+                            "lit": "current_act"
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "from": "current_act",
+                      "to": "$supply"
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
               },
-              "then": {
-                "move_card": {
-                  "card": "next_agenda",
-                  "to": "current_agenda"
+              {
+                "then": {
+                  "before": {
+                    "flow": {
+                      "flow_id": "seq.act_agenda.resolve_back",
+                      "env": {
+                        "kind": "act"
+                      }
+                    }
+                  },
+                  "then": {
+                    "and": {
+                      "left": {
+                        "move_card": {
+                          "card": "current_act",
+                          "to": "removed_from_game"
+                        }
+                      },
+                      "right": {
+                        "then": {
+                          "before": {
+                            "set_face": {
+                              "card": "next_act",
+                              "face": "a"
+                            }
+                          },
+                          "then": {
+                            "move_card": {
+                              "card": "next_act",
+                              "to": "current_act"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
-            }
+            ]
           }
         }
       }
@@ -828,10 +1006,8 @@
                 "env": {
                   "amount": 1,
                   "investigator": {
-                    "each_in": {
-                      "memory": {
-                        "key": "mythos_investigator"
-                      }
+                    "memory": {
+                      "key": "mythos_investigator"
                     }
                   },
                   "source": "encounter_deck"
@@ -849,37 +1025,19 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.mythos",
+      "step": "phase_ends",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "lit": "mythos"
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "ends"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
     "effects": [
       {
-        "pass": null
+        "unregister": {
+          "lifetime": "end_of_phase"
+        }
       }
     ]
   },
@@ -888,31 +1046,11 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.investigation",
+      "step": "phase_begins",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "lit": "investigation"
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "begins"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
@@ -931,50 +1069,27 @@
       "slot": "resolve"
     },
     "condition": {
-      "eq": [
-        {
-          "step": "boundary"
-        },
-        {
-          "lit": "begins"
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
     "effects": [
       {
         "candidates": {
-          "bind_key": "active_investigator",
+          "bind_key": "next_turn_investigator",
           "filter": {
             "entity": "investigator"
           }
         }
       },
       {
-        "then": {
-          "before": {
-            "pass": null
-          },
-          "then": {
-            "transfer_marker": {
-              "kind": "action",
-              "amount": 3,
-              "from": "$supply",
-              "to": {
-                "each_in": {
-                  "memory": {
-                    "key": "active_investigator"
-                  }
-                }
-              },
-              "investigator": {
-                "each_in": {
-                  "memory": {
-                    "key": "active_investigator"
-                  }
-                }
-              }
+        "transfer_marker": {
+          "kind": "action",
+          "amount": 3,
+          "from": "$supply",
+          "to": {
+            "memory": {
+              "key": "next_turn_investigator"
             }
           }
         }
@@ -1039,8 +1154,7 @@
             "flow": {
               "flow_id": "seq.investigation",
               "env": {
-                "step": "turn_ends",
-                "boundary": "ends"
+                "step": "turn_ends"
               }
             }
           },
@@ -1049,10 +1163,8 @@
               "flow_id": "seq.initiation",
               "env": {
                 "action_type": {
-                  "each_in": {
-                    "memory": {
-                      "key": "chosen_action"
-                    }
+                  "memory": {
+                    "key": "chosen_action"
                   }
                 }
               }
@@ -1067,36 +1179,51 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.investigation",
-      "step": "turn_begins",
+      "step": "turn_ends",
       "slot": "resolve"
     },
     "condition": {
-      "eq": [
-        {
-          "step": "boundary"
-        },
-        {
-          "lit": "ends"
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
     "effects": [
       {
-        "transfer_marker": {
-          "kind": "action",
-          "amount": {
-            "char": {
-              "of": {
-                "ref": "active_investigator"
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "char": {
+                  "of": {
+                    "ref": "active_investigator"
+                  },
+                  "name": "actions_remaining"
+                }
               },
-              "name": "actions_remaining"
+              "op": "gt",
+              "right": {
+                "lit": 0
+              }
             }
           },
-          "from": "active_investigator",
-          "to": "$supply",
-          "investigator": "active_investigator"
+          "then": {
+            "transfer_marker": {
+              "kind": "action",
+              "amount": {
+                "char": {
+                  "of": {
+                    "ref": "active_investigator"
+                  },
+                  "name": "actions_remaining"
+                }
+              },
+              "from": "active_investigator",
+              "to": "$supply"
+            }
+          },
+          "else": {
+            "pass": null
+          }
         }
       }
     ]
@@ -1106,37 +1233,19 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.investigation",
+      "step": "phase_ends",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "lit": "investigation"
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "ends"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
     "effects": [
       {
-        "pass": null
+        "unregister": {
+          "lifetime": "end_of_phase"
+        }
       }
     ]
   },
@@ -1145,33 +1254,11 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.enemy",
+      "step": "phase_begins",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "each_in": {
-                "entity": "enemy"
-              }
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "begins"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
@@ -1186,139 +1273,11 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.enemy",
+      "step": "hunter_move",
       "slot": "resolve"
     },
     "condition": {
       "always": null
-    },
-    "limit": "unlimited",
-    "costs": [],
-    "effects": [
-      {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "enemy": {
-              "each_in": {
-                "entity": "card",
-                "exhausted": false,
-                "engaged": false
-              }
-            }
-          }
-        }
-      },
-      {
-        "flow": {
-          "flow_id": "seq.effect.move",
-          "env": {
-            "enemy": {
-              "each_in": {
-                "entity": "card",
-                "exhausted": false,
-                "engaged": false
-              }
-            }
-          }
-        }
-      }
-    ]
-  },
-  {
-    "ability_id": "framework:enemy_3_3",
-    "ability_kind": "forced",
-    "hook": {
-      "flow_id": "seq.enemy",
-      "slot": "resolve"
-    },
-    "condition": {
-      "always": null
-    },
-    "limit": "unlimited",
-    "costs": [],
-    "effects": [
-      {
-        "candidates": {
-          "bind_key": "attack_order",
-          "filter": {
-            "entity": "enemy",
-            "exhausted": false,
-            "engaged_with": {
-              "step": "investigator"
-            }
-          }
-        }
-      },
-      {
-        "then": {
-          "before": {
-            "flow": {
-              "flow_id": "seq.enemy.attack",
-              "env": {
-                "attack_kind": "phase",
-                "enemy": {
-                  "each_in": {
-                    "memory": {
-                      "key": "attack_order"
-                    }
-                  }
-                },
-                "investigator": {
-                  "step": "investigator"
-                }
-              }
-            }
-          },
-          "then": {
-            "flow": {
-              "flow_id": "seq.effect.exhaust",
-              "env": {
-                "card": {
-                  "each_in": {
-                    "memory": {
-                      "key": "attack_order"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    ]
-  },
-  {
-    "ability_id": "framework:enemy_3_4",
-    "ability_kind": "forced",
-    "hook": {
-      "flow_id": "seq.enemy",
-      "slot": "resolve"
-    },
-    "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "each_in": {
-                "entity": "enemy"
-              }
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "ends"
-            }
-          ]
-        }
-      ]
     },
     "limit": "unlimited",
     "costs": [],
@@ -1329,35 +1288,132 @@
     ]
   },
   {
+    "ability_id": "framework:enemy_3_3",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "engaged_attacks",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "repeat": {
+          "until": {
+            "eq": [
+              {
+                "count": {
+                  "set": {
+                    "each_in": {
+                      "entity": "enemy",
+                      "exhausted": false,
+                      "engaged_with": {
+                        "step": "investigator"
+                      },
+                      "keyword_exclude": [
+                        "massive"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "lit": 0
+              }
+            ]
+          },
+          "body": [
+            {
+              "then": {
+                "before": {
+                  "group": [
+                    {
+                      "candidates": {
+                        "bind_key": "attack_order",
+                        "filter": {
+                          "entity": "enemy",
+                          "exhausted": false,
+                          "engaged_with": {
+                            "step": "investigator"
+                          },
+                          "keyword_exclude": [
+                            "massive"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "flow": {
+                        "flow_id": "seq.enemy.attack",
+                        "env": {
+                          "attack_kind": "phase",
+                          "enemy": {
+                            "memory": {
+                              "key": "attack_order"
+                            }
+                          },
+                          "investigator": {
+                            "step": "investigator"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.effect.exhaust",
+                    "env": {
+                      "card": {
+                        "memory": {
+                          "key": "attack_order"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "framework:enemy_3_4",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.enemy",
+      "step": "phase_ends",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "unregister": {
+          "lifetime": "end_of_phase"
+        }
+      }
+    ]
+  },
+  {
     "ability_id": "framework:upkeep_4_1",
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.upkeep",
+      "step": "phase_begins",
       "slot": "resolve"
     },
     "condition": {
-      "all": [
-        {
-          "eq": [
-            {
-              "step": "phase"
-            },
-            {
-              "lit": "upkeep"
-            }
-          ]
-        },
-        {
-          "eq": [
-            {
-              "step": "boundary"
-            },
-            {
-              "lit": "begins"
-            }
-          ]
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
@@ -1455,10 +1511,8 @@
                     "env": {
                       "amount": 1,
                       "investigator": {
-                        "each_in": {
-                          "memory": {
-                            "key": "upkeep_investigator"
-                          }
+                        "memory": {
+                          "key": "upkeep_investigator"
                         }
                       },
                       "source": {
@@ -1563,9 +1617,18 @@
           "env": {
             "from": "hand",
             "cards": {
+              "memory": {
+                "key": "discard_to_limit"
+              }
+            },
+            "destination": {
               "each_in": {
-                "memory": {
-                  "key": "discard_to_limit"
+                "entity": "region",
+                "zones": [
+                  "investigator_discard"
+                ],
+                "host": {
+                  "ref": "controller"
                 }
               }
             }
@@ -1579,38 +1642,39 @@
     "ability_kind": "forced",
     "hook": {
       "flow_id": "seq.upkeep",
-      "slot": "simultaneous",
-      "timing_word": "at"
+      "step": "phase_ends",
+      "slot": "resolve"
     },
     "condition": {
-      "eq": [
-        {
-          "step": "boundary"
-        },
-        {
-          "lit": "ends"
-        }
-      ]
+      "always": null
     },
     "limit": "unlimited",
     "costs": [],
     "effects": [
       {
-        "and": {
-          "left": {
-            "flow": {
-              "flow_id": "seq.upkeep",
-              "env": {
-                "phase": "upkeep",
-                "boundary": "ends"
-              }
-            }
-          },
-          "right": {
-            "unregister": {
-              "lifetime": "until_end_of_round"
-            }
-          }
+        "unregister": {
+          "lifetime": "end_of_phase"
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "framework:round_end",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.round",
+      "step": "round_ends",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "unregister": {
+          "lifetime": "until_end_of_round"
         }
       }
     ]
@@ -1894,6 +1958,9 @@
                   "then": {
                     "before": {
                       "move_card": {
+                        "card": {
+                          "step": "subject"
+                        },
                         "to": "transit"
                       }
                     },
@@ -2070,79 +2137,166 @@
             }
           },
           "then": {
-            "candidates": {
-              "bind_key": "mulligan_cards",
-              "filter": {
-                "entity": "card",
-                "in": {
-                  "each_in": {
-                    "entity": "region",
-                    "zones": [
-                      "hand"
-                    ],
-                    "host": {
-                      "step": "investigator"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      {
-        "then": {
-          "before": {
-            "if": {
-              "pred": {
-                "eq": [
+            "then": {
+              "before": {
+                "group": [
                   {
-                    "count": {
-                      "set": {
-                        "memory": {
-                          "key": "mulligan_cards"
+                    "candidates": {
+                      "bind_key": "mulligan_cards",
+                      "filter": {
+                        "entity": "card",
+                        "in": {
+                          "each_in": {
+                            "entity": "region",
+                            "zones": [
+                              "hand"
+                            ],
+                            "host": {
+                              "step": "investigator"
+                            }
+                          }
                         }
                       }
                     }
                   },
                   {
-                    "lit": 0
-                  }
-                ]
-              },
-              "then": {
-                "empty": null
-              },
-              "else": {
-                "then": {
-                  "before": {
-                    "move_card": {
-                      "card": {
-                        "each_in": {
-                          "memory": {
-                            "key": "mulligan_cards"
-                          }
-                        }
-                      },
-                      "to": "mulligan_aside"
-                    }
-                  },
-                  "then": {
-                    "repeat": {
-                      "until": {
-                        "any": [
+                    "if": {
+                      "pred": {
+                        "eq": [
                           {
-                            "eq": [
-                              {
-                                "count": {
-                                  "set": {
-                                    "each_in": {
-                                      "entity": "card",
-                                      "in": {
+                            "count": {
+                              "set": {
+                                "memory": {
+                                  "key": "mulligan_cards"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "lit": 0
+                          }
+                        ]
+                      },
+                      "then": {
+                        "empty": null
+                      },
+                      "else": {
+                        "then": {
+                          "before": {
+                            "move_card": {
+                              "card": {
+                                "memory": {
+                                  "key": "mulligan_cards"
+                                }
+                              },
+                              "to": "mulligan_aside"
+                            }
+                          },
+                          "then": {
+                            "repeat": {
+                              "until": {
+                                "any": [
+                                  {
+                                    "eq": [
+                                      {
+                                        "count": {
+                                          "set": {
+                                            "each_in": {
+                                              "entity": "card",
+                                              "in": {
+                                                "each_in": {
+                                                  "entity": "region",
+                                                  "zones": [
+                                                    "hand"
+                                                  ],
+                                                  "host": {
+                                                    "step": "investigator"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "step": "amount"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "all": [
+                                      {
+                                        "eq": [
+                                          {
+                                            "count": {
+                                              "set": {
+                                                "each_in": {
+                                                  "entity": "card",
+                                                  "in": {
+                                                    "each_in": {
+                                                      "entity": "region",
+                                                      "zones": [
+                                                        "investigator_deck"
+                                                      ],
+                                                      "host": {
+                                                        "step": "investigator"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "lit": 0
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "eq": [
+                                          {
+                                            "count": {
+                                              "set": {
+                                                "each_in": {
+                                                  "entity": "card",
+                                                  "in": {
+                                                    "each_in": {
+                                                      "entity": "region",
+                                                      "zones": [
+                                                        "investigator_discard"
+                                                      ],
+                                                      "host": {
+                                                        "step": "investigator"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "lit": 0
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              "body": [
+                                {
+                                  "flow": {
+                                    "flow_id": "seq.draw",
+                                    "env": {
+                                      "amount": 1,
+                                      "investigator": {
+                                        "step": "investigator"
+                                      },
+                                      "source": {
                                         "each_in": {
                                           "entity": "region",
                                           "zones": [
-                                            "hand"
+                                            "investigator_deck"
                                           ],
                                           "host": {
                                             "step": "investigator"
@@ -2152,190 +2306,107 @@
                                     }
                                   }
                                 }
-                              },
-                              {
-                                "step": "amount"
-                              }
-                            ]
-                          },
-                          {
-                            "all": [
-                              {
-                                "eq": [
-                                  {
-                                    "count": {
-                                      "set": {
-                                        "each_in": {
-                                          "entity": "card",
-                                          "in": {
-                                            "each_in": {
-                                              "entity": "region",
-                                              "zones": [
-                                                "investigator_deck"
-                                              ],
-                                              "host": {
-                                                "step": "investigator"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "lit": 0
-                                  }
-                                ]
-                              },
-                              {
-                                "eq": [
-                                  {
-                                    "count": {
-                                      "set": {
-                                        "each_in": {
-                                          "entity": "card",
-                                          "in": {
-                                            "each_in": {
-                                              "entity": "region",
-                                              "zones": [
-                                                "investigator_discard"
-                                              ],
-                                              "host": {
-                                                "step": "investigator"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "lit": 0
-                                  }
-                                ]
-                              }
-                            ]
+                              ]
+                            }
                           }
-                        ]
-                      },
-                      "body": [
-                        {
-                          "flow": {
-                            "flow_id": "seq.draw",
-                            "env": {
-                              "amount": 1,
-                              "investigator": {
-                                "step": "investigator"
-                              },
-                              "source": {
-                                "each_in": {
-                                  "entity": "region",
-                                  "zones": [
-                                    "investigator_deck"
-                                  ],
-                                  "host": {
-                                    "step": "investigator"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "group": [
+                  {
+                    "query": {
+                      "bind_key": "set_aside_together",
+                      "val": {
+                        "each_in": {
+                          "any_of": [
+                            {
+                              "each_in": {
+                                "entity": "card",
+                                "in": {
+                                  "each_in": {
+                                    "entity": "region",
+                                    "zones": [
+                                      "opening_weakness"
+                                    ],
+                                    "host": {
+                                      "step": "investigator"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "each_in": {
+                                "entity": "card",
+                                "in": {
+                                  "each_in": {
+                                    "entity": "region",
+                                    "zones": [
+                                      "mulligan_aside"
+                                    ],
+                                    "host": {
+                                      "step": "investigator"
+                                    }
                                   }
                                 }
                               }
                             }
-                          }
+                          ]
                         }
-                      ]
+                      }
                     }
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "query": {
-              "bind_key": "set_aside_together",
-              "val": {
-                "each_in": {
-                  "any_of": [
-                    {
-                      "each_in": {
-                        "entity": "card",
-                        "in": {
-                          "each_in": {
-                            "entity": "region",
-                            "zones": [
-                              "opening_weakness"
-                            ],
-                            "host": {
-                              "step": "investigator"
+                  },
+                  {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "count": {
+                              "set": {
+                                "memory": {
+                                  "key": "set_aside_together"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "lit": 0
+                          }
+                        ]
+                      },
+                      "then": {
+                        "empty": null
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.shuffle",
+                          "env": {
+                            "region": {
+                              "each_in": {
+                                "entity": "region",
+                                "zones": [
+                                  "investigator_deck"
+                                ],
+                                "host": {
+                                  "step": "investigator"
+                                }
+                              }
+                            },
+                            "from": {
+                              "memory": {
+                                "key": "set_aside_together"
+                              }
                             }
                           }
                         }
                       }
-                    },
-                    {
-                      "each_in": {
-                        "entity": "card",
-                        "in": {
-                          "each_in": {
-                            "entity": "region",
-                            "zones": [
-                              "mulligan_aside"
-                            ],
-                            "host": {
-                              "step": "investigator"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "eq": [
-              {
-                "count": {
-                  "set": {
-                    "memory": {
-                      "key": "set_aside_together"
                     }
                   }
-                }
-              },
-              {
-                "lit": 0
-              }
-            ]
-          },
-          "then": {
-            "empty": null
-          },
-          "else": {
-            "flow": {
-              "flow_id": "seq.effect.shuffle",
-              "env": {
-                "region": {
-                  "each_in": {
-                    "entity": "region",
-                    "zones": [
-                      "investigator_deck"
-                    ],
-                    "host": {
-                      "step": "investigator"
-                    }
-                  }
-                },
-                "from": {
-                  "each_in": {
-                    "memory": {
-                      "key": "set_aside_together"
-                    }
-                  }
-                }
+                ]
               }
             }
           }
@@ -2567,9 +2638,7 @@
                                         }
                                       },
                                       {
-                                        "each_in": {
-                                          "entity": "enemy"
-                                        }
+                                        "lit": "enemy"
                                       }
                                     ]
                                   },
@@ -2753,10 +2822,8 @@
                     "flow_id": "seq.initiation",
                     "env": {
                       "card": {
-                        "each_in": {
-                          "memory": {
-                            "key": "revelation_card"
-                          }
+                        "memory": {
+                          "key": "revelation_card"
                         }
                       },
                       "ability_kind": "revelation",
@@ -2944,7 +3011,9 @@
                             {
                               "step": "action_type"
                             },
-                            null
+                            {
+                              "lit": "none"
+                            }
                           ]
                         }
                       },
@@ -2997,37 +3066,37 @@
                     ]
                   },
                   "then": {
-                    "seq": [
-                      {
-                        "candidates": {
-                          "bind_key": "aoo_order",
-                          "filter": {
-                            "entity": "enemy",
-                            "exhausted": false,
-                            "engaged_with": {
-                              "ref": "controller"
-                            }
+                    "repeat": {
+                      "over": {
+                        "each_in": {
+                          "entity": "enemy",
+                          "exhausted": false,
+                          "engaged_with": {
+                            "step": "investigator"
                           }
                         }
                       },
-                      {
-                        "flow": {
-                          "flow_id": "seq.enemy.attack",
-                          "env": {
-                            "attack_kind": "opportunity",
-                            "enemy": {
-                              "each_in": {
+                      "bind_key": "aoo_enemy",
+                      "body": [
+                        {
+                          "flow": {
+                            "flow_id": "seq.enemy.attack",
+                            "env": {
+                              "attack_kind": "opportunity",
+                              "enemy": {
                                 "memory": {
-                                  "key": "aoo_order"
+                                  "key": "aoo_enemy"
                                 }
-                              }
-                            },
-                            "investigator": "controller",
-                            "exhaust_after": false
+                              },
+                              "investigator": {
+                                "step": "investigator"
+                              },
+                              "exhaust_after": false
+                            }
                           }
                         }
-                      }
-                    ]
+                      ]
+                    }
                   },
                   "else": {
                     "pass": null
@@ -3119,9 +3188,7 @@
                     }
                   },
                   {
-                    "each_in": {
-                      "entity": "enemy"
-                    }
+                    "lit": "enemy"
                   }
                 ]
               },
@@ -3295,10 +3362,8 @@
                     "flow_id": "seq.initiation",
                     "env": {
                       "card": {
-                        "each_in": {
-                          "memory": {
-                            "key": "reaction_card"
-                          }
+                        "memory": {
+                          "key": "reaction_card"
                         }
                       },
                       "ability_kind": "reaction"
@@ -3333,7 +3398,9 @@
                 {
                   "step": "spawn_at"
                 },
-                null
+                {
+                  "lit": "none"
+                }
               ]
             }
           },
@@ -3403,10 +3470,8 @@
                             "step": "subject"
                           },
                           "to": {
-                            "each_in": {
-                              "memory": {
-                                "key": "spawn_location"
-                              }
+                            "memory": {
+                              "key": "spawn_location"
                             }
                           }
                         }
@@ -3444,9 +3509,7 @@
                           "of": {
                             "step": "subject"
                           },
-                          "field": {
-                            "bind": "spawn_legal"
-                          }
+                          "field": "spawn_legal"
                         }
                       }
                     }
@@ -3501,10 +3564,8 @@
                                 "step": "subject"
                               },
                               "to": {
-                                "each_in": {
-                                  "memory": {
-                                    "key": "spawn_location"
-                                  }
+                                "memory": {
+                                  "key": "spawn_location"
                                 }
                               }
                             }
@@ -3644,9 +3705,7 @@
                                   "of": {
                                     "step": "subject"
                                   },
-                                  "field": {
-                                    "bind": "spawn_legal"
-                                  }
+                                  "field": "spawn_legal"
                                 }
                               }
                             }
@@ -3701,10 +3760,8 @@
                                         "step": "subject"
                                       },
                                       "to": {
-                                        "each_in": {
-                                          "memory": {
-                                            "key": "spawn_location"
-                                          }
+                                        "memory": {
+                                          "key": "spawn_location"
                                         }
                                       }
                                     }
@@ -3791,9 +3848,7 @@
           "step": "subject_kind"
         },
         {
-          "each_in": {
-            "entity": "enemy"
-          }
+          "lit": "enemy"
         }
       ]
     },
@@ -3975,10 +4030,8 @@
             "mode": "effect",
             "placement": "enter_threat",
             "enemy": {
-              "each_in": {
-                "memory": {
-                  "key": "picked_enemy"
-                }
+              "memory": {
+                "key": "picked_enemy"
               }
             },
             "investigator": "controller"
@@ -4097,12 +4150,11 @@
           "flow_id": "seq.effect.move",
           "env": {
             "move_kind": "move",
-            "investigator": "controller",
+            "subject_kind": "investigator",
+            "subject": "controller",
             "destination": {
-              "each_in": {
-                "memory": {
-                  "key": "picked_location"
-                }
+              "memory": {
+                "key": "picked_location"
               }
             }
           }
@@ -4217,10 +4269,8 @@
             "difficulty_bind": "enemy_evade",
             "test_kind": "evasion_attempt",
             "enemy": {
-              "each_in": {
-                "memory": {
-                  "key": "picked_enemy"
-                }
+              "memory": {
+                "key": "picked_enemy"
               }
             }
           },
@@ -4239,10 +4289,8 @@
                         "env": {
                           "mode": "attempt",
                           "enemy": {
-                            "each_in": {
-                              "memory": {
-                                "key": "picked_enemy"
-                              }
+                            "memory": {
+                              "key": "picked_enemy"
                             }
                           }
                         }
@@ -4301,10 +4349,8 @@
             "difficulty_bind": "enemy_fight",
             "test_kind": "attack",
             "enemy": {
-              "each_in": {
-                "memory": {
-                  "key": "picked_enemy"
-                }
+              "memory": {
+                "key": "picked_enemy"
               }
             }
           },
@@ -4324,10 +4370,8 @@
                           "kind": "damage",
                           "amount": 1,
                           "target": {
-                            "each_in": {
-                              "memory": {
-                                "key": "picked_enemy"
-                              }
+                            "memory": {
+                              "key": "picked_enemy"
                             }
                           }
                         }
@@ -4365,7 +4409,7 @@
                               "target": {
                                 "each_in": {
                                   "entity": "investigator",
-                                  "controls": {
+                                  "engaged_with": {
                                     "memory": {
                                       "key": "picked_enemy"
                                     }
@@ -4605,23 +4649,54 @@
     "effects": [
       {
         "candidates": {
-          "bind_key": "committed",
+          "bind_key": "committed_cards",
           "filter": {
             "entity": "card",
-            "zones": [
-              "hand"
-            ]
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "ref": "controller"
+                }
+              }
+            }
           }
         }
       },
       {
-        "move_card": {
-          "to": {
-            "each_in": {
-              "memory": {
-                "key": "committed"
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": {
+                    "memory": {
+                      "key": "committed_cards"
+                    }
+                  }
+                }
+              },
+              "op": "gt",
+              "right": {
+                "lit": 0
               }
             }
+          },
+          "then": {
+            "move_card": {
+              "card": {
+                "memory": {
+                  "key": "committed_cards"
+                }
+              },
+              "to": "committed"
+            }
+          },
+          "else": {
+            "pass": null
           }
         }
       }
@@ -4761,16 +4836,54 @@
       {
         "and": {
           "left": {
-            "flow": {
-              "flow_id": "seq.effect.discard_card",
-              "env": {
-                "from": "committed"
-              }
+            "repeat": {
+              "over": {
+                "each_in": {
+                  "entity": "card",
+                  "zones": [
+                    "committed"
+                  ]
+                }
+              },
+              "bind_key": "committed_card",
+              "body": [
+                {
+                  "flow": {
+                    "flow_id": "seq.effect.discard_card",
+                    "env": {
+                      "card": {
+                        "memory": {
+                          "key": "committed_card"
+                        }
+                      },
+                      "destination": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "investigator_discard"
+                          ],
+                          "host": {
+                            "each_in": {
+                              "entity": "investigator",
+                              "owns": {
+                                "memory": {
+                                  "key": "committed_card"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "right": {
-            "move_card": {
-              "to": "chaos_bag"
+            "flow": {
+              "flow_id": "seq.chaos.return",
+              "env": {}
             }
           }
         }
@@ -4884,14 +4997,90 @@
     "costs": [],
     "effects": [
       {
-        "then": {
-          "before": {
-            "pass": null
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "proj": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "field": "card_type"
+                }
+              },
+              {
+                "lit": "investigator"
+              }
+            ]
           },
           "then": {
-            "move_card": {
-              "subject": {
-                "step": "subject"
+            "flow": {
+              "flow_id": "seq.investigator.eliminate",
+              "env": {
+                "investigator": {
+                  "step": "subject"
+                }
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "each_in": {
+                          "entity": "investigator",
+                          "owns": {
+                            "step": "subject"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "op": "gt",
+                  "right": {
+                    "lit": 0
+                  }
+                }
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": {
+                      "step": "subject"
+                    },
+                    "destination": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "investigator_discard"
+                        ],
+                        "host": {
+                          "each_in": {
+                            "entity": "investigator",
+                            "owns": {
+                              "step": "subject"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": {
+                      "step": "subject"
+                    },
+                    "destination": "encounter_discard"
+                  }
+                }
               }
             }
           }
@@ -4924,51 +5113,112 @@
         }
       },
       {
-        "transfer_marker": {
-          "kind": "clue",
-          "amount": {
-            "char": {
-              "of": {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "char": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "name": "clues"
+                }
+              },
+              "op": "gt",
+              "right": {
+                "lit": 0
+              }
+            }
+          },
+          "then": {
+            "transfer_marker": {
+              "kind": "clue",
+              "amount": {
+                "char": {
+                  "of": {
+                    "step": "subject"
+                  },
+                  "name": "clues"
+                }
+              },
+              "from": {
                 "step": "subject"
               },
-              "name": "clues"
-            }
-          },
-          "from": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "step": "subject"
+              "to": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "step": "subject"
+                  }
+                }
               }
             }
           },
-          "to": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "step": "subject"
-              }
-            }
-          },
-          "location": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "step": "subject"
-              }
-            }
+          "else": {
+            "pass": null
           }
         }
       },
       {
-        "move_card": {
-          "to": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "step": "subject"
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": {
+                    "each_in": {
+                      "entity": "enemy",
+                      "in": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "threat_area"
+                          ],
+                          "host": {
+                            "step": "subject"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "op": "gt",
+              "right": {
+                "lit": 0
               }
             }
+          },
+          "then": {
+            "move_card": {
+              "card": {
+                "each_in": {
+                  "entity": "enemy",
+                  "in": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "threat_area"
+                      ],
+                      "host": {
+                        "step": "subject"
+                      }
+                    }
+                  }
+                }
+              },
+              "to": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "step": "subject"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "pass": null
           }
         }
       },
@@ -4976,6 +5226,9 @@
         "then": {
           "before": {
             "move_card": {
+              "card": {
+                "step": "subject"
+              },
               "to": "removed_from_game"
             }
           },
@@ -5014,42 +5267,40 @@
                     ]
                   },
                   "then": {
-                    "seq": [
-                      {
-                        "then": {
-                          "before": {
-                            "unregister": {
-                              "lifetime": "while_in_campaign",
-                              "stat": "lead",
-                              "bearer": {
-                                "step": "subject"
-                              }
-                            }
-                          },
-                          "then": {
+                    "then": {
+                      "before": {
+                        "unregister": {
+                          "lifetime": "while_in_campaign",
+                          "stat": "lead",
+                          "bearer": {
+                            "step": "subject"
+                          }
+                        }
+                      },
+                      "then": {
+                        "group": [
+                          {
                             "candidates": {
                               "bind_key": "new_lead",
                               "filter": {
                                 "entity": "investigator"
                               }
                             }
-                          }
-                        }
-                      },
-                      {
-                        "register": {
-                          "lifetime": "while_in_campaign",
-                          "stat": "lead",
-                          "bearer": {
-                            "each_in": {
-                              "memory": {
-                                "key": "new_lead"
+                          },
+                          {
+                            "register": {
+                              "lifetime": "while_in_campaign",
+                              "stat": "lead",
+                              "bearer": {
+                                "memory": {
+                                  "key": "new_lead"
+                                }
                               }
                             }
                           }
-                        }
+                        ]
                       }
-                    ]
+                    }
                   },
                   "else": {
                     "pass": null
@@ -5078,9 +5329,7 @@
               "step": "subject_kind"
             },
             {
-              "each_in": {
-                "entity": "investigator"
-              }
+              "lit": "investigator"
             }
           ]
         },
@@ -5117,6 +5366,14 @@
           "then": {
             "transfer_marker": {
               "kind": "clue",
+              "amount": {
+                "char": {
+                  "of": {
+                    "step": "destination"
+                  },
+                  "name": "clue_value"
+                }
+              },
               "from": "$supply",
               "to": {
                 "step": "destination"

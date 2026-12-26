@@ -366,8 +366,7 @@ ability play:0 : play {
       kind: ammo,
       amount: 3,
       from: "$supply",
-      to: picked_firearm,
-      target: picked_firearm
+      to: picked_firearm
     )
   }
 }
@@ -588,8 +587,7 @@ ability play:0 : play {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            enemy: picked_enemy,
-            investigator: controller
+            target: picked_enemy
           )
         }
       }
@@ -714,7 +712,6 @@ ability revelation:0 : revelation {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: current_agenda,
       from: "$supply",
       to: current_agenda
     )
@@ -822,8 +819,7 @@ ability action:0 : action {
       kind: ammo,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -858,8 +854,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -880,8 +875,7 @@ ability keyword:uses : keyword {
       kind: ammo,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -921,8 +915,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -937,7 +930,7 @@ ability action:1 : action {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
   effects {
     candidates picked_enemy from enemy at (location at controller)
@@ -971,8 +964,7 @@ ability action:1 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -997,8 +989,7 @@ ability action:0 : action {
       kind: supply,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -1044,8 +1035,7 @@ ability keyword:uses : keyword {
       kind: supply,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -1078,7 +1068,7 @@ ability free:0 : free {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
   effects {
     candidates picked_enemy from enemy at (location at controller)
@@ -1102,7 +1092,7 @@ ability free:0 : free {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
   effects {
     candidates picked_enemy from enemy at (location at controller) traits {"none": ["Elite"]}
@@ -1187,7 +1177,6 @@ ability play:0 : play {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: current_agenda,
       from: "$supply",
       to: current_agenda
     )
@@ -1231,8 +1220,7 @@ ability action:0 : action {
       kind: supply,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -1264,8 +1252,7 @@ ability keyword:uses : keyword {
       kind: supply,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -1377,8 +1364,7 @@ ability action:0 : action {
             kind: supply,
             amount: 1,
             from: source,
-            to: "$supply",
-            card: source
+            to: "$supply"
           )
         }
       }
@@ -1408,8 +1394,7 @@ ability keyword:uses : keyword {
       kind: supply,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -1445,8 +1430,7 @@ ability action:0 : action {
       kind: ammo,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -1483,8 +1467,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
           if step.succeed_by >= 3 {
             candidates extra_action_choice from options("take", "skip")
@@ -1493,8 +1476,7 @@ ability action:0 : action {
                 kind: action,
                 amount: 1,
                 from: "$supply",
-                to: controller,
-                investigator: controller
+                to: controller
               )
             }
           }
@@ -1517,8 +1499,7 @@ ability keyword:uses : keyword {
       kind: ammo,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -1540,8 +1521,7 @@ ability action:0 : action {
       kind: charge,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -1595,8 +1575,7 @@ ability keyword:uses : keyword {
       kind: charge,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -1816,20 +1795,14 @@ ability action:0 : action {
 
   limit group once per game
   costs {
-    transfer_marker(
-      kind: resource,
-      amount: 5,
-      from: triggerer,
-      to: "$supply",
-      investigator: triggerer
-    )
+    seq.effect.lose_resources(amount: 5, investigator: triggerer)
   }
   effects {
     transfer_marker(
       kind: clue,
       amount: 2,
-      to: triggerer,
-      investigator: triggerer
+      from: "$supply",
+      to: triggerer
     )
   }
 }
@@ -1846,14 +1819,22 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    candidates revelation_choice from options("spend_clue", "take_damage")
-    if revelation_choice == spend_clue {
-      transfer_marker(
-        kind: clue,
-        amount: 1,
-        from: triggerer,
-        investigator: triggerer
-      )
+    if char(triggerer, clues) >= 1 {
+      candidates shadow_choice from options("spend_clue", "take_damage")
+      if shadow_choice == spend_clue {
+        transfer_marker(
+          kind: clue,
+          amount: 1,
+          from: triggerer,
+          to: "$supply"
+        )
+      } else {
+        seq.effect.deal(
+          kind: damage,
+          amount: 2,
+          target: triggerer
+        )
+      }
     } else {
       seq.effect.deal(
         kind: damage,
@@ -2109,7 +2090,10 @@ ability play:0 : play {
     && proj(subject, is_weakness) == false
     && !(Elite in proj(subject, traits))
   effects {
-    move_card(to: encounter_deck)
+    seq.effect.shuffle(
+      region: encounter_deck,
+      from: subject
+    )
   }
 }
 ```
@@ -2192,11 +2176,11 @@ ability action:0 : action {
       kind: clue,
       amount: 2,
       from: triggerer,
-      investigator: triggerer
+      to: "$supply"
     )
   }
   effects {
-    move_card(to: victory_display)
+    move_card(card: source, to: victory_display)
   }
 }
 ```
@@ -2236,12 +2220,11 @@ ability action:0 : action {
       kind: resource,
       amount: 5,
       from: triggerer,
-      to: "$supply",
-      investigator: triggerer
+      to: "$supply"
     )
   }
   effects {
-    move_card(to: victory_display)
+    move_card(card: source, to: victory_display)
   }
 }
 ```
@@ -2277,7 +2260,7 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    move_card(to: victory_display)
+    move_card(card: source, to: victory_display)
   }
 }
 ```
@@ -2318,7 +2301,6 @@ ability forced:0 : forced {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: source,
       from: "$supply",
       to: source
     )
@@ -2433,8 +2415,7 @@ ability free:0 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2459,8 +2440,7 @@ ability free:1 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2491,8 +2471,7 @@ ability free:0 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2517,8 +2496,7 @@ ability free:1 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2549,8 +2527,7 @@ ability free:0 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2575,8 +2552,7 @@ ability free:1 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2607,8 +2583,7 @@ ability free:0 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2633,8 +2608,7 @@ ability free:1 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2665,8 +2639,7 @@ ability free:0 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2691,8 +2664,7 @@ ability free:1 : free {
       kind: resource,
       amount: 1,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -2768,8 +2740,7 @@ ability action:0 : action {
       kind: supply,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -2804,8 +2775,7 @@ ability keyword:uses : keyword {
       kind: supply,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -2866,6 +2836,18 @@ ability play:0 : play {
 > Fast. You get +1 [intellect] while investigating. [fast] If there are no clues on your location: Return Magnifying Glass to your hand.
 
 ```text
+ability play:0 : play {
+  play fast
+  on seq.perform resolve
+
+  when controller == active_investigator
+  effects {
+    pass
+  }
+}
+```
+
+```text
 ability constant:0 : constant {
   on seq.perform resolve
 
@@ -2886,22 +2868,11 @@ ability constant:0 : constant {
 ability free:0 : free {
   on seq.perform resolve
 
-  when char(location at controller, clues) == 0
+  when char((location at controller), clues) == 0
   effects {
-    move_card(to: transit)
+    move_card(card: source, to: transit)
     then
-    seq.enter_hand(card: subject, investigator: controller)
-  }
-}
-```
-
-```text
-ability play:0 : play {
-  play fast
-  on seq.perform resolve
-
-  effects {
-    empty
+    seq.enter_hand(card: source, investigator: controller)
   }
 }
 ```
@@ -2941,8 +2912,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -2978,8 +2948,7 @@ ability action:0 : action {
       kind: ammo,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -3016,8 +2985,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -3038,8 +3006,7 @@ ability keyword:uses : keyword {
       kind: ammo,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -3141,15 +3108,14 @@ ability free:0 : free {
 
   when (location at active_investigator) == (location at controller)
   costs {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
   effects {
     transfer_marker(
       kind: action,
       amount: 2,
       from: "$supply",
-      to: active_investigator,
-      investigator: active_investigator
+      to: active_investigator
     )
   }
 }
@@ -3215,8 +3181,7 @@ ability free:0 : free {
       kind: secret,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
     then
     seq.effect.gain_resource(amount: 1, investigator: controller)
@@ -3236,8 +3201,7 @@ ability keyword:uses : keyword {
       kind: secret,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -3275,10 +3239,12 @@ ability reaction:0 : reaction {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_item from card in (region in investigator_discard host controller) traits ["Item"]
-    move_card(to: transit)
+    {
+      candidates picked_item from card in (region in investigator_discard host controller) traits ["Item"]
+      move_card(card: picked_item, to: transit)
+    }
     then
-    seq.enter_hand(card: subject, investigator: controller)
+    seq.enter_hand(card: picked_item, investigator: controller)
   }
 }
 ```
@@ -3299,12 +3265,11 @@ ability action:0 : action {
       kind: resource,
       amount: 4,
       from: triggerer,
-      to: "$supply",
-      investigator: triggerer
+      to: "$supply"
     )
   }
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
 }
 ```
@@ -3324,7 +3289,6 @@ ability forced:0 : forced {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: current_agenda,
       from: "$supply",
       to: current_agenda
     )
@@ -3451,24 +3415,28 @@ ability skill:0 : skill {
   when success
     && test_kind == evasion_attempt
   effects {
-    candidates disengage_choice from options("disengage", "skip")
-    if disengage_choice == disengage {
-      unregister(
-        kind: engagement,
-        investigator: performing,
-        enemy: null,
-        scope: each_other_engaged
-      )
+    {
+      candidates disengage_choice from options("disengage", "skip")
+      if disengage_choice == disengage {
+        unregister(
+          stat: engagement,
+          lifetime: while_engaged,
+          investigator: performing,
+          scope: each_other_engaged
+        )
+      }
     }
-    and
-    candidates move_choice from options("move", "skip")
-    if move_choice == move {
-      candidates picked_location from location distance_to(location at performing) == 1
-      seq.effect.move(
-        move_kind: move,
-        subject: performing,
-        destination: picked_location
-      )
+    and {
+      candidates move_choice from options("move", "skip")
+      if move_choice == move {
+        candidates picked_location from location distance_to(location at performing) == 1
+        seq.effect.move(
+          move_kind: move,
+          subject_kind: investigator,
+          subject: performing,
+          destination: picked_location
+        )
+      }
     }
   }
 }
@@ -3699,8 +3667,7 @@ ability free:0 : free {
       kind: resource,
       amount: 2,
       from: controller,
-      to: "$supply",
-      investigator: controller
+      to: "$supply"
     )
   }
   effects {
@@ -3708,8 +3675,7 @@ ability free:0 : free {
       kind: action,
       amount: 1,
       from: "$supply",
-      to: controller,
-      investigator: controller
+      to: controller
     )
   }
 }
@@ -3792,12 +3758,17 @@ ability reaction:0 : reaction {
   limit once per round
   costs {
     candidates discard_card from card in (region in hand host controller)
-    seq.effect.discard_card(card: discard_card)
+    seq.effect.discard_card(
+      card: discard_card,
+      destination: region in investigator_discard host controller
+    )
   }
   effects {
-    seq.interrupt.cancel(target_kind: chaos_token, token: subject)
-    and
-    seq.chaos.return(token: subject)
+    {
+      seq.interrupt.cancel(target_kind: chaos_token, token: subject)
+      and
+      seq.chaos.return(token: subject)
+    }
     seq.chaos.reveal(amount: 1, investigator: controller)
   }
 }
@@ -3808,9 +3779,9 @@ ability elder_sign:0 : forced {
   on seq.skill_test step apply_symbols resolve
 
   when performing == controller
-    && step.token_kind == elder_sign
+    && step.token == elder_sign
   effects {
-    if count(card in play) >= 1 {
+    if count(card in play card_code "01514") >= 1 {
       register(
         bearer: controller,
         lifetime: duration,
@@ -3851,9 +3822,9 @@ ability action:0 : action {
       deck: region in investigator_deck host picked_investigator,
       top: 3,
       pick: 1,
-      outcome: draw,
-      shuffle: true
+      outcome: draw
     )
+    seq.effect.shuffle(region: region in investigator_deck host picked_investigator)
   }
 }
 ```
@@ -3873,31 +3844,33 @@ ability action:0 : action {
   }
   effects {
     candidates picked_investigator from investigator at (location at controller)
-    seq.effect.search(
-      investigator: picked_investigator,
-      deck: region in investigator_deck host picked_investigator,
-      top: 3,
-      pick: 1,
-      outcome: draw,
-      bind_picked: searched_card,
-      shuffle: true
-    )
-    then
-    candidates play_choice from options("spend_and_play", "skip")
-    if play_choice == spend_and_play {
-      transfer_marker(
-        kind: secret,
-        amount: 1,
-        from: source,
-        to: "$supply",
-        card: source
-      )
-      then
-      seq.initiation(
+    {
+      seq.effect.search(
         investigator: picked_investigator,
-        card: searched_card,
-        cost_delta: -2
+        deck: region in investigator_deck host picked_investigator,
+        top: 3,
+        pick: 1,
+        outcome: draw,
+        bind_picked: searched_card
       )
+      seq.effect.shuffle(region: region in investigator_deck host picked_investigator)
+    }
+    then {
+      candidates play_choice from options("spend_and_play", "skip")
+      if play_choice == spend_and_play {
+        transfer_marker(
+          kind: secret,
+          amount: 1,
+          from: source,
+          to: "$supply"
+        )
+        then
+        seq.initiation(
+          investigator: picked_investigator,
+          card: searched_card,
+          cost_delta: -2
+        )
+      }
     }
   }
 }
@@ -3915,8 +3888,7 @@ ability keyword:uses : keyword {
       kind: secret,
       amount: 2,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -3942,9 +3914,9 @@ ability reaction:0 : reaction {
       card_type: asset,
       trait: Tome,
       pick: 1,
-      outcome: add_to_hand,
-      shuffle: true
+      outcome: add_to_hand
     )
+    seq.effect.shuffle(region: region in investigator_deck host controller)
   }
 }
 ```
@@ -3965,8 +3937,7 @@ ability action:0 : action {
       kind: charge,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -3992,8 +3963,7 @@ ability keyword:uses : keyword {
       kind: charge,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4015,8 +3985,7 @@ ability free:0 : free {
       kind: charge,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -4052,8 +4021,7 @@ ability keyword:uses : keyword {
       kind: charge,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4076,7 +4044,6 @@ ability forced:0 : forced {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: source,
       from: "$supply",
       to: source
     )
@@ -4098,9 +4065,9 @@ ability free:0 : free {
       top: 3,
       trait: Spell,
       pick: 1,
-      outcome: draw,
-      shuffle: true
+      outcome: draw
     )
+    seq.effect.shuffle(region: region in investigator_deck host controller)
   }
 }
 ```
@@ -4124,8 +4091,7 @@ ability action:0 : action {
       kind: charge,
       amount: 1,
       from: "$supply",
-      to: picked_spell,
-      target: picked_spell
+      to: picked_spell
     )
   }
 }
@@ -4149,9 +4115,9 @@ ability action:0 : action {
       card_type: asset,
       trait: Ally,
       pick: 1,
-      outcome: add_to_hand,
-      shuffle: true
+      outcome: add_to_hand
     )
+    seq.effect.shuffle(region: region in investigator_deck host triggerer)
   }
 }
 ```
@@ -4166,7 +4132,6 @@ ability action:0 : action {
 ability action:0 : action {
   on seq.perform resolve
 
-  limit once per game
   effects {
     seq.effect.search(
       investigator: triggerer,
@@ -4174,9 +4139,9 @@ ability action:0 : action {
       top: 6,
       trait_any: "Tome,Spell",
       pick: 1,
-      outcome: add_to_hand,
-      shuffle: true
+      outcome: add_to_hand
     )
+    seq.effect.shuffle(region: region in investigator_deck host triggerer)
   }
 }
 ```
@@ -4217,8 +4182,7 @@ ability action:0 : action {
       kind: ammo,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -4264,8 +4228,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -4286,8 +4249,7 @@ ability keyword:uses : keyword {
       kind: ammo,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4304,13 +4266,12 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
     transfer_marker(
       kind: clue,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4360,13 +4321,12 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
     transfer_marker(
       kind: horror,
       amount: 3,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4415,7 +4375,7 @@ ability action:0 : action {
     )
     then
     if char(source, horror) == 0 {
-      seq.effect.discard_card(card: source)
+      seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
     } else {
       empty
     }
@@ -4458,7 +4418,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
   }
 }
 ```
@@ -4564,11 +4524,12 @@ ability revelation:0 : revelation {
       target: controller
     )
     and
-    move_card(
-      card: controller,
-      to: removed_from_game,
-      from: card in (region in investigator_discard host controller)
-    )
+    if count(card in (region in investigator_discard host controller)) >= 1 {
+      move_card(
+        card: card in (region in investigator_discard host controller),
+        to: removed_from_game
+      )
+    }
   }
 }
 ```
@@ -4620,8 +4581,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -4646,8 +4606,7 @@ ability action:0 : action {
       kind: ammo,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -4675,18 +4634,18 @@ ability action:0 : action {
             amount: step.succeed_by,
             min: 1,
             max: 5,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         } else {
-          seq.effect.deal(
-            kind: damage,
-            amount: step.fail_by,
-            min: 1,
-            max: 5,
-            investigator: controller,
-            redirect_friendly_fire: true
-          )
+          if count(investigator engaged_with picked_enemy) == 1 {
+            seq.effect.deal(
+              kind: damage,
+              amount: step.fail_by,
+              min: 1,
+              max: 5,
+              target: (investigator engaged_with picked_enemy)
+            )
+          }
         }
       }
     }
@@ -4706,8 +4665,7 @@ ability keyword:uses : keyword {
       kind: ammo,
       amount: 2,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -4775,7 +4733,7 @@ ability forced:0 : forced {
   when step.subject_kind == investigator
     && step.origin == (location at source)
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
 }
 ```
@@ -4794,10 +4752,16 @@ ability reaction:0 : reaction {
     && step.destination == (location at controller)
     && !(Elite in proj(subject, traits))
   costs {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(
+      card: source,
+      destination: region in investigator_discard host (investigator owns source)
+    )
   }
   effects {
-    seq.effect.discard_card(card: subject)
+    seq.effect.discard_card(
+      card: subject,
+      destination: encounter_discard
+    )
   }
 }
 ```
@@ -4888,18 +4852,20 @@ ability play:0 : play {
   when controller == active_investigator
   effects {
     unregister(
-      kind: engagement,
+      stat: engagement,
+      lifetime: while_engaged,
       investigator: controller,
-      enemy: null,
       scope: all_engaged
     )
-    and
-    candidates picked_location from location revealed true
-    seq.effect.move(
-      move_kind: move_to,
-      subject: controller,
-      destination: picked_location
-    )
+    and {
+      candidates picked_location from location revealed true no_enemies true
+      seq.effect.move(
+        move_kind: move_to,
+        subject_kind: investigator,
+        subject: controller,
+        destination: picked_location
+      )
+    }
   }
 }
 ```
@@ -4940,19 +4906,23 @@ ability action:0 : action {
       duration: this_action,
       restriction: skip_aoo
     )
-    unregister(
-      kind: engagement,
-      investigator: controller,
-      enemy: null,
-      scope: all_engaged
-    )
-    and
-    candidates picked_location from location distance_to(location at controller) == 1
-    seq.effect.move(
-      move_kind: move,
-      subject: controller,
-      destination: picked_location
-    )
+    {
+      unregister(
+        stat: engagement,
+        lifetime: while_engaged,
+        investigator: controller,
+        scope: all_engaged
+      )
+      and {
+        candidates picked_location from location distance_to(location at controller) == 1
+        seq.effect.move(
+          move_kind: move,
+          subject_kind: investigator,
+          subject: controller,
+          destination: picked_location
+        )
+      }
+    }
   }
 }
 ```
@@ -4992,8 +4962,7 @@ ability action:0 : action {
       kind: charge,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -5020,8 +4989,7 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
@@ -5051,8 +5019,7 @@ ability keyword:uses : keyword {
       kind: charge,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -5093,8 +5060,7 @@ ability play:0 : play {
             kind: action,
             amount: 1,
             from: controller,
-            to: "$supply",
-            investigator: controller
+            to: "$supply"
           )
         }
       }
@@ -5138,8 +5104,7 @@ ability play:0 : play {
             kind: action,
             amount: 1,
             from: controller,
-            to: "$supply",
-            investigator: controller
+            to: "$supply"
           )
           and
           seq.effect.deal(
@@ -5163,9 +5128,8 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast timed
-  on seq.mythos after
+  on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
 
-  when step.boundary == begins
   effects {
     candidates picked_enemy from enemy at (location at controller) traits {"none": ["Elite"]}
     register(
@@ -5194,8 +5158,7 @@ ability reaction:0 : reaction {
       kind: charge,
       amount: 1,
       from: source,
-      to: "$supply",
-      card: source
+      to: "$supply"
     )
   }
   effects {
@@ -5223,8 +5186,7 @@ ability keyword:uses : keyword {
       kind: charge,
       amount: 4,
       from: "$supply",
-      to: source,
-      target: source
+      to: source
     )
   }
 }
@@ -5287,14 +5249,13 @@ ability action:0 : action {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            investigator: controller,
-            enemy: picked_enemy
+            target: picked_enemy
           )
         }
       }
       before_st_8 {
         if skull in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          seq.effect.discard_card(card: source)
+          seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
         }
       }
     }
@@ -5337,9 +5298,10 @@ ability revelation:0 : revelation {
 
   effects {
     seq.effect.discard_card(
+      from: hand,
       investigator: controller,
-      zone: hand,
-      keep: 1
+      keep: 1,
+      destination: region in investigator_discard host controller
     )
   }
 }
@@ -5356,7 +5318,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
   }
 }
 ```
@@ -5382,7 +5344,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
 }
 ```
@@ -5398,7 +5360,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
   }
 }
 ```
@@ -5425,7 +5387,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
 }
 ```
@@ -5441,7 +5403,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host controller))
+    move_card(card: source, to: (region in threat_area host controller))
   }
 }
 ```
@@ -5468,7 +5430,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
   }
 }
 ```
@@ -5636,16 +5598,15 @@ ability constant:0 : constant {
 
 ```text
 ability forced:0 : forced {
-  on seq.upkeep at
+  on seq.round step round_ends at
 
-  when step.boundary == ends
-    && char(source, clues) < (count(investigators_in_game) * 2)
+  when char(source, clues) < (count(investigators_in_game) * 2)
   effects {
     transfer_marker(
       kind: clue,
-      to: source,
-      fill_to_per_investigator: 2,
-      from: "$supply"
+      amount: (count(investigators_in_game) * 2) - char(source, clues),
+      from: "$supply",
+      to: source
     )
   }
 }
@@ -5670,10 +5631,27 @@ ability revelation:0 : revelation {
       in_st_7 {
         if !success {
           repeat step.fail_by {
-            candidates wrath_choice from options("discard_hand", "damage_and_horror")
-            if wrath_choice == discard_hand {
-              candidates picked_card from card in (region in hand host triggerer)
-              seq.effect.discard_card(card: picked_card)
+            if count(card in (region in hand host triggerer)) >= 1 {
+              candidates wrath_choice from options("discard_card", "damage_and_horror")
+              if wrath_choice == discard_card {
+                candidates picked_card from card in (region in hand host triggerer)
+                seq.effect.discard_card(
+                  card: picked_card,
+                  destination: region in investigator_discard host triggerer
+                )
+              } else {
+                seq.effect.deal(
+                  kind: damage,
+                  amount: 1,
+                  target: triggerer
+                )
+                and
+                seq.effect.deal(
+                  kind: horror,
+                  amount: 1,
+                  target: triggerer
+                )
+              }
             } else {
               seq.effect.deal(
                 kind: damage,
@@ -5706,7 +5684,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host triggerer))
+    move_card(card: source, to: (region in threat_area host triggerer))
   }
 }
 ```
@@ -5739,7 +5717,7 @@ ability forced:0 : forced {
     ) {
       in_st_7 {
         if success {
-          seq.effect.discard_card(card: source)
+          seq.effect.discard_card(card: source, destination: encounter_discard)
         }
       }
     }
@@ -5758,7 +5736,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host triggerer))
+    move_card(card: source, to: (region in threat_area host triggerer))
   }
 }
 ```
@@ -5779,11 +5757,13 @@ ability constant:0 : constant {
 
 ```text
 ability forced:0 : forced {
-  on seq.upkeep at
+  on seq.round step round_ends at
 
-  when step.boundary == ends
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(
+      card: source,
+      destination: encounter_discard
+    )
   }
 }
 ```
@@ -5808,7 +5788,10 @@ ability revelation:0 : revelation {
         if !success {
           if count(card in play card_types ["asset"] controlled_by triggerer) >= 1 {
             candidates picked_asset from card in play card_types ["asset"] controlled_by triggerer
-            seq.effect.discard_card(card: picked_asset)
+            seq.effect.discard_card(
+              card: picked_asset,
+              destination: region in investigator_discard host (investigator owns picked_asset)
+            )
           } else {
             seq.effect.deal(
               kind: damage,
@@ -5867,7 +5850,7 @@ ability forced:0 : forced {
     && test_kind == investigation
     && step.location == (location at source)
   effects {
-    seq.effect.discard_card(card: source)
+    seq.effect.discard_card(card: source, destination: encounter_discard)
   }
 }
 ```
@@ -5884,20 +5867,22 @@ ability revelation:0 : revelation {
 
   effects {
     if count(enemy in play traits ["Cultist"]) >= 1 {
+      candidates nearest_cultist from enemy in play traits ["Cultist"] nearest from (location at triggerer)
       transfer_marker(
         kind: doom,
         amount: 2,
-        target_nearest_trait: Cultist,
-        from: "$supply"
+        from: "$supply",
+        to: nearest_cultist
       )
     } else {
       seq.effect.search(
-        area: encounter_deck_and_discard,
-        filter_trait: Cultist,
-        take_count: 1,
-        then_draw: true,
-        shuffle: encounter_deck
+        investigator: triggerer,
+        deck: union(encounter_deck, encounter_discard),
+        trait: Cultist,
+        pick: 1,
+        outcome: draw
       )
+      seq.effect.shuffle(region: encounter_deck)
     }
   }
 }
@@ -5921,31 +5906,36 @@ ability revelation:0 : revelation {
     ) {
       in_st_7 {
         if !success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: triggerer
-          )
-          and
-          seq.effect.deal(
-            kind: horror,
-            amount: 1,
-            target: triggerer
-          )
-          then
-          unregister(
-            kind: engagement,
-            investigator: triggerer,
-            enemy: null,
-            scope: null
-          )
-          and
-          candidates picked_location from location traits ["Central"]
-          seq.effect.move(
-            move_kind: move_to,
-            subject: triggerer,
-            destination: picked_location
-          )
+          {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: triggerer
+            )
+            and
+            seq.effect.deal(
+              kind: horror,
+              amount: 1,
+              target: triggerer
+            )
+          }
+          then {
+            unregister(
+              stat: engagement,
+              lifetime: while_engaged,
+              investigator: triggerer,
+              scope: all_engaged
+            )
+            and {
+              candidates picked_location from location traits ["Central"]
+              seq.effect.move(
+                move_kind: move_to,
+                subject_kind: investigator,
+                subject: triggerer,
+                destination: picked_location
+              )
+            }
+          }
         }
       }
     }
@@ -5996,7 +5986,7 @@ ability action:0 : action {
     ) {
       in_st_7 {
         if success {
-          seq.effect.discard_card(card: source)
+          seq.effect.discard_card(card: source, destination: encounter_discard)
         }
       }
     }
@@ -6027,16 +6017,17 @@ ability revelation:0 : revelation {
             amount: 2,
             target: triggerer
           )
-          and
-          seq.effect.search(
-            investigator: triggerer,
-            deck: region in investigator_deck host triggerer,
-            trait: Madness,
-            weakness: true,
-            pick: 1,
-            outcome: draw,
-            shuffle: true
-          )
+          and {
+            seq.effect.search(
+              investigator: triggerer,
+              deck: region in investigator_deck host triggerer,
+              trait: Madness,
+              weakness: true,
+              pick: 1,
+              outcome: draw
+            )
+            seq.effect.shuffle(region: region in investigator_deck host triggerer)
+          }
         }
       }
     }
@@ -6062,7 +6053,6 @@ ability revelation:0 : revelation {
       transfer_marker(
         kind: doom,
         amount: 2,
-        target: current_agenda,
         from: "$supply",
         to: current_agenda
       )
@@ -6090,7 +6080,7 @@ ability revelation:0 : revelation {
   on seq.enter_hand resolve
 
   effects {
-    move_card(to: (region in threat_area host triggerer))
+    move_card(card: source, to: (region in threat_area host triggerer))
   }
 }
 ```
@@ -6130,7 +6120,7 @@ ability action:0 : action {
     ) {
       in_st_7 {
         if success {
-          seq.effect.discard_card(card: source)
+          seq.effect.discard_card(card: source, destination: encounter_discard)
         }
       }
     }
@@ -6209,13 +6199,14 @@ ability action:0 : action {
 
   costs {
     seq.effect.discard_card(
+      from: hand,
       investigator: triggerer,
-      zone: hand,
-      amount: 4
+      amount: 4,
+      destination: region in investigator_discard host triggerer
     )
   }
   effects {
-    move_card(to: victory_display)
+    move_card(card: source, to: victory_display)
   }
 }
 ```
@@ -6274,15 +6265,12 @@ ability spawn:0 : instruction {
 
 ```text
 ability forced:0 : forced {
-  on seq.mythos at
+  on seq.mythos step phase_ends at
 
-  when step.phase == mythos
-    && step.boundary == ends
   effects {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: source,
       from: "$supply",
       to: source
     )
@@ -6321,7 +6309,7 @@ ability constant:0 : constant {
 ability constant:0 : constant {
   on seq.perform resolve
 
-  when count(investigator engaged_with source) >= 1
+  when count(investigator engaged_with source max_remaining_sanity 4) >= 1
   effects {
     register(
       bearer: source,
@@ -6355,10 +6343,11 @@ ability forced:0 : forced {
   effects {
     if count(card in (region in hand host step.target)) >= 1 {
       seq.effect.discard_card(
+        from: hand,
         investigator: step.target,
-        zone: hand,
         amount: 1,
-        random: true
+        random: true,
+        destination: region in investigator_discard host step.target
       )
     } else {
       register(
@@ -6391,9 +6380,8 @@ ability forced:0 : forced {
 
 ```text
 ability forced:0 : forced {
-  on seq.upkeep at
+  on seq.round step round_ends at
 
-  when step.boundary == ends
   effects {
     seq.effect.heal(
       kind: damage,
@@ -6418,12 +6406,17 @@ ability forced:0 : forced {
   effects {
     candidates agenda_choice from options("all_discard_random", "lead_horror_2")
     if agenda_choice == all_discard_random {
-      seq.effect.discard_card(
-        investigator: investigators_in_game,
-        zone: hand,
-        amount: 1,
-        random: true
-      )
+      repeat target_inv in each(investigator) {
+        if count(card in (region in hand host target_inv)) >= 1 {
+          seq.effect.discard_card(
+            from: hand,
+            investigator: target_inv,
+            amount: 1,
+            random: true,
+            destination: region in investigator_discard host target_inv
+          )
+        }
+      }
     } else {
       seq.effect.deal(
         kind: horror,
@@ -6447,13 +6440,15 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
+    seq.effect.shuffle(
+      region: encounter_deck,
+      from: encounter_discard
+    )
     seq.effect.search(
       investigator: lead_investigator,
       deck: encounter_deck,
-      include_discard: true,
       discard_until_trait: Ghoul,
-      outcome: draw,
-      shuffle: true
+      outcome: draw
     )
   }
 }
@@ -6467,10 +6462,8 @@ ability forced:0 : forced {
 
 ```text
 ability forced:0 : forced {
-  on seq.enemy at
+  on seq.enemy step phase_ends at
 
-  when step.phase == enemy
-    && step.boundary == ends
   effects {
     seq.effect.move(
       move_kind: move,
@@ -6483,17 +6476,18 @@ ability forced:0 : forced {
 
 ```text
 ability forced:1 : forced {
-  on seq.upkeep at
+  on seq.round step round_ends at
 
-  when step.boundary == ends
   effects {
-    transfer_marker(
-      kind: doom,
-      target: source,
-      per_ghoul_in: "01112,01115",
-      from: "$supply",
-      to: source
-    )
+    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at union(location card_code "01112", location card_code "01115")
+    if count(ghouls_in_hall_or_parlor) >= 1 {
+      transfer_marker(
+        kind: doom,
+        amount: count(ghouls_in_hall_or_parlor),
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -6537,7 +6531,6 @@ ability forced:0 : forced {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: spawned_monster,
       from: "$supply",
       to: spawned_monster
     )
@@ -6612,9 +6605,18 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    move_card(to: "01156")
+    if count(location in play card_code "01156") == 0 {
+      move_card(card: card in set_aside card_code "01156", to: play)
+    } else {
+      if count(enemy at (location card_code "01156")) >= 1 {
+        seq.effect.discard_card(
+          card: enemy at (location card_code "01156"),
+          destination: encounter_discard
+        )
+      }
+    }
     seq.encounter.spawn(
-      enemy: "01157",
+      enemy: card in set_aside card_code "01157",
       spawn_at: "01156"
     )
   }
@@ -6633,17 +6635,28 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    move_card(to: play)
-    seq.effect.discard_card(card: enemy at "01111")
+    let house_locations = union(
+      card in set_aside card_code "01112",
+      card in set_aside card_code "01113",
+      card in set_aside card_code "01114",
+      card in set_aside card_code "01115"
+    )
+    move_card(card: house_locations, to: play)
+    if count(enemy at (location card_code "01111")) >= 1 {
+      seq.effect.discard_card(
+        card: enemy at (location card_code "01111"),
+        destination: encounter_discard
+      )
+    }
     seq.effect.move(
       move_kind: move_to,
-      subject: investigators_in_game,
-      destination: "01112"
+      subject_kind: investigator,
+      subject: each(investigator),
+      destination: location card_code "01112"
     )
     move_card(
-      card: "01111",
-      to: removed_from_game,
-      from: null
+      card: location card_code "01111",
+      to: removed_from_game
     )
   }
 }
@@ -6661,9 +6674,23 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    move_card(to: "01115")
+    set_face(card: location card_code "01115", face: a)
+    then
+    transfer_marker(
+      kind: clue,
+      amount: char(location card_code "01115", clue_value),
+      from: "$supply",
+      to: location card_code "01115"
+    )
+    move_card(card: card in set_aside card_code "01117", to: play)
+    seq.effect.move(
+      move_kind: move_to,
+      subject_kind: attachment,
+      subject: card card_code "01117",
+      destination: location card_code "01115"
+    )
     seq.encounter.spawn(
-      enemy: "01116",
+      enemy: card in set_aside card_code "01116",
       spawn_at: "01112"
     )
   }
@@ -6701,12 +6728,13 @@ ability action:0 : action {
   costs {
     transfer_marker(
       kind: clue,
-      amount: 1,
-      from: controller
+      amount: count(investigators_in_game) * 2,
+      from: triggerer,
+      to: "$supply"
     )
   }
   effects {
-    seq.draw(amount: 1, source: cultist_deck)
+    seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
   }
 }
 ```
@@ -6734,7 +6762,9 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    move_card(to: play)
+    if count(location in play card_code "01156") == 0 {
+      move_card(card: card in set_aside card_code "01156", to: play)
+    }
     seq.effect.search(
       deck: collection,
       campaign_log_key: cultists_who_got_away,
@@ -6791,7 +6821,7 @@ ability action:0 : action {
       kind: clue,
       amount: 1,
       from: triggerer,
-      investigator: triggerer
+      to: "$supply"
     )
   }
   effects {
@@ -6806,8 +6836,8 @@ ability action:0 : action {
           transfer_marker(
             kind: clue,
             amount: 1,
-            to: source,
-            from: "$supply"
+            from: "$supply",
+            to: source
           )
         }
       }

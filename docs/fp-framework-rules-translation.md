@@ -118,55 +118,45 @@
   "costs": [],
   "effects": [
     {
-      "then": {
-        "before": {
-          "query": {
-            "bind_key": "already_placed",
-            "val": {
-              "each_in": {
-                "entity": "card",
-                "card_types": [
-                  "investigator"
-                ],
-                "zones": [
-                  "play_area"
-                ]
-              }
-            }
+      "query": {
+        "bind_key": "already_placed",
+        "val": {
+          "each_in": {
+            "entity": "card",
+            "card_types": [
+              "investigator"
+            ],
+            "zones": [
+              "play_area"
+            ]
           }
-        },
-        "then": {
-          "then": {
-            "before": {
-              "candidates": {
-                "bind_key": "picked_investigator",
-                "filter": {
-                  "entity": "card",
-                  "in": {
-                    "set": "campaign_investigator_cards"
-                  },
-                  "other_than": {
-                    "memory": {
-                      "key": "already_placed"
-                    }
-                  }
-                }
-              }
-            },
-            "then": {
-              "move_card": {
-                "card": {
-                  "each_in": {
-                    "memory": {
-                      "key": "picked_investigator"
-                    }
-                  }
-                },
-                "to": "play_area"
-              }
+        }
+      }
+    },
+    {
+      "candidates": {
+        "bind_key": "picked_investigator",
+        "filter": {
+          "entity": "card",
+          "in": {
+            "set": "campaign_investigator_cards"
+          },
+          "other_than": {
+            "memory": {
+              "key": "already_placed"
             }
           }
         }
+      }
+    },
+    {
+      "move_card": {
+        "card": {
+          "memory": {
+            "key": "picked_investigator"
+          }
+        },
+        "to": "play_area"
       }
     }
   ]
@@ -276,10 +266,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
         "lifetime": "while_in_campaign",
         "stat": "lead",
         "bearer": {
-          "each_in": {
-            "memory": {
-              "key": "lead_investigator"
-            }
+          "memory": {
+            "key": "lead_investigator"
           }
         }
       }
@@ -590,15 +578,40 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
+      "query": {
+        "bind_key": "agenda_cards",
+        "val": {
+          "each_in": {
+            "entity": "card",
+            "zones": [
+              "set_aside"
+            ],
+            "card_types": [
+              "agenda"
+            ]
+          }
+        }
+      }
+    },
+    {
       "then": {
         "before": {
           "set_face": {
-            "card": null,
+            "card": {
+              "memory": {
+                "key": "agenda_cards"
+              }
+            },
             "face": "a"
           }
         },
         "then": {
           "move_card": {
+            "card": {
+              "memory": {
+                "key": "agenda_cards"
+              }
+            },
             "to": "agenda_deck"
           }
         }
@@ -629,15 +642,40 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
+      "query": {
+        "bind_key": "act_cards",
+        "val": {
+          "each_in": {
+            "entity": "card",
+            "zones": [
+              "set_aside"
+            ],
+            "card_types": [
+              "act"
+            ]
+          }
+        }
+      }
+    },
+    {
       "then": {
         "before": {
           "set_face": {
-            "card": null,
+            "card": {
+              "memory": {
+                "key": "act_cards"
+              }
+            },
             "face": "a"
           }
         },
         "then": {
           "move_card": {
+            "card": {
+              "memory": {
+                "key": "act_cards"
+              }
+            },
             "to": "act_deck"
           }
         }
@@ -668,15 +706,40 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
+      "query": {
+        "bind_key": "reference_card",
+        "val": {
+          "each_in": {
+            "entity": "card",
+            "zones": [
+              "set_aside"
+            ],
+            "card_types": [
+              "scenario_reference"
+            ]
+          }
+        }
+      }
+    },
+    {
       "then": {
         "before": {
           "set_face": {
-            "card": null,
+            "card": {
+              "memory": {
+                "key": "reference_card"
+              }
+            },
             "face": "a"
           }
         },
         "then": {
           "move_card": {
+            "card": {
+              "memory": {
+                "key": "reference_card"
+              }
+            },
             "to": "scenario_reference"
           }
         }
@@ -756,10 +819,8 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
                   "flow_id": "seq.effect.revelation",
                   "env": {
                     "investigator": {
-                      "each_in": {
-                        "memory": {
-                          "key": "current_investigator"
-                        }
+                      "memory": {
+                        "key": "current_investigator"
                       }
                     }
                   }
@@ -788,19 +849,12 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_id": "framework:round_begin",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.mythos",
-    "slot": "simultaneous",
-    "timing_word": "at"
+    "flow_id": "seq.round",
+    "step": "round_begins",
+    "slot": "resolve"
   },
   "condition": {
-    "eq": [
-      {
-        "step": "boundary"
-      },
-      {
-        "lit": "begins"
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -820,19 +874,13 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
         "then": {
           "flow": {
             "flow_id": "seq.investigation",
-            "env": {
-              "phase": "investigation",
-              "boundary": "begins"
-            }
+            "env": {}
           }
         },
         "else": {
           "flow": {
             "flow_id": "seq.mythos",
-            "env": {
-              "phase": "mythos",
-              "boundary": "begins"
-            }
+            "env": {}
           }
         }
       }
@@ -853,31 +901,11 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.mythos",
+    "step": "phase_begins",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "mythos"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "begins"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -916,7 +944,6 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
       "transfer_marker": {
         "kind": "doom",
         "amount": 1,
-        "target": "current_agenda",
         "from": "$supply",
         "to": "current_agenda"
       }
@@ -984,22 +1011,9 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
           }
         },
         "then": {
-          "then": {
-            "before": {
-              "transfer_marker": {
-                "kind": "doom",
-                "amount": 0,
-                "target": "clear_all_in_play",
-                "from": "$supply",
-                "to": "clear_all_in_play"
-              }
-            },
-            "then": {
-              "flow": {
-                "flow_id": "seq.advance",
-                "env": {}
-              }
-            }
+          "flow": {
+            "flow_id": "seq.advance",
+            "env": {}
           }
         },
         "else": {
@@ -1034,40 +1048,204 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "costs": [],
   "effects": [
     {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.act_agenda.resolve_back",
-            "env": {
-              "kind": "agenda"
+      "if": {
+        "pred": {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "agenda"
             }
-          }
+          ]
         },
         "then": {
-          "then": {
-            "before": {
-              "and": {
-                "left": {
-                  "move_card": {
-                    "card": "current_agenda",
-                    "to": "removed_from_game"
+          "seq": [
+            {
+              "repeat": {
+                "over": {
+                  "each_in": {
+                    "entity": "card",
+                    "zones": [
+                      "play_area"
+                    ]
                   }
                 },
-                "right": {
-                  "set_face": {
-                    "card": "next_agenda",
-                    "face": "a"
+                "bind_key": "doom_card",
+                "body": [
+                  {
+                    "if": {
+                      "pred": {
+                        "cmp": {
+                          "left": {
+                            "char": {
+                              "of": {
+                                "memory": {
+                                  "key": "doom_card"
+                                }
+                              },
+                              "name": "doom"
+                            }
+                          },
+                          "op": "gt",
+                          "right": {
+                            "lit": 0
+                          }
+                        }
+                      },
+                      "then": {
+                        "transfer_marker": {
+                          "kind": "doom",
+                          "amount": {
+                            "char": {
+                              "of": {
+                                "memory": {
+                                  "key": "doom_card"
+                                }
+                              },
+                              "name": "doom"
+                            }
+                          },
+                          "from": {
+                            "memory": {
+                              "key": "doom_card"
+                            }
+                          },
+                          "to": "$supply"
+                        }
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "then": {
+                "before": {
+                  "flow": {
+                    "flow_id": "seq.act_agenda.resolve_back",
+                    "env": {
+                      "kind": "agenda"
+                    }
+                  }
+                },
+                "then": {
+                  "and": {
+                    "left": {
+                      "move_card": {
+                        "card": "current_agenda",
+                        "to": "removed_from_game"
+                      }
+                    },
+                    "right": {
+                      "then": {
+                        "before": {
+                          "set_face": {
+                            "card": "next_agenda",
+                            "face": "a"
+                          }
+                        },
+                        "then": {
+                          "move_card": {
+                            "card": "next_agenda",
+                            "to": "current_agenda"
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
+            }
+          ]
+        },
+        "else": {
+          "seq": [
+            {
+              "if": {
+                "pred": {
+                  "cmp": {
+                    "left": {
+                      "char": {
+                        "of": {
+                          "lit": "current_act"
+                        },
+                        "name": "clues"
+                      }
+                    },
+                    "op": "gt",
+                    "right": {
+                      "lit": 0
+                    }
+                  }
+                },
+                "then": {
+                  "transfer_marker": {
+                    "kind": "clue",
+                    "amount": {
+                      "char": {
+                        "of": {
+                          "lit": "current_act"
+                        },
+                        "name": "clues"
+                      }
+                    },
+                    "from": "current_act",
+                    "to": "$supply"
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
             },
-            "then": {
-              "move_card": {
-                "card": "next_agenda",
-                "to": "current_agenda"
+            {
+              "then": {
+                "before": {
+                  "flow": {
+                    "flow_id": "seq.act_agenda.resolve_back",
+                    "env": {
+                      "kind": "act"
+                    }
+                  }
+                },
+                "then": {
+                  "and": {
+                    "left": {
+                      "move_card": {
+                        "card": "current_act",
+                        "to": "removed_from_game"
+                      }
+                    },
+                    "right": {
+                      "then": {
+                        "before": {
+                          "set_face": {
+                            "card": "next_act",
+                            "face": "a"
+                          }
+                        },
+                        "then": {
+                          "move_card": {
+                            "card": "next_act",
+                            "to": "current_act"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
-          }
+          ]
         }
       }
     }
@@ -1113,10 +1291,8 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
               "env": {
                 "amount": 1,
                 "investigator": {
-                  "each_in": {
-                    "memory": {
-                      "key": "mythos_investigator"
-                    }
+                  "memory": {
+                    "key": "mythos_investigator"
                   }
                 },
                 "source": "encounter_deck"
@@ -1145,37 +1321,19 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.mythos",
+    "step": "phase_ends",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "mythos"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "ends"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
-      "pass": null
+      "unregister": {
+        "lifetime": "end_of_phase"
+      }
     }
   ]
 }
@@ -1195,31 +1353,11 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.investigation",
+    "step": "phase_begins",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "investigation"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "begins"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -1247,50 +1385,27 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
     "slot": "resolve"
   },
   "condition": {
-    "eq": [
-      {
-        "step": "boundary"
-      },
-      {
-        "lit": "begins"
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
       "candidates": {
-        "bind_key": "active_investigator",
+        "bind_key": "next_turn_investigator",
         "filter": {
           "entity": "investigator"
         }
       }
     },
     {
-      "then": {
-        "before": {
-          "pass": null
-        },
-        "then": {
-          "transfer_marker": {
-            "kind": "action",
-            "amount": 3,
-            "from": "$supply",
-            "to": {
-              "each_in": {
-                "memory": {
-                  "key": "active_investigator"
-                }
-              }
-            },
-            "investigator": {
-              "each_in": {
-                "memory": {
-                  "key": "active_investigator"
-                }
-              }
-            }
+      "transfer_marker": {
+        "kind": "action",
+        "amount": 3,
+        "from": "$supply",
+        "to": {
+          "memory": {
+            "key": "next_turn_investigator"
           }
         }
       }
@@ -1366,8 +1481,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
           "flow": {
             "flow_id": "seq.investigation",
             "env": {
-              "step": "turn_ends",
-              "boundary": "ends"
+              "step": "turn_ends"
             }
           }
         },
@@ -1376,10 +1490,8 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
             "flow_id": "seq.initiation",
             "env": {
               "action_type": {
-                "each_in": {
-                  "memory": {
-                    "key": "chosen_action"
-                  }
+                "memory": {
+                  "key": "chosen_action"
                 }
               }
             }
@@ -1405,36 +1517,51 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.investigation",
-    "step": "turn_begins",
+    "step": "turn_ends",
     "slot": "resolve"
   },
   "condition": {
-    "eq": [
-      {
-        "step": "boundary"
-      },
-      {
-        "lit": "ends"
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
-      "transfer_marker": {
-        "kind": "action",
-        "amount": {
-          "char": {
-            "of": {
-              "ref": "active_investigator"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "ref": "active_investigator"
+                },
+                "name": "actions_remaining"
+              }
             },
-            "name": "actions_remaining"
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
           }
         },
-        "from": "active_investigator",
-        "to": "$supply",
-        "investigator": "active_investigator"
+        "then": {
+          "transfer_marker": {
+            "kind": "action",
+            "amount": {
+              "char": {
+                "of": {
+                  "ref": "active_investigator"
+                },
+                "name": "actions_remaining"
+              }
+            },
+            "from": "active_investigator",
+            "to": "$supply"
+          }
+        },
+        "else": {
+          "pass": null
+        }
       }
     }
   ]
@@ -1455,37 +1582,19 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.investigation",
+    "step": "phase_ends",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "investigation"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "ends"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
-      "pass": null
+      "unregister": {
+        "lifetime": "end_of_phase"
+      }
     }
   ]
 }
@@ -1503,33 +1612,11 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "phase_begins",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "each_in": {
-              "entity": "enemy"
-            }
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "begins"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -1553,6 +1640,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "hunter_move",
     "slot": "resolve"
   },
   "condition": {
@@ -1562,32 +1650,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.move",
-        "env": {
-          "enemy": {
-            "each_in": {
-              "entity": "card",
-              "exhausted": false,
-              "engaged": false
-            }
-          }
-        }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.effect.move",
-        "env": {
-          "enemy": {
-            "each_in": {
-              "entity": "card",
-              "exhausted": false,
-              "engaged": false
-            }
-          }
-        }
-      }
+      "pass": null
     }
   ]
 }
@@ -1607,6 +1670,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "engaged_attacks",
     "slot": "resolve"
   },
   "condition": {
@@ -1616,51 +1680,83 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "costs": [],
   "effects": [
     {
-      "candidates": {
-        "bind_key": "attack_order",
-        "filter": {
-          "entity": "enemy",
-          "exhausted": false,
-          "engaged_with": {
-            "step": "investigator"
-          }
-        }
-      }
-    },
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.enemy.attack",
-            "env": {
-              "attack_kind": "phase",
-              "enemy": {
-                "each_in": {
-                  "memory": {
-                    "key": "attack_order"
+      "repeat": {
+        "until": {
+          "eq": [
+            {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "exhausted": false,
+                    "engaged_with": {
+                      "step": "investigator"
+                    },
+                    "keyword_exclude": [
+                      "massive"
+                    ]
                   }
                 }
-              },
-              "investigator": {
-                "step": "investigator"
               }
+            },
+            {
+              "lit": 0
             }
-          }
+          ]
         },
-        "then": {
-          "flow": {
-            "flow_id": "seq.effect.exhaust",
-            "env": {
-              "card": {
-                "each_in": {
-                  "memory": {
-                    "key": "attack_order"
+        "body": [
+          {
+            "then": {
+              "before": {
+                "group": [
+                  {
+                    "candidates": {
+                      "bind_key": "attack_order",
+                      "filter": {
+                        "entity": "enemy",
+                        "exhausted": false,
+                        "engaged_with": {
+                          "step": "investigator"
+                        },
+                        "keyword_exclude": [
+                          "massive"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "flow": {
+                      "flow_id": "seq.enemy.attack",
+                      "env": {
+                        "attack_kind": "phase",
+                        "enemy": {
+                          "memory": {
+                            "key": "attack_order"
+                          }
+                        },
+                        "investigator": {
+                          "step": "investigator"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.exhaust",
+                  "env": {
+                    "card": {
+                      "memory": {
+                        "key": "attack_order"
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
+        ]
       }
     }
   ]
@@ -1681,39 +1777,19 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "phase_ends",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "each_in": {
-              "entity": "enemy"
-            }
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "ends"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
-      "pass": null
+      "unregister": {
+        "lifetime": "end_of_phase"
+      }
     }
   ]
 }
@@ -1731,31 +1807,11 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.upkeep",
+    "step": "phase_begins",
     "slot": "resolve"
   },
   "condition": {
-    "all": [
-      {
-        "eq": [
-          {
-            "step": "phase"
-          },
-          {
-            "lit": "upkeep"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "step": "boundary"
-          },
-          {
-            "lit": "begins"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -1884,10 +1940,8 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
                   "env": {
                     "amount": 1,
                     "investigator": {
-                      "each_in": {
-                        "memory": {
-                          "key": "upkeep_investigator"
-                        }
+                      "memory": {
+                        "key": "upkeep_investigator"
                       }
                     },
                     "source": {
@@ -2003,9 +2057,18 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
         "env": {
           "from": "hand",
           "cards": {
+            "memory": {
+              "key": "discard_to_limit"
+            }
+          },
+          "destination": {
             "each_in": {
-              "memory": {
-                "key": "discard_to_limit"
+              "entity": "region",
+              "zones": [
+                "investigator_discard"
+              ],
+              "host": {
+                "ref": "controller"
               }
             }
           }
@@ -2018,11 +2081,11 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
 
 Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
 
-### UPKEEP_4_6 · 维护与轮结束 · `forced`
+### UPKEEP_4_6 · 维护结束 · `forced`
 
 **EN**
 
-> 4.6 Upkeep phase ends. As the upkeep phase is the final phase in the round, this step also formalizes the end of the round. Any active “until the end of the round” lasting effects expire at this time.
+> 4.6 Upkeep phase ends.
 
 ```json
 {
@@ -2030,45 +2093,57 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.upkeep",
-    "slot": "simultaneous",
-    "timing_word": "at"
+    "step": "phase_ends",
+    "slot": "resolve"
   },
   "condition": {
-    "eq": [
-      {
-        "step": "boundary"
-      },
-      {
-        "lit": "ends"
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
   "effects": [
     {
-      "and": {
-        "left": {
-          "flow": {
-            "flow_id": "seq.upkeep",
-            "env": {
-              "phase": "upkeep",
-              "boundary": "ends"
-            }
-          }
-        },
-        "right": {
-          "unregister": {
-            "lifetime": "until_end_of_round"
-          }
-        }
+      "unregister": {
+        "lifetime": "end_of_phase"
       }
     }
   ]
 }
 ```
 
-*At the end of the round* 订本钩，不订能力外壳 `after`。
+维护阶段结束。一轮结束另订 `seq.round step round_ends`，避免跳过维护阶段丢失一轮结束时点。
+
+### ROUND_END · 轮结束 · `forced`
+
+**EN**
+
+> As the upkeep phase is the final phase in the round, this step also formalizes the end of the round. Any active “until the end of the round” lasting effects expire at this time.
+
+```json
+{
+  "ability_id": "framework:round_end",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.round",
+    "step": "round_ends",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "unregister": {
+        "lifetime": "until_end_of_round"
+      }
+    }
+  ]
+}
+```
+
+*At the end of the round* 订 `on seq.round step round_ends at`。
 
 ---
 
@@ -2362,6 +2437,9 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                 "then": {
                   "before": {
                     "move_card": {
+                      "card": {
+                        "step": "subject"
+                      },
                       "to": "transit"
                     }
                   },
@@ -2553,79 +2631,166 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           }
         },
         "then": {
-          "candidates": {
-            "bind_key": "mulligan_cards",
-            "filter": {
-              "entity": "card",
-              "in": {
-                "each_in": {
-                  "entity": "region",
-                  "zones": [
-                    "hand"
-                  ],
-                  "host": {
-                    "step": "investigator"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "then": {
-        "before": {
-          "if": {
-            "pred": {
-              "eq": [
+          "then": {
+            "before": {
+              "group": [
                 {
-                  "count": {
-                    "set": {
-                      "memory": {
-                        "key": "mulligan_cards"
+                  "candidates": {
+                    "bind_key": "mulligan_cards",
+                    "filter": {
+                      "entity": "card",
+                      "in": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "hand"
+                          ],
+                          "host": {
+                            "step": "investigator"
+                          }
+                        }
                       }
                     }
                   }
                 },
                 {
-                  "lit": 0
-                }
-              ]
-            },
-            "then": {
-              "empty": null
-            },
-            "else": {
-              "then": {
-                "before": {
-                  "move_card": {
-                    "card": {
-                      "each_in": {
-                        "memory": {
-                          "key": "mulligan_cards"
-                        }
-                      }
-                    },
-                    "to": "mulligan_aside"
-                  }
-                },
-                "then": {
-                  "repeat": {
-                    "until": {
-                      "any": [
+                  "if": {
+                    "pred": {
+                      "eq": [
                         {
-                          "eq": [
-                            {
-                              "count": {
-                                "set": {
-                                  "each_in": {
-                                    "entity": "card",
-                                    "in": {
+                          "count": {
+                            "set": {
+                              "memory": {
+                                "key": "mulligan_cards"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "lit": 0
+                        }
+                      ]
+                    },
+                    "then": {
+                      "empty": null
+                    },
+                    "else": {
+                      "then": {
+                        "before": {
+                          "move_card": {
+                            "card": {
+                              "memory": {
+                                "key": "mulligan_cards"
+                              }
+                            },
+                            "to": "mulligan_aside"
+                          }
+                        },
+                        "then": {
+                          "repeat": {
+                            "until": {
+                              "any": [
+                                {
+                                  "eq": [
+                                    {
+                                      "count": {
+                                        "set": {
+                                          "each_in": {
+                                            "entity": "card",
+                                            "in": {
+                                              "each_in": {
+                                                "entity": "region",
+                                                "zones": [
+                                                  "hand"
+                                                ],
+                                                "host": {
+                                                  "step": "investigator"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "step": "amount"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "all": [
+                                    {
+                                      "eq": [
+                                        {
+                                          "count": {
+                                            "set": {
+                                              "each_in": {
+                                                "entity": "card",
+                                                "in": {
+                                                  "each_in": {
+                                                    "entity": "region",
+                                                    "zones": [
+                                                      "investigator_deck"
+                                                    ],
+                                                    "host": {
+                                                      "step": "investigator"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "lit": 0
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "eq": [
+                                        {
+                                          "count": {
+                                            "set": {
+                                              "each_in": {
+                                                "entity": "card",
+                                                "in": {
+                                                  "each_in": {
+                                                    "entity": "region",
+                                                    "zones": [
+                                                      "investigator_discard"
+                                                    ],
+                                                    "host": {
+                                                      "step": "investigator"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "lit": 0
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "body": [
+                              {
+                                "flow": {
+                                  "flow_id": "seq.draw",
+                                  "env": {
+                                    "amount": 1,
+                                    "investigator": {
+                                      "step": "investigator"
+                                    },
+                                    "source": {
                                       "each_in": {
                                         "entity": "region",
                                         "zones": [
-                                          "hand"
+                                          "investigator_deck"
                                         ],
                                         "host": {
                                           "step": "investigator"
@@ -2635,190 +2800,107 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                                   }
                                 }
                               }
-                            },
-                            {
-                              "step": "amount"
-                            }
-                          ]
-                        },
-                        {
-                          "all": [
-                            {
-                              "eq": [
-                                {
-                                  "count": {
-                                    "set": {
-                                      "each_in": {
-                                        "entity": "card",
-                                        "in": {
-                                          "each_in": {
-                                            "entity": "region",
-                                            "zones": [
-                                              "investigator_deck"
-                                            ],
-                                            "host": {
-                                              "step": "investigator"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                {
-                                  "lit": 0
-                                }
-                              ]
-                            },
-                            {
-                              "eq": [
-                                {
-                                  "count": {
-                                    "set": {
-                                      "each_in": {
-                                        "entity": "card",
-                                        "in": {
-                                          "each_in": {
-                                            "entity": "region",
-                                            "zones": [
-                                              "investigator_discard"
-                                            ],
-                                            "host": {
-                                              "step": "investigator"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                {
-                                  "lit": 0
-                                }
-                              ]
-                            }
-                          ]
+                            ]
+                          }
                         }
-                      ]
-                    },
-                    "body": [
-                      {
-                        "flow": {
-                          "flow_id": "seq.draw",
-                          "env": {
-                            "amount": 1,
-                            "investigator": {
-                              "step": "investigator"
-                            },
-                            "source": {
-                              "each_in": {
-                                "entity": "region",
-                                "zones": [
-                                  "investigator_deck"
-                                ],
-                                "host": {
-                                  "step": "investigator"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "group": [
+                {
+                  "query": {
+                    "bind_key": "set_aside_together",
+                    "val": {
+                      "each_in": {
+                        "any_of": [
+                          {
+                            "each_in": {
+                              "entity": "card",
+                              "in": {
+                                "each_in": {
+                                  "entity": "region",
+                                  "zones": [
+                                    "opening_weakness"
+                                  ],
+                                  "host": {
+                                    "step": "investigator"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "each_in": {
+                              "entity": "card",
+                              "in": {
+                                "each_in": {
+                                  "entity": "region",
+                                  "zones": [
+                                    "mulligan_aside"
+                                  ],
+                                  "host": {
+                                    "step": "investigator"
+                                  }
                                 }
                               }
                             }
                           }
-                        }
+                        ]
                       }
-                    ]
+                    }
                   }
-                }
-              }
-            }
-          }
-        },
-        "then": {
-          "query": {
-            "bind_key": "set_aside_together",
-            "val": {
-              "each_in": {
-                "any_of": [
-                  {
-                    "each_in": {
-                      "entity": "card",
-                      "in": {
-                        "each_in": {
-                          "entity": "region",
-                          "zones": [
-                            "opening_weakness"
-                          ],
-                          "host": {
-                            "step": "investigator"
+                },
+                {
+                  "if": {
+                    "pred": {
+                      "eq": [
+                        {
+                          "count": {
+                            "set": {
+                              "memory": {
+                                "key": "set_aside_together"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "lit": 0
+                        }
+                      ]
+                    },
+                    "then": {
+                      "empty": null
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.shuffle",
+                        "env": {
+                          "region": {
+                            "each_in": {
+                              "entity": "region",
+                              "zones": [
+                                "investigator_deck"
+                              ],
+                              "host": {
+                                "step": "investigator"
+                              }
+                            }
+                          },
+                          "from": {
+                            "memory": {
+                              "key": "set_aside_together"
+                            }
                           }
                         }
                       }
                     }
-                  },
-                  {
-                    "each_in": {
-                      "entity": "card",
-                      "in": {
-                        "each_in": {
-                          "entity": "region",
-                          "zones": [
-                            "mulligan_aside"
-                          ],
-                          "host": {
-                            "step": "investigator"
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "count": {
-                "set": {
-                  "memory": {
-                    "key": "set_aside_together"
                   }
                 }
-              }
-            },
-            {
-              "lit": 0
-            }
-          ]
-        },
-        "then": {
-          "empty": null
-        },
-        "else": {
-          "flow": {
-            "flow_id": "seq.effect.shuffle",
-            "env": {
-              "region": {
-                "each_in": {
-                  "entity": "region",
-                  "zones": [
-                    "investigator_deck"
-                  ],
-                  "host": {
-                    "step": "investigator"
-                  }
-                }
-              },
-              "from": {
-                "each_in": {
-                  "memory": {
-                    "key": "set_aside_together"
-                  }
-                }
-              }
+              ]
             }
           }
         }
@@ -3068,9 +3150,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                                       }
                                     },
                                     {
-                                      "each_in": {
-                                        "entity": "enemy"
-                                      }
+                                      "lit": "enemy"
                                     }
                                   ]
                                 },
@@ -3263,10 +3343,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   "flow_id": "seq.initiation",
                   "env": {
                     "card": {
-                      "each_in": {
-                        "memory": {
-                          "key": "revelation_card"
-                        }
+                      "memory": {
+                        "key": "revelation_card"
                       }
                     },
                     "ability_kind": "revelation",
@@ -3474,7 +3552,9 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                           {
                             "step": "action_type"
                           },
-                          null
+                          {
+                            "lit": "none"
+                          }
                         ]
                       }
                     },
@@ -3527,37 +3607,37 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   ]
                 },
                 "then": {
-                  "seq": [
-                    {
-                      "candidates": {
-                        "bind_key": "aoo_order",
-                        "filter": {
-                          "entity": "enemy",
-                          "exhausted": false,
-                          "engaged_with": {
-                            "ref": "controller"
-                          }
+                  "repeat": {
+                    "over": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "exhausted": false,
+                        "engaged_with": {
+                          "step": "investigator"
                         }
                       }
                     },
-                    {
-                      "flow": {
-                        "flow_id": "seq.enemy.attack",
-                        "env": {
-                          "attack_kind": "opportunity",
-                          "enemy": {
-                            "each_in": {
+                    "bind_key": "aoo_enemy",
+                    "body": [
+                      {
+                        "flow": {
+                          "flow_id": "seq.enemy.attack",
+                          "env": {
+                            "attack_kind": "opportunity",
+                            "enemy": {
                               "memory": {
-                                "key": "aoo_order"
+                                "key": "aoo_enemy"
                               }
-                            }
-                          },
-                          "investigator": "controller",
-                          "exhaust_after": false
+                            },
+                            "investigator": {
+                              "step": "investigator"
+                            },
+                            "exhaust_after": false
+                          }
                         }
                       }
-                    }
-                  ]
+                    ]
+                  }
                 },
                 "else": {
                   "pass": null
@@ -3659,9 +3739,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   }
                 },
                 {
-                  "each_in": {
-                    "entity": "enemy"
-                  }
+                  "lit": "enemy"
                 }
               ]
             },
@@ -3846,10 +3924,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   "flow_id": "seq.initiation",
                   "env": {
                     "card": {
-                      "each_in": {
-                        "memory": {
-                          "key": "reaction_card"
-                        }
+                      "memory": {
+                        "key": "reaction_card"
                       }
                     },
                     "ability_kind": "reaction"
@@ -3895,7 +3971,9 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
               {
                 "step": "spawn_at"
               },
-              null
+              {
+                "lit": "none"
+              }
             ]
           }
         },
@@ -3965,10 +4043,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                           "step": "subject"
                         },
                         "to": {
-                          "each_in": {
-                            "memory": {
-                              "key": "spawn_location"
-                            }
+                          "memory": {
+                            "key": "spawn_location"
                           }
                         }
                       }
@@ -4006,9 +4082,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                         "of": {
                           "step": "subject"
                         },
-                        "field": {
-                          "bind": "spawn_legal"
-                        }
+                        "field": "spawn_legal"
                       }
                     }
                   }
@@ -4063,10 +4137,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                               "step": "subject"
                             },
                             "to": {
-                              "each_in": {
-                                "memory": {
-                                  "key": "spawn_location"
-                                }
+                              "memory": {
+                                "key": "spawn_location"
                               }
                             }
                           }
@@ -4206,9 +4278,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                                 "of": {
                                   "step": "subject"
                                 },
-                                "field": {
-                                  "bind": "spawn_legal"
-                                }
+                                "field": "spawn_legal"
                               }
                             }
                           }
@@ -4263,10 +4333,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                                       "step": "subject"
                                     },
                                     "to": {
-                                      "each_in": {
-                                        "memory": {
-                                          "key": "spawn_location"
-                                        }
+                                      "memory": {
+                                        "key": "spawn_location"
                                       }
                                     }
                                   }
@@ -4366,9 +4434,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
         "step": "subject_kind"
       },
       {
-        "each_in": {
-          "entity": "enemy"
-        }
+        "lit": "enemy"
       }
     ]
   },
@@ -4572,10 +4638,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           "mode": "effect",
           "placement": "enter_threat",
           "enemy": {
-            "each_in": {
-              "memory": {
-                "key": "picked_enemy"
-              }
+            "memory": {
+              "key": "picked_enemy"
             }
           },
           "investigator": "controller"
@@ -4729,12 +4793,11 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
         "flow_id": "seq.effect.move",
         "env": {
           "move_kind": "move",
-          "investigator": "controller",
+          "subject_kind": "investigator",
+          "subject": "controller",
           "destination": {
-            "each_in": {
-              "memory": {
-                "key": "picked_location"
-              }
+            "memory": {
+              "key": "picked_location"
             }
           }
         }
@@ -4871,10 +4934,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           "difficulty_bind": "enemy_evade",
           "test_kind": "evasion_attempt",
           "enemy": {
-            "each_in": {
-              "memory": {
-                "key": "picked_enemy"
-              }
+            "memory": {
+              "key": "picked_enemy"
             }
           }
         },
@@ -4893,10 +4954,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                       "env": {
                         "mode": "attempt",
                         "enemy": {
-                          "each_in": {
-                            "memory": {
-                              "key": "picked_enemy"
-                            }
+                          "memory": {
+                            "key": "picked_enemy"
                           }
                         }
                       }
@@ -4966,10 +5025,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           "difficulty_bind": "enemy_fight",
           "test_kind": "attack",
           "enemy": {
-            "each_in": {
-              "memory": {
-                "key": "picked_enemy"
-              }
+            "memory": {
+              "key": "picked_enemy"
             }
           }
         },
@@ -4989,10 +5046,8 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                         "kind": "damage",
                         "amount": 1,
                         "target": {
-                          "each_in": {
-                            "memory": {
-                              "key": "picked_enemy"
-                            }
+                          "memory": {
+                            "key": "picked_enemy"
                           }
                         }
                       }
@@ -5030,7 +5085,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                             "target": {
                               "each_in": {
                                 "entity": "investigator",
-                                "controls": {
+                                "engaged_with": {
                                   "memory": {
                                     "key": "picked_enemy"
                                   }
@@ -5320,23 +5375,54 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "effects": [
     {
       "candidates": {
-        "bind_key": "committed",
+        "bind_key": "committed_cards",
         "filter": {
           "entity": "card",
-          "zones": [
-            "hand"
-          ]
+          "in": {
+            "each_in": {
+              "entity": "region",
+              "zones": [
+                "hand"
+              ],
+              "host": {
+                "ref": "controller"
+              }
+            }
+          }
         }
       }
     },
     {
-      "move_card": {
-        "to": {
-          "each_in": {
-            "memory": {
-              "key": "committed"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "memory": {
+                    "key": "committed_cards"
+                  }
+                }
+              }
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
             }
           }
+        },
+        "then": {
+          "move_card": {
+            "card": {
+              "memory": {
+                "key": "committed_cards"
+              }
+            },
+            "to": "committed"
+          }
+        },
+        "else": {
+          "pass": null
         }
       }
     }
@@ -5542,16 +5628,54 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
     {
       "and": {
         "left": {
-          "flow": {
-            "flow_id": "seq.effect.discard_card",
-            "env": {
-              "from": "committed"
-            }
+          "repeat": {
+            "over": {
+              "each_in": {
+                "entity": "card",
+                "zones": [
+                  "committed"
+                ]
+              }
+            },
+            "bind_key": "committed_card",
+            "body": [
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "card": {
+                      "memory": {
+                        "key": "committed_card"
+                      }
+                    },
+                    "destination": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "investigator_discard"
+                        ],
+                        "host": {
+                          "each_in": {
+                            "entity": "investigator",
+                            "owns": {
+                              "memory": {
+                                "key": "committed_card"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         "right": {
-          "move_card": {
-            "to": "chaos_bag"
+          "flow": {
+            "flow_id": "seq.chaos.return",
+            "env": {}
           }
         }
       }
@@ -5689,14 +5813,90 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "costs": [],
   "effects": [
     {
-      "then": {
-        "before": {
-          "pass": null
+      "if": {
+        "pred": {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "investigator"
+            }
+          ]
         },
         "then": {
-          "move_card": {
-            "subject": {
-              "step": "subject"
+          "flow": {
+            "flow_id": "seq.investigator.eliminate",
+            "env": {
+              "investigator": {
+                "step": "subject"
+              }
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "pred": {
+              "cmp": {
+                "left": {
+                  "count": {
+                    "set": {
+                      "each_in": {
+                        "entity": "investigator",
+                        "owns": {
+                          "step": "subject"
+                        }
+                      }
+                    }
+                  }
+                },
+                "op": "gt",
+                "right": {
+                  "lit": 0
+                }
+              }
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": {
+                    "step": "subject"
+                  },
+                  "destination": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "investigator_discard"
+                      ],
+                      "host": {
+                        "each_in": {
+                          "entity": "investigator",
+                          "owns": {
+                            "step": "subject"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "card": {
+                    "step": "subject"
+                  },
+                  "destination": "encounter_discard"
+                }
+              }
             }
           }
         }
@@ -5740,51 +5940,112 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
       }
     },
     {
-      "transfer_marker": {
-        "kind": "clue",
-        "amount": {
-          "char": {
-            "of": {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "char": {
+                "of": {
+                  "step": "subject"
+                },
+                "name": "clues"
+              }
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
+            }
+          }
+        },
+        "then": {
+          "transfer_marker": {
+            "kind": "clue",
+            "amount": {
+              "char": {
+                "of": {
+                  "step": "subject"
+                },
+                "name": "clues"
+              }
+            },
+            "from": {
               "step": "subject"
             },
-            "name": "clues"
-          }
-        },
-        "from": {
-          "each_in": {
-            "entity": "location",
-            "at": {
-              "step": "subject"
+            "to": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "step": "subject"
+                }
+              }
             }
           }
         },
-        "to": {
-          "each_in": {
-            "entity": "location",
-            "at": {
-              "step": "subject"
-            }
-          }
-        },
-        "location": {
-          "each_in": {
-            "entity": "location",
-            "at": {
-              "step": "subject"
-            }
-          }
+        "else": {
+          "pass": null
         }
       }
     },
     {
-      "move_card": {
-        "to": {
-          "each_in": {
-            "entity": "location",
-            "at": {
-              "step": "subject"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "threat_area"
+                        ],
+                        "host": {
+                          "step": "subject"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "op": "gt",
+            "right": {
+              "lit": 0
             }
           }
+        },
+        "then": {
+          "move_card": {
+            "card": {
+              "each_in": {
+                "entity": "enemy",
+                "in": {
+                  "each_in": {
+                    "entity": "region",
+                    "zones": [
+                      "threat_area"
+                    ],
+                    "host": {
+                      "step": "subject"
+                    }
+                  }
+                }
+              }
+            },
+            "to": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "step": "subject"
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "pass": null
         }
       }
     },
@@ -5792,6 +6053,9 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
       "then": {
         "before": {
           "move_card": {
+            "card": {
+              "step": "subject"
+            },
             "to": "removed_from_game"
           }
         },
@@ -5830,42 +6094,40 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
                   ]
                 },
                 "then": {
-                  "seq": [
-                    {
-                      "then": {
-                        "before": {
-                          "unregister": {
-                            "lifetime": "while_in_campaign",
-                            "stat": "lead",
-                            "bearer": {
-                              "step": "subject"
-                            }
-                          }
-                        },
-                        "then": {
+                  "then": {
+                    "before": {
+                      "unregister": {
+                        "lifetime": "while_in_campaign",
+                        "stat": "lead",
+                        "bearer": {
+                          "step": "subject"
+                        }
+                      }
+                    },
+                    "then": {
+                      "group": [
+                        {
                           "candidates": {
                             "bind_key": "new_lead",
                             "filter": {
                               "entity": "investigator"
                             }
                           }
-                        }
-                      }
-                    },
-                    {
-                      "register": {
-                        "lifetime": "while_in_campaign",
-                        "stat": "lead",
-                        "bearer": {
-                          "each_in": {
-                            "memory": {
-                              "key": "new_lead"
+                        },
+                        {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "stat": "lead",
+                            "bearer": {
+                              "memory": {
+                                "key": "new_lead"
+                              }
                             }
                           }
                         }
-                      }
+                      ]
                     }
-                  ]
+                  }
                 },
                 "else": {
                   "pass": null
@@ -5903,9 +6165,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
             "step": "subject_kind"
           },
           {
-            "each_in": {
-              "entity": "investigator"
-            }
+            "lit": "investigator"
           }
         ]
       },
@@ -5942,6 +6202,14 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
         "then": {
           "transfer_marker": {
             "kind": "clue",
+            "amount": {
+              "char": {
+                "of": {
+                  "step": "destination"
+                },
+                "name": "clue_value"
+              }
+            },
             "from": "$supply",
             "to": {
               "step": "destination"

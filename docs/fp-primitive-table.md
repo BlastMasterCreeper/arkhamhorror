@@ -87,6 +87,7 @@ Register 只写 Buff / Registration。Forced、反应、免费触发是能力，
 | `shortest_distance` | 最短路长 |
 | `nearest_by_path_from` | 集合内最近集 |
 | `shortest_distance_eq` | 到目标的距离等值 |
+| `add` | 整数和 |
 | `sub` | 整数差 |
 | `mul` | 整数积 |
 | `causing` | 逆向最近匹配帧的字段 |

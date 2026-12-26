@@ -173,7 +173,8 @@ AbilitySpecIr {
 
 ```text
 AbilityHookIr {
-  flow_id?:     FlowId     // Catalog 命名流程 id；与 primitive / window 三选一
+  flow_id?:     FlowId     // Catalog 命名流程 id；与 flow_ids / primitive / window 四选一
+  flow_ids?:    FlowId[]   // 多信封并列订阅（长度 ≥2，如任意阶段开始：[seq.mythos, seq.investigation, seq.enemy, seq.upkeep]）
   primitive?:   PrimitiveId // 听原语写入，如 move_card（进场 / 离场过滤）
   window?:      WindowId   // 响应窗。本版只认 `response`
   step?:        NamedStep  // 信封内具名步；纸面词，不用步号
@@ -272,6 +273,7 @@ Val =
   | EachIn SetSpec           # 集合读头；外层键已是 enemy/investigator 时可直接挂 at
   | CollectedReactions       # 本响应窗收集到的反应所在的牌。集合元素是牌。JSON `{ "collected_reactions": null }`
   | ThreatAreaOf Val
+  | Add [Val, Val]           # 左 + 右
   | Mul [Val, Val]
   | Sub [Val, Val]           # 左 − 右；猎手/巡逻一步距离 = 当前最短距 − 1
   | ConnectingTo Val         # 一跳：从该地点到另一地点的地点集合
@@ -555,7 +557,8 @@ CandidateFilter = {
   in?: Val,                            // 候选 ∈ 求值集合（含 connected_to）。候选是区域、in 是牌时：查出该牌所在区域
   zones?, exhausted?, engaged?, engaged_with?: Val,
   traits?, keywords?, keyword_exclude?, card_types?, card_code?,
-  owned_by?: Val,                      // 所有权
+  owned_by?: Val,                      // 所有权（候选是牌）
+  owns?: Val,                          // 所有权反查（候选是调查员：拥有该牌的调查员）
   controlled_by?: Val,                 // 动态控制。候选是牌
   controls?: Val,                      // 候选是调查员时：该调查员控制这张牌；这张若是调查员则读出其自己
   host?: Val,                          // 区域宿主。席位区域写 region … host 调查员
@@ -830,7 +833,8 @@ EnvValue =
 | `seq.effect.evade` | 躲避效果 |
 | `seq.effect.defeat` | 击败 |
 | `seq.investigator.eliminate` | 淘汰 |
-| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 阶段信封 |
+| `seq.round` | 一轮信封（`round_begins` / 阶段游标 / `round_ends`；与具体阶段解耦，跳过神话或维护阶段不丢轮次时点） |
+| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 阶段信封（具名步 `phase_begins` / … / `phase_ends`） |
 | `seq.mythos.check_doom_threshold` | 神话 1.3 |
 | `seq.interrupt.cancel` · `seq.interrupt.ignore` · `seq.replace.instead` | Cancel / Ignore / Instead |
 | `seq.effect.attach` | 附属 |

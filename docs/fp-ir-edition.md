@@ -10,7 +10,7 @@
 
 | 范围 | 文本 IR | 条数 |
 |---|---|---|
-| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 72 单元 |
+| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 73 单元 |
 | 关键词能力组 | [fp-keyword-ir.md](fp-keyword-ir.md) | 34 条 |
 | 指令 | [fp-instruction-ir.md](fp-instruction-ir.md) | 2 条全局挂载 · 生成指示按卡挂改道 |
 | Revised Core 卡牌 | [fp-cards-ir.md](fp-cards-ir.md) | 270 条 AbilitySpecIr · 180 张有能力体 · 9 张 grant |

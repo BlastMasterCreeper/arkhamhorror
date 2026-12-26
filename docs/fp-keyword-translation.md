@@ -80,9 +80,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -123,6 +121,7 @@
         },
         "listener_fire": {
           "flow_id": "seq.enemy",
+          "step": "hunter_move",
           "slot": "simultaneous",
           "timing_word": "at"
         },
@@ -147,6 +146,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "hunter_move",
     "slot": "simultaneous",
     "timing_word": "at"
   },
@@ -443,19 +443,13 @@
         "flow_id": "seq.effect.move",
         "env": {
           "move_kind": "move",
-          "subject_kind": {
-            "each_in": {
-              "entity": "enemy"
-            }
-          },
+          "subject_kind": "enemy",
           "subject": {
             "step": "subject"
           },
           "destination": {
-            "each_in": {
-              "memory": {
-                "key": "hunter_step"
-              }
+            "memory": {
+              "key": "hunter_step"
             }
           }
         }
@@ -535,9 +529,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -578,6 +570,7 @@
         },
         "listener_fire": {
           "flow_id": "seq.enemy",
+          "step": "hunter_move",
           "slot": "simultaneous",
           "timing_word": "at"
         },
@@ -604,6 +597,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "hunter_move",
     "slot": "simultaneous",
     "timing_word": "at"
   },
@@ -740,19 +734,13 @@
                 "flow_id": "seq.effect.move",
                 "env": {
                   "move_kind": "move",
-                  "subject_kind": {
-                    "each_in": {
-                      "entity": "enemy"
-                    }
-                  },
+                  "subject_kind": "enemy",
                   "subject": {
                     "step": "subject"
                   },
                   "destination": {
-                    "each_in": {
-                      "memory": {
-                        "key": "patrol_step"
-                      }
+                    "memory": {
+                      "key": "patrol_step"
                     }
                   }
                 }
@@ -854,9 +842,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -1049,9 +1035,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -1805,6 +1789,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "engaged_attacks",
     "slot": "resolve"
   },
   "condition": {
@@ -1821,37 +1806,39 @@
   "costs": [],
   "effects": [
     {
-      "candidates": {
-        "bind_key": "massive_targets",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "step": "subject"
+      "repeat": {
+        "over": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "step": "subject"
+                }
               }
             }
           }
-        }
-      }
-    },
-    {
-      "flow": {
-        "flow_id": "seq.enemy.attack",
-        "env": {
-          "attack_kind": "phase",
-          "enemy": {
-            "step": "subject"
-          },
-          "investigator": {
-            "each_in": {
-              "memory": {
-                "key": "massive_targets"
+        },
+        "bind_key": "massive_target",
+        "body": [
+          {
+            "flow": {
+              "flow_id": "seq.enemy.attack",
+              "env": {
+                "attack_kind": "phase",
+                "enemy": {
+                  "step": "subject"
+                },
+                "investigator": {
+                  "memory": {
+                    "key": "massive_target"
+                  }
+                }
               }
             }
           }
-        }
+        ]
       }
     }
   ]
@@ -1870,6 +1857,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "engaged_attacks",
     "slot": "after",
     "timing_word": "after"
   },
@@ -1947,9 +1935,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -2111,9 +2097,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -2275,9 +2259,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -2357,51 +2339,49 @@
   "costs": [],
   "effects": [
     {
-      "candidates": {
-        "bind_key": "flee_location",
-        "filter": {
-          "entity": "location",
-          "shortest_distance_eq": {
-            "to": {
-              "each_in": {
-                "entity": "location",
-                "at": {
-                  "step": "subject"
+      "then": {
+        "before": {
+          "group": [
+            {
+              "candidates": {
+                "bind_key": "flee_location",
+                "filter": {
+                  "entity": "location",
+                  "shortest_distance_eq": {
+                    "to": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "step": "subject"
+                        }
+                      }
+                    },
+                    "equals": {
+                      "lit": 1
+                    }
+                  }
                 }
               }
             },
-            "equals": {
-              "lit": 1
-            }
-          }
-        }
-      }
-    },
-    {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.move",
-            "env": {
-              "move_kind": "move",
-              "subject_kind": {
-                "each_in": {
-                  "entity": "enemy"
+            {
+              "flow": {
+                "flow_id": "seq.effect.move",
+                "env": {
+                  "move_kind": "move",
+                  "subject_kind": "enemy",
+                  "subject": {
+                    "step": "subject"
+                  },
+                  "destination": {
+                    "memory": {
+                      "key": "flee_location"
+                    }
+                  },
+                  "disengage_all": true
                 }
-              },
-              "subject": {
-                "step": "subject"
-              },
-              "destination": {
-                "each_in": {
-                  "memory": {
-                    "key": "flee_location"
-                  }
-                }
-              },
-              "disengage_all": true
+              }
             }
-          }
+          ]
         },
         "then": {
           "flow": {
@@ -2466,9 +2446,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -2545,9 +2523,7 @@
         }
       },
       {
-        "each_in": {
-          "entity": "enemy"
-        }
+        "lit": "enemy"
       }
     ]
   },
@@ -2560,7 +2536,6 @@
           "transfer_marker": {
             "kind": "doom",
             "amount": 1,
-            "target": "current_agenda",
             "from": "$supply",
             "to": "current_agenda"
           }

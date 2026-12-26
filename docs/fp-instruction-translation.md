@@ -63,9 +63,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },
@@ -197,9 +195,7 @@
             }
           },
           {
-            "each_in": {
-              "entity": "enemy"
-            }
+            "lit": "enemy"
           }
         ]
       },

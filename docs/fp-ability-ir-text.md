@@ -109,6 +109,7 @@ Hook = "on" FlowId Timing
      | "on" FlowId "resolve"
      | "on" FlowId "step" NamedStep Timing
      | "on" FlowId "step" NamedStep "resolve"
+     | "on" "[" FlowId { "," FlowId } "]" [ "step" NamedStep ] Timing
      | "on" Primitive Timing
      | "on" "response_window"
 
@@ -116,7 +117,11 @@ Timing  = "would" | "when" | "if" | "at" | "after" | "the" "first" "time"
 NamedStep = begin | commit | reveal | apply_symbols | determine_skill
           | determine_success | apply_results | end
           | draw | draw_out
-          | phase_begins | place_doom | …
+          | round_begins | round_ends
+          | phase_begins | phase_ends | place_doom | draw_encounter
+          | turn_begins | take_action | turn_ends
+          | hunter_move | engaged_attacks
+          | flip_mini_cards | ready_exhausted | draw_and_resource | check_hand_size | …
 ```
 
 | 源程序 | 编译 `slot` / `timing_word` |
@@ -249,7 +254,7 @@ Call = Prim "(" [ Arg { "," Arg } ] ")"
 Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 ```
 
-`+`：装载 IR 目前没有加法 Val。本版 `A + B` **编译失败**。`-` → JSON `sub`，`*` → JSON `mul`。
+`+` → JSON `add`，`-` → JSON `sub`，`*` → JSON `mul`。
 
 字段访问：
 
@@ -359,6 +364,7 @@ FilterField =
   | "keyword_exclude" "[" String { "," String } "]"
   | "card_types" "[" String { "," String } "]"
   | "owned_by" Expr
+  | "owns" Expr
   | "controlled_by" Expr
   | "controls" Expr
   | "host" Expr
@@ -366,7 +372,10 @@ FilterField =
   | "revealed" Bool
   | "card_code" String
   | "has_revelation" Bool              -- 印刷显现
+  | "no_enemies" Bool                  -- 无敌人地点：该地点上没有敌人
   | "no_investigators" Bool            -- 空地点：该地点上没有调查员
+  | "max_remaining_sanity" Int         -- 调查员剩余神智上限
+  | "matching_skill" Expr
   | "nearest" "from" Expr             -- 编译 nearest_by_path_from
   | "farthest" "from" Expr            -- 编译 farthest_by_path_from
   | "distance_to" "(" Expr ")" "==" Expr   -- 编译 shortest_distance_eq
@@ -437,8 +446,8 @@ Let = "let" BindName "=" Expr
 
 If  = "if" Cond Block [ "else" Block ]
 
-Then = Stmt "then" Stmt               -- 纸面 Then；单语句不必再包一层
-And  = Stmt "and" Stmt                -- 纸面 And；≠ 条件 &&
+Then = (Stmt | Block) "then" (Stmt | Block)   -- 纸面 Then；多步侧用 { … } 包成序列组（编译为 {"group":[…]}）
+And  = (Stmt | Block) "and" (Stmt | Block)    -- 纸面 And；≠ 条件 &&；多步侧用 { … } 包成序列组
 
 Repeat = "repeat" Expr Block
        | "repeat" BindName "in" Set Block
@@ -470,7 +479,7 @@ InsertAt = after_st_1 | after_st_6 | in_st_7 | before_st_8
 
 ### 5.1 `let`
 
-`let` 给本能力里的一次查询起名。不是候选，不问询，不写跨步记忆。同名不得绑两次。
+`let` 给本能力里的一次查询起名。不是候选，不问询，不写跨步记忆。绑定名不得与保留字、座位名（`REFS`）、区名（`ZONES`）、内置集合名或实体名重名；同一顺序块内不得重复绑定同名。互斥 `if / else` 两分支同时绑定的同名在分支后汇合可见；仅单分支绑定的名字不得在分支外读取。
 
 ```text
 let related = (location at investigator)
@@ -666,14 +675,14 @@ then seq.advance()
 
 ```text
 ability hunter:move : keyword {
-  on seq.enemy at
+  on seq.enemy step hunter_move at
 
   when subject.exhausted == false
     && subject.engaged == false
     && count(investigator at (location at subject)) == 0
 
   effects {
-    let related = (location at investigator)
+    let related = (location at each(investigator))
     let nearest = location in related nearest from (location at subject)
 
     if count(location in nearest) > 1 {
@@ -720,6 +729,7 @@ ability hunter:move : keyword {
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enemy",
+    "step": "hunter_move",
     "slot": "simultaneous",
     "timing_word": "at"
   },
@@ -980,19 +990,13 @@ ability hunter:move : keyword {
         "flow_id": "seq.effect.move",
         "env": {
           "move_kind": "move",
-          "subject_kind": {
-            "each_in": {
-              "entity": "enemy"
-            }
-          },
+          "subject_kind": "enemy",
           "subject": {
             "step": "subject"
           },
           "destination": {
-            "each_in": {
-              "memory": {
-                "key": "one_step"
-              }
+            "memory": {
+              "key": "one_step"
             }
           }
         }
@@ -1023,7 +1027,7 @@ ability reaction:0 : reaction {
 |---|---|
 | `when eq(subject.exhausted, false)` | 条件不用字符串 op |
 | `when all(success, test_kind == investigation)` | 写 `&&` |
-| `count(investigator at (location at subject)) + 1` | 本版无加法 |
+| `count(investigator at (location at subject)) + 1` | 合法，编译为 `add` |
 | `on seq.enemy` | 缺时点用语或 `resolve` |
 | `let x = hunter_one_step(subject)` | 禁捆绑算子 |
 | `candidates related from location in related` | 中间集用 `let` |
@@ -1094,3 +1098,4 @@ ability reaction:0 : reaction {
 | 2026-12-25 | 席位区域参数改查区域对象。通用查询实体增 `region`。写 `region in investigator_deck controlled_by …`。取牌仍写 `card in …`。`controlled_by` 仍是已有过滤 |
 | 2026-12-25 | 席位区域按宿主指出。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出 |
 | 2026-12-25 | 反查改走集合查询。所在地点写 `location at …`。控制者写 `investigator controls …`。所在区写 `… in 区名`。威胁区写 `region in threat_area host …`。一跳地点写 `location distance_to(…) == 1` |
+| 2026-12-25 | 编译器与语法加固：① 裸实体词仅在带过滤尾或集合槽位作集合，比较与标量参数位作字面量；② 绑定名在 env 编译为 `memory`（不再误套 `each_in`），禁遮蔽座位/区名/集合名，支持 `if/else` 双分支同名汇合；③ `then`/`and` 多步侧支持 `{ … }` 序列组块并拦截截断写法；④ 支持整数加法 `+`（`add`）、`owns` 反查、多阶段信封并列挂钩 `on [seq.mythos, …]` 与独立轮次信封 `seq.round`；⑤ 启用原语与核心序列参数签名强校验、禁 `null` 参数 |

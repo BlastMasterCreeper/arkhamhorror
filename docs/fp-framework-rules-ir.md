@@ -73,7 +73,8 @@
 - UPKEEP_4_3 · 重整 · `forced` · 1 条
 - UPKEEP_4_4 · 抽取并获得资源 · `forced` · 1 条
 - UPKEEP_4_5 · 检查手牌上限 · `forced` · 1 条
-- UPKEEP_4_6 · 维护与轮结束 · `forced` · 1 条
+- UPKEEP_4_6 · 维护结束 · `forced` · 1 条
+- ROUND_END · 轮结束 · `forced` · 1 条
 - DRAW · 抽牌 · `forced` · 1 条
 - MULLIGAN · 调度 · `forced` · 1 条
 - TRANSIT_OPENING_WEAKNESS · 过渡区弱点入子区 · `forced` · 1 条
@@ -153,10 +154,8 @@ ability framework:setup_01 : forced {
     let already_placed = card
       card_types ["investigator"]
       in play_area
-    then
     candidates picked_investigator from campaign_investigator_cards
       other_than already_placed
-    then
     move_card(card: picked_investigator, to: play_area)
   }
 }
@@ -288,7 +287,7 @@ ability framework:setup_07 : forced {
   on seq.setup.starting_resources resolve
 
   effects {
-    seq.effect.gain_resource(amount: 5, investigator: investigator)
+    seq.effect.gain_resource(amount: 5, investigator: each(investigator))
   }
 }
 ```
@@ -359,9 +358,10 @@ ability framework:setup_11 : forced {
   on seq.setup.set_agenda_deck resolve
 
   effects {
-    set_face(card: null, face: a)
+    let agenda_cards = card in set_aside card_types ["agenda"]
+    set_face(card: agenda_cards, face: a)
     then
-    move_card(to: agenda_deck)
+    move_card(card: agenda_cards, to: agenda_deck)
   }
 }
 ```
@@ -377,9 +377,10 @@ ability framework:setup_12 : forced {
   on seq.setup.set_act_deck resolve
 
   effects {
-    set_face(card: null, face: a)
+    let act_cards = card in set_aside card_types ["act"]
+    set_face(card: act_cards, face: a)
     then
-    move_card(to: act_deck)
+    move_card(card: act_cards, to: act_deck)
   }
 }
 ```
@@ -395,9 +396,10 @@ ability framework:setup_13 : forced {
   on seq.setup.place_reference resolve
 
   effects {
-    set_face(card: null, face: a)
+    let reference_card = card in set_aside card_types ["scenario_reference"]
+    set_face(card: reference_card, face: a)
     then
-    move_card(to: scenario_reference)
+    move_card(card: reference_card, to: scenario_reference)
   }
 }
 ```
@@ -442,16 +444,17 @@ ability framework:setup_lift : forced {
 
 > As this is the first framework event of the round, it also formalizes the beginning of a new game round.
 
+一轮开始订独立信封 `seq.round step round_begins`，不绑在 `seq.mythos` 上。第一轮一轮游标直接从调查阶段开始，神话阶段整段不进入。
+
 ```text
 ability framework:round_begin : forced {
-  on seq.mythos at
+  on seq.round step round_begins resolve
 
-  when step.boundary == begins
   effects {
     if step.round == 1 {
-      seq.investigation(phase: investigation, boundary: begins)
+      seq.investigation()
     } else {
-      seq.mythos(phase: mythos, boundary: begins)
+      seq.mythos()
     }
   }
 }
@@ -465,10 +468,8 @@ ability framework:round_begin : forced {
 
 ```text
 ability framework:mythos_1_1 : forced {
-  on seq.mythos resolve
+  on seq.mythos step phase_begins resolve
 
-  when step.phase == mythos
-    && step.boundary == begins
   effects {
     pass
   }
@@ -489,7 +490,6 @@ ability framework:mythos_1_2 : forced {
     transfer_marker(
       kind: doom,
       amount: 1,
-      target: current_agenda,
       from: "$supply",
       to: current_agenda
     )
@@ -510,38 +510,64 @@ ability framework:mythos_1_3 : forced {
   when proj(current_agenda, has_objective) != true
   effects {
     if count(doom_in_play) >= char(current_agenda, doom_threshold) {
-      transfer_marker(
-        kind: doom,
-        amount: 0,
-        target: clear_all_in_play,
-        from: "$supply",
-        to: clear_all_in_play
-      )
-      then
       seq.advance()
     }
   }
 }
 ```
 
-## AGENDA_ADVANCE · 密谋推进 · `forced`
+## AGENDA_ADVANCE · 推进 · `forced`
 
 **EN**
 
 > When the agenda deck advances, remove all doom from play, returning them to the token pool. Turn the current agenda over, read the story text, and follow any advancement instructions. Unless otherwise directed, the front side of the next sequential agenda card becomes the new current agenda, and the advancing agenda is simultaneously removed from the game.
+
+场景与密谋共用 `seq.advance`。推进密谋时先清空场上全部毁灭标记回供应池；推进场景时清空当前场景上的线索标记回供应池。
 
 ```text
 ability framework:agenda_advance : forced {
   on seq.advance resolve
 
   effects {
-    seq.act_agenda.resolve_back(kind: agenda)
-    then
-    move_card(card: current_agenda, to: removed_from_game)
-    and
-    set_face(card: next_agenda, face: a)
-    then
-    move_card(card: next_agenda, to: current_agenda)
+    if proj(subject, card_type) == agenda {
+      repeat doom_card in (card in play_area) {
+        if char(doom_card, doom) > 0 {
+          transfer_marker(
+            kind: doom,
+            amount: char(doom_card, doom),
+            from: doom_card,
+            to: "$supply"
+          )
+        }
+      }
+      seq.act_agenda.resolve_back(kind: agenda)
+      then {
+        move_card(card: current_agenda, to: removed_from_game)
+        and {
+          set_face(card: next_agenda, face: a)
+          then
+          move_card(card: next_agenda, to: current_agenda)
+        }
+      }
+    } else {
+      if char(current_act, clues) > 0 {
+        transfer_marker(
+          kind: clue,
+          amount: char(current_act, clues),
+          from: current_act,
+          to: "$supply"
+        )
+      }
+      seq.act_agenda.resolve_back(kind: act)
+      then {
+        move_card(card: current_act, to: removed_from_game)
+        and {
+          set_face(card: next_act, face: a)
+          then
+          move_card(card: next_act, to: current_act)
+        }
+      }
+    }
   }
 }
 ```
@@ -576,12 +602,10 @@ ability framework:mythos_1_4 : forced {
 
 ```text
 ability framework:mythos_1_5 : forced {
-  on seq.mythos resolve
+  on seq.mythos step phase_ends resolve
 
-  when step.phase == mythos
-    && step.boundary == ends
   effects {
-    pass
+    unregister(lifetime: end_of_phase)
   }
 }
 ```
@@ -594,10 +618,8 @@ ability framework:mythos_1_5 : forced {
 
 ```text
 ability framework:inv_2_1 : forced {
-  on seq.investigation resolve
+  on seq.investigation step phase_begins resolve
 
-  when step.phase == investigation
-    && step.boundary == begins
   effects {
     pass
   }
@@ -614,17 +636,13 @@ ability framework:inv_2_1 : forced {
 ability framework:inv_2_2 : forced {
   on seq.investigation step turn_begins resolve
 
-  when step.boundary == begins
   effects {
-    candidates active_investigator from investigator
-    pass
-    then
+    candidates next_turn_investigator from investigator
     transfer_marker(
       kind: action,
       amount: 3,
       from: "$supply",
-      to: active_investigator,
-      investigator: active_investigator
+      to: next_turn_investigator
     )
   }
 }
@@ -644,7 +662,7 @@ ability framework:inv_2_2_1 : forced {
   effects {
     candidates chosen_action from options("draw", "gain_resource", "activate", "play", "move", "investigate", "engage", "evade", "fight", "parley", "resign", "end_turn")
     if chosen_action == end_turn {
-      seq.investigation(step: turn_ends, boundary: ends)
+      seq.investigation(step: turn_ends)
     } else {
       seq.initiation(action_type: chosen_action)
     }
@@ -660,17 +678,17 @@ ability framework:inv_2_2_1 : forced {
 
 ```text
 ability framework:inv_2_2_2 : forced {
-  on seq.investigation step turn_begins resolve
+  on seq.investigation step turn_ends resolve
 
-  when step.boundary == ends
   effects {
-    transfer_marker(
-      kind: action,
-      amount: char(active_investigator, actions_remaining),
-      from: active_investigator,
-      to: "$supply",
-      investigator: active_investigator
-    )
+    if char(active_investigator, actions_remaining) > 0 {
+      transfer_marker(
+        kind: action,
+        amount: char(active_investigator, actions_remaining),
+        from: active_investigator,
+        to: "$supply"
+      )
+    }
   }
 }
 ```
@@ -683,12 +701,10 @@ ability framework:inv_2_2_2 : forced {
 
 ```text
 ability framework:inv_2_3 : forced {
-  on seq.investigation resolve
+  on seq.investigation step phase_ends resolve
 
-  when step.phase == investigation
-    && step.boundary == ends
   effects {
-    pass
+    unregister(lifetime: end_of_phase)
   }
 }
 ```
@@ -701,10 +717,8 @@ ability framework:inv_2_3 : forced {
 
 ```text
 ability framework:enemy_3_1 : forced {
-  on seq.enemy resolve
+  on seq.enemy step phase_begins resolve
 
-  when step.phase == enemy
-    && step.boundary == begins
   effects {
     pass
   }
@@ -717,13 +731,14 @@ ability framework:enemy_3_1 : forced {
 
 > 3.2 Hunter and patrol enemies move. Resolve the hunter and patrol keywords for each ready, unengaged enemy that has one of those keywords.
 
+猎手与巡逻移动由各自关键词能力订 `(seq.enemy, step: hunter_move, at)` 开火；本具名步打开该窗口。
+
 ```text
 ability framework:enemy_3_2 : forced {
-  on seq.enemy resolve
+  on seq.enemy step hunter_move resolve
 
   effects {
-    seq.effect.move(enemy: card exhausted false engaged false)
-    seq.effect.move(enemy: card exhausted false engaged false)
+    pass
   }
 }
 ```
@@ -736,17 +751,21 @@ ability framework:enemy_3_2 : forced {
 
 ```text
 ability framework:enemy_3_3 : forced {
-  on seq.enemy resolve
+  on seq.enemy step engaged_attacks resolve
 
   effects {
-    candidates attack_order from enemy exhausted false engaged_with step.investigator
-    seq.enemy.attack(
-      attack_kind: phase,
-      enemy: attack_order,
-      investigator: step.investigator
-    )
-    then
-    seq.effect.exhaust(card: attack_order)
+    repeat until count(enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]) == 0 {
+      {
+        candidates attack_order from enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]
+        seq.enemy.attack(
+          attack_kind: phase,
+          enemy: attack_order,
+          investigator: step.investigator
+        )
+      }
+      then
+      seq.effect.exhaust(card: attack_order)
+    }
   }
 }
 ```
@@ -759,12 +778,10 @@ ability framework:enemy_3_3 : forced {
 
 ```text
 ability framework:enemy_3_4 : forced {
-  on seq.enemy resolve
+  on seq.enemy step phase_ends resolve
 
-  when step.phase == enemy
-    && step.boundary == ends
   effects {
-    pass
+    unregister(lifetime: end_of_phase)
   }
 }
 ```
@@ -777,10 +794,8 @@ ability framework:enemy_3_4 : forced {
 
 ```text
 ability framework:upkeep_4_1 : forced {
-  on seq.upkeep resolve
+  on seq.upkeep step phase_begins resolve
 
-  when step.phase == upkeep
-    && step.boundary == begins
   effects {
     pass
   }
@@ -798,7 +813,7 @@ ability framework:upkeep_4_2 : forced {
   on seq.upkeep step flip_mini_cards resolve
 
   effects {
-    seq.effect.ready(card: investigator)
+    seq.effect.ready(card: each(investigator))
   }
 }
 ```
@@ -840,7 +855,7 @@ ability framework:upkeep_4_4 : forced {
     then
     seq.effect.gain_resource(
       amount: 1,
-      investigator: investigator,
+      investigator: each(investigator),
       order: player_order
     )
   }
@@ -860,25 +875,46 @@ ability framework:upkeep_4_5 : forced {
   when count(card in (region in hand host controller)) > 8
   effects {
     candidates discard_to_limit from card in (region in hand host controller)
-    seq.effect.discard_card(from: hand, cards: discard_to_limit)
+    seq.effect.discard_card(
+      from: hand,
+      cards: discard_to_limit,
+      destination: region in investigator_discard host controller
+    )
   }
 }
 ```
 
-## UPKEEP_4_6 · 维护与轮结束 · `forced`
+## UPKEEP_4_6 · 维护结束 · `forced`
 
 **EN**
 
-> 4.6 Upkeep phase ends. As the upkeep phase is the final phase in the round, this step also formalizes the end of the round. Any active “until the end of the round” lasting effects expire at this time.
+> 4.6 Upkeep phase ends.
+
+维护阶段结束。一轮结束与本步解耦，另订 `seq.round step round_ends`，避免跳过维护阶段时丢失一轮结束时点。
 
 ```text
 ability framework:upkeep_4_6 : forced {
-  on seq.upkeep at
+  on seq.upkeep step phase_ends resolve
 
-  when step.boundary == ends
   effects {
-    seq.upkeep(phase: upkeep, boundary: ends)
-    and
+    unregister(lifetime: end_of_phase)
+  }
+}
+```
+
+## ROUND_END · 轮结束 · `forced`
+
+**EN**
+
+> As the upkeep phase is the final phase in the round, this step also formalizes the end of the round. Any active “until the end of the round” lasting effects expire at this time.
+
+一轮结束订独立信封 `seq.round step round_ends`。*At the end of the round* 能力订 `on seq.round step round_ends at`。
+
+```text
+ability framework:round_end : forced {
+  on seq.round step round_ends resolve
+
+  effects {
     unregister(lifetime: until_end_of_round)
   }
 }
@@ -922,7 +958,7 @@ ability framework:draw : forced {
         }
       }
       if !(step.source == investigator_deck && count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
-        move_card(to: transit)
+        move_card(card: subject, to: transit)
         then
         if subject in transit {
           seq.enter_hand(card: subject, investigator: step.investigator)
@@ -958,34 +994,36 @@ ability framework:mulligan : forced {
         source: region in investigator_deck host step.investigator
       )
     }
-    then
-    candidates mulligan_cards from card in (region in hand host step.investigator)
-    if count(mulligan_cards) == 0 {
-      empty
-    } else {
-      move_card(card: mulligan_cards, to: mulligan_aside)
-      then
-      repeat until count(card in (region in hand host step.investigator)) == step.amount
-          || (count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
-        seq.draw(
-          amount: 1,
-          investigator: step.investigator,
-          source: region in investigator_deck host step.investigator
-        )
+    then {
+      candidates mulligan_cards from card in (region in hand host step.investigator)
+      if count(mulligan_cards) == 0 {
+        empty
+      } else {
+        move_card(card: mulligan_cards, to: mulligan_aside)
+        then
+        repeat until count(card in (region in hand host step.investigator)) == step.amount
+            || (count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
+          seq.draw(
+            amount: 1,
+            investigator: step.investigator,
+            source: region in investigator_deck host step.investigator
+          )
+        }
       }
     }
-    then
-    let set_aside_together = union(
-      card in (region in opening_weakness host step.investigator),
-      card in (region in mulligan_aside host step.investigator)
-    )
-    if count(set_aside_together) == 0 {
-      empty
-    } else {
-      seq.effect.shuffle(
-        region: region in investigator_deck host step.investigator,
-        from: set_aside_together
+    then {
+      let set_aside_together = union(
+        card in (region in opening_weakness host step.investigator),
+        card in (region in mulligan_aside host step.investigator)
       )
+      if count(set_aside_together) == 0 {
+        empty
+      } else {
+        seq.effect.shuffle(
+          region: region in investigator_deck host step.investigator,
+          from: set_aside_together
+        )
+      }
     }
   }
 }
@@ -1140,18 +1178,19 @@ ability framework:perform : forced {
   effects {
     pay_costs
     then
-    if step.action_type != null
+    if step.action_type != "none"
       && !(step.action_type == fight
         || step.action_type == evade
         || step.action_type == parley
         || step.action_type == resign) {
-      candidates aoo_order from enemy exhausted false engaged_with controller
-      seq.enemy.attack(
-        attack_kind: opportunity,
-        enemy: aoo_order,
-        investigator: controller,
-        exhaust_after: false
-      )
+      repeat aoo_enemy in (enemy exhausted false engaged_with step.investigator) {
+        seq.enemy.attack(
+          attack_kind: opportunity,
+          enemy: aoo_enemy,
+          investigator: step.investigator,
+          exhaust_after: false
+        )
+      }
     } else {
       pass
     }
@@ -1240,7 +1279,7 @@ ability framework:spawn : forced {
   on seq.encounter.spawn resolve
 
   effects {
-    if step.spawn_at != null {
+    if step.spawn_at != "none" {
       let spawn_legal = location card_code step.spawn_at revealed true
       if count(spawn_legal) == 0 {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
@@ -1421,7 +1460,8 @@ ability action:move : action {
     candidates picked_location from location distance_to(location at controller) == 1
     seq.effect.move(
       move_kind: move,
-      investigator: controller,
+      subject_kind: investigator,
+      subject: controller,
       destination: picked_location
     )
   }
@@ -1520,7 +1560,7 @@ ability action:fight : action {
             seq.effect.deal(
               kind: damage,
               amount: 1,
-              target: (investigator controls picked_enemy)
+              target: (investigator engaged_with picked_enemy)
             )
           }
         }
@@ -1621,8 +1661,10 @@ ability framework:st_2 : forced {
   on seq.skill_test step commit resolve
 
   effects {
-    candidates committed from card in hand
-    move_card(to: committed)
+    candidates committed_cards from card in (region in hand host controller)
+    if count(committed_cards) > 0 {
+      move_card(card: committed_cards, to: committed)
+    }
   }
 }
 ```
@@ -1719,9 +1761,14 @@ ability framework:st_8 : forced {
   on seq.skill_test step end resolve
 
   effects {
-    seq.effect.discard_card(from: committed)
+    repeat committed_card in (card in committed) {
+      seq.effect.discard_card(
+        card: committed_card,
+        destination: region in investigator_discard host (investigator owns committed_card)
+      )
+    }
     and
-    move_card(to: chaos_bag)
+    seq.chaos.return()
   }
 }
 ```
@@ -1763,9 +1810,21 @@ ability framework:defeat : forced {
   when char(subject, damage) >= char(subject, health)
     || char(subject, horror) >= char(subject, sanity)
   effects {
-    pass
-    then
-    move_card(subject: subject)
+    if proj(subject, card_type) == investigator {
+      seq.investigator.eliminate(investigator: subject)
+    } else {
+      if count(investigator owns subject) > 0 {
+        seq.effect.discard_card(
+          card: subject,
+          destination: region in investigator_discard host (investigator owns subject)
+        )
+      } else {
+        seq.effect.discard_card(
+          card: subject,
+          destination: encounter_discard
+        )
+      }
+    }
   }
 }
 ```
@@ -1782,15 +1841,21 @@ ability framework:eliminate : forced {
 
   effects {
     seq.perform(timing: when_the_game_ends, owner: subject)
-    transfer_marker(
-      kind: clue,
-      amount: char(subject, clues),
-      from: (location at subject),
-      to: (location at subject),
-      location: (location at subject)
-    )
-    move_card(to: (location at subject))
-    move_card(to: removed_from_game)
+    if char(subject, clues) > 0 {
+      transfer_marker(
+        kind: clue,
+        amount: char(subject, clues),
+        from: subject,
+        to: (location at subject)
+      )
+    }
+    if count(enemy in (region in threat_area host subject)) > 0 {
+      move_card(
+        card: enemy in (region in threat_area host subject),
+        to: (location at subject)
+      )
+    }
+    move_card(card: subject, to: removed_from_game)
     then
     if count(investigators_in_game) == 0 {
       seq.scenario.trigger_resolution(resolution: NO_RESOLUTION)
@@ -1801,13 +1866,14 @@ ability framework:eliminate : forced {
           stat: lead,
           bearer: subject
         )
-        then
-        candidates new_lead from investigator
-        register(
-          lifetime: while_in_campaign,
-          stat: lead,
-          bearer: new_lead
-        )
+        then {
+          candidates new_lead from investigator
+          register(
+            lifetime: while_in_campaign,
+            stat: lead,
+            bearer: new_lead
+          )
+        }
       }
     }
   }
@@ -1831,6 +1897,7 @@ ability framework:reveal_location : forced {
     then
     transfer_marker(
       kind: clue,
+      amount: char(step.destination, clue_value),
       from: "$supply",
       to: step.destination
     )
