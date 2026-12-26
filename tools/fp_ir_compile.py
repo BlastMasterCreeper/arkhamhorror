@@ -34,6 +34,72 @@ REFS = {
     "active_investigator",
 }
 ENTITIES = {"investigator", "enemy", "location", "card", "region", "amount_leg"}
+CARD_TYPE_ENTITIES = {
+    "asset",
+    "event",
+    "skill",
+    "treachery",
+    "agenda",
+    "act",
+    "scenario_reference",
+}
+REL_DOT_FIELDS = {
+    "location": ("location", "at"),
+    "owner": ("investigator", "owns"),
+    "controller": ("investigator", "controls"),
+}
+REGION_DOT_FIELDS = {
+    "hand": "hand",
+    "deck": "investigator_deck",
+    "discard": "investigator_discard",
+    "threat_area": "threat_area",
+    "opening_weakness": "opening_weakness",
+    "mulligan_aside": "mulligan_aside",
+}
+CHAR_FIELDS = {
+    "clues",
+    "clue_value",
+    "doom",
+    "doom_threshold",
+    "resources",
+    "actions_remaining",
+    "damage",
+    "horror",
+    "health",
+    "sanity",
+    "remaining_sanity",
+    "remaining_health",
+    "shroud",
+    "enemy_fight",
+    "enemy_evade",
+    "enemy_damage",
+    "enemy_horror",
+    "physical_trauma",
+    "mental_trauma",
+}
+PROJ_FIELDS = {
+    "card_type",
+    "card_code",
+    "traits",
+    "is_weakness",
+    "hidden",
+    "has_revelation",
+    "has_objective",
+    "revealed",
+    "exhausted",
+    "engaged",
+    "victory",
+    "skip_default_g4",
+    "skip_public_reveal",
+    "has_prey_instruction",
+    "prey_designated_only",
+    "prey_only_mounted",
+    "spawn_unengaged",
+    "spawn_override",
+    "spawn_divert",
+    "spawn_legal",
+    "spawn_prey",
+}
 NAMED_SETS = {
     "campaign_investigator_cards",
     "scenario_special_types",
@@ -116,6 +182,9 @@ STEP_FIELDS = {
     "performing",
     "resolution",
     "placement",
+    "modified_skill_value",
+    "token_kind",
+    "revealed_symbols",
 }
 FILTER_KEYS = {
     "at",
@@ -124,6 +193,8 @@ FILTER_KEYS = {
     "engaged",
     "engaged_with",
     "traits",
+    "without_traits",
+    "any_traits",
     "keywords",
     "keyword_exclude",
     "card_types",
@@ -185,6 +256,7 @@ RESERVED = {
     "test_kind",
     "performing",
     "created",
+    "exists",
     "let",
     "if",
     "else",
@@ -230,6 +302,7 @@ CALLS = {
     "each",
     "union",
     "options",
+    "top_card",
 }
 FLOW_IDS = {
     "seq.draw",
@@ -454,7 +527,15 @@ class Parser:
         self.partial_binds: set[str] = set()
 
     def register_bind(self, name: str) -> None:
-        forbidden = RESERVED | REFS | ZONES | NAMED_SETS | ENTITIES | {"subject", "step", "gate_mounted"}
+        forbidden = (
+            RESERVED
+            | REFS
+            | ZONES
+            | NAMED_SETS
+            | ENTITIES
+            | CARD_TYPE_ENTITIES
+            | {"subject", "step", "gate_mounted"}
+        )
         if name in forbidden:
             raise self.err(f"绑定名 {name!r} 与保留字/座位/区名/集合名冲突")
         if name in self.block_binds or name in self.binds:
@@ -541,7 +622,7 @@ class Parser:
             raise CompileError("缺 effects")
         if not effects:
             raise CompileError("效果不能空")
-        if hook is None and not (kind == "action" and action_type) and ability_id != "hidden:secret_enter_hand":
+        if hook is None and not (kind == "action" and action_type):
             raise CompileError("缺 on")
         if play_form and kind != "play":
             raise CompileError("非 play 不能写 play fast")
@@ -714,9 +795,13 @@ class Parser:
         if self.accept("else"):
             self.binds = set(outer_binds)
             self.block_binds = set()
-            else_stmts = self.parse_block_body()
-            else_new = self.binds - outer_binds
-            else_body = body_as_eff(else_stmts)
+            if self.cur().value == "if":
+                else_body = self.parse_if()
+                else_new = self.binds - outer_binds
+            else:
+                else_stmts = self.parse_block_body()
+                else_new = self.binds - outer_binds
+                else_body = body_as_eff(else_stmts)
         else:
             else_new = set()
             else_body = {"pass": None}
@@ -918,25 +1003,49 @@ class Parser:
     def looks_like_call(self) -> bool:
         return self.cur().kind in {"ident", "kw"} and self.peek().value == "("
 
+    def _is_set_head(self, word: str, nxt: Tok) -> bool:
+        if word in ENTITIES or word in CARD_TYPE_ENTITIES:
+            return nxt.kind == "string" or nxt.value in FILTER_KEYS
+        if word in self.binds and nxt.value not in {".", "("}:
+            return nxt.value in FILTER_KEYS
+        return False
+
+    def _has_Immediate_postfix_dot(self) -> bool:
+        if self.cur().value == "(":
+            open_tok, close_tok = "(", ")"
+            j = self.i
+        elif self.cur().kind in {"ident", "kw"} and self.peek().value == "(":
+            open_tok, close_tok = "(", ")"
+            j = self.i + 1
+        else:
+            return False
+        depth = 0
+        while j < len(self.toks):
+            v = self.toks[j].value
+            if v == open_tok:
+                depth += 1
+            elif v == close_tok:
+                depth -= 1
+                if depth == 0:
+                    return j + 1 < len(self.toks) and self.toks[j + 1].value == "."
+            j += 1
+        return False
+
     def looks_like_set(self) -> bool:
         t = self.cur()
         if t.value == "(":
-            nxt = self.peek().value
-            nxt2 = self.peek(2).value
-            if nxt in NAMED_SETS or nxt in {"each", "union"}:
+            if self._has_Immediate_postfix_dot():
+                return False
+            nxt = self.peek()
+            nxt2 = self.peek(2)
+            if nxt.value in NAMED_SETS or nxt.value in {"each", "union"}:
                 return True
-            if nxt in ENTITIES and nxt2 in FILTER_KEYS:
-                return True
-            if nxt in self.binds and nxt2 in FILTER_KEYS:
-                return True
-            return False
-        if t.value in NAMED_SETS or t.value in {"each", "union"}:
-            return True
-        if t.value in ENTITIES:
-            return self.peek().value in FILTER_KEYS
-        if t.value in self.binds and self.peek().value not in {".", "("}:
-            return self.peek().value in FILTER_KEYS
-        return False
+            return self._is_set_head(nxt.value, nxt2)
+        if t.value in {"each", "union"}:
+            return not self._has_Immediate_postfix_dot()
+        if t.value in NAMED_SETS:
+            return self.peek().value != "."
+        return self._is_set_head(t.value, self.peek())
 
     def parse_value(self, prefer_set: bool = False) -> Any:
         if prefer_set and self.looks_like_set():
@@ -967,6 +1076,15 @@ class Parser:
             inner = self.parse_not()
             if inner == {"success": True}:
                 return {"success": False}
+            if (
+                isinstance(inner, dict)
+                and "cmp" in inner
+                and inner["cmp"].get("op") == "ge"
+                and inner["cmp"].get("right") == {"lit": 1}
+                and isinstance(inner["cmp"].get("left"), dict)
+                and "count" in inner["cmp"]["left"]
+            ):
+                return {"eq": [inner["cmp"]["left"], {"lit": 0}]}
             if isinstance(inner, dict) and "eq" in inner:
                 return {"not": inner}
             return {"not": inner}
@@ -977,6 +1095,18 @@ class Parser:
             return {"always": None}
         if self.accept("success"):
             return {"success": True}
+        if self.cur().value == "exists" and self.peek().value == "(":
+            self.eat("exists")
+            self.eat("(")
+            target_set = self.parse_set()
+            self.eat(")")
+            return {
+                "cmp": {
+                    "left": {"count": {"set": as_set_val(target_set)}},
+                    "op": "ge",
+                    "right": {"lit": 1},
+                }
+            }
         if self.cur().value == "test_kind" and self.peek().value == "==":
             self.eat("test_kind")
             self.eat("==")
@@ -994,21 +1124,19 @@ class Parser:
             n = int(self.eat(kind="int").value)
             key = "self_step" if step == "self" else step
             return {"created_eq": {"step": key, "n": n}}
-        if self.cur().value == "(" and self.looks_like_set():
-            left = self.parse_set()
-            return self.finish_rel(left)
-        if self.accept("("):
-            # could be cond or expr; try cond if it looks relational after
+        if self.cur().value == "(":
             save = self.i
+            self.eat("(")
             try:
                 cond = self.parse_cond()
                 self.eat(")")
-                return cond
+                if self.cur().value not in {"==", "!=", "<", "<=", ">", ">=", "in", ".", "+", "-", "*"}:
+                    return cond
             except CompileError:
-                self.i = save
-                expr = self.parse_expr()
-                self.eat(")")
-                return self.finish_rel(expr)
+                pass
+            self.i = save
+            left = self.parse_expr()
+            return self.finish_rel(left)
         left = self.parse_set_or_expr()
         return self.finish_rel(left)
 
@@ -1114,12 +1242,22 @@ class Parser:
 
     def apply_field(self, node: Any, field: str) -> Any:
         if isinstance(node, dict) and node.get("_pending_step"):
+            if field not in STEP_FIELDS:
+                raise self.err(f"未知帧字段 step.{field}")
             return {"step": field}
-        if isinstance(node, dict) and node.get("step") == "subject" and field in STEP_FIELDS:
-            return {"step": field}
-        if field in {"location", "controller", "zone"}:
-            raise self.err(f"反查写集合查询，不写 .{field}")
-        return {"proj": {"of": as_val(node), "field": field}}
+        if field in REL_DOT_FIELDS:
+            ent, rel_key = REL_DOT_FIELDS[field]
+            return {"each_in": {"entity": ent, rel_key: encode_filter_val(node)}}
+        if field in REGION_DOT_FIELDS:
+            zone = REGION_DOT_FIELDS[field]
+            return {"each_in": {"entity": "region", "zones": [zone], "host": encode_filter_val(node)}}
+        if field in CHAR_FIELDS:
+            return {"char": {"of": as_val(node), "name": field}}
+        if field in PROJ_FIELDS:
+            return {"proj": {"of": as_val(node), "field": field}}
+        if field == "zone":
+            raise self.err("所在区请写成员判断 E in <区名>，不写 .zone")
+        raise self.err(f"未知实体属性 .{field}")
 
     def parse_call(self) -> Any:
         name = self.eat().value
@@ -1175,6 +1313,10 @@ class Parser:
             return {"each_in": as_set_spec(args[0])}
         if name == "union":
             return {"any_of": [as_set_val(a) for a in args]}
+        if name == "top_card":
+            if len(args) != 1 or kwargs:
+                raise self.err("top_card 须单参数")
+            return {"top_card": as_val(args[0])}
         if name == "printed_prey":
             return {"printed_prey": {"of": as_val(args[0])}}
         if name == "prey_redirect":
@@ -1182,6 +1324,16 @@ class Parser:
         raise self.err(f"未知调用 {name}")
 
     def parse_set(self) -> dict[str, Any]:
+        res = self._parse_set_atom()
+        if self.cur().value == ".":
+            node: Any = as_set_val(res)
+            while self.accept("."):
+                field = self.eat().value
+                node = self.apply_field(node, field)
+            return {"expr": node}
+        return res
+
+    def _parse_set_atom(self) -> dict[str, Any]:
         if self.accept("("):
             inner = self.parse_set()
             self.eat(")")
@@ -1214,6 +1366,15 @@ class Parser:
         if self.cur().value in ENTITIES:
             entity = self.eat().value
             spec = {"entity": entity}
+            if self.cur().kind == "string":
+                spec["card_code"] = self.eat(kind="string").value
+            self.parse_filter_tail(spec)
+            return spec
+        if self.cur().value in CARD_TYPE_ENTITIES:
+            ctype = self.eat().value
+            spec = {"entity": "card", "card_types": [ctype]}
+            if self.cur().kind == "string":
+                spec["card_code"] = self.eat(kind="string").value
             self.parse_filter_tail(spec)
             return spec
         # set-valued call
@@ -1226,7 +1387,7 @@ class Parser:
         while self.cur().value in FILTER_KEYS:
             key = self.eat().value
             if key == "at":
-                spec["at"] = as_val(self.parse_set_or_expr())
+                spec["at"] = encode_filter_val(self.parse_set_or_expr())
             elif key == "in":
                 if self.cur().kind in {"ident", "kw"} and self.cur().value in ZONES and self.peek().value not in {".", "("}:
                     spec.setdefault("zones", []).append(self.eat().value)
@@ -1240,8 +1401,30 @@ class Parser:
                 spec[key] = int(self.eat(kind="int").value)
             elif key == "matching_skill":
                 spec[key] = as_val(self.parse_expr())
-            elif key in {"traits"}:
-                spec[key] = self.parse_traits()
+            elif key == "traits":
+                parsed_traits = self.parse_traits()
+                if isinstance(spec.get("traits"), dict) and isinstance(parsed_traits, list):
+                    spec["traits"]["all"] = parsed_traits
+                elif isinstance(spec.get("traits"), dict) and isinstance(parsed_traits, dict):
+                    spec["traits"].update(parsed_traits)
+                else:
+                    spec["traits"] = parsed_traits
+            elif key == "without_traits":
+                none_list = self.parse_string_list()
+                if isinstance(spec.get("traits"), list):
+                    spec["traits"] = {"all": spec["traits"], "none": none_list}
+                elif isinstance(spec.get("traits"), dict):
+                    spec["traits"]["none"] = none_list
+                else:
+                    spec["traits"] = {"none": none_list}
+            elif key == "any_traits":
+                any_list = self.parse_string_list()
+                if isinstance(spec.get("traits"), list):
+                    spec["traits"] = {"all": spec["traits"], "any": any_list}
+                elif isinstance(spec.get("traits"), dict):
+                    spec["traits"]["any"] = any_list
+                else:
+                    spec["traits"] = {"any": any_list}
             elif key in {"keywords", "keyword_exclude", "card_types"}:
                 spec[key] = self.parse_string_list()
             elif key == "card_code":
@@ -1330,7 +1513,15 @@ class Parser:
         if "entity" in parsed:
             return {k: v for k, v in parsed.items()}
         if "expr" in parsed:
-            return {"entity": "card", "in": as_val(parsed["expr"])}
+            inner_expr = as_val(parsed["expr"])
+            if (
+                isinstance(inner_expr, dict)
+                and set(inner_expr) == {"each_in"}
+                and isinstance(inner_expr["each_in"], dict)
+                and "entity" in inner_expr["each_in"]
+            ):
+                return dict(inner_expr["each_in"])
+            return {"entity": "card", "in": inner_expr}
         raise CompileError("候选集合无法收成 filter")
 
 
@@ -1534,10 +1725,7 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
         extra_h = set(hook) - {"flow_id", "flow_ids", "primitive", "window", "step", "slot", "timing_word"}
         if extra_h:
             raise LoadError(f"{path}: hook 未知字段 {extra_h}")
-    elif not (
-        (ability["ability_kind"] == "action" and ability.get("action_type"))
-        or ability["ability_id"] == "hidden:secret_enter_hand"
-    ):
+    elif not (ability["ability_kind"] == "action" and ability.get("action_type")):
         raise LoadError(f"{path}: 缺 hook")
     load_limit(ability["limit"], path)
     if not isinstance(ability["costs"], list) or not isinstance(ability["effects"], list) or not ability["effects"]:
@@ -1623,6 +1811,7 @@ def load_val(val: Any, path: str) -> None:
         "threat_area_of",
         "connecting_to",
         "connected_to",
+        "top_card",
         "prey_designated_target",
     }:
         if key == "prey_designated_target" and isinstance(inner, dict) and "of" in inner:
@@ -1696,6 +1885,26 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
             raise LoadError(f"{path}: seq.effect.deal 缺必填参数 {sorted(missing)}")
         if "redirect_friendly_fire" in env:
             raise LoadError(f"{path}: seq.effect.deal 禁糖键 redirect_friendly_fire")
+    elif fid == "seq.draw":
+        if "investigator" not in env:
+            raise LoadError(f"{path}: seq.draw 缺必填参数 ['investigator']")
+        if "step" in env:
+            extra = set(env) - {"step", "card", "investigator", "source"}
+            if extra:
+                raise LoadError(f"{path}: seq.draw 内部步含未允许参数 {sorted(extra)}")
+        else:
+            if "amount" not in env:
+                raise LoadError(f"{path}: seq.draw 缺必填参数 ['amount']")
+            extra = set(env) - {"amount", "investigator", "source", "order"}
+            if extra:
+                raise LoadError(f"{path}: seq.draw 含未允许参数 {sorted(extra)}")
+    elif fid == "seq.enter_hand":
+        missing = {"card", "investigator"} - set(env)
+        if missing:
+            raise LoadError(f"{path}: seq.enter_hand 缺必填参数 {sorted(missing)}")
+        extra = set(env) - {"card", "investigator"}
+        if extra:
+            raise LoadError(f"{path}: seq.enter_hand 含未允许参数 {sorted(extra)}")
     elif fid == "seq.effect.heal":
         missing = {"kind", "amount", "target"} - set(env)
         if missing:
@@ -1837,7 +2046,7 @@ def load_env_value(val: Any, path: str) -> None:
     if isinstance(val, dict):
         if len(val) == 1 and next(iter(val)) in {
             "lit", "ref", "step", "location_of", "controller_of", "zone_of", "zone_class",
-            "threat_area_of", "connecting_to", "connected_to", "prey_designated_target",
+            "threat_area_of", "connecting_to", "connected_to", "top_card", "prey_designated_target",
             "each_in", "count", "add", "mul", "sub", "memory", "proj", "char", "causing",
             "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set",
         }:

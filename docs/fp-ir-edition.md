@@ -10,7 +10,7 @@
 
 | 范围 | 文本 IR | 条数 |
 |---|---|---|
-| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 73 单元 |
+| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 74 单元 |
 | 关键词能力组 | [fp-keyword-ir.md](fp-keyword-ir.md) | 34 条 |
 | 指令 | [fp-instruction-ir.md](fp-instruction-ir.md) | 2 条全局挂载 · 生成指示按卡挂改道 |
 | Revised Core 卡牌 | [fp-cards-ir.md](fp-cards-ir.md) | 270 条 AbilitySpecIr · 180 张有能力体 · 9 张 grant |
@@ -100,3 +100,4 @@
 | 2026-12-25 | 席位区域参数改查区域对象。通用查询实体增 `region`。写 `region in investigator_deck controlled_by …`。取牌仍写 `card in …` |
 | 2026-12-25 | 席位区域按宿主指出。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出 |
 | 2026-12-25 | 反查改走集合查询。所在地点写 `location at …`。控制者写 `investigator controls …`。所在区写成员判断。威胁区写 `region in threat_area host …`。一跳地点写 `location distance_to(…) == 1` |
+| 2026-12-26 | 重构抽取与入手管线（`DRAW` / `DRAW_CARD` / `DRAW_OUT` / `MULLIGAN` / `ENTER_HAND` / `LIMBO_FOLLOW`，删全局 `move_card` 监听 `TRANSIT_OPENING_WEAKNESS`，框架共 74 单元；`seq.draw` 默认调查员牌库；全体 `revelation` 能力改订 `on seq.perform resolve`；01565 / 涌动 / 险境 / 隐秘改订 `draw_out when` 与 `draw_card after` 并读 `step.investigator`）；全面升级文本 IR 实体查询为链式点号导航、一等卡牌类型名词、内联卡号、`without_traits`/`any_traits`、`exists` 与 `top_card` |

@@ -6,7 +6,7 @@
 > **体例**：每条能力一段源程序。问询不写入源程序；`candidates` 之后直接写确认后的结算。无额外条件省略 `when`。`limit` / `costs` 缺省即 `unlimited` / `[]`。
 > **范围**：Setup、神话 / 调查 / 敌人 / 维护、抽取入手、交战、基本行动、借机攻击、检定、伤害击败。关键词另见 [fp-keyword-ir.md](fp-keyword-ir.md)。指令另见 [fp-instruction-ir.md](fp-instruction-ir.md)。
 > **手续体**：框架单元的 `on … resolve` 是该命名流程（或具名步）自己的 RESOLVE 体，不是卡面监听。`framework:reaction_trigger` 的 `on response_window` 是响应窗自己的 RESOLVE 体。
-> **区名**：移牌目的地写具体区。场上写 `play_area`。`in_play` / `out_of_play` 不是区名，不写进 `move_card` 的 `to`。`doom_in_play` / `clear_all_in_play` 是标记集合名，不是区。过渡区写 `transit`。起手弱点子区写 `opening_weakness`。调度旁置写 `mulligan_aside`。结算区写 `limbo`。区域用已有集合查询指出。席位区域写 `region in <区> host <调查员>`，查出的是区域对象。`move_card` 的 `to` 仍写区名。
+> **区名**：移牌目的地写具体区或席位区域（如 `step.investigator.hand`、`controller.threat_area`）。场上写 `play_area`。`in_play` / `out_of_play` 不是区名，不写进 `move_card` 的 `to`。`doom_in_play` / `clear_all_in_play` 是标记集合名，不是区。过渡区写 `transit`。起手弱点子区写 `opening_weakness`（席位区域 `E.opening_weakness`）。调度旁置写 `mulligan_aside`（席位区域 `E.mulligan_aside`）。结算区写 `limbo`。席位区域写 `E.hand` / `E.deck` / `E.discard` / `E.threat_area`（等价于 `region in <区> host E`），查出的是区域对象。
 
 
 ## 尚未收入闭集的流程 id
@@ -75,10 +75,11 @@
 - UPKEEP_4_5 · 检查手牌上限 · `forced` · 1 条
 - UPKEEP_4_6 · 维护结束 · `forced` · 1 条
 - ROUND_END · 轮结束 · `forced` · 1 条
-- DRAW · 抽牌 · `forced` · 1 条
+- DRAW · 抽牌外层 · `forced` · 1 条
+- DRAW_CARD · 单张抽取 · `forced` · 1 条
+- DRAW_OUT · 抽出分流与显现 · `forced` · 1 条
 - MULLIGAN · 调度 · `forced` · 1 条
-- TRANSIT_OPENING_WEAKNESS · 过渡区弱点入子区 · `forced` · 1 条
-- ENTER_HAND · 入手与显现 · `forced` · 1 条
+- ENTER_HAND · 卡牌入手 · `forced` · 1 条
 - EFFECT_REVELATION · 直接结算显现 · `forced` · 1 条
 - INITIATION · 发起 · `forced` · 1 条
 - PERFORM · 发起内结算体 · `forced` · 1 条
@@ -144,16 +145,14 @@ ability framework:setup_forbid : forced {
 
 放置完成后，本手续进入 after。after 窗开火订在 `(seq.setup.choose_investigators, after)` 上的卡面能力。该调查员自己的 setup 就是订这条 after 的强制能力；框架不另加 after 单元，也不调用 `seq.perform`。
 
-有 Setup 正文的调查员卡，setup 是该卡自己的强制能力：`on seq.setup.choose_investigators after`，`when (investigator controls subject) == controller`，`effects` 是该卡 Setup 段译出的效果组合，与其它卡面强制能力同形。Revised Core 已查 01501 Roland Banks、01502 Daisy Walker、01503 "Skids" O'Toole、01504 Agnes Baker、01505 Wendy Adams：没有 Setup 正文，本版不装调查员 setup 能力，也不写假正文。没有订户时，after 窗没有 setup 可跑。
+有 Setup 正文的调查员卡，setup 是该卡自己的强制能力：`on seq.setup.choose_investigators after`，`when subject.controller == controller`，`effects` 是该卡 Setup 段译出的效果组合，与其它卡面强制能力同形。Revised Core 已查 01501 Roland Banks、01502 Daisy Walker、01503 "Skids" O'Toole、01504 Agnes Baker、01505 Wendy Adams：没有 Setup 正文，本版不装调查员 setup 能力，也不写假正文。没有订户时，after 窗没有 setup 可跑。
 
 ```text
 ability framework:setup_01 : forced {
   on seq.setup.choose_investigators resolve
 
   effects {
-    let already_placed = card
-      card_types ["investigator"]
-      in play_area
+    let already_placed = investigator in play_area
     candidates picked_investigator from campaign_investigator_cards
       other_than already_placed
     move_card(card: picked_investigator, to: play_area)
@@ -174,14 +173,14 @@ ability framework:setup_02 : forced {
   effects {
     seq.effect.deal(
       kind: damage,
-      amount: char(controller, physical_trauma),
+      amount: controller.physical_trauma,
       target: controller,
       direct: true
     )
     and
     seq.effect.deal(
       kind: horror,
-      amount: char(controller, mental_trauma),
+      amount: controller.mental_trauma,
       target: controller,
       direct: true
     )
@@ -226,7 +225,7 @@ ability framework:setup_04 : forced {
 
   effects {
     repeat setup_investigator in each(investigator) {
-      seq.effect.shuffle(region: region in investigator_deck host setup_investigator)
+      seq.effect.shuffle(region: setup_investigator.deck)
     }
   }
 }
@@ -300,7 +299,7 @@ ability framework:setup_07 : forced {
 >
 > Each weakness card drawn during this step is ignored, set aside (without resolving it), and replaced by drawing another card from the deck. Upon completion of this step, shuffle each of the set-aside weakness cards back into their owner’s deck.
 
-本步调用通用调度序列 `seq.mulligan`。起手抽牌走完整 `seq.draw`，加入手牌是这次抽牌的一部分。进入过渡区的弱点移入 `opening_weakness`，该区的牌不入手、不结算显现。游戏设置期间 `forbid_revelation` 挡住显现发起。调度、补抽和一次洗回都在该序列内。`seq.draw` 只写已登记参数。
+本步调用通用调度序列 `seq.mulligan`。起手抽牌走 `seq.draw`。`DRAW_CARD` 在 `step.causing_flow == "seq.mulligan"` 期间将抽出的弱点直接移入 `step.investigator.opening_weakness`，不进入 `draw_out`（不揭示、不显现、不生成、不入手）。游戏设置期间 `forbid_revelation` 挡住显现发起。调度、补抽和一次洗回都在该序列内。
 
 ```text
 ability framework:setup_08 : forced {
@@ -358,7 +357,7 @@ ability framework:setup_11 : forced {
   on seq.setup.set_agenda_deck resolve
 
   effects {
-    let agenda_cards = card in set_aside card_types ["agenda"]
+    let agenda_cards = agenda in set_aside
     set_face(card: agenda_cards, face: a)
     then
     move_card(card: agenda_cards, to: agenda_deck)
@@ -377,7 +376,7 @@ ability framework:setup_12 : forced {
   on seq.setup.set_act_deck resolve
 
   effects {
-    let act_cards = card in set_aside card_types ["act"]
+    let act_cards = act in set_aside
     set_face(card: act_cards, face: a)
     then
     move_card(card: act_cards, to: act_deck)
@@ -396,7 +395,7 @@ ability framework:setup_13 : forced {
   on seq.setup.place_reference resolve
 
   effects {
-    let reference_card = card in set_aside card_types ["scenario_reference"]
+    let reference_card = scenario_reference in set_aside
     set_face(card: reference_card, face: a)
     then
     move_card(card: reference_card, to: scenario_reference)
@@ -507,9 +506,9 @@ ability framework:mythos_1_2 : forced {
 ability framework:mythos_1_3 : forced {
   on seq.mythos.check_doom_threshold resolve
 
-  when proj(current_agenda, has_objective) != true
+  when current_agenda.has_objective != true
   effects {
-    if count(doom_in_play) >= char(current_agenda, doom_threshold) {
+    if count(doom_in_play) >= current_agenda.doom_threshold {
       seq.advance()
     }
   }
@@ -529,12 +528,12 @@ ability framework:agenda_advance : forced {
   on seq.advance resolve
 
   effects {
-    if proj(subject, card_type) == agenda {
+    if subject.card_type == agenda {
       repeat doom_card in (card in play_area) {
-        if char(doom_card, doom) > 0 {
+        if doom_card.doom > 0 {
           transfer_marker(
             kind: doom,
-            amount: char(doom_card, doom),
+            amount: doom_card.doom,
             from: doom_card,
             to: "$supply"
           )
@@ -550,10 +549,10 @@ ability framework:agenda_advance : forced {
         }
       }
     } else {
-      if char(current_act, clues) > 0 {
+      if current_act.clues > 0 {
         transfer_marker(
           kind: clue,
-          amount: char(current_act, clues),
+          amount: current_act.clues,
           from: current_act,
           to: "$supply"
         )
@@ -681,10 +680,10 @@ ability framework:inv_2_2_2 : forced {
   on seq.investigation step turn_ends resolve
 
   effects {
-    if char(active_investigator, actions_remaining) > 0 {
+    if active_investigator.actions_remaining > 0 {
       transfer_marker(
         kind: action,
-        amount: char(active_investigator, actions_remaining),
+        amount: active_investigator.actions_remaining,
         from: active_investigator,
         to: "$supply"
       )
@@ -754,7 +753,7 @@ ability framework:enemy_3_3 : forced {
   on seq.enemy step engaged_attacks resolve
 
   effects {
-    repeat until count(enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]) == 0 {
+    repeat until !exists(enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]) {
       {
         candidates attack_order from enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]
         seq.enemy.attack(
@@ -848,8 +847,7 @@ ability framework:upkeep_4_4 : forced {
     repeat upkeep_investigator in each(investigator) order player_order {
       seq.draw(
         amount: 1,
-        investigator: upkeep_investigator,
-        source: region in investigator_deck host upkeep_investigator
+        investigator: upkeep_investigator
       )
     }
     then
@@ -872,13 +870,13 @@ ability framework:upkeep_4_4 : forced {
 ability framework:upkeep_4_5 : forced {
   on seq.upkeep step check_hand_size resolve
 
-  when count(card in (region in hand host controller)) > 8
+  when count(card in controller.hand) > 8
   effects {
-    candidates discard_to_limit from card in (region in hand host controller)
+    candidates discard_to_limit from card in controller.hand
     seq.effect.discard_card(
       from: hand,
       cards: discard_to_limit,
-      destination: region in investigator_discard host controller
+      destination: controller.discard
     )
   }
 }
@@ -920,52 +918,161 @@ ability framework:round_end : forced {
 }
 ```
 
-## DRAW · 抽牌 · `forced`
+## DRAW · 抽牌外层 · `forced`
 
 **EN**
 
 > When a player is instructed to draw one or more cards, those cards are drawn from the top of their investigator deck and added to their hand. If an investigator with an empty deck needs to draw, that investigator immediately shuffles their discard pile back into their deck, then draws the card and takes one horror. If an investigator would draw from an empty deck and has no cards in their discard pile, that investigator is immediately defeated and suffers 1 mental trauma.
 
-抽牌按来源抽出，进入过渡区，再加入手牌。加入手牌是这次抽牌的一部分，走 `seq.enter_hand`。按 `step.amount` 逐张抽完。空库规则跟来源走。调查员牌库抽空洗回后受到的 1 点恐惧按普通恐惧结算。牌若已离开过渡区，不再入手。不读 `causing_flow`。不另订抽出后后续。结算后仍停在结算区的牌，后续处理见 `LIMBO_FOLLOW`。
+抽牌外层统一归一化来源与张数循环：调用方未显式传 `source`（帧读 `"none"`）时，缺省取 `step.investigator.deck`；显式传 `encounter_deck` / `cultist_deck` 等非玩家牌库时按传入来源走。随后按 `step.amount` 逐次进入单张抽取具名步 `draw_card`，保证多张连抽时每张牌的险境寿命与涌动追加严格逐张隔离。
 
 ```text
 ability framework:draw : forced {
   on seq.draw resolve
 
   effects {
+    if step.source == "none" {
+      let draw_source = step.investigator.deck
+    } else {
+      let draw_source = step.source
+    }
     repeat step.amount {
-      if step.source == investigator_deck && count(card in (region in investigator_deck host step.investigator)) == 0 {
-        if count(card in (region in investigator_discard host step.investigator)) == 0 {
-          seq.effect.defeat(investigator: step.investigator)
+      seq.draw(
+        step: draw_card,
+        investigator: step.investigator,
+        source: draw_source
+      )
+    }
+  }
+}
+```
+
+## DRAW_CARD · 单张抽取 · `forced`
+
+单张抽取生命周期（`on seq.draw step draw_card`）：
+
+1. **空牌库规则**：
+   - 来源为 `step.investigator.deck` 且为空：若 `step.investigator.discard` 亦空，该调查员立即承受 1 点精神创伤并被击败；若弃牌堆非空，先把弃牌堆洗回牌库，并在随后抽出该牌时同时承受 1 点普通恐惧。
+   - 来源为 `encounter_deck` 且为空、同时 `encounter_discard` 非空：把遭遇弃牌堆洗回遭遇牌库。
+2. **取顶牌入过渡区与调度弱点旁置**：来源非空时用 `top_card(step.source)` 显式取牌库顶牌移入 `transit`。若本次抽取位于 `seq.mulligan` 内且 `drawn_card.is_weakness == true`，直接移入 `step.investigator.opening_weakness`（不进入 `draw_out`，不揭示、不显现、不生成、不入手）；否则进入具名步 `draw_out`。
+3. **单张收尾时点**：`on seq.draw step draw_card after` 卸下本张牌的 `while_drawn_card_resolving`（如险境）并触发 `surge:redraw`（以 `step.investigator` 再抽 1 张遭遇牌）。
+
+```text
+ability framework:draw_card : forced {
+  on seq.draw step draw_card resolve
+
+  effects {
+    if step.source == step.investigator.deck && !exists(card in step.investigator.deck) {
+      if !exists(card in step.investigator.discard) {
+        let empty_reshuffle_horror = false
+        seq.effect.suffer_trauma(
+          kind: mental,
+          amount: 1,
+          investigator: step.investigator
+        )
+        and
+        seq.effect.defeat(investigator: step.investigator)
+      } else {
+        let empty_reshuffle_horror = true
+        seq.effect.shuffle(
+          region: step.investigator.deck,
+          from: step.investigator.discard
+        )
+      }
+    } else {
+      let empty_reshuffle_horror = false
+      if step.source == encounter_deck && !exists(encounter_deck) && exists(encounter_discard) {
+        seq.effect.shuffle(
+          region: encounter_deck,
+          from: encounter_discard
+        )
+      }
+    }
+    if exists(card in step.source) {
+      let drawn_card = top_card(step.source)
+      move_card(card: drawn_card, to: transit)
+      then
+      if step.causing_flow == "seq.mulligan" && drawn_card.is_weakness == true {
+        move_card(card: drawn_card, to: step.investigator.opening_weakness)
+      } else if empty_reshuffle_horror == true {
+        seq.draw(
+          step: draw_out,
+          card: drawn_card,
+          investigator: step.investigator,
+          source: step.source
+        )
+        and
+        seq.effect.deal(
+          kind: horror,
+          amount: 1,
+          target: step.investigator
+        )
+      } else {
+        seq.draw(
+          step: draw_out,
+          card: drawn_card,
+          investigator: step.investigator,
+          source: step.source
+        )
+      }
+    }
+  }
+}
+```
+
+## DRAW_OUT · 抽出分流与显现 · `forced`
+
+**EN**
+
+> Revelation abilities … trigger when the card on which they are printed is drawn.
+>
+> 1.4 … resolves any revelation abilities on the card, and follows the instructions below based on the card’s type.
+
+牌已抽到 `transit` 后的标准揭示、显现与去向分流步。`on seq.draw step draw_out when` 是「当你抽到某牌时」的标准时点（01565 护身符、险境禁令、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 均订此拍，读 `step.investigator` 与 `subject`）。
+
+`resolve` 按顺序执行三拍：
+
+1. **公开揭示**：未挂 `skip_public_reveal` 时调用 `seq.effect.reveal(card: subject)`。
+2. **发起印刷显现**：`subject.has_revelation == true` 时调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。游戏设置期间由 `forbid_revelation` 在发起入口拦住；发起成功则移入 `limbo` 并交 `seq.perform` 结算。
+3. **滞留过渡区的去向分流**：若牌仍留在 `transit`（无印刷显现、设置期间被 `forbid_revelation` 拦住、或显现被取消），按卡牌性质分流：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`（绝不误调 `seq.enter_hand`）；诡计 → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余（玩家支援 / 事件 / 技能）→ `seq.enter_hand`。已进入 `limbo` 结算并在结束后仍留在 `limbo` 的牌由 `LIMBO_FOLLOW` 收尾。
+
+```text
+ability framework:draw_out : forced {
+  on seq.draw step draw_out resolve
+
+  effects {
+    if subject.skip_public_reveal == true {
+      pass
+    } else {
+      seq.effect.reveal(card: subject)
+    }
+    then
+    if subject.has_revelation == true {
+      seq.initiation(
+        card: subject,
+        ability_kind: revelation,
+        investigator: step.investigator
+      )
+    } else {
+      pass
+    }
+    then
+    if subject in transit {
+      if subject.skip_default_g4 == true {
+        seq.enter_hand(card: subject, investigator: step.investigator)
+      } else if subject.card_type == enemy {
+        seq.encounter.spawn(enemy: subject, investigator: step.investigator)
+      } else if subject.card_type == treachery {
+        if exists(subject.owner) {
+          seq.effect.discard_card(card: subject, destination: subject.owner.discard)
         } else {
-          seq.effect.shuffle(
-            region: region in investigator_deck host step.investigator,
-            from: region in investigator_discard host step.investigator
-          )
-          and
-          seq.effect.deal(
-            kind: horror,
-            amount: 1,
-            target: step.investigator
-          )
+          seq.effect.discard_card(card: subject, destination: encounter_discard)
         }
       } else {
-        if step.source == encounter_deck && count(encounter_deck) == 0 && count(encounter_discard) > 0 {
-          seq.effect.shuffle(
-            region: encounter_deck,
-            from: encounter_discard
-          )
-        }
+        seq.enter_hand(card: subject, investigator: step.investigator)
       }
-      if !(step.source == investigator_deck && count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
-        move_card(card: subject, to: transit)
-        then
-        if subject in transit {
-          seq.enter_hand(card: subject, investigator: step.investigator)
-        } else {
-          empty
-        }
-      }
+    } else {
+      pass
     }
   }
 }
@@ -979,48 +1086,46 @@ ability framework:draw : forced {
 >
 > As when drawing a starting hand, if a weakness is drawn while taking a mulligan, set it aside, and draw another card in its place. It will be shuffled back into the player’s deck along with any other cards set aside during this process.
 
-通用调度序列。参数 `investigator` / `amount`。本序列内抽牌走完整 `seq.draw`，加入手牌是这次抽牌的一部分。进入过渡区的弱点自动移入 `opening_weakness`，因此不入手、不结算显现。游戏设置期间 `forbid_revelation` 挡住显现发起。每次先调用 `seq.draw`，再检查：该调查员手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则 `seq.draw` 已走空库击败后停。不得在调用抽牌前因双空停。调度可选，允许空选。非空选时把选出的牌移到 `mulligan_aside`，再抽到起手张数。空选时不旁置、不补抽。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回该调查员牌库。
+通用调度序列。参数 `investigator` / `amount`。本序列内抽牌直接写 `seq.draw(amount: 1, investigator: step.investigator)`；`DRAW_CARD` 在 `step.causing_flow == "seq.mulligan"` 时自动把抽出的弱点移入 `step.investigator.opening_weakness`，无需跨原语 `move_card after` 补丁。每次先调用 `seq.draw`，再检查：该调查员手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则 `DRAW_CARD` 已走空库创伤与击败后停。不得在调用抽牌前因双空停。调度可选，允许空选。非空选时把选出的牌移到 `step.investigator.mulligan_aside`，再抽到起手张数。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回该调查员牌库。
 
 ```text
 ability framework:mulligan : forced {
   on seq.mulligan resolve
 
   effects {
-    repeat until count(card in (region in hand host step.investigator)) == step.amount
-        || (count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
+    repeat until count(card in step.investigator.hand) == step.amount
+        || (!exists(card in step.investigator.deck) && !exists(card in step.investigator.discard)) {
       seq.draw(
         amount: 1,
-        investigator: step.investigator,
-        source: region in investigator_deck host step.investigator
+        investigator: step.investigator
       )
     }
     then {
-      candidates mulligan_cards from card in (region in hand host step.investigator)
-      if count(mulligan_cards) == 0 {
+      candidates mulligan_cards from card in step.investigator.hand
+      if !exists(mulligan_cards) {
         empty
       } else {
-        move_card(card: mulligan_cards, to: mulligan_aside)
+        move_card(card: mulligan_cards, to: step.investigator.mulligan_aside)
         then
-        repeat until count(card in (region in hand host step.investigator)) == step.amount
-            || (count(card in (region in investigator_deck host step.investigator)) == 0 && count(card in (region in investigator_discard host step.investigator)) == 0) {
+        repeat until count(card in step.investigator.hand) == step.amount
+            || (!exists(card in step.investigator.deck) && !exists(card in step.investigator.discard)) {
           seq.draw(
             amount: 1,
-            investigator: step.investigator,
-            source: region in investigator_deck host step.investigator
+            investigator: step.investigator
           )
         }
       }
     }
     then {
       let set_aside_together = union(
-        card in (region in opening_weakness host step.investigator),
-        card in (region in mulligan_aside host step.investigator)
+        card in step.investigator.opening_weakness,
+        card in step.investigator.mulligan_aside
       )
-      if count(set_aside_together) == 0 {
+      if !exists(set_aside_together) {
         empty
       } else {
         seq.effect.shuffle(
-          region: region in investigator_deck host step.investigator,
+          region: step.investigator.deck,
           from: set_aside_together
         )
       }
@@ -1029,76 +1134,44 @@ ability framework:mulligan : forced {
 }
 ```
 
-## TRANSIT_OPENING_WEAKNESS · 过渡区弱点入子区 · `forced`
-
-本手续订 `(move_card, after)`。`seq.mulligan` 期间，牌进入过渡区且是弱点时，自动移入 `opening_weakness`。`opening_weakness` 里的牌不结算显现。
-
-```text
-ability framework:transit_opening_weakness : forced {
-  on move_card after
-
-  when step.destination == transit
-    && step.causing_flow == "seq.mulligan"
-    && proj(subject, is_weakness) == true
-  effects {
-    move_card(card: subject, to: opening_weakness)
-  }
-}
-```
-
-## ENTER_HAND · 入手与显现 · `forced`
+## ENTER_HAND · 卡牌入手 · `forced`
 
 **EN**
 
-> Revelation abilities … trigger when the card on which they are printed is drawn. When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
+> When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
 
-显现触发入口。先读已挂改道 `skip_public_reveal`：挂上则跳过公开揭示；未挂则调用 `seq.effect.reveal` 公开揭示。`opening_weakness` 里的牌不结算显现。其余牌若印刷带显现，本手续调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。`has_revelation` 只读印刷显现。隐秘自带的显现不是印刷显现：没有印刷显现时，由 `hidden:secret_revelation` 在入手时发起；已有印刷显现时，本手续只发起这一次。入手开始时牌可以还在 `transit`。不要因为牌在 `transit` 就跳过显现。调度抽牌仍走本手续。游戏设置期间显现发起由 `forbid_revelation` 拦住。`opening_weakness` 里的牌不结算显现。发起成功的显现进入 `limbo` 并结算。没有结算、仍停在 `transit` 的牌不进结算区：有印刷显现但发起未把它移入 `limbo` 时入手；挂着 `skip_default_g4` 的牌不因本手续直接入手；无显现时按类型处理，敌人生成，诡计按归属弃置，其余入手。生成与弃置跟这次入手的 `step.investigator`。结算后仍停在 `limbo` 的牌由 `LIMBO_FOLLOW` 处理。
+纯粹卡牌入手序列。参数 `card` / `investigator`。抽牌末尾入手、搜寻 `add_to_hand`、从场上或弃牌堆把牌拿回手牌（如 01540 放大镜↑、01573 拾荒）统一调用本序列，调用方无需手工先 `move_card` 到 `transit`。
+
+本手续将 `step.card` 移入 `step.investigator.hand`（若已由 `hidden:secret_revelation` 秘密移入该手牌则不重复移动）。随后若本次入手不是来自 `seq.draw`（`step.causing_flow != "seq.draw"`，例如搜寻拿牌或效果塞牌）且 `step.card.is_weakness == true`，按规则立即视同刚抽到结算弱点：带印刷显现则发起 `revelation`；无印刷显现的弱点敌人则调用 `seq.encounter.spawn`。所有卡面 `revelation` 能力统一订 `on seq.perform resolve`，不再与本手续争抢 `on seq.enter_hand resolve`。
 
 ```text
 ability framework:enter_hand : forced {
   on seq.enter_hand resolve
 
   effects {
-    if subject in opening_weakness {
-      empty
+    if !(step.card in step.investigator.hand) {
+      move_card(card: step.card, to: step.investigator.hand)
     } else {
-      if proj(subject, skip_public_reveal) == true {
-        pass
-      } else {
-        seq.effect.reveal(card: subject)
-      }
-      then
-      if proj(subject, has_revelation) == true {
-        seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)
-      } else {
-        pass
-      }
-      then
-      if subject in transit {
-        if proj(subject, has_revelation) == true {
-          move_card(card: subject, to: hand)
-        } else {
-          if proj(subject, skip_default_g4) == true {
-            pass
-          } else {
-            if proj(subject, card_type) == enemy {
-              seq.encounter.spawn(enemy: subject, investigator: step.investigator)
-            } else {
-              if proj(subject, card_type) == treachery {
-                if subject in card owned_by step.investigator {
-                  seq.effect.discard_card(card: subject, destination: region in investigator_discard host step.investigator)
-                } else {
-                  seq.effect.discard_card(card: subject, destination: encounter_discard)
-                }
-              } else {
-                move_card(card: subject, to: hand)
-              }
-            }
-          }
-        }
+      pass
+    }
+    then
+    if step.causing_flow != "seq.draw" && step.card.is_weakness == true {
+      if step.card.has_revelation == true {
+        seq.initiation(
+          card: step.card,
+          ability_kind: revelation,
+          investigator: step.investigator
+        )
+      } else if step.card.card_type == enemy {
+        seq.encounter.spawn(
+          enemy: step.card,
+          investigator: step.investigator
+        )
       } else {
         pass
       }
+    } else {
+      pass
     }
   }
 }
@@ -1114,9 +1187,9 @@ ability framework:effect_revelation : forced {
 
   effects {
     let hand_revelations = card
-      in (region in hand host step.investigator)
+      in step.investigator.hand
       has_revelation true
-    if count(hand_revelations) == 0 {
+    if !exists(hand_revelations) {
       empty
     } else {
       repeat revelation_card in hand_revelations {
@@ -1204,7 +1277,7 @@ ability framework:perform : forced {
 
 任何结算结束后，若牌仍停在结算区 `limbo`，由框架做后续。本手续订 `(seq.perform, after)`。没有结算的牌不进结算区，也不走本手续。
 
-后续正文：先读已挂改道 `skip_default_g4`。挂上则跳过生成与弃置；若仍在 `limbo`，秘密移入手牌。未挂上则按类型：敌人生成；诡计按归属弃置，玩家卡进该席位弃牌堆查询，其余进 `encounter_discard`。生成与弃置跟这次结算的调查员。其余仍停在 `limbo` 的牌移入手牌。
+后续正文：先读已挂改道 `skip_default_g4`，挂上则跳过生成与弃置，直接调用 `seq.enter_hand` 入手。未挂上则按类型：敌人调用 `seq.encounter.spawn` 生成；诡计或打出完毕的事件（`treachery` / `event`）按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余仍停在 `limbo` 的牌（如带显现的支援）调用 `seq.enter_hand` 入手。
 
 ```text
 ability framework:limbo_follow : forced {
@@ -1212,30 +1285,18 @@ ability framework:limbo_follow : forced {
 
   when subject in limbo
   effects {
-    if proj(subject, skip_default_g4) == true {
-      if subject in limbo {
-        move_card(card: subject, to: hand)
+    if subject.skip_default_g4 == true {
+      seq.enter_hand(card: subject, investigator: step.investigator)
+    } else if subject.card_type == enemy {
+      seq.encounter.spawn(enemy: subject, investigator: step.investigator)
+    } else if subject.card_type == treachery || subject.card_type == event {
+      if exists(subject.owner) {
+        seq.effect.discard_card(card: subject, destination: subject.owner.discard)
       } else {
-        empty
+        seq.effect.discard_card(card: subject, destination: encounter_discard)
       }
     } else {
-      if proj(subject, card_type) == enemy {
-        seq.encounter.spawn(enemy: subject, investigator: step.investigator)
-      } else {
-        if proj(subject, card_type) == treachery {
-          if subject in card owned_by step.investigator {
-            seq.effect.discard_card(card: subject, destination: region in investigator_discard host step.investigator)
-          } else {
-            seq.effect.discard_card(card: subject, destination: encounter_discard)
-          }
-        } else {
-          if subject in limbo {
-            move_card(card: subject, to: hand)
-          } else {
-            pass
-          }
-        }
-      }
+      seq.enter_hand(card: subject, investigator: step.investigator)
     }
   }
 }
@@ -1253,7 +1314,7 @@ ability framework:reaction_trigger : forced {
 
   effects {
     let collected = collected_reactions
-    if count(collected) == 0 {
+    if !exists(collected) {
       empty
     } else {
       repeat reaction_card in collected {
@@ -1272,7 +1333,7 @@ ability framework:reaction_trigger : forced {
 
 生成指示是指令，自己不开时点。本手续读取已挂上的改道。改道名与投影见 schema §5.1.1 / §4.0.1。
 
-读取顺序：先 `step.spawn_at`（这次调用覆盖），再 `proj(subject, spawn_override)`，再 `proj(subject, spawn_divert) == spawn_engaged_with_prey`，再 `proj(subject, spawn_divert) == spawn_at`，再 `proj(subject, spawn_unengaged)`，否则进抽取调查员的威胁区。合法地点读 `proj(subject, spawn_legal)`。猎物读 `proj(subject, spawn_prey)`。候选只取改道给出的合法地点。无合法地点则不生成并弃置。多个合法地点由生成该敌人的调查员选。
+读取顺序：先 `step.spawn_at`（这次调用覆盖），再 `subject.spawn_override`，再 `subject.spawn_divert == spawn_engaged_with_prey`，再 `subject.spawn_divert == spawn_at`，再 `subject.spawn_unengaged`，否则进抽取调查员的威胁区。合法地点读 `subject.spawn_legal`。猎物读 `subject.spawn_prey`。候选只取改道给出的合法地点。无合法地点则不生成并弃置。多个合法地点由生成该敌人的调查员选。
 
 ```text
 ability framework:spawn : forced {
@@ -1281,48 +1342,40 @@ ability framework:spawn : forced {
   effects {
     if step.spawn_at != "none" {
       let spawn_legal = location card_code step.spawn_at revealed true
-      if count(spawn_legal) == 0 {
+      if !exists(spawn_legal) {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
         candidates spawn_location from location in spawn_legal
         move_card(card: subject, to: spawn_location)
       }
-    } else {
-      if proj(subject, spawn_override) == true {
-        let spawn_legal = proj(subject, spawn_legal)
-        if count(spawn_legal) == 0 {
-          seq.effect.discard_card(card: subject, destination: encounter_discard)
-        } else {
-          candidates spawn_location from location in spawn_legal
-          move_card(card: subject, to: spawn_location)
-        }
+    } else if subject.spawn_override == true {
+      let spawn_legal = subject.spawn_legal
+      if !exists(spawn_legal) {
+        seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
-        if proj(subject, spawn_divert) == spawn_engaged_with_prey {
-          let spawn_prey_set = proj(subject, spawn_prey)
-          if count(spawn_prey_set) == 0 {
-            seq.effect.discard_card(card: subject, destination: encounter_discard)
-          } else {
-            candidates spawn_prey_pick from investigator in spawn_prey_set
-            move_card(card: subject, to: (region in threat_area host spawn_prey_pick))
-          }
-        } else {
-          if proj(subject, spawn_divert) == spawn_at {
-            let spawn_legal = proj(subject, spawn_legal)
-            if count(spawn_legal) == 0 {
-              seq.effect.discard_card(card: subject, destination: encounter_discard)
-            } else {
-              candidates spawn_location from location in spawn_legal
-              move_card(card: subject, to: spawn_location)
-            }
-          } else {
-            if proj(subject, spawn_unengaged) == true {
-              move_card(card: subject, to: (location at controller))
-            } else {
-              move_card(card: subject, to: (region in threat_area host controller))
-            }
-          }
-        }
+        candidates spawn_location from location in spawn_legal
+        move_card(card: subject, to: spawn_location)
       }
+    } else if subject.spawn_divert == spawn_engaged_with_prey {
+      let spawn_prey_set = subject.spawn_prey
+      if !exists(spawn_prey_set) {
+        seq.effect.discard_card(card: subject, destination: encounter_discard)
+      } else {
+        candidates spawn_prey_pick from investigator in spawn_prey_set
+        move_card(card: subject, to: spawn_prey_pick.threat_area)
+      }
+    } else if subject.spawn_divert == spawn_at {
+      let spawn_legal = subject.spawn_legal
+      if !exists(spawn_legal) {
+        seq.effect.discard_card(card: subject, destination: encounter_discard)
+      } else {
+        candidates spawn_location from location in spawn_legal
+        move_card(card: subject, to: spawn_location)
+      }
+    } else if subject.spawn_unengaged == true {
+      move_card(card: subject, to: controller.location)
+    } else {
+      move_card(card: subject, to: controller.threat_area)
     }
   }
 }
@@ -1342,7 +1395,7 @@ ability framework:auto_engage : forced {
 
   when step.subject_kind == enemy
   effects {
-    if proj(subject, prey_only_mounted) == true {
+    if subject.prey_only_mounted == true {
       if controller == prey_designated_target(subject) {
         seq.engage(
           mode: auto,
@@ -1382,7 +1435,7 @@ ability framework:engage_core : forced {
     )
     and
     if step.placement == enter_threat {
-      move_card(card: step.enemy, to: (region in threat_area host step.investigator))
+      move_card(card: step.enemy, to: step.investigator.threat_area)
     }
   }
 }
@@ -1400,7 +1453,7 @@ ability action:engage : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_enemy from enemy at (location at controller) keyword_exclude ["massive"]
+    candidates picked_enemy from enemy at controller.location keyword_exclude ["massive"]
     seq.engage(
       mode: effect,
       placement: enter_threat,
@@ -1423,7 +1476,7 @@ ability action:draw : action {
 
   when controller == active_investigator
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
 }
 ```
@@ -1457,7 +1510,7 @@ ability action:move : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_location from location distance_to(location at controller) == 1
+    candidates picked_location from location distance_to(controller.location) == 1
     seq.effect.move(
       move_kind: move,
       subject_kind: investigator,
@@ -1484,14 +1537,14 @@ ability action:investigate : action {
       skill: intellect,
       difficulty_bind: shroud,
       test_kind: investigation,
-      location: (location at controller)
+      location: controller.location
     ) {
       in_st_7 {
         if success {
           seq.effect.discover_clue(
             amount: 1,
             investigator: controller,
-            location: (location at controller)
+            location: controller.location
           )
         }
       }
@@ -1541,7 +1594,7 @@ ability action:fight : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       difficulty_bind: enemy_fight,
@@ -1591,7 +1644,7 @@ ability framework:enemy_attack : forced {
   effects {
     seq.effect.deal(
       kind: damage,
-      amount: char(subject, enemy_damage),
+      amount: subject.enemy_damage,
       target: step.target,
       enemy: subject,
       investigator: step.target
@@ -1599,7 +1652,7 @@ ability framework:enemy_attack : forced {
     and
     seq.effect.deal(
       kind: horror,
-      amount: char(subject, enemy_horror),
+      amount: subject.enemy_horror,
       target: step.target,
       enemy: subject,
       investigator: step.target
@@ -1661,8 +1714,8 @@ ability framework:st_2 : forced {
   on seq.skill_test step commit resolve
 
   effects {
-    candidates committed_cards from card in (region in hand host controller)
-    if count(committed_cards) > 0 {
+    candidates committed_cards from card in controller.hand
+    if exists(committed_cards) {
       move_card(card: committed_cards, to: committed)
     }
   }
@@ -1764,7 +1817,7 @@ ability framework:st_8 : forced {
     repeat committed_card in (card in committed) {
       seq.effect.discard_card(
         card: committed_card,
-        destination: region in investigator_discard host (investigator owns committed_card)
+        destination: committed_card.owner.discard
       )
     }
     and
@@ -1807,16 +1860,16 @@ ability framework:deal : forced {
 ability framework:defeat : forced {
   on seq.effect.defeat resolve
 
-  when char(subject, damage) >= char(subject, health)
-    || char(subject, horror) >= char(subject, sanity)
+  when subject.damage >= subject.health
+    || subject.horror >= subject.sanity
   effects {
-    if proj(subject, card_type) == investigator {
+    if subject.card_type == investigator {
       seq.investigator.eliminate(investigator: subject)
     } else {
-      if count(investigator owns subject) > 0 {
+      if exists(subject.owner) {
         seq.effect.discard_card(
           card: subject,
-          destination: region in investigator_discard host (investigator owns subject)
+          destination: subject.owner.discard
         )
       } else {
         seq.effect.discard_card(
@@ -1841,23 +1894,23 @@ ability framework:eliminate : forced {
 
   effects {
     seq.perform(timing: when_the_game_ends, owner: subject)
-    if char(subject, clues) > 0 {
+    if subject.clues > 0 {
       transfer_marker(
         kind: clue,
-        amount: char(subject, clues),
+        amount: subject.clues,
         from: subject,
-        to: (location at subject)
+        to: subject.location
       )
     }
-    if count(enemy in (region in threat_area host subject)) > 0 {
+    if exists(enemy in subject.threat_area) {
       move_card(
-        card: enemy in (region in threat_area host subject),
-        to: (location at subject)
+        card: enemy in subject.threat_area,
+        to: subject.location
       )
     }
     move_card(card: subject, to: removed_from_game)
     then
-    if count(investigators_in_game) == 0 {
+    if !exists(investigators_in_game) {
       seq.scenario.trigger_resolution(resolution: NO_RESOLUTION)
     } else {
       if subject == lead {
@@ -1891,13 +1944,13 @@ ability framework:reveal_location : forced {
   on seq.effect.move after
 
   when step.subject_kind == investigator
-    && proj(step.destination, revealed) == false
+    && step.destination.revealed == false
   effects {
     set_face(card: step.destination, face: a)
     then
     transfer_marker(
       kind: clue,
-      amount: char(step.destination, clue_value),
+      amount: step.destination.clue_value,
       from: "$supply",
       to: step.destination
     )

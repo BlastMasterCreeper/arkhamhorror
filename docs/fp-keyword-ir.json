@@ -84,7 +84,12 @@
         {
           "eq": [
             {
-              "step": "exhausted"
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "exhausted"
+              }
             },
             {
               "lit": false
@@ -94,7 +99,12 @@
         {
           "eq": [
             {
-              "step": "engaged"
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "engaged"
+              }
             },
             {
               "lit": false
@@ -471,7 +481,12 @@
         {
           "eq": [
             {
-              "step": "exhausted"
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "exhausted"
+              }
             },
             {
               "lit": false
@@ -481,7 +496,12 @@
         {
           "eq": [
             {
-              "step": "engaged"
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "engaged"
+              }
             },
             {
               "lit": false
@@ -621,7 +641,8 @@
     "ability_id": "surge:arm",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -639,6 +660,7 @@
           },
           "listener_fire": {
             "flow_id": "seq.draw",
+            "step": "draw_card",
             "slot": "after",
             "timing_word": "after"
           },
@@ -652,6 +674,7 @@
     "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.draw",
+      "step": "draw_card",
       "slot": "after",
       "timing_word": "after"
     },
@@ -697,7 +720,9 @@
           "flow_id": "seq.draw",
           "env": {
             "amount": 1,
-            "investigator": "controller",
+            "investigator": {
+              "step": "investigator"
+            },
             "source": "encounter_deck"
           }
         }
@@ -708,7 +733,8 @@
     "ability_id": "peril:forbid_play",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -722,7 +748,9 @@
         "register": {
           "restriction": "forbid_play",
           "lifetime": "while_drawn_card_resolving",
-          "except": "controller",
+          "except": {
+            "step": "investigator"
+          },
           "bearer": {
             "step": "subject"
           }
@@ -734,7 +762,8 @@
     "ability_id": "peril:forbid_trigger",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -748,7 +777,9 @@
         "register": {
           "restriction": "forbid_trigger",
           "lifetime": "while_drawn_card_resolving",
-          "except": "controller",
+          "except": {
+            "step": "investigator"
+          },
           "bearer": {
             "step": "subject"
           }
@@ -760,7 +791,8 @@
     "ability_id": "peril:forbid_commit",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -774,7 +806,9 @@
         "register": {
           "restriction": "forbid_commit_to_test",
           "lifetime": "while_drawn_card_resolving",
-          "except": "controller",
+          "except": {
+            "step": "investigator"
+          },
           "bearer": {
             "step": "subject"
           }
@@ -787,6 +821,7 @@
     "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.draw",
+      "step": "draw_card",
       "slot": "after",
       "timing_word": "after"
     },
@@ -841,7 +876,8 @@
     "ability_id": "hidden:skip_public_reveal",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -867,34 +903,21 @@
     "ability_kind": "keyword",
     "hook": {
       "flow_id": "seq.enter_hand",
-      "slot": "resolve"
+      "slot": "simultaneous",
+      "timing_word": "when"
     },
     "condition": {
-      "all": [
+      "eq": [
         {
-          "not": {
-            "includes": [
-              "opening_weakness",
-              {
-                "step": "subject"
-              }
-            ]
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "has_revelation"
           }
         },
         {
-          "eq": [
-            {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "has_revelation"
-              }
-            },
-            {
-              "lit": false
-            }
-          ]
+          "lit": false
         }
       ]
     },
@@ -920,6 +943,10 @@
   {
     "ability_id": "hidden:secret_enter_hand",
     "ability_kind": "revelation",
+    "hook": {
+      "flow_id": "seq.perform",
+      "slot": "resolve"
+    },
     "condition": {
       "always": null
     },
@@ -929,9 +956,19 @@
       {
         "move_card": {
           "card": {
-            "step": "subject"
+            "step": "card"
           },
-          "to": "hand"
+          "to": {
+            "each_in": {
+              "entity": "region",
+              "zones": [
+                "hand"
+              ],
+              "host": {
+                "step": "investigator"
+              }
+            }
+          }
         }
       }
     ]
@@ -1036,7 +1073,8 @@
     "ability_id": "hidden:skip_g4",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.enter_hand",
+      "flow_id": "seq.draw",
+      "step": "draw_out",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -1341,7 +1379,12 @@
     "condition": {
       "eq": [
         {
-          "step": "exhausted"
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
         },
         {
           "lit": false
@@ -1401,7 +1444,12 @@
     "condition": {
       "eq": [
         {
-          "step": "exhausted"
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
         },
         {
           "lit": false
@@ -1754,7 +1802,12 @@
     "condition": {
       "eq": [
         {
-          "step": "exhausted"
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "exhausted"
+          }
         },
         {
           "lit": false

@@ -155,7 +155,12 @@
       {
         "eq": [
           {
-            "step": "exhausted"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "exhausted"
+            }
           },
           {
             "lit": false
@@ -165,7 +170,12 @@
       {
         "eq": [
           {
-            "step": "engaged"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "engaged"
+            }
           },
           {
             "lit": false
@@ -606,7 +616,12 @@
       {
         "eq": [
           {
-            "step": "exhausted"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "exhausted"
+            }
           },
           {
             "lit": false
@@ -616,7 +631,12 @@
       {
         "eq": [
           {
-            "step": "engaged"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "engaged"
+            }
           },
           {
             "lit": false
@@ -770,8 +790,8 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `surge:arm` | 抽出时注册：本条抽取 after 开火 `surge:redraw` | 抽出 simultaneous `when` |
-| `surge:redraw` | 先入手结算本条，再抽 1；抽出的下一张若仍在过渡区则入手 | `seq.draw` after |
+| `surge:arm` | 抽出时注册：本张单抽 `draw_card` after 开火 `surge:redraw` | `seq.draw step draw_out` 同时拍 `when` |
+| `surge:redraw` | 本张遭遇牌结算完毕后，以 `step.investigator` 再抽 1 张遭遇牌 | `seq.draw step draw_card` after |
 
 ### surge:arm · 抽出注册延时再抽
 
@@ -784,7 +804,8 @@
   "ability_id": "surge:arm",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -802,6 +823,7 @@
         },
         "listener_fire": {
           "flow_id": "seq.draw",
+          "step": "draw_card",
           "slot": "after",
           "timing_word": "after"
         },
@@ -818,7 +840,7 @@
 
 > After an investigator draws and resolves an encounter card that has the surge keyword, that investigator must draw and resolve another encounter card.
 
-`seq.draw` 是完整抽牌，抽出后加入手牌。本条订抽取 after。当前牌已在这次抽牌里结算完。本条再抽下一张遭遇。若下一张也有涌动，由那张自己的 after 再抽。
+`seq.draw` 按张运行具名步 `draw_card`。本条订 `on seq.draw step draw_card after`。当前牌已在这次单张抽取里完成显现与去向结算。本条以 `step.investigator` 再抽下一张遭遇。若下一张也有涌动，由那张自己的 `draw_card after` 再抽。
 
 ```json
 {
@@ -826,6 +848,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.draw",
+    "step": "draw_card",
     "slot": "after",
     "timing_word": "after"
   },
@@ -871,7 +894,9 @@
         "flow_id": "seq.draw",
         "env": {
           "amount": 1,
-          "investigator": "controller",
+          "investigator": {
+            "step": "investigator"
+          },
           "source": "encounter_deck"
         }
       }
@@ -895,10 +920,10 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `peril:forbid_play` | 其他玩家不能打出 | 抽出 simultaneous `when`，显现前注册 |
+| `peril:forbid_play` | 其他玩家不能打出（`except: step.investigator`） | `seq.draw step draw_out` 同时拍 `when`，显现前注册 |
 | `peril:forbid_trigger` | 其他玩家不能触发能力 | 同上 |
 | `peril:forbid_commit` | 其他玩家不能投入该调查员的检定 | 同上 |
-| `peril:unregister` | 本条结算完毕卸限制 | `seq.draw` after，遭遇类型牌 |
+| `peril:unregister` | 本张结算完毕卸限制 | `seq.draw step draw_card` after，遭遇类型牌 |
 
 协商是桌谈，不落 IR。三条禁令分别注册，抽取者除外。
 
@@ -913,7 +938,8 @@
   "ability_id": "peril:forbid_play",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -927,7 +953,9 @@
       "register": {
         "restriction": "forbid_play",
         "lifetime": "while_drawn_card_resolving",
-        "except": "controller",
+        "except": {
+          "step": "investigator"
+        },
         "bearer": {
           "step": "subject"
         }
@@ -948,7 +976,8 @@
   "ability_id": "peril:forbid_trigger",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -962,7 +991,9 @@
       "register": {
         "restriction": "forbid_trigger",
         "lifetime": "while_drawn_card_resolving",
-        "except": "controller",
+        "except": {
+          "step": "investigator"
+        },
         "bearer": {
           "step": "subject"
         }
@@ -983,7 +1014,8 @@
   "ability_id": "peril:forbid_commit",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -997,7 +1029,9 @@
       "register": {
         "restriction": "forbid_commit_to_test",
         "lifetime": "while_drawn_card_resolving",
-        "except": "controller",
+        "except": {
+          "step": "investigator"
+        },
         "bearer": {
           "step": "subject"
         }
@@ -1019,6 +1053,7 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.draw",
+    "step": "draw_card",
     "slot": "after",
     "timing_word": "after"
   },
@@ -1088,13 +1123,13 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `hidden:skip_public_reveal` | 抽出时跳过公开揭示 | `seq.enter_hand` 同时拍 `when` |
-| `hidden:secret_revelation` | 入手时发起隐秘自带显现 | `seq.enter_hand` resolve |
-| `hidden:secret_enter_hand` | 隐秘显现结算时秘密入手 | 由 `seq.perform` 的 `resolve_effects` 结算 |
+| `hidden:skip_public_reveal` | 抽出时跳过公开揭示 | `seq.draw step draw_out` 同时拍 `when` |
+| `hidden:secret_revelation` | 无印刷显现时在入手发起隐秘自带显现 | `seq.enter_hand` 同时拍 `when` |
+| `hidden:secret_enter_hand` | 隐秘显现结算时秘密入手 | `on seq.perform resolve`（由 `seq.perform` 的 `resolve_effects` 结算） |
 | `hidden:as_if_threat` | 手牌中视为在威胁区 | 入手后注册 |
 | `hidden:bearer_only` | 常时生效；仅持有者可触发 | 入手后注册 |
 | `hidden:forbid_leave_hand` | 非卡面途径不得离手 | 入手后注册 |
-| `hidden:skip_g4` | 不走默认诡计弃置 / 生成 | 抽出 simultaneous `when` 注册改道 |
+| `hidden:skip_g4` | 不走默认诡计弃置 / 生成 | `seq.draw step draw_out` 同时拍 `when` 注册改道 |
 | `hidden:discard_to_encounter` | 弃置进入遭遇弃牌堆 | 合法离手 after |
 
 暴露→生成属卡面正文，不归本关键词。
@@ -1110,7 +1145,8 @@
   "ability_id": "hidden:skip_public_reveal",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -1135,7 +1171,7 @@
 
 ### hidden:secret_revelation · 秘密显现入手
 
-`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。框架 `ENTER_HAND` 只对印刷显现调用发起。没有印刷显现时，本条在入手时发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`。不直接 `seq.perform`。入手开始时牌可以还在 `transit`。`opening_weakness` 里的牌不结算显现。调度抽牌仍走 `seq.enter_hand`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
+`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。抽牌 `DRAW_OUT` 只对印刷显现调用发起，随后对挂着 `skip_default_g4` 的隐秘牌调用 `seq.enter_hand`。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
 
 **EN**
 
@@ -1147,34 +1183,21 @@
   "ability_kind": "keyword",
   "hook": {
     "flow_id": "seq.enter_hand",
-    "slot": "resolve"
+    "slot": "simultaneous",
+    "timing_word": "when"
   },
   "condition": {
-    "all": [
+    "eq": [
       {
-        "not": {
-          "includes": [
-            "opening_weakness",
-            {
-              "step": "subject"
-            }
-          ]
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "has_revelation"
         }
       },
       {
-        "eq": [
-          {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "has_revelation"
-            }
-          },
-          {
-            "lit": false
-          }
-        ]
+        "lit": false
       }
     ]
   },
@@ -1211,6 +1234,10 @@
 {
   "ability_id": "hidden:secret_enter_hand",
   "ability_kind": "revelation",
+  "hook": {
+    "flow_id": "seq.perform",
+    "slot": "resolve"
+  },
   "condition": {
     "always": null
   },
@@ -1220,9 +1247,19 @@
     {
       "move_card": {
         "card": {
-          "step": "subject"
+          "step": "card"
         },
-        "to": "hand"
+        "to": {
+          "each_in": {
+            "entity": "region",
+            "zones": [
+              "hand"
+            ],
+            "host": {
+              "step": "investigator"
+            }
+          }
+        }
       }
     }
   ]
@@ -1367,7 +1404,8 @@
   "ability_id": "hidden:skip_g4",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "draw_out",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -1795,7 +1833,12 @@
   "condition": {
     "eq": [
       {
-        "step": "exhausted"
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "exhausted"
+        }
       },
       {
         "lit": false
@@ -1864,7 +1907,12 @@
   "condition": {
     "eq": [
       {
-        "step": "exhausted"
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "exhausted"
+        }
       },
       {
         "lit": false
@@ -2328,7 +2376,12 @@
   "condition": {
     "eq": [
       {
-        "step": "exhausted"
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "exhausted"
+        }
       },
       {
         "lit": false

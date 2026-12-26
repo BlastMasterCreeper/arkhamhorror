@@ -58,7 +58,7 @@
 ability hunter:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -84,22 +84,22 @@ ability hunter:move : keyword {
 
   when subject.exhausted == false
     && subject.engaged == false
-    && count(investigator at (location at subject)) == 0
+    && !exists(investigator at subject.location)
   effects {
-    if proj(subject, prey_only_mounted) == true {
-      let hunter_related = (location at prey_designated_target(subject))
+    if subject.prey_only_mounted == true {
+      let hunter_related = prey_designated_target(subject).location
     } else {
-      let hunter_related = (location at each(investigator))
+      let hunter_related = each(investigator).location
     }
-    let hunter_nearest = location in hunter_related nearest from (location at subject)
+    let hunter_nearest = location in hunter_related nearest from subject.location
     if count(location in hunter_nearest) > 1 {
       let hunter_tie_inv = investigator at hunter_nearest
       let hunter_prey_inv = investigator in hunter_tie_inv prey_redirect(subject)
-      let hunter_targets = (location at hunter_prey_inv)
+      let hunter_targets = hunter_prey_inv.location
     } else {
       let hunter_targets = hunter_nearest
     }
-    candidates hunter_step from location at (location distance_to((location at subject)) == 1) in connected_to(hunter_targets) distance_to(hunter_targets) == (shortest_distance((location at subject), hunter_targets) - 1)
+    candidates hunter_step from location at (location distance_to(subject.location) == 1) in connected_to(hunter_targets) distance_to(hunter_targets) == (shortest_distance(subject.location, hunter_targets) - 1)
     seq.effect.move(
       move_kind: move,
       subject_kind: enemy,
@@ -120,7 +120,7 @@ ability hunter:move : keyword {
 ability patrol:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -148,10 +148,10 @@ ability patrol:move : keyword {
     && subject.engaged == false
   effects {
     candidates patrol_target from location designated_patrol_target(subject)
-    if (location at subject) == patrol_target {
+    if subject.location == patrol_target {
       pass
     } else {
-      candidates patrol_step from location at (location distance_to((location at subject)) == 1) in connected_to(patrol_target) distance_to(patrol_target) == (shortest_distance((location at subject), patrol_target) - 1)
+      candidates patrol_step from location at (location distance_to(subject.location) == 1) in connected_to(patrol_target) distance_to(patrol_target) == (shortest_distance(subject.location, patrol_target) - 1)
       seq.effect.move(
         move_kind: move,
         subject_kind: enemy,
@@ -167,17 +167,17 @@ ability patrol:move : keyword {
 
 **EN**
 
-> （索引展开）抽出后本条抽取绑定延时再抽，开火后卸下。
+> （索引展开）抽出后本张抽取绑定延时再抽，单张结算完毕开火后卸下。
 
 ```text
 ability surge:arm : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
       lifetime: until_fired,
       bearer: subject,
-      listener_fire: { flow_id: seq.draw, slot: after, timing_word: after },
+      listener_fire: { flow_id: seq.draw, step: draw_card, slot: after, timing_word: after },
       fires: "surge:redraw"
     )
   }
@@ -192,11 +192,11 @@ ability surge:arm : keyword {
 
 ```text
 ability surge:redraw : keyword {
-  on seq.draw after
+  on seq.draw step draw_card after
 
-  when proj(subject, card_type) == enemy || proj(subject, card_type) == treachery
+  when subject.card_type == enemy || subject.card_type == treachery
   effects {
-    seq.draw(amount: 1, investigator: controller, source: encounter_deck)
+    seq.draw(amount: 1, investigator: step.investigator, source: encounter_deck)
   }
 }
 ```
@@ -209,13 +209,13 @@ ability surge:redraw : keyword {
 
 ```text
 ability peril:forbid_play : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
       restriction: forbid_play,
       lifetime: while_drawn_card_resolving,
-      except: controller,
+      except: step.investigator,
       bearer: subject
     )
   }
@@ -230,13 +230,13 @@ ability peril:forbid_play : keyword {
 
 ```text
 ability peril:forbid_trigger : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
       restriction: forbid_trigger,
       lifetime: while_drawn_card_resolving,
-      except: controller,
+      except: step.investigator,
       bearer: subject
     )
   }
@@ -251,13 +251,13 @@ ability peril:forbid_trigger : keyword {
 
 ```text
 ability peril:forbid_commit : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
       restriction: forbid_commit_to_test,
       lifetime: while_drawn_card_resolving,
-      except: controller,
+      except: step.investigator,
       bearer: subject
     )
   }
@@ -272,9 +272,9 @@ ability peril:forbid_commit : keyword {
 
 ```text
 ability peril:unregister : keyword {
-  on seq.draw after
+  on seq.draw step draw_card after
 
-  when proj(subject, card_type) == enemy || proj(subject, card_type) == treachery
+  when subject.card_type == enemy || subject.card_type == treachery
   effects {
     unregister(lifetime: while_drawn_card_resolving, bearer: subject)
   }
@@ -289,7 +289,7 @@ ability peril:unregister : keyword {
 
 ```text
 ability hidden:skip_public_reveal : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
@@ -307,14 +307,13 @@ ability hidden:skip_public_reveal : keyword {
 
 > Hidden cards have Revelation abilities that secretly add them to an investigator’s hand.
 
-`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。框架 `ENTER_HAND` 只对印刷显现调用发起。没有印刷显现时，本条在入手时发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`。不直接 `seq.perform`。入手开始时牌可以还在 `transit`。`opening_weakness` 里的牌不结算显现。调度抽牌仍走 `seq.enter_hand`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
+`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。抽牌 `DRAW_OUT` 只对印刷显现调用发起，随后对挂着 `skip_default_g4` 的隐秘牌调用 `seq.enter_hand`。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
 
 ```text
 ability hidden:secret_revelation : keyword {
-  on seq.enter_hand resolve
+  on seq.enter_hand when
 
-  when !(subject in opening_weakness)
-    && proj(subject, has_revelation) == false
+  when subject.has_revelation == false
   effects {
     seq.initiation(
       card: subject,
@@ -331,12 +330,14 @@ ability hidden:secret_revelation : keyword {
 
 > … secretly add them to an investigator’s hand.
 
-这条是隐秘自带显现的结算体。发起成功后由 `seq.perform` 的 `resolve_effects` 结算。隐秘显现的效果就是秘密入手，本条写出这次入手。不在入手 resolve 移牌。
+这条是隐秘自带显现的结算体，与卡面 `revelation` 一致统一挂 `on seq.perform resolve`。发起成功后由 `seq.perform` 的 `resolve_effects` 结算，将 `step.card` 秘密移入 `step.investigator.hand`。
 
 ```text
 ability hidden:secret_enter_hand : revelation {
+  on seq.perform resolve
+
   effects {
-    move_card(card: subject, to: hand)
+    move_card(card: step.card, to: step.investigator.hand)
   }
 }
 ```
@@ -412,7 +413,7 @@ ability hidden:forbid_leave_hand : keyword {
 
 ```text
 ability hidden:skip_g4 : keyword {
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
   effects {
     register(
@@ -580,7 +581,7 @@ ability massive:phase_attacks : keyword {
 
   when subject.exhausted == false
   effects {
-    repeat massive_target in (investigator at (location at subject)) {
+    repeat massive_target in (investigator at subject.location) {
       seq.enemy.attack(
         attack_kind: phase,
         enemy: subject,
@@ -618,7 +619,7 @@ ability massive:exhaust_after_all : keyword {
 ability retaliate:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -644,7 +645,7 @@ ability retaliate:attack : keyword {
 
   when !success
     && test_kind == attack
-    && proj(step.enemy, exhausted) == false
+    && step.enemy.exhausted == false
   effects {
     seq.enemy.attack(
       attack_kind: retaliate,
@@ -666,7 +667,7 @@ ability retaliate:attack : keyword {
 ability alert:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -692,7 +693,7 @@ ability alert:attack : keyword {
 
   when !success
     && test_kind == evasion_attempt
-    && proj(step.enemy, exhausted) == false
+    && step.enemy.exhausted == false
   effects {
     seq.enemy.attack(
       attack_kind: alert,
@@ -714,7 +715,7 @@ ability alert:attack : keyword {
 ability elusive:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -741,7 +742,7 @@ ability elusive:flee : keyword {
   when subject.exhausted == false
   effects {
     {
-      candidates flee_location from location distance_to(location at subject) == 1
+      candidates flee_location from location distance_to(subject.location) == 1
       seq.effect.move(
         move_kind: move,
         subject_kind: enemy,
@@ -766,7 +767,7 @@ ability elusive:flee : keyword {
 ability doomed:arm : keyword {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
   effects {
@@ -790,7 +791,7 @@ ability doomed:arm : keyword {
 ability doomed:place_doom : keyword {
   on seq.effect.defeat when
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
   effects {
     transfer_marker(
       kind: doom,

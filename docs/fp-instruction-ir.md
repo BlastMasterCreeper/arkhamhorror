@@ -32,11 +32,11 @@
 ability prey:mount : instruction {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
-    && proj(subject, has_prey_instruction) == true
-    && proj(subject, prey_designated_only) == false
+    && subject.has_prey_instruction == true
+    && subject.prey_designated_only == false
   effects {
     register(
       lifetime: while_in_play,
@@ -66,10 +66,10 @@ ability prey:mount : instruction {
 ability prey_only:mount : instruction {
   on move_card after
 
-  when proj(subject, card_type) == enemy
+  when subject.card_type == enemy
     && zone_class(step.origin) == out_of_play
     && zone_class(step.destination) == in_play
-    && proj(subject, prey_designated_only) == true
+    && subject.prey_designated_only == true
   effects {
     register(
       lifetime: while_in_play,
@@ -91,7 +91,7 @@ ability prey_only:mount : instruction {
 
 > If the encountered enemy has no spawn instruction, the enemy spawns engaged with the investigator encountering the card and is placed in that investigator’s threat area. If an enemy has no legal location to spawn at, it does not spawn, and is discarded instead. If an enemy’s spawn instruction has multiple valid locations, the investigator spawning that enemy decides among those locations.
 
-生成指示（Spawn –）是指令，自己不开时点。无生成指示时，生成走默认路径：进抽取调查员的威胁区。有生成指示时挂改道 `spawn_at` 或 `spawn_engaged_with_prey`：框架读 `proj(subject, spawn_divert)`，落到指示给出的地点或猎物威胁区。`spawn_at` 附带 `spawn_legal`。`spawn_engaged_with_prey` 附带 `spawn_prey`。卡面写明这次生成到某地时，调用参数 `spawn_at` 覆盖印刷指示。改道定义见 schema §5.1.1。
+生成指示（Spawn –）是指令，自己不开时点。无生成指示时，生成走默认路径：进抽取调查员的威胁区。有生成指示时挂改道 `spawn_at` 或 `spawn_engaged_with_prey`：框架读 `subject.spawn_divert`，落到指示给出的地点或猎物威胁区。`spawn_at` 附带 `spawn_legal`。`spawn_engaged_with_prey` 附带 `spawn_prey`。卡面写明这次生成到某地时，调用参数 `spawn_at` 覆盖印刷指示。改道定义见 schema §5.1.1。
 
 挂钩订既有生成手续的 `when`，只挂改道。生成进场发生在本手续 resolve，不能订进场 `on move_card after`。
 
@@ -107,7 +107,7 @@ ability spawn:named : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "<printed>" revealed true
+    let spawn_legal = location "<printed>" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -118,7 +118,7 @@ ability spawn:named : instruction {
 }
 ```
 
-Downtown 印两份地点，合法集写 `union(location card_code "01130" revealed true, location card_code "01131" revealed true)`。
+Downtown 印两份地点，合法集写 `union(location "01130" revealed true, location "01131" revealed true)`。
 
 ### spawn:empty · 任一空地点
 
@@ -152,7 +152,7 @@ ability spawn:farthest_empty : instruction {
   when subject == source
   effects {
     let spawn_empty = location revealed true no_investigators true
-    let spawn_legal = location in spawn_empty farthest from (location at investigator)
+    let spawn_legal = location in spawn_empty farthest from each(investigator).location
     register(
       divert: spawn_at,
       lifetime: while_in_play,

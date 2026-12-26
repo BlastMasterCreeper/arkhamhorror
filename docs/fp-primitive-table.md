@@ -78,6 +78,7 @@ Register 只写 Buff / Registration。Forced、反应、免费触发是能力，
 | `controller_of` | 卡的控制器 |
 | `zone_of` | 卡所在的具体区名 |
 | `zone_class` | 区所属类别：场上 / 场外 |
+| `top_card` | 牌库或区域顶牌 |
 | `char` | 线索、剩余神智等特征 |
 | `count` | 集合大小 |
 | `threat_area_of` | 威胁区 |
@@ -121,7 +122,7 @@ Register 只写 Buff / Registration。Forced、反应、免费触发是能力，
 | 卸下上述 | `unregister` |
 
 连接限制写在选目的地，不写进 `move_card`。  
-双空击败写在抽牌序列里：条件成立则走击败，不另开原语。空库规则跟这次抽牌的来源走，仍留在 `seq.draw` 内。抽牌把牌送进过渡区；普通抽牌随后调用 `seq.enter_hand`。不另订抽出后后续。结算后仍停在 `limbo` 的牌由框架后续处理。
+双空精神创伤与击败写在抽牌具名步 `draw_card` 里：条件成立则走创伤与击败，不另开原语。空库规则跟这次抽牌的来源走，留在 `seq.draw` 内。`draw_card` 用 `top_card` 取顶牌送进过渡区 `transit`；`draw_out` 揭示并发起显现，随后按敌人生成 / 诡计弃置 / 玩家牌调 `seq.enter_hand` 入手分流。结算后仍停在 `limbo` 的牌由框架后续处理。
 
 ---
 

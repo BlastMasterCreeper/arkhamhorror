@@ -16,8 +16,8 @@
 |---|---|
 | 像小语言：声明、块、语句、表达式 | `eq (...)` / `cmp (..., ge, ...)` / `"all": [...]` |
 | 条件用 `&&` `==` `>` | 字符串 op |
-| 读头用 `subject.exhausted` | 层层 `{ "step": "subject" }` |
-| 集合用 `investigator at (location at subject)` | `matching` + `entity` 对象 |
+| 读头用 `subject.exhausted` · `step.damage` | 层层 `{ "step": "subject" }` |
+| 导航与集合用 `investigator at subject.location` · `asset "01514" in play` | `matching` + `entity` 对象 |
 | 效果用 `seq.effect.move(...)` | `{ "flow": { "flow_id", "env" } }` |
 | `let` 命名中间查询 | 把中间集写成候选 |
 | 只对最终目标写 `candidates` | 在源程序里写问询 |
@@ -57,12 +57,12 @@ Bool       = "true" | "false"
 
 ```text
 ability on when limit costs effects
-always success test_kind performing created
+always success test_kind performing created exists
 let if else then and repeat until empty pass
 candidates from where
-once per unlimited
+once per unlimited group
 at in
-true false
+true false null
 ```
 
 `seq.*` 是流程名，不是保留字表里的普通 Ident。
@@ -116,7 +116,7 @@ Hook = "on" FlowId Timing
 Timing  = "would" | "when" | "if" | "at" | "after" | "the" "first" "time"
 NamedStep = begin | commit | reveal | apply_symbols | determine_skill
           | determine_success | apply_results | end
-          | draw | draw_out
+          | draw_card | draw_out
           | round_begins | round_ends
           | phase_begins | phase_ends | place_doom | draw_encounter
           | turn_begins | take_action | turn_ends
@@ -131,13 +131,16 @@ NamedStep = begin | commit | reveal | apply_symbols | determine_skill
 | `on seq.skill_test step determine_success resolve` | `resolve`，`step: determine_success`，无 `timing_word`。框架手续体用 |
 | `on seq.chaos.reveal when` | `simultaneous` / `when` |
 | `on seq.enter_hand when` | `simultaneous` / `when` |
-| `on seq.enter_hand resolve` | `resolve`，无 `timing_word` |
+| `on seq.enter_hand resolve` | `resolve`，无 `timing_word`。只许 `framework:enter_hand` |
+| `on seq.perform resolve` | `resolve`，无 `timing_word`。框架 `framework:perform` 与被发起能力（`play` / `action` / `free` / `revelation`）结算体 |
 | `on seq.perform after` | `after` / `after`。只许 `framework:limbo_follow` |
 | 基本行动不写 `on` | 默认 effects 由 `resolve_effects` 结算，不订 `seq.perform` |
 | `on move_card after` | `primitive: move_card`，进场 / 离场再按区划类别过滤 |
 | `on response_window` | `window: response`，`slot: resolve`，无 `timing_word`。只许 `framework:reaction_trigger`。该单元是响应窗自己的 resolve 体 |
-| `on seq.draw step draw when` | `simultaneous` / `when`，`step: draw` |
-| `on seq.draw step draw_out when` | `simultaneous` / `when`，`step: draw_out` |
+| `on seq.draw step draw_card resolve` | `resolve`，`step: draw_card`。单张抽取生命周期 |
+| `on seq.draw step draw_card after` | `after` / `after`，`step: draw_card`。单张抽牌及结算完毕（险境卸下、涌动再抽） |
+| `on seq.draw step draw_out when` | `simultaneous` / `when`，`step: draw_out`。牌已抽出到过渡区、揭示与显现前（01565 护身符、险境、涌动、隐秘武装） |
+| `on seq.draw step draw_out resolve` | `resolve`，`step: draw_out`。抽出牌公开揭示、显现发起与抽出后去向分流 |
 
 `resolve` 不得再跟时点用语。`after` 的用语就是 `after`。
 
@@ -188,6 +191,7 @@ Or    = And { "||" And }
 And   = Not { "&&" Not }
 Not   = "!" Not | Rel
 Rel   = Expr RelOp Expr
+      | "exists" "(" Set ")"
       | "always"
       | "success"
       | "test_kind" "==" TestKind
@@ -206,12 +210,14 @@ RelOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in"
 | `A != B` | `{ "not": { "eq": [A, B] } }` |
 | `A < B` / `<=` / `>` / `>=` | `cmp` · `lt` / `le` / `gt` / `ge` |
 | `E in S` | `{ "includes": [S, E] }` |
+| `exists(S)` | `{ "cmp": { "left": { "count": { "set": S } }, "op": "ge", "right": { "lit": 1 } } }` |
+| `!exists(S)` | `{ "eq": [{ "count": { "set": S } }, { "lit": 0 }] }` |
 | `success` | `{ "success": true }` |
 | `!success` | `{ "success": false }` |
 | `test_kind == investigation` | `{ "test_kind": "investigation" }` |
 | `created(prev) == 0` | `{ "created_eq": { "step": "prev", "n": 0 } }` |
 
-`!` 只否定条件。布尔字段写比较：`subject.exhausted == false`，不写 `!subject.exhausted`（后者若出现，编译器按 `== false` 收，但不作为规范写法）。
+`!` 只否定条件。布尔字段写比较：`subject.exhausted == false`，不写 `!subject.exhausted`。集合非空/为空优先写 `exists(S)` / `!exists(S)`，编译为既有 `count` 比较，不增 JSON 节点。
 
 例：
 
@@ -220,7 +226,7 @@ when success && test_kind == investigation
 
 when subject.exhausted == false
   && subject.engaged == false
-  && count(investigator at (location at subject)) == 0
+  && !exists(investigator at subject.location)
 
 when step.succeed_by >= 2
 
@@ -228,7 +234,7 @@ when source in step.subjects
   && step.causing_flow == "seq.enemy.attack"
   && step.damage > 0
 
-when step.source == investigator_deck
+when step.source == step.investigator.deck
 ```
 
 ---
@@ -256,42 +262,46 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 
 `+` → JSON `add`，`-` → JSON `sub`，`*` → JSON `mul`。
 
-字段访问：
+字段访问与可组合点号导航（左结合，支持任意链式组合）：
 
 | 源程序 | JSON |
 |---|---|
-| `subject` | `{ "step": "subject" }`（本能力挂钩帧的主体） |
-| `subject.exhausted` | `{ "step": "exhausted" }` 当字段是帧字段；否则 `{ "proj": { "of": subject, "field": "exhausted" } }` |
-| `step.damage` | `{ "step": "damage" }` |
-| `controller` | `{ "ref": "controller" }` |
-| `source` / `performing` / `triggerer` / `active_investigator` | `{ "ref": … }` |
+| `subject` | `{ "step": "subject" }`（本能力挂钩帧的主体实体） |
+| `step.<field>` | `{ "step": "<field>" }`（帧字段严格走 `step.`，不与实体属性混淆） |
+| `controller` / `source` / `performing` / `triggerer` / `active_investigator` | `{ "ref": "…" }` |
+| `E.location` | `{ "each_in": { "entity": "location", "at": E } }`（`location at E` 的可组合导航形） |
+| `E.owner` | `{ "each_in": { "entity": "investigator", "owns": E } }`（`investigator owns E`） |
+| `E.controller` | `{ "each_in": { "entity": "investigator", "controls": E } }`（`investigator controls E`） |
+| `E.hand` / `E.deck` / `E.discard` / `E.threat_area` / `E.opening_weakness` / `E.mulligan_aside` | `{ "each_in": { "entity": "region", "zones": ["…"], "host": E } }`（席位宿主区域对象，其中 `deck`→`investigator_deck`，`discard`→`investigator_discard`） |
+| `E.<char>`（`clues` / `clue_value` / `doom` / `doom_threshold` / `resources` / `actions_remaining` / `damage` / `horror` / `health` / `sanity` / `remaining_sanity` / `shroud` / `enemy_damage` / `enemy_horror` / `physical_trauma` / `mental_trauma` 等） | `{ "char": { "of": E, "name": "<char>" } }`（与 `char(E, <char>)` 同义） |
+| `E.<proj>`（`card_type` / `card_code` / `traits` / `is_weakness` / `hidden` / `has_revelation` / `has_objective` / `revealed` / `exhausted` / `engaged` / `skip_default_g4` / `skip_public_reveal` / `spawn_divert` / `spawn_legal` / `spawn_prey` 等） | `{ "proj": { "of": E, "field": "<proj>" } }`（与 `proj(E, <proj>)` 同义） |
 
-帧字段闭集随 schema `StepField` 增长：`subject` `subject_kind` `exhausted` `engaged` `origin` `destination` `location` `target` `enemy` `damage` `horror` `fail_by` `succeed_by` `subjects` `legs` `causing_flow` `cause_source` `phase` `boundary` `token_modifier` `attack_kind` `spawn_at` `investigator` `amount` `initiation_kind` `limit_remaining` `ability_kind` `card` …
+链式组合示例：
 
-`move_card` 帧上 `origin` / `destination` 是区，与 hidden 的 `step.destination == hand` 同型。`seq.effect.move` 帧上同名字段是地点，与 `step.origin == (location at source)` 同型。
+- `source.owner.discard` → `region in investigator_discard host (investigator owns source)`
+- `controller.location.clues` → `char((location at controller), clues)`
+- `card in controller.hand` → `card in (region in hand host controller)`
+- `(location "01115").clue_value` → `char(location card_code "01115", clue_value)`
 
-`subject.exhausted`：若 `exhausted` 是当前帧字段，读帧；猎手 3.2 帧用这种。卡上的印刷/投影字段用 `proj`。编译器按 schema 已列帧字段优先；其余走 `proj`。
+帧字段闭集随 schema `StepField` 增长：`subject` `subject_kind` `exhausted` `engaged` `origin` `destination` `location` `target` `enemy` `damage` `horror` `fail_by` `succeed_by` `subjects` `legs` `causing_flow` `cause_source` `phase` `boundary` `token_modifier` `token_kind` `revealed_symbols` `modified_skill_value` `attack_kind` `spawn_at` `investigator` `amount` `initiation_kind` `limit_remaining` `ability_kind` `card` …
+
+`move_card` 帧上 `origin` / `destination` 是区，与 hidden 的 `step.destination == hand` 同型。`seq.effect.move` 帧上同名字段是地点，与 `step.origin == source.location` 同型。
+
+禁止旧函数形 `location_of` / `controller_of` / `zone_of` / `threat_area_of` / `connecting_to` 与 `.zone`（所在区一律写成员判断 `source in hand`）。点号导航在编译期直接展开为封闭 JSON 的 `each_in` / `char` / `proj`，不增加任何装载器新节点。
 
 原语调用（名字与 schema 同，只是改成调用形）：
 
 | 源程序 | JSON Val |
 |---|---|
+| `top_card(R)` | `{ "top_card": R }`。`R` 是牌库或区域查询，读出顶牌 |
 | `zone_class(z)` | `{ "zone_class": z }`。`z` 是区；读出 `in_play` 或 `out_of_play` |
-| `char(x, clues)` | `{ "char": { "of": x, "name": "clues" } }` |
+| `char(x, clues)` | `{ "char": { "of": x, "name": "clues" } }`（可简写为 `x.clues`） |
 | `count(S)` | `{ "count": { "set": S } }` |
 | `connected_to(x)` | `{ "connected_to": x }` |
 | `shortest_distance(a, b)` | `{ "shortest_distance": { "from": a, "to": b } }` |
 | `causing(seq.enemy.attack, subject)` | `{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }` |
-| `proj(x, card_type)` | `{ "proj": { "of": x, "field": "card_type" } }` |
-| `proj(x, spawn_divert)` | `{ "proj": { "of": x, "field": "spawn_divert" } }` |
-| `proj(x, spawn_legal)` | `{ "proj": { "of": x, "field": "spawn_legal" } }` |
-| `proj(x, spawn_prey)` | `{ "proj": { "of": x, "field": "spawn_prey" } }` |
-| `proj(x, spawn_override)` | `{ "proj": { "of": x, "field": "spawn_override" } }` |
-| `proj(x, spawn_unengaged)` | `{ "proj": { "of": x, "field": "spawn_unengaged" } }` |
-| `proj(x, is_weakness)` | `{ "proj": { "of": x, "field": "is_weakness" } }` |
+| `proj(x, card_type)` | `{ "proj": { "of": x, "field": "card_type" } }`（可简写为 `x.card_type`） |
 | `prey_designated_target(x)` | `{ "prey_designated_target": { "of": x } }` |
-
-反查写集合查询，不写 `location_of` / `controller_of` / `zone_of` / `threat_area_of` / `connecting_to`，也不写 `.location` / `.controller` / `.zone`。
 
 具体区：`source in hand`，或 `move_card` 帧上 `step.destination == hand`。
 
@@ -306,39 +316,35 @@ zone_class(step.origin) == out_of_play
 
 `let` 名、`candidates` 名在表达式里直接用，编译为 `{ "memory": { "key": 名 } }`。这是装载形的能力内指称。
 
-区域实体用已有集合查询指出。不另增区域语法。
-
-共用区域用已有集合名：`encounter_deck`、`encounter_discard`。席位区域用通用集合查询查出区域对象。查询实体是 `region`，区域类型写 `in`，宿主写 `host`：
+共用区域用已有集合名：`encounter_deck`、`encounter_discard`。席位区域用宿主点号导航 `E.deck` / `E.discard` / `E.hand` / `E.threat_area`（等价于 `region in <区> host E`，编译为同一 `each_in` 区域查询）：
 
 ```text
-seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
-seq.effect.shuffle(region: region in investigator_deck host controller, from: region in investigator_discard host controller)
-seq.effect.search(investigator: controller, deck: region in investigator_deck host controller)
-seq.effect.discard_card(card: subject, destination: region in investigator_discard host step.investigator)
+seq.draw(amount: 1, investigator: controller)
+seq.effect.shuffle(region: controller.deck, from: controller.discard)
+seq.effect.search(investigator: controller, deck: controller.deck)
+seq.effect.discard_card(card: source, destination: source.owner.discard)
 ```
 
-取某席位某区里的牌，先查出该区域对象，再取其中的牌：
+取某席位某区里的牌，直接写 `in E.<区>`：
 
 ```text
-card in region in investigator_deck host step.investigator
-card in region in investigator_discard host controller
-card in region in hand host controller
+card in step.investigator.deck
+card in controller.discard
+card in controller.hand
 ```
 
-`owned_by` 只用于牌的所有权。纸面 *you control* 仍写控制过滤。席位牌库、手牌、弃牌堆按区域宿主指出。
+`owned_by` / `.owner` 只用于牌的所有权。纸面 *you control* 仍写 `controlled_by` / `.controller`。席位牌库、手牌、弃牌堆、威胁区按区域宿主指出。
 
-`move_card` 的 `to` 仍写区名。`to: hand` 落到该牌所属席位的手牌。
-
-帧上 `step.source` 仍是区名。比较写 `step.source == investigator_deck`。
+`move_card` 的 `to` 可写共用区名（如 `transit`、`play`、`encounter_discard`）或席位区域查询（如 `step.investigator.hand`、`controller.threat_area`）；`move_card` 帧上的 `step.destination` 仍读出目标所属区名（如 `hand`）。
 
 ### 4.2 集合 `Set`
 
 集合是查询，不是候选。
 
 ```text
-Set = Entity [ FilterTail ]
+Set = ( Entity | CardTypeEntity ) [ String ] [ FilterTail ]
     | "each" "(" Set ")"
-    | BindName
+    | BindName [ FilterTail ]
     | "campaign_investigator_cards"   -- 本剧本该玩家可选的调查员卡
     | "scenario_special_types"        -- 本场冒险设置给出的特殊标记种类
     | "collected_reactions"           -- 本响应窗收集到的反应所在的牌
@@ -347,9 +353,10 @@ Set = Entity [ FilterTail ]
     | "transit" | "opening_weakness" | "mulligan_aside"
     | "union" "(" Set { "," Set } ")"    -- 并集查询。编译 JSON `any_of` / `AnyOf`
     | Call                            -- connected_to / each_in 意味的集合
-    | nearest_reading
+    | Expr                            -- 点号导航产出的集合（如 controller.location）
 
-Entity = investigator | enemy | location | card | region | amount_leg
+Entity         = investigator | enemy | location | card | region | amount_leg
+CardTypeEntity = asset | event | skill | treachery | agenda | act | scenario_reference
 
 FilterTail = { FilterField }
 
@@ -360,6 +367,8 @@ FilterField =
   | "engaged" Bool
   | "engaged_with" Expr
   | "traits" Traits
+  | "without_traits" "[" String { "," String } "]"   -- 编译 traits: { none: […] }
+  | "any_traits" "[" String { "," String } "]"       -- 编译 traits: { any: […] }
   | "keywords" "[" String { "," String } "]"
   | "keyword_exclude" "[" String { "," String } "]"
   | "card_types" "[" String { "," String } "]"
@@ -387,16 +396,16 @@ FilterField =
 编译：
 
 - `investigator` → `{ "matching": { "entity": "investigator" } }`
-- `investigator at (location at subject)` → 先查 `subject` 所在地点，再查该地点上的调查员
-- `location at E` → 候选是地点时，查出 `E` 所在地点。`E` 是地点或地点集合时，仍表示这些地点本身
-- `investigator controls E` → 查出控制 `E` 的调查员。`E` 是调查员时，读出该调查员自己
-- `region in threat_area host E` → 查出 `E` 的威胁区
+- **一等卡牌类型名词**：`asset in play controlled_by controller` → `{ "entity": "card", "card_types": ["asset"], "zones": ["play"], "controlled_by": { "ref": "controller" } }`。`event` / `skill` / `treachery` / `agenda` / `act` / `scenario_reference` 同形；裸出现在比较或标量参数位（如 `subject.card_type == treachery`、`to: scenario_reference`）时仍作字面量
+- **内联卡号选择器**：实体词或卡牌类型词后紧跟字符串字面量，即 `card_code` 过滤。例如 `location "01112"` → `{ "entity": "location", "card_code": "01112" }`；`asset "01514" in play` → `{ "entity": "card", "card_types": ["asset"], "card_code": "01514", "zones": ["play"] }`
+- **特性极性**：`traits ["Ally"]` 要求具备特性；`without_traits ["Elite"]` 编译为 `"traits": { "none": ["Elite"] }`（源程序无需手写 JSON 花括号）；`any_traits ["Tome", "Spell"]` 编译为 `"traits": { "any": ["Tome", "Spell"] }`；可叠加组合
+- `investigator at subject.location` → 先查 `subject` 所在地点，再查该地点上的调查员
+- `enemy at controller.location without_traits ["Elite"]` → 点号表达式无需额外括号即可继续接过滤尾
 - `location distance_to(L) == 1` → 与 `L` 一跳相连的地点
 - `source in hand` → 这张牌在手牌区
-- `region in investigator_deck host E` → `{ "matching": { "entity": "region", "zones": ["investigator_deck"], "host": E } }`。`investigator_discard`、`hand` 同形。查出的是区域对象
-- `card in (region in investigator_deck host E)` → 先查出该区域对象，再取其中的牌。`investigator_discard`、`hand`、`opening_weakness`、`mulligan_aside` 同形
-- 嵌套查询若后面还有过滤，加括号：`enemy at (location at controller) exhausted true`
-- `owned_by E` → 所有权过滤
+- `controller.deck` → `{ "each_in": { "entity": "region", "zones": ["investigator_deck"], "host": { "ref": "controller" } } }`
+- `card in controller.deck` → 先查出该区域对象，再取其中的牌
+- `owned_by E` / `E.owner` → 所有权过滤与反查
 - `each(S)` → `{ "each_in": S }`；若 `S` 已是集合表达式，`each` 可省略
 
 `nearest from x` 是 `nearest_by_path_from` 的可读写法，不是新算子。
@@ -492,9 +501,9 @@ let nearest = location in related nearest from (location at subject)
 
 ```text
 candidates one_step from location
-  at (location distance_to((location at subject)) == 1)
+  at (location distance_to(subject.location) == 1)
   in connected_to(targets)
-  distance_to(targets) == shortest_distance((location at subject), targets) - 1
+  distance_to(targets) == shortest_distance(subject.location, targets) - 1
 ```
 
 源程序不写 `ask`。运行时：候选集为 0 失败，1 自动确认，≥2 才问。调度 `mulligan_cards` 与投入 `committed` 这类可选子集允许确认空选。空选不是候选集为 0。
@@ -502,21 +511,23 @@ candidates one_step from location
 ### 5.3 流程调用
 
 ```text
-seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+seq.draw(amount: 1, investigator: controller)
+
+seq.draw(amount: 1, investigator: controller, source: encounter_deck)
 
 seq.effect.heal(kind: damage, amount: 1, target: controller)
 
-seq.effect.shuffle(region: region in investigator_deck host controller)
+seq.effect.shuffle(region: controller.deck)
 
 seq.effect.shuffle(region: encounter_deck)
 
 seq.effect.shuffle(
-  region: region in investigator_deck host controller,
-  from: region in investigator_discard host controller
+  region: controller.deck,
+  from: controller.discard
 )
 
 seq.effect.shuffle(
-  region: region in investigator_deck host controller,
+  region: controller.deck,
   from: mulligan_cards
 )
 
@@ -542,13 +553,16 @@ seq.effect.move(
 
 `seq.encounter.spawn` 的调用参数 `spawn_at` 编译进 env。框架读这次覆盖写 `step.spawn_at`。
 
-`seq.mulligan` 的调用参数是 `investigator` / `amount`。框架读这次调度写 `step.investigator` / `step.amount`。本序列内抽牌写完整 `seq.draw`，只带已登记抽牌参数。加入手牌是这次抽牌的一部分。进入过渡区的弱点自动移入子区 `opening_weakness`。`opening_weakness` 里的牌不入手、不结算显现。游戏设置期间显现发起由 `forbid_revelation` 拦住。调度选出的牌移入 `mulligan_aside`，与弱点子区分开。抽牌写 `repeat until`。每次先调用 `seq.draw`，再检查：手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则空库击败已在 `seq.draw` 内结算后停。不得在调用抽牌前因双空停。调度可选，允许空选。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回。
+`seq.mulligan` 的调用参数是 `investigator` / `amount`。框架读这次调度写 `step.investigator` / `step.amount`。本序列内抽牌写 `seq.draw(amount: 1, investigator: step.investigator)`。单张抽牌 `draw_card` 在 `step.causing_flow == "seq.mulligan"` 且抽出弱点时，直接将弱点移入 `step.investigator.opening_weakness`，不进入 `draw_out`（不揭示、不显现、不生成、不入手）。调度选出的牌移入 `step.investigator.mulligan_aside`，与弱点子区分开。抽牌写 `repeat until`。每次先调用 `seq.draw`，再检查：手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则空库击败与创伤已在 `draw_card` 内结算后停。不得在调用抽牌前因双空停。调度可选，允许空选。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回。
 
-不订抽出后后续手续。`seq.draw` 按来源抽出，进入过渡区，再调用 `seq.enter_hand` 加入手牌。加入手牌是这次抽牌的一部分。调用方只写 `seq.draw`。不读 `causing_flow`。按 `step.amount` 逐张抽完。牌若已离开过渡区，不再入手。起手和调度仍走这条完整抽牌；弱点已入 `opening_weakness` 时本序列不再入手。入手开始时牌还在 `transit`。调用写 `card` / `investigator`。结算后仍停在 `limbo` 的牌，由 `LIMBO_FOLLOW` 做后续。没有结算的牌不进结算区。`LIMBO_FOLLOW` 生成与弃置跟这次结算的 `step.investigator`。诡计弃置按归属：玩家卡 `destination: region in investigator_discard host step.investigator`；其余 `destination: encounter_discard`。禁止只写 `discard`。席位区域写通用查询 `region in <区> host <调查员>`，查出区域对象。抽牌来源写 `source: region in investigator_deck host …`。框架读这次抽牌写 `step.investigator` / `step.source` / `step.amount`，比较写 `step.source == investigator_deck`。洗牌写 `region: region in investigator_deck host …`。搜寻 `outcome: draw` 走完整抽牌，卡面不再另写入手。`owned_by` 只用于所有权。
+`seq.draw` 参数为 `investigator`（必填）、`amount`（外部调用必填）、`source`（可选，省略时 `framework:draw` 缺省取 `step.investigator.deck`）。外层 `framework:draw` 按 `step.amount` 逐次调用内部具名步 `seq.draw(step: draw_card, investigator: step.investigator, source: draw_source)`：
 
-`seq.enter_hand` 的调用参数是 `card` / `investigator`。本序列不读其它调用参数。框架读这次入手写 `step.investigator`。
+1. **`draw_card`（单张抽取生命周期）**：先处理空牌库（调查员牌库为空且弃牌堆亦空 → 承受 1 点精神创伤并立即击败；调查员牌库为空而弃牌堆非空 → 先把弃牌堆洗回牌库，抽出该牌并同时承受 1 点恐惧；遭遇牌库为空而遭遇弃牌堆非空 → 洗回遭遇弃牌堆）。若来源非空，用 `top_card(step.source)` 取顶牌移入 `transit`；若处于 `seq.mulligan` 且为弱点则移入 `step.investigator.opening_weakness`，否则进入具名步 `draw_out`。单张 `draw_card after` 时点用于卸下 `while_drawn_card_resolving`（如险境）以及触发涌动 `surge:redraw`（以 `step.investigator` 再抽 1 张遭遇牌），保证多张连抽时逐张隔离。
+2. **`draw_out`（牌已抽出到过渡区 · 显现与去向分流）**：`on seq.draw step draw_out when` 是「当你抽到某牌时」的标准时点（01565 护身符、险境限制、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 均挂在此步，通过 `step.investigator` 读抽牌调查员）。`draw_out resolve` 先按 `subject.skip_public_reveal` 决定是否 `seq.effect.reveal`，再对 `subject.has_revelation == true` 调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。随后若牌仍留在 `transit`（无印刷显现、设置期间被 `forbid_revelation` 拦住、或显现被 01565 取消），按卡牌自身性质分流：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`（绝不误调 `seq.enter_hand`）；诡计 → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；玩家支援/事件/技能 → `seq.enter_hand`。
 
-`ENTER_HAND` 是显现触发入口。先读已挂改道 `skip_public_reveal`：挂上则跳过；未挂则调用 `seq.effect.reveal` 公开揭示。牌不在 `opening_weakness` 且印刷带显现时，调用 `seq.initiation`，并带上这次入手的 `step.investigator`。`has_revelation` 只读印刷显现。隐秘自带的显现不是印刷显现：没有印刷显现时由关键词在入手时发起；已有印刷显现时只由本手续发起一次。不要因为牌在 `transit` 就跳过显现。`opening_weakness` 里的牌不结算显现。发起成功的显现进入 `limbo`。没有结算、仍停在 `transit` 的牌不进结算区。挂着 `skip_default_g4` 的牌不因本手续直接入手。生成与弃置跟 `step.investigator`。正文不写 gate 分支。
+`seq.enter_hand` 的调用参数是 `card` / `investigator`，语义回归纯粹的「卡牌进入某调查员手牌」（抽牌末尾入手、搜寻 `add_to_hand`、01540 放大镜↑ / 01573 拾荒从场上或弃牌堆拿回手牌均直接调用本序列，无需手工先移入 `transit`）。`framework:enter_hand` 将 `step.card` 移入 `step.investigator.hand`；若 `step.causing_flow != "seq.draw"` 且 `step.card.is_weakness == true`（非抽牌途径使弱点入手），按规则立即发起其显现（或生成弱点敌人）。无印刷显现的隐秘牌由 `hidden:secret_revelation` 在 `on seq.enter_hand when` 发起秘密入手显现。所有卡面 `revelation` 能力统一挂 `on seq.perform resolve`（与 `play` / `action` / `free` 一致，由 `seq.initiation` → `seq.perform` 统一驱动），不再与 `framework:enter_hand` 争抢 `on seq.enter_hand resolve`。
+
+结算期间进入 `limbo` 且在 `(seq.perform, after)` 仍停在 `limbo` 的牌，由 `LIMBO_FOLLOW` 统一收尾：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`；诡计或打出完毕的事件（`treachery` / `event`）→ 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余（如带显现的支援）→ `seq.enter_hand`。
 
 `repeat until C { S }` 每次先执行 body，再检查 `C`。`C` 为真则停。循环体至少一条语句。
 
@@ -593,12 +607,11 @@ seq.mulligan(
   amount: 5
 )
 
-repeat until count(card in region in hand host step.investigator) == step.amount
-    || (count(card in region in investigator_deck host step.investigator) == 0 && count(card in region in investigator_discard host step.investigator) == 0) {
+repeat until count(card in step.investigator.hand) == step.amount
+    || (!exists(card in step.investigator.deck) && !exists(card in step.investigator.discard)) {
   seq.draw(
     amount: 1,
-    investigator: step.investigator,
-    source: region in investigator_deck host step.investigator
+    investigator: step.investigator
   )
 }
 
@@ -622,7 +635,7 @@ then seq.advance()
 
 ## 6. 编译
 
-源程序先按本语言解析，再降到 JSON。编译器：[`tools/fp_ir_compile.py`](../tools/fp_ir_compile.py)。`--write` 写出装载 JSON 并同步译文围栏；`--check` 核对已写出的 JSON 与当前源程序一致。失败条件：未知记号、未绑定名、JSON 条件键出现在源程序、`+`、非检定 `inserts`、源程序里的 `ask`、缺 `on` / `effects`。缺 `when` / `limit` / `costs` 不失败。`hidden:secret_enter_hand` 是 `seq.perform` 的 `resolve_effects` 结算体，不写 `on`。
+源程序先按本语言解析，再降到 JSON。编译器：[`tools/fp_ir_compile.py`](../tools/fp_ir_compile.py)。`--write` 写出装载 JSON 并同步译文围栏；`--check` 核对已写出的 JSON 与当前源程序一致。失败条件：未知记号、未绑定名、JSON 条件键出现在源程序、非检定 `inserts`、源程序里的 `ask`、缺 `on` / `effects`。缺 `when` / `limit` / `costs` 不失败。仅带 `action <type>` 的基本行动省略 `on`。
 
 头：
 
@@ -679,24 +692,24 @@ ability hunter:move : keyword {
 
   when subject.exhausted == false
     && subject.engaged == false
-    && count(investigator at (location at subject)) == 0
+    && !exists(investigator at subject.location)
 
   effects {
-    let related = (location at each(investigator))
-    let nearest = location in related nearest from (location at subject)
+    let related = each(investigator).location
+    let nearest = location in related nearest from subject.location
 
     if count(location in nearest) > 1 {
       let tie_inv  = investigator at nearest
       let prey_inv = investigator in tie_inv prey_redirect(subject)
-      let targets  = (location at prey_inv)
+      let targets  = prey_inv.location
     } else {
       let targets = nearest
     }
 
     candidates one_step from location
-      at (location distance_to((location at subject)) == 1)
+      at (location distance_to(subject.location) == 1)
       in connected_to(targets)
-      distance_to(targets) == shortest_distance((location at subject), targets) - 1
+      distance_to(targets) == shortest_distance(subject.location, targets) - 1
 
     seq.effect.move(
       move_kind: move,
@@ -710,18 +723,18 @@ ability hunter:move : keyword {
 
 读法：
 
-1. `on seq.enemy at` → hook `(seq.enemy, simultaneous, at)`。
-2. 同地停步在 `when`：当前地点调查员数为 0。
-3. `related` / `nearest` / `targets` 是 `let` 查询。
+1. `on seq.enemy step hunter_move at` → hook `(seq.enemy, hunter_move, simultaneous, at)`。
+2. 同地停步在 `when`：`!exists(investigator at subject.location)` 编译为当前地点调查员数等于 0。
+3. `related` / `nearest` / `targets` 是 `let` 查询；`.location` 直接展开为 `location at …`。
 4. 只有 `one_step` 是 `candidates`。
 5. 移动读确认后的 `one_step`。
 6. 无 `ask`。无 `hunter_one_step`。
 
-`nearest_by_path among related from (location at subject)` 与第 3 行等价。
+`nearest_by_path among related from subject.location` 与第 2 条 `let` 等价。
 
 ### 7.3 编译 JSON
 
-绑定名用源程序里的 `related` / `nearest` / `targets` / `one_step`。既有关键词 JSON 仍用 `hunter_*`，本版不改那份文件。同地计数编译为 `eq`；旧 JSON 若用 `cmp`+`eq`，装载等价。
+绑定名用源程序里的 `related` / `nearest` / `targets` / `one_step`（正式关键词库 `fp-keyword-ir.md` 带 `prey_only_mounted` 分支并用 `hunter_*` 绑定名）。`subject.exhausted` / `subject.engaged` 统一按实体投影编译为 `proj`。
 
 ```json
 {
@@ -738,7 +751,12 @@ ability hunter:move : keyword {
       {
         "eq": [
           {
-            "step": "exhausted"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "exhausted"
+            }
           },
           {
             "lit": false
@@ -748,7 +766,12 @@ ability hunter:move : keyword {
       {
         "eq": [
           {
-            "step": "engaged"
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "engaged"
+            }
           },
           {
             "lit": false
@@ -1099,3 +1122,4 @@ ability reaction:0 : reaction {
 | 2026-12-25 | 席位区域按宿主指出。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出 |
 | 2026-12-25 | 反查改走集合查询。所在地点写 `location at …`。控制者写 `investigator controls …`。所在区写 `… in 区名`。威胁区写 `region in threat_area host …`。一跳地点写 `location distance_to(…) == 1` |
 | 2026-12-25 | 编译器与语法加固：① 裸实体词仅在带过滤尾或集合槽位作集合，比较与标量参数位作字面量；② 绑定名在 env 编译为 `memory`（不再误套 `each_in`），禁遮蔽座位/区名/集合名，支持 `if/else` 双分支同名汇合；③ `then`/`and` 多步侧支持 `{ … }` 序列组块并拦截截断写法；④ 支持整数加法 `+`（`add`）、`owns` 反查、多阶段信封并列挂钩 `on [seq.mythos, …]` 与独立轮次信封 `seq.round`；⑤ 启用原语与核心序列参数签名强校验、禁 `null` 参数 |
+| 2026-12-26 | 抽取管线重构与实体查询易用化：① `seq.draw` 缺省来源自动落到 `step.investigator.deck`，拆清具名步 `draw_card`（空库洗回受恐 / 双空精神创伤并击败、`top_card` 取顶牌、调度弱点入 `opening_weakness`、`after` 卸险境与触发涌动）与 `draw_out`（`when` 挂 01565 护身符 / 险境 / 涌动 / 隐秘改道，`resolve` 揭示、发起显现并按敌人生成 / 诡计弃置 / 玩家牌入手分流）；② `seq.enter_hand` 回归纯粹入手（含非抽牌途径弱点入手立即显现），全体 `revelation` 能力统一订 `on seq.perform resolve`，`LIMBO_FOLLOW` 补齐 `event` 弃回拥有者弃牌堆；③ 实体查询支持链式点号导航（`.location` / `.owner` / `.controller` / `.hand` / `.deck` / `.discard` / `.threat_area` / `.<char>` / `.<proj>`，帧字段严格走 `step.`）、一等卡牌类型名词（`asset` / `treachery` / `agenda` 等）、内联卡号选择器（`location "01112"`）、特性极性过滤（`without_traits` / `any_traits`）、`exists(S)` / `!exists(S)` 与 `top_card(R)` |

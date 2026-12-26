@@ -226,8 +226,7 @@ ability play:0 : play {
   effects {
     seq.effect.gain_resource(amount: 3, investigator: controller)
   }
-}
-```
+}```
 
 ## 01557 Hot Streak · `play`
 
@@ -242,8 +241,7 @@ ability play:0 : play {
   effects {
     seq.effect.gain_resource(amount: 10, investigator: controller)
   }
-}
-```
+}```
 
 ## 01693 Emergency Cache↑ · `play` · **And**
 
@@ -258,10 +256,9 @@ ability play:0 : play {
   effects {
     seq.effect.gain_resource(amount: 3, investigator: controller)
     and
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01564 Drawn to the Flame · `play` · **Then**
 
@@ -274,16 +271,15 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    seq.draw(amount: 1, source: encounter_deck)
+    seq.draw(amount: 1, investigator: controller, source: encounter_deck)
     then
     seq.effect.discover_clue(
       amount: 2,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     )
   }
-}
-```
+}```
 
 ## 01537 Working a Hunch · `play` · Fast
 
@@ -301,11 +297,10 @@ ability play:0 : play {
     seq.effect.discover_clue(
       amount: 1,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     )
   }
-}
-```
+}```
 
 ## 01522 Evidence! · `play` · Fast · defeat AFTER
 
@@ -318,16 +313,15 @@ ability play:0 : play {
   play fast timed
   on seq.effect.defeat after
 
-  when (investigator controls step.cause_source) == controller
+  when step.cause_source.controller == controller
   effects {
     seq.effect.discover_clue(
       amount: 1,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     )
   }
-}
-```
+}```
 
 ## 01552 Sneak Attack · `play` · Ask
 
@@ -340,15 +334,14 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller) exhausted true
+    candidates picked_enemy from enemy at controller.location exhausted true
     seq.effect.deal(
       kind: damage,
       amount: 2,
       target: picked_enemy
     )
   }
-}
-```
+}```
 
 ## 01526 Extra Ammunition · `play`
 
@@ -361,7 +354,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_firearm from card traits ["Firearm"] card_types ["asset"] controlled_by investigator at (location at controller)
+    candidates picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
     transfer_marker(
       kind: ammo,
       amount: 3,
@@ -369,8 +362,7 @@ ability play:0 : play {
       to: picked_firearm
     )
   }
-}
-```
+}```
 
 ## 01543 Cryptic Research · `play` · Fast
 
@@ -385,11 +377,10 @@ ability play:0 : play {
 
   when controller == active_investigator
   effects {
-    candidates picked_investigator from investigator at (location at controller)
-    seq.draw(amount: 3, investigator: picked_investigator, source: region in investigator_deck host picked_investigator)
+    candidates picked_investigator from investigator at controller.location
+    seq.draw(amount: 3, investigator: picked_investigator)
   }
-}
-```
+}```
 
 ## 01546 Pickpocketing · `reaction`
 
@@ -406,10 +397,9 @@ ability reaction:0 : reaction {
     seq.effect.exhaust(card: source)
   }
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01575 Rabbit's Foot · `reaction`
 
@@ -427,10 +417,9 @@ ability reaction:0 : reaction {
     seq.effect.exhaust(card: source)
   }
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01126 Southside · `action` · once/game
 
@@ -444,10 +433,9 @@ ability action:0 : action {
 
   limit once per game
   effects {
-    seq.draw(amount: 3, investigator: triggerer, source: region in investigator_deck host triggerer)
+    seq.draw(amount: 3, investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01128 St. Mary's Hospital · `action` · once/game
 
@@ -467,8 +455,7 @@ ability action:0 : action {
       target: triggerer
     )
   }
-}
-```
+}```
 
 ## 01130 Downtown · `action` · Gain 3 · once/game
 
@@ -484,8 +471,7 @@ ability action:0 : action {
   effects {
     seq.effect.gain_resource(amount: 3, investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01131 Downtown · `action` · Heal 3 horror · once/game
 
@@ -505,8 +491,7 @@ ability action:0 : action {
       target: triggerer
     )
   }
-}
-```
+}```
 
 ## 01113 Attic · `forced` · enter
 
@@ -519,7 +504,7 @@ ability forced:0 : forced {
   on seq.effect.move after
 
   when step.subject_kind == investigator
-    && step.destination == (location at source)
+    && step.destination == source.location
   effects {
     seq.effect.deal(
       kind: horror,
@@ -527,8 +512,7 @@ ability forced:0 : forced {
       target: subject
     )
   }
-}
-```
+}```
 
 ## 01114 Cellar · `forced` · enter
 
@@ -541,7 +525,7 @@ ability forced:0 : forced {
   on seq.effect.move after
 
   when step.subject_kind == investigator
-    && step.destination == (location at source)
+    && step.destination == source.location
   effects {
     seq.effect.deal(
       kind: damage,
@@ -549,8 +533,7 @@ ability forced:0 : forced {
       target: subject
     )
   }
-}
-```
+}```
 
 ## 01551 Backstab · `play`
 
@@ -564,7 +547,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: agility,
       test_kind: attack,
@@ -593,8 +576,7 @@ ability play:0 : play {
       }
     }
   }
-}
-```
+}```
 
 ## 01579 "Look what I found!" · `play`
 
@@ -615,11 +597,10 @@ ability play:0 : play {
     seq.effect.discover_clue(
       amount: 2,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     )
   }
-}
-```
+}```
 
 ## 01597 Paranoia · `revelation`
 
@@ -629,13 +610,12 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.effect.lose_resources(all: true, investigator: controller)
   }
-}
-```
+}```
 
 ## 01523 Dodge · `play`
 
@@ -644,12 +624,11 @@ ability play:0 : play {
   play fast timed
   on seq.enemy.attack would
 
-  when (location at step.target) == (location at controller)
+  when step.target.location == controller.location
   effects {
     seq.interrupt.cancel(target_kind: sequence, sequence: current)
   }
-}
-```
+}```
 
 ## 01565 Ward of Protection · `play` · **Then**
 
@@ -660,11 +639,11 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast timed
-  on seq.enter_hand when
+  on seq.draw step draw_out when
 
-  when step.actor == controller
-    && proj(subject, card_type) == treachery
-    && proj(subject, is_weakness) == false
+  when step.investigator == controller
+    && subject.card_type == treachery
+    && subject.is_weakness == false
   effects {
     seq.interrupt.cancel(target_kind: revelation, card: subject)
     then
@@ -674,8 +653,7 @@ ability play:0 : play {
       target: controller
     )
   }
-}
-```
+}```
 
 ## 01578 Cunning Distraction · `play`
 
@@ -691,12 +669,11 @@ ability play:0 : play {
   effects {
     seq.effect.evade(
       mode: automatic,
-      enemy: card at (location at controller),
+      enemy: card at controller.location,
       investigator: controller
     )
   }
-}
-```
+}```
 
 ## 01166 Ancient Evils · `revelation` · **Then**
 
@@ -706,7 +683,7 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     transfer_marker(
@@ -718,8 +695,7 @@ ability revelation:0 : revelation {
     then
     seq.advance()
   }
-}
-```
+}```
 
 ## 01162 Grasping Hands · `revelation`
 
@@ -729,7 +705,7 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(skill: agility, difficulty: 3) {
@@ -744,8 +720,7 @@ ability revelation:0 : revelation {
       }
     }
   }
-}
-```
+}```
 
 ## 01163 Rotting Remains · `revelation`
 
@@ -755,7 +730,7 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(skill: willpower, difficulty: 3) {
@@ -770,8 +745,7 @@ ability revelation:0 : revelation {
       }
     }
   }
-}
-```
+}```
 
 ## 01155 Arkham Woods · `action`
 
@@ -800,8 +774,7 @@ ability action:0 : action {
       )
     }
   }
-}
-```
+}```
 
 ## 01516 .45 Automatic · `action`
 
@@ -823,7 +796,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -860,8 +833,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -878,8 +850,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01586 Knife · `action`×2
 
@@ -893,7 +864,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -921,8 +892,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability action:1 : action {
@@ -930,10 +900,10 @@ ability action:1 : action {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -970,8 +940,7 @@ ability action:1 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01587 Flashlight · `action`
 
@@ -997,11 +966,11 @@ ability action:0 : action {
       skill: intellect,
       test_kind: investigation,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     ) {
       after_st_1 {
         register(
-          bearer: (location at controller),
+          bearer: controller.location,
           lifetime: duration,
           duration: this_skill_test,
           stat: shroud,
@@ -1014,14 +983,13 @@ ability action:0 : action {
           seq.effect.discover_clue(
             amount: 1,
             investigator: controller,
-            location: (location at controller)
+            location: controller.location
           )
         }
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -1038,8 +1006,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01518 Beat Cop · `constant` + `free`
 
@@ -1060,26 +1027,24 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
       target: picked_enemy
     )
   }
-}
-```
+}```
 
 ## 01576 Stray Cat · `free`
 
@@ -1092,18 +1057,17 @@ ability free:0 : free {
   on seq.perform resolve
 
   costs {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller) traits {"none": ["Elite"]}
+    candidates picked_enemy from enemy at controller.location without_traits ["Elite"]
     seq.effect.evade(
       mode: automatic,
       enemy: picked_enemy,
       investigator: controller
     )
   }
-}
-```
+}```
 
 ## 01533 Dr. Milan Christopher · `constant` + `reaction`
 
@@ -1124,8 +1088,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability reaction:0 : reaction {
@@ -1137,8 +1100,7 @@ ability reaction:0 : reaction {
   effects {
     seq.effect.gain_resource(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01521 Guard Dog · `reaction`
 
@@ -1160,8 +1122,7 @@ ability reaction:0 : reaction {
       target: causing(seq.enemy.attack, subject)
     )
   }
-}
-```
+}```
 
 ## 01513 Dark Memory · `play` + `forced` · **Then** + **And**
 
@@ -1183,8 +1144,7 @@ ability play:0 : play {
     then
     seq.advance()
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -1202,8 +1162,7 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}
-```
+}```
 
 ## 01683 First Aid · `action`
 
@@ -1224,7 +1183,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates heal_target from union(investigator at (location at controller), card at (location at controller) traits ["Ally"] card_types ["asset"])
+    candidates heal_target from union(investigator at controller.location, asset at controller.location traits ["Ally"])
     seq.effect.heal(
       kind: damage,
       amount: 1,
@@ -1237,8 +1196,7 @@ ability action:0 : action {
       target: heal_target
     )
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -1255,8 +1213,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -1269,8 +1226,7 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}
-```
+}```
 
 ## 01684 "I've had worse…" · `play`
 
@@ -1290,8 +1246,7 @@ ability play:0 : play {
     then
     seq.effect.gain_resource(amount_plan: cancelled_amount, investigator: controller)
   }
-}
-```
+}```
 
 ## 01685 Seeking Answers · `play`
 
@@ -1309,11 +1264,11 @@ ability play:0 : play {
       skill: intellect,
       investigator: controller,
       test_kind: investigation,
-      location: (location at controller)
+      location: controller.location
     ) {
       in_st_7 {
         if success {
-          candidates clue_shares from union(location at controller, location distance_to(location at controller) == 1)
+          candidates clue_shares from union(controller.location, location distance_to(controller.location) == 1)
           seq.replace.instead(
             target_kind: default_discover_clue,
             replacement: seq.effect.discover_clue,
@@ -1324,8 +1279,7 @@ ability play:0 : play {
       }
     }
   }
-}
-```
+}```
 
 ## 01687 Lockpicks · `action`
 
@@ -1346,7 +1300,7 @@ ability action:0 : action {
       skill: intellect,
       investigator: controller,
       test_kind: investigation,
-      location: (location at controller)
+      location: controller.location
     ) {
       after_st_1 {
         register(
@@ -1373,14 +1327,13 @@ ability action:0 : action {
           seq.effect.discover_clue(
             amount: 1,
             investigator: controller,
-            location: (location at controller)
+            location: controller.location
           )
         }
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -1397,8 +1350,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -1411,8 +1363,7 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}
-```
+}```
 
 ## 01688 .41 Derringer · `action`
 
@@ -1434,7 +1385,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       investigator: controller,
@@ -1484,8 +1435,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -1502,8 +1452,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01689 Rite of Seeking · `action`
 
@@ -1529,7 +1478,7 @@ ability action:0 : action {
       skill: willpower,
       investigator: controller,
       test_kind: investigation,
-      location: (location at controller)
+      location: controller.location
     ) {
       after_st_1 {
         register(
@@ -1554,14 +1503,13 @@ ability action:0 : action {
           seq.effect.discover_clue(
             amount: 1,
             investigator: controller,
-            location: (location at controller)
+            location: controller.location
           )
         }
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -1578,8 +1526,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01691 Aquinnah · `reaction`
 
@@ -1601,7 +1548,7 @@ ability reaction:0 : reaction {
     )
   }
   effects {
-    candidates divert_enemy from enemy at (location at controller)
+    candidates divert_enemy from enemy at controller.location
     seq.replace.instead(
       target_kind: attack_damage,
       sequence: current,
@@ -1610,8 +1557,7 @@ ability reaction:0 : reaction {
       enemy: divert_enemy
     )
   }
-}
-```
+}```
 
 ## 01692 Eucatastrophe · `play`
 
@@ -1634,8 +1580,7 @@ ability play:0 : play {
       treat_as: elder_sign
     )
   }
-}
-```
+}```
 
 ## 01694 Charisma · grant
 
@@ -1667,8 +1612,7 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01121a Predator or Prey? · `action` · arkham
 
@@ -1684,8 +1628,7 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01122 Time Is Running Short · `action` · arkham
 
@@ -1701,8 +1644,7 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01124 Your House · `forced` + `action` · arkham
 
@@ -1716,9 +1658,9 @@ ability action:0 : action {
 ability forced:1 : forced {
   on seq.encounter.spawn when
 
-  when proj(subject, card_code) == "01116"
+  when subject.card_code == "01116"
   effects {
-    let spawn_legal = (location at source)
+    let spawn_legal = source.location
     register(
       divert: spawn_override,
       lifetime: while_in_play,
@@ -1726,8 +1668,7 @@ ability forced:1 : forced {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -1735,12 +1676,11 @@ ability action:0 : action {
 
   limit once per turn
   effects {
-    seq.draw(amount: 1, investigator: triggerer, source: region in investigator_deck host triggerer)
+    seq.draw(amount: 1, investigator: triggerer)
     and
     seq.effect.gain_resource(amount: 1, investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01133 Graveyard · `forced` · arkham
 
@@ -1753,7 +1693,7 @@ ability forced:0 : forced {
   on seq.effect.move after
 
   when step.subject_kind == investigator
-    && step.destination == (location at source)
+    && step.destination == source.location
   effects {
     seq.skill_test(
       skill: willpower,
@@ -1780,8 +1720,7 @@ ability forced:0 : forced {
       }
     }
   }
-}
-```
+}```
 
 ## 01134 Northside · `action` · arkham
 
@@ -1805,8 +1744,7 @@ ability action:0 : action {
       to: triggerer
     )
   }
-}
-```
+}```
 
 ## 01135 Hunting Shadow · `revelation` · arkham
 
@@ -1816,10 +1754,10 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    if char(triggerer, clues) >= 1 {
+    if triggerer.clues >= 1 {
       candidates shadow_choice from options("spend_clue", "take_damage")
       if shadow_choice == spend_clue {
         transfer_marker(
@@ -1843,8 +1781,7 @@ ability revelation:0 : revelation {
       )
     }
   }
-}
-```
+}```
 
 ## 01136 False Lead · `revelation` · arkham
 
@@ -1854,10 +1791,10 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    if char(triggerer, clues) == 0 {
+    if triggerer.clues == 0 {
       register(
         bearer: source,
         lifetime: duration,
@@ -1872,15 +1809,14 @@ ability revelation:0 : revelation {
               kind: clue,
               amount: step.fail_by,
               from: triggerer,
-              to: (location at triggerer)
+              to: triggerer.location
             )
           }
         }
       }
     }
   }
-}
-```
+}```
 
 ## 01149 Main Path · `action` · tentacles
 
@@ -1896,8 +1832,7 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}
-```
+}```
 
 ## 01150 Arkham Woods · `forced` · tentacles
 
@@ -1910,7 +1845,7 @@ ability forced:0 : forced {
   on seq.effect.move after
 
   when step.subject_kind == investigator
-    && step.destination == (location at source)
+    && step.destination == source.location
   effects {
     seq.skill_test(
       skill: willpower,
@@ -1934,8 +1869,7 @@ ability forced:0 : forced {
       }
     }
   }
-}
-```
+}```
 
 ## 01116 · grant
 
@@ -1955,7 +1889,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01113" revealed true
+    let spawn_legal = location "01113" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -1963,8 +1897,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ## 01119 Icy Ghoul · `instruction`
 
@@ -1980,7 +1913,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01114" revealed true
+    let spawn_legal = location "01114" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -1988,8 +1921,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ## 01159 / 01161 · grant
 
@@ -2006,7 +1938,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_location from union(location at controller, location distance_to(location at controller) == 1)
+    candidates picked_location from union(controller.location, location distance_to(controller.location) == 1)
     seq.effect.deal(
       kind: damage,
       amount: 3,
@@ -2019,8 +1951,7 @@ ability play:0 : play {
       target: investigator at picked_location
     )
   }
-}
-```
+}```
 
 ## 01580 Lucky! · `play` · Fast · ST.6 WOULD
 
@@ -2045,8 +1976,7 @@ ability play:0 : play {
       value: 2
     )
   }
-}
-```
+}```
 
 ## 01584 Lucky!↑ · `play` · Fast · ST.6 WOULD
 
@@ -2070,10 +2000,9 @@ ability play:0 : play {
       op: add,
       value: 2
     )
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01583 Close Call · `play` · Fast · evade AFTER
 
@@ -2086,17 +2015,16 @@ ability play:0 : play {
   play fast timed
   on seq.effect.evade after
 
-  when (location at subject) == (location at controller)
-    && proj(subject, is_weakness) == false
-    && !(Elite in proj(subject, traits))
+  when subject.location == controller.location
+    && subject.is_weakness == false
+    && !(Elite in subject.traits)
   effects {
     seq.effect.shuffle(
       region: encounter_deck,
       from: subject
     )
   }
-}
-```
+}```
 
 ## 01137 "Wolf-Man" Drew · `instruction` + `forced` · arkham
 
@@ -2113,8 +2041,8 @@ ability spawn:0 : instruction {
   when subject == source
   effects {
     let spawn_legal = union(
-      location card_code "01130" revealed true,
-      location card_code "01131" revealed true
+      location "01130" revealed true,
+      location "01131" revealed true
     )
     register(
       divert: spawn_at,
@@ -2123,8 +2051,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -2138,8 +2065,7 @@ ability forced:0 : forced {
       target: source
     )
   }
-}
-```
+}```
 
 ## 01139 Peter Warren · `instruction` + `action` · Parley · arkham
 
@@ -2155,7 +2081,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01129" revealed true
+    let spawn_legal = location "01129" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -2163,8 +2089,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -2182,8 +2107,7 @@ ability action:0 : action {
   effects {
     move_card(card: source, to: victory_display)
   }
-}
-```
+}```
 
 ## 01140 Victoria Devereux · `instruction` + `action` · Parley · arkham
 
@@ -2199,7 +2123,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01134" revealed true
+    let spawn_legal = location "01134" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -2207,8 +2131,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -2226,8 +2149,7 @@ ability action:0 : action {
   effects {
     move_card(card: source, to: victory_display)
   }
-}
-```
+}```
 
 ## 01141 Ruth Turner · `instruction` + `forced` · arkham
 
@@ -2243,7 +2165,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01128" revealed true
+    let spawn_legal = location "01128" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -2251,8 +2173,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -2262,8 +2183,7 @@ ability forced:0 : forced {
   effects {
     move_card(card: source, to: victory_display)
   }
-}
-```
+}```
 
 ## 01169 Acolyte · `instruction` + `forced` · pentagram
 
@@ -2287,8 +2207,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -2305,8 +2224,7 @@ ability forced:0 : forced {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01180 Goat Spawn · `forced` · agents_of_shub
 
@@ -2323,11 +2241,10 @@ ability forced:0 : forced {
     seq.effect.deal(
       kind: horror,
       amount: 1,
-      target: investigator at (location at source)
+      target: investigator at source.location
     )
   }
-}
-```
+}```
 
 ## 01181 Young Deep One · `forced` · agents_of_cthulhu
 
@@ -2347,8 +2264,7 @@ ability forced:0 : forced {
       target: step.target
     )
   }
-}
-```
+}```
 
 ## 01151 Arkham Woods · `forced` · tentacles
 
@@ -2361,7 +2277,7 @@ ability forced:0 : forced {
   on seq.effect.move when
 
   when step.subject_kind == investigator
-    && step.origin == (location at source)
+    && step.origin == source.location
   effects {
     seq.skill_test(
       skill: intellect,
@@ -2375,8 +2291,7 @@ ability forced:0 : forced {
       }
     }
   }
-}
-```
+}```
 
 ## 01559 Holy Rosary · `constant`
 
@@ -2397,8 +2312,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01517 Physical Training · `free`×2
 
@@ -2428,8 +2342,7 @@ ability free:0 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:1 : free {
@@ -2453,8 +2366,7 @@ ability free:1 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01534 Hyperawareness · `free`×2
 
@@ -2484,8 +2396,7 @@ ability free:0 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:1 : free {
@@ -2509,8 +2420,7 @@ ability free:1 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01549 Hard Knocks · `free`×2
 
@@ -2540,8 +2450,7 @@ ability free:0 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:1 : free {
@@ -2565,8 +2474,7 @@ ability free:1 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01562 Arcane Studies · `free`×2
 
@@ -2596,8 +2504,7 @@ ability free:0 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:1 : free {
@@ -2621,8 +2528,7 @@ ability free:1 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01577 Dig Deep · `free`×2
 
@@ -2652,8 +2558,7 @@ ability free:0 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:1 : free {
@@ -2677,8 +2582,7 @@ ability free:1 : free {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01528 Beat Cop↑ · `constant` + `free`
 
@@ -2699,8 +2603,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
@@ -2715,15 +2618,14 @@ ability free:0 : free {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
       target: picked_enemy
     )
   }
-}
-```
+}```
 
 ## 01519 First Aid · `action`
 
@@ -2744,7 +2646,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_investigator from investigator at (location at controller)
+    candidates picked_investigator from investigator at controller.location
     candidates heal_choice from options("damage", "horror")
     if heal_choice == damage {
       seq.effect.heal(
@@ -2760,8 +2662,7 @@ ability action:0 : action {
       )
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -2778,8 +2679,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -2792,8 +2692,7 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}
-```
+}```
 
 ## 01530 Magnifying Glass · `constant`
 
@@ -2815,8 +2714,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability play:0 : play {
@@ -2826,8 +2724,7 @@ ability play:0 : play {
   effects {
     empty
   }
-}
-```
+}```
 
 ## 01540 Magnifying Glass↑ · `constant` + `free`
 
@@ -2844,8 +2741,7 @@ ability play:0 : play {
   effects {
     pass
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -2861,21 +2757,17 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
   on seq.perform resolve
 
-  when char((location at controller), clues) == 0
+  when controller.location.clues == 0
   effects {
-    move_card(card: source, to: transit)
-    then
     seq.enter_hand(card: source, investigator: controller)
   }
-}
-```
+}```
 
 ## 01544 Switchblade · `action` · Fight
 
@@ -2889,7 +2781,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -2918,8 +2810,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability play:0 : play {
@@ -2929,8 +2820,7 @@ ability play:0 : play {
   effects {
     empty
   }
-}
-```
+}```
 
 ## 01547 .41 Derringer · `action` · Fight
 
@@ -2952,7 +2842,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -2991,8 +2881,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -3009,8 +2898,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01545 Burglary · `action` · Investigate
 
@@ -3031,7 +2919,7 @@ ability action:0 : action {
       skill: intellect,
       test_kind: investigation,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     ) {
       in_st_7 {
         if success {
@@ -3045,8 +2933,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01582 Aquinnah · `reaction` · attack WOULD
 
@@ -3068,7 +2955,7 @@ ability reaction:0 : reaction {
     )
   }
   effects {
-    candidates divert_enemy from enemy at (location at controller) other_than subject
+    candidates divert_enemy from enemy at controller.location other_than subject
     seq.replace.instead(
       target_kind: attack_damage,
       sequence: current,
@@ -3077,8 +2964,7 @@ ability reaction:0 : reaction {
       enemy: divert_enemy
     )
   }
-}
-```
+}```
 
 ## 01527 Police Badge · `constant` + `free`
 
@@ -3099,16 +2985,15 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
   on seq.perform resolve
 
-  when (location at active_investigator) == (location at controller)
+  when active_investigator.location == controller.location
   costs {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
     transfer_marker(
@@ -3118,8 +3003,7 @@ ability free:0 : free {
       to: active_investigator
     )
   }
-}
-```
+}```
 
 ## 01535 Medical Texts · `action`
 
@@ -3132,7 +3016,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_investigator from investigator at (location at controller)
+    candidates picked_investigator from investigator at controller.location
     seq.skill_test(
       skill: intellect,
       difficulty: 2,
@@ -3155,8 +3039,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01558 Forbidden Knowledge · `free`
 
@@ -3186,8 +3069,7 @@ ability free:0 : free {
     then
     seq.effect.gain_resource(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -3204,8 +3086,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -3218,8 +3099,7 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: secret
     )
   }
-}
-```
+}```
 
 ## 01573 Scavenging · `reaction` · ST.6 AFTER
 
@@ -3239,15 +3119,10 @@ ability reaction:0 : reaction {
     seq.effect.exhaust(card: source)
   }
   effects {
-    {
-      candidates picked_item from card in (region in investigator_discard host controller) traits ["Item"]
-      move_card(card: picked_item, to: transit)
-    }
-    then
+    candidates picked_item from card in controller.discard traits ["Item"]
     seq.enter_hand(card: picked_item, investigator: controller)
   }
-}
-```
+}```
 
 ## 01601 Mob Enforcer · `action` · Parley
 
@@ -3269,10 +3144,9 @@ ability action:0 : action {
     )
   }
   effects {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}
-```
+}```
 
 ## 01602 Silver Twilight Acolyte · `forced`
 
@@ -3293,8 +3167,7 @@ ability forced:0 : forced {
       to: current_agenda
     )
   }
-}
-```
+}```
 
 ## 01525 Vicious Blow · `skill` · ST.7
 
@@ -3319,8 +3192,7 @@ ability skill:0 : skill {
       apply_mode: consume_choose_one_leg
     )
   }
-}
-```
+}```
 
 ## 01539 Deduction · `skill` · ST.7
 
@@ -3341,8 +3213,7 @@ ability skill:0 : skill {
       location: step.location
     )
   }
-}
-```
+}```
 
 ## 01553 Opportunist · `skill` · ST.8 WOULD
 
@@ -3364,8 +3235,7 @@ ability skill:0 : skill {
       destination: hand
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:commit_only : constant {
@@ -3378,8 +3248,7 @@ ability constant:commit_only : constant {
       commit_only: performing_is_controller
     )
   }
-}
-```
+}```
 
 ## 01567 Fearless · `skill` · ST.7
 
@@ -3399,8 +3268,7 @@ ability skill:0 : skill {
       target: controller
     )
   }
-}
-```
+}```
 
 ## 01581 Survival Instinct · `skill` · ST.7 · **And**
 
@@ -3429,7 +3297,7 @@ ability skill:0 : skill {
     and {
       candidates move_choice from options("move", "skip")
       if move_choice == move {
-        candidates picked_location from location distance_to(location at performing) == 1
+        candidates picked_location from location distance_to(performing.location) == 1
         seq.effect.move(
           move_kind: move,
           subject_kind: investigator,
@@ -3439,8 +3307,7 @@ ability skill:0 : skill {
       }
     }
   }
-}
-```
+}```
 
 ## 01589 Guts · `skill` · ST.7
 
@@ -3454,10 +3321,9 @@ ability skill:0 : skill {
 
   when success
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability constant:max_committed : constant {
@@ -3470,8 +3336,7 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}
-```
+}```
 
 ## 01590 Perception · `skill` · ST.7
 
@@ -3485,10 +3350,9 @@ ability skill:0 : skill {
 
   when success
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability constant:max_committed : constant {
@@ -3501,8 +3365,7 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}
-```
+}```
 
 ## 01591 Overpower · `skill` · ST.7
 
@@ -3516,10 +3379,9 @@ ability skill:0 : skill {
 
   when success
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability constant:max_committed : constant {
@@ -3532,8 +3394,7 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}
-```
+}```
 
 ## 01592 Manual Dexterity · `skill` · ST.7
 
@@ -3547,10 +3408,9 @@ ability skill:0 : skill {
 
   when success
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability constant:max_committed : constant {
@@ -3563,8 +3423,7 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}
-```
+}```
 
 ## 01501 Roland Banks · `reaction` + `elder_sign`
 
@@ -3576,17 +3435,16 @@ ability constant:max_committed : constant {
 ability reaction:0 : reaction {
   on seq.effect.defeat after
 
-  when (investigator controls step.cause_source) == controller
+  when step.cause_source.controller == controller
   limit once per round
   effects {
     seq.effect.discover_clue(
       amount: 1,
       investigator: controller,
-      location: (location at controller)
+      location: controller.location
     )
   }
-}
-```
+}```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3601,11 +3459,10 @@ ability elder_sign:0 : forced {
       duration: this_skill_test,
       stat: skill_value,
       op: add,
-      value: char(location at controller, clues)
+      value: controller.location.clues
     )
   }
-}
-```
+}```
 
 ## 01502 Daisy Walker · `constant` + `elder_sign`
 
@@ -3627,8 +3484,7 @@ ability constant:0 : constant {
       restrict_trait: Tome
     )
   }
-}
-```
+}```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3647,8 +3503,7 @@ ability elder_sign:0 : forced {
       on_success_draw_per_trait: Tome
     )
   }
-}
-```
+}```
 
 ## 01503 "Skids" O'Toole · `free` + `elder_sign`
 
@@ -3678,8 +3533,7 @@ ability free:0 : free {
       to: controller
     )
   }
-}
-```
+}```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3698,8 +3552,7 @@ ability elder_sign:0 : forced {
       on_success_gain_resource: 2
     )
   }
-}
-```
+}```
 
 ## 01504 Agnes Baker · `reaction` + `elder_sign`
 
@@ -3715,15 +3568,14 @@ ability reaction:0 : reaction {
     && step.horror > 0
   limit once per phase
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
       target: picked_enemy
     )
   }
-}
-```
+}```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3741,8 +3593,7 @@ ability elder_sign:0 : forced {
       value_bind: horror
     )
   }
-}
-```
+}```
 
 ## 01505 Wendy Adams · `reaction` + `elder_sign`
 
@@ -3757,10 +3608,10 @@ ability reaction:0 : reaction {
   when performing == controller
   limit once per round
   costs {
-    candidates discard_card from card in (region in hand host controller)
+    candidates discard_card from card in controller.hand
     seq.effect.discard_card(
       card: discard_card,
-      destination: region in investigator_discard host controller
+      destination: controller.discard
     )
   }
   effects {
@@ -3771,8 +3622,7 @@ ability reaction:0 : reaction {
     }
     seq.chaos.reveal(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3781,7 +3631,7 @@ ability elder_sign:0 : forced {
   when performing == controller
     && step.token == elder_sign
   effects {
-    if count(card in play card_code "01514") >= 1 {
+    if exists(card "01514" in play) {
       register(
         bearer: controller,
         lifetime: duration,
@@ -3799,8 +3649,7 @@ ability elder_sign:0 : forced {
       )
     }
   }
-}
-```
+}```
 
 ## 01531 Old Book of Lore · `action` · search
 
@@ -3816,18 +3665,17 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at (location at controller)
+    candidates picked_investigator from investigator at controller.location
     seq.effect.search(
       investigator: picked_investigator,
-      deck: region in investigator_deck host picked_investigator,
+      deck: picked_investigator.deck,
       top: 3,
       pick: 1,
       outcome: draw
     )
-    seq.effect.shuffle(region: region in investigator_deck host picked_investigator)
+    seq.effect.shuffle(region: picked_investigator.deck)
   }
-}
-```
+}```
 
 ## 01686 Old Book of Lore↑ · `action` · search · **Then**
 
@@ -3843,17 +3691,17 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at (location at controller)
+    candidates picked_investigator from investigator at controller.location
     {
       seq.effect.search(
         investigator: picked_investigator,
-        deck: region in investigator_deck host picked_investigator,
+        deck: picked_investigator.deck,
         top: 3,
         pick: 1,
         outcome: draw,
         bind_picked: searched_card
       )
-      seq.effect.shuffle(region: region in investigator_deck host picked_investigator)
+      seq.effect.shuffle(region: picked_investigator.deck)
     }
     then {
       candidates play_choice from options("spend_and_play", "skip")
@@ -3873,8 +3721,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -3891,8 +3738,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01532 Research Librarian · `reaction` · search
 
@@ -3910,16 +3756,15 @@ ability reaction:0 : reaction {
   effects {
     seq.effect.search(
       investigator: controller,
-      deck: region in investigator_deck host controller,
+      deck: controller.deck,
       card_type: asset,
       trait: Tome,
       pick: 1,
       outcome: add_to_hand
     )
-    seq.effect.shuffle(region: region in investigator_deck host controller)
+    seq.effect.shuffle(region: controller.deck)
   }
-}
-```
+}```
 
 ## 01561 Scrying · `action` · look_at
 
@@ -3948,8 +3793,7 @@ ability action:0 : action {
       reorder: true
     )
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -3966,8 +3810,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01690 Scrying↑ · `free` · look_at
 
@@ -3996,7 +3839,7 @@ ability free:0 : free {
       reorder: true,
       bind_key: looked_cards
     )
-    if Terror in proj(looked_cards, traits) || Omen in proj(looked_cards, traits) {
+    if Terror in looked_cards.traits || Omen in looked_cards.traits {
       seq.effect.deal(
         kind: horror,
         amount: 1,
@@ -4006,8 +3849,7 @@ ability free:0 : free {
       empty
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -4024,8 +3866,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01563 Arcane Initiate · `forced` + `free` · search
 
@@ -4048,8 +3889,7 @@ ability forced:0 : forced {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
@@ -4061,16 +3901,15 @@ ability free:0 : free {
   effects {
     seq.effect.search(
       investigator: controller,
-      deck: region in investigator_deck host controller,
+      deck: controller.deck,
       top: 3,
       trait: Spell,
       pick: 1,
       outcome: draw
     )
-    seq.effect.shuffle(region: region in investigator_deck host controller)
+    seq.effect.shuffle(region: controller.deck)
   }
-}
-```
+}```
 
 ## 01570 Book of Shadows · `action`
 
@@ -4086,7 +3925,7 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_spell from card traits ["Spell"] card_types ["asset"] controlled_by controller
+    candidates picked_spell from asset traits ["Spell"] controlled_by controller
     transfer_marker(
       kind: charge,
       amount: 1,
@@ -4094,8 +3933,7 @@ ability action:0 : action {
       to: picked_spell
     )
   }
-}
-```
+}```
 
 ## 01127 Southside · `action` · search
 
@@ -4111,16 +3949,15 @@ ability action:0 : action {
   effects {
     seq.effect.search(
       investigator: triggerer,
-      deck: region in investigator_deck host triggerer,
+      deck: triggerer.deck,
       card_type: asset,
       trait: Ally,
       pick: 1,
       outcome: add_to_hand
     )
-    seq.effect.shuffle(region: region in investigator_deck host triggerer)
+    seq.effect.shuffle(region: triggerer.deck)
   }
-}
-```
+}```
 
 ## 01129 Miskatonic University · `action` · search
 
@@ -4135,16 +3972,15 @@ ability action:0 : action {
   effects {
     seq.effect.search(
       investigator: triggerer,
-      deck: region in investigator_deck host triggerer,
+      deck: triggerer.deck,
       top: 6,
       trait_any: "Tome,Spell",
       pick: 1,
       outcome: add_to_hand
     )
-    seq.effect.shuffle(region: region in investigator_deck host triggerer)
+    seq.effect.shuffle(region: triggerer.deck)
   }
-}
-```
+}```
 
 ## 01593 Unexpected Courage · `constant`（投入限制）
 
@@ -4163,8 +3999,7 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}
-```
+}```
 
 ## 01506 Roland's .38 Special · `action` · Fight
 
@@ -4186,7 +4021,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4194,7 +4029,7 @@ ability action:0 : action {
       enemy: picked_enemy
     ) {
       after_st_1 {
-        if char(location at controller, clues) >= 1 {
+        if controller.location.clues >= 1 {
           register(
             bearer: controller,
             lifetime: duration,
@@ -4234,8 +4069,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -4252,8 +4086,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01507 Cover Up · `revelation` + `reaction` + `forced`
 
@@ -4263,10 +4096,10 @@ ability keyword:uses : keyword {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
     transfer_marker(
       kind: clue,
       amount: 3,
@@ -4274,15 +4107,14 @@ ability revelation:0 : revelation {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability reaction:0 : reaction {
   on seq.effect.discover_clue would
 
   when step.actor == controller
-    && step.location == (location at controller)
+    && step.location == controller.location
   effects {
     seq.replace.instead(
       target_kind: discover_clue,
@@ -4292,14 +4124,13 @@ ability reaction:0 : reaction {
       card: source
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
   on seq.scenario.resolution when
 
-  when char(source, clues) >= 1
+  when source.clues >= 1
   effects {
     seq.effect.suffer_trauma(
       kind: mental,
@@ -4307,8 +4138,7 @@ ability forced:0 : forced {
       investigator: controller
     )
   }
-}
-```
+}```
 
 ## 01509 The Necronomicon · `revelation` + `constant` + `action`
 
@@ -4318,10 +4148,10 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
     transfer_marker(
       kind: horror,
       amount: 3,
@@ -4329,8 +4159,7 @@ ability revelation:0 : revelation {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -4344,14 +4173,13 @@ ability constant:0 : constant {
       as_token: auto_fail
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:1 : constant {
   on seq.perform resolve
 
-  when char(source, horror) >= 1
+  when source.horror >= 1
   effects {
     register(
       bearer: source,
@@ -4359,8 +4187,7 @@ ability constant:1 : constant {
       forbid_intent: leave_play
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -4374,14 +4201,13 @@ ability action:0 : action {
       to: controller
     )
     then
-    if char(source, horror) == 0 {
-      seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    if source.horror == 0 {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
     } else {
       empty
     }
   }
-}
-```
+}```
 
 ## 01510 On the Lam · `play` · Fast
 
@@ -4404,8 +4230,7 @@ ability play:0 : play {
       exclude_trait: Elite
     )
   }
-}
-```
+}```
 
 ## 01511 Hospital Debts · `revelation` + `free` + `forced`
 
@@ -4415,13 +4240,12 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability free:0 : free {
@@ -4436,19 +4260,17 @@ ability free:0 : free {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
   on seq.scenario.resolution when
 
-  when char(source, resources) < 6
+  when source.resources < 6
   effects {
     seq.effect.modify_xp(amount: -2, investigator: controller)
   }
-}
-```
+}```
 
 ## 01512 Heirloom of Hyperborea · `reaction`
 
@@ -4461,12 +4283,11 @@ ability reaction:0 : reaction {
   on seq.initiation after
 
   when step.actor == controller
-    && Spell in proj(subject, traits)
+    && Spell in subject.traits
   effects {
-    seq.draw(amount: 1, investigator: controller, source: region in investigator_deck host controller)
+    seq.draw(amount: 1, investigator: controller)
   }
-}
-```
+}```
 
 ## 01514 Wendy's Amulet · `constant` + `forced`
 
@@ -4485,15 +4306,14 @@ ability constant:0 : constant {
       grant_play_from: top_discard_event
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
   on seq.effect.discard_card after
 
-  when (investigator controls subject) == controller
-    && proj(subject, card_type) == event
+  when subject.controller == controller
+    && subject.card_type == event
   effects {
     seq.replace.instead(
       target_kind: discard_card,
@@ -4503,8 +4323,7 @@ ability forced:0 : forced {
       destination: deck_bottom
     )
   }
-}
-```
+}```
 
 ## 01515 Abandoned and Alone · `revelation` · **And**
 
@@ -4514,7 +4333,7 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.effect.deal(
@@ -4524,15 +4343,14 @@ ability revelation:0 : revelation {
       target: controller
     )
     and
-    if count(card in (region in investigator_discard host controller)) >= 1 {
+    if exists(card in controller.discard) {
       move_card(
-        card: card in (region in investigator_discard host controller),
+        card: card in controller.discard,
         to: removed_from_game
       )
     }
   }
-}
-```
+}```
 
 ## 01520 Machete · `action` · Fight
 
@@ -4546,7 +4364,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4562,7 +4380,7 @@ ability action:0 : action {
           op: add,
           value: 1
         )
-        if count(enemy engaged_with controller) == 1 && count(enemy engaged_with controller other_than picked_enemy) == 0 {
+        if count(enemy engaged_with controller) == 1 && !exists(enemy engaged_with controller other_than picked_enemy) {
           register(
             bearer: controller,
             lifetime: duration,
@@ -4587,8 +4405,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01529 Shotgun · `action` · Fight
 
@@ -4610,7 +4427,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4650,8 +4467,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -4668,8 +4484,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01536 Mind over Matter · `play` · Fast
 
@@ -4692,8 +4507,7 @@ ability play:0 : play {
       for_skills: "combat,agility"
     )
   }
-}
-```
+}```
 
 ## 01538 Barricade · `play` + `constant` + `forced`
 
@@ -4706,10 +4520,9 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    seq.effect.attach(card: source, target: (location at controller))
+    seq.effect.attach(card: source, target: controller.location)
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -4717,26 +4530,24 @@ ability constant:0 : constant {
 
   effects {
     register(
-      bearer: (location at source),
+      bearer: source.location,
       lifetime: while_in_play,
       forbid_intent: enemy_move_into,
       exclude_trait: Elite
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
   on seq.effect.move when
 
   when step.subject_kind == investigator
-    && step.origin == (location at source)
+    && step.origin == source.location
   effects {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}
-```
+}```
 
 ## 01541 Disc of Itzamna · `reaction`
 
@@ -4748,13 +4559,13 @@ ability forced:0 : forced {
 ability reaction:0 : reaction {
   on move_card when
 
-  when proj(subject, card_type) == enemy
-    && step.destination == (location at controller)
-    && !(Elite in proj(subject, traits))
+  when subject.card_type == enemy
+    && step.destination == controller.location
+    && !(Elite in subject.traits)
   costs {
     seq.effect.discard_card(
       card: source,
-      destination: region in investigator_discard host (investigator owns source)
+      destination: source.owner.discard
     )
   }
   effects {
@@ -4763,8 +4574,7 @@ ability reaction:0 : reaction {
       destination: encounter_discard
     )
   }
-}
-```
+}```
 
 ## 01542 Encyclopedia · `action`
 
@@ -4780,7 +4590,7 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at (location at controller)
+    candidates picked_investigator from investigator at controller.location
     candidates picked_skill from options("skill_willpower", "skill_intellect", "skill_combat", "skill_agility")
     register(
       bearer: picked_investigator,
@@ -4791,8 +4601,7 @@ ability action:0 : action {
       value: 2
     )
   }
-}
-```
+}```
 
 ## 01548 Leo De Luca · `constant`
 
@@ -4813,8 +4622,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01554 Leo De Luca↑ · `constant`
 
@@ -4835,8 +4643,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01550 Elusive · `play` · Fast · **And**
 
@@ -4867,8 +4674,7 @@ ability play:0 : play {
       )
     }
   }
-}
-```
+}```
 
 ## 01555 Cat Burglar · `constant` + `action`
 
@@ -4889,8 +4695,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -4914,7 +4719,7 @@ ability action:0 : action {
         scope: all_engaged
       )
       and {
-        candidates picked_location from location distance_to(location at controller) == 1
+        candidates picked_location from location distance_to(controller.location) == 1
         seq.effect.move(
           move_kind: move,
           subject_kind: investigator,
@@ -4924,8 +4729,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01556 Sure Gamble · `play` · Fast
 
@@ -4943,8 +4747,7 @@ ability play:0 : play {
   effects {
     seq.effect.modify_chaos_token(token: subject, op: negate_negative_to_positive)
   }
-}
-```
+}```
 
 ## 01560 Shrivelling · `action` · Fight
 
@@ -4966,7 +4769,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: willpower,
       test_kind: attack,
@@ -5004,8 +4807,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -5022,8 +4824,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01566 Blinding Light · `play` · Evade
 
@@ -5066,8 +4867,7 @@ ability play:0 : play {
       }
     }
   }
-}
-```
+}```
 
 ## 01569 Blinding Light↑ · `play` · Evade
 
@@ -5116,8 +4916,7 @@ ability play:0 : play {
       }
     }
   }
-}
-```
+}```
 
 ## 01568 Mind Wipe · `play` · Fast
 
@@ -5131,7 +4930,7 @@ ability play:0 : play {
   on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
 
   effects {
-    candidates picked_enemy from enemy at (location at controller) traits {"none": ["Elite"]}
+    candidates picked_enemy from enemy at controller.location without_traits ["Elite"]
     register(
       bearer: picked_enemy,
       lifetime: duration,
@@ -5139,8 +4938,7 @@ ability play:0 : play {
       blank_text_box: true
     )
   }
-}
-```
+}```
 
 ## 01571 Grotesque Statue · `reaction` · ST.3 WOULD
 
@@ -5171,8 +4969,7 @@ ability reaction:0 : reaction {
       ignore_rest: true
     )
   }
-}
-```
+}```
 
 ```text
 ability keyword:uses : keyword {
@@ -5189,8 +4986,7 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -5203,8 +4999,7 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: charge
     )
   }
-}
-```
+}```
 
 ## 01574 Baseball Bat · `action` · Fight
 
@@ -5218,7 +5013,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at (location at controller)
+    candidates picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -5255,13 +5050,12 @@ ability action:0 : action {
       }
       before_st_8 {
         if skull in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+          seq.effect.discard_card(card: source, destination: source.owner.discard)
         }
       }
     }
   }
-}
-```
+}```
 
 ## 01585 Will to Survive · `play` · Fast
 
@@ -5283,8 +5077,7 @@ ability play:0 : play {
       forbid_intent: reveal_chaos_token
     )
   }
-}
-```
+}```
 
 ## 01596 Amnesia · `revelation`
 
@@ -5294,18 +5087,17 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.effect.discard_card(
       from: hand,
       investigator: controller,
       keep: 1,
-      destination: region in investigator_discard host controller
+      destination: controller.discard
     )
   }
-}
-```
+}```
 
 ## 01598 Haunted · `revelation` + `constant` + `action`
 
@@ -5315,13 +5107,12 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -5336,18 +5127,16 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}
-```
+}```
 
 ## 01599 Psychosis · `revelation` + `forced` + `action`
 
@@ -5357,13 +5146,12 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -5379,18 +5167,16 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}
-```
+}```
 
 ## 01600 Hypochondria · `revelation` + `forced` + `action`
 
@@ -5400,13 +5186,12 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host controller))
+    move_card(card: source, to: controller.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -5422,18 +5207,16 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(card: source, destination: region in investigator_discard host (investigator owns source))
+    seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}
-```
+}```
 
 ## 01603 Stubborn Detective · `constant`
 
@@ -5445,7 +5228,7 @@ ability action:0 : action {
 ability constant:0 : constant {
   on seq.perform resolve
 
-  when (location at source) == (location at controller)
+  when source.location == controller.location
   effects {
     register(
       bearer: controller,
@@ -5453,8 +5236,7 @@ ability constant:0 : constant {
       blank_text_box: true
     )
   }
-}
-```
+}```
 
 ## 01508 Daisy's Tote Bag · grant
 
@@ -5476,15 +5258,14 @@ ability constant:0 : constant {
 
   effects {
     register(
-      bearer: investigator at (location at source),
+      bearer: investigator at source.location,
       lifetime: while_in_play,
       stat: skill_combat,
       op: add,
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability reaction:0 : reaction {
@@ -5492,8 +5273,8 @@ ability reaction:0 : reaction {
 
   when success
     && test_kind == attack
-    && (location at performing) == (location at source)
-    && Monster in proj(step.target, traits)
+    && performing.location == source.location
+    && Monster in step.target.traits
   effects {
     register(
       bearer: performing,
@@ -5505,8 +5286,7 @@ ability reaction:0 : reaction {
       apply_mode: consume_choose_one_leg
     )
   }
-}
-```
+}```
 
 ## 01132 Easttown · `constant`
 
@@ -5527,8 +5307,7 @@ ability constant:0 : constant {
       trait: Ally
     )
   }
-}
-```
+}```
 
 ## 01152 Arkham Woods · `constant` · willpower
 
@@ -5547,8 +5326,7 @@ ability constant:0 : constant {
       investigation_skill_override: willpower
     )
   }
-}
-```
+}```
 
 ## 01153 Arkham Woods · `constant` · agility
 
@@ -5567,8 +5345,7 @@ ability constant:0 : constant {
       investigation_skill_override: agility
     )
   }
-}
-```
+}```
 
 ## 01154 Arkham Woods · `constant` · combat
 
@@ -5587,8 +5364,7 @@ ability constant:0 : constant {
       investigation_skill_override: combat
     )
   }
-}
-```
+}```
 
 ## 01156 Ritual Site · `forced`
 
@@ -5600,17 +5376,16 @@ ability constant:0 : constant {
 ability forced:0 : forced {
   on seq.round step round_ends at
 
-  when char(source, clues) < (count(investigators_in_game) * 2)
+  when source.clues < (count(investigators_in_game) * 2)
   effects {
     transfer_marker(
       kind: clue,
-      amount: (count(investigators_in_game) * 2) - char(source, clues),
+      amount: (count(investigators_in_game) * 2) - source.clues,
       from: "$supply",
       to: source
     )
   }
-}
-```
+}```
 
 ## 01158 Umôrdhoth's Wrath · `revelation` · `in_st_7_batch` 失败支 repeat fail_by
 
@@ -5620,7 +5395,7 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(
@@ -5631,13 +5406,13 @@ ability revelation:0 : revelation {
       in_st_7 {
         if !success {
           repeat step.fail_by {
-            if count(card in (region in hand host triggerer)) >= 1 {
+            if exists(card in triggerer.hand) {
               candidates wrath_choice from options("discard_card", "damage_and_horror")
               if wrath_choice == discard_card {
-                candidates picked_card from card in (region in hand host triggerer)
+                candidates picked_card from card in triggerer.hand
                 seq.effect.discard_card(
                   card: picked_card,
-                  destination: region in investigator_discard host triggerer
+                  destination: triggerer.discard
                 )
               } else {
                 seq.effect.deal(
@@ -5670,8 +5445,7 @@ ability revelation:0 : revelation {
       }
     }
   }
-}
-```
+}```
 
 ## 01164 Frozen in Fear · `revelation` + `constant` + `forced`
 
@@ -5681,13 +5455,12 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host triggerer))
+    move_card(card: source, to: triggerer.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -5701,8 +5474,7 @@ ability constant:0 : constant {
       extra_actions: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -5722,8 +5494,7 @@ ability forced:0 : forced {
       }
     }
   }
-}
-```
+}```
 
 ## 01165 Dissonant Voices · `revelation` + `constant` + `forced`
 
@@ -5733,13 +5504,12 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host triggerer))
+    move_card(card: source, to: triggerer.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -5752,8 +5522,7 @@ ability constant:0 : constant {
       forbid_intent: play_asset_or_event
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -5765,8 +5534,7 @@ ability forced:0 : forced {
       destination: encounter_discard
     )
   }
-}
-```
+}```
 
 ## 01167 Crypt Chill · `revelation`
 
@@ -5776,7 +5544,7 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(
@@ -5786,11 +5554,11 @@ ability revelation:0 : revelation {
     ) {
       in_st_7 {
         if !success {
-          if count(card in play card_types ["asset"] controlled_by triggerer) >= 1 {
-            candidates picked_asset from card in play card_types ["asset"] controlled_by triggerer
+          if exists(asset in play controlled_by triggerer) {
+            candidates picked_asset from asset in play controlled_by triggerer
             seq.effect.discard_card(
               card: picked_asset,
-              destination: region in investigator_discard host (investigator owns picked_asset)
+              destination: picked_asset.owner.discard
             )
           } else {
             seq.effect.deal(
@@ -5803,8 +5571,7 @@ ability revelation:0 : revelation {
       }
     }
   }
-}
-```
+}```
 
 ## 01168 Obscuring Fog · `revelation` + `constant` + `forced`
 
@@ -5814,17 +5581,16 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.effect.attach(
       card: source,
-      target: (location at triggerer),
+      target: triggerer.location,
       limit_per_location: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -5832,15 +5598,14 @@ ability constant:0 : constant {
 
   effects {
     register(
-      bearer: (location at source),
+      bearer: source.location,
       lifetime: while_in_play,
       stat: shroud,
       op: add,
       value: 2
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -5848,12 +5613,11 @@ ability forced:0 : forced {
 
   when success
     && test_kind == investigation
-    && step.location == (location at source)
+    && step.location == source.location
   effects {
     seq.effect.discard_card(card: source, destination: encounter_discard)
   }
-}
-```
+}```
 
 ## 01171 Mysterious Chanting · `revelation`
 
@@ -5863,11 +5627,11 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    if count(enemy in play traits ["Cultist"]) >= 1 {
-      candidates nearest_cultist from enemy in play traits ["Cultist"] nearest from (location at triggerer)
+    if exists(enemy in play traits ["Cultist"]) {
+      candidates nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
       transfer_marker(
         kind: doom,
         amount: 2,
@@ -5885,8 +5649,7 @@ ability revelation:0 : revelation {
       seq.effect.shuffle(region: encounter_deck)
     }
   }
-}
-```
+}```
 
 ## 01173 On Wings of Darkness · `revelation` · **Then** + **And**
 
@@ -5896,7 +5659,7 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(
@@ -5940,8 +5703,7 @@ ability revelation:0 : revelation {
       }
     }
   }
-}
-```
+}```
 
 ## 01174 Locked Door · `revelation` + `constant` + `action`
 
@@ -5951,13 +5713,12 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.effect.attach(card: source, target_most_clues_without: "01174")
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -5965,13 +5726,12 @@ ability constant:0 : constant {
 
   effects {
     register(
-      bearer: (location at source),
+      bearer: source.location,
       lifetime: while_in_play,
       forbid_intent: investigate
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -5991,8 +5751,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01176 The Yellow Sign · `revelation` · **And**
 
@@ -6002,7 +5761,7 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     seq.skill_test(
@@ -6020,20 +5779,19 @@ ability revelation:0 : revelation {
           and {
             seq.effect.search(
               investigator: triggerer,
-              deck: region in investigator_deck host triggerer,
+              deck: triggerer.deck,
               trait: Madness,
               weakness: true,
               pick: 1,
               outcome: draw
             )
-            seq.effect.shuffle(region: region in investigator_deck host triggerer)
+            seq.effect.shuffle(region: triggerer.deck)
           }
         }
       }
     }
   }
-}
-```
+}```
 
 ## 01178 Offer of Power · `revelation` · **And** + **Then**
 
@@ -6043,12 +5801,12 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
     candidates power_choice from options("draw_and_doom", "take_horror")
     if power_choice == draw_and_doom {
-      seq.draw(amount: 2, investigator: triggerer, source: region in investigator_deck host triggerer)
+      seq.draw(amount: 2, investigator: triggerer)
       and
       transfer_marker(
         kind: doom,
@@ -6066,8 +5824,7 @@ ability revelation:0 : revelation {
       )
     }
   }
-}
-```
+}```
 
 ## 01182 Dreams of R'lyeh · `revelation` + `constant` + `action`
 
@@ -6077,13 +5834,12 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.enter_hand resolve
+  on seq.perform resolve
 
   effects {
-    move_card(card: source, to: (region in threat_area host triggerer))
+    move_card(card: source, to: triggerer.threat_area)
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -6105,8 +5861,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -6125,8 +5880,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ## 01121b The Masked Hunter · `instruction` + `constant`
 
@@ -6150,8 +5904,7 @@ ability spawn:0 : instruction {
       spawn_prey: spawn_prey
     )
   }
-}
-```
+}```
 
 ```text
 ability constant:0 : constant {
@@ -6164,8 +5917,7 @@ ability constant:0 : constant {
       forbid_engaged_intent: discover_or_spend_clues
     )
   }
-}
-```
+}```
 
 ## 01138 Herman Collins · `instruction` + `action` · Parley
 
@@ -6181,7 +5933,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location card_code "01133" revealed true
+    let spawn_legal = location "01133" revealed true
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -6189,8 +5941,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
@@ -6202,14 +5953,13 @@ ability action:0 : action {
       from: hand,
       investigator: triggerer,
       amount: 4,
-      destination: region in investigator_discard host triggerer
+      destination: triggerer.discard
     )
   }
   effects {
     move_card(card: source, to: victory_display)
   }
-}
-```
+}```
 
 ## 01157 Umôrdhoth · `forced` + `action`
 
@@ -6224,19 +5974,17 @@ ability forced:0 : forced {
   effects {
     seq.effect.ready(card: source)
   }
-}
-```
+}```
 
 ```text
 ability action:0 : action {
   on seq.perform resolve
 
-  when count(card in play card_code "01117" controlled_by triggerer) >= 1
+  when exists(card "01117" in play controlled_by triggerer)
   effects {
     seq.scenario.resolution(resolution: R3)
   }
-}
-```
+}```
 
 ## 01170 Wizard of the Order · `instruction` + `forced`
 
@@ -6260,8 +6008,7 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -6275,8 +6022,7 @@ ability forced:0 : forced {
       to: source
     )
   }
-}
-```
+}```
 
 ## 01172 Hunting Nightgaunt · `constant`
 
@@ -6296,8 +6042,7 @@ ability constant:0 : constant {
       double_negative_chaos_modifiers: true
     )
   }
-}
-```
+}```
 
 ## 01175 Screeching Byakhee · `constant`
 
@@ -6309,7 +6054,7 @@ ability constant:0 : constant {
 ability constant:0 : constant {
   on seq.perform resolve
 
-  when count(investigator engaged_with source max_remaining_sanity 4) >= 1
+  when exists(investigator engaged_with source max_remaining_sanity 4)
   effects {
     register(
       bearer: source,
@@ -6326,8 +6071,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ## 01177 Yithian Observer · `forced`
 
@@ -6341,13 +6085,13 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    if count(card in (region in hand host step.target)) >= 1 {
+    if exists(card in step.target.hand) {
       seq.effect.discard_card(
         from: hand,
         investigator: step.target,
         amount: 1,
         random: true,
-        destination: region in investigator_discard host step.target
+        destination: step.target.discard
       )
     } else {
       register(
@@ -6369,8 +6113,7 @@ ability forced:0 : forced {
       )
     }
   }
-}
-```
+}```
 
 ## 01179 Relentless Dark Young · `forced`
 
@@ -6389,8 +6132,7 @@ ability forced:0 : forced {
       target: source
     )
   }
-}
-```
+}```
 
 ## 01105 What's Going On?! · `forced` · agenda advance
 
@@ -6407,13 +6149,13 @@ ability forced:0 : forced {
     candidates agenda_choice from options("all_discard_random", "lead_horror_2")
     if agenda_choice == all_discard_random {
       repeat target_inv in each(investigator) {
-        if count(card in (region in hand host target_inv)) >= 1 {
+        if exists(card in target_inv.hand) {
           seq.effect.discard_card(
             from: hand,
             investigator: target_inv,
             amount: 1,
             random: true,
-            destination: region in investigator_discard host target_inv
+            destination: target_inv.discard
           )
         }
       }
@@ -6425,8 +6167,7 @@ ability forced:0 : forced {
       )
     }
   }
-}
-```
+}```
 
 ## 01106 Rise of the Ghouls · `forced` · agenda advance
 
@@ -6451,8 +6192,7 @@ ability forced:0 : forced {
       outcome: draw
     )
   }
-}
-```
+}```
 
 ## 01107 They're Getting Out! · `forced`×2 + agenda advance
 
@@ -6471,16 +6211,15 @@ ability forced:0 : forced {
       towards: "01115"
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:1 : forced {
   on seq.round step round_ends at
 
   effects {
-    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at union(location card_code "01112", location card_code "01115")
-    if count(ghouls_in_hall_or_parlor) >= 1 {
+    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at union(location "01112", location "01115")
+    if exists(ghouls_in_hall_or_parlor) {
       transfer_marker(
         kind: doom,
         amount: count(ghouls_in_hall_or_parlor),
@@ -6489,8 +6228,7 @@ ability forced:1 : forced {
       )
     }
   }
-}
-```
+}```
 
 ```text
 ability forced:2 : forced {
@@ -6500,8 +6238,7 @@ ability forced:2 : forced {
   effects {
     seq.scenario.resolution(resolution_act_1_2: R3, act_3_trauma: 1)
   }
-}
-```
+}```
 
 ## 01143 Arkham Woods (Agenda 1) · `forced` · agenda advance
 
@@ -6535,8 +6272,7 @@ ability forced:0 : forced {
       to: spawned_monster
     )
   }
-}
-```
+}```
 
 ## 01144 The Ritual Begins · `constant` + agenda advance
 
@@ -6564,8 +6300,7 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -6590,8 +6325,7 @@ ability forced:0 : forced {
       }
     }
   }
-}
-```
+}```
 
 ## 01145 Vengeance Awaits · `forced` · agenda advance
 
@@ -6605,23 +6339,22 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    if count(location in play card_code "01156") == 0 {
-      move_card(card: card in set_aside card_code "01156", to: play)
+    if !exists(location "01156" in play) {
+      move_card(card: card "01156" in set_aside, to: play)
     } else {
-      if count(enemy at (location card_code "01156")) >= 1 {
+      if exists(enemy at location "01156") {
         seq.effect.discard_card(
-          card: enemy at (location card_code "01156"),
+          card: enemy at location "01156",
           destination: encounter_discard
         )
       }
     }
     seq.encounter.spawn(
-      enemy: card in set_aside card_code "01157",
+      enemy: card "01157" in set_aside,
       spawn_at: "01156"
     )
   }
-}
-```
+}```
 
 ## 01108 Trapped · `forced` · act advance
 
@@ -6636,15 +6369,15 @@ ability forced:0 : forced {
   when subject == source
   effects {
     let house_locations = union(
-      card in set_aside card_code "01112",
-      card in set_aside card_code "01113",
-      card in set_aside card_code "01114",
-      card in set_aside card_code "01115"
+      card "01112" in set_aside,
+      card "01113" in set_aside,
+      card "01114" in set_aside,
+      card "01115" in set_aside
     )
     move_card(card: house_locations, to: play)
-    if count(enemy at (location card_code "01111")) >= 1 {
+    if exists(enemy at location "01111") {
       seq.effect.discard_card(
-        card: enemy at (location card_code "01111"),
+        card: enemy at location "01111",
         destination: encounter_discard
       )
     }
@@ -6652,15 +6385,14 @@ ability forced:0 : forced {
       move_kind: move_to,
       subject_kind: investigator,
       subject: each(investigator),
-      destination: location card_code "01112"
+      destination: location "01112"
     )
     move_card(
-      card: location card_code "01111",
+      card: location "01111",
       to: removed_from_game
     )
   }
-}
-```
+}```
 
 ## 01109 The Barrier · `forced` · act advance
 
@@ -6674,28 +6406,27 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    set_face(card: location card_code "01115", face: a)
+    set_face(card: location "01115", face: a)
     then
     transfer_marker(
       kind: clue,
-      amount: char(location card_code "01115", clue_value),
+      amount: (location "01115").clue_value,
       from: "$supply",
-      to: location card_code "01115"
+      to: location "01115"
     )
-    move_card(card: card in set_aside card_code "01117", to: play)
+    move_card(card: card "01117" in set_aside, to: play)
     seq.effect.move(
       move_kind: move_to,
       subject_kind: attachment,
-      subject: card card_code "01117",
-      destination: location card_code "01115"
+      subject: card "01117",
+      destination: location "01115"
     )
     seq.encounter.spawn(
-      enemy: card in set_aside card_code "01116",
+      enemy: card "01116" in set_aside,
       spawn_at: "01112"
     )
   }
-}
-```
+}```
 
 ## 01110 What Have You Done? · `forced` · act advance
 
@@ -6712,8 +6443,7 @@ ability forced:0 : forced {
     candidates res_choice from options("R1", "R2")
     seq.scenario.resolution(resolution: res_choice)
   }
-}
-```
+}```
 
 ## 01123 Uncovering the Conspiracy · `action` + act advance
 
@@ -6736,8 +6466,7 @@ ability action:0 : action {
   effects {
     seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -6747,8 +6476,7 @@ ability forced:0 : forced {
   effects {
     seq.scenario.resolution(resolution: R1)
   }
-}
-```
+}```
 
 ## 01146 Investigating the Trail · `forced` · act advance
 
@@ -6762,8 +6490,8 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    if count(location in play card_code "01156") == 0 {
-      move_card(card: card in set_aside card_code "01156", to: play)
+    if !exists(location "01156" in play) {
+      move_card(card: card "01156" in set_aside, to: play)
     }
     seq.effect.search(
       deck: collection,
@@ -6776,8 +6504,7 @@ ability forced:0 : forced {
       spawn_at: "01149"
     )
   }
-}
-```
+}```
 
 ## 01147 Into the Darkness · `forced` · act advance
 
@@ -6803,8 +6530,7 @@ ability forced:0 : forced {
       spawn_at: "01156"
     )
   }
-}
-```
+}```
 
 ## 01148 Disrupting the Ritual · `action` + act advance
 
@@ -6843,8 +6569,7 @@ ability action:0 : action {
       }
     }
   }
-}
-```
+}```
 
 ```text
 ability forced:0 : forced {
@@ -6854,8 +6579,7 @@ ability forced:0 : forced {
   effects {
     seq.scenario.resolution(resolution: R1)
   }
-}
-```
+}```
 
 ## 01104 / 01120 / 01142 · grant（冒险参考卡）
 
