@@ -847,7 +847,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "attack_kind": {"alert", "opportunity", "phase", "retaliate"},
     "card_type": CARD_TYPES,
     "commit_only": {"performing_is_controller"},
-    "destination": ZONES | {"deck_bottom"},
+    "destination": ZONES,
     "difficulty_bind": {"enemy_evade", "enemy_fight", "shroud"},
     "discard_if_zero_token": TOKEN_KINDS,
     "divert": DIVERT_NAMES,
@@ -864,6 +864,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     },
     "gate": {"forbid_reaction", "forbid_revelation", "prey_tie_narrow"},
     "grant_play_from": {"top_discard_event"},
+    "index": {"top", "bottom"},
     "investigation_skill_override": {"willpower", "intellect", "combat", "agility"},
     "keyword": KEYWORDS,
     "kind": TOKEN_KINDS,
@@ -910,7 +911,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     },
     "test_kind": TEST_KINDS,
     "timing": {"when_the_game_ends"},
-    "to": ZONES | {"deck_bottom"},
+    "to": ZONES,
     "token": TOKEN_KINDS,
     "treat_as": CHAOS_SYMBOLS,
     "treat_token": CHAOS_SYMBOLS,
@@ -1638,9 +1639,15 @@ class Parser:
         self.eat(")")
         node: dict[str, Any] = {"flow_id": flow_id, "env": env}
         if self.cur().value == "{":
-            if flow_id != "seq.skill_test":
-                raise self.err("inserts 只许 seq.skill_test")
-            node["inserts"] = self.parse_inserts()
+            if flow_id == "seq.skill_test":
+                node["inserts"] = self.parse_inserts()
+            elif flow_id == "seq.replace.instead":
+                body = self.parse_block_body()
+                if not body:
+                    raise self.err("seq.replace.instead 替换体不能空")
+                node["body"] = body
+            else:
+                raise self.err("花括号块只许 seq.skill_test（拼装点）或 seq.replace.instead（替换效果体）")
         return {"flow": node}
 
     def parse_inserts(self) -> list[dict[str, Any]]:
@@ -3074,6 +3081,14 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
     elif fid == "seq.effect.attach":
         if "target_most_clues_without" in env:
             raise LoadError(f"{path}: seq.effect.attach 禁单卡糖键 target_most_clues_without（请用 select ... from location where !exists(...) max_by it.clues）")
+    elif fid == "seq.replace.instead":
+        if "target_kind" not in env:
+            raise LoadError(f"{path}: seq.replace.instead 缺必填参数 ['target_kind']")
+        if "replacement" in env:
+            raise LoadError(f"{path}: seq.replace.instead 禁旧扁平键 replacement（请用结构化块 seq.replace.instead(...) {{ ... }}）")
+        extra = set(env) - {"target_kind", "sequence"}
+        if extra:
+            raise LoadError(f"{path}: seq.replace.instead 含未允许参数 {sorted(extra)}（替换效果请写在 {{ ... }} 块内）")
 
 
 def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | None = None) -> None:
@@ -3094,7 +3109,7 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
         fid = val.get("flow_id")
         if fid not in FLOW_IDS:
             raise LoadError(f"{path}: 未列 flow_id {fid}")
-        extra = set(val) - {"flow_id", "env", "inserts"}
+        extra = set(val) - {"flow_id", "env", "inserts", "body"}
         if extra:
             raise LoadError(f"{path}: flow 未知字段 {extra}")
         env_map = val.get("env") or {}
@@ -3114,6 +3129,14 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
                 ins_ctx = ("insert", ins["at"])
                 for item in ins.get("body") or []:
                     load_eff(item, path, in_skill=True, frame_ctx=ins_ctx)
+        if fid == "seq.replace.instead":
+            body = val.get("body")
+            if not isinstance(body, list) or not body:
+                raise LoadError(f"{path}: seq.replace.instead 必须带非空替换效果块 body")
+            for item in body:
+                load_eff(item, path, in_skill, frame_ctx)
+        elif "body" in val:
+            raise LoadError(f"{path}: body 只许 seq.replace.instead")
         return
     if key == "seq":
         for item in val:

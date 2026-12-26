@@ -1303,12 +1303,12 @@ card "01685" {
         in_st_7 {
           if success {
             select assign 2 clue_shares from controller.location | (location distance_to(controller.location) == 1)
-            seq.replace.instead(
-              target_kind: default_discover_clue,
-              replacement: seq.effect.discover_clue,
-              amount_plan: clue_shares,
-              investigator: controller
-            )
+            seq.replace.instead(target_kind: default_discover_clue) {
+              seq.effect.discover_clue(
+                amount_plan: clue_shares,
+                investigator: controller
+              )
+            }
           }
         }
       }
@@ -1583,13 +1583,13 @@ card "01691" {
     }
     effects {
       select divert_enemy from enemy at controller.location
-      seq.replace.instead(
-        target_kind: attack_damage,
-        sequence: current,
-        replacement: seq.effect.deal,
-        amount: step.attack_damage,
-        enemy: divert_enemy
-      )
+      seq.replace.instead(target_kind: attack_damage, sequence: current) {
+        seq.effect.deal(
+          kind: damage,
+          amount: step.attack_damage,
+          target: divert_enemy
+        )
+      }
     }
   }
 }
@@ -2979,12 +2979,12 @@ card "01545" {
       ) {
         in_st_7 {
           if success {
-            seq.replace.instead(
-              target_kind: default_discover_clue,
-              replacement: seq.effect.gain_resource,
-              amount: 3,
-              investigator: controller
-            )
+            seq.replace.instead(target_kind: default_discover_clue) {
+              seq.effect.gain_resource(
+                amount: 3,
+                investigator: controller
+              )
+            }
           }
         }
       }
@@ -3015,13 +3015,13 @@ card "01582" {
     }
     effects {
       select divert_enemy from (enemy at controller.location) \ subject
-      seq.replace.instead(
-        target_kind: attack_damage,
-        sequence: current,
-        replacement: seq.effect.deal,
-        amount: step.attack_damage,
-        enemy: divert_enemy
-      )
+      seq.replace.instead(target_kind: attack_damage, sequence: current) {
+        seq.effect.deal(
+          kind: damage,
+          amount: step.attack_damage,
+          target: divert_enemy
+        )
+      }
     }
   }
 }
@@ -3299,12 +3299,12 @@ card "01553" {
     when step.succeed_by >= 3
       && performing == controller
     effects {
-      seq.replace.instead(
-        target_kind: skill_discard,
-        replacement: move_card,
-        subject: source,
-        destination: hand
-      )
+      seq.replace.instead(target_kind: skill_discard) {
+        move_card(
+          card: source,
+          to: controller.hand
+        )
+      }
     }
   }
 
@@ -4213,13 +4213,14 @@ card "01507" {
     when step.investigator == controller
       && step.location == controller.location
     effects {
-      seq.replace.instead(
-        target_kind: discover_clue,
-        sequence: current,
-        replacement: transfer_marker,
-        token: clue,
-        card: source
-      )
+      seq.replace.instead(target_kind: discover_clue, sequence: current) {
+        transfer_marker(
+          kind: clue,
+          amount: 1,
+          from: source,
+          to: "$supply"
+        )
+      }
     }
   }
 
@@ -4414,13 +4415,13 @@ card "01514" {
     when subject.controller == controller
       && subject.card_type == event
     effects {
-      seq.replace.instead(
-        target_kind: discard_card,
-        sequence: current,
-        replacement: move_card,
-        subject: subject,
-        destination: deck_bottom
-      )
+      seq.replace.instead(target_kind: discard_card, sequence: current) {
+        move_card(
+          card: subject,
+          to: controller.deck,
+          index: bottom
+        )
+      }
     }
   }
 }
@@ -5081,14 +5082,13 @@ card "01571" {
       )
     }
     effects {
-      seq.replace.instead(
-        target_kind: reveal_chaos_token,
-        sequence: current,
-        replacement: seq.chaos.reveal,
-        amount: 2,
-        pick_resolve: 1,
-        ignore_rest: true
-      )
+      seq.replace.instead(target_kind: reveal_chaos_token, sequence: current) {
+        seq.chaos.reveal(
+          amount: 2,
+          pick_resolve: 1,
+          ignore_rest: true
+        )
+      }
     }
   }
 
