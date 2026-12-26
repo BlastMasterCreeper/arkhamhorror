@@ -247,11 +247,13 @@ CHAR_FIELDS = {
     "enemy_horror",
     "physical_trauma",
     "mental_trauma",
+    "cost",
 }
 PROJ_FIELDS = {
     "card_type",
     "card_code",
     "traits",
+    "keywords",
     "is_weakness",
     "hidden",
     "has_revelation",
@@ -271,6 +273,24 @@ PROJ_FIELDS = {
     "spawn_legal",
     "spawn_prey",
 }
+BOOL_PROJ_FIELDS = {
+    "is_weakness",
+    "hidden",
+    "has_revelation",
+    "has_objective",
+    "revealed",
+    "exhausted",
+    "engaged",
+    "skip_default_g4",
+    "skip_public_reveal",
+    "has_prey_instruction",
+    "prey_designated_only",
+    "prey_only_mounted",
+    "spawn_unengaged",
+    "spawn_override",
+}
+SET_ALGEBRA_KEYS = {"set_union", "set_intersect", "set_diff", "filter_where", "extrema"}
+SET_CONT_OPS = {"|", "&", "\\", "except", "where", "max_by", "min_by"}
 NAMED_SETS = {
     "campaign_investigator_cards",
     "scenario_special_types",
@@ -590,6 +610,7 @@ FILTER_KEYS = {
     "exhausted",
     "engaged",
     "engaged_with",
+    "attached_to",
     "traits",
     "without_traits",
     "any_traits",
@@ -667,6 +688,9 @@ RESERVED = {
     "select",
     "from",
     "where",
+    "except",
+    "max_by",
+    "min_by",
     "once",
     "per",
     "unlimited",
@@ -862,6 +886,7 @@ CANDIDATE_KEYS = {
     "exhausted",
     "engaged",
     "engaged_with",
+    "attached_to",
     "traits",
     "keywords",
     "keyword_exclude",
@@ -975,13 +1000,11 @@ def tokenize(src: str) -> list[Tok]:
             adv(j - i)
             continue
         two = src[i : i + 2]
-        if two in {"&&", "||", "==", "!=", "<=", ">=", ".."}:
+        if two in {"&&", "||", "==", "!=", "<=", ">=", "..", "=>"}:
             tokens.append(Tok("op", two, start_line, start_col))
             adv(2)
             continue
-        if ch in "&|":
-            raise CompileError(f"未知运算符 {ch}", start_line, start_col)
-        if ch in "+-*<>=!:,.(){}[]":
+        if ch in "+-*<>=!:,.(){}[]|&\\":
             tokens.append(Tok("op", ch, start_line, start_col))
             adv()
             continue
@@ -1000,6 +1023,7 @@ class Parser:
         self.block_binds: set[str] = set()
         self.partial_binds: set[str] = set()
         self.option_binds: dict[str, set[str]] = {}
+        self.lambda_vars: list[str] = []
         self.frame_stack: list[tuple[Any, ...]] = [("flow", "seq.perform", None)]
         self._last_atom_bare: bool = False
 
@@ -1024,7 +1048,7 @@ class Parser:
             | NAMED_SETS
             | ENTITIES
             | CARD_TYPE_ENTITIES
-            | {"subject", "step", "gate_mounted"}
+            | {"subject", "step", "gate_mounted", "it"}
         )
         if name in forbidden:
             raise self.err(f"绑定名 {name!r} 与保留字/座位/区名/集合名冲突")
@@ -1478,15 +1502,8 @@ class Parser:
                 opts.append(self.eat(kind="string").value)
             self.eat(")")
             return {"options": opts}
-        if self.accept("union"):
-            self.eat("(")
-            filters = [self.set_to_filter(self.parse_set())]
-            while self.accept(","):
-                filters.append(self.set_to_filter(self.parse_set()))
-            self.eat(")")
-            return {"any_of": filters}
         parsed = self.parse_set()
-        return {"filter": self.set_to_filter(parsed)}
+        return {"from": as_set_val(parsed)}
 
     def parse_flow(self) -> Any:
         flow_id = self.eat(kind="flow").value
@@ -1586,6 +1603,8 @@ class Parser:
             parsed = self.parse_set()
             return encode_set_for_env(parsed, key)
         val = self.parse_expr()
+        if self.cur().value in SET_CONT_OPS:
+            return encode_set_for_env(self._finish_set_from_base({"expr": val}), key)
         if (
             key in ENTITY_ONLY_ENV_KEYS
             and self._last_atom_bare
@@ -1663,9 +1682,9 @@ class Parser:
 
     def _is_set_head(self, word: str, nxt: Tok) -> bool:
         if word in ENTITIES or word in CARD_TYPE_ENTITIES:
-            return nxt.kind == "string" or nxt.value in FILTER_KEYS
+            return nxt.kind == "string" or nxt.value in FILTER_KEYS or nxt.value in SET_CONT_OPS
         if word in self.binds and nxt.value not in {".", "("}:
-            return nxt.value in FILTER_KEYS
+            return nxt.value in FILTER_KEYS or nxt.value in SET_CONT_OPS
         return False
 
     def _has_Immediate_postfix_dot(self) -> bool:
@@ -1698,6 +1717,8 @@ class Parser:
             nxt2 = self.peek(2)
             if nxt.value in NAMED_SETS or nxt.value in {"each", "union"}:
                 return True
+            if nxt.value in ENTITIES or nxt.value in CARD_TYPE_ENTITIES:
+                return nxt2.value == ")" or self._is_set_head(nxt.value, nxt2)
             return self._is_set_head(nxt.value, nxt2)
         if t.value in {"each", "union"}:
             return not self._has_Immediate_postfix_dot()
@@ -1706,8 +1727,8 @@ class Parser:
         return self._is_set_head(t.value, self.peek())
 
     def parse_value(self, prefer_set: bool = False) -> Any:
-        if prefer_set and self.looks_like_set():
-            return self.parse_set()
+        if prefer_set:
+            return self.parse_set_or_expr()
         return self.parse_expr()
 
     def parse_cond(self) -> Any:
@@ -1829,6 +1850,13 @@ class Parser:
             return {"cmp": {"left": lv, "op": cmp_op, "right": rv}}
         if left == {"success": True} or (isinstance(left, dict) and ("success" in left or "all" in left or "any" in left or "eq" in left or "cmp" in left)):
             return left
+        if (
+            isinstance(left, dict)
+            and set(left) == {"proj"}
+            and isinstance(left["proj"], dict)
+            and left["proj"].get("field") in BOOL_PROJ_FIELDS
+        ):
+            return {"eq": [left, {"lit": True}]}
         raise self.err("条件缺比较")
 
     def _check_option_cmp(self, maybe_bind: Any, maybe_lit: Any, lit_is_bare: bool) -> None:
@@ -1852,6 +1880,22 @@ class Parser:
     def parse_set_or_expr(self) -> Any:
         if self.looks_like_set():
             return self.parse_set()
+        expr = self.parse_expr()
+        if self.cur().value in SET_CONT_OPS:
+            return self._finish_set_from_base({"expr": expr})
+        return expr
+
+    def parse_filter_arg(self) -> Any:
+        """Parse an argument to a filter relation (at/in/engaged_with/etc.) without consuming outer set ops."""
+        if self.looks_like_set():
+            res = self._parse_set_atom()
+            if self.cur().value == ".":
+                node: Any = as_set_val(res)
+                while self.accept("."):
+                    field = self.eat().value
+                    node = self.apply_field(node, field)
+                return {"expr": node}
+            return res
         return self.parse_expr()
 
     def parse_expr(self) -> Any:
@@ -1901,6 +1945,8 @@ class Parser:
                 node = self.parse_set()
             else:
                 node = self.parse_expr()
+                if self.cur().value in SET_CONT_OPS:
+                    node = self._finish_set_from_base({"expr": node})
             self.eat(")")
         elif t.kind in {"ident", "kw"} and self.peek().value == "(":
             node = self.parse_call()
@@ -1927,6 +1973,8 @@ class Parser:
             return {"step": "subject"}
         if name == "step":
             return {"_pending_step": True}
+        if name in self.lambda_vars:
+            return {"var": name}
         if name in REFS:
             return {"ref": name}
         if name in self.binds:
@@ -2031,7 +2079,7 @@ class Parser:
         if name == "each":
             return {"each_in": as_set_spec(args[0])}
         if name == "union":
-            return {"any_of": [as_set_val(a) for a in args]}
+            return {"set_union": [as_set_val(a) for a in args]}
         if name == "top_card":
             if len(args) != 1 or kwargs:
                 raise self.err("top_card 须单参数")
@@ -2043,14 +2091,100 @@ class Parser:
         raise self.err(f"未知调用 {name}")
 
     def parse_set(self) -> dict[str, Any]:
-        res = self._parse_set_atom()
-        if self.cur().value == ".":
-            node: Any = as_set_val(res)
-            while self.accept("."):
-                field = self.eat().value
-                node = self.apply_field(node, field)
-            return {"expr": node}
-        return res
+        return self._parse_set_union()
+
+    def _finish_set_from_base(self, base: dict[str, Any]) -> dict[str, Any]:
+        node = self._parse_set_postfix_tail(base)
+        node = self._finish_set_inter(node)
+        node = self._finish_set_diff(node)
+        return self._finish_set_union(node)
+
+    def _parse_set_union(self) -> dict[str, Any]:
+        left = self._parse_set_diff()
+        return self._finish_set_union(left)
+
+    def _finish_set_union(self, left: dict[str, Any]) -> dict[str, Any]:
+        if self.cur().value != "|":
+            return left
+        items = [as_set_val(left)]
+        while self.accept("|"):
+            rhs = as_set_val(self._parse_set_diff())
+            if isinstance(rhs, dict) and set(rhs) == {"set_union"}:
+                items.extend(rhs["set_union"])
+            else:
+                items.append(rhs)
+        return {"set_union": items}
+
+    def _parse_set_diff(self) -> dict[str, Any]:
+        left = self._parse_set_inter()
+        return self._finish_set_diff(left)
+
+    def _finish_set_diff(self, left: dict[str, Any]) -> dict[str, Any]:
+        cur = left
+        while self.cur().value in {"\\", "except"}:
+            self.eat()
+            rhs = self._parse_set_inter()
+            cur = {"set_diff": {"from": as_set_val(cur), "exclude": as_set_val(rhs)}}
+        return cur
+
+    def _parse_set_inter(self) -> dict[str, Any]:
+        left = self._parse_set_postfix()
+        return self._finish_set_inter(left)
+
+    def _finish_set_inter(self, left: dict[str, Any]) -> dict[str, Any]:
+        if self.cur().value != "&":
+            return left
+        items = [as_set_val(left)]
+        while self.accept("&"):
+            rhs = as_set_val(self._parse_set_postfix())
+            if isinstance(rhs, dict) and set(rhs) == {"set_intersect"}:
+                items.extend(rhs["set_intersect"])
+            else:
+                items.append(rhs)
+        return {"set_intersect": items}
+
+    def _parse_set_postfix(self) -> dict[str, Any]:
+        base = self._parse_set_atom()
+        return self._parse_set_postfix_tail(base)
+
+    def _parse_lambda_binder(self) -> str:
+        if self.cur().kind in {"ident", "kw"} and self.peek().value == "=>":
+            bname = self.eat().value
+            if bname in (RESERVED | REFS | ZONES | NAMED_SETS | ENTITIES | CARD_TYPE_ENTITIES | {"subject", "step", "gate_mounted"}):
+                raise self.err(f"谓词绑定名 {bname!r} 与保留字/座位/区名冲突")
+            self.eat("=>")
+            return bname
+        return "it"
+
+    def _parse_set_postfix_tail(self, res: dict[str, Any]) -> dict[str, Any]:
+        cur = res
+        while True:
+            if self.cur().value == ".":
+                node: Any = as_set_val(cur)
+                while self.accept("."):
+                    field = self.eat().value
+                    node = self.apply_field(node, field)
+                cur = {"expr": node}
+            elif self.accept("where"):
+                binder = self._parse_lambda_binder()
+                self.lambda_vars.append(binder)
+                try:
+                    pred = self.parse_cond()
+                finally:
+                    self.lambda_vars.pop()
+                cur = {"filter_where": {"over": as_set_val(cur), "bind": binder, "pred": pred}}
+            elif self.cur().value in {"max_by", "min_by"}:
+                order = "max" if self.eat().value == "max_by" else "min"
+                binder = self._parse_lambda_binder()
+                self.lambda_vars.append(binder)
+                try:
+                    by_val = as_val(self.parse_expr())
+                finally:
+                    self.lambda_vars.pop()
+                cur = {"extrema": {"over": as_set_val(cur), "bind": binder, "order": order, "by": by_val}}
+            else:
+                break
+        return cur
 
     def _parse_set_atom(self) -> dict[str, Any]:
         if self.accept("("):
@@ -2064,11 +2198,11 @@ class Parser:
             return {"each": inner}
         if self.accept("union"):
             self.eat("(")
-            items = [self.parse_set()]
+            items = [as_set_val(self.parse_set())]
             while self.accept(","):
-                items.append(self.parse_set())
+                items.append(as_set_val(self.parse_set()))
             self.eat(")")
-            return {"union": items}
+            return {"set_union": items}
         if self.cur().value == "collected_reactions":
             self.eat()
             return {"named": "collected_reactions"}
@@ -2076,27 +2210,27 @@ class Parser:
             name = self.eat().value
             spec: dict[str, Any] = {"named": name}
             self.parse_filter_tail(spec)
-            return spec
+            return _desugar_filter_spec(spec)
         if self.cur().value in self.binds and self.peek().value not in {".", "("}:
             name = self.eat().value
             spec = {"bind": name}
             self.parse_filter_tail(spec)
-            return spec
+            return _desugar_filter_spec(spec)
         if self.cur().value in ENTITIES:
             entity = self.eat().value
             spec = {"entity": entity}
             if self.cur().kind == "string":
                 spec["card_code"] = self.eat(kind="string").value
             self.parse_filter_tail(spec)
-            return spec
+            return _desugar_filter_spec(spec)
         if self.cur().value in CARD_TYPE_ENTITIES:
             ctype = self.eat().value
             spec = {"entity": "card", "card_types": [ctype]}
             if self.cur().kind == "string":
                 spec["card_code"] = self.eat(kind="string").value
             self.parse_filter_tail(spec)
-            return spec
-        # set-valued call
+            return _desugar_filter_spec(spec)
+        # set-valued call or single entity expression (e.g. controller.location, subject, connected_to(...))
         if self.looks_like_call() or self.cur().kind in {"ident", "kw"}:
             expr = self.parse_expr()
             return {"expr": expr}
@@ -2106,16 +2240,16 @@ class Parser:
         while self.cur().value in FILTER_KEYS:
             key = self.eat().value
             if key == "at":
-                spec["at"] = encode_filter_val(self.parse_set_or_expr())
+                spec["at"] = encode_filter_val(self.parse_filter_arg())
             elif key == "in":
                 if self.cur().kind in {"ident", "kw"} and self.cur().value in ZONES and self.peek().value not in {".", "("}:
                     spec.setdefault("zones", []).append(self.eat().value)
                 else:
-                    spec["in"] = as_set_val(self.parse_set_or_expr())
+                    spec["in"] = as_set_val(self.parse_filter_arg())
             elif key in {"exhausted", "engaged", "revealed", "has_revelation", "no_enemies", "no_investigators"}:
                 spec[key] = self.eat(kind="bool").value == "true"
-            elif key in {"engaged_with", "owned_by", "owns", "controlled_by", "controls", "host", "other_than"}:
-                spec[key] = encode_filter_val(self.parse_set_or_expr())
+            elif key in {"engaged_with", "attached_to", "owned_by", "owns", "controlled_by", "controls", "host", "other_than"}:
+                spec[key] = encode_filter_val(self.parse_filter_arg())
             elif key == "max_remaining_sanity":
                 spec[key] = int(self.eat(kind="int").value)
             elif key == "matching_skill":
@@ -2153,16 +2287,16 @@ class Parser:
                     spec[key] = as_val(self.parse_expr())
             elif key == "nearest":
                 self.eat("from")
-                spec["nearest_by_path_from"] = as_val(self.parse_set_or_expr())
+                spec["nearest_by_path_from"] = as_val(self.parse_filter_arg())
             elif key == "farthest":
                 self.eat("from")
-                spec["farthest_by_path_from"] = as_val(self.parse_set_or_expr())
+                spec["farthest_by_path_from"] = as_val(self.parse_filter_arg())
             elif key == "distance_to":
                 self.eat("(")
                 to = as_val(self.parse_set_or_expr())
                 self.eat(")")
                 self.eat("==")
-                equals = as_val(self.parse_set_or_expr())
+                equals = as_val(self.parse_filter_arg())
                 spec["shortest_distance_eq"] = {"to": to, "equals": equals}
             elif key == "prey_redirect":
                 self.eat("(")
@@ -2244,6 +2378,50 @@ class Parser:
         raise CompileError("候选集合无法收成 filter")
 
 
+def _desugar_filter_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """Desugar legacy filter shorthands into canonical Boolean Set Algebra (filter_where / set_diff)."""
+    diff_excl = spec.pop("other_than", None)
+    preds: list[Any] = []
+    if "no_enemies" in spec:
+        val = spec.pop("no_enemies")
+        cnt = {"count": {"set": {"each_in": {"entity": "enemy", "at": {"var": "it"}}}}}
+        preds.append({"eq": [cnt, {"lit": 0}]} if val else {"cmp": {"left": cnt, "op": "ge", "right": {"lit": 1}}})
+    if "no_investigators" in spec:
+        val = spec.pop("no_investigators")
+        cnt = {"count": {"set": {"each_in": {"entity": "investigator", "at": {"var": "it"}}}}}
+        preds.append({"eq": [cnt, {"lit": 0}]} if val else {"cmp": {"left": cnt, "op": "ge", "right": {"lit": 1}}})
+    if "max_remaining_sanity" in spec:
+        n = spec.pop("max_remaining_sanity")
+        preds.append({"cmp": {"left": {"char": {"of": {"var": "it"}, "name": "remaining_sanity"}}, "op": "le", "right": {"lit": n}}})
+    if "has_revelation" in spec:
+        b = spec.pop("has_revelation")
+        preds.append({"eq": [{"proj": {"of": {"var": "it"}, "field": "has_revelation"}}, {"lit": b}]})
+    if "keyword_exclude" in spec:
+        kws = spec.pop("keyword_exclude")
+        for kw in kws:
+            preds.append({"not": {"includes": [{"proj": {"of": {"var": "it"}, "field": "keywords"}}, {"lit": kw}]}})
+    if isinstance(spec.get("traits"), dict):
+        tdict = spec.pop("traits")
+        if tdict.get("all"):
+            spec["traits"] = tdict["all"]
+        if tdict.get("any"):
+            any_items = [
+                {"includes": [{"proj": {"of": {"var": "it"}, "field": "traits"}}, {"lit": t}]}
+                for t in tdict["any"]
+            ]
+            preds.append(any_items[0] if len(any_items) == 1 else {"any": any_items})
+        if tdict.get("none"):
+            for t in tdict["none"]:
+                preds.append({"not": {"includes": [{"proj": {"of": {"var": "it"}, "field": "traits"}}, {"lit": t}]}})
+    cur: dict[str, Any] = spec
+    if diff_excl is not None:
+        cur = {"set_diff": {"from": as_set_val(cur), "exclude": diff_excl}}
+    if preds:
+        pred = preds[0] if len(preds) == 1 else {"all": preds}
+        cur = {"filter_where": {"over": as_set_val(cur), "bind": "it", "pred": pred}}
+    return cur
+
+
 def _rightmost_connector_leaf(node: Any) -> Any:
     if isinstance(node, dict):
         if "then" in node:
@@ -2288,10 +2466,12 @@ def as_val(node: Any) -> Any:
 
 
 def as_set_spec(node: Any) -> Any:
+    if isinstance(node, dict) and set(node) <= SET_ALGEBRA_KEYS:
+        return node
     if isinstance(node, dict) and "each" in node:
         return as_set_spec(node["each"])
     if isinstance(node, dict) and "union" in node:
-        return {"any_of": [as_set_val(x) for x in node["union"]]}
+        return {"set_union": [as_set_val(x) for x in node["union"]]}
     if isinstance(node, dict) and "named" in node:
         extra = {k: v for k, v in node.items() if k != "named"}
         if extra:
@@ -2318,6 +2498,8 @@ def as_set_spec(node: Any) -> Any:
 
 
 def as_set_val(node: Any) -> Any:
+    if isinstance(node, dict) and set(node) <= SET_ALGEBRA_KEYS:
+        return node
     if isinstance(node, dict) and node.get("named") == "collected_reactions":
         return {"collected_reactions": None}
     if isinstance(node, dict) and "named" in node and len(node) == 1:
@@ -2325,12 +2507,15 @@ def as_set_val(node: Any) -> Any:
     if isinstance(node, dict) and "bind" in node and len(node) == 1:
         return {"memory": {"key": node["bind"]}}
     if isinstance(node, dict) and "each" in node:
-        return {"each_in": as_set_spec(node["each"])}
+        inner = as_set_spec(node["each"])
+        if isinstance(inner, dict) and set(inner) <= SET_ALGEBRA_KEYS:
+            return inner
+        return {"each_in": inner}
     if isinstance(node, dict) and ("entity" in node or "named" in node or "bind" in node or "union" in node):
         spec = as_set_spec(node)
         if isinstance(spec, str):
             return spec
-        if isinstance(spec, dict) and "collected_reactions" in spec:
+        if isinstance(spec, dict) and ("collected_reactions" in spec or set(spec) <= SET_ALGEBRA_KEYS):
             return spec
         return {"each_in": spec}
     if isinstance(node, dict) and "expr" in node:
@@ -2341,7 +2526,7 @@ def as_set_val(node: Any) -> Any:
 def coerce_setish(node: Any) -> Any:
     if isinstance(node, dict) and node.get("lit") in ENTITIES:
         return {"each_in": {"matching": {"entity": node["lit"]}}}
-    if isinstance(node, dict) and ("entity" in node or "named" in node or "bind" in node or "each" in node):
+    if isinstance(node, dict) and (set(node) <= SET_ALGEBRA_KEYS or "entity" in node or "named" in node or "bind" in node or "each" in node):
         return as_set_val(node)
     return as_val(node)
 
@@ -2349,12 +2534,16 @@ def coerce_setish(node: Any) -> Any:
 def encode_filter_val(node: Any) -> Any:
     if isinstance(node, dict) and node.get("lit") in ENTITIES:
         return {"each_in": {"matching": {"entity": node["lit"]}}}
+    if isinstance(node, dict) and set(node) <= SET_ALGEBRA_KEYS:
+        return node
     if isinstance(node, dict) and "entity" in node:
         return {"each_in": as_set_spec(node)}
     return as_val(node) if not (isinstance(node, dict) and ("named" in node or "bind" in node)) else as_set_val(node)
 
 
 def encode_set_for_env(parsed: dict[str, Any], key: str) -> Any:
+    if isinstance(parsed, dict) and set(parsed) <= SET_ALGEBRA_KEYS:
+        return parsed
     if parsed.get("named") and len(parsed) == 1:
         name = parsed["named"]
         if name == "scenario_special_types":
@@ -2365,7 +2554,7 @@ def encode_set_for_env(parsed: dict[str, Any], key: str) -> Any:
     spec = as_set_spec(parsed)
     if isinstance(spec, str):
         return spec
-    if isinstance(spec, dict) and "collected_reactions" in spec:
+    if isinstance(spec, dict) and ("collected_reactions" in spec or set(spec) <= SET_ALGEBRA_KEYS):
         return spec
     return {"each_in": spec}
 
@@ -2482,7 +2671,12 @@ def load_limit(limit: Any, path: str) -> None:
     raise LoadError(f"{path}: 非法 limit {limit!r}")
 
 
-def load_cond(cond: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
+def load_cond(
+    cond: Any,
+    path: str,
+    frame_ctx: tuple[Any, ...] | None = None,
+    lambda_vars: frozenset[str] = frozenset(),
+) -> None:
     if not isinstance(cond, dict) or len(cond) != 1:
         raise LoadError(f"{path}: Cond 须单键 {cond!r}")
     key = next(iter(cond))
@@ -2493,26 +2687,26 @@ def load_cond(cond: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) ->
         if not isinstance(val, list):
             raise LoadError(f"{path}: {key} 须数组")
         for c in val:
-            load_cond(c, path, frame_ctx)
+            load_cond(c, path, frame_ctx, lambda_vars)
         return
     if key == "not":
-        load_cond(val, path, frame_ctx)
+        load_cond(val, path, frame_ctx, lambda_vars)
         return
     if key == "eq":
         if not isinstance(val, list) or len(val) != 2:
             raise LoadError(f"{path}: eq 须两元")
-        load_val(val[0], path, frame_ctx)
-        load_val(val[1], path, frame_ctx)
+        load_val(val[0], path, frame_ctx, lambda_vars)
+        load_val(val[1], path, frame_ctx, lambda_vars)
         return
     if key == "includes":
-        load_val(val[0], path, frame_ctx)
-        load_val(val[1], path, frame_ctx)
+        load_val(val[0], path, frame_ctx, lambda_vars)
+        load_val(val[1], path, frame_ctx, lambda_vars)
         return
     if key == "cmp":
         if val.get("op") not in {"eq", "le", "ge", "lt", "gt"}:
             raise LoadError(f"{path}: 未知 cmp op")
-        load_val(val["left"], path, frame_ctx)
-        load_val(val["right"], path, frame_ctx)
+        load_val(val["left"], path, frame_ctx, lambda_vars)
+        load_val(val["right"], path, frame_ctx, lambda_vars)
         return
     if key == "test_kind":
         if val not in TEST_KINDS:
@@ -2523,18 +2717,27 @@ def load_cond(cond: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) ->
     raise LoadError(f"{path}: 未知 Cond {key}")
 
 
-def load_val(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
+def load_val(
+    val: Any,
+    path: str,
+    frame_ctx: tuple[Any, ...] | None = None,
+    lambda_vars: frozenset[str] = frozenset(),
+) -> None:
     if val is None or isinstance(val, (int, bool, str)):
         return
     if isinstance(val, list):
         for x in val:
-            load_val(x, path, frame_ctx)
+            load_val(x, path, frame_ctx, lambda_vars)
         return
     if not isinstance(val, dict) or len(val) != 1:
         raise LoadError(f"{path}: Val 须单键 {val!r}")
     key = next(iter(val))
     inner = val[key]
     if key == "lit":
+        return
+    if key == "var":
+        if not isinstance(inner, str) or inner not in lambda_vars:
+            raise LoadError(f"{path}: 未绑定谓词变量 var {inner!r}（当前作用域：{sorted(lambda_vars)}）")
         return
     if key == "ref":
         if inner not in REFS:
@@ -2562,19 +2765,22 @@ def load_val(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> N
         "prey_designated_target",
     }:
         if key == "prey_designated_target" and isinstance(inner, dict) and "of" in inner:
-            load_val(inner["of"], path, frame_ctx)
+            load_val(inner["of"], path, frame_ctx, lambda_vars)
         else:
-            load_val(inner, path, frame_ctx)
+            load_val(inner, path, frame_ctx, lambda_vars)
         return
     if key == "each_in":
-        load_set_spec(inner, path, frame_ctx)
+        load_set_spec(inner, path, frame_ctx, lambda_vars)
+        return
+    if key in SET_ALGEBRA_KEYS:
+        load_set_spec(val, path, frame_ctx, lambda_vars)
         return
     if key == "count":
-        load_set_spec(inner["set"] if isinstance(inner, dict) and "set" in inner else inner, path, frame_ctx)
+        load_set_spec(inner["set"] if isinstance(inner, dict) and "set" in inner else inner, path, frame_ctx, lambda_vars)
         return
     if key in {"add", "mul", "sub"}:
-        load_val(inner[0], path, frame_ctx)
-        load_val(inner[1], path, frame_ctx)
+        load_val(inner[0], path, frame_ctx, lambda_vars)
+        load_val(inner[1], path, frame_ctx, lambda_vars)
         return
     if key == "causing":
         land_fid = inner.get("land", {}).get("flow_id") if isinstance(inner, dict) else None
@@ -2586,18 +2792,18 @@ def load_val(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> N
         return
     if key in {"proj", "char"}:
         if isinstance(inner, dict) and "of" in inner:
-            load_val(inner["of"], path, frame_ctx)
+            load_val(inner["of"], path, frame_ctx, lambda_vars)
         return
     if key == "shortest_distance":
         if isinstance(inner, dict):
-            load_val(inner.get("from"), path, frame_ctx)
-            load_val(inner.get("to"), path, frame_ctx)
+            load_val(inner.get("from"), path, frame_ctx, lambda_vars)
+            load_val(inner.get("to"), path, frame_ctx, lambda_vars)
         return
     if key == "any_of":
-        load_set_spec(inner, path, frame_ctx)
+        load_set_spec(inner, path, frame_ctx, lambda_vars)
         return
     if key == "matching":
-        load_set_spec(inner, path, frame_ctx)
+        load_set_spec(inner, path, frame_ctx, lambda_vars)
         return
     if key in {"memory", "collected_reactions", "gate_mounted", "set"}:
         return
@@ -2705,6 +2911,9 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
             raise LoadError(f"{path}: seq.effect.heal 缺必填参数 {sorted(missing)}")
         if "investigator" in env:
             raise LoadError(f"{path}: seq.effect.heal 禁 investigator（用 target）")
+    elif fid == "seq.effect.attach":
+        if "target_most_clues_without" in env:
+            raise LoadError(f"{path}: seq.effect.attach 禁单卡糖键 target_most_clues_without（请用 select ... from location where !exists(...) max_by it.clues）")
 
 
 def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | None = None) -> None:
@@ -2782,7 +2991,7 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
     if key == "select":
         if not isinstance(val, dict):
             raise LoadError(f"{path}: select 须为对象")
-        extra_s = set(val) - {"bind_key", "mode", "quantity", "optional", "filter", "any_of", "options"}
+        extra_s = set(val) - {"bind_key", "mode", "quantity", "optional", "from", "options"}
         if extra_s:
             raise LoadError(f"{path}: select 未知键 {sorted(extra_s)}")
         if not isinstance(val.get("bind_key"), str) or not val["bind_key"]:
@@ -2792,9 +3001,9 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
             raise LoadError(f"{path}: select 未知 mode {mode!r}")
         if "optional" in val and not isinstance(val["optional"], bool):
             raise LoadError(f"{path}: select.optional 须为 bool")
-        spec_keys = [k for k in ("filter", "any_of", "options") if k in val]
+        spec_keys = [k for k in ("from", "options") if k in val]
         if len(spec_keys) != 1:
-            raise LoadError(f"{path}: select 须恰有 filter/any_of/options 之一")
+            raise LoadError(f"{path}: select 须恰有 from 或 options 之一")
         if mode == "assign":
             if "quantity" not in val:
                 raise LoadError(f"{path}: select(mode=assign) 必带 quantity")
@@ -2826,17 +3035,8 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
                     raise LoadError(f"{path}: select(mode=assign) 区间必须带 max 上限")
             else:
                 raise LoadError(f"{path}: 非法 select.quantity {q!r}")
-        if "filter" in val:
-            extra = set(val["filter"]) - CANDIDATE_KEYS
-            if extra:
-                raise LoadError(f"{path}: select.filter 未知键 {extra}")
-            load_set_spec(val["filter"], path, frame_ctx)
-        elif "any_of" in val:
-            for filt in val["any_of"]:
-                extra = set(filt) - CANDIDATE_KEYS
-                if extra:
-                    raise LoadError(f"{path}: select.any_of 未知键 {extra}")
-                load_set_spec(filt, path, frame_ctx)
+        if "from" in val:
+            load_set_spec(val["from"], path, frame_ctx)
         else:
             if not isinstance(val["options"], list) or not val["options"] or any(not isinstance(o, str) for o in val["options"]):
                 raise LoadError(f"{path}: select.options 须非空字符串数组")
@@ -2860,35 +3060,73 @@ def load_group(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] 
     load_eff(node, path, in_skill, frame_ctx)
 
 
-def load_set_spec(spec: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
+def load_set_spec(
+    spec: Any,
+    path: str,
+    frame_ctx: tuple[Any, ...] | None = None,
+    lambda_vars: frozenset[str] = frozenset(),
+) -> None:
     if spec is None or isinstance(spec, (str, int, bool)):
         return
     if isinstance(spec, list):
         for item in spec:
-            load_set_spec(item, path, frame_ctx)
+            load_set_spec(item, path, frame_ctx, lambda_vars)
         return
     if not isinstance(spec, dict):
         raise LoadError(f"{path}: 非法集合 {spec!r}")
+    if len(spec) == 1:
+        only_k = next(iter(spec))
+        only_v = spec[only_k]
+        if only_k in {"set_union", "set_intersect"}:
+            if not isinstance(only_v, list) or len(only_v) < 2:
+                raise LoadError(f"{path}: {only_k} 须至少 2 项")
+            for item in only_v:
+                load_set_spec(item, path, frame_ctx, lambda_vars)
+            return
+        if only_k == "set_diff":
+            if not isinstance(only_v, dict) or set(only_v) != {"from", "exclude"}:
+                raise LoadError(f"{path}: set_diff 须含 from 与 exclude")
+            load_set_spec(only_v["from"], path, frame_ctx, lambda_vars)
+            load_set_spec(only_v["exclude"], path, frame_ctx, lambda_vars)
+            return
+        if only_k == "filter_where":
+            if not isinstance(only_v, dict) or set(only_v) != {"over", "bind", "pred"}:
+                raise LoadError(f"{path}: filter_where 须含 over/bind/pred")
+            if not isinstance(only_v["bind"], str) or not only_v["bind"]:
+                raise LoadError(f"{path}: filter_where.bind 须非空字符串")
+            load_set_spec(only_v["over"], path, frame_ctx, lambda_vars)
+            load_cond(only_v["pred"], path, frame_ctx, lambda_vars | {only_v["bind"]})
+            return
+        if only_k == "extrema":
+            if not isinstance(only_v, dict) or set(only_v) != {"over", "bind", "order", "by"}:
+                raise LoadError(f"{path}: extrema 须含 over/bind/order/by")
+            if not isinstance(only_v["bind"], str) or not only_v["bind"]:
+                raise LoadError(f"{path}: extrema.bind 须非空字符串")
+            if only_v["order"] not in {"max", "min"}:
+                raise LoadError(f"{path}: extrema.order 须为 max 或 min")
+            load_set_spec(only_v["over"], path, frame_ctx, lambda_vars)
+            load_val(only_v["by"], path, frame_ctx, lambda_vars | {only_v["bind"]})
+            return
     if set(spec) == {"matching"}:
-        load_set_spec(spec["matching"], path, frame_ctx)
+        load_set_spec(spec["matching"], path, frame_ctx, lambda_vars)
         return
     if "any_of" in spec and len(spec) == 1:
-        load_set_spec(spec["any_of"], path, frame_ctx)
+        load_set_spec(spec["any_of"], path, frame_ctx, lambda_vars)
         return
-    if set(spec) <= {"memory", "key"} or "memory" in spec or "step" in spec or "ref" in spec or "each_in" in spec or "location_of" in spec:
-        load_val(spec, path, frame_ctx)
+    if set(spec) <= {"memory", "key"} or "memory" in spec or "step" in spec or "ref" in spec or "var" in spec or "each_in" in spec or "location_of" in spec or "connected_to" in spec:
+        load_val(spec, path, frame_ctx, lambda_vars)
         return
     extra = set(spec) - CANDIDATE_KEYS - {"set", "cards_in_hand_of", "collected_reactions"}
     if extra:
         raise LoadError(f"{path}: 集合未知键 {extra}")
     for key, val in spec.items():
-        if key in {"at", "in", "owned_by", "owns", "controlled_by", "controls", "host", "other_than", "engaged_with", "nearest_by_path_from", "farthest_by_path_from", "matching_skill"}:
-            load_val(val, path, frame_ctx) if not (isinstance(val, dict) and ("entity" in val or "matching" in val or "set" in val)) else load_set_spec(val, path, frame_ctx)
+        if key in {"at", "in", "owned_by", "owns", "controlled_by", "controls", "host", "other_than", "engaged_with", "attached_to", "nearest_by_path_from", "farthest_by_path_from", "matching_skill"}:
+            load_val(val, path, frame_ctx, lambda_vars) if not (isinstance(val, dict) and ("entity" in val or "matching" in val or "set" in val or set(val) <= SET_ALGEBRA_KEYS)) else load_set_spec(val, path, frame_ctx, lambda_vars)
         elif key == "shortest_distance_eq" and isinstance(val, dict):
-            load_val(val.get("to"), path, frame_ctx)
-            load_val(val.get("equals"), path, frame_ctx)
+            load_val(val.get("to"), path, frame_ctx, lambda_vars)
+            load_val(val.get("equals"), path, frame_ctx, lambda_vars)
         elif key in {"printed_prey", "prey_only_legal", "prey_redirect", "designated_patrol_target"} and isinstance(val, dict):
-            load_val(val.get("of"), path, frame_ctx)
+            load_val(val.get("of"), path, frame_ctx, lambda_vars)
 
 
 def load_env_value(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
@@ -2901,12 +3139,12 @@ def load_env_value(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None
             load_env_value(item, path, frame_ctx)
         return
     if isinstance(val, dict):
-        if len(val) == 1 and next(iter(val)) in {
-            "lit", "ref", "step", "location_of", "controller_of", "zone_of", "zone_class",
+        if len(val) == 1 and next(iter(val)) in ({
+            "lit", "ref", "step", "var", "location_of", "controller_of", "zone_of", "zone_class",
             "threat_area_of", "connecting_to", "connected_to", "top_card", "prey_designated_target",
             "each_in", "count", "add", "mul", "sub", "memory", "proj", "char", "causing",
             "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set",
-        }:
+        } | SET_ALGEBRA_KEYS):
             load_val(val, path, frame_ctx)
             return
         for item in val.values():

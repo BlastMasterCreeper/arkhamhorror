@@ -46,12 +46,12 @@ Bool       = "true" | "false"
 运算符（最长匹配）：
 
 ```text
-&&   ||   !   ==   !=   <   <=   >   >=   ..
-+    -    *    .
+&&   ||   !   ==   !=   <   <=   >   >=   ..   =>
++    -    *    .    |    &    \
 :    ,    ( )  { }  [ ]
 ```
 
-`=` 只用于 `let`。`..` 用于 `select` 的数量区间（如 `1..3` / `0..*`）。流程 id 由词法一次识别为 `FlowId`，其中的 `.` 不是字段访问。
+`=` 只用于 `let`。`..` 用于 `select` 的数量区间（如 `1..3` / `0..*`）。`|` / `&` / `\`（同 `except`）用于集合并/交/差。`=>` 用于 `where` / `max_by` / `min_by` 显式谓词绑定名（默认 `it`）。流程 id 由词法一次识别为 `FlowId`，其中的 `.` 不是字段访问。
 
 保留字：
 
@@ -59,7 +59,7 @@ Bool       = "true" | "false"
 ability on when limit costs effects
 always success test_kind performing created exists
 let if else then and repeat until empty pass
-select from where
+select from where except max_by min_by
 once per unlimited group
 at in
 true false null
@@ -215,7 +215,7 @@ RelOp = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in"
 | `test_kind == investigation` | `{ "test_kind": "investigation" }` |
 | `created(prev) == 0` | `{ "created_eq": { "step": "prev", "n": 0 } }` |
 
-`!` 只否定条件。布尔字段写比较：`subject.exhausted == false`，不写 `!subject.exhausted`。集合非空/为空优先写 `exists(S)` / `!exists(S)`，编译为既有 `count` 比较，不增 JSON 节点。
+`!` 否定条件。已知布尔型实体投影（`revealed` / `exhausted` / `engaged` / `is_weakness` / `hidden` / `has_revelation` / `has_objective` 等）可直接作为条件原子（如 `it.revealed && !it.exhausted`，编译为 `eq(..., true)` / `not(eq(..., true))`），也可显式写 `== true` / `== false`。集合非空/为空优先写 `exists(S)` / `!exists(S)`，编译为既有 `count` 比较，不增 JSON 节点。
 
 例：
 
@@ -343,21 +343,32 @@ card in controller.hand
 
 ### 4.2 集合 `Set`
 
-集合是查询，不是候选。
+集合是查询，支持完整**两层布尔代数**（集合间 `|` 并、`&` 交、`\` / `except` 差 + 元素级 `where [x =>] <Cond>` 布尔谓词）与极值算子 `max_by` / `min_by`。优先级：`where` / `max_by` / `min_by`（最紧）→ `&` → `\` / `except` → `|`（最松），`(...)` 可改序。
 
 ```text
-Set = ( Entity | CardTypeEntity ) [ String ] [ FilterTail ]
-    | "each" "(" Set ")"
-    | BindName [ FilterTail ]
-    | "campaign_investigator_cards"   -- 本剧本该玩家可选的调查员卡
-    | "scenario_special_types"        -- 本场冒险设置给出的特殊标记种类
-    | "collected_reactions"           -- 本响应窗收集到的反应所在的牌
-    | "encounter_deck" | "encounter_discard"
-    | "set_aside"
-    | "transit" | "opening_weakness" | "mulligan_aside"
-    | "union" "(" Set { "," Set } ")"    -- 并集查询。编译 JSON `any_of` / `AnyOf`
-    | Call                            -- connected_to / each_in 意味的集合
-    | Expr                            -- 点号导航产出的集合（如 controller.location）
+Set        = SetUnion
+SetUnion   = SetDiff { "|" SetDiff }
+SetDiff    = SetInter { ("\\" | "except") SetInter }
+SetInter   = SetPostfix { "&" SetPostfix }
+
+SetPostfix = SetBase { PostfixOp }
+PostfixOp  = "." Field
+           | "where" [ Ident "=>" ] Cond            -- 默认绑定元素变量 it
+           | ("max_by" | "min_by") [ Ident "=>" ] Expr
+
+SetBase = "(" Set ")"
+        | ( Entity | CardTypeEntity ) [ String ] [ FilterTail ]
+        | "each" "(" Set ")"
+        | "union" "(" Set { "," Set } ")"           -- 并集兼容简写，等价 A | B
+        | BindName [ FilterTail ]
+        | "campaign_investigator_cards"             -- 本剧本该玩家可选的调查员卡
+        | "scenario_special_types"                  -- 本场冒险设置给出的特殊标记种类
+        | "collected_reactions"                     -- 本响应窗收集到的反应所在的牌
+        | "encounter_deck" | "encounter_discard"
+        | "set_aside"
+        | "transit" | "opening_weakness" | "mulligan_aside"
+        | Call                                      -- connected_to 等集合调用
+        | Expr                                      -- 点号导航或单实体（如 controller.location / subject）
 
 Entity         = investigator | enemy | location | card | region | amount_leg
 CardTypeEntity = asset | event | skill | treachery | agenda | act | scenario_reference
@@ -367,27 +378,28 @@ FilterTail = { FilterField }
 FilterField =
     "at" Expr
   | "in" Expr
+  | "attached_to" Expr
   | "exhausted" Bool
   | "engaged" Bool
   | "engaged_with" Expr
   | "traits" Traits
-  | "without_traits" "[" String { "," String } "]"   -- 编译 traits: { none: […] }
-  | "any_traits" "[" String { "," String } "]"       -- 编译 traits: { any: […] }
+  | "without_traits" "[" String { "," String } "]"   -- 兼容简写，脱糖为 filter_where
+  | "any_traits" "[" String { "," String } "]"       -- 兼容简写，脱糖为 filter_where
   | "keywords" "[" String { "," String } "]"
-  | "keyword_exclude" "[" String { "," String } "]"
+  | "keyword_exclude" "[" String { "," String } "]"  -- 兼容简写，脱糖为 filter_where
   | "card_types" "[" String { "," String } "]"
   | "owned_by" Expr
   | "owns" Expr
   | "controlled_by" Expr
   | "controls" Expr
   | "host" Expr
-  | "other_than" Expr
+  | "other_than" Expr                                -- 兼容简写，脱糖为 set_diff
   | "revealed" Bool
   | "card_code" String
-  | "has_revelation" Bool              -- 印刷显现
-  | "no_enemies" Bool                  -- 无敌人地点：该地点上没有敌人
-  | "no_investigators" Bool            -- 空地点：该地点上没有调查员
-  | "max_remaining_sanity" Int         -- 调查员剩余神智上限
+  | "has_revelation" Bool                            -- 兼容简写，脱糖为 filter_where
+  | "no_enemies" Bool                                -- 兼容简写，脱糖为 filter_where
+  | "no_investigators" Bool                          -- 兼容简写，脱糖为 filter_where
+  | "max_remaining_sanity" Int                       -- 兼容简写，脱糖为 filter_where
   | "matching_skill" Expr
   | "nearest" "from" Expr             -- 编译 nearest_by_path_from
   | "farthest" "from" Expr            -- 编译 farthest_by_path_from
@@ -397,20 +409,18 @@ FilterField =
   | "designated_patrol_target" "(" Expr ")"
 ```
 
-编译：
+编译与推荐写法：
 
-- `investigator` → `{ "matching": { "entity": "investigator" } }`
-- **一等卡牌类型名词**：`asset in play controlled_by controller` → `{ "entity": "card", "card_types": ["asset"], "zones": ["play"], "controlled_by": { "ref": "controller" } }`。`event` / `skill` / `treachery` / `agenda` / `act` / `scenario_reference` 同形；裸出现在比较或标量参数位（如 `subject.card_type == treachery`、`to: scenario_reference`）时仍作字面量
-- **内联卡号选择器**：实体词或卡牌类型词后紧跟字符串字面量，即 `card_code` 过滤。例如 `location "01112"` → `{ "entity": "location", "card_code": "01112" }`；`asset "01514" in play` → `{ "entity": "card", "card_types": ["asset"], "card_code": "01514", "zones": ["play"] }`
-- **特性极性**：`traits ["Ally"]` 要求具备特性；`without_traits ["Elite"]` 编译为 `"traits": { "none": ["Elite"] }`（源程序无需手写 JSON 花括号）；`any_traits ["Tome", "Spell"]` 编译为 `"traits": { "any": ["Tome", "Spell"] }`；可叠加组合
-- `investigator at subject.location` → 先查 `subject` 所在地点，再查该地点上的调查员
-- `enemy at controller.location without_traits ["Elite"]` → 点号表达式无需额外括号即可继续接过滤尾
-- `location distance_to(L) == 1` → 与 `L` 一跳相连的地点
-- `source in hand` → 这张牌在手牌区
-- `controller.deck` → `{ "each_in": { "entity": "region", "zones": ["investigator_deck"], "host": { "ref": "controller" } } }`
-- `card in controller.deck` → 先查出该区域对象，再取其中的牌
-- `owned_by E` / `E.owner` → 所有权过滤与反查
-- `each(S)` → `{ "each_in": S }`；若 `S` 已是集合表达式，`each` 可省略
+- **集合布尔代数**：`A | B` → `{"set_union": [A, B]}`；`A & B` → `{"set_intersect": [A, B]}`；`A \ B` 或 `A except B` → `{"set_diff": {"from": A, "exclude": B}}`。
+- **元素布尔谓词 `where`**：`S where P` → `{"filter_where": {"over": S, "bind": "it", "pred": P}}`，谓词内 `it`（或显式 `x => ...`）编译为词法变量 `{"var": "it"}`，不污染能力级 `memory`：
+  - `location where it.revealed && !exists(enemy at it)`
+  - `enemy engaged_with step.investigator where !it.exhausted && !("massive" in it.keywords)`
+  - `asset in controller.hand where ("Item" in it.traits || "Ally" in it.traits) && it.cost <= 3`
+  - 双层嵌套需要同时引用外/内层元素时写显式绑定：`location where loc => exists(enemy at loc where e => e.enemy_fight > loc.shroud)`
+- **极值 `max_by` / `min_by`**：`S max_by E` → `{"extrema": {"over": S, "bind": "it", "order": "max", "by": E}}`（平手保留集合，接 `select` 自动裁决平手），如 `location where !exists(card "01174" attached_to it) max_by it.clues`。
+- **兼容简写脱糖**：旧简写 `union(...)` / `other_than` / `without_traits` / `any_traits` / `keyword_exclude` / `no_enemies` / `no_investigators` / `max_remaining_sanity` / `has_revelation` 仍受解析器支持，但一律在编译期脱糖为规范 `set_union` / `set_diff` / `filter_where`，保持 JSON AST 极简正交。
+- **一等卡牌类型名词与内联卡号**：`asset "01514" in play controlled_by controller` → `{ "entity": "card", "card_types": ["asset"], "card_code": "01514", "zones": ["play"], "controlled_by": { "ref": "controller" } }`。
+- **空间与归属**：`at`、`in`、`attached_to`、`owned_by`/`E.owner`、`controlled_by`/`E.controller`、`E.hand`/`E.deck`/`E.discard`/`E.threat_area`、`each(S)`。
 
 `nearest from x` 是 `nearest_by_path_from` 的可读写法，不是新算子。
 
@@ -688,13 +698,17 @@ then seq.advance()
 | 源程序 | JSON |
 |---|---|
 | `let n = E` | `{ "query": { "bind_key": "n", "val": E } }` |
-| `select n from S` | `{ "select": { "bind_key": "n", "filter": S } }`（默认 `mode="pick"`、`exact 1`、`optional=false` 省略） |
-| `select optional n from S` | `{ "select": { "bind_key": "n", "optional": true, "filter": S } }` |
-| `select N n from S` | `{ "select": { "bind_key": "n", "quantity": { "exact": N }, "filter": S } }` |
-| `select any n from S` | `{ "select": { "bind_key": "n", "quantity": { "min": { "lit": 0 } }, "optional": true, "filter": S } }` |
-| `select assign up_to 5 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "min": { "lit": 0 }, "max": { "lit": 5 } }, "optional": true, "filter": S } }` |
-| `select assign 2 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "exact": { "lit": 2 } }, "filter": S } }` |
-| `union(A, B)` | `{ "any_of": [A, B] }` |
+| `select n from S` | `{ "select": { "bind_key": "n", "from": S } }`（默认 `mode="pick"`、`exact 1`、`optional=false` 省略；`from` 接受任意 `SetExpr`） |
+| `select optional n from S` | `{ "select": { "bind_key": "n", "optional": true, "from": S } }` |
+| `select N n from S` | `{ "select": { "bind_key": "n", "quantity": { "exact": N }, "from": S } }` |
+| `select any n from S` | `{ "select": { "bind_key": "n", "quantity": { "min": { "lit": 0 } }, "optional": true, "from": S } }` |
+| `select assign up_to 5 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "min": { "lit": 0 }, "max": { "lit": 5 } }, "optional": true, "from": S } }` |
+| `select assign 2 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "exact": { "lit": 2 } }, "from": S } }` |
+| `A \| B` / `union(A, B)` | `{ "set_union": [A, B] }` |
+| `A & B` | `{ "set_intersect": [A, B] }` |
+| `A \ B` / `A except B` | `{ "set_diff": { "from": A, "exclude": B } }` |
+| `S where [x =>] P` | `{ "filter_where": { "over": S, "bind": "it"\|"x", "pred": P } }` |
+| `S max_by [x =>] E` / `min_by` | `{ "extrema": { "over": S, "bind": "it"\|"x", "order": "max"\|"min", "by": E } }` |
 | `seq.foo(a: 1)` | `{ "flow": { "flow_id": "seq.foo", "env": { "a": 1 } } }` |
 | `if C { T } else { E }` | `{ "if": … }`；块内多语句 → `seq` |
 | `A then B` | `{ "then": { "before": A, "then": B } }` |
@@ -984,62 +998,64 @@ ability hunter:move : keyword {
     {
       "select": {
         "bind_key": "one_step",
-        "filter": {
-          "entity": "location",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "shortest_distance_eq": {
-                "to": {
-                  "each_in": {
-                    "entity": "location",
-                    "at": {
-                      "step": "subject"
+        "from": {
+          "each_in": {
+            "entity": "location",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "shortest_distance_eq": {
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "step": "subject"
+                      }
                     }
+                  },
+                  "equals": {
+                    "lit": 1
                   }
-                },
-                "equals": {
-                  "lit": 1
                 }
-              }
-            }
-          },
-          "in": {
-            "connected_to": {
-              "memory": {
-                "key": "targets"
-              }
-            }
-          },
-          "shortest_distance_eq": {
-            "to": {
-              "memory": {
-                "key": "targets"
               }
             },
-            "equals": {
-              "sub": [
-                {
-                  "shortest_distance": {
-                    "from": {
-                      "each_in": {
-                        "entity": "location",
-                        "at": {
-                          "step": "subject"
+            "in": {
+              "connected_to": {
+                "memory": {
+                  "key": "targets"
+                }
+              }
+            },
+            "shortest_distance_eq": {
+              "to": {
+                "memory": {
+                  "key": "targets"
+                }
+              },
+              "equals": {
+                "sub": [
+                  {
+                    "shortest_distance": {
+                      "from": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "step": "subject"
+                          }
+                        }
+                      },
+                      "to": {
+                        "memory": {
+                          "key": "targets"
                         }
                       }
-                    },
-                    "to": {
-                      "memory": {
-                        "key": "targets"
-                      }
                     }
+                  },
+                  {
+                    "lit": 1
                   }
-                },
-                {
-                  "lit": 1
-                }
-              ]
+                ]
+              }
             }
           }
         }

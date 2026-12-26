@@ -1083,7 +1083,7 @@ ability free:0 : free {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    select picked_enemy from enemy at controller.location without_traits ["Elite"]
+    select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
     seq.effect.evade(
       mode: auto,
       enemy: picked_enemy,
@@ -1212,7 +1212,7 @@ ability action:0 : action {
     )
   }
   effects {
-    select heal_target from union(investigator at controller.location, asset at controller.location traits ["Ally"])
+    select heal_target from (investigator at controller.location) | (asset at controller.location traits ["Ally"])
     seq.effect.heal(
       kind: damage,
       amount: 1,
@@ -1305,7 +1305,7 @@ ability play:0 : play {
     ) {
       in_st_7 {
         if success {
-          select assign 2 clue_shares from union(controller.location, location distance_to(controller.location) == 1)
+          select assign 2 clue_shares from controller.location | (location distance_to(controller.location) == 1)
           seq.replace.instead(
             target_kind: default_discover_clue,
             replacement: seq.effect.discover_clue,
@@ -1998,7 +1998,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    select picked_location from union(controller.location, location distance_to(controller.location) == 1)
+    select picked_location from controller.location | (location distance_to(controller.location) == 1)
     seq.effect.deal(
       kind: damage,
       amount: 3,
@@ -2104,10 +2104,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = union(
-      location "01130" revealed true,
-      location "01131" revealed true
-    )
+    let spawn_legal = (location "01130" | location "01131") where it.revealed
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -2271,7 +2268,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location revealed true no_investigators true
+    let spawn_legal = location where it.revealed && !exists(investigator at it)
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -3058,7 +3055,7 @@ ability reaction:0 : reaction {
     )
   }
   effects {
-    select divert_enemy from enemy at controller.location other_than subject
+    select divert_enemy from (enemy at controller.location) \ subject
     seq.replace.instead(
       target_kind: attack_damage,
       sequence: current,
@@ -3926,7 +3923,7 @@ ability action:0 : action {
     )
   }
   effects {
-    select target_deck from union(each(investigator).deck, region in encounter_deck)
+    select target_deck from each(investigator).deck | (region in encounter_deck)
     seq.effect.search(
       mode: look_at,
       investigator: controller,
@@ -3976,7 +3973,7 @@ ability free:0 : free {
     )
   }
   effects {
-    select target_deck from union(each(investigator).deck, region in encounter_deck)
+    select target_deck from each(investigator).deck | (region in encounter_deck)
     seq.effect.search(
       mode: look_at,
       investigator: controller,
@@ -4559,7 +4556,7 @@ ability action:0 : action {
           op: add,
           value: 1
         )
-        if count(enemy engaged_with controller) == 1 && !exists(enemy engaged_with controller other_than picked_enemy) {
+        if count(enemy engaged_with controller) == 1 && !exists((enemy engaged_with controller) \ picked_enemy) {
           register(
             bearer: controller,
             lifetime: duration,
@@ -4855,7 +4852,7 @@ ability play:0 : play {
       scope: all_engaged
     )
     and {
-      select picked_location from location revealed true no_enemies true
+      select picked_location from location where it.revealed && !exists(enemy at it)
       seq.effect.move(
         move_kind: move_to,
         subject_kind: investigator,
@@ -5134,7 +5131,7 @@ ability play:0 : play {
   on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
 
   effects {
-    select picked_enemy from enemy at controller.location without_traits ["Elite"]
+    select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
     register(
       bearer: picked_enemy,
       lifetime: duration,
@@ -5884,7 +5881,7 @@ ability revelation:0 : revelation {
     } else {
       seq.effect.search(
         investigator: triggerer,
-        deck: union(encounter_deck, encounter_discard),
+        deck: encounter_deck | encounter_discard,
         trait: "Cultist",
         pick: 1,
         outcome: draw
@@ -5961,7 +5958,10 @@ ability revelation:0 : revelation {
   on seq.perform resolve
 
   effects {
-    seq.effect.attach(card: source, target_most_clues_without: "01174")
+    select target_loc from location
+      where !exists(card "01174" attached_to it)
+      max_by it.clues
+    seq.effect.attach(card: source, target: target_loc)
   }
 }
 ```
@@ -6259,7 +6259,7 @@ ability spawn:0 : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location revealed true no_investigators true
+    let spawn_legal = location where it.revealed && !exists(investigator at it)
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -6316,7 +6316,7 @@ ability constant:0 : constant {
 ability constant:0 : constant {
   on seq.perform resolve
 
-  when exists(investigator engaged_with source max_remaining_sanity 4)
+  when exists(investigator engaged_with source where it.remaining_sanity <= 4)
   effects {
     register(
       bearer: source,
@@ -6500,7 +6500,7 @@ ability forced:1 : forced {
   on seq.round step round_ends at
 
   effects {
-    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at union(location "01112", location "01115")
+    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at (location "01112" | location "01115")
     if exists(ghouls_in_hall_or_parlor) {
       transfer_marker(
         kind: doom,
@@ -6676,12 +6676,10 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    let house_locations = union(
-      card "01112" in set_aside,
-      card "01113" in set_aside,
-      card "01114" in set_aside,
-      card "01115" in set_aside
-    )
+    let house_locations = (card "01112" in set_aside)
+      | (card "01113" in set_aside)
+      | (card "01114" in set_aside)
+      | (card "01115" in set_aside)
     move_card(card: house_locations, to: play)
     if exists(enemy at location "01111") {
       seq.effect.discard_card(

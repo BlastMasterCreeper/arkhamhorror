@@ -129,8 +129,7 @@ ability framework:setup_01 : forced {
 
   effects {
     let already_placed = investigator in play_area
-    select picked_investigator from campaign_investigator_cards
-      other_than already_placed
+    select picked_investigator from campaign_investigator_cards \ already_placed
     move_card(card: picked_investigator, to: play_area)
   }
 }
@@ -735,9 +734,9 @@ ability framework:enemy_3_3 : forced {
   on seq.enemy step engaged_attacks resolve
 
   effects {
-    repeat until !exists(enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]) {
+    repeat until !exists(enemy engaged_with step.investigator where !it.exhausted && !("massive" in it.keywords)) {
       {
-        select attack_order from enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]
+        select attack_order from enemy engaged_with step.investigator where !it.exhausted && !("massive" in it.keywords)
         seq.enemy.attack(
           attack_kind: phase,
           enemy: attack_order,
@@ -1038,10 +1037,8 @@ ability framework:mulligan : forced {
       }
     }
     then {
-      let set_aside_together = union(
-        card in step.investigator.opening_weakness,
-        card in step.investigator.mulligan_aside
-      )
+      let set_aside_together = (card in step.investigator.opening_weakness)
+        | (card in step.investigator.mulligan_aside)
       if !exists(set_aside_together) {
         empty
       } else {
@@ -1119,9 +1116,7 @@ ability framework:effect_revelation : forced {
   on seq.effect.revelation resolve
 
   effects {
-    let hand_revelations = card
-      in step.investigator.hand
-      has_revelation true
+    let hand_revelations = card in step.investigator.hand where it.has_revelation
     if !exists(hand_revelations) {
       empty
     } else {
@@ -1380,7 +1375,7 @@ ability action:engage : action {
 
   when controller == active_investigator
   effects {
-    select picked_enemy from enemy at controller.location keyword_exclude ["massive"]
+    select picked_enemy from enemy at controller.location where !("massive" in it.keywords)
     seq.engage(
       mode: effect,
       placement: enter_threat,

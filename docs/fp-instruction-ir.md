@@ -130,7 +130,7 @@ ability spawn:empty : instruction {
 
   when subject == source
   effects {
-    let spawn_legal = location revealed true no_investigators true
+    let spawn_legal = location where it.revealed && !exists(investigator at it)
     register(
       divert: spawn_at,
       lifetime: while_in_play,
@@ -151,7 +151,7 @@ ability spawn:farthest_empty : instruction {
 
   when subject == source
   effects {
-    let spawn_empty = location revealed true no_investigators true
+    let spawn_empty = location where it.revealed && !exists(investigator at it)
     let spawn_legal = location in spawn_empty farthest from each(investigator).location
     register(
       divert: spawn_at,

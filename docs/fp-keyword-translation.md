@@ -387,62 +387,64 @@
     {
       "select": {
         "bind_key": "hunter_step",
-        "filter": {
-          "entity": "location",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "shortest_distance_eq": {
-                "to": {
-                  "each_in": {
-                    "entity": "location",
-                    "at": {
-                      "step": "subject"
+        "from": {
+          "each_in": {
+            "entity": "location",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "shortest_distance_eq": {
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "step": "subject"
+                      }
                     }
+                  },
+                  "equals": {
+                    "lit": 1
                   }
-                },
-                "equals": {
-                  "lit": 1
                 }
-              }
-            }
-          },
-          "in": {
-            "connected_to": {
-              "memory": {
-                "key": "hunter_targets"
-              }
-            }
-          },
-          "shortest_distance_eq": {
-            "to": {
-              "memory": {
-                "key": "hunter_targets"
               }
             },
-            "equals": {
-              "sub": [
-                {
-                  "shortest_distance": {
-                    "from": {
-                      "each_in": {
-                        "entity": "location",
-                        "at": {
-                          "step": "subject"
+            "in": {
+              "connected_to": {
+                "memory": {
+                  "key": "hunter_targets"
+                }
+              }
+            },
+            "shortest_distance_eq": {
+              "to": {
+                "memory": {
+                  "key": "hunter_targets"
+                }
+              },
+              "equals": {
+                "sub": [
+                  {
+                    "shortest_distance": {
+                      "from": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "step": "subject"
+                          }
+                        }
+                      },
+                      "to": {
+                        "memory": {
+                          "key": "hunter_targets"
                         }
                       }
-                    },
-                    "to": {
-                      "memory": {
-                        "key": "hunter_targets"
-                      }
                     }
+                  },
+                  {
+                    "lit": 1
                   }
-                },
-                {
-                  "lit": 1
-                }
-              ]
+                ]
+              }
             }
           }
         }
@@ -651,11 +653,13 @@
     {
       "select": {
         "bind_key": "patrol_target",
-        "filter": {
-          "entity": "location",
-          "designated_patrol_target": {
-            "of": {
-              "step": "subject"
+        "from": {
+          "each_in": {
+            "entity": "location",
+            "designated_patrol_target": {
+              "of": {
+                "step": "subject"
+              }
             }
           }
         }
@@ -688,62 +692,64 @@
             {
               "select": {
                 "bind_key": "patrol_step",
-                "filter": {
-                  "entity": "location",
-                  "at": {
-                    "each_in": {
-                      "entity": "location",
-                      "shortest_distance_eq": {
-                        "to": {
-                          "each_in": {
-                            "entity": "location",
-                            "at": {
-                              "step": "subject"
+                "from": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "shortest_distance_eq": {
+                          "to": {
+                            "each_in": {
+                              "entity": "location",
+                              "at": {
+                                "step": "subject"
+                              }
                             }
+                          },
+                          "equals": {
+                            "lit": 1
                           }
-                        },
-                        "equals": {
-                          "lit": 1
                         }
-                      }
-                    }
-                  },
-                  "in": {
-                    "connected_to": {
-                      "memory": {
-                        "key": "patrol_target"
-                      }
-                    }
-                  },
-                  "shortest_distance_eq": {
-                    "to": {
-                      "memory": {
-                        "key": "patrol_target"
                       }
                     },
-                    "equals": {
-                      "sub": [
-                        {
-                          "shortest_distance": {
-                            "from": {
-                              "each_in": {
-                                "entity": "location",
-                                "at": {
-                                  "step": "subject"
+                    "in": {
+                      "connected_to": {
+                        "memory": {
+                          "key": "patrol_target"
+                        }
+                      }
+                    },
+                    "shortest_distance_eq": {
+                      "to": {
+                        "memory": {
+                          "key": "patrol_target"
+                        }
+                      },
+                      "equals": {
+                        "sub": [
+                          {
+                            "shortest_distance": {
+                              "from": {
+                                "each_in": {
+                                  "entity": "location",
+                                  "at": {
+                                    "step": "subject"
+                                  }
+                                }
+                              },
+                              "to": {
+                                "memory": {
+                                  "key": "patrol_target"
                                 }
                               }
-                            },
-                            "to": {
-                              "memory": {
-                                "key": "patrol_target"
-                              }
                             }
+                          },
+                          {
+                            "lit": 1
                           }
-                        },
-                        {
-                          "lit": 1
-                        }
-                      ]
+                        ]
+                      }
                     }
                   }
                 }
@@ -2385,19 +2391,21 @@
             {
               "select": {
                 "bind_key": "flee_location",
-                "filter": {
-                  "entity": "location",
-                  "shortest_distance_eq": {
-                    "to": {
-                      "each_in": {
-                        "entity": "location",
-                        "at": {
-                          "step": "subject"
+                "from": {
+                  "each_in": {
+                    "entity": "location",
+                    "shortest_distance_eq": {
+                      "to": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "step": "subject"
+                          }
                         }
+                      },
+                      "equals": {
+                        "lit": 1
                       }
-                    },
-                    "equals": {
-                      "lit": 1
                     }
                   }
                 }

@@ -521,17 +521,19 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
-            }
-          },
-          "exhausted": true
+            },
+            "exhausted": true
+          }
         }
       }
     },
@@ -580,22 +582,24 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
     {
       "select": {
         "bind_key": "picked_firearm",
-        "filter": {
-          "entity": "card",
-          "card_types": [
-            "asset"
-          ],
-          "traits": [
-            "Firearm"
-          ],
-          "controlled_by": {
-            "each_in": {
-              "entity": "investigator",
-              "at": {
-                "each_in": {
-                  "entity": "location",
-                  "at": {
-                    "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "card_types": [
+              "asset"
+            ],
+            "traits": [
+              "Firearm"
+            ],
+            "controlled_by": {
+              "each_in": {
+                "entity": "investigator",
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
                   }
                 }
               }
@@ -652,13 +656,15 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -1085,13 +1091,15 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -1766,13 +1774,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -1949,13 +1959,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -2072,13 +2084,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -2419,13 +2433,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -2498,20 +2514,39 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "filter_where": {
+            "over": {
+              "each_in": {
+                "entity": "enemy",
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "bind": "it",
+            "pred": {
+              "not": {
+                "includes": [
+                  {
+                    "proj": {
+                      "of": {
+                        "var": "it"
+                      },
+                      "field": "traits"
+                    }
+                  },
+                  {
+                    "lit": "Elite"
+                  }
+                ]
               }
             }
-          },
-          "traits": {
-            "none": [
-              "Elite"
-            ]
           }
         }
       }
@@ -2836,36 +2871,42 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "heal_target",
-        "any_of": [
-          {
-            "entity": "investigator",
-            "at": {
+        "from": {
+          "set_union": [
+            {
               "each_in": {
-                "entity": "location",
+                "entity": "investigator",
                 "at": {
-                  "ref": "controller"
-                }
-              }
-            }
-          },
-          {
-            "entity": "card",
-            "card_types": [
-              "asset"
-            ],
-            "at": {
-              "each_in": {
-                "entity": "location",
-                "at": {
-                  "ref": "controller"
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
                 }
               }
             },
-            "traits": [
-              "Ally"
-            ]
-          }
-        ]
+            {
+              "each_in": {
+                "entity": "card",
+                "card_types": [
+                  "asset"
+                ],
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
+                },
+                "traits": [
+                  "Ally"
+                ]
+              }
+            }
+          ]
+        }
       }
     },
     {
@@ -3042,13 +3083,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
           }
         },
         "optional": true,
-        "filter": {
-          "entity": "amount_leg",
-          "in": {
-            "step": "legs"
-          },
-          "controlled_by": {
-            "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "amount_leg",
+            "in": {
+              "step": "legs"
+            },
+            "controlled_by": {
+              "ref": "controller"
+            }
           }
         }
       }
@@ -3147,30 +3190,36 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                               "lit": 2
                             }
                           },
-                          "any_of": [
-                            {
-                              "entity": "location",
-                              "at": {
-                                "ref": "controller"
-                              }
-                            },
-                            {
-                              "entity": "location",
-                              "shortest_distance_eq": {
-                                "to": {
-                                  "each_in": {
-                                    "entity": "location",
-                                    "at": {
-                                      "ref": "controller"
+                          "from": {
+                            "set_union": [
+                              {
+                                "each_in": {
+                                  "entity": "location",
+                                  "at": {
+                                    "ref": "controller"
+                                  }
+                                }
+                              },
+                              {
+                                "each_in": {
+                                  "entity": "location",
+                                  "shortest_distance_eq": {
+                                    "to": {
+                                      "each_in": {
+                                        "entity": "location",
+                                        "at": {
+                                          "ref": "controller"
+                                        }
+                                      }
+                                    },
+                                    "equals": {
+                                      "lit": 1
                                     }
                                   }
-                                },
-                                "equals": {
-                                  "lit": 1
                                 }
                               }
-                            }
-                          ]
+                            ]
+                          }
                         }
                       },
                       {
@@ -3468,13 +3517,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -3929,13 +3980,15 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "select": {
         "bind_key": "divert_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -4923,30 +4976,36 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_location",
-        "any_of": [
-          {
-            "entity": "location",
-            "at": {
-              "ref": "controller"
-            }
-          },
-          {
-            "entity": "location",
-            "shortest_distance_eq": {
-              "to": {
-                "each_in": {
-                  "entity": "location",
-                  "at": {
-                    "ref": "controller"
+        "from": {
+          "set_union": [
+            {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
+              }
+            },
+            {
+              "each_in": {
+                "entity": "location",
+                "shortest_distance_eq": {
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "ref": "controller"
+                      }
+                    }
+                  },
+                  "equals": {
+                    "lit": 1
                   }
                 }
-              },
-              "equals": {
-                "lit": 1
               }
             }
-          }
-        ]
+          ]
+        }
       }
     },
     {
@@ -5220,23 +5279,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "query": {
         "bind_key": "spawn_legal",
         "val": {
-          "each_in": {
-            "any_of": [
-              {
-                "each_in": {
-                  "entity": "location",
-                  "card_code": "01130",
-                  "revealed": true
+          "filter_where": {
+            "over": {
+              "set_union": [
+                {
+                  "each_in": {
+                    "entity": "location",
+                    "card_code": "01130"
+                  }
+                },
+                {
+                  "each_in": {
+                    "entity": "location",
+                    "card_code": "01131"
+                  }
                 }
-              },
-              {
-                "each_in": {
-                  "entity": "location",
-                  "card_code": "01131",
-                  "revealed": true
+              ]
+            },
+            "bind": "it",
+            "pred": {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "var": "it"
+                    },
+                    "field": "revealed"
+                  }
+                },
+                {
+                  "lit": true
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       }
@@ -5605,10 +5680,51 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "query": {
         "bind_key": "spawn_legal",
         "val": {
-          "each_in": {
-            "entity": "location",
-            "revealed": true,
-            "no_investigators": true
+          "filter_where": {
+            "over": {
+              "each_in": {
+                "entity": "location"
+              }
+            },
+            "bind": "it",
+            "pred": {
+              "all": [
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "var": "it"
+                        },
+                        "field": "revealed"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "count": {
+                        "set": {
+                          "each_in": {
+                            "entity": "investigator",
+                            "at": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "lit": 0
+                    }
+                  ]
+                }
+              ]
+            }
           }
         }
       }
@@ -6420,13 +6536,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -6484,13 +6602,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -6846,13 +6966,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -7001,13 +7123,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -7307,18 +7431,24 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "divert_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "set_diff": {
+            "from": {
+              "each_in": {
+                "entity": "enemy",
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
+                }
               }
+            },
+            "exclude": {
+              "step": "subject"
             }
-          },
-          "other_than": {
-            "step": "subject"
           }
         }
       }
@@ -7474,13 +7604,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -7756,22 +7888,24 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_item",
-        "filter": {
-          "entity": "card",
-          "in": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "investigator_discard"
-              ],
-              "host": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "investigator_discard"
+                ],
+                "host": {
+                  "ref": "controller"
+                }
               }
-            }
-          },
-          "traits": [
-            "Item"
-          ]
+            },
+            "traits": [
+              "Item"
+            ]
+          }
         }
       }
     },
@@ -8182,19 +8316,21 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "select": {
                 "bind_key": "picked_location",
                 "optional": true,
-                "filter": {
-                  "entity": "location",
-                  "shortest_distance_eq": {
-                    "to": {
-                      "each_in": {
-                        "entity": "location",
-                        "at": {
-                          "ref": "performing"
+                "from": {
+                  "each_in": {
+                    "entity": "location",
+                    "shortest_distance_eq": {
+                      "to": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "ref": "performing"
+                          }
                         }
+                      },
+                      "equals": {
+                        "lit": 1
                       }
-                    },
-                    "equals": {
-                      "lit": 1
                     }
                   }
                 }
@@ -8860,13 +8996,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -8967,16 +9105,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "discard_card",
-        "filter": {
-          "entity": "card",
-          "in": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "hand"
-              ],
-              "host": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -9156,13 +9296,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -9254,13 +9396,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -9597,25 +9741,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "target_deck",
-        "any_of": [
-          {
-            "entity": "region",
-            "zones": [
-              "investigator_deck"
-            ],
-            "host": {
+        "from": {
+          "set_union": [
+            {
               "each_in": {
-                "entity": "investigator"
+                "entity": "region",
+                "zones": [
+                  "investigator_deck"
+                ],
+                "host": {
+                  "each_in": {
+                    "entity": "investigator"
+                  }
+                }
+              }
+            },
+            {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "encounter_deck"
+                ]
               }
             }
-          },
-          {
-            "entity": "region",
-            "zones": [
-              "encounter_deck"
-            ]
-          }
-        ]
+          ]
+        }
       }
     },
     {
@@ -9744,25 +9894,31 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "target_deck",
-        "any_of": [
-          {
-            "entity": "region",
-            "zones": [
-              "investigator_deck"
-            ],
-            "host": {
+        "from": {
+          "set_union": [
+            {
               "each_in": {
-                "entity": "investigator"
+                "entity": "region",
+                "zones": [
+                  "investigator_deck"
+                ],
+                "host": {
+                  "each_in": {
+                    "entity": "investigator"
+                  }
+                }
+              }
+            },
+            {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "encounter_deck"
+                ]
               }
             }
-          },
-          {
-            "entity": "region",
-            "zones": [
-              "encounter_deck"
-            ]
-          }
-        ]
+          ]
+        }
       }
     },
     {
@@ -10080,16 +10236,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_spell",
-        "filter": {
-          "entity": "card",
-          "card_types": [
-            "asset"
-          ],
-          "traits": [
-            "Spell"
-          ],
-          "controlled_by": {
-            "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "card_types": [
+              "asset"
+            ],
+            "traits": [
+              "Spell"
+            ],
+            "controlled_by": {
+              "ref": "controller"
+            }
           }
         }
       }
@@ -10311,13 +10469,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -11296,13 +11456,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -11364,12 +11526,16 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           {
                             "count": {
                               "set": {
-                                "each_in": {
-                                  "entity": "enemy",
-                                  "engaged_with": {
-                                    "ref": "controller"
+                                "set_diff": {
+                                  "from": {
+                                    "each_in": {
+                                      "entity": "enemy",
+                                      "engaged_with": {
+                                        "ref": "controller"
+                                      }
+                                    }
                                   },
-                                  "other_than": {
+                                  "exclude": {
                                     "memory": {
                                       "key": "picked_enemy"
                                     }
@@ -11473,13 +11639,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -12001,13 +12169,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "investigator",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -12157,10 +12327,53 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             {
               "select": {
                 "bind_key": "picked_location",
-                "filter": {
-                  "entity": "location",
-                  "revealed": true,
-                  "no_enemies": true
+                "from": {
+                  "filter_where": {
+                    "over": {
+                      "each_in": {
+                        "entity": "location"
+                      }
+                    },
+                    "bind": "it",
+                    "pred": {
+                      "all": [
+                        {
+                          "eq": [
+                            {
+                              "proj": {
+                                "of": {
+                                  "var": "it"
+                                },
+                                "field": "revealed"
+                              }
+                            },
+                            {
+                              "lit": true
+                            }
+                          ]
+                        },
+                        {
+                          "eq": [
+                            {
+                              "count": {
+                                "set": {
+                                  "each_in": {
+                                    "entity": "enemy",
+                                    "at": {
+                                      "var": "it"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "lit": 0
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -12271,19 +12484,21 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             {
               "select": {
                 "bind_key": "picked_location",
-                "filter": {
-                  "entity": "location",
-                  "shortest_distance_eq": {
-                    "to": {
-                      "each_in": {
-                        "entity": "location",
-                        "at": {
-                          "ref": "controller"
+                "from": {
+                  "each_in": {
+                    "entity": "location",
+                    "shortest_distance_eq": {
+                      "to": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "ref": "controller"
+                          }
                         }
+                      },
+                      "equals": {
+                        "lit": 1
                       }
-                    },
-                    "equals": {
-                      "lit": 1
                     }
                   }
                 }
@@ -12399,13 +12614,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -12643,10 +12860,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "engaged_with": {
-            "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
           }
         }
       }
@@ -12816,10 +13035,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "engaged_with": {
-            "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
           }
         }
       }
@@ -13013,20 +13234,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "filter_where": {
+            "over": {
+              "each_in": {
+                "entity": "enemy",
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "bind": "it",
+            "pred": {
+              "not": {
+                "includes": [
+                  {
+                    "proj": {
+                      "of": {
+                        "var": "it"
+                      },
+                      "field": "traits"
+                    }
+                  },
+                  {
+                    "lit": "Elite"
+                  }
+                ]
               }
             }
-          },
-          "traits": {
-            "none": [
-              "Elite"
-            ]
           }
         }
       }
@@ -13212,13 +13452,15 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -13486,16 +13728,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                     ]
                   }
                 },
-                "filter": {
-                  "entity": "card",
-                  "in": {
-                    "each_in": {
-                      "entity": "region",
-                      "zones": [
-                        "hand"
-                      ],
-                      "host": {
-                        "ref": "controller"
+                "from": {
+                  "each_in": {
+                    "entity": "card",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "hand"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
@@ -14441,16 +14685,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                                         {
                                           "select": {
                                             "bind_key": "picked_card",
-                                            "filter": {
-                                              "entity": "card",
-                                              "in": {
-                                                "each_in": {
-                                                  "entity": "region",
-                                                  "zones": [
-                                                    "hand"
-                                                  ],
-                                                  "host": {
-                                                    "ref": "triggerer"
+                                            "from": {
+                                              "each_in": {
+                                                "entity": "card",
+                                                "in": {
+                                                  "each_in": {
+                                                    "entity": "region",
+                                                    "zones": [
+                                                      "hand"
+                                                    ],
+                                                    "host": {
+                                                      "ref": "triggerer"
+                                                    }
                                                   }
                                                 }
                                               }
@@ -14862,16 +15108,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           {
                             "select": {
                               "bind_key": "picked_asset",
-                              "filter": {
-                                "entity": "card",
-                                "card_types": [
-                                  "asset"
-                                ],
-                                "zones": [
-                                  "play"
-                                ],
-                                "controlled_by": {
-                                  "ref": "triggerer"
+                              "from": {
+                                "each_in": {
+                                  "entity": "card",
+                                  "card_types": [
+                                    "asset"
+                                  ],
+                                  "zones": [
+                                    "play"
+                                  ],
+                                  "controlled_by": {
+                                    "ref": "triggerer"
+                                  }
                                 }
                               }
                             }
@@ -15118,19 +15366,21 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             {
               "select": {
                 "bind_key": "nearest_cultist",
-                "filter": {
-                  "entity": "enemy",
-                  "zones": [
-                    "play"
-                  ],
-                  "traits": [
-                    "Cultist"
-                  ],
-                  "nearest_by_path_from": {
-                    "each_in": {
-                      "entity": "location",
-                      "at": {
-                        "ref": "triggerer"
+                "from": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ],
+                    "nearest_by_path_from": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "triggerer"
+                        }
                       }
                     }
                   }
@@ -15159,12 +15409,10 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 "env": {
                   "investigator": "triggerer",
                   "deck": {
-                    "each_in": {
-                      "any_of": [
-                        "encounter_deck",
-                        "encounter_discard"
-                      ]
-                    }
+                    "set_union": [
+                      "encounter_deck",
+                      "encounter_discard"
+                    ]
                   },
                   "trait": "Cultist",
                   "pick": 1,
@@ -15266,11 +15514,13 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                               {
                                 "select": {
                                   "bind_key": "picked_location",
-                                  "filter": {
-                                    "entity": "location",
-                                    "traits": [
-                                      "Central"
-                                    ]
+                                  "from": {
+                                    "each_in": {
+                                      "entity": "location",
+                                      "traits": [
+                                        "Central"
+                                      ]
+                                    }
                                   }
                                 }
                               },
@@ -15334,11 +15584,64 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
+      "select": {
+        "bind_key": "target_loc",
+        "from": {
+          "extrema": {
+            "over": {
+              "filter_where": {
+                "over": {
+                  "each_in": {
+                    "entity": "location"
+                  }
+                },
+                "bind": "it",
+                "pred": {
+                  "eq": [
+                    {
+                      "count": {
+                        "set": {
+                          "each_in": {
+                            "entity": "card",
+                            "card_code": "01174",
+                            "attached_to": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "lit": 0
+                    }
+                  ]
+                }
+              }
+            },
+            "bind": "it",
+            "order": "max",
+            "by": {
+              "char": {
+                "of": {
+                  "var": "it"
+                },
+                "name": "clues"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "flow": {
         "flow_id": "seq.effect.attach",
         "env": {
           "card": "source",
-          "target_most_clues_without": "01174"
+          "target": {
+            "memory": {
+              "key": "target_loc"
+            }
+          }
         }
       }
     }
@@ -15961,16 +16264,18 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             "lit": 4
           }
         },
-        "filter": {
-          "entity": "card",
-          "in": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "hand"
-              ],
-              "host": {
-                "ref": "triggerer"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "ref": "triggerer"
+                }
               }
             }
           }
@@ -16139,10 +16444,51 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "query": {
         "bind_key": "spawn_legal",
         "val": {
-          "each_in": {
-            "entity": "location",
-            "revealed": true,
-            "no_investigators": true
+          "filter_where": {
+            "over": {
+              "each_in": {
+                "entity": "location"
+              }
+            },
+            "bind": "it",
+            "pred": {
+              "all": [
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "var": "it"
+                        },
+                        "field": "revealed"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "count": {
+                        "set": {
+                          "each_in": {
+                            "entity": "investigator",
+                            "at": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "lit": 0
+                    }
+                  ]
+                }
+              ]
+            }
           }
         }
       }
@@ -16248,12 +16594,32 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "left": {
         "count": {
           "set": {
-            "each_in": {
-              "entity": "investigator",
-              "engaged_with": {
-                "ref": "source"
+            "filter_where": {
+              "over": {
+                "each_in": {
+                  "entity": "investigator",
+                  "engaged_with": {
+                    "ref": "source"
+                  }
+                }
               },
-              "max_remaining_sanity": 4
+              "bind": "it",
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "var": "it"
+                      },
+                      "name": "remaining_sanity"
+                    }
+                  },
+                  "op": "le",
+                  "right": {
+                    "lit": 4
+                  }
+                }
+              }
             }
           }
         }
@@ -16824,66 +17190,68 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                   {
                     "select": {
                       "bind_key": "ghoul_step",
-                      "filter": {
-                        "entity": "location",
-                        "at": {
-                          "each_in": {
-                            "entity": "location",
-                            "shortest_distance_eq": {
-                              "to": {
-                                "each_in": {
-                                  "entity": "location",
-                                  "at": {
-                                    "memory": {
-                                      "key": "ghoul"
-                                    }
-                                  }
-                                }
-                              },
-                              "equals": {
-                                "lit": 1
-                              }
-                            }
-                          }
-                        },
-                        "in": {
-                          "connected_to": {
-                            "memory": {
-                              "key": "parlor"
-                            }
-                          }
-                        },
-                        "shortest_distance_eq": {
-                          "to": {
-                            "memory": {
-                              "key": "parlor"
-                            }
-                          },
-                          "equals": {
-                            "sub": [
-                              {
-                                "shortest_distance": {
-                                  "from": {
-                                    "each_in": {
-                                      "entity": "location",
-                                      "at": {
-                                        "memory": {
-                                          "key": "ghoul"
-                                        }
+                      "from": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "each_in": {
+                              "entity": "location",
+                              "shortest_distance_eq": {
+                                "to": {
+                                  "each_in": {
+                                    "entity": "location",
+                                    "at": {
+                                      "memory": {
+                                        "key": "ghoul"
                                       }
                                     }
-                                  },
-                                  "to": {
-                                    "memory": {
-                                      "key": "parlor"
+                                  }
+                                },
+                                "equals": {
+                                  "lit": 1
+                                }
+                              }
+                            }
+                          },
+                          "in": {
+                            "connected_to": {
+                              "memory": {
+                                "key": "parlor"
+                              }
+                            }
+                          },
+                          "shortest_distance_eq": {
+                            "to": {
+                              "memory": {
+                                "key": "parlor"
+                              }
+                            },
+                            "equals": {
+                              "sub": [
+                                {
+                                  "shortest_distance": {
+                                    "from": {
+                                      "each_in": {
+                                        "entity": "location",
+                                        "at": {
+                                          "memory": {
+                                            "key": "ghoul"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "to": {
+                                      "memory": {
+                                        "key": "parlor"
+                                      }
                                     }
                                   }
+                                },
+                                {
+                                  "lit": 1
                                 }
-                              },
-                              {
-                                "lit": 1
-                              }
-                            ]
+                              ]
+                            }
                           }
                         }
                       }
@@ -16950,22 +17318,20 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "Ghoul"
             ],
             "at": {
-              "each_in": {
-                "any_of": [
-                  {
-                    "each_in": {
-                      "entity": "location",
-                      "card_code": "01112"
-                    }
-                  },
-                  {
-                    "each_in": {
-                      "entity": "location",
-                      "card_code": "01115"
-                    }
+              "set_union": [
+                {
+                  "each_in": {
+                    "entity": "location",
+                    "card_code": "01112"
                   }
-                ]
-              }
+                },
+                {
+                  "each_in": {
+                    "entity": "location",
+                    "card_code": "01115"
+                  }
+                }
+              ]
             }
           }
         }
@@ -17602,46 +17968,44 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "query": {
         "bind_key": "house_locations",
         "val": {
-          "each_in": {
-            "any_of": [
-              {
-                "each_in": {
-                  "entity": "card",
-                  "card_code": "01112",
-                  "zones": [
-                    "set_aside"
-                  ]
-                }
-              },
-              {
-                "each_in": {
-                  "entity": "card",
-                  "card_code": "01113",
-                  "zones": [
-                    "set_aside"
-                  ]
-                }
-              },
-              {
-                "each_in": {
-                  "entity": "card",
-                  "card_code": "01114",
-                  "zones": [
-                    "set_aside"
-                  ]
-                }
-              },
-              {
-                "each_in": {
-                  "entity": "card",
-                  "card_code": "01115",
-                  "zones": [
-                    "set_aside"
-                  ]
-                }
+          "set_union": [
+            {
+              "each_in": {
+                "entity": "card",
+                "card_code": "01112",
+                "zones": [
+                  "set_aside"
+                ]
               }
-            ]
-          }
+            },
+            {
+              "each_in": {
+                "entity": "card",
+                "card_code": "01113",
+                "zones": [
+                  "set_aside"
+                ]
+              }
+            },
+            {
+              "each_in": {
+                "entity": "card",
+                "card_code": "01114",
+                "zones": [
+                  "set_aside"
+                ]
+              }
+            },
+            {
+              "each_in": {
+                "entity": "card",
+                "card_code": "01115",
+                "zones": [
+                  "set_aside"
+                ]
+              }
+            }
+          ]
         }
       }
     },

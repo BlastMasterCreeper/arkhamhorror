@@ -543,10 +543,18 @@ EffIr =
       mode?: "pick" | "assign",           // 默认 "pick"（可省）；"assign" 产出 AmountPlan
       quantity?: QuantityIr,              // 默认 { exact: { lit: 1 } }（可省）；assign 必填
       optional?: bool,                    // 默认 false（可省）；允许空选/放弃（不触发零候选失败且永不自动确认非空）
-      spec: CandidatesIr                  // filter | any_of | options（assign 禁 options）
+      from?: SetExpr,                     // 任意布尔集合代数表达式（与 options 二选一）
+      options?: [String]                  // 选项枚举（assign 禁 options）
     }
-  // 取代旧节点 `Candidates`：直接承载选取基数、可选性与分摊上限/总额。文本 IR 不写 `Ask`。
+  // 取代旧节点 `Candidates`：直接承载选取基数、可选性与分摊上限/总额；`from` 与 `Query`/`Count`/`Repeat` 共享统一递归 `SetExpr`。
   // QuantityIr = { exact: Val } | { min: Val, max?: Val }（range 缺 max 表示无上限 `*`；assign 必须带 max）。
+  // SetExpr = { each_in: CandidateFilter } | NamedSet | { memory }
+  //         | { set_union: [SetExpr; ≥2] }
+  //         | { set_intersect: [SetExpr; ≥2] }
+  //         | { set_diff: { from: SetExpr, exclude: Val | SetExpr } }
+  //         | { filter_where: { over: SetExpr, bind: String, pred: Cond } }
+  //         | { extrema: { over: SetExpr, bind: String, order: "max" | "min", by: Val } }
+  // 谓词内词法变量用 `{ "var": bind }`，不污染能力级 `memory`。
   | Ask { ask_id, kind, bind_key, max_total?: i32, cont: EffIr }
   // 仅旧手写 JSON 兼容保留；文本编译装载形禁写 `Ask`，由 `Select` 驱动运行时确认。
   // 发起方结算 **only** on `flow` `seq.skill_test` 的 `inserts` (**ban** 其它 flow 的 inserts / nested `"st7"` / `env.st7_plan`)
@@ -557,7 +565,7 @@ CandidateFilter = {
   entity,                              // enemy|investigator|location|card|region|amount_leg
   at?: Val,                            // 候选是调查员/敌人/牌时：所在地点 ∈ 该地点或地点集合。候选是地点时：查出 at 所指实体的所在地点；at 若已是地点或地点集合，则候选 ∈ 该集合
   in?: Val,                            // 候选 ∈ 求值集合（含 connected_to）。候选是区域、in 是牌时：查出该牌所在区域
-  zones?, exhausted?, engaged?, engaged_with?: Val,
+  zones?, exhausted?, engaged?, engaged_with?: Val, attached_to?: Val,
   traits?, keywords?, keyword_exclude?, card_types?, card_code?,
   owned_by?: Val,                      // 所有权（候选是牌）
   owns?: Val,                          // 所有权反查（候选是调查员：拥有该牌的调查员）
@@ -611,7 +619,7 @@ CandidateFilter = {
 | `And` | 两侧 + After 整组优先 | 例：`{ "and": { "left": {flow}, "right": {flow} } }` |
 | `If` | `If { pred, then, else }` | pred 用 `Cond`；求值只读世界 |
 | `Query` | 集合 / 读头查询 | `{ "query": { "bind_key", "val" } }`。求值 Val 并绑定 `memory`；**不是**候选；不 Ask |
-| `Select` | 目标选取 / 分摊 | `{ "select": { "bind_key", "mode"?, "quantity"?, "optional"?, "filter" \| "any_of" \| "options" } }`。取代旧 `Candidates`，直接承载选取基数（`exact` / `min..max` / `any`）、可选性（`optional`）与分摊总额/上限（`mode: "assign"`）；**禁**用本节点绑定中间查询集合 |
+| `Select` | 目标选取 / 分摊 | `{ "select": { "bind_key", "mode"?, "quantity"?, "optional"?, "from": SetExpr \| "options": [String] } }`。取代旧 `Candidates`，直接承载选取基数、可选性与分摊总额/上限，`from` 支持完整布尔集合代数（`set_union` / `set_intersect` / `set_diff` / `filter_where` / `extrema`） |
 | `Ask` | `Ask { … }` | 确认：`kind` + bind/cont；**无** `candidates`。**无**短语 `candidates_spec`；**无** `default_spec`。`assign_amount` 上限用 **`max_total`**。只因可能多目标才真正询问 |
 
 ### 5.0 §Then / §And（Grimoire 连接词 · 一等）
@@ -1249,3 +1257,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-27 | 按 [fp-named-sequence-table.md](fp-named-sequence-table.md) 清空全部 24 条未入闭集/残留 `seq.*`：14 条 `seq.setup.*` 收成单一信封 `seq.setup` + 具名步；`seq.scenario.trigger_resolution` 合并入 `seq.scenario.resolution`；删 `seq.act_agenda.resolve_back` / `seq.campaign.resolve_outcome` / `seq.effect.reveal` / `seq.effect.cancel_damage_horror` / `seq.effect.look_at` / `seq.effect.suffer_trauma` / `seq.effect.modify_xp` / `seq.effect.modify_chaos_token`，分别收敛至已有闭集序列与原语（`set_face` / `chronicle_log` / `register` / `seq.interrupt.cancel` / `seq.effect.search`），编译器 `FLOW_IDS` 与命名序列表严格 1:1（42 条）。 |
 | 2026-12-27 | 补齐编译与装载静态校验缺漏：消除未绑定裸标识符静默降级为 `lit`（全量区分已绑定变量、闭集枚举与引号字符串；校验 `options(...)` 比较值；自动注册 `bind_key`/`bind_picked`/`bind_cancelled`）；增座位 `lead_investigator`/`current_agenda`/`current_act`；按 `(flow_id, step)` / `primitive` / `seq.skill_test insert` 分帧校验 `step.<field>`、`causing(flow, field)` 及 `hook.step`/`env.step`；退场 `step.actor`/`step.performing` 并修复语料中的帧字段与未绑定引用错误（`01690`/`01686`/`01684`/`01146`/`01507`/`01512`/`01546`/`01117`/`01133`/`01150`/`retaliate`/`alert`/`ENGAGE_AUTO`/`AGENDA_ADVANCE`）。 |
 | 2026-12-27 | `Candidates` 改名并升级为 `Select`（文本 IR `select [optional] [assign] [<Qty>] <name> from <Spec>`，JSON `select` 节点增 `mode?: "pick" \| "assign"`、`quantity?: { exact } \| { min, max? }`、`optional?: bool`），彻底补回先前去掉 `Ask` 后丢失的选取基数、可选性与分摊上限/总额语义（修复 `01684`/`01685`/`DEAL`/`UPKEEP_4_5`/`MULLIGAN`/`ST_2`/`01581`/`01138`/`01596`，并在 `seq.effect.discard_card` 禁用旧键 `keep`）。 |
+| 2026-12-27 | 集合查询升级为完整**两层布尔代数** + 极值算子：文本 IR 新增集合间 `\|`（并）、`&`（交）、`\` 与 `except`（差）、元素谓词 `where [x =>] <Cond>`（默认 `it`）、极值 `max_by`/`min_by`、布尔属性直写与 `attached_to`/`keywords`/`cost`；旧简写（`union`/`other_than`/`without_traits`/`any_traits`/`keyword_exclude`/`no_enemies`/`no_investigators`/`max_remaining_sanity`/`has_revelation`）继续兼容并统一脱糖为规范 JSON（`set_union`/`set_intersect`/`set_diff`/`filter_where`/`extrema` + 词法 `{"var": ...}`）；`select` 统一收口为 `from: SetExpr \| options`，彻底清理 `01174` 单卡私货 `target_most_clues_without`。 |

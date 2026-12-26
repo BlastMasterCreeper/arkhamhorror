@@ -134,14 +134,13 @@
     {
       "select": {
         "bind_key": "picked_investigator",
-        "filter": {
-          "entity": "card",
-          "in": {
-            "set": "campaign_investigator_cards"
-          },
-          "other_than": {
-            "memory": {
-              "key": "already_placed"
+        "from": {
+          "set_diff": {
+            "from": "campaign_investigator_cards",
+            "exclude": {
+              "memory": {
+                "key": "already_placed"
+              }
             }
           }
         }
@@ -256,8 +255,10 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
     {
       "select": {
         "bind_key": "picked_lead",
-        "filter": {
-          "entity": "investigator"
+        "from": {
+          "each_in": {
+            "entity": "investigator"
+          }
         }
       }
     },
@@ -1462,8 +1463,10 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
     {
       "select": {
         "bind_key": "next_turn_investigator",
-        "filter": {
-          "entity": "investigator"
+        "from": {
+          "each_in": {
+            "entity": "investigator"
+          }
         }
       }
     },
@@ -1755,15 +1758,54 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
             {
               "count": {
                 "set": {
-                  "each_in": {
-                    "entity": "enemy",
-                    "exhausted": false,
-                    "engaged_with": {
-                      "step": "investigator"
+                  "filter_where": {
+                    "over": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "engaged_with": {
+                          "step": "investigator"
+                        }
+                      }
                     },
-                    "keyword_exclude": [
-                      "massive"
-                    ]
+                    "bind": "it",
+                    "pred": {
+                      "all": [
+                        {
+                          "not": {
+                            "eq": [
+                              {
+                                "proj": {
+                                  "of": {
+                                    "var": "it"
+                                  },
+                                  "field": "exhausted"
+                                }
+                              },
+                              {
+                                "lit": true
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "not": {
+                            "includes": [
+                              {
+                                "proj": {
+                                  "of": {
+                                    "var": "it"
+                                  },
+                                  "field": "keywords"
+                                }
+                              },
+                              {
+                                "lit": "massive"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -1781,15 +1823,56 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
                   {
                     "select": {
                       "bind_key": "attack_order",
-                      "filter": {
-                        "entity": "enemy",
-                        "exhausted": false,
-                        "engaged_with": {
-                          "step": "investigator"
-                        },
-                        "keyword_exclude": [
-                          "massive"
-                        ]
+                      "from": {
+                        "filter_where": {
+                          "over": {
+                            "each_in": {
+                              "entity": "enemy",
+                              "engaged_with": {
+                                "step": "investigator"
+                              }
+                            }
+                          },
+                          "bind": "it",
+                          "pred": {
+                            "all": [
+                              {
+                                "not": {
+                                  "eq": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "exhausted"
+                                      }
+                                    },
+                                    {
+                                      "lit": true
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "not": {
+                                  "includes": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "keywords"
+                                      }
+                                    },
+                                    {
+                                      "lit": "massive"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
                       }
                     }
                   },
@@ -2120,16 +2203,18 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
             ]
           }
         },
-        "filter": {
-          "entity": "card",
-          "in": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "hand"
-              ],
-              "host": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -2890,16 +2975,18 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                       }
                     },
                     "optional": true,
-                    "filter": {
-                      "entity": "card",
-                      "in": {
-                        "each_in": {
-                          "entity": "region",
-                          "zones": [
-                            "hand"
-                          ],
-                          "host": {
-                            "step": "investigator"
+                    "from": {
+                      "each_in": {
+                        "entity": "card",
+                        "in": {
+                          "each_in": {
+                            "entity": "region",
+                            "zones": [
+                              "hand"
+                            ],
+                            "host": {
+                              "step": "investigator"
+                            }
                           }
                         }
                       }
@@ -3067,42 +3154,40 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   "query": {
                     "bind_key": "set_aside_together",
                     "val": {
-                      "each_in": {
-                        "any_of": [
-                          {
-                            "each_in": {
-                              "entity": "card",
-                              "in": {
-                                "each_in": {
-                                  "entity": "region",
-                                  "zones": [
-                                    "opening_weakness"
-                                  ],
-                                  "host": {
-                                    "step": "investigator"
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          {
-                            "each_in": {
-                              "entity": "card",
-                              "in": {
-                                "each_in": {
-                                  "entity": "region",
-                                  "zones": [
-                                    "mulligan_aside"
-                                  ],
-                                  "host": {
-                                    "step": "investigator"
-                                  }
+                      "set_union": [
+                        {
+                          "each_in": {
+                            "entity": "card",
+                            "in": {
+                              "each_in": {
+                                "entity": "region",
+                                "zones": [
+                                  "opening_weakness"
+                                ],
+                                "host": {
+                                  "step": "investigator"
                                 }
                               }
                             }
                           }
-                        ]
-                      }
+                        },
+                        {
+                          "each_in": {
+                            "entity": "card",
+                            "in": {
+                              "each_in": {
+                                "entity": "region",
+                                "zones": [
+                                  "mulligan_aside"
+                                ],
+                                "host": {
+                                  "step": "investigator"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
                     }
                   }
                 },
@@ -3562,20 +3647,39 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
       "query": {
         "bind_key": "hand_revelations",
         "val": {
-          "each_in": {
-            "entity": "card",
-            "in": {
+          "filter_where": {
+            "over": {
               "each_in": {
-                "entity": "region",
-                "zones": [
-                  "hand"
-                ],
-                "host": {
-                  "step": "investigator"
+                "entity": "card",
+                "in": {
+                  "each_in": {
+                    "entity": "region",
+                    "zones": [
+                      "hand"
+                    ],
+                    "host": {
+                      "step": "investigator"
+                    }
+                  }
                 }
               }
             },
-            "has_revelation": true
+            "bind": "it",
+            "pred": {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "var": "it"
+                    },
+                    "field": "has_revelation"
+                  }
+                },
+                {
+                  "lit": true
+                }
+              ]
+            }
           }
         }
       }
@@ -4306,11 +4410,13 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                     {
                       "select": {
                         "bind_key": "spawn_location",
-                        "filter": {
-                          "entity": "location",
-                          "in": {
-                            "memory": {
-                              "key": "spawn_legal"
+                        "from": {
+                          "each_in": {
+                            "entity": "location",
+                            "in": {
+                              "memory": {
+                                "key": "spawn_legal"
+                              }
                             }
                           }
                         }
@@ -4400,11 +4506,13 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                         {
                           "select": {
                             "bind_key": "spawn_location",
-                            "filter": {
-                              "entity": "location",
-                              "in": {
-                                "memory": {
-                                  "key": "spawn_legal"
+                            "from": {
+                              "each_in": {
+                                "entity": "location",
+                                "in": {
+                                  "memory": {
+                                    "key": "spawn_legal"
+                                  }
                                 }
                               }
                             }
@@ -4494,11 +4602,13 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                             {
                               "select": {
                                 "bind_key": "spawn_prey_pick",
-                                "filter": {
-                                  "entity": "investigator",
-                                  "in": {
-                                    "memory": {
-                                      "key": "spawn_prey_set"
+                                "from": {
+                                  "each_in": {
+                                    "entity": "investigator",
+                                    "in": {
+                                      "memory": {
+                                        "key": "spawn_prey_set"
+                                      }
                                     }
                                   }
                                 }
@@ -4596,11 +4706,13 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                                 {
                                   "select": {
                                     "bind_key": "spawn_location",
-                                    "filter": {
-                                      "entity": "location",
-                                      "in": {
-                                        "memory": {
-                                          "key": "spawn_legal"
+                                    "from": {
+                                      "each_in": {
+                                        "entity": "location",
+                                        "in": {
+                                          "memory": {
+                                            "key": "spawn_legal"
+                                          }
                                         }
                                       }
                                     }
@@ -4899,19 +5011,40 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "filter_where": {
+            "over": {
+              "each_in": {
+                "entity": "enemy",
+                "at": {
+                  "each_in": {
+                    "entity": "location",
+                    "at": {
+                      "ref": "controller"
+                    }
+                  }
+                }
+              }
+            },
+            "bind": "it",
+            "pred": {
+              "not": {
+                "includes": [
+                  {
+                    "proj": {
+                      "of": {
+                        "var": "it"
+                      },
+                      "field": "keywords"
+                    }
+                  },
+                  {
+                    "lit": "massive"
+                  }
+                ]
               }
             }
-          },
-          "keyword_exclude": [
-            "massive"
-          ]
+          }
         }
       }
     },
@@ -5043,19 +5176,21 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
     {
       "select": {
         "bind_key": "picked_location",
-        "filter": {
-          "entity": "location",
-          "shortest_distance_eq": {
-            "to": {
-              "each_in": {
-                "entity": "location",
-                "at": {
-                  "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "location",
+            "shortest_distance_eq": {
+              "to": {
+                "each_in": {
+                  "entity": "location",
+                  "at": {
+                    "ref": "controller"
+                  }
                 }
+              },
+              "equals": {
+                "lit": 1
               }
-            },
-            "equals": {
-              "lit": 1
             }
           }
         }
@@ -5191,10 +5326,12 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "engaged_with": {
-            "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "engaged_with": {
+              "ref": "controller"
+            }
           }
         }
       }
@@ -5277,13 +5414,15 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
     {
       "select": {
         "bind_key": "picked_enemy",
-        "filter": {
-          "entity": "enemy",
-          "at": {
-            "each_in": {
-              "entity": "location",
-              "at": {
-                "ref": "controller"
+        "from": {
+          "each_in": {
+            "entity": "enemy",
+            "at": {
+              "each_in": {
+                "entity": "location",
+                "at": {
+                  "ref": "controller"
+                }
               }
             }
           }
@@ -5669,16 +5808,18 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                   }
                 },
                 "optional": true,
-                "filter": {
-                  "entity": "card",
-                  "in": {
-                    "each_in": {
-                      "entity": "region",
-                      "zones": [
-                        "hand"
-                      ],
-                      "host": {
-                        "ref": "controller"
+                "from": {
+                  "each_in": {
+                    "entity": "card",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "hand"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
@@ -5727,16 +5868,18 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
               "select": {
                 "bind_key": "committed_card",
                 "optional": true,
-                "filter": {
-                  "entity": "card",
-                  "in": {
-                    "each_in": {
-                      "entity": "region",
-                      "zones": [
-                        "hand"
-                      ],
-                      "host": {
-                        "ref": "controller"
+                "from": {
+                  "each_in": {
+                    "entity": "card",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "hand"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
                       }
                     }
                   }
@@ -6072,10 +6215,12 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
             "step": "amount"
           }
         },
-        "filter": {
-          "entity": "card",
-          "controlled_by": {
-            "step": "target"
+        "from": {
+          "each_in": {
+            "entity": "card",
+            "controlled_by": {
+              "step": "target"
+            }
           }
         }
       }
@@ -6470,8 +6615,10 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
                         {
                           "select": {
                             "bind_key": "new_lead",
-                            "filter": {
-                              "entity": "investigator"
+                            "from": {
+                              "each_in": {
+                                "entity": "investigator"
+                              }
                             }
                           }
                         },
