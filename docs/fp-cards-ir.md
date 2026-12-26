@@ -226,7 +226,8 @@ ability play:0 : play {
   effects {
     seq.effect.gain_resource(amount: 3, investigator: controller)
   }
-}```
+}
+```
 
 ## 01557 Hot Streak · `play`
 
@@ -241,7 +242,8 @@ ability play:0 : play {
   effects {
     seq.effect.gain_resource(amount: 10, investigator: controller)
   }
-}```
+}
+```
 
 ## 01693 Emergency Cache↑ · `play` · **And**
 
@@ -258,7 +260,8 @@ ability play:0 : play {
     and
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01564 Drawn to the Flame · `play` · **Then**
 
@@ -279,7 +282,8 @@ ability play:0 : play {
       location: controller.location
     )
   }
-}```
+}
+```
 
 ## 01537 Working a Hunch · `play` · Fast
 
@@ -300,7 +304,8 @@ ability play:0 : play {
       location: controller.location
     )
   }
-}```
+}
+```
 
 ## 01522 Evidence! · `play` · Fast · defeat AFTER
 
@@ -321,7 +326,8 @@ ability play:0 : play {
       location: controller.location
     )
   }
-}```
+}
+```
 
 ## 01552 Sneak Attack · `play` · Ask
 
@@ -341,7 +347,8 @@ ability play:0 : play {
       target: picked_enemy
     )
   }
-}```
+}
+```
 
 ## 01526 Extra Ammunition · `play`
 
@@ -362,7 +369,8 @@ ability play:0 : play {
       to: picked_firearm
     )
   }
-}```
+}
+```
 
 ## 01543 Cryptic Research · `play` · Fast
 
@@ -380,7 +388,8 @@ ability play:0 : play {
     candidates picked_investigator from investigator at controller.location
     seq.draw(amount: 3, investigator: picked_investigator)
   }
-}```
+}
+```
 
 ## 01546 Pickpocketing · `reaction`
 
@@ -399,7 +408,8 @@ ability reaction:0 : reaction {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01575 Rabbit's Foot · `reaction`
 
@@ -419,7 +429,8 @@ ability reaction:0 : reaction {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01126 Southside · `action` · once/game
 
@@ -435,7 +446,8 @@ ability action:0 : action {
   effects {
     seq.draw(amount: 3, investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01128 St. Mary's Hospital · `action` · once/game
 
@@ -455,7 +467,8 @@ ability action:0 : action {
       target: triggerer
     )
   }
-}```
+}
+```
 
 ## 01130 Downtown · `action` · Gain 3 · once/game
 
@@ -471,7 +484,8 @@ ability action:0 : action {
   effects {
     seq.effect.gain_resource(amount: 3, investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01131 Downtown · `action` · Heal 3 horror · once/game
 
@@ -491,7 +505,8 @@ ability action:0 : action {
       target: triggerer
     )
   }
-}```
+}
+```
 
 ## 01113 Attic · `forced` · enter
 
@@ -512,7 +527,8 @@ ability forced:0 : forced {
       target: subject
     )
   }
-}```
+}
+```
 
 ## 01114 Cellar · `forced` · enter
 
@@ -533,7 +549,8 @@ ability forced:0 : forced {
       target: subject
     )
   }
-}```
+}
+```
 
 ## 01551 Backstab · `play`
 
@@ -576,7 +593,8 @@ ability play:0 : play {
       }
     }
   }
-}```
+}
+```
 
 ## 01579 "Look what I found!" · `play`
 
@@ -600,7 +618,8 @@ ability play:0 : play {
       location: controller.location
     )
   }
-}```
+}
+```
 
 ## 01597 Paranoia · `revelation`
 
@@ -615,7 +634,8 @@ ability revelation:0 : revelation {
   effects {
     seq.effect.lose_resources(all: true, investigator: controller)
   }
-}```
+}
+```
 
 ## 01523 Dodge · `play`
 
@@ -628,7 +648,8 @@ ability play:0 : play {
   effects {
     seq.interrupt.cancel(target_kind: sequence, sequence: current)
   }
-}```
+}
+```
 
 ## 01565 Ward of Protection · `play` · **Then**
 
@@ -653,7 +674,8 @@ ability play:0 : play {
       target: controller
     )
   }
-}```
+}
+```
 
 ## 01578 Cunning Distraction · `play`
 
@@ -673,7 +695,8 @@ ability play:0 : play {
       investigator: controller
     )
   }
-}```
+}
+```
 
 ## 01166 Ancient Evils · `revelation` · **Then**
 
@@ -695,7 +718,8 @@ ability revelation:0 : revelation {
     then
     seq.advance()
   }
-}```
+}
+```
 
 ## 01162 Grasping Hands · `revelation`
 
@@ -720,7 +744,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01163 Rotting Remains · `revelation`
 
@@ -745,7 +770,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01155 Arkham Woods · `action`
 
@@ -774,7 +800,8 @@ ability action:0 : action {
       )
     }
   }
-}```
+}
+```
 
 ## 01516 .45 Automatic · `action`
 
@@ -833,7 +860,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -850,7 +878,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01586 Knife · `action`×2
 
@@ -892,7 +921,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability action:1 : action {
@@ -940,7 +970,8 @@ ability action:1 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01587 Flashlight · `action`
 
@@ -989,7 +1020,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -1006,7 +1038,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01518 Beat Cop · `constant` + `free`
 
@@ -1027,7 +1060,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -1044,7 +1078,8 @@ ability free:0 : free {
       target: picked_enemy
     )
   }
-}```
+}
+```
 
 ## 01576 Stray Cat · `free`
 
@@ -1067,7 +1102,8 @@ ability free:0 : free {
       investigator: controller
     )
   }
-}```
+}
+```
 
 ## 01533 Dr. Milan Christopher · `constant` + `reaction`
 
@@ -1088,7 +1124,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability reaction:0 : reaction {
@@ -1100,7 +1137,8 @@ ability reaction:0 : reaction {
   effects {
     seq.effect.gain_resource(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01521 Guard Dog · `reaction`
 
@@ -1122,7 +1160,8 @@ ability reaction:0 : reaction {
       target: causing(seq.enemy.attack, subject)
     )
   }
-}```
+}
+```
 
 ## 01513 Dark Memory · `play` + `forced` · **Then** + **And**
 
@@ -1144,7 +1183,8 @@ ability play:0 : play {
     then
     seq.advance()
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -1162,7 +1202,8 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}```
+}
+```
 
 ## 01683 First Aid · `action`
 
@@ -1196,7 +1237,8 @@ ability action:0 : action {
       target: heal_target
     )
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -1213,7 +1255,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -1226,7 +1269,8 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}```
+}
+```
 
 ## 01684 "I've had worse…" · `play`
 
@@ -1246,7 +1290,8 @@ ability play:0 : play {
     then
     seq.effect.gain_resource(amount_plan: cancelled_amount, investigator: controller)
   }
-}```
+}
+```
 
 ## 01685 Seeking Answers · `play`
 
@@ -1279,7 +1324,8 @@ ability play:0 : play {
       }
     }
   }
-}```
+}
+```
 
 ## 01687 Lockpicks · `action`
 
@@ -1333,7 +1379,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -1350,7 +1397,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -1363,7 +1411,8 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}```
+}
+```
 
 ## 01688 .41 Derringer · `action`
 
@@ -1435,7 +1484,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -1452,7 +1502,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01689 Rite of Seeking · `action`
 
@@ -1509,7 +1560,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -1526,7 +1578,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01691 Aquinnah · `reaction`
 
@@ -1557,7 +1610,8 @@ ability reaction:0 : reaction {
       enemy: divert_enemy
     )
   }
-}```
+}
+```
 
 ## 01692 Eucatastrophe · `play`
 
@@ -1580,7 +1634,8 @@ ability play:0 : play {
       treat_as: elder_sign
     )
   }
-}```
+}
+```
 
 ## 01694 Charisma · grant
 
@@ -1612,7 +1667,8 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01121a Predator or Prey? · `action` · arkham
 
@@ -1628,7 +1684,8 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01122 Time Is Running Short · `action` · arkham
 
@@ -1644,7 +1701,8 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01124 Your House · `forced` + `action` · arkham
 
@@ -1668,7 +1726,8 @@ ability forced:1 : forced {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -1680,7 +1739,8 @@ ability action:0 : action {
     and
     seq.effect.gain_resource(amount: 1, investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01133 Graveyard · `forced` · arkham
 
@@ -1720,7 +1780,8 @@ ability forced:0 : forced {
       }
     }
   }
-}```
+}
+```
 
 ## 01134 Northside · `action` · arkham
 
@@ -1744,7 +1805,8 @@ ability action:0 : action {
       to: triggerer
     )
   }
-}```
+}
+```
 
 ## 01135 Hunting Shadow · `revelation` · arkham
 
@@ -1781,7 +1843,8 @@ ability revelation:0 : revelation {
       )
     }
   }
-}```
+}
+```
 
 ## 01136 False Lead · `revelation` · arkham
 
@@ -1816,7 +1879,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01149 Main Path · `action` · tentacles
 
@@ -1832,7 +1896,8 @@ ability action:0 : action {
   effects {
     seq.initiation(investigator: triggerer)
   }
-}```
+}
+```
 
 ## 01150 Arkham Woods · `forced` · tentacles
 
@@ -1869,7 +1934,8 @@ ability forced:0 : forced {
       }
     }
   }
-}```
+}
+```
 
 ## 01116 · grant
 
@@ -1897,7 +1963,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ## 01119 Icy Ghoul · `instruction`
 
@@ -1921,7 +1988,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ## 01159 / 01161 · grant
 
@@ -1951,7 +2019,8 @@ ability play:0 : play {
       target: investigator at picked_location
     )
   }
-}```
+}
+```
 
 ## 01580 Lucky! · `play` · Fast · ST.6 WOULD
 
@@ -1976,7 +2045,8 @@ ability play:0 : play {
       value: 2
     )
   }
-}```
+}
+```
 
 ## 01584 Lucky!↑ · `play` · Fast · ST.6 WOULD
 
@@ -2002,7 +2072,8 @@ ability play:0 : play {
     )
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01583 Close Call · `play` · Fast · evade AFTER
 
@@ -2024,7 +2095,8 @@ ability play:0 : play {
       from: subject
     )
   }
-}```
+}
+```
 
 ## 01137 "Wolf-Man" Drew · `instruction` + `forced` · arkham
 
@@ -2051,7 +2123,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -2065,7 +2138,8 @@ ability forced:0 : forced {
       target: source
     )
   }
-}```
+}
+```
 
 ## 01139 Peter Warren · `instruction` + `action` · Parley · arkham
 
@@ -2089,7 +2163,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -2107,7 +2182,8 @@ ability action:0 : action {
   effects {
     move_card(card: source, to: victory_display)
   }
-}```
+}
+```
 
 ## 01140 Victoria Devereux · `instruction` + `action` · Parley · arkham
 
@@ -2131,7 +2207,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -2149,7 +2226,8 @@ ability action:0 : action {
   effects {
     move_card(card: source, to: victory_display)
   }
-}```
+}
+```
 
 ## 01141 Ruth Turner · `instruction` + `forced` · arkham
 
@@ -2173,7 +2251,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -2183,7 +2262,8 @@ ability forced:0 : forced {
   effects {
     move_card(card: source, to: victory_display)
   }
-}```
+}
+```
 
 ## 01169 Acolyte · `instruction` + `forced` · pentagram
 
@@ -2207,7 +2287,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -2224,7 +2305,8 @@ ability forced:0 : forced {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01180 Goat Spawn · `forced` · agents_of_shub
 
@@ -2244,7 +2326,8 @@ ability forced:0 : forced {
       target: investigator at source.location
     )
   }
-}```
+}
+```
 
 ## 01181 Young Deep One · `forced` · agents_of_cthulhu
 
@@ -2264,7 +2347,8 @@ ability forced:0 : forced {
       target: step.target
     )
   }
-}```
+}
+```
 
 ## 01151 Arkham Woods · `forced` · tentacles
 
@@ -2291,7 +2375,8 @@ ability forced:0 : forced {
       }
     }
   }
-}```
+}
+```
 
 ## 01559 Holy Rosary · `constant`
 
@@ -2312,7 +2397,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01517 Physical Training · `free`×2
 
@@ -2342,7 +2428,8 @@ ability free:0 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:1 : free {
@@ -2366,7 +2453,8 @@ ability free:1 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01534 Hyperawareness · `free`×2
 
@@ -2396,7 +2484,8 @@ ability free:0 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:1 : free {
@@ -2420,7 +2509,8 @@ ability free:1 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01549 Hard Knocks · `free`×2
 
@@ -2450,7 +2540,8 @@ ability free:0 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:1 : free {
@@ -2474,7 +2565,8 @@ ability free:1 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01562 Arcane Studies · `free`×2
 
@@ -2504,7 +2596,8 @@ ability free:0 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:1 : free {
@@ -2528,7 +2621,8 @@ ability free:1 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01577 Dig Deep · `free`×2
 
@@ -2558,7 +2652,8 @@ ability free:0 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:1 : free {
@@ -2582,7 +2677,8 @@ ability free:1 : free {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01528 Beat Cop↑ · `constant` + `free`
 
@@ -2603,7 +2699,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -2625,7 +2722,8 @@ ability free:0 : free {
       target: picked_enemy
     )
   }
-}```
+}
+```
 
 ## 01519 First Aid · `action`
 
@@ -2662,7 +2760,8 @@ ability action:0 : action {
       )
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -2679,7 +2778,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -2692,7 +2792,8 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: supply
     )
   }
-}```
+}
+```
 
 ## 01530 Magnifying Glass · `constant`
 
@@ -2714,7 +2815,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability play:0 : play {
@@ -2724,7 +2826,8 @@ ability play:0 : play {
   effects {
     empty
   }
-}```
+}
+```
 
 ## 01540 Magnifying Glass↑ · `constant` + `free`
 
@@ -2741,7 +2844,8 @@ ability play:0 : play {
   effects {
     pass
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -2757,7 +2861,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -2767,7 +2872,8 @@ ability free:0 : free {
   effects {
     seq.enter_hand(card: source, investigator: controller)
   }
-}```
+}
+```
 
 ## 01544 Switchblade · `action` · Fight
 
@@ -2810,7 +2916,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability play:0 : play {
@@ -2820,7 +2927,8 @@ ability play:0 : play {
   effects {
     empty
   }
-}```
+}
+```
 
 ## 01547 .41 Derringer · `action` · Fight
 
@@ -2881,7 +2989,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -2898,7 +3007,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01545 Burglary · `action` · Investigate
 
@@ -2933,7 +3043,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01582 Aquinnah · `reaction` · attack WOULD
 
@@ -2964,7 +3075,8 @@ ability reaction:0 : reaction {
       enemy: divert_enemy
     )
   }
-}```
+}
+```
 
 ## 01527 Police Badge · `constant` + `free`
 
@@ -2985,7 +3097,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -3003,7 +3116,8 @@ ability free:0 : free {
       to: active_investigator
     )
   }
-}```
+}
+```
 
 ## 01535 Medical Texts · `action`
 
@@ -3039,7 +3153,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01558 Forbidden Knowledge · `free`
 
@@ -3069,7 +3184,8 @@ ability free:0 : free {
     then
     seq.effect.gain_resource(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -3086,7 +3202,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -3099,7 +3216,8 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: secret
     )
   }
-}```
+}
+```
 
 ## 01573 Scavenging · `reaction` · ST.6 AFTER
 
@@ -3122,7 +3240,8 @@ ability reaction:0 : reaction {
     candidates picked_item from card in controller.discard traits ["Item"]
     seq.enter_hand(card: picked_item, investigator: controller)
   }
-}```
+}
+```
 
 ## 01601 Mob Enforcer · `action` · Parley
 
@@ -3146,7 +3265,8 @@ ability action:0 : action {
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}```
+}
+```
 
 ## 01602 Silver Twilight Acolyte · `forced`
 
@@ -3167,7 +3287,8 @@ ability forced:0 : forced {
       to: current_agenda
     )
   }
-}```
+}
+```
 
 ## 01525 Vicious Blow · `skill` · ST.7
 
@@ -3192,7 +3313,8 @@ ability skill:0 : skill {
       apply_mode: consume_choose_one_leg
     )
   }
-}```
+}
+```
 
 ## 01539 Deduction · `skill` · ST.7
 
@@ -3213,7 +3335,8 @@ ability skill:0 : skill {
       location: step.location
     )
   }
-}```
+}
+```
 
 ## 01553 Opportunist · `skill` · ST.8 WOULD
 
@@ -3235,7 +3358,8 @@ ability skill:0 : skill {
       destination: hand
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:commit_only : constant {
@@ -3248,7 +3372,8 @@ ability constant:commit_only : constant {
       commit_only: performing_is_controller
     )
   }
-}```
+}
+```
 
 ## 01567 Fearless · `skill` · ST.7
 
@@ -3268,7 +3393,8 @@ ability skill:0 : skill {
       target: controller
     )
   }
-}```
+}
+```
 
 ## 01581 Survival Instinct · `skill` · ST.7 · **And**
 
@@ -3307,7 +3433,8 @@ ability skill:0 : skill {
       }
     }
   }
-}```
+}
+```
 
 ## 01589 Guts · `skill` · ST.7
 
@@ -3323,7 +3450,8 @@ ability skill:0 : skill {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability constant:max_committed : constant {
@@ -3336,7 +3464,8 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}```
+}
+```
 
 ## 01590 Perception · `skill` · ST.7
 
@@ -3352,7 +3481,8 @@ ability skill:0 : skill {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability constant:max_committed : constant {
@@ -3365,7 +3495,8 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}```
+}
+```
 
 ## 01591 Overpower · `skill` · ST.7
 
@@ -3381,7 +3512,8 @@ ability skill:0 : skill {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability constant:max_committed : constant {
@@ -3394,7 +3526,8 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}```
+}
+```
 
 ## 01592 Manual Dexterity · `skill` · ST.7
 
@@ -3410,7 +3543,8 @@ ability skill:0 : skill {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability constant:max_committed : constant {
@@ -3423,7 +3557,8 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}```
+}
+```
 
 ## 01501 Roland Banks · `reaction` + `elder_sign`
 
@@ -3444,7 +3579,8 @@ ability reaction:0 : reaction {
       location: controller.location
     )
   }
-}```
+}
+```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3462,7 +3598,8 @@ ability elder_sign:0 : forced {
       value: controller.location.clues
     )
   }
-}```
+}
+```
 
 ## 01502 Daisy Walker · `constant` + `elder_sign`
 
@@ -3484,7 +3621,8 @@ ability constant:0 : constant {
       restrict_trait: Tome
     )
   }
-}```
+}
+```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3503,7 +3641,8 @@ ability elder_sign:0 : forced {
       on_success_draw_per_trait: Tome
     )
   }
-}```
+}
+```
 
 ## 01503 "Skids" O'Toole · `free` + `elder_sign`
 
@@ -3533,7 +3672,8 @@ ability free:0 : free {
       to: controller
     )
   }
-}```
+}
+```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3552,7 +3692,8 @@ ability elder_sign:0 : forced {
       on_success_gain_resource: 2
     )
   }
-}```
+}
+```
 
 ## 01504 Agnes Baker · `reaction` + `elder_sign`
 
@@ -3575,7 +3716,8 @@ ability reaction:0 : reaction {
       target: picked_enemy
     )
   }
-}```
+}
+```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3593,7 +3735,8 @@ ability elder_sign:0 : forced {
       value_bind: horror
     )
   }
-}```
+}
+```
 
 ## 01505 Wendy Adams · `reaction` + `elder_sign`
 
@@ -3622,7 +3765,8 @@ ability reaction:0 : reaction {
     }
     seq.chaos.reveal(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ```text
 ability elder_sign:0 : forced {
@@ -3649,7 +3793,8 @@ ability elder_sign:0 : forced {
       )
     }
   }
-}```
+}
+```
 
 ## 01531 Old Book of Lore · `action` · search
 
@@ -3675,7 +3820,8 @@ ability action:0 : action {
     )
     seq.effect.shuffle(region: picked_investigator.deck)
   }
-}```
+}
+```
 
 ## 01686 Old Book of Lore↑ · `action` · search · **Then**
 
@@ -3721,7 +3867,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -3738,7 +3885,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01532 Research Librarian · `reaction` · search
 
@@ -3764,7 +3912,8 @@ ability reaction:0 : reaction {
     )
     seq.effect.shuffle(region: controller.deck)
   }
-}```
+}
+```
 
 ## 01561 Scrying · `action` · look_at
 
@@ -3793,7 +3942,8 @@ ability action:0 : action {
       reorder: true
     )
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -3810,7 +3960,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01690 Scrying↑ · `free` · look_at
 
@@ -3849,7 +4000,8 @@ ability free:0 : free {
       empty
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -3866,7 +4018,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01563 Arcane Initiate · `forced` + `free` · search
 
@@ -3889,7 +4042,8 @@ ability forced:0 : forced {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -3909,7 +4063,8 @@ ability free:0 : free {
     )
     seq.effect.shuffle(region: controller.deck)
   }
-}```
+}
+```
 
 ## 01570 Book of Shadows · `action`
 
@@ -3933,7 +4088,8 @@ ability action:0 : action {
       to: picked_spell
     )
   }
-}```
+}
+```
 
 ## 01127 Southside · `action` · search
 
@@ -3957,7 +4113,8 @@ ability action:0 : action {
     )
     seq.effect.shuffle(region: triggerer.deck)
   }
-}```
+}
+```
 
 ## 01129 Miskatonic University · `action` · search
 
@@ -3980,7 +4137,8 @@ ability action:0 : action {
     )
     seq.effect.shuffle(region: triggerer.deck)
   }
-}```
+}
+```
 
 ## 01593 Unexpected Courage · `constant`（投入限制）
 
@@ -3999,7 +4157,8 @@ ability constant:max_committed : constant {
       max_committed_per_test: 1
     )
   }
-}```
+}
+```
 
 ## 01506 Roland's .38 Special · `action` · Fight
 
@@ -4069,7 +4228,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -4086,7 +4246,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01507 Cover Up · `revelation` + `reaction` + `forced`
 
@@ -4107,7 +4268,8 @@ ability revelation:0 : revelation {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability reaction:0 : reaction {
@@ -4124,7 +4286,8 @@ ability reaction:0 : reaction {
       card: source
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -4138,7 +4301,8 @@ ability forced:0 : forced {
       investigator: controller
     )
   }
-}```
+}
+```
 
 ## 01509 The Necronomicon · `revelation` + `constant` + `action`
 
@@ -4159,7 +4323,8 @@ ability revelation:0 : revelation {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -4173,7 +4338,8 @@ ability constant:0 : constant {
       as_token: auto_fail
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:1 : constant {
@@ -4187,7 +4353,8 @@ ability constant:1 : constant {
       forbid_intent: leave_play
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -4207,7 +4374,8 @@ ability action:0 : action {
       empty
     }
   }
-}```
+}
+```
 
 ## 01510 On the Lam · `play` · Fast
 
@@ -4230,7 +4398,8 @@ ability play:0 : play {
       exclude_trait: Elite
     )
   }
-}```
+}
+```
 
 ## 01511 Hospital Debts · `revelation` + `free` + `forced`
 
@@ -4245,7 +4414,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: controller.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability free:0 : free {
@@ -4260,7 +4430,8 @@ ability free:0 : free {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -4270,7 +4441,8 @@ ability forced:0 : forced {
   effects {
     seq.effect.modify_xp(amount: -2, investigator: controller)
   }
-}```
+}
+```
 
 ## 01512 Heirloom of Hyperborea · `reaction`
 
@@ -4287,7 +4459,8 @@ ability reaction:0 : reaction {
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
-}```
+}
+```
 
 ## 01514 Wendy's Amulet · `constant` + `forced`
 
@@ -4306,7 +4479,8 @@ ability constant:0 : constant {
       grant_play_from: top_discard_event
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -4323,7 +4497,8 @@ ability forced:0 : forced {
       destination: deck_bottom
     )
   }
-}```
+}
+```
 
 ## 01515 Abandoned and Alone · `revelation` · **And**
 
@@ -4350,7 +4525,8 @@ ability revelation:0 : revelation {
       )
     }
   }
-}```
+}
+```
 
 ## 01520 Machete · `action` · Fight
 
@@ -4405,7 +4581,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01529 Shotgun · `action` · Fight
 
@@ -4467,7 +4644,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -4484,7 +4662,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01536 Mind over Matter · `play` · Fast
 
@@ -4507,7 +4686,8 @@ ability play:0 : play {
       for_skills: "combat,agility"
     )
   }
-}```
+}
+```
 
 ## 01538 Barricade · `play` + `constant` + `forced`
 
@@ -4522,7 +4702,8 @@ ability play:0 : play {
   effects {
     seq.effect.attach(card: source, target: controller.location)
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -4536,7 +4717,8 @@ ability constant:0 : constant {
       exclude_trait: Elite
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -4547,7 +4729,8 @@ ability forced:0 : forced {
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}```
+}
+```
 
 ## 01541 Disc of Itzamna · `reaction`
 
@@ -4574,7 +4757,8 @@ ability reaction:0 : reaction {
       destination: encounter_discard
     )
   }
-}```
+}
+```
 
 ## 01542 Encyclopedia · `action`
 
@@ -4601,7 +4785,8 @@ ability action:0 : action {
       value: 2
     )
   }
-}```
+}
+```
 
 ## 01548 Leo De Luca · `constant`
 
@@ -4622,7 +4807,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01554 Leo De Luca↑ · `constant`
 
@@ -4643,7 +4829,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01550 Elusive · `play` · Fast · **And**
 
@@ -4674,7 +4861,8 @@ ability play:0 : play {
       )
     }
   }
-}```
+}
+```
 
 ## 01555 Cat Burglar · `constant` + `action`
 
@@ -4695,7 +4883,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -4729,7 +4918,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01556 Sure Gamble · `play` · Fast
 
@@ -4747,7 +4937,8 @@ ability play:0 : play {
   effects {
     seq.effect.modify_chaos_token(token: subject, op: negate_negative_to_positive)
   }
-}```
+}
+```
 
 ## 01560 Shrivelling · `action` · Fight
 
@@ -4807,7 +4998,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -4824,7 +5016,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01566 Blinding Light · `play` · Evade
 
@@ -4867,7 +5060,8 @@ ability play:0 : play {
       }
     }
   }
-}```
+}
+```
 
 ## 01569 Blinding Light↑ · `play` · Evade
 
@@ -4916,7 +5110,8 @@ ability play:0 : play {
       }
     }
   }
-}```
+}
+```
 
 ## 01568 Mind Wipe · `play` · Fast
 
@@ -4938,7 +5133,8 @@ ability play:0 : play {
       blank_text_box: true
     )
   }
-}```
+}
+```
 
 ## 01571 Grotesque Statue · `reaction` · ST.3 WOULD
 
@@ -4969,7 +5165,8 @@ ability reaction:0 : reaction {
       ignore_rest: true
     )
   }
-}```
+}
+```
 
 ```text
 ability keyword:uses : keyword {
@@ -4986,7 +5183,8 @@ ability keyword:uses : keyword {
       to: source
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:discard_if_empty : constant {
@@ -4999,7 +5197,8 @@ ability constant:discard_if_empty : constant {
       discard_if_zero_token: charge
     )
   }
-}```
+}
+```
 
 ## 01574 Baseball Bat · `action` · Fight
 
@@ -5055,7 +5254,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01585 Will to Survive · `play` · Fast
 
@@ -5077,7 +5277,8 @@ ability play:0 : play {
       forbid_intent: reveal_chaos_token
     )
   }
-}```
+}
+```
 
 ## 01596 Amnesia · `revelation`
 
@@ -5097,7 +5298,8 @@ ability revelation:0 : revelation {
       destination: controller.discard
     )
   }
-}```
+}
+```
 
 ## 01598 Haunted · `revelation` + `constant` + `action`
 
@@ -5112,7 +5314,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: controller.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5127,7 +5330,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5136,7 +5340,8 @@ ability action:0 : action {
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}```
+}
+```
 
 ## 01599 Psychosis · `revelation` + `forced` + `action`
 
@@ -5151,7 +5356,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: controller.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -5167,7 +5373,8 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5176,7 +5383,8 @@ ability action:0 : action {
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}```
+}
+```
 
 ## 01600 Hypochondria · `revelation` + `forced` + `action`
 
@@ -5191,7 +5399,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: controller.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -5207,7 +5416,8 @@ ability forced:0 : forced {
       target: controller
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5216,7 +5426,8 @@ ability action:0 : action {
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
-}```
+}
+```
 
 ## 01603 Stubborn Detective · `constant`
 
@@ -5236,7 +5447,8 @@ ability constant:0 : constant {
       blank_text_box: true
     )
   }
-}```
+}
+```
 
 ## 01508 Daisy's Tote Bag · grant
 
@@ -5265,7 +5477,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability reaction:0 : reaction {
@@ -5286,7 +5499,8 @@ ability reaction:0 : reaction {
       apply_mode: consume_choose_one_leg
     )
   }
-}```
+}
+```
 
 ## 01132 Easttown · `constant`
 
@@ -5307,7 +5521,8 @@ ability constant:0 : constant {
       trait: Ally
     )
   }
-}```
+}
+```
 
 ## 01152 Arkham Woods · `constant` · willpower
 
@@ -5326,7 +5541,8 @@ ability constant:0 : constant {
       investigation_skill_override: willpower
     )
   }
-}```
+}
+```
 
 ## 01153 Arkham Woods · `constant` · agility
 
@@ -5345,7 +5561,8 @@ ability constant:0 : constant {
       investigation_skill_override: agility
     )
   }
-}```
+}
+```
 
 ## 01154 Arkham Woods · `constant` · combat
 
@@ -5364,7 +5581,8 @@ ability constant:0 : constant {
       investigation_skill_override: combat
     )
   }
-}```
+}
+```
 
 ## 01156 Ritual Site · `forced`
 
@@ -5385,7 +5603,8 @@ ability forced:0 : forced {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01158 Umôrdhoth's Wrath · `revelation` · `in_st_7_batch` 失败支 repeat fail_by
 
@@ -5445,7 +5664,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01164 Frozen in Fear · `revelation` + `constant` + `forced`
 
@@ -5460,7 +5680,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5474,7 +5695,8 @@ ability constant:0 : constant {
       extra_actions: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -5494,7 +5716,8 @@ ability forced:0 : forced {
       }
     }
   }
-}```
+}
+```
 
 ## 01165 Dissonant Voices · `revelation` + `constant` + `forced`
 
@@ -5509,7 +5732,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5522,7 +5746,8 @@ ability constant:0 : constant {
       forbid_intent: play_asset_or_event
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -5534,7 +5759,8 @@ ability forced:0 : forced {
       destination: encounter_discard
     )
   }
-}```
+}
+```
 
 ## 01167 Crypt Chill · `revelation`
 
@@ -5571,7 +5797,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01168 Obscuring Fog · `revelation` + `constant` + `forced`
 
@@ -5590,7 +5817,8 @@ ability revelation:0 : revelation {
       limit_per_location: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5605,7 +5833,8 @@ ability constant:0 : constant {
       value: 2
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -5617,7 +5846,8 @@ ability forced:0 : forced {
   effects {
     seq.effect.discard_card(card: source, destination: encounter_discard)
   }
-}```
+}
+```
 
 ## 01171 Mysterious Chanting · `revelation`
 
@@ -5649,7 +5879,8 @@ ability revelation:0 : revelation {
       seq.effect.shuffle(region: encounter_deck)
     }
   }
-}```
+}
+```
 
 ## 01173 On Wings of Darkness · `revelation` · **Then** + **And**
 
@@ -5703,7 +5934,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01174 Locked Door · `revelation` + `constant` + `action`
 
@@ -5718,7 +5950,8 @@ ability revelation:0 : revelation {
   effects {
     seq.effect.attach(card: source, target_most_clues_without: "01174")
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5731,7 +5964,8 @@ ability constant:0 : constant {
       forbid_intent: investigate
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5751,7 +5985,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01176 The Yellow Sign · `revelation` · **And**
 
@@ -5791,7 +6026,8 @@ ability revelation:0 : revelation {
       }
     }
   }
-}```
+}
+```
 
 ## 01178 Offer of Power · `revelation` · **And** + **Then**
 
@@ -5824,7 +6060,8 @@ ability revelation:0 : revelation {
       )
     }
   }
-}```
+}
+```
 
 ## 01182 Dreams of R'lyeh · `revelation` + `constant` + `action`
 
@@ -5839,7 +6076,8 @@ ability revelation:0 : revelation {
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5861,7 +6099,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5880,7 +6119,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ## 01121b The Masked Hunter · `instruction` + `constant`
 
@@ -5904,7 +6144,8 @@ ability spawn:0 : instruction {
       spawn_prey: spawn_prey
     )
   }
-}```
+}
+```
 
 ```text
 ability constant:0 : constant {
@@ -5917,7 +6158,8 @@ ability constant:0 : constant {
       forbid_engaged_intent: discover_or_spend_clues
     )
   }
-}```
+}
+```
 
 ## 01138 Herman Collins · `instruction` + `action` · Parley
 
@@ -5941,7 +6183,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5959,7 +6202,8 @@ ability action:0 : action {
   effects {
     move_card(card: source, to: victory_display)
   }
-}```
+}
+```
 
 ## 01157 Umôrdhoth · `forced` + `action`
 
@@ -5974,7 +6218,8 @@ ability forced:0 : forced {
   effects {
     seq.effect.ready(card: source)
   }
-}```
+}
+```
 
 ```text
 ability action:0 : action {
@@ -5984,7 +6229,8 @@ ability action:0 : action {
   effects {
     seq.scenario.resolution(resolution: R3)
   }
-}```
+}
+```
 
 ## 01170 Wizard of the Order · `instruction` + `forced`
 
@@ -6008,7 +6254,8 @@ ability spawn:0 : instruction {
       spawn_legal: spawn_legal
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -6022,7 +6269,8 @@ ability forced:0 : forced {
       to: source
     )
   }
-}```
+}
+```
 
 ## 01172 Hunting Nightgaunt · `constant`
 
@@ -6042,7 +6290,8 @@ ability constant:0 : constant {
       double_negative_chaos_modifiers: true
     )
   }
-}```
+}
+```
 
 ## 01175 Screeching Byakhee · `constant`
 
@@ -6071,7 +6320,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ## 01177 Yithian Observer · `forced`
 
@@ -6113,7 +6363,8 @@ ability forced:0 : forced {
       )
     }
   }
-}```
+}
+```
 
 ## 01179 Relentless Dark Young · `forced`
 
@@ -6132,7 +6383,8 @@ ability forced:0 : forced {
       target: source
     )
   }
-}```
+}
+```
 
 ## 01105 What's Going On?! · `forced` · agenda advance
 
@@ -6167,7 +6419,8 @@ ability forced:0 : forced {
       )
     }
   }
-}```
+}
+```
 
 ## 01106 Rise of the Ghouls · `forced` · agenda advance
 
@@ -6192,7 +6445,8 @@ ability forced:0 : forced {
       outcome: draw
     )
   }
-}```
+}
+```
 
 ## 01107 They're Getting Out! · `forced`×2 + agenda advance
 
@@ -6211,7 +6465,8 @@ ability forced:0 : forced {
       towards: "01115"
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:1 : forced {
@@ -6228,7 +6483,8 @@ ability forced:1 : forced {
       )
     }
   }
-}```
+}
+```
 
 ```text
 ability forced:2 : forced {
@@ -6238,7 +6494,8 @@ ability forced:2 : forced {
   effects {
     seq.scenario.resolution(resolution_act_1_2: R3, act_3_trauma: 1)
   }
-}```
+}
+```
 
 ## 01143 Arkham Woods (Agenda 1) · `forced` · agenda advance
 
@@ -6272,7 +6529,8 @@ ability forced:0 : forced {
       to: spawned_monster
     )
   }
-}```
+}
+```
 
 ## 01144 The Ritual Begins · `constant` + agenda advance
 
@@ -6300,7 +6558,8 @@ ability constant:0 : constant {
       value: 1
     )
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -6325,7 +6584,8 @@ ability forced:0 : forced {
       }
     }
   }
-}```
+}
+```
 
 ## 01145 Vengeance Awaits · `forced` · agenda advance
 
@@ -6354,7 +6614,8 @@ ability forced:0 : forced {
       spawn_at: "01156"
     )
   }
-}```
+}
+```
 
 ## 01108 Trapped · `forced` · act advance
 
@@ -6392,7 +6653,8 @@ ability forced:0 : forced {
       to: removed_from_game
     )
   }
-}```
+}
+```
 
 ## 01109 The Barrier · `forced` · act advance
 
@@ -6426,7 +6688,8 @@ ability forced:0 : forced {
       spawn_at: "01112"
     )
   }
-}```
+}
+```
 
 ## 01110 What Have You Done? · `forced` · act advance
 
@@ -6443,7 +6706,8 @@ ability forced:0 : forced {
     candidates res_choice from options("R1", "R2")
     seq.scenario.resolution(resolution: res_choice)
   }
-}```
+}
+```
 
 ## 01123 Uncovering the Conspiracy · `action` + act advance
 
@@ -6466,7 +6730,8 @@ ability action:0 : action {
   effects {
     seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -6476,7 +6741,8 @@ ability forced:0 : forced {
   effects {
     seq.scenario.resolution(resolution: R1)
   }
-}```
+}
+```
 
 ## 01146 Investigating the Trail · `forced` · act advance
 
@@ -6504,7 +6770,8 @@ ability forced:0 : forced {
       spawn_at: "01149"
     )
   }
-}```
+}
+```
 
 ## 01147 Into the Darkness · `forced` · act advance
 
@@ -6530,7 +6797,8 @@ ability forced:0 : forced {
       spawn_at: "01156"
     )
   }
-}```
+}
+```
 
 ## 01148 Disrupting the Ritual · `action` + act advance
 
@@ -6569,7 +6837,8 @@ ability action:0 : action {
       }
     }
   }
-}```
+}
+```
 
 ```text
 ability forced:0 : forced {
@@ -6579,7 +6848,8 @@ ability forced:0 : forced {
   effects {
     seq.scenario.resolution(resolution: R1)
   }
-}```
+}
+```
 
 ## 01104 / 01120 / 01142 · grant（冒险参考卡）
 
