@@ -231,7 +231,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01588",
+  "ability_id": "01588:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -264,7 +265,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01557",
+  "ability_id": "01557:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -297,7 +299,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01693",
+  "ability_id": "01693:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -343,7 +346,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01564",
+  "ability_id": "01564:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -399,7 +403,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01537",
+  "ability_id": "01537:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -451,7 +456,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01522",
+  "ability_id": "01522:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -506,7 +512,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01552",
+  "ability_id": "01552:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -567,7 +574,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01526",
+  "ability_id": "01526:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -633,7 +641,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01543",
+  "ability_id": "01543:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -696,7 +705,8 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01546",
+  "ability_id": "01546:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.evade",
@@ -750,7 +760,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01575",
+  "ability_id": "01575:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -801,7 +812,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01126",
+  "ability_id": "01126:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -836,7 +848,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01128",
+  "ability_id": "01128:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -872,7 +885,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01130",
+  "ability_id": "01130:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -907,7 +921,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01131",
+  "ability_id": "01131:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -943,7 +958,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01113",
+  "ability_id": "01113:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -1006,7 +1022,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01114",
+  "ability_id": "01114:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -1075,7 +1092,8 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01551",
+  "ability_id": "01551:play:0",
   "ability_kind": "play",
   "action_type": "fight",
   "hook": {
@@ -1184,7 +1202,8 @@ Hook = `(seq.skill_test, step: determine_success, after, timing_word=after)` + `
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01579",
+  "ability_id": "01579:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -1249,7 +1268,8 @@ Hook = `(seq.skill_test, step: determine_success, after, timing_word=after)` + `
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01597",
+  "ability_id": "01597:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -1289,7 +1309,8 @@ Hook = `(seq.enemy.attack, simultaneous, timing_word=would)`（个人版 *would 
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01523",
+  "ability_id": "01523:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -1356,7 +1377,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01565",
+  "ability_id": "01565:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -1452,7 +1474,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01578",
+  "ability_id": "01578:play:0",
   "ability_kind": "play",
   "action_type": "evade",
   "hook": {
@@ -1501,7 +1524,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01166",
+  "ability_id": "01166:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -1545,7 +1569,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01162",
+  "ability_id": "01162:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -1609,7 +1634,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01163",
+  "ability_id": "01163:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -1671,7 +1697,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01155",
+  "ability_id": "01155:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -1749,7 +1776,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01516",
+  "ability_id": "01516:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -1869,7 +1897,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01516",
+  "ability_id": "01516:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -1943,7 +1972,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01586",
+  "ability_id": "01586:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -2043,7 +2073,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:1",
+  "card_code": "01586",
+  "ability_id": "01586:action:1",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -2186,7 +2217,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01587",
+  "ability_id": "01587:action:0",
   "ability_kind": "action",
   "action_type": "investigate",
   "hook": {
@@ -2290,7 +2322,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01587",
+  "ability_id": "01587:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -2364,7 +2397,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01518",
+  "ability_id": "01518:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -2389,7 +2423,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01518",
+  "ability_id": "01518:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -2470,7 +2505,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01576",
+  "ability_id": "01576:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -2578,7 +2614,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01533",
+  "ability_id": "01533:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -2603,7 +2640,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01533",
+  "ability_id": "01533:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -2648,7 +2686,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01521",
+  "ability_id": "01521:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
@@ -2727,7 +2766,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01513",
+  "ability_id": "01513:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -2765,7 +2805,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01513",
+  "ability_id": "01513:forced:0",
   "ability_kind": "forced",
   "active_zone": "hand",
   "hook": {
@@ -2839,7 +2880,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01683",
+  "ability_id": "01683:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -2941,7 +2983,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01683",
+  "ability_id": "01683:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -3006,7 +3049,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "constant:discard_if_empty",
+  "card_code": "01683",
+  "ability_id": "01683:constant:discard_if_empty",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -3037,7 +3081,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01684",
+  "ability_id": "01684:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -3129,7 +3174,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01685",
+  "ability_id": "01685:play:0",
   "ability_kind": "play",
   "action_type": "investigate",
   "hook": {
@@ -3250,7 +3296,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01687",
+  "ability_id": "01687:action:0",
   "ability_kind": "action",
   "action_type": "investigate",
   "hook": {
@@ -3380,7 +3427,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01687",
+  "ability_id": "01687:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -3445,7 +3493,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "constant:discard_if_empty",
+  "card_code": "01687",
+  "ability_id": "01687:constant:discard_if_empty",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -3476,7 +3525,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01688",
+  "ability_id": "01688:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -3676,7 +3726,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01688",
+  "ability_id": "01688:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -3746,7 +3797,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01689",
+  "ability_id": "01689:action:0",
   "ability_kind": "action",
   "action_type": "investigate",
   "hook": {
@@ -3853,7 +3905,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01689",
+  "ability_id": "01689:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -3922,7 +3975,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01691",
+  "ability_id": "01691:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
@@ -4010,7 +4064,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01692",
+  "ability_id": "01692:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -4100,7 +4155,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01115",
+  "ability_id": "01115:action:0",
   "ability_kind": "action",
   "action_type": "resign",
   "hook": {
@@ -4133,7 +4189,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01121a",
+  "ability_id": "01121a:action:0",
   "ability_kind": "action",
   "action_type": "resign",
   "hook": {
@@ -4167,7 +4224,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01122",
+  "ability_id": "01122:action:0",
   "ability_kind": "action",
   "action_type": "resign",
   "hook": {
@@ -4201,7 +4259,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "forced:1",
+  "card_code": "01124",
+  "ability_id": "01124:forced:1",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -4259,7 +4318,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01124",
+  "ability_id": "01124:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -4307,7 +4367,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01133",
+  "ability_id": "01133:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -4436,7 +4497,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01134",
+  "ability_id": "01134:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -4483,7 +4545,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01135",
+  "ability_id": "01135:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -4584,7 +4647,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01136",
+  "ability_id": "01136:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -4679,7 +4743,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01149",
+  "ability_id": "01149:action:0",
   "ability_kind": "action",
   "action_type": "resign",
   "hook": {
@@ -4712,7 +4777,8 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01150",
+  "ability_id": "01150:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -4822,7 +4888,8 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts。**无** AbilitySpecIr。
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01118",
+  "ability_id": "01118:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -4881,7 +4948,8 @@ Ghoul Priest = Hunter/Retaliate/Prey mounts。**无** AbilitySpecIr。
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01119",
+  "ability_id": "01119:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -4945,7 +5013,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01524",
+  "ability_id": "01524:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -5047,7 +5116,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01580",
+  "ability_id": "01580:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -5092,7 +5162,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01584",
+  "ability_id": "01584:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -5146,7 +5217,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01583",
+  "ability_id": "01583:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -5239,7 +5311,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01137",
+  "ability_id": "01137:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -5318,7 +5391,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01137",
+  "ability_id": "01137:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
@@ -5363,7 +5437,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01139",
+  "ability_id": "01139:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -5413,7 +5488,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01139",
+  "ability_id": "01139:action:0",
   "ability_kind": "action",
   "action_type": "parley",
   "hook": {
@@ -5456,7 +5532,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01140",
+  "ability_id": "01140:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -5506,7 +5583,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01140",
+  "ability_id": "01140:action:0",
   "ability_kind": "action",
   "action_type": "parley",
   "hook": {
@@ -5549,7 +5627,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01141",
+  "ability_id": "01141:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -5599,7 +5678,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01141",
+  "ability_id": "01141:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.evade",
@@ -5640,7 +5720,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01169",
+  "ability_id": "01169:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -5731,7 +5812,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01169",
+  "ability_id": "01169:forced:0",
   "ability_kind": "forced",
   "hook": {
     "primitive": "move_card",
@@ -5802,7 +5884,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01180",
+  "ability_id": "01180:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.defeat",
@@ -5860,7 +5943,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01181",
+  "ability_id": "01181:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.engage",
@@ -5904,7 +5988,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01151",
+  "ability_id": "01151:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -5996,7 +6081,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01559",
+  "ability_id": "01559:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -6028,7 +6114,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01517",
+  "ability_id": "01517:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6067,7 +6154,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:1",
+  "card_code": "01517",
+  "ability_id": "01517:free:1",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6113,7 +6201,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01534",
+  "ability_id": "01534:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6152,7 +6241,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:1",
+  "card_code": "01534",
+  "ability_id": "01534:free:1",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6198,7 +6288,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01549",
+  "ability_id": "01549:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6237,7 +6328,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:1",
+  "card_code": "01549",
+  "ability_id": "01549:free:1",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6283,7 +6375,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01562",
+  "ability_id": "01562:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6322,7 +6415,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:1",
+  "card_code": "01562",
+  "ability_id": "01562:free:1",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6368,7 +6462,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01577",
+  "ability_id": "01577:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6407,7 +6502,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:1",
+  "card_code": "01577",
+  "ability_id": "01577:free:1",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6453,7 +6549,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01528",
+  "ability_id": "01528:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -6478,7 +6575,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01528",
+  "ability_id": "01528:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6554,7 +6652,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01519",
+  "ability_id": "01519:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -6654,7 +6753,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01519",
+  "ability_id": "01519:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -6719,7 +6819,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:discard_if_empty",
+  "card_code": "01519",
+  "ability_id": "01519:constant:discard_if_empty",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -6748,7 +6849,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01530",
+  "ability_id": "01530:constant:0",
   "ability_kind": "constant",
   "condition": {
     "test_kind": "investigation"
@@ -6773,7 +6875,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01530",
+  "ability_id": "01530:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -6806,7 +6909,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01540",
+  "ability_id": "01540:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -6837,7 +6941,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01540",
+  "ability_id": "01540:constant:0",
   "ability_kind": "constant",
   "condition": {
     "test_kind": "investigation"
@@ -6862,7 +6967,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01540",
+  "ability_id": "01540:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -6914,7 +7020,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01544",
+  "ability_id": "01544:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -7032,7 +7139,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01544",
+  "ability_id": "01544:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -7062,7 +7170,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01547",
+  "ability_id": "01547:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -7204,7 +7313,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01547",
+  "ability_id": "01547:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -7273,7 +7383,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01545",
+  "ability_id": "01545:action:0",
   "ability_kind": "action",
   "action_type": "investigate",
   "hook": {
@@ -7353,7 +7464,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01582",
+  "ability_id": "01582:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.enemy.attack",
@@ -7450,7 +7562,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01527",
+  "ability_id": "01527:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -7475,7 +7588,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01527",
+  "ability_id": "01527:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -7549,7 +7663,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01535",
+  "ability_id": "01535:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -7644,7 +7759,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01558",
+  "ability_id": "01558:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -7704,7 +7820,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01558",
+  "ability_id": "01558:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -7769,7 +7886,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:discard_if_empty",
+  "card_code": "01558",
+  "ability_id": "01558:constant:discard_if_empty",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -7797,7 +7915,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01573",
+  "ability_id": "01573:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -7894,7 +8013,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01601",
+  "ability_id": "01601:action:0",
   "ability_kind": "action",
   "action_type": "parley",
   "hook": {
@@ -7956,7 +8076,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01602",
+  "ability_id": "01602:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
@@ -7999,7 +8120,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01525",
+  "ability_id": "01525:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8044,7 +8166,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01539",
+  "ability_id": "01539:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8089,7 +8212,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01553",
+  "ability_id": "01553:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8137,7 +8261,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:commit_only",
+  "card_code": "01553",
+  "ability_id": "01553:constant:commit_only",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -8166,7 +8291,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01567",
+  "ability_id": "01567:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8201,7 +8327,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01581",
+  "ability_id": "01581:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8345,7 +8472,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01589",
+  "ability_id": "01589:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8375,7 +8503,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:max_committed",
+  "card_code": "01589",
+  "ability_id": "01589:constant:max_committed",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -8405,7 +8534,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01590",
+  "ability_id": "01590:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8435,7 +8565,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:max_committed",
+  "card_code": "01590",
+  "ability_id": "01590:constant:max_committed",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -8465,7 +8596,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01591",
+  "ability_id": "01591:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8495,7 +8627,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:max_committed",
+  "card_code": "01591",
+  "ability_id": "01591:constant:max_committed",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -8525,7 +8658,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "skill:0",
+  "card_code": "01592",
+  "ability_id": "01592:skill:0",
   "ability_kind": "skill",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8555,7 +8689,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:max_committed",
+  "card_code": "01592",
+  "ability_id": "01592:constant:max_committed",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -8590,7 +8725,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01501",
+  "ability_id": "01501:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.defeat",
@@ -8642,7 +8778,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "elder_sign:0",
+  "card_code": "01501",
+  "ability_id": "01501:elder_sign:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8709,7 +8846,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01502",
+  "ability_id": "01502:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -8735,7 +8873,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "elder_sign:0",
+  "card_code": "01502",
+  "ability_id": "01502:elder_sign:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8791,7 +8930,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01503",
+  "ability_id": "01503:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -8837,7 +8977,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "elder_sign:0",
+  "card_code": "01503",
+  "ability_id": "01503:elder_sign:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -8893,7 +9034,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01504",
+  "ability_id": "01504:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.deal",
@@ -8970,7 +9112,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "elder_sign:0",
+  "card_code": "01504",
+  "ability_id": "01504:elder_sign:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -9025,7 +9168,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01505",
+  "ability_id": "01505:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.chaos.reveal",
@@ -9127,7 +9271,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "elder_sign:0",
+  "card_code": "01505",
+  "ability_id": "01505:elder_sign:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -9209,7 +9354,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01531",
+  "ability_id": "01531:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -9309,7 +9455,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01686",
+  "ability_id": "01686:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -9475,7 +9622,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01686",
+  "ability_id": "01686:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -9544,7 +9692,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01532",
+  "ability_id": "01532:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "primitive": "move_card",
@@ -9646,7 +9795,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01561",
+  "ability_id": "01561:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -9729,7 +9879,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01561",
+  "ability_id": "01561:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -9799,7 +9950,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01690",
+  "ability_id": "01690:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -9938,7 +10090,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01690",
+  "ability_id": "01690:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -10010,7 +10163,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01563",
+  "ability_id": "01563:forced:0",
   "ability_kind": "forced",
   "hook": {
     "primitive": "move_card",
@@ -10074,7 +10228,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01563",
+  "ability_id": "01563:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -10149,7 +10304,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01570",
+  "ability_id": "01570:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -10213,7 +10369,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01127",
+  "ability_id": "01127:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -10280,7 +10437,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01129",
+  "ability_id": "01129:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -10345,7 +10503,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:max_committed",
+  "card_code": "01593",
+  "ability_id": "01593:constant:max_committed",
   "ability_kind": "constant",
   "active_zone": "hand",
   "condition": {
@@ -10378,7 +10537,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01506",
+  "ability_id": "01506:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -10533,7 +10693,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01506",
+  "ability_id": "01506:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -10606,7 +10767,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01507",
+  "ability_id": "01507:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -10650,7 +10812,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01507",
+  "ability_id": "01507:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.effect.discover_clue",
@@ -10709,7 +10872,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01507",
+  "ability_id": "01507:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
@@ -10760,7 +10924,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01509",
+  "ability_id": "01509:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -10804,7 +10969,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01509",
+  "ability_id": "01509:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -10828,7 +10994,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:1",
+  "card_code": "01509",
+  "ability_id": "01509:constant:1",
   "ability_kind": "constant",
   "condition": {
     "cmp": {
@@ -10864,7 +11031,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01509",
+  "ability_id": "01509:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -10948,7 +11116,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01510",
+  "ability_id": "01510:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -10995,7 +11164,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01511",
+  "ability_id": "01511:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -11031,7 +11201,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "free:0",
+  "card_code": "01511",
+  "ability_id": "01511:free:0",
   "ability_kind": "free",
   "hook": {
     "flow_id": "seq.perform",
@@ -11062,7 +11233,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01511",
+  "ability_id": "01511:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.scenario.resolution",
@@ -11110,7 +11282,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01512",
+  "ability_id": "01512:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.initiation",
@@ -11174,7 +11347,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01514",
+  "ability_id": "01514:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -11197,7 +11371,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01514",
+  "ability_id": "01514:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.discard_card",
@@ -11267,7 +11442,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01515",
+  "ability_id": "01515:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -11362,7 +11538,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01520",
+  "ability_id": "01520:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -11536,7 +11713,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01529",
+  "ability_id": "01529:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -11697,7 +11875,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01529",
+  "ability_id": "01529:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -11767,7 +11946,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01536",
+  "ability_id": "01536:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -11812,7 +11992,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01538",
+  "ability_id": "01538:play:0",
   "ability_kind": "play",
   "hook": {
     "flow_id": "seq.perform",
@@ -11848,7 +12029,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01538",
+  "ability_id": "01538:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -11879,7 +12061,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01538",
+  "ability_id": "01538:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.move",
@@ -11954,7 +12137,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01541",
+  "ability_id": "01541:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "primitive": "move_card",
@@ -12063,7 +12247,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01542",
+  "ability_id": "01542:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -12143,7 +12328,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01548",
+  "ability_id": "01548:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -12172,7 +12358,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01554",
+  "ability_id": "01554:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -12202,7 +12389,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01550",
+  "ability_id": "01550:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -12321,7 +12509,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01555",
+  "ability_id": "01555:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -12346,7 +12535,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01555",
+  "ability_id": "01555:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -12442,7 +12632,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01556",
+  "ability_id": "01556:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -12495,7 +12686,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01560",
+  "ability_id": "01560:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -12681,7 +12873,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01560",
+  "ability_id": "01560:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -12750,7 +12943,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01566",
+  "ability_id": "01566:play:0",
   "ability_kind": "play",
   "action_type": "evade",
   "hook": {
@@ -12925,7 +13119,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01569",
+  "ability_id": "01569:play:0",
   "ability_kind": "play",
   "action_type": "evade",
   "hook": {
@@ -13117,7 +13312,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01568",
+  "ability_id": "01568:play:0",
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
@@ -13202,7 +13398,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01571",
+  "ability_id": "01571:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.chaos.reveal",
@@ -13245,7 +13442,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "keyword:uses",
+  "card_code": "01571",
+  "ability_id": "01571:keyword:uses",
   "ability_kind": "keyword",
   "hook": {
     "primitive": "move_card",
@@ -13310,7 +13508,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:discard_if_empty",
+  "card_code": "01571",
+  "ability_id": "01571:constant:discard_if_empty",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -13338,7 +13537,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01574",
+  "ability_id": "01574:action:0",
   "ability_kind": "action",
   "action_type": "fight",
   "hook": {
@@ -13514,7 +13714,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "play:0",
+  "card_code": "01585",
+  "ability_id": "01585:play:0",
   "ability_kind": "play",
   "play_form": "fast_window",
   "hook": {
@@ -13554,7 +13755,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01596",
+  "ability_id": "01596:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -13695,7 +13897,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01598",
+  "ability_id": "01598:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -13731,7 +13934,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01598",
+  "ability_id": "01598:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -13756,7 +13960,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01598",
+  "ability_id": "01598:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -13808,7 +14013,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01599",
+  "ability_id": "01599:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -13844,7 +14050,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01599",
+  "ability_id": "01599:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
@@ -13898,7 +14105,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01599",
+  "ability_id": "01599:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -13950,7 +14158,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01600",
+  "ability_id": "01600:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -13986,7 +14195,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01600",
+  "ability_id": "01600:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.effect.deal",
@@ -14040,7 +14250,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01600",
+  "ability_id": "01600:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -14092,7 +14303,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01603",
+  "ability_id": "01603:constant:0",
   "ability_kind": "constant",
   "condition": {
     "eq": [
@@ -14152,7 +14364,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01117",
+  "ability_id": "01117:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14189,7 +14402,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "reaction:0",
+  "card_code": "01117",
+  "ability_id": "01117:reaction:0",
   "ability_kind": "reaction",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -14268,7 +14482,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01132",
+  "ability_id": "01132:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14304,7 +14519,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01152",
+  "ability_id": "01152:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14331,7 +14547,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01153",
+  "ability_id": "01153:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14358,7 +14575,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01154",
+  "ability_id": "01154:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14385,7 +14603,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01156",
+  "ability_id": "01156:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.round",
@@ -14464,7 +14683,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01158",
+  "ability_id": "01158:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -14685,7 +14905,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01164",
+  "ability_id": "01164:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -14721,7 +14942,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01164",
+  "ability_id": "01164:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14745,7 +14967,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01164",
+  "ability_id": "01164:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.investigation",
@@ -14818,7 +15041,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01165",
+  "ability_id": "01165:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -14854,7 +15078,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01165",
+  "ability_id": "01165:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -14877,7 +15102,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01165",
+  "ability_id": "01165:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.round",
@@ -14912,7 +15138,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01167",
+  "ability_id": "01167:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15060,7 +15287,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01168",
+  "ability_id": "01168:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15097,7 +15325,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01168",
+  "ability_id": "01168:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -15129,7 +15358,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01168",
+  "ability_id": "01168:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.skill_test",
@@ -15186,7 +15416,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01171",
+  "ability_id": "01171:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15306,7 +15537,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01173",
+  "ability_id": "01173:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15433,7 +15665,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01174",
+  "ability_id": "01174:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15515,7 +15748,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01174",
+  "ability_id": "01174:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -15545,7 +15779,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01174",
+  "ability_id": "01174:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -15618,7 +15853,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01176",
+  "ability_id": "01176:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15731,7 +15967,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01178",
+  "ability_id": "01178:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15825,7 +16062,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "revelation:0",
+  "card_code": "01182",
+  "ability_id": "01182:revelation:0",
   "ability_kind": "revelation",
   "hook": {
     "flow_id": "seq.perform",
@@ -15861,7 +16099,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01182",
+  "ability_id": "01182:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -15895,7 +16134,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01182",
+  "ability_id": "01182:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -15961,7 +16201,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01121b",
+  "ability_id": "01121b:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -16014,7 +16255,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01121b",
+  "ability_id": "01121b:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -16044,7 +16286,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01138",
+  "ability_id": "01138:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -16094,7 +16337,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01138",
+  "ability_id": "01138:action:0",
   "ability_kind": "action",
   "action_type": "parley",
   "hook": {
@@ -16183,7 +16427,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01157",
+  "ability_id": "01157:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.investigation",
@@ -16213,7 +16458,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01157",
+  "ability_id": "01157:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -16270,7 +16516,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "spawn:0",
+  "card_code": "01170",
+  "ability_id": "01170:spawn:0",
   "ability_kind": "instruction",
   "hook": {
     "flow_id": "seq.encounter.spawn",
@@ -16361,7 +16608,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01170",
+  "ability_id": "01170:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.mythos",
@@ -16398,7 +16646,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01172",
+  "ability_id": "01172:constant:0",
   "ability_kind": "constant",
   "condition": {
     "test_kind": "evasion_attempt"
@@ -16429,7 +16678,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01175",
+  "ability_id": "01175:constant:0",
   "ability_kind": "constant",
   "condition": {
     "cmp": {
@@ -16508,7 +16758,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01177",
+  "ability_id": "01177:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy.attack",
@@ -16623,7 +16874,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01179",
+  "ability_id": "01179:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.round",
@@ -16659,7 +16911,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01105",
+  "ability_id": "01105:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -16802,7 +17055,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01106",
+  "ability_id": "01106:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -16966,7 +17220,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01107",
+  "ability_id": "01107:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.enemy",
@@ -17136,7 +17391,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:1",
+  "card_code": "01107",
+  "ability_id": "01107:forced:1",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.round",
@@ -17227,7 +17483,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:2",
+  "card_code": "01107",
+  "ability_id": "01107:forced:2",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -17345,7 +17602,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01143",
+  "ability_id": "01143:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -17524,7 +17782,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "constant:0",
+  "card_code": "01144",
+  "ability_id": "01144:constant:0",
   "ability_kind": "constant",
   "condition": {
     "always": null
@@ -17572,7 +17831,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01144",
+  "ability_id": "01144:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -17645,7 +17905,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01145",
+  "ability_id": "01145:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -17783,7 +18044,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01108",
+  "ability_id": "01108:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -17952,7 +18214,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01109",
+  "ability_id": "01109:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -18076,7 +18339,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01110",
+  "ability_id": "01110:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -18132,7 +18396,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01123",
+  "ability_id": "01123:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -18182,7 +18447,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01123",
+  "ability_id": "01123:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -18222,7 +18488,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01146",
+  "ability_id": "01146:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -18322,7 +18589,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01147",
+  "ability_id": "01147:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",
@@ -18524,7 +18792,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "action:0",
+  "card_code": "01148",
+  "ability_id": "01148:action:0",
   "ability_kind": "action",
   "hook": {
     "flow_id": "seq.perform",
@@ -18601,7 +18870,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 ```json
 {
-  "ability_id": "forced:0",
+  "card_code": "01148",
+  "ability_id": "01148:forced:0",
   "ability_kind": "forced",
   "hook": {
     "flow_id": "seq.advance",

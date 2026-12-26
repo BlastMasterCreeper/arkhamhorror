@@ -208,9 +208,11 @@
 > Gain 3 resources.
 
 ```text
-ability play:0 : play {
-  effects {
-    seq.effect.gain_resource(amount: 3, investigator: controller)
+card "01588" {
+  ability play:0 : play {
+    effects {
+      seq.effect.gain_resource(amount: 3, investigator: controller)
+    }
   }
 }
 ```
@@ -222,9 +224,11 @@ ability play:0 : play {
 > Gain 10 resources.
 
 ```text
-ability play:0 : play {
-  effects {
-    seq.effect.gain_resource(amount: 10, investigator: controller)
+card "01557" {
+  ability play:0 : play {
+    effects {
+      seq.effect.gain_resource(amount: 10, investigator: controller)
+    }
   }
 }
 ```
@@ -236,11 +240,13 @@ ability play:0 : play {
 > Gain 3 resources and draw 1 card.
 
 ```text
-ability play:0 : play {
-  effects {
-    seq.effect.gain_resource(amount: 3, investigator: controller)
-    and
-    seq.draw(amount: 1, investigator: controller)
+card "01693" {
+  ability play:0 : play {
+    effects {
+      seq.effect.gain_resource(amount: 3, investigator: controller)
+      and
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -252,15 +258,17 @@ ability play:0 : play {
 > Draw the top card of the encounter deck. Then, discover 2 clues at your location.
 
 ```text
-ability play:0 : play {
-  effects {
-    seq.draw(amount: 1, investigator: controller, source: encounter_deck)
-    then
-    seq.effect.discover_clue(
-      amount: 2,
-      investigator: controller,
-      location: controller.location
-    )
+card "01564" {
+  ability play:0 : play {
+    effects {
+      seq.draw(amount: 1, investigator: controller, source: encounter_deck)
+      then
+      seq.effect.discover_clue(
+        amount: 2,
+        investigator: controller,
+        location: controller.location
+      )
+    }
   }
 }
 ```
@@ -272,15 +280,17 @@ ability play:0 : play {
 > Fast. Play only during your turn. Discover 1 clue at your location.
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    seq.effect.discover_clue(
-      amount: 1,
-      investigator: controller,
-      location: controller.location
-    )
+card "01537" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      seq.effect.discover_clue(
+        amount: 1,
+        investigator: controller,
+        location: controller.location
+      )
+    }
   }
 }
 ```
@@ -292,17 +302,19 @@ ability play:0 : play {
 > Fast. Play after you defeat an enemy. Discover 1 clue at your location.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.effect.defeat after
+card "01522" {
+  ability play:0 : play {
+    play fast timed
+    on seq.effect.defeat after
 
-  when step.cause_source.controller == controller
-  effects {
-    seq.effect.discover_clue(
-      amount: 1,
-      investigator: controller,
-      location: controller.location
-    )
+    when step.cause_source.controller == controller
+    effects {
+      seq.effect.discover_clue(
+        amount: 1,
+        investigator: controller,
+        location: controller.location
+      )
+    }
   }
 }
 ```
@@ -314,14 +326,16 @@ ability play:0 : play {
 > Deal 2 damage to an exhausted enemy at your location.
 
 ```text
-ability play:0 : play {
-  effects {
-    select picked_enemy from enemy at controller.location exhausted true
-    seq.effect.deal(
-      kind: damage,
-      amount: 2,
-      target: picked_enemy
-    )
+card "01552" {
+  ability play:0 : play {
+    effects {
+      select picked_enemy from enemy at controller.location exhausted true
+      seq.effect.deal(
+        kind: damage,
+        amount: 2,
+        target: picked_enemy
+      )
+    }
   }
 }
 ```
@@ -333,15 +347,17 @@ ability play:0 : play {
 > Place 3 ammo tokens on a [[Firearm]] asset controlled by an investigator at your location.
 
 ```text
-ability play:0 : play {
-  effects {
-    select picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
-    transfer_marker(
-      kind: ammo,
-      amount: 3,
-      from: "$supply",
-      to: picked_firearm
-    )
+card "01526" {
+  ability play:0 : play {
+    effects {
+      select picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
+      transfer_marker(
+        kind: ammo,
+        amount: 3,
+        from: "$supply",
+        to: picked_firearm
+      )
+    }
   }
 }
 ```
@@ -353,12 +369,14 @@ ability play:0 : play {
 > Fast. Play only during your turn. Choose an investigator at your location. That investigator draws 3 cards.
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    select picked_investigator from investigator at controller.location
-    seq.draw(amount: 3, investigator: picked_investigator)
+card "01543" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      select picked_investigator from investigator at controller.location
+      seq.draw(amount: 3, investigator: picked_investigator)
+    }
   }
 }
 ```
@@ -370,15 +388,17 @@ ability play:0 : play {
 > [reaction] After you evade an enemy, exhaust Pickpocketing: Draw 1 card.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.effect.evade after
+card "01546" {
+  ability reaction:0 : reaction {
+    on seq.effect.evade after
 
-  when step.investigator == controller
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when step.investigator == controller
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -390,16 +410,18 @@ ability reaction:0 : reaction {
 > [reaction] After you fail a skill test, exhaust Rabbit's Foot: Draw 1 card.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.skill_test step determine_success after
+card "01575" {
+  ability reaction:0 : reaction {
+    on seq.skill_test step determine_success after
 
-  when !success
-    && performing == controller
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when !success
+      && performing == controller
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -411,10 +433,12 @@ ability reaction:0 : reaction {
 > [action]: Draw 3 cards. (Limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit once per game
-  effects {
-    seq.draw(amount: 3, investigator: triggerer)
+card "01126" {
+  ability action:0 : action {
+    limit once per game
+    effects {
+      seq.draw(amount: 3, investigator: triggerer)
+    }
   }
 }
 ```
@@ -426,14 +450,16 @@ ability action:0 : action {
 > [action]: Heal 3 damage. (Limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit once per game
-  effects {
-    seq.effect.heal(
-      kind: damage,
-      amount: 3,
-      target: triggerer
-    )
+card "01128" {
+  ability action:0 : action {
+    limit once per game
+    effects {
+      seq.effect.heal(
+        kind: damage,
+        amount: 3,
+        target: triggerer
+      )
+    }
   }
 }
 ```
@@ -445,10 +471,12 @@ ability action:0 : action {
 > [action]: Gain 3 resources. (Limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit once per game
-  effects {
-    seq.effect.gain_resource(amount: 3, investigator: triggerer)
+card "01130" {
+  ability action:0 : action {
+    limit once per game
+    effects {
+      seq.effect.gain_resource(amount: 3, investigator: triggerer)
+    }
   }
 }
 ```
@@ -460,14 +488,16 @@ ability action:0 : action {
 > [action]: Heal 3 horror. (Limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit once per game
-  effects {
-    seq.effect.heal(
-      kind: horror,
-      amount: 3,
-      target: triggerer
-    )
+card "01131" {
+  ability action:0 : action {
+    limit once per game
+    effects {
+      seq.effect.heal(
+        kind: horror,
+        amount: 3,
+        target: triggerer
+      )
+    }
   }
 }
 ```
@@ -479,17 +509,19 @@ ability action:0 : action {
 > **Forced** – After you enter the Attic: Take 1 horror.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.move after
+card "01113" {
+  ability forced:0 : forced {
+    on seq.effect.move after
 
-  when step.subject_kind == investigator
-    && step.destination == source.location
-  effects {
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: subject
-    )
+    when step.subject_kind == investigator
+      && step.destination == source.location
+    effects {
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: subject
+      )
+    }
   }
 }
 ```
@@ -501,17 +533,19 @@ ability forced:0 : forced {
 > **Forced** – After you enter the Cellar: Take 1 damage.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.move after
+card "01114" {
+  ability forced:0 : forced {
+    on seq.effect.move after
 
-  when step.subject_kind == investigator
-    && step.destination == source.location
-  effects {
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: subject
-    )
+    when step.subject_kind == investigator
+      && step.destination == source.location
+    effects {
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: subject
+      )
+    }
   }
 }
 ```
@@ -523,34 +557,36 @@ ability forced:0 : forced {
 > **Fight.** This attack uses [agility] instead of [combat]. This attack deals +2 damage.
 
 ```text
-ability play:0 : play {
-  action fight
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: agility,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 2,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01551" {
+  ability play:0 : play {
+    action fight
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: agility,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: attack_damage,
+            op: add,
+            value: 2,
+            apply_mode: consume_choose_one_leg
           )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
@@ -565,20 +601,22 @@ ability play:0 : play {
 > Fast. Play after you fail a skill test by 2 or less while investigating. Discover 2 clues in your location.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.skill_test step determine_success after
+card "01579" {
+  ability play:0 : play {
+    play fast timed
+    on seq.skill_test step determine_success after
 
-  when !success
-    && test_kind == investigation
-    && performing == controller
-    && step.fail_by <= 2
-  effects {
-    seq.effect.discover_clue(
-      amount: 2,
-      investigator: controller,
-      location: controller.location
-    )
+    when !success
+      && test_kind == investigation
+      && performing == controller
+      && step.fail_by <= 2
+    effects {
+      seq.effect.discover_clue(
+        amount: 2,
+        investigator: controller,
+        location: controller.location
+      )
+    }
   }
 }
 ```
@@ -590,9 +628,11 @@ ability play:0 : play {
 > **Revelation** - Discard all your resources.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.effect.lose_resources(all: true, investigator: controller)
+card "01597" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.effect.lose_resources(all: true, investigator: controller)
+    }
   }
 }
 ```
@@ -600,13 +640,15 @@ ability revelation:0 : revelation {
 ## 01523 Dodge · `play`
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.enemy.attack would
+card "01523" {
+  ability play:0 : play {
+    play fast timed
+    on seq.enemy.attack would
 
-  when step.target.location == controller.location
-  effects {
-    seq.interrupt.cancel(target_kind: sequence, sequence: current)
+    when step.target.location == controller.location
+    effects {
+      seq.interrupt.cancel(target_kind: sequence, sequence: current)
+    }
   }
 }
 ```
@@ -618,21 +660,23 @@ ability play:0 : play {
 > Fast. Play when you draw a non-weakness treachery card. Cancel that card's revelation effect. Then, take 1 horror.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.enter_hand when
+card "01565" {
+  ability play:0 : play {
+    play fast timed
+    on seq.enter_hand when
 
-  when step.investigator == controller
-    && subject.card_type == treachery
-    && subject.is_weakness == false
-  effects {
-    seq.interrupt.cancel(target_kind: revelation, card: subject)
-    then
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: controller
-    )
+    when step.investigator == controller
+      && subject.card_type == treachery
+      && subject.is_weakness == false
+    effects {
+      seq.interrupt.cancel(target_kind: revelation, card: subject)
+      then
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: controller
+      )
+    }
   }
 }
 ```
@@ -644,14 +688,16 @@ ability play:0 : play {
 > **Evade.** Automatically evade all enemies at your location.
 
 ```text
-ability play:0 : play {
-  action evade
-  effects {
-    seq.effect.evade(
-      mode: auto,
-      enemy: card at controller.location,
-      investigator: controller
-    )
+card "01578" {
+  ability play:0 : play {
+    action evade
+    effects {
+      seq.effect.evade(
+        mode: auto,
+        enemy: card at controller.location,
+        investigator: controller
+      )
+    }
   }
 }
 ```
@@ -663,16 +709,18 @@ ability play:0 : play {
 > **Revelation** - Place 1 doom on the current agenda. This effect can cause the current agenda to advance.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: current_agenda
-    )
-    then
-    seq.advance()
+card "01166" {
+  ability revelation:0 : revelation {
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: current_agenda
+      )
+      then
+      seq.advance()
+    }
   }
 }
 ```
@@ -684,16 +732,18 @@ ability revelation:0 : revelation {
 > **Revelation** - Test [agility] (3). For each point you fail by, take 1 damage.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(skill: agility, difficulty: 3) {
-      in_st_7 {
-        if !success {
-          seq.effect.deal(
-            kind: damage,
-            amount: step.fail_by,
-            target: triggerer
-          )
+card "01162" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(skill: agility, difficulty: 3) {
+        in_st_7 {
+          if !success {
+            seq.effect.deal(
+              kind: damage,
+              amount: step.fail_by,
+              target: triggerer
+            )
+          }
         }
       }
     }
@@ -708,16 +758,18 @@ ability revelation:0 : revelation {
 > **Revelation** - Test [willpower] (3). For each point you fail by, take 1 horror.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(skill: willpower, difficulty: 3) {
-      in_st_7 {
-        if !success {
-          seq.effect.deal(
-            kind: horror,
-            amount: step.fail_by,
-            target: triggerer
-          )
+card "01163" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(skill: willpower, difficulty: 3) {
+        in_st_7 {
+          if !success {
+            seq.effect.deal(
+              kind: horror,
+              amount: step.fail_by,
+              target: triggerer
+            )
+          }
         }
       }
     }
@@ -732,22 +784,24 @@ ability revelation:0 : revelation {
 > [action]: Heal 1 damage or heal 1 horror. (Limit once per turn.)
 
 ```text
-ability action:0 : action {
-  limit once per turn
-  effects {
-    select heal_choice from options("damage", "horror")
-    if heal_choice == "damage" {
-      seq.effect.heal(
-        kind: damage,
-        amount: 1,
-        target: triggerer
-      )
-    } else {
-      seq.effect.heal(
-        kind: horror,
-        amount: 1,
-        target: triggerer
-      )
+card "01155" {
+  ability action:0 : action {
+    limit once per turn
+    effects {
+      select heal_choice from options("damage", "horror")
+      if heal_choice == "damage" {
+        seq.effect.heal(
+          kind: damage,
+          amount: 1,
+          target: triggerer
+        )
+      } else {
+        seq.effect.heal(
+          kind: horror,
+          amount: 1,
+          target: triggerer
+        )
+      }
     }
   }
 }
@@ -760,71 +814,71 @@ ability action:0 : action {
 > Uses (4 ammo). [action] Spend 1 ammo: **Fight.** You get +1 [combat] for this attack. This attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: ammo,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 1
-        )
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 1,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01516" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: ammo,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 1
           )
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: attack_damage,
+            op: add,
+            value: 1,
+            apply_mode: consume_choose_one_leg
+          )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: ammo,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: ammo,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -836,80 +890,80 @@ ability keyword:uses : keyword {
 > [action]: **Fight.** You get +1 [combat] for this attack. [action] Discard Knife: **Fight.** You get +2 [combat] for this attack. This attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 1
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01586" {
+  ability action:0 : action {
+    action fight
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 1
           )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability action:1 : action {
-  action fight
-  costs {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 2
-        )
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 1,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+  ability action:1 : action {
+    action fight
+    costs {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 2
           )
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: attack_damage,
+            op: add,
+            value: 1,
+            apply_mode: consume_choose_one_leg
+          )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
@@ -924,61 +978,61 @@ ability action:1 : action {
 > Uses (3 supplies). [action] Spend 1 supply: **Investigate.** Your location gets -2 shroud for this investigation.
 
 ```text
-ability action:0 : action {
-  action investigate
-  costs {
-    transfer_marker(
-      kind: supply,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    seq.skill_test(
-      skill: intellect,
-      test_kind: investigation,
-      investigator: controller,
-      location: controller.location
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller.location,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: shroud,
-          op: sub,
-          value: 2
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.discover_clue(
-            amount: 1,
-            investigator: controller,
-            location: controller.location
+card "01587" {
+  ability action:0 : action {
+    action investigate
+    costs {
+      transfer_marker(
+        kind: supply,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        test_kind: investigation,
+        investigator: controller,
+        location: controller.location
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller.location,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: shroud,
+            op: sub,
+            value: 2
           )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.discover_clue(
+              amount: 1,
+              investigator: controller,
+              location: controller.location
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: supply,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: supply,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -990,31 +1044,31 @@ ability keyword:uses : keyword {
 > You get +1 [combat]. [fast] Discard Beat Cop: Deal 1 damage to an enemy at your location.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_combat,
-      op: add,
-      value: 1
-    )
+card "01518" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_combat,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  costs {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: picked_enemy
-    )
+  ability free:0 : free {
+    costs {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: picked_enemy
+      )
+    }
   }
 }
 ```
@@ -1026,17 +1080,19 @@ ability free:0 : free {
 > [fast] Discard Stray Cat: Automatically evade a non-[[Elite]] enemy at your location.
 
 ```text
-ability free:0 : free {
-  costs {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
-  }
-  effects {
-    select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
-    seq.effect.evade(
-      mode: auto,
-      enemy: picked_enemy,
-      investigator: controller
-    )
+card "01576" {
+  ability free:0 : free {
+    costs {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
+    effects {
+      select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
+      seq.effect.evade(
+        mode: auto,
+        enemy: picked_enemy,
+        investigator: controller
+      )
+    }
   }
 }
 ```
@@ -1048,28 +1104,28 @@ ability free:0 : free {
 > You get +1 [intellect]. [reaction] After you successfully investigate: Gain 1 resource.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_intellect,
-      op: add,
-      value: 1
-    )
+card "01533" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_intellect,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability reaction:0 : reaction {
-  on seq.skill_test step determine_success after
+  ability reaction:0 : reaction {
+    on seq.skill_test step determine_success after
 
-  when success
-    && test_kind == investigation
-    && performing == controller
-  effects {
-    seq.effect.gain_resource(amount: 1, investigator: controller)
+    when success
+      && test_kind == investigation
+      && performing == controller
+    effects {
+      seq.effect.gain_resource(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -1081,18 +1137,20 @@ ability reaction:0 : reaction {
 > [reaction] When an enemy attack deals damage to Guard Dog: Deal 1 damage to the attacking enemy.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.effect.deal when
+card "01521" {
+  ability reaction:0 : reaction {
+    on seq.effect.deal when
 
-  when source in step.subjects
-    && step.causing_flow == "seq.enemy.attack"
-    && step.damage > 0
-  effects {
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: causing(seq.enemy.attack, subject)
-    )
+    when source in step.subjects
+      && step.causing_flow == "seq.enemy.attack"
+      && step.damage > 0
+    effects {
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: causing(seq.enemy.attack, subject)
+      )
+    }
   }
 }
 ```
@@ -1104,35 +1162,35 @@ ability reaction:0 : reaction {
 > Place 1 doom on the current agenda. This effect can cause the current agenda to advance. **Forced** - If Dark Memory is in your hand at the end of your turn, reveal it and take 2 horror.
 
 ```text
-ability play:0 : play {
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: current_agenda
-    )
-    then
-    seq.advance()
+card "01513" {
+  ability play:0 : play {
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: current_agenda
+      )
+      then
+      seq.advance()
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  zone hand
-  on seq.investigation step turn_ends if
+  ability forced:0 : forced {
+    zone hand
+    on seq.investigation step turn_ends if
 
-  when source in hand
-    && controller == active_investigator
-  effects {
-    set_face(card: source, face: faceup)
-    and
-    seq.effect.deal(
-      kind: horror,
-      amount: 2,
-      target: controller
-    )
+    when source in hand
+      && controller == active_investigator
+    effects {
+      set_face(card: source, face: faceup)
+      and
+      seq.effect.deal(
+        kind: horror,
+        amount: 2,
+        target: controller
+      )
+    }
   }
 }
 ```
@@ -1144,58 +1202,56 @@ ability forced:0 : forced {
 > Uses (4 supplies). If First Aid has no supplies, discard it. [action] Spend 1 supply: Heal 1 damage and 1 horror from an investigator or [[Ally]] asset in your location.
 
 ```text
-ability action:0 : action {
-  costs {
-    transfer_marker(
-      kind: supply,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
+card "01683" {
+  ability action:0 : action {
+    costs {
+      transfer_marker(
+        kind: supply,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select heal_target from (investigator at controller.location) | (asset at controller.location traits ["Ally"])
+      seq.effect.heal(
+        kind: damage,
+        amount: 1,
+        target: heal_target
+      )
+      and
+      seq.effect.heal(
+        kind: horror,
+        amount: 1,
+        target: heal_target
+      )
+    }
   }
-  effects {
-    select heal_target from (investigator at controller.location) | (asset at controller.location traits ["Ally"])
-    seq.effect.heal(
-      kind: damage,
-      amount: 1,
-      target: heal_target
-    )
-    and
-    seq.effect.heal(
-      kind: horror,
-      amount: 1,
-      target: heal_target
-    )
+
+  ability keyword:uses : keyword {
+    on move_card after
+
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: supply,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
-
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: supply,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
-  }
-}
-```
-
-```text
-ability constant:discard_if_empty : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      discard_if_zero_token: supply
-    )
+  ability constant:discard_if_empty : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        discard_if_zero_token: supply
+      )
+    }
   }
 }
 ```
@@ -1207,20 +1263,22 @@ ability constant:discard_if_empty : constant {
 > Fast. Play when you are dealt damage and/or horror. Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.effect.deal when
+card "01684" {
+  ability play:0 : play {
+    play fast timed
+    on seq.effect.deal when
 
-  when step.target == controller
-  effects {
-    select assign up_to 5 cancel_shares from amount_leg in step.legs controlled_by controller
-    seq.interrupt.cancel(
-      target_kind: damage_horror,
-      amount_plan: cancel_shares,
-      bind_cancelled: cancelled_amount
-    )
-    then
-    seq.effect.gain_resource(amount_plan: cancelled_amount, investigator: controller)
+    when step.target == controller
+    effects {
+      select assign up_to 5 cancel_shares from amount_leg in step.legs controlled_by controller
+      seq.interrupt.cancel(
+        target_kind: damage_horror,
+        amount_plan: cancel_shares,
+        bind_cancelled: cancelled_amount
+      )
+      then
+      seq.effect.gain_resource(amount_plan: cancelled_amount, investigator: controller)
+    }
   }
 }
 ```
@@ -1232,24 +1290,26 @@ ability play:0 : play {
 > <b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.
 
 ```text
-ability play:0 : play {
-  action investigate
-  effects {
-    seq.skill_test(
-      skill: intellect,
-      investigator: controller,
-      test_kind: investigation,
-      location: controller.location
-    ) {
-      in_st_7 {
-        if success {
-          select assign 2 clue_shares from controller.location | (location distance_to(controller.location) == 1)
-          seq.replace.instead(
-            target_kind: default_discover_clue,
-            replacement: seq.effect.discover_clue,
-            amount_plan: clue_shares,
-            investigator: controller
-          )
+card "01685" {
+  ability play:0 : play {
+    action investigate
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        investigator: controller,
+        test_kind: investigation,
+        location: controller.location
+      ) {
+        in_st_7 {
+          if success {
+            select assign 2 clue_shares from controller.location | (location distance_to(controller.location) == 1)
+            seq.replace.instead(
+              target_kind: default_discover_clue,
+              replacement: seq.effect.discover_clue,
+              amount_plan: clue_shares,
+              investigator: controller
+            )
+          }
         }
       }
     }
@@ -1264,78 +1324,76 @@ ability play:0 : play {
 > Uses (3 supplies). If Lockpicks has no supplies, discard it. [action] Exhaust Lockpicks: <b>Investigate.</b> Add your [agility] value to your skill value for this investigation. If you do not succeed by at least 2, remove 1 supply from Lockpicks.
 
 ```text
-ability action:0 : action {
-  action investigate
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    seq.skill_test(
-      skill: intellect,
-      investigator: controller,
-      test_kind: investigation,
-      location: controller.location
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_value,
-          op: add,
-          value_bind: skill_agility
-        )
-      }
-      after_st_6 {
-        if !(step.succeed_by >= 2) {
-          transfer_marker(
-            kind: supply,
-            amount: 1,
-            from: source,
-            to: "$supply"
+card "01687" {
+  ability action:0 : action {
+    action investigate
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        investigator: controller,
+        test_kind: investigation,
+        location: controller.location
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_value,
+            op: add,
+            value_bind: skill_agility
           )
         }
-      }
-      in_st_7 {
-        if success {
-          seq.effect.discover_clue(
-            amount: 1,
-            investigator: controller,
-            location: controller.location
-          )
+        after_st_6 {
+          if !(step.succeed_by >= 2) {
+            transfer_marker(
+              kind: supply,
+              amount: 1,
+              from: source,
+              to: "$supply"
+            )
+          }
+        }
+        in_st_7 {
+          if success {
+            seq.effect.discover_clue(
+              amount: 1,
+              investigator: controller,
+              location: controller.location
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: supply,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: supply,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:discard_if_empty : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      discard_if_zero_token: supply
-    )
+  ability constant:discard_if_empty : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        discard_if_zero_token: supply
+      )
+    }
   }
 }
 ```
@@ -1347,84 +1405,84 @@ ability constant:discard_if_empty : constant {
 > Uses (3 ammo). [action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 1 or more, this attack deals +1 damage. Once per turn, if you succeed by 3 or more, you may take an additional action this turn.
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: ammo,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      investigator: controller,
-      test_kind: attack,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 2
-        )
-      }
-      in_st_7 {
-        if success {
-          if step.succeed_by >= 1 {
-            register(
-              bearer: controller,
-              lifetime: duration,
-              duration: this_skill_test,
-              plan_kind: attack_damage,
-              op: add,
-              value: 1,
-              apply_mode: consume_choose_one_leg
-            )
-          }
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01688" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: ammo,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        investigator: controller,
+        test_kind: attack,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 2
           )
-          if step.succeed_by >= 3 {
-            select extra_action_choice from options("take", "skip")
-            if extra_action_choice == "take" {
-              transfer_marker(
-                kind: action,
-                amount: 1,
-                from: "$supply",
-                to: controller
+        }
+        in_st_7 {
+          if success {
+            if step.succeed_by >= 1 {
+              register(
+                bearer: controller,
+                lifetime: duration,
+                duration: this_skill_test,
+                plan_kind: attack_damage,
+                op: add,
+                value: 1,
+                apply_mode: consume_choose_one_leg
               )
+            }
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+            if step.succeed_by >= 3 {
+              select extra_action_choice from options("take", "skip")
+              if extra_action_choice == "take" {
+                transfer_marker(
+                  kind: action,
+                  amount: 1,
+                  from: "$supply",
+                  to: controller
+                )
+              }
             }
           }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: ammo,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: ammo,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -1436,69 +1494,69 @@ ability keyword:uses : keyword {
 > Uses (3 charges). [action] Spend 1 charge: <b>Investigate.</b> Investigate using [willpower] instead of [intellect]. You get +2 [willpower] for this test. If you succeed you discover 1 additional clue at this location. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this test, after this test resolves lose all remaining actions and immediately end your turn.
 
 ```text
-ability action:0 : action {
-  action investigate
-  costs {
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      investigator: controller,
-      test_kind: investigation,
-      location: controller.location
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_willpower,
-          op: add,
-          value: 2
-        )
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: discover_clue_amount,
-          op: add,
-          value: 1
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.discover_clue(
-            amount: 1,
-            investigator: controller,
-            location: controller.location
+card "01689" {
+  ability action:0 : action {
+    action investigate
+    costs {
+      transfer_marker(
+        kind: charge,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        investigator: controller,
+        test_kind: investigation,
+        location: controller.location
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_willpower,
+            op: add,
+            value: 2
           )
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: discover_clue_amount,
+            op: add,
+            value: 1
+          )
+        }
+        in_st_7 {
+          if success {
+            seq.effect.discover_clue(
+              amount: 1,
+              investigator: controller,
+              location: controller.location
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: charge,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: charge,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -1510,27 +1568,29 @@ ability keyword:uses : keyword {
 > [reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to any enemy at your location, instead. (You still take horror dealt by the attack.)
 
 ```text
-ability reaction:0 : reaction {
-  on seq.enemy.attack when
+card "01691" {
+  ability reaction:0 : reaction {
+    on seq.enemy.attack when
 
-  when step.target == controller
-  costs {
-    seq.effect.exhaust(card: source)
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: source
-    )
-  }
-  effects {
-    select divert_enemy from enemy at controller.location
-    seq.replace.instead(
-      target_kind: attack_damage,
-      sequence: current,
-      replacement: seq.effect.deal,
-      amount: step.attack_damage,
-      enemy: divert_enemy
-    )
+    when step.target == controller
+    costs {
+      seq.effect.exhaust(card: source)
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: source
+      )
+    }
+    effects {
+      select divert_enemy from enemy at controller.location
+      seq.replace.instead(
+        target_kind: attack_damage,
+        sequence: current,
+        replacement: seq.effect.deal,
+        amount: step.attack_damage,
+        enemy: divert_enemy
+      )
+    }
   }
 }
 ```
@@ -1542,19 +1602,21 @@ ability reaction:0 : reaction {
 > Fast. Play when you reveal a chaos token that would reduce your skill value to 0 during a skill test (including the [auto_fail] token). Cancel that token and treat it as an [elder_sign] token, instead.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.chaos.reveal when
+card "01692" {
+  ability play:0 : play {
+    play fast timed
+    on seq.chaos.reveal when
 
-  when performing == controller
-    && (step.token_kind == auto_fail
-    || step.modified_skill_value <= 0)
-  effects {
-    seq.interrupt.cancel(
-      target_kind: chaos_token,
-      token: subject,
-      treat_as: elder_sign
-    )
+    when performing == controller
+      && (step.token_kind == auto_fail
+      || step.modified_skill_value <= 0)
+    effects {
+      seq.interrupt.cancel(
+        target_kind: chaos_token,
+        token: subject,
+        treat_as: elder_sign
+      )
+    }
   }
 }
 ```
@@ -1582,10 +1644,12 @@ Permanent 额外 accessory slot = Grant mount；**无** AbilitySpecIr。
 > [action]: <b>Resign.</b> "This is too much for me!" You run out the front door, fleeing in panic. While Lita Chantler is not controlled by a player, she gains: "[action]: <b>Parley.</b> Test [intellect] (4). If you succeed, take control of Lita Chantler." The entrance to the Parlor is blocked by a darkly glowing unfathomable barrier. You cannot move into the Parlor.
 
 ```text
-ability action:0 : action {
-  action resign
-  effects {
-    seq.initiation(investigator: triggerer)
+card "01115" {
+  ability action:0 : action {
+    action resign
+    effects {
+      seq.initiation(investigator: triggerer)
+    }
   }
 }
 ```
@@ -1597,10 +1661,12 @@ ability action:0 : action {
 > [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered.
 
 ```text
-ability action:0 : action {
-  action resign
-  effects {
-    seq.initiation(investigator: triggerer)
+card "01121a" {
+  ability action:0 : action {
+    action resign
+    effects {
+      seq.initiation(investigator: triggerer)
+    }
   }
 }
 ```
@@ -1612,10 +1678,12 @@ ability action:0 : action {
 > [action]: <b>Resign.</b> You don't want to risk taking too long, so you head to safety with the information you've gathered. <b>(→R2)</b>
 
 ```text
-ability action:0 : action {
-  action resign
-  effects {
-    seq.initiation(investigator: triggerer)
+card "01122" {
+  ability action:0 : action {
+    action resign
+    effects {
+      seq.initiation(investigator: triggerer)
+    }
   }
 }
 ```
@@ -1629,29 +1697,29 @@ ability action:0 : action {
 这次生成覆盖印刷指示：食尸鬼祭司落到本地点。
 
 ```text
-ability forced:1 : forced {
-  on seq.encounter.spawn when
+card "01124" {
+  ability forced:1 : forced {
+    on seq.encounter.spawn when
 
-  when subject.card_code == "01116"
-  effects {
-    let spawn_legal = source.location
-    register(
-      divert: spawn_override,
-      lifetime: while_in_play,
-      bearer: subject,
-      spawn_legal: spawn_legal
-    )
+    when subject.card_code == "01116"
+    effects {
+      let spawn_legal = source.location
+      register(
+        divert: spawn_override,
+        lifetime: while_in_play,
+        bearer: subject,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  limit once per turn
-  effects {
-    seq.draw(amount: 1, investigator: triggerer)
-    and
-    seq.effect.gain_resource(amount: 1, investigator: triggerer)
+  ability action:0 : action {
+    limit once per turn
+    effects {
+      seq.draw(amount: 1, investigator: triggerer)
+      and
+      seq.effect.gain_resource(amount: 1, investigator: triggerer)
+    }
   }
 }
 ```
@@ -1663,32 +1731,34 @@ ability action:0 : action {
 > <b>Forced</b> - After you enter the Graveyard: Test [willpower] (3). If you fail, you must either take 2 horror or move to Rivertown.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.move after
+card "01133" {
+  ability forced:0 : forced {
+    on seq.effect.move after
 
-  when step.subject_kind == investigator
-    && step.destination == source.location
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 3,
-      investigator: subject
-    ) {
-      in_st_7 {
-        if !success {
-          select fail_choice from options("horror", "rivertown")
-          if fail_choice == "horror" {
-            seq.effect.deal(
-              kind: horror,
-              amount: 2,
-              target: performing
-            )
-          } else {
-            seq.effect.move(
-              move_kind: move_to,
-              subject: performing,
-              destination: "01125"
-            )
+    when step.subject_kind == investigator
+      && step.destination == source.location
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 3,
+        investigator: subject
+      ) {
+        in_st_7 {
+          if !success {
+            select fail_choice from options("horror", "rivertown")
+            if fail_choice == "horror" {
+              seq.effect.deal(
+                kind: horror,
+                amount: 2,
+                target: performing
+              )
+            } else {
+              seq.effect.move(
+                move_kind: move_to,
+                subject: performing,
+                destination: "01125"
+              )
+            }
           }
         }
       }
@@ -1704,18 +1774,20 @@ ability forced:0 : forced {
 > [action] Spend 5 resources: Gain 2 clues from the token pool. (Group limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit group once per game
-  costs {
-    seq.effect.lose_resources(amount: 5, investigator: triggerer)
-  }
-  effects {
-    transfer_marker(
-      kind: clue,
-      amount: 2,
-      from: "$supply",
-      to: triggerer
-    )
+card "01134" {
+  ability action:0 : action {
+    limit group once per game
+    costs {
+      seq.effect.lose_resources(amount: 5, investigator: triggerer)
+    }
+    effects {
+      transfer_marker(
+        kind: clue,
+        amount: 2,
+        from: "$supply",
+        to: triggerer
+      )
+    }
   }
 }
 ```
@@ -1727,17 +1799,25 @@ ability action:0 : action {
 > Peril. <b>Revelation</b> - You must either (choose one): Spend 1 clue or take 2 damage.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    if triggerer.clues >= 1 {
-      select shadow_choice from options("spend_clue", "take_damage")
-      if shadow_choice == "spend_clue" {
-        transfer_marker(
-          kind: clue,
-          amount: 1,
-          from: triggerer,
-          to: "$supply"
-        )
+card "01135" {
+  ability revelation:0 : revelation {
+    effects {
+      if triggerer.clues >= 1 {
+        select shadow_choice from options("spend_clue", "take_damage")
+        if shadow_choice == "spend_clue" {
+          transfer_marker(
+            kind: clue,
+            amount: 1,
+            from: triggerer,
+            to: "$supply"
+          )
+        } else {
+          seq.effect.deal(
+            kind: damage,
+            amount: 2,
+            target: triggerer
+          )
+        }
       } else {
         seq.effect.deal(
           kind: damage,
@@ -1745,12 +1825,6 @@ ability revelation:0 : revelation {
           target: triggerer
         )
       }
-    } else {
-      seq.effect.deal(
-        kind: damage,
-        amount: 2,
-        target: triggerer
-      )
     }
   }
 }
@@ -1763,25 +1837,27 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - If you have no clues, False Lead gains surge. If you have 1 or more clues, test [intellect] (4). For each point you fail by, place 1 of your clues on your location.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    if triggerer.clues == 0 {
-      register(
-        bearer: source,
-        lifetime: duration,
-        duration: this_revelation,
-        keyword: surge
-      )
-    } else {
-      seq.skill_test(skill: intellect, difficulty: 4) {
-        in_st_7 {
-          if !success {
-            transfer_marker(
-              kind: clue,
-              amount: step.fail_by,
-              from: triggerer,
-              to: triggerer.location
-            )
+card "01136" {
+  ability revelation:0 : revelation {
+    effects {
+      if triggerer.clues == 0 {
+        register(
+          bearer: source,
+          lifetime: duration,
+          duration: this_revelation,
+          keyword: surge
+        )
+      } else {
+        seq.skill_test(skill: intellect, difficulty: 4) {
+          in_st_7 {
+            if !success {
+              transfer_marker(
+                kind: clue,
+                amount: step.fail_by,
+                from: triggerer,
+                to: triggerer.location
+              )
+            }
           }
         }
       }
@@ -1797,10 +1873,12 @@ ability revelation:0 : revelation {
 > The Main Path is connected to each other [[Woods]] location. [action]: <b>Resign.</b> "There's nothing we can do to stop them!" You flee from the woods, leaving Arkham to its grisly fate.
 
 ```text
-ability action:0 : action {
-  action resign
-  effects {
-    seq.initiation(investigator: triggerer)
+card "01149" {
+  ability action:0 : action {
+    action resign
+    effects {
+      seq.initiation(investigator: triggerer)
+    }
   }
 }
 ```
@@ -1812,30 +1890,32 @@ ability action:0 : action {
 > <b>Forced</b> - After you enter this location: Test [willpower] (4). If you fail, take 1 damage and 1 horror.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.move after
+card "01150" {
+  ability forced:0 : forced {
+    on seq.effect.move after
 
-  when step.subject_kind == investigator
-    && step.destination == source.location
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 4,
-      investigator: subject
-    ) {
-      in_st_7 {
-        if !success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: performing
-          )
-          and
-          seq.effect.deal(
-            kind: horror,
-            amount: 1,
-            target: performing
-          )
+    when step.subject_kind == investigator
+      && step.destination == source.location
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 4,
+        investigator: subject
+      ) {
+        in_st_7 {
+          if !success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: performing
+            )
+            and
+            seq.effect.deal(
+              kind: horror,
+              amount: 1,
+              target: performing
+            )
+          }
         }
       }
     }
@@ -1856,18 +1936,20 @@ ability forced:0 : forced {
 生成指示是指令，自己不开时点。本条在生成 when 挂改道：合法地点是阁楼。框架生成读取该改道，不再走默认威胁区。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01118" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01113" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01113" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
 }
 ```
@@ -1881,18 +1963,20 @@ ability spawn:0 : instruction {
 生成指示是指令，自己不开时点。本条在生成 when 挂改道：合法地点是地窖。框架生成读取该改道，不再走默认威胁区。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01119" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01114" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01114" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
 }
 ```
@@ -1908,20 +1992,22 @@ ability spawn:0 : instruction {
 > Choose either your location or a connecting location. Deal 3 damage to each enemy and to each investigator at the chosen location.
 
 ```text
-ability play:0 : play {
-  effects {
-    select picked_location from controller.location | (location distance_to(controller.location) == 1)
-    seq.effect.deal(
-      kind: damage,
-      amount: 3,
-      target: enemy at picked_location
-    )
-    and
-    seq.effect.deal(
-      kind: damage,
-      amount: 3,
-      target: investigator at picked_location
-    )
+card "01524" {
+  ability play:0 : play {
+    effects {
+      select picked_location from controller.location | (location distance_to(controller.location) == 1)
+      seq.effect.deal(
+        kind: damage,
+        amount: 3,
+        target: enemy at picked_location
+      )
+      and
+      seq.effect.deal(
+        kind: damage,
+        amount: 3,
+        target: investigator at picked_location
+      )
+    }
   }
 }
 ```
@@ -1933,21 +2019,23 @@ ability play:0 : play {
 > Fast. Play when you would fail a skill test. Get +2 to your skill value for that test.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.skill_test step determine_success would
+card "01580" {
+  ability play:0 : play {
+    play fast timed
+    on seq.skill_test step determine_success would
 
-  when !success
-    && performing == controller
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value: 2
-    )
+    when !success
+      && performing == controller
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: 2
+      )
+    }
   }
 }
 ```
@@ -1959,22 +2047,24 @@ ability play:0 : play {
 > Fast. Play when you would fail a skill test. Get +2 to your skill value for that test. Draw 1 card.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.skill_test step determine_success would
+card "01584" {
+  ability play:0 : play {
+    play fast timed
+    on seq.skill_test step determine_success would
 
-  when !success
-    && performing == controller
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value: 2
-    )
-    seq.draw(amount: 1, investigator: controller)
+    when !success
+      && performing == controller
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: 2
+      )
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -1986,18 +2076,20 @@ ability play:0 : play {
 > Fast. Play after a non-weakness, non-[[Elite]] enemy at your location is evaded. Shuffle that enemy into the encounter deck.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.effect.evade after
+card "01583" {
+  ability play:0 : play {
+    play fast timed
+    on seq.effect.evade after
 
-  when subject.location == controller.location
-    && subject.is_weakness == false
-    && !("Elite" in subject.traits)
-  effects {
-    seq.effect.shuffle(
-      region: encounter_deck,
-      from: subject
-    )
+    when subject.location == controller.location
+      && subject.is_weakness == false
+      && !("Elite" in subject.traits)
+    effects {
+      seq.effect.shuffle(
+        region: encounter_deck,
+        from: subject
+      )
+    }
   }
 }
 ```
@@ -2011,33 +2103,33 @@ ability play:0 : play {
 生成指示是指令。本条挂改道：合法地点是 Downtown 的两份地点。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01137" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = (location "01130" | location "01131") where it.revealed
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = (location "01130" | location "01131") where it.revealed
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.enemy.attack when
+  ability forced:0 : forced {
+    on seq.enemy.attack when
 
-  when subject == source
-  effects {
-    seq.effect.heal(
-      kind: damage,
-      amount: 1,
-      target: source
-    )
+    when subject == source
+    effects {
+      seq.effect.heal(
+        kind: damage,
+        amount: 1,
+        target: source
+      )
+    }
   }
 }
 ```
@@ -2051,35 +2143,35 @@ ability forced:0 : forced {
 生成指示是指令。本条挂改道：合法地点是米斯卡塔尼克大学。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01139" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01129" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01129" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  action parley
-  costs {
-    transfer_marker(
-      kind: clue,
-      amount: 2,
-      from: triggerer,
-      to: "$supply"
-    )
-  }
-  effects {
-    move_card(card: source, to: victory_display)
+  ability action:0 : action {
+    action parley
+    costs {
+      transfer_marker(
+        kind: clue,
+        amount: 2,
+        from: triggerer,
+        to: "$supply"
+      )
+    }
+    effects {
+      move_card(card: source, to: victory_display)
+    }
   }
 }
 ```
@@ -2093,35 +2185,35 @@ ability action:0 : action {
 生成指示是指令。本条挂改道：合法地点是北区。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01140" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01134" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01134" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  action parley
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 5,
-      from: triggerer,
-      to: "$supply"
-    )
-  }
-  effects {
-    move_card(card: source, to: victory_display)
+  ability action:0 : action {
+    action parley
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 5,
+        from: triggerer,
+        to: "$supply"
+      )
+    }
+    effects {
+      move_card(card: source, to: victory_display)
+    }
   }
 }
 ```
@@ -2135,29 +2227,29 @@ ability action:0 : action {
 生成指示是指令。本条挂改道：合法地点是圣玛丽医院。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01141" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01128" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01128" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.effect.evade after
+  ability forced:0 : forced {
+    on seq.effect.evade after
 
-  when subject == source
-  effects {
-    move_card(card: source, to: victory_display)
+    when subject == source
+    effects {
+      move_card(card: source, to: victory_display)
+    }
   }
 }
 ```
@@ -2171,36 +2263,36 @@ ability forced:0 : forced {
 生成指示是指令。本条挂改道：合法地点是任一空地点。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01169" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location where it.revealed && !exists(investigator at it)
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location where it.revealed && !exists(investigator at it)
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on move_card after
+  ability forced:0 : forced {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -2212,16 +2304,18 @@ ability forced:0 : forced {
 > Hunter. Retaliate. <b>Forced</b> - When Goat Spawn is defeated: Each investigator at this location takes 1 horror.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.defeat when
+card "01180" {
+  ability forced:0 : forced {
+    on seq.effect.defeat when
 
-  when subject == source
-  effects {
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: investigator at source.location
-    )
+    when subject == source
+    effects {
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: investigator at source.location
+      )
+    }
   }
 }
 ```
@@ -2233,16 +2327,18 @@ ability forced:0 : forced {
 > <b>Prey</b> - Lowest [combat]. Hunter. <b>Forced</b> - After Young Deep One engages you: Take 1 horror.
 
 ```text
-ability forced:0 : forced {
-  on seq.engage after
+card "01181" {
+  ability forced:0 : forced {
+    on seq.engage after
 
-  when subject == source
-  effects {
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: step.target
-    )
+    when subject == source
+    effects {
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: step.target
+      )
+    }
   }
 }
 ```
@@ -2254,20 +2350,22 @@ ability forced:0 : forced {
 > <b>Forced</b> - When you move out of this location: Test [intellect] (3). If you fail, cancel the effects of the move.
 
 ```text
-ability forced:0 : forced {
-  on seq.effect.move when
+card "01151" {
+  ability forced:0 : forced {
+    on seq.effect.move when
 
-  when step.subject_kind == investigator
-    && step.origin == source.location
-  effects {
-    seq.skill_test(
-      skill: intellect,
-      difficulty: 3,
-      investigator: subject
-    ) {
-      in_st_7 {
-        if !success {
-          seq.interrupt.cancel(target_kind: sequence, sequence: current)
+    when step.subject_kind == investigator
+      && step.origin == source.location
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        difficulty: 3,
+        investigator: subject
+      ) {
+        in_st_7 {
+          if !success {
+            seq.interrupt.cancel(target_kind: sequence, sequence: current)
+          }
         }
       }
     }
@@ -2282,15 +2380,17 @@ ability forced:0 : forced {
 > You get +1 [willpower].
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_willpower,
-      op: add,
-      value: 1
-    )
+card "01559" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_willpower,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2302,47 +2402,47 @@ ability constant:0 : constant {
 > [fast] Spend 1 resource: You get +1 [willpower] for this skill test. [fast] Spend 1 resource: You get +1 [combat] for this skill test.
 
 ```text
-ability free:0 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
+card "01517" {
+  ability free:0 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_willpower,
+        op: add,
+        value: 1
+      )
+    }
   }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_willpower,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
 
-```text
-ability free:1 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_combat,
-      op: add,
-      value: 1
-    )
+  ability free:1 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_combat,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2354,47 +2454,47 @@ ability free:1 : free {
 > [fast] Spend 1 resource: You get +1 [intellect] for this skill test. [fast] Spend 1 resource: You get +1 [agility] for this skill test.
 
 ```text
-ability free:0 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
+card "01534" {
+  ability free:0 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_intellect,
+        op: add,
+        value: 1
+      )
+    }
   }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_intellect,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
 
-```text
-ability free:1 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_agility,
-      op: add,
-      value: 1
-    )
+  ability free:1 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_agility,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2406,47 +2506,47 @@ ability free:1 : free {
 > [fast] Spend 1 resource: You get +1 [combat] for this skill test. [fast] Spend 1 resource: You get +1 [agility] for this skill test.
 
 ```text
-ability free:0 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
+card "01549" {
+  ability free:0 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_combat,
+        op: add,
+        value: 1
+      )
+    }
   }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_combat,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
 
-```text
-ability free:1 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_agility,
-      op: add,
-      value: 1
-    )
+  ability free:1 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_agility,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2458,47 +2558,47 @@ ability free:1 : free {
 > [fast] Spend 1 resource: You get +1 [willpower] for this skill test. [fast] Spend 1 resource: You get +1 [intellect] for this skill test.
 
 ```text
-ability free:0 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
+card "01562" {
+  ability free:0 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_willpower,
+        op: add,
+        value: 1
+      )
+    }
   }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_willpower,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
 
-```text
-ability free:1 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_intellect,
-      op: add,
-      value: 1
-    )
+  ability free:1 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_intellect,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2510,47 +2610,47 @@ ability free:1 : free {
 > [fast] Spend 1 resource: You get +1 [willpower] for this skill test. [fast] Spend 1 resource: You get +1 [agility] for this skill test.
 
 ```text
-ability free:0 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
+card "01577" {
+  ability free:0 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_willpower,
+        op: add,
+        value: 1
+      )
+    }
   }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_willpower,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
 
-```text
-ability free:1 : free {
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: "$supply"
-    )
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_agility,
-      op: add,
-      value: 1
-    )
+  ability free:1 : free {
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_agility,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -2562,36 +2662,36 @@ ability free:1 : free {
 > You get +1 [combat]. [fast] Exhaust Beat Cop and deal 1 damage to it: Deal 1 damage to an enemy at your location.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_combat,
-      op: add,
-      value: 1
-    )
+card "01528" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_combat,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  costs {
-    seq.effect.exhaust(card: source)
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: source
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: picked_enemy
-    )
+  ability free:0 : free {
+    costs {
+      seq.effect.exhaust(card: source)
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: source
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: picked_enemy
+      )
+    }
   }
 }
 ```
@@ -2603,61 +2703,59 @@ ability free:0 : free {
 > Uses (3 supplies). If First Aid has no supplies, discard it. [action] Spend 1 supply: Heal 1 damage or horror from an investigator at your location.
 
 ```text
-ability action:0 : action {
-  costs {
-    transfer_marker(
-      kind: supply,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_investigator from investigator at controller.location
-    select heal_choice from options("damage", "horror")
-    if heal_choice == "damage" {
-      seq.effect.heal(
-        kind: damage,
+card "01519" {
+  ability action:0 : action {
+    costs {
+      transfer_marker(
+        kind: supply,
         amount: 1,
-        target: picked_investigator
+        from: source,
+        to: "$supply"
       )
-    } else {
-      seq.effect.heal(
-        kind: horror,
-        amount: 1,
-        target: picked_investigator
+    }
+    effects {
+      select picked_investigator from investigator at controller.location
+      select heal_choice from options("damage", "horror")
+      if heal_choice == "damage" {
+        seq.effect.heal(
+          kind: damage,
+          amount: 1,
+          target: picked_investigator
+        )
+      } else {
+        seq.effect.heal(
+          kind: horror,
+          amount: 1,
+          target: picked_investigator
+        )
+      }
+    }
+  }
+
+  ability keyword:uses : keyword {
+    on move_card after
+
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: supply,
+        amount: 3,
+        from: "$supply",
+        to: source
       )
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
-
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: supply,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
-  }
-}
-```
-
-```text
-ability constant:discard_if_empty : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      discard_if_zero_token: supply
-    )
+  ability constant:discard_if_empty : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        discard_if_zero_token: supply
+      )
+    }
   }
 }
 ```
@@ -2669,25 +2767,25 @@ ability constant:discard_if_empty : constant {
 > Fast. You get +1 [intellect] while investigating.
 
 ```text
-ability constant:0 : constant {
-  when test_kind == investigation
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_intellect,
-      op: add,
-      value: 1
-    )
+card "01530" {
+  ability constant:0 : constant {
+    when test_kind == investigation
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_intellect,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability play:0 : play {
-  play fast
-  effects {
-    empty
+  ability play:0 : play {
+    play fast
+    effects {
+      empty
+    }
   }
 }
 ```
@@ -2699,35 +2797,33 @@ ability play:0 : play {
 > Fast. You get +1 [intellect] while investigating. [fast] If there are no clues on your location: Return Magnifying Glass to your hand.
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    pass
+card "01540" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      pass
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  when test_kind == investigation
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_intellect,
-      op: add,
-      value: 1
-    )
+  ability constant:0 : constant {
+    when test_kind == investigation
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_intellect,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  when controller.location.clues == 0
-  effects {
-    seq.enter_hand(card: source, investigator: controller)
+  ability free:0 : free {
+    when controller.location.clues == 0
+    effects {
+      seq.enter_hand(card: source, investigator: controller)
+    }
   }
 }
 ```
@@ -2739,46 +2835,46 @@ ability free:0 : free {
 > Fast. [action]: <b>Fight.</b> If you succeed by 2 or more, this attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      in_st_7 {
-        if success {
-          if step.succeed_by >= 2 {
-            register(
-              bearer: controller,
-              lifetime: duration,
-              duration: this_skill_test,
-              plan_kind: attack_damage,
-              op: add,
-              value: 1,
-              apply_mode: consume_choose_one_leg
+card "01544" {
+  ability action:0 : action {
+    action fight
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        in_st_7 {
+          if success {
+            if step.succeed_by >= 2 {
+              register(
+                bearer: controller,
+                lifetime: duration,
+                duration: this_skill_test,
+                plan_kind: attack_damage,
+                op: add,
+                value: 1,
+                apply_mode: consume_choose_one_leg
+              )
+            }
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
             )
           }
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
-          )
         }
       }
     }
   }
-}
-```
 
-```text
-ability play:0 : play {
-  play fast
-  effects {
-    empty
+  ability play:0 : play {
+    play fast
+    effects {
+      empty
+    }
   }
 }
 ```
@@ -2790,73 +2886,73 @@ ability play:0 : play {
 > Uses (3 ammo). [action] Spend 1 ammo: <b>Fight.</b> You get +2 [combat] for this attack. If you succeed by 2 or more, this attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: ammo,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 2
-        )
-      }
-      in_st_7 {
-        if success {
-          if step.succeed_by >= 2 {
-            register(
-              bearer: controller,
-              lifetime: duration,
-              duration: this_skill_test,
-              plan_kind: attack_damage,
-              op: add,
-              value: 1,
-              apply_mode: consume_choose_one_leg
+card "01547" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: ammo,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 2
+          )
+        }
+        in_st_7 {
+          if success {
+            if step.succeed_by >= 2 {
+              register(
+                bearer: controller,
+                lifetime: duration,
+                duration: this_skill_test,
+                plan_kind: attack_damage,
+                op: add,
+                value: 1,
+                apply_mode: consume_choose_one_leg
+              )
+            }
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
             )
           }
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
-          )
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: ammo,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: ammo,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -2868,26 +2964,28 @@ ability keyword:uses : keyword {
 > [action] Exhaust Burglary: <b>Investigate.</b> If you succeed, instead of discovering clues, gain 3 resources.
 
 ```text
-ability action:0 : action {
-  action investigate
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    seq.skill_test(
-      skill: intellect,
-      test_kind: investigation,
-      investigator: controller,
-      location: controller.location
-    ) {
-      in_st_7 {
-        if success {
-          seq.replace.instead(
-            target_kind: default_discover_clue,
-            replacement: seq.effect.gain_resource,
-            amount: 3,
-            investigator: controller
-          )
+card "01545" {
+  ability action:0 : action {
+    action investigate
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        test_kind: investigation,
+        investigator: controller,
+        location: controller.location
+      ) {
+        in_st_7 {
+          if success {
+            seq.replace.instead(
+              target_kind: default_discover_clue,
+              replacement: seq.effect.gain_resource,
+              amount: 3,
+              investigator: controller
+            )
+          }
         }
       }
     }
@@ -2902,27 +3000,29 @@ ability action:0 : action {
 > [reaction] When an enemy attacks you, exhaust Aquinnah and deal 1 horror to her: Deal that enemy's damage to another enemy at your location, instead. (You still take horror dealt by the attack.)
 
 ```text
-ability reaction:0 : reaction {
-  on seq.enemy.attack when
+card "01582" {
+  ability reaction:0 : reaction {
+    on seq.enemy.attack when
 
-  when step.target == controller
-  costs {
-    seq.effect.exhaust(card: source)
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: source
-    )
-  }
-  effects {
-    select divert_enemy from (enemy at controller.location) \ subject
-    seq.replace.instead(
-      target_kind: attack_damage,
-      sequence: current,
-      replacement: seq.effect.deal,
-      amount: step.attack_damage,
-      enemy: divert_enemy
-    )
+    when step.target == controller
+    costs {
+      seq.effect.exhaust(card: source)
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: source
+      )
+    }
+    effects {
+      select divert_enemy from (enemy at controller.location) \ subject
+      seq.replace.instead(
+        target_kind: attack_damage,
+        sequence: current,
+        replacement: seq.effect.deal,
+        amount: step.attack_damage,
+        enemy: divert_enemy
+      )
+    }
   }
 }
 ```
@@ -2934,32 +3034,32 @@ ability reaction:0 : reaction {
 > You get +1 [willpower]. [fast] While an investigator at your location is taking his or her turn, discard Police Badge: That investigator may take 2 additional actions this turn.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_willpower,
-      op: add,
-      value: 1
-    )
+card "01527" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_willpower,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  when active_investigator.location == controller.location
-  costs {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
-  }
-  effects {
-    transfer_marker(
-      kind: action,
-      amount: 2,
-      from: "$supply",
-      to: active_investigator
-    )
+  ability free:0 : free {
+    when active_investigator.location == controller.location
+    costs {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
+    effects {
+      transfer_marker(
+        kind: action,
+        amount: 2,
+        from: "$supply",
+        to: active_investigator
+      )
+    }
   }
 }
 ```
@@ -2971,27 +3071,29 @@ ability free:0 : free {
 > [action]: Choose an investigator at your location and test [intellect] (2). If you succeed, heal 1 damage from that investigator. If you fail, deal 1 damage to that investigator.
 
 ```text
-ability action:0 : action {
-  effects {
-    select picked_investigator from investigator at controller.location
-    seq.skill_test(
-      skill: intellect,
-      difficulty: 2,
-      investigator: controller
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.heal(
-            kind: damage,
-            amount: 1,
-            target: picked_investigator
-          )
-        } else {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_investigator
-          )
+card "01535" {
+  ability action:0 : action {
+    effects {
+      select picked_investigator from investigator at controller.location
+      seq.skill_test(
+        skill: intellect,
+        difficulty: 2,
+        investigator: controller
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.heal(
+              kind: damage,
+              amount: 1,
+              target: picked_investigator
+            )
+          } else {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_investigator
+            )
+          }
         }
       }
     }
@@ -3006,54 +3108,52 @@ ability action:0 : action {
 > Uses (4 secrets). If Forbidden Knowledge has no secrets, discard it. [fast] Exhaust Forbidden Knowledge and take 1 horror: Move 1 secret from Forbidden Knowledge to your resource pool, as a resource.
 
 ```text
-ability free:0 : free {
-  costs {
-    seq.effect.exhaust(card: source)
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      target: controller
-    )
+card "01558" {
+  ability free:0 : free {
+    costs {
+      seq.effect.exhaust(card: source)
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        target: controller
+      )
+    }
+    effects {
+      transfer_marker(
+        kind: secret,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+      then
+      seq.effect.gain_resource(amount: 1, investigator: controller)
+    }
   }
-  effects {
-    transfer_marker(
-      kind: secret,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-    then
-    seq.effect.gain_resource(amount: 1, investigator: controller)
+
+  ability keyword:uses : keyword {
+    on move_card after
+
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: secret,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
-
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: secret,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
-  }
-}
-```
-
-```text
-ability constant:discard_if_empty : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      discard_if_zero_token: secret
-    )
+  ability constant:discard_if_empty : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        discard_if_zero_token: secret
+      )
+    }
   }
 }
 ```
@@ -3065,19 +3165,21 @@ ability constant:discard_if_empty : constant {
 > [reaction] After you successfully investigate by 2 or more, exhaust Scavenging: Choose an [[Item]] card in your discard pile and add it to your hand.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.skill_test step determine_success after
+card "01573" {
+  ability reaction:0 : reaction {
+    on seq.skill_test step determine_success after
 
-  when success
-    && test_kind == investigation
-    && step.succeed_by >= 2
-    && performing == controller
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    select picked_item from card in controller.discard traits ["Item"]
-    seq.enter_hand(card: picked_item, investigator: controller)
+    when success
+      && test_kind == investigation
+      && step.succeed_by >= 2
+      && performing == controller
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      select picked_item from card in controller.discard traits ["Item"]
+      seq.enter_hand(card: picked_item, investigator: controller)
+    }
   }
 }
 ```
@@ -3089,18 +3191,20 @@ ability reaction:0 : reaction {
 > <b>Prey</b> - Bearer only. Hunter. [action] Spend 4 resources: <b>Parley.</b> Discard Mob Enforcer.
 
 ```text
-ability action:0 : action {
-  action parley
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 4,
-      from: triggerer,
-      to: "$supply"
-    )
-  }
-  effects {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
+card "01601" {
+  ability action:0 : action {
+    action parley
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 4,
+        from: triggerer,
+        to: "$supply"
+      )
+    }
+    effects {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
   }
 }
 ```
@@ -3112,17 +3216,19 @@ ability action:0 : action {
 > <b>Prey</b> - Bearer only. Hunter. <b>Forced</b> - After Silver Twilight Acolyte attacks: Place 1 doom on the current agenda.
 
 ```text
-ability forced:0 : forced {
-  on seq.enemy.attack after
+card "01602" {
+  ability forced:0 : forced {
+    on seq.enemy.attack after
 
-  when subject == source
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: current_agenda
-    )
+    when subject == source
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: current_agenda
+      )
+    }
   }
 }
 ```
@@ -3134,21 +3240,23 @@ ability forced:0 : forced {
 > If this skill test is successful during an attack, that attack deals +1 damage.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01525" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-    && test_kind == attack
-  effects {
-    register(
-      bearer: performing,
-      lifetime: duration,
-      duration: this_skill_test,
-      plan_kind: attack_damage,
-      op: add,
-      value: 1,
-      apply_mode: consume_choose_one_leg
-    )
+    when success
+      && test_kind == attack
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        plan_kind: attack_damage,
+        op: add,
+        value: 1,
+        apply_mode: consume_choose_one_leg
+      )
+    }
   }
 }
 ```
@@ -3160,17 +3268,19 @@ ability skill:0 : skill {
 > If this skill test is successful while investigating a location, discover 1 additional clue at that location.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01539" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-    && test_kind == investigation
-  effects {
-    seq.effect.discover_clue(
-      amount: 1,
-      investigator: performing,
-      location: step.location
-    )
+    when success
+      && test_kind == investigation
+    effects {
+      seq.effect.discover_clue(
+        amount: 1,
+        investigator: performing,
+        location: step.location
+      )
+    }
   }
 }
 ```
@@ -3182,31 +3292,31 @@ ability skill:0 : skill {
 > Commit only to a skill test you are performing. If you succeed by 3 or more, return Opportunist to your hand after this test instead of discarding it.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step end after
+card "01553" {
+  ability skill:0 : skill {
+    on seq.skill_test step end after
 
-  when step.succeed_by >= 3
-    && performing == controller
-  effects {
-    seq.replace.instead(
-      target_kind: skill_discard,
-      replacement: move_card,
-      subject: source,
-      destination: hand
-    )
+    when step.succeed_by >= 3
+      && performing == controller
+    effects {
+      seq.replace.instead(
+        target_kind: skill_discard,
+        replacement: move_card,
+        subject: source,
+        destination: hand
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:commit_only : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      commit_only: performing_is_controller
-    )
+  ability constant:commit_only : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        commit_only: performing_is_controller
+      )
+    }
   }
 }
 ```
@@ -3218,16 +3328,18 @@ ability constant:commit_only : constant {
 > If this skill test is successful, heal 1 horror.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01567" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-  effects {
-    seq.effect.heal(
-      kind: horror,
-      amount: 1,
-      target: controller
-    )
+    when success
+    effects {
+      seq.effect.heal(
+        kind: horror,
+        amount: 1,
+        target: controller
+      )
+    }
   }
 }
 ```
@@ -3239,32 +3351,34 @@ ability skill:0 : skill {
 > If this skill test is successful during an evasion attempt, the evading investigator may immediately disengage from each other enemy engaged with him or her, and may move to a connecting location.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01581" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-    && test_kind == evasion_attempt
-  effects {
-    {
-      select disengage_choice from options("disengage", "skip")
-      if disengage_choice == "disengage" {
-        unregister(
-          stat: engagement,
-          lifetime: while_engaged,
-          investigator: performing,
-          scope: each_other_engaged
-        )
+    when success
+      && test_kind == evasion_attempt
+    effects {
+      {
+        select disengage_choice from options("disengage", "skip")
+        if disengage_choice == "disengage" {
+          unregister(
+            stat: engagement,
+            lifetime: while_engaged,
+            investigator: performing,
+            scope: each_other_engaged
+          )
+        }
       }
-    }
-    and {
-      select optional picked_location from location distance_to(performing.location) == 1
-      if exists(picked_location) {
-        seq.effect.move(
-          move_kind: move,
-          subject_kind: investigator,
-          subject: performing,
-          destination: picked_location
-        )
+      and {
+        select optional picked_location from location distance_to(performing.location) == 1
+        if exists(picked_location) {
+          seq.effect.move(
+            move_kind: move,
+            subject_kind: investigator,
+            subject: performing,
+            destination: picked_location
+          )
+        }
       }
     }
   }
@@ -3278,25 +3392,25 @@ ability skill:0 : skill {
 > Max 1 committed per skill test. If this test is successful, draw 1 card.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01589" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when success
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
-}
-```
 
-```text
-ability constant:max_committed : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      max_committed_per_test: 1
-    )
+  ability constant:max_committed : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        max_committed_per_test: 1
+      )
+    }
   }
 }
 ```
@@ -3308,25 +3422,25 @@ ability constant:max_committed : constant {
 > Max 1 committed per skill test. If this test is successful, draw 1 card.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01590" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when success
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
-}
-```
 
-```text
-ability constant:max_committed : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      max_committed_per_test: 1
-    )
+  ability constant:max_committed : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        max_committed_per_test: 1
+      )
+    }
   }
 }
 ```
@@ -3338,25 +3452,25 @@ ability constant:max_committed : constant {
 > Max 1 committed per skill test. If this test is successful, draw 1 card.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01591" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when success
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
-}
-```
 
-```text
-ability constant:max_committed : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      max_committed_per_test: 1
-    )
+  ability constant:max_committed : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        max_committed_per_test: 1
+      )
+    }
   }
 }
 ```
@@ -3368,25 +3482,25 @@ ability constant:max_committed : constant {
 > Max 1 committed per skill test. If this test is successful, draw 1 card.
 
 ```text
-ability skill:0 : skill {
-  on seq.skill_test step apply_results resolve
+card "01592" {
+  ability skill:0 : skill {
+    on seq.skill_test step apply_results resolve
 
-  when success
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when success
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
-}
-```
 
-```text
-ability constant:max_committed : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      max_committed_per_test: 1
-    )
+  ability constant:max_committed : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        max_committed_per_test: 1
+      )
+    }
   }
 }
 ```
@@ -3398,36 +3512,36 @@ ability constant:max_committed : constant {
 > [reaction] After you defeat an enemy: Discover 1 clue at your location. (Limit once per round.) [elder_sign] effect: +1 for each clue on your location.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.effect.defeat after
+card "01501" {
+  ability reaction:0 : reaction {
+    on seq.effect.defeat after
 
-  when step.cause_source.controller == controller
-  limit once per round
-  effects {
-    seq.effect.discover_clue(
-      amount: 1,
-      investigator: controller,
-      location: controller.location
-    )
+    when step.cause_source.controller == controller
+    limit once per round
+    effects {
+      seq.effect.discover_clue(
+        amount: 1,
+        investigator: controller,
+        location: controller.location
+      )
+    }
   }
-}
-```
 
-```text
-ability elder_sign:0 : forced {
-  on seq.skill_test step apply_symbols resolve
+  ability elder_sign:0 : forced {
+    on seq.skill_test step apply_symbols resolve
 
-  when performing == controller
-    && step.token_kind == elder_sign
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value: controller.location.clues
-    )
+    when performing == controller
+      && step.token_kind == elder_sign
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: controller.location.clues
+      )
+    }
   }
 }
 ```
@@ -3439,36 +3553,36 @@ ability elder_sign:0 : forced {
 > You may take an additional action during your turn, which can only be used on [[Tome]] [action] abilities. [elder_sign] effect: +0. If you succeed, draw 1 card for each [[Tome]] you control.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: additional_action,
-      op: add,
-      value: 1,
-      restrict_trait: "Tome"
-    )
+card "01502" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: additional_action,
+        op: add,
+        value: 1,
+        restrict_trait: "Tome"
+      )
+    }
   }
-}
-```
 
-```text
-ability elder_sign:0 : forced {
-  on seq.skill_test step apply_symbols resolve
+  ability elder_sign:0 : forced {
+    on seq.skill_test step apply_symbols resolve
 
-  when performing == controller
-    && step.token_kind == elder_sign
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value: 0,
-      on_success_draw_per_trait: "Tome"
-    )
+    when performing == controller
+      && step.token_kind == elder_sign
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: 0,
+        on_success_draw_per_trait: "Tome"
+      )
+    }
   }
 }
 ```
@@ -3480,44 +3594,44 @@ ability elder_sign:0 : forced {
 > [fast] During your turn, spend 2 resources: You may take an additional action this turn. (Limit once per turn.) [elder_sign] effect: +2. If you succeed, gain 2 resources.
 
 ```text
-ability free:0 : free {
-  when controller == active_investigator
-  limit once per turn
-  costs {
-    transfer_marker(
-      kind: resource,
-      amount: 2,
-      from: controller,
-      to: "$supply"
-    )
+card "01503" {
+  ability free:0 : free {
+    when controller == active_investigator
+    limit once per turn
+    costs {
+      transfer_marker(
+        kind: resource,
+        amount: 2,
+        from: controller,
+        to: "$supply"
+      )
+    }
+    effects {
+      transfer_marker(
+        kind: action,
+        amount: 1,
+        from: "$supply",
+        to: controller
+      )
+    }
   }
-  effects {
-    transfer_marker(
-      kind: action,
-      amount: 1,
-      from: "$supply",
-      to: controller
-    )
-  }
-}
-```
 
-```text
-ability elder_sign:0 : forced {
-  on seq.skill_test step apply_symbols resolve
+  ability elder_sign:0 : forced {
+    on seq.skill_test step apply_symbols resolve
 
-  when performing == controller
-    && step.token_kind == elder_sign
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value: 2,
-      on_success_gain_resource: 2
-    )
+    when performing == controller
+      && step.token_kind == elder_sign
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: 2,
+        on_success_gain_resource: 2
+      )
+    }
   }
 }
 ```
@@ -3529,38 +3643,38 @@ ability elder_sign:0 : forced {
 > [reaction] After 1 or more horror is placed on Agnes Baker: Deal 1 damage to an enemy at your location. (Limit once per phase.) [elder_sign] effect: +1 for each horror on Agnes Baker.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.effect.deal after
+card "01504" {
+  ability reaction:0 : reaction {
+    on seq.effect.deal after
 
-  when controller in step.subjects
-    && step.horror > 0
-  limit once per phase
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      target: picked_enemy
-    )
+    when controller in step.subjects
+      && step.horror > 0
+    limit once per phase
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        target: picked_enemy
+      )
+    }
   }
-}
-```
 
-```text
-ability elder_sign:0 : forced {
-  on seq.skill_test step apply_symbols resolve
+  ability elder_sign:0 : forced {
+    on seq.skill_test step apply_symbols resolve
 
-  when performing == controller
-    && step.token_kind == elder_sign
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: skill_value,
-      op: add,
-      value_bind: horror
-    )
+    when performing == controller
+      && step.token_kind == elder_sign
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value_bind: horror
+      )
+    }
   }
 }
 ```
@@ -3572,52 +3686,52 @@ ability elder_sign:0 : forced {
 > [reaction] When you reveal a chaos token, choose and discard 1 card from your hand: Cancel that chaos token and return it to the bag. Reveal a new chaos token. (Limit once per test/ability.) [elder_sign] effect: +0. If Wendy's Amulet is in play, you automatically succeed instead.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.chaos.reveal when
+card "01505" {
+  ability reaction:0 : reaction {
+    on seq.chaos.reveal when
 
-  when performing == controller
-  limit once per round
-  costs {
-    select discard_card from card in controller.hand
-    seq.effect.discard_card(
-      card: discard_card,
-      destination: controller.discard
-    )
-  }
-  effects {
-    {
-      seq.interrupt.cancel(target_kind: chaos_token, token: subject)
-      and
-      seq.chaos.return(token: subject)
+    when performing == controller
+    limit once per round
+    costs {
+      select discard_card from card in controller.hand
+      seq.effect.discard_card(
+        card: discard_card,
+        destination: controller.discard
+      )
     }
-    seq.chaos.reveal(amount: 1, investigator: controller)
+    effects {
+      {
+        seq.interrupt.cancel(target_kind: chaos_token, token: subject)
+        and
+        seq.chaos.return(token: subject)
+      }
+      seq.chaos.reveal(amount: 1, investigator: controller)
+    }
   }
-}
-```
 
-```text
-ability elder_sign:0 : forced {
-  on seq.skill_test step apply_symbols resolve
+  ability elder_sign:0 : forced {
+    on seq.skill_test step apply_symbols resolve
 
-  when performing == controller
-    && step.token == elder_sign
-  effects {
-    if exists(card "01514" in play) {
-      register(
-        bearer: controller,
-        lifetime: duration,
-        duration: this_skill_test,
-        auto_succeed: true
-      )
-    } else {
-      register(
-        bearer: controller,
-        lifetime: duration,
-        duration: this_skill_test,
-        stat: skill_value,
-        op: add,
-        value: 0
-      )
+    when performing == controller
+      && step.token == elder_sign
+    effects {
+      if exists(card "01514" in play) {
+        register(
+          bearer: controller,
+          lifetime: duration,
+          duration: this_skill_test,
+          auto_succeed: true
+        )
+      } else {
+        register(
+          bearer: controller,
+          lifetime: duration,
+          duration: this_skill_test,
+          stat: skill_value,
+          op: add,
+          value: 0
+        )
+      }
     }
   }
 }
@@ -3630,20 +3744,22 @@ ability elder_sign:0 : forced {
 > [action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of his or her deck for a card, draws it, and shuffles the remaining cards into his or her deck.
 
 ```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    select picked_investigator from investigator at controller.location
-    seq.effect.search(
-      investigator: picked_investigator,
-      deck: picked_investigator.deck,
-      top: 3,
-      pick: 1,
-      outcome: draw
-    )
-    seq.effect.shuffle(region: picked_investigator.deck)
+card "01531" {
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      select picked_investigator from investigator at controller.location
+      seq.effect.search(
+        investigator: picked_investigator,
+        deck: picked_investigator.deck,
+        top: 3,
+        pick: 1,
+        outcome: draw
+      )
+      seq.effect.shuffle(region: picked_investigator.deck)
+    }
   }
 }
 ```
@@ -3655,58 +3771,58 @@ ability action:0 : action {
 > Uses (2 secrets). [action] Exhaust Old Book of Lore: Choose an investigator at your location. That investigator searches the top 3 cards of their deck for a card, draws it, and shuffles their deck. Then, you may spend 1 secret to have that investigator immediately play that card, reducing its cost by 2.
 
 ```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    select picked_investigator from investigator at controller.location
-    {
-      seq.effect.search(
-        investigator: picked_investigator,
-        deck: picked_investigator.deck,
-        top: 3,
-        pick: 1,
-        outcome: draw,
-        bind_picked: searched_card
-      )
-      seq.effect.shuffle(region: picked_investigator.deck)
+card "01686" {
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
     }
-    then {
-      select play_choice from options("spend_and_play", "skip")
-      if play_choice == "spend_and_play" {
-        transfer_marker(
-          kind: secret,
-          amount: 1,
-          from: source,
-          to: "$supply"
-        )
-        then
-        seq.initiation(
+    effects {
+      select picked_investigator from investigator at controller.location
+      {
+        seq.effect.search(
           investigator: picked_investigator,
-          card: searched_card,
-          cost_delta: -2
+          deck: picked_investigator.deck,
+          top: 3,
+          pick: 1,
+          outcome: draw,
+          bind_picked: searched_card
         )
+        seq.effect.shuffle(region: picked_investigator.deck)
+      }
+      then {
+        select play_choice from options("spend_and_play", "skip")
+        if play_choice == "spend_and_play" {
+          transfer_marker(
+            kind: secret,
+            amount: 1,
+            from: source,
+            to: "$supply"
+          )
+          then
+          seq.initiation(
+            investigator: picked_investigator,
+            card: searched_card,
+            cost_delta: -2
+          )
+        }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: secret,
-      amount: 2,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: secret,
+        amount: 2,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -3718,22 +3834,24 @@ ability keyword:uses : keyword {
 > [reaction] After Research Librarian enters play: Search your deck for a [[Tome]] asset and add it to your hand. Shuffle your deck.
 
 ```text
-ability reaction:0 : reaction {
-  on move_card after
+card "01532" {
+  ability reaction:0 : reaction {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    seq.effect.search(
-      investigator: controller,
-      deck: controller.deck,
-      card_type: asset,
-      trait: "Tome",
-      pick: 1,
-      outcome: add_to_hand
-    )
-    seq.effect.shuffle(region: controller.deck)
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      seq.effect.search(
+        investigator: controller,
+        deck: controller.deck,
+        card_type: asset,
+        trait: "Tome",
+        pick: 1,
+        outcome: add_to_hand
+      )
+      seq.effect.shuffle(region: controller.deck)
+    }
   }
 }
 ```
@@ -3745,43 +3863,43 @@ ability reaction:0 : reaction {
 > Uses (3 charges). [action] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck or the encounter deck. Return them to the top of that deck in any order.
 
 ```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
+card "01561" {
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
+      transfer_marker(
+        kind: charge,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select target_deck from each(investigator).deck | (region in encounter_deck)
+      seq.effect.search(
+        mode: look_at,
+        investigator: controller,
+        deck: target_deck,
+        top: 3,
+        reorder: true
+      )
+    }
   }
-  effects {
-    select target_deck from each(investigator).deck | (region in encounter_deck)
-    seq.effect.search(
-      mode: look_at,
-      investigator: controller,
-      deck: target_deck,
-      top: 3,
-      reorder: true
-    )
-  }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: charge,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: charge,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -3793,53 +3911,53 @@ ability keyword:uses : keyword {
 > Uses (3 charges). [fast] Exhaust Scrying and spend 1 charge: Look at the top 3 cards of any investigator's deck, or the encounter deck. Return them to the top of that deck, in any order. If a [[Terror]] or [[Omen]] card is among the looked-at cards, take 1 horror.
 
 ```text
-ability free:0 : free {
-  costs {
-    seq.effect.exhaust(card: source)
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select target_deck from each(investigator).deck | (region in encounter_deck)
-    seq.effect.search(
-      mode: look_at,
-      investigator: controller,
-      deck: target_deck,
-      top: 3,
-      reorder: true,
-      bind_key: looked_cards
-    )
-    if "Terror" in looked_cards.traits || "Omen" in looked_cards.traits {
-      seq.effect.deal(
-        kind: horror,
+card "01690" {
+  ability free:0 : free {
+    costs {
+      seq.effect.exhaust(card: source)
+      transfer_marker(
+        kind: charge,
         amount: 1,
-        target: controller
+        from: source,
+        to: "$supply"
       )
-    } else {
-      empty
+    }
+    effects {
+      select target_deck from each(investigator).deck | (region in encounter_deck)
+      seq.effect.search(
+        mode: look_at,
+        investigator: controller,
+        deck: target_deck,
+        top: 3,
+        reorder: true,
+        bind_key: looked_cards
+      )
+      if "Terror" in looked_cards.traits || "Omen" in looked_cards.traits {
+        seq.effect.deal(
+          kind: horror,
+          amount: 1,
+          target: controller
+        )
+      } else {
+        empty
+      }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: charge,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: charge,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -3851,38 +3969,38 @@ ability keyword:uses : keyword {
 > <b>Forced</b> - After Arcane Initiate enters play: Place 1 doom on it. [fast] Exhaust Arcane Initiate: Search the top 3 cards of your deck for a [[Spell]] card and draw it. Shuffle your deck.
 
 ```text
-ability forced:0 : forced {
-  on move_card after
+card "01563" {
+  ability forced:0 : forced {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    seq.effect.search(
-      investigator: controller,
-      deck: controller.deck,
-      top: 3,
-      trait: "Spell",
-      pick: 1,
-      outcome: draw
-    )
-    seq.effect.shuffle(region: controller.deck)
+  ability free:0 : free {
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      seq.effect.search(
+        investigator: controller,
+        deck: controller.deck,
+        top: 3,
+        trait: "Spell",
+        pick: 1,
+        outcome: draw
+      )
+      seq.effect.shuffle(region: controller.deck)
+    }
   }
 }
 ```
@@ -3894,18 +4012,20 @@ ability free:0 : free {
 > You have 1 additional arcane slot. [action] Exhaust Book of Shadows: Add 1 charge to a [[Spell]] asset you control.
 
 ```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    select picked_spell from asset traits ["Spell"] controlled_by controller
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: "$supply",
-      to: picked_spell
-    )
+card "01570" {
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      select picked_spell from asset traits ["Spell"] controlled_by controller
+      transfer_marker(
+        kind: charge,
+        amount: 1,
+        from: "$supply",
+        to: picked_spell
+      )
+    }
   }
 }
 ```
@@ -3917,18 +4037,20 @@ ability action:0 : action {
 > [action]: Search your deck for an [[Ally]] asset and add it to your hand. Shuffle your deck. (Limit once per game.)
 
 ```text
-ability action:0 : action {
-  limit once per game
-  effects {
-    seq.effect.search(
-      investigator: triggerer,
-      deck: triggerer.deck,
-      card_type: asset,
-      trait: "Ally",
-      pick: 1,
-      outcome: add_to_hand
-    )
-    seq.effect.shuffle(region: triggerer.deck)
+card "01127" {
+  ability action:0 : action {
+    limit once per game
+    effects {
+      seq.effect.search(
+        investigator: triggerer,
+        deck: triggerer.deck,
+        card_type: asset,
+        trait: "Ally",
+        pick: 1,
+        outcome: add_to_hand
+      )
+      seq.effect.shuffle(region: triggerer.deck)
+    }
   }
 }
 ```
@@ -3940,17 +4062,19 @@ ability action:0 : action {
 > [action]: Search the top 6 cards of your deck for a [[Tome]] or [[Spell]] card and add it to your hand. Shuffle your deck.
 
 ```text
-ability action:0 : action {
-  effects {
-    seq.effect.search(
-      investigator: triggerer,
-      deck: triggerer.deck,
-      top: 6,
-      trait_any: "Tome,Spell",
-      pick: 1,
-      outcome: add_to_hand
-    )
-    seq.effect.shuffle(region: triggerer.deck)
+card "01129" {
+  ability action:0 : action {
+    effects {
+      seq.effect.search(
+        investigator: triggerer,
+        deck: triggerer.deck,
+        top: 6,
+        trait_any: "Tome,Spell",
+        pick: 1,
+        outcome: add_to_hand
+      )
+      seq.effect.shuffle(region: triggerer.deck)
+    }
   }
 }
 ```
@@ -3962,14 +4086,16 @@ ability action:0 : action {
 > Max 1 committed per skill test.
 
 ```text
-ability constant:max_committed : constant {
-  zone hand
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_hand,
-      max_committed_per_test: 1
-    )
+card "01593" {
+  ability constant:max_committed : constant {
+    zone hand
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_hand,
+        max_committed_per_test: 1
+      )
+    }
   }
 }
 ```
@@ -3981,82 +4107,82 @@ ability constant:max_committed : constant {
 > Roland Banks deck only. Uses (4 ammo). [action] Spend 1 ammo: <b>Fight.</b> You get +1 [combat] for this attack (if there are 1 or more clues on your location, you get +3 [combat], instead). This attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: ammo,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        if controller.location.clues >= 1 {
+card "01506" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: ammo,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          if controller.location.clues >= 1 {
+            register(
+              bearer: controller,
+              lifetime: duration,
+              duration: this_skill_test,
+              stat: skill_combat,
+              op: add,
+              value: 3
+            )
+          } else {
+            register(
+              bearer: controller,
+              lifetime: duration,
+              duration: this_skill_test,
+              stat: skill_combat,
+              op: add,
+              value: 1
+            )
+          }
           register(
             bearer: controller,
             lifetime: duration,
             duration: this_skill_test,
-            stat: skill_combat,
+            plan_kind: attack_damage,
             op: add,
-            value: 3
-          )
-        } else {
-          register(
-            bearer: controller,
-            lifetime: duration,
-            duration: this_skill_test,
-            stat: skill_combat,
-            op: add,
-            value: 1
+            value: 1,
+            apply_mode: consume_choose_one_leg
           )
         }
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 1,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
-          )
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: ammo,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: ammo,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -4068,50 +4194,48 @@ ability keyword:uses : keyword {
 > <b>Revelation</b> - Put Cover Up into play in your threat area, with 3 clues on it. [reaction] When you would discover 1 or more clues at your location: Discard that many clues from Cover Up instead. <b>Forced</b> - When the game ends, if there are any clues on Cover Up: You suffer 1 mental trauma.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
-    transfer_marker(
-      kind: clue,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+card "01507" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+      transfer_marker(
+        kind: clue,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability reaction:0 : reaction {
-  on seq.effect.discover_clue would
+  ability reaction:0 : reaction {
+    on seq.effect.discover_clue would
 
-  when step.investigator == controller
-    && step.location == controller.location
-  effects {
-    seq.replace.instead(
-      target_kind: discover_clue,
-      sequence: current,
-      replacement: transfer_marker,
-      token: clue,
-      card: source
-    )
+    when step.investigator == controller
+      && step.location == controller.location
+    effects {
+      seq.replace.instead(
+        target_kind: discover_clue,
+        sequence: current,
+        replacement: transfer_marker,
+        token: clue,
+        card: source
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.scenario.resolution when
+  ability forced:0 : forced {
+    on seq.scenario.resolution when
 
-  when source.clues >= 1
-  effects {
-    register(
-      lifetime: while_in_campaign,
-      bearer: controller,
-      stat: mental_trauma,
-      op: add,
-      value: 1
-    )
+    when source.clues >= 1
+    effects {
+      register(
+        lifetime: while_in_campaign,
+        bearer: controller,
+        stat: mental_trauma,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -4123,59 +4247,55 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Put The Necronomicon into play in your threat area, with 3 horror on it. It cannot leave play while it has 1 or more horror on it. Treat each [elder_sign] you reveal on a chaos token as a [auto_fail]. [action]: Move 1 horror from The Necronomicon to Daisy Walker. Then, if The Necronomicon has no horror on it, discard it.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
-    transfer_marker(
-      kind: horror,
-      amount: 3,
-      from: "$supply",
-      to: source
-    )
+card "01509" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+      transfer_marker(
+        kind: horror,
+        amount: 3,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      treat_token: elder_sign,
-      as_token: auto_fail
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        treat_token: elder_sign,
+        as_token: auto_fail
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:1 : constant {
-  when source.horror >= 1
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      forbid_intent: leave_play
-    )
+  ability constant:1 : constant {
+    when source.horror >= 1
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        forbid_intent: leave_play
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    transfer_marker(
-      kind: horror,
-      amount: 1,
-      from: source,
-      to: controller
-    )
-    then
-    if source.horror == 0 {
-      seq.effect.discard_card(card: source, destination: source.owner.discard)
-    } else {
-      empty
+  ability action:0 : action {
+    effects {
+      transfer_marker(
+        kind: horror,
+        amount: 1,
+        from: source,
+        to: controller
+      )
+      then
+      if source.horror == 0 {
+        seq.effect.discard_card(card: source, destination: source.owner.discard)
+      } else {
+        empty
+      }
     }
   }
 }
@@ -4188,19 +4308,21 @@ ability action:0 : action {
 > "Skids" O'Toole deck only. Fast. Play after your turn begins. Until the end of the round, non-[[Elite]] enemies cannot attack you.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.investigation step turn_begins after
+card "01510" {
+  ability play:0 : play {
+    play fast timed
+    on seq.investigation step turn_begins after
 
-  when controller == active_investigator
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: end_of_round,
-      forbid_intent: enemy_attack,
-      exclude_trait: "Elite"
-    )
+    when controller == active_investigator
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: end_of_round,
+        forbid_intent: enemy_attack,
+        exclude_trait: "Elite"
+      )
+    }
   }
 }
 ```
@@ -4212,40 +4334,38 @@ ability play:0 : play {
 > <b>Revelation</b> - Put Hospital Debts into play in your threat area. [fast]: Move 1 resource from your resource pool to Hospital Debts. (Limit twice per round.) <b>Forced</b> - When the game ends, if Hospital Debts has fewer than 6 resources on it: You earn 2 fewer experience for this scenario.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
+card "01511" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+    }
   }
-}
-```
 
-```text
-ability free:0 : free {
-  limit 2 per round
-  effects {
-    transfer_marker(
-      kind: resource,
-      amount: 1,
-      from: controller,
-      to: source
-    )
+  ability free:0 : free {
+    limit 2 per round
+    effects {
+      transfer_marker(
+        kind: resource,
+        amount: 1,
+        from: controller,
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.scenario.resolution when
+  ability forced:0 : forced {
+    on seq.scenario.resolution when
 
-  when source.resources < 6
-  effects {
-    register(
-      lifetime: while_in_campaign,
-      bearer: controller,
-      stat: xp,
-      op: add,
-      value: -2
-    )
+    when source.resources < 6
+    effects {
+      register(
+        lifetime: while_in_campaign,
+        bearer: controller,
+        stat: xp,
+        op: add,
+        value: -2
+      )
+    }
   }
 }
 ```
@@ -4257,13 +4377,15 @@ ability forced:0 : forced {
 > Agnes Baker deck only. [reaction] After you play a [[Spell]] card: Draw 1 card.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.initiation after
+card "01512" {
+  ability reaction:0 : reaction {
+    on seq.initiation after
 
-  when step.investigator == controller
-    && "Spell" in subject.traits
-  effects {
-    seq.draw(amount: 1, investigator: controller)
+    when step.investigator == controller
+      && "Spell" in subject.traits
+    effects {
+      seq.draw(amount: 1, investigator: controller)
+    }
   }
 }
 ```
@@ -4275,31 +4397,31 @@ ability reaction:0 : reaction {
 > Wendy Adams deck only. You may play the topmost event in your discard pile as if it were in your hand. <b>Forced</b> - After you play an event or discard an event from play: Place it on the bottom of your deck instead of in your discard pile.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      grant_play_from: top_discard_event
-    )
+card "01514" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        grant_play_from: top_discard_event
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.effect.discard_card after
+  ability forced:0 : forced {
+    on seq.effect.discard_card after
 
-  when subject.controller == controller
-    && subject.card_type == event
-  effects {
-    seq.replace.instead(
-      target_kind: discard_card,
-      sequence: current,
-      replacement: move_card,
-      subject: subject,
-      destination: deck_bottom
-    )
+    when subject.controller == controller
+      && subject.card_type == event
+    effects {
+      seq.replace.instead(
+        target_kind: discard_card,
+        sequence: current,
+        replacement: move_card,
+        subject: subject,
+        destination: deck_bottom
+      )
+    }
   }
 }
 ```
@@ -4311,20 +4433,22 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Take 2 direct horror and remove all cards in your discard pile from the game.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.effect.deal(
-      kind: horror,
-      amount: 2,
-      direct: true,
-      target: controller
-    )
-    and
-    if exists(card in controller.discard) {
-      move_card(
-        card: card in controller.discard,
-        to: removed_from_game
+card "01515" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.effect.deal(
+        kind: horror,
+        amount: 2,
+        direct: true,
+        target: controller
       )
+      and
+      if exists(card in controller.discard) {
+        move_card(
+          card: card in controller.discard,
+          to: removed_from_game
+        )
+      }
     }
   }
 }
@@ -4337,46 +4461,48 @@ ability revelation:0 : revelation {
 > [action]: <b>Fight.</b> You get +1 [combat] for this attack. If the attacked enemy is the only enemy engaged with you, this attack deals +1 damage.
 
 ```text
-ability action:0 : action {
-  action fight
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 1
-        )
-        if count(enemy engaged_with controller) == 1 && !exists((enemy engaged_with controller) \ picked_enemy) {
+card "01520" {
+  ability action:0 : action {
+    action fight
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
           register(
             bearer: controller,
             lifetime: duration,
             duration: this_skill_test,
-            plan_kind: attack_damage,
+            stat: skill_combat,
             op: add,
-            value: 1,
-            apply_mode: consume_choose_one_leg
+            value: 1
           )
-        } else {
-          empty
+          if count(enemy engaged_with controller) == 1 && !exists((enemy engaged_with controller) \ picked_enemy) {
+            register(
+              bearer: controller,
+              lifetime: duration,
+              duration: this_skill_test,
+              plan_kind: attack_damage,
+              op: add,
+              value: 1,
+              apply_mode: consume_choose_one_leg
+            )
+          } else {
+            empty
+          }
         }
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
-          )
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
       }
     }
@@ -4391,74 +4517,74 @@ ability action:0 : action {
 > Uses (2 ammo). [action] Spend 1 ammo: <b>Fight.</b> You get +3 [combat] for this attack. Instead of its standard damage, this attack deals 1 damage for each point you succeed by (to a minimum of 1, to a maximum of 5). If you fail and would damage another investigator, this attack deals 1 damage for each point you fail by (to a minimum of 1, to a maximum of 5).
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: ammo,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 3
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: step.succeed_by,
-            min: 1,
-            max: 5,
-            target: picked_enemy
+card "01529" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: ammo,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 3
           )
-        } else {
-          if count(investigator engaged_with picked_enemy) == 1 {
+        }
+        in_st_7 {
+          if success {
             seq.effect.deal(
               kind: damage,
-              amount: step.fail_by,
+              amount: step.succeed_by,
               min: 1,
               max: 5,
-              target: (investigator engaged_with picked_enemy)
+              target: picked_enemy
             )
+          } else {
+            if count(investigator engaged_with picked_enemy) == 1 {
+              seq.effect.deal(
+                kind: damage,
+                amount: step.fail_by,
+                min: 1,
+                max: 5,
+                target: (investigator engaged_with picked_enemy)
+              )
+            }
           }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: ammo,
-      amount: 2,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: ammo,
+        amount: 2,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -4470,17 +4596,19 @@ ability keyword:uses : keyword {
 > Fast. Play only during your turn. Until the end of the round, you may use your [intellect] in place of your [combat] and [agility].
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: end_of_round,
-      substitute_skill: intellect,
-      for_skills: "combat,agility"
-    )
+card "01536" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: end_of_round,
+        substitute_skill: intellect,
+        for_skills: "combat,agility"
+      )
+    }
   }
 }
 ```
@@ -4492,34 +4620,32 @@ ability play:0 : play {
 > Attach to your location. Non-[[Elite]] enemies cannot move into attached location. <b>Forced</b> - When an investigator leaves attached location: Discard Barricade.
 
 ```text
-ability play:0 : play {
-  effects {
-    seq.effect.attach(card: source, target: controller.location)
+card "01538" {
+  ability play:0 : play {
+    effects {
+      seq.effect.attach(card: source, target: controller.location)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source.location,
-      lifetime: while_in_play,
-      forbid_intent: enemy_move_into,
-      exclude_trait: "Elite"
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source.location,
+        lifetime: while_in_play,
+        forbid_intent: enemy_move_into,
+        exclude_trait: "Elite"
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.effect.move when
+  ability forced:0 : forced {
+    on seq.effect.move when
 
-  when step.subject_kind == investigator
-    && step.origin == source.location
-  effects {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
+    when step.subject_kind == investigator
+      && step.origin == source.location
+    effects {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
   }
 }
 ```
@@ -4531,23 +4657,25 @@ ability forced:0 : forced {
 > [reaction] When a non-[[Elite]] enemy spawns at your location, discard Disc of Itzamna: Discard that enemy.
 
 ```text
-ability reaction:0 : reaction {
-  on move_card when
+card "01541" {
+  ability reaction:0 : reaction {
+    on move_card when
 
-  when subject.card_type == enemy
-    && step.destination == controller.location
-    && !("Elite" in subject.traits)
-  costs {
-    seq.effect.discard_card(
-      card: source,
-      destination: source.owner.discard
-    )
-  }
-  effects {
-    seq.effect.discard_card(
-      card: subject,
-      destination: encounter_discard
-    )
+    when subject.card_type == enemy
+      && step.destination == controller.location
+      && !("Elite" in subject.traits)
+    costs {
+      seq.effect.discard_card(
+        card: source,
+        destination: source.owner.discard
+      )
+    }
+    effects {
+      seq.effect.discard_card(
+        card: subject,
+        destination: encounter_discard
+      )
+    }
   }
 }
 ```
@@ -4559,21 +4687,23 @@ ability reaction:0 : reaction {
 > [action] Exhaust Encyclopedia: Choose an investigator at your location. That investigator gets +2 to a skill of your choice until the end of the phase.
 
 ```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    select picked_investigator from investigator at controller.location
-    select picked_skill from options("skill_willpower", "skill_intellect", "skill_combat", "skill_agility")
-    register(
-      bearer: picked_investigator,
-      lifetime: duration,
-      duration: end_of_phase,
-      stat: picked_skill,
-      op: add,
-      value: 2
-    )
+card "01542" {
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      select picked_investigator from investigator at controller.location
+      select picked_skill from options("skill_willpower", "skill_intellect", "skill_combat", "skill_agility")
+      register(
+        bearer: picked_investigator,
+        lifetime: duration,
+        duration: end_of_phase,
+        stat: picked_skill,
+        op: add,
+        value: 2
+      )
+    }
   }
 }
 ```
@@ -4585,15 +4715,17 @@ ability action:0 : action {
 > You may take an additional action during your turn.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: additional_action,
-      op: add,
-      value: 1
-    )
+card "01548" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: additional_action,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -4605,15 +4737,17 @@ ability constant:0 : constant {
 > You may take an additional action during your turn.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: additional_action,
-      op: add,
-      value: 1
-    )
+card "01554" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: additional_action,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -4625,24 +4759,26 @@ ability constant:0 : constant {
 > Fast. Play only during your turn. Disengage from each enemy engaged with you and move to a revealed location with no enemies.
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    unregister(
-      stat: engagement,
-      lifetime: while_engaged,
-      investigator: controller,
-      scope: all_engaged
-    )
-    and {
-      select picked_location from location where it.revealed && !exists(enemy at it)
-      seq.effect.move(
-        move_kind: move_to,
-        subject_kind: investigator,
-        subject: controller,
-        destination: picked_location
+card "01550" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      unregister(
+        stat: engagement,
+        lifetime: while_engaged,
+        investigator: controller,
+        scope: all_engaged
       )
+      and {
+        select picked_location from location where it.revealed && !exists(enemy at it)
+        seq.effect.move(
+          move_kind: move_to,
+          subject_kind: investigator,
+          subject: controller,
+          destination: picked_location
+        )
+      }
     }
   }
 }
@@ -4655,46 +4791,46 @@ ability play:0 : play {
 > You get +1 [agility]. [action] Exhaust Cat Burglar: Disengage from each enemy engaged with you and move to a connecting location. This action does not provoke attacks of opportunity.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: skill_agility,
-      op: add,
-      value: 1
-    )
-  }
-}
-```
-
-```text
-ability action:0 : action {
-  costs {
-    seq.effect.exhaust(card: source)
-  }
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: this_action,
-      restriction: skip_aoo
-    )
-    {
-      unregister(
-        stat: engagement,
-        lifetime: while_engaged,
-        investigator: controller,
-        scope: all_engaged
+card "01555" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: skill_agility,
+        op: add,
+        value: 1
       )
-      and {
-        select picked_location from location distance_to(controller.location) == 1
-        seq.effect.move(
-          move_kind: move,
-          subject_kind: investigator,
-          subject: controller,
-          destination: picked_location
+    }
+  }
+
+  ability action:0 : action {
+    costs {
+      seq.effect.exhaust(card: source)
+    }
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: this_action,
+        restriction: skip_aoo
+      )
+      {
+        unregister(
+          stat: engagement,
+          lifetime: while_engaged,
+          investigator: controller,
+          scope: all_engaged
         )
+        and {
+          select picked_location from location distance_to(controller.location) == 1
+          seq.effect.move(
+            move_kind: move,
+            subject_kind: investigator,
+            subject: controller,
+            destination: picked_location
+          )
+        }
       }
     }
   }
@@ -4708,20 +4844,22 @@ ability action:0 : action {
 > Fast. Play after you reveal a chaos token with a negative modifier. Switch that token's "-" to a "+".
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on seq.chaos.reveal after
+card "01556" {
+  ability play:0 : play {
+    play fast timed
+    on seq.chaos.reveal after
 
-  when performing == controller
-    && step.token_modifier < 0
-  effects {
-    register(
-      bearer: subject,
-      lifetime: duration,
-      duration: this_skill_test,
-      stat: token_modifier,
-      op: negate
-    )
+    when performing == controller
+      && step.token_modifier < 0
+    effects {
+      register(
+        bearer: subject,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: token_modifier,
+        op: negate
+      )
+    }
   }
 }
 ```
@@ -4733,72 +4871,72 @@ ability play:0 : play {
 > Uses (4 charges). [action] Spend 1 charge: <b>Fight.</b> This attack uses [willpower] instead of [combat] and deals +1 damage. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this attack, take 1 horror.
 
 ```text
-ability action:0 : action {
-  action fight
-  costs {
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
-  }
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: willpower,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 1,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01560" {
+  ability action:0 : action {
+    action fight
+    costs {
+      transfer_marker(
+        kind: charge,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: willpower,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: attack_damage,
+            op: add,
+            value: 1,
+            apply_mode: consume_choose_one_leg
           )
         }
-      }
-      before_st_8 {
-        if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          seq.effect.deal(
-            kind: horror,
-            amount: 1,
-            target: controller
-          )
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
+        }
+        before_st_8 {
+          if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
+            seq.effect.deal(
+              kind: horror,
+              amount: 1,
+              target: controller
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
+  ability keyword:uses : keyword {
+    on move_card after
 
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: charge,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: charge,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -4810,34 +4948,36 @@ ability keyword:uses : keyword {
 > <b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 1 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn.
 
 ```text
-ability play:0 : play {
-  action evade
-  effects {
-    select picked_enemy from enemy engaged_with controller
-    seq.skill_test(
-      skill: willpower,
-      test_kind: evasion_attempt,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.evade(enemy: picked_enemy, investigator: controller)
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
-          )
+card "01566" {
+  ability play:0 : play {
+    action evade
+    effects {
+      select picked_enemy from enemy engaged_with controller
+      seq.skill_test(
+        skill: willpower,
+        test_kind: evasion_attempt,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.evade(enemy: picked_enemy, investigator: controller)
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
         }
-      }
-      before_st_8 {
-        if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          transfer_marker(
-            kind: action,
-            amount: 1,
-            from: controller,
-            to: "$supply"
-          )
+        before_st_8 {
+          if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
+            transfer_marker(
+              kind: action,
+              amount: 1,
+              from: controller,
+              to: "$supply"
+            )
+          }
         }
       }
     }
@@ -4852,40 +4992,42 @@ ability play:0 : play {
 > <b>Evade.</b> This evasion attempt uses [willpower] instead of [agility]. If you succeed, deal 2 damage to the enemy just evaded. If a [skull], [cultist], [tablet], [elder_thing], or [auto_fail] symbol is revealed during this evasion attempt, lose 1 action this turn and take 1 horror.
 
 ```text
-ability play:0 : play {
-  action evade
-  effects {
-    select picked_enemy from enemy engaged_with controller
-    seq.skill_test(
-      skill: willpower,
-      test_kind: evasion_attempt,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.evade(enemy: picked_enemy, investigator: controller)
-          seq.effect.deal(
-            kind: damage,
-            amount: 2,
-            target: picked_enemy
-          )
+card "01569" {
+  ability play:0 : play {
+    action evade
+    effects {
+      select picked_enemy from enemy engaged_with controller
+      seq.skill_test(
+        skill: willpower,
+        test_kind: evasion_attempt,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.evade(enemy: picked_enemy, investigator: controller)
+            seq.effect.deal(
+              kind: damage,
+              amount: 2,
+              target: picked_enemy
+            )
+          }
         }
-      }
-      before_st_8 {
-        if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          transfer_marker(
-            kind: action,
-            amount: 1,
-            from: controller,
-            to: "$supply"
-          )
-          and
-          seq.effect.deal(
-            kind: horror,
-            amount: 1,
-            target: controller
-          )
+        before_st_8 {
+          if skull in step.revealed_symbols || cultist in step.revealed_symbols || tablet in step.revealed_symbols || elder_thing in step.revealed_symbols || auto_fail in step.revealed_symbols {
+            transfer_marker(
+              kind: action,
+              amount: 1,
+              from: controller,
+              to: "$supply"
+            )
+            and
+            seq.effect.deal(
+              kind: horror,
+              amount: 1,
+              target: controller
+            )
+          }
         }
       }
     }
@@ -4900,18 +5042,20 @@ ability play:0 : play {
 > Fast. Play after a phase begins.
 
 ```text
-ability play:0 : play {
-  play fast timed
-  on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
+card "01568" {
+  ability play:0 : play {
+    play fast timed
+    on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
 
-  effects {
-    select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
-    register(
-      bearer: picked_enemy,
-      lifetime: duration,
-      duration: end_of_phase,
-      blank_text_box: true
-    )
+    effects {
+      select picked_enemy from enemy at controller.location where !("Elite" in it.traits)
+      register(
+        bearer: picked_enemy,
+        lifetime: duration,
+        duration: end_of_phase,
+        blank_text_box: true
+      )
+    }
   }
 }
 ```
@@ -4923,57 +5067,55 @@ ability play:0 : play {
 > Uses (4 charges). If Grotesque Statue has no charges, discard it. [reaction] When you would reveal a chaos token, spend 1 charge: Reveal 2 chaos tokens instead of 1. Choose 1 of those tokens to resolve, and ignore the other.
 
 ```text
-ability reaction:0 : reaction {
-  on seq.chaos.reveal would
+card "01571" {
+  ability reaction:0 : reaction {
+    on seq.chaos.reveal would
 
-  when performing == controller
-  costs {
-    transfer_marker(
-      kind: charge,
-      amount: 1,
-      from: source,
-      to: "$supply"
-    )
+    when performing == controller
+    costs {
+      transfer_marker(
+        kind: charge,
+        amount: 1,
+        from: source,
+        to: "$supply"
+      )
+    }
+    effects {
+      seq.replace.instead(
+        target_kind: reveal_chaos_token,
+        sequence: current,
+        replacement: seq.chaos.reveal,
+        amount: 2,
+        pick_resolve: 1,
+        ignore_rest: true
+      )
+    }
   }
-  effects {
-    seq.replace.instead(
-      target_kind: reveal_chaos_token,
-      sequence: current,
-      replacement: seq.chaos.reveal,
-      amount: 2,
-      pick_resolve: 1,
-      ignore_rest: true
-    )
+
+  ability keyword:uses : keyword {
+    on move_card after
+
+    when subject == source
+      && zone_class(step.origin) == out_of_play
+      && zone_class(step.destination) == in_play
+    effects {
+      transfer_marker(
+        kind: charge,
+        amount: 4,
+        from: "$supply",
+        to: source
+      )
+    }
   }
-}
-```
 
-```text
-ability keyword:uses : keyword {
-  on move_card after
-
-  when subject == source
-    && zone_class(step.origin) == out_of_play
-    && zone_class(step.destination) == in_play
-  effects {
-    transfer_marker(
-      kind: charge,
-      amount: 4,
-      from: "$supply",
-      to: source
-    )
-  }
-}
-```
-
-```text
-ability constant:discard_if_empty : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      discard_if_zero_token: charge
-    )
+  ability constant:discard_if_empty : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        discard_if_zero_token: charge
+      )
+    }
   }
 }
 ```
@@ -4985,47 +5127,49 @@ ability constant:discard_if_empty : constant {
 > [action]: <b>Fight.</b> You get +2 [combat] for this attack. This attack deals +1 damage. If a [skull] or [auto_fail] symbol is revealed during this attack, discard Baseball Bat after the attack resolves.
 
 ```text
-ability action:0 : action {
-  action fight
-  effects {
-    select picked_enemy from enemy at controller.location
-    seq.skill_test(
-      skill: combat,
-      test_kind: attack,
-      investigator: controller,
-      enemy: picked_enemy
-    ) {
-      after_st_1 {
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          stat: skill_combat,
-          op: add,
-          value: 2
-        )
-        register(
-          bearer: controller,
-          lifetime: duration,
-          duration: this_skill_test,
-          plan_kind: attack_damage,
-          op: add,
-          value: 1,
-          apply_mode: consume_choose_one_leg
-        )
-      }
-      in_st_7 {
-        if success {
-          seq.effect.deal(
-            kind: damage,
-            amount: 1,
-            target: picked_enemy
+card "01574" {
+  ability action:0 : action {
+    action fight
+    effects {
+      select picked_enemy from enemy at controller.location
+      seq.skill_test(
+        skill: combat,
+        test_kind: attack,
+        investigator: controller,
+        enemy: picked_enemy
+      ) {
+        after_st_1 {
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            stat: skill_combat,
+            op: add,
+            value: 2
+          )
+          register(
+            bearer: controller,
+            lifetime: duration,
+            duration: this_skill_test,
+            plan_kind: attack_damage,
+            op: add,
+            value: 1,
+            apply_mode: consume_choose_one_leg
           )
         }
-      }
-      before_st_8 {
-        if skull in step.revealed_symbols || auto_fail in step.revealed_symbols {
-          seq.effect.discard_card(card: source, destination: source.owner.discard)
+        in_st_7 {
+          if success {
+            seq.effect.deal(
+              kind: damage,
+              amount: 1,
+              target: picked_enemy
+            )
+          }
+        }
+        before_st_8 {
+          if skull in step.revealed_symbols || auto_fail in step.revealed_symbols {
+            seq.effect.discard_card(card: source, destination: source.owner.discard)
+          }
         }
       }
     }
@@ -5040,16 +5184,18 @@ ability action:0 : action {
 > Fast. Play only during your turn. Until the end of your turn, do not reveal chaos tokens for any skill tests you perform.
 
 ```text
-ability play:0 : play {
-  play fast
-  when controller == active_investigator
-  effects {
-    register(
-      bearer: controller,
-      lifetime: duration,
-      duration: end_of_turn,
-      forbid_intent: reveal_chaos_token
-    )
+card "01585" {
+  ability play:0 : play {
+    play fast
+    when controller == active_investigator
+    effects {
+      register(
+        bearer: controller,
+        lifetime: duration,
+        duration: end_of_turn,
+        forbid_intent: reveal_chaos_token
+      )
+    }
   }
 }
 ```
@@ -5061,17 +5207,19 @@ ability play:0 : play {
 > <b>Revelation</b> - Choose and discard all but 1 card from your hand.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    if count(card in controller.hand) > 1 {
-      select (count(card in controller.hand) - 1) discard_cards from card in controller.hand
-      seq.effect.discard_card(
-        from: hand,
-        cards: discard_cards,
-        destination: controller.discard
-      )
-    } else {
-      empty
+card "01596" {
+  ability revelation:0 : revelation {
+    effects {
+      if count(card in controller.hand) > 1 {
+        select (count(card in controller.hand) - 1) discard_cards from card in controller.hand
+        seq.effect.discard_card(
+          from: hand,
+          cards: discard_cards,
+          destination: controller.discard
+        )
+      } else {
+        empty
+      }
     }
   }
 }
@@ -5084,31 +5232,29 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Add Haunted to your threat area. You get -1 to each of your skills. [action][action]: Discard Haunted.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
+card "01598" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      stat: all_skills,
-      op: sub,
-      value: 1
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        stat: all_skills,
+        op: sub,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
+  ability action:0 : action {
+    effects {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
   }
 }
 ```
@@ -5120,34 +5266,32 @@ ability action:0 : action {
 > <b>Revelation</b> - Add Psychosis to your threat area. <b>Forced</b> - After you take 1 or more horror: Take 1 direct damage. [action][action]: Discard Psychosis.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
+card "01599" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.effect.deal after
+  ability forced:0 : forced {
+    on seq.effect.deal after
 
-  when controller in step.subjects
-    && step.horror > 0
-  effects {
-    seq.effect.deal(
-      kind: damage,
-      amount: 1,
-      direct: true,
-      target: controller
-    )
+    when controller in step.subjects
+      && step.horror > 0
+    effects {
+      seq.effect.deal(
+        kind: damage,
+        amount: 1,
+        direct: true,
+        target: controller
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
+  ability action:0 : action {
+    effects {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
   }
 }
 ```
@@ -5159,34 +5303,32 @@ ability action:0 : action {
 > <b>Revelation</b> - Add Hypochondria to your threat area. <b>Forced</b> - After you take 1 or more damage: Take 1 direct horror. [action][action]: Discard Hypochondria.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: controller.threat_area)
+card "01600" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: controller.threat_area)
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.effect.deal after
+  ability forced:0 : forced {
+    on seq.effect.deal after
 
-  when controller in step.subjects
-    && step.damage > 0
-  effects {
-    seq.effect.deal(
-      kind: horror,
-      amount: 1,
-      direct: true,
-      target: controller
-    )
+    when controller in step.subjects
+      && step.damage > 0
+    effects {
+      seq.effect.deal(
+        kind: horror,
+        amount: 1,
+        direct: true,
+        target: controller
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    seq.effect.discard_card(card: source, destination: source.owner.discard)
+  ability action:0 : action {
+    effects {
+      seq.effect.discard_card(card: source, destination: source.owner.discard)
+    }
   }
 }
 ```
@@ -5198,14 +5340,16 @@ ability action:0 : action {
 > <b>Prey</b> - Bearer only. Hunter. While Stubborn Detective is at your location, treat your investigator as if his or her printed text box were blank (except for [[Traits]]).
 
 ```text
-ability constant:0 : constant {
-  when source.location == controller.location
-  effects {
-    register(
-      bearer: controller,
-      lifetime: while_in_play,
-      blank_text_box: true
-    )
+card "01603" {
+  ability constant:0 : constant {
+    when source.location == controller.location
+    effects {
+      register(
+        bearer: controller,
+        lifetime: while_in_play,
+        blank_text_box: true
+      )
+    }
   }
 }
 ```
@@ -5225,37 +5369,37 @@ ability constant:0 : constant {
 > While you control Lita Chantler, she gains: "Each investigator at your location gets +1 [combat]. [reaction] When an investigator at your location successfully attacks a [[Monster]] enemy: That investigator deals +1 damage."
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: investigator at source.location,
-      lifetime: while_in_play,
-      stat: skill_combat,
-      op: add,
-      value: 1
-    )
+card "01117" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: investigator at source.location,
+        lifetime: while_in_play,
+        stat: skill_combat,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability reaction:0 : reaction {
-  on seq.skill_test step determine_success when
+  ability reaction:0 : reaction {
+    on seq.skill_test step determine_success when
 
-  when success
-    && test_kind == attack
-    && performing.location == source.location
-    && "Monster" in step.enemy.traits
-  effects {
-    register(
-      bearer: performing,
-      lifetime: duration,
-      duration: this_skill_test,
-      plan_kind: attack_damage,
-      op: add,
-      value: 1,
-      apply_mode: consume_choose_one_leg
-    )
+    when success
+      && test_kind == attack
+      && performing.location == source.location
+      && "Monster" in step.enemy.traits
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        plan_kind: attack_damage,
+        op: add,
+        value: 1,
+        apply_mode: consume_choose_one_leg
+      )
+    }
   }
 }
 ```
@@ -5267,15 +5411,17 @@ ability reaction:0 : reaction {
 > While you are in Easttown, reduce the cost of each [[Ally]] asset you play by 2.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: investigator at source,
-      lifetime: while_in_play,
-      play_cost_delta: -2,
-      card_type: asset,
-      trait: "Ally"
-    )
+card "01132" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: investigator at source,
+        lifetime: while_in_play,
+        play_cost_delta: -2,
+        card_type: asset,
+        trait: "Ally"
+      )
+    }
   }
 }
 ```
@@ -5287,13 +5433,15 @@ ability constant:0 : constant {
 > This location is investigated using [willpower] instead of the skill indicated by the investigation attempt.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      investigation_skill_override: willpower
-    )
+card "01152" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        investigation_skill_override: willpower
+      )
+    }
   }
 }
 ```
@@ -5305,13 +5453,15 @@ ability constant:0 : constant {
 > This location is investigated using [agility] instead of the skill indicated by the investigation attempt.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      investigation_skill_override: agility
-    )
+card "01153" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        investigation_skill_override: agility
+      )
+    }
   }
 }
 ```
@@ -5323,13 +5473,15 @@ ability constant:0 : constant {
 > This location is investigated using [combat] instead of the skill indicated by the investigation attempt.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      investigation_skill_override: combat
-    )
+card "01154" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        investigation_skill_override: combat
+      )
+    }
   }
 }
 ```
@@ -5341,17 +5493,19 @@ ability constant:0 : constant {
 > <b>Forced</b> - At the end of the round, if there are fewer than 2 clues per investigator on Ritual Site: Add clues to it until it has 2 clues per investigator on it.
 
 ```text
-ability forced:0 : forced {
-  on seq.round step round_ends at
+card "01156" {
+  ability forced:0 : forced {
+    on seq.round step round_ends at
 
-  when source.clues < (count(investigators_in_game) * 2)
-  effects {
-    transfer_marker(
-      kind: clue,
-      amount: (count(investigators_in_game) * 2) - source.clues,
-      from: "$supply",
-      to: source
-    )
+    when source.clues < (count(investigators_in_game) * 2)
+    effects {
+      transfer_marker(
+        kind: clue,
+        amount: (count(investigators_in_game) * 2) - source.clues,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -5363,24 +5517,38 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Test [willpower] (5). For each point you fail by, you must either (choose one): Choose and discard a card from your hand, or take 1 damage and 1 horror.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 5,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if !success {
-          repeat step.fail_by {
-            if exists(card in triggerer.hand) {
-              select wrath_choice from options("discard_card", "damage_and_horror")
-              if wrath_choice == "discard_card" {
-                select picked_card from card in triggerer.hand
-                seq.effect.discard_card(
-                  card: picked_card,
-                  destination: triggerer.discard
-                )
+card "01158" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 5,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if !success {
+            repeat step.fail_by {
+              if exists(card in triggerer.hand) {
+                select wrath_choice from options("discard_card", "damage_and_horror")
+                if wrath_choice == "discard_card" {
+                  select picked_card from card in triggerer.hand
+                  seq.effect.discard_card(
+                    card: picked_card,
+                    destination: triggerer.discard
+                  )
+                } else {
+                  seq.effect.deal(
+                    kind: damage,
+                    amount: 1,
+                    target: triggerer
+                  )
+                  and
+                  seq.effect.deal(
+                    kind: horror,
+                    amount: 1,
+                    target: triggerer
+                  )
+                }
               } else {
                 seq.effect.deal(
                   kind: damage,
@@ -5394,18 +5562,6 @@ ability revelation:0 : revelation {
                   target: triggerer
                 )
               }
-            } else {
-              seq.effect.deal(
-                kind: damage,
-                amount: 1,
-                target: triggerer
-              )
-              and
-              seq.effect.deal(
-                kind: horror,
-                amount: 1,
-                target: triggerer
-              )
             }
           }
         }
@@ -5422,40 +5578,38 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Put Frozen in Fear into play in your threat area. The first time you perform one of the following actions (move, fight, or evade) each round, it costs 1 additional action. <b>Forced</b> - At the end of your turn: Test [willpower] (3). If you succeed, discard Frozen in Fear.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: triggerer.threat_area)
+card "01164" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: triggerer.threat_area)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: triggerer,
-      lifetime: while_in_play,
-      first_action_extra_cost: "move,fight,evade",
-      extra_actions: 1
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: triggerer,
+        lifetime: while_in_play,
+        first_action_extra_cost: "move,fight,evade",
+        extra_actions: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.investigation step turn_ends at
+  ability forced:0 : forced {
+    on seq.investigation step turn_ends at
 
-  when triggerer == active_investigator
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 3,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.discard_card(card: source, destination: encounter_discard)
+    when triggerer == active_investigator
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 3,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.discard_card(card: source, destination: encounter_discard)
+          }
         }
       }
     }
@@ -5470,34 +5624,32 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Put Dissonant Voices into play in your threat area. You cannot play assets or events. <b>Forced</b> - At the end of the round: Discard Dissonant Voices.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: triggerer.threat_area)
+card "01165" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: triggerer.threat_area)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: triggerer,
-      lifetime: while_in_play,
-      forbid_intent: play_asset_or_event
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: triggerer,
+        lifetime: while_in_play,
+        forbid_intent: play_asset_or_event
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.round step round_ends at
+  ability forced:0 : forced {
+    on seq.round step round_ends at
 
-  effects {
-    seq.effect.discard_card(
-      card: source,
-      destination: encounter_discard
-    )
+    effects {
+      seq.effect.discard_card(
+        card: source,
+        destination: encounter_discard
+      )
+    }
   }
 }
 ```
@@ -5509,27 +5661,29 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Test [willpower] (4). If you fail, choose and discard 1 asset you control (if you cannot, take 2 damage instead).
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 4,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if !success {
-          if exists(asset in play controlled_by triggerer) {
-            select picked_asset from asset in play controlled_by triggerer
-            seq.effect.discard_card(
-              card: picked_asset,
-              destination: picked_asset.owner.discard
-            )
-          } else {
-            seq.effect.deal(
-              kind: damage,
-              amount: 2,
-              target: triggerer
-            )
+card "01167" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 4,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if !success {
+            if exists(asset in play controlled_by triggerer) {
+              select picked_asset from asset in play controlled_by triggerer
+              seq.effect.discard_card(
+                card: picked_asset,
+                destination: picked_asset.owner.discard
+              )
+            } else {
+              seq.effect.deal(
+                kind: damage,
+                amount: 2,
+                target: triggerer
+              )
+            }
           }
         }
       }
@@ -5545,40 +5699,38 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Attach to your location. Limit 1 per location. Attached location gets +2 shroud. <b>Forced</b> - After attached location is successfully investigated: Discard Obscuring Fog.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.effect.attach(
-      card: source,
-      target: triggerer.location,
-      limit_per_location: 1
-    )
+card "01168" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.effect.attach(
+        card: source,
+        target: triggerer.location,
+        limit_per_location: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source.location,
-      lifetime: while_in_play,
-      stat: shroud,
-      op: add,
-      value: 2
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source.location,
+        lifetime: while_in_play,
+        stat: shroud,
+        op: add,
+        value: 2
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.skill_test step determine_success after
+  ability forced:0 : forced {
+    on seq.skill_test step determine_success after
 
-  when success
-    && test_kind == investigation
-    && step.location == source.location
-  effects {
-    seq.effect.discard_card(card: source, destination: encounter_discard)
+    when success
+      && test_kind == investigation
+      && step.location == source.location
+    effects {
+      seq.effect.discard_card(card: source, destination: encounter_discard)
+    }
   }
 }
 ```
@@ -5590,25 +5742,27 @@ ability forced:0 : forced {
 > <b>Revelation</b> - Place 2 doom on the nearest [[Cultist]] enemy. If there are no [[Cultist]] enemies in play, search the encounter deck and discard pile for a [[Cultist]] enemy and draw it. Shuffle the encounter deck.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    if exists(enemy in play traits ["Cultist"]) {
-      select nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
-      transfer_marker(
-        kind: doom,
-        amount: 2,
-        from: "$supply",
-        to: nearest_cultist
-      )
-    } else {
-      seq.effect.search(
-        investigator: triggerer,
-        deck: encounter_deck | encounter_discard,
-        trait: "Cultist",
-        pick: 1,
-        outcome: draw
-      )
-      seq.effect.shuffle(region: encounter_deck)
+card "01171" {
+  ability revelation:0 : revelation {
+    effects {
+      if exists(enemy in play traits ["Cultist"]) {
+        select nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
+        transfer_marker(
+          kind: doom,
+          amount: 2,
+          from: "$supply",
+          to: nearest_cultist
+        )
+      } else {
+        seq.effect.search(
+          investigator: triggerer,
+          deck: encounter_deck | encounter_discard,
+          trait: "Cultist",
+          pick: 1,
+          outcome: draw
+        )
+        seq.effect.shuffle(region: encounter_deck)
+      }
     }
   }
 }
@@ -5621,43 +5775,45 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Test [agility] (4). If you fail, take 1 damage and 1 horror. Then, disengage from each non-[[Nightgaunt]] enemy engaged with you and move to a [[Central]] location.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(
-      skill: agility,
-      difficulty: 4,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if !success {
-          {
-            seq.effect.deal(
-              kind: damage,
-              amount: 1,
-              target: triggerer
-            )
-            and
-            seq.effect.deal(
-              kind: horror,
-              amount: 1,
-              target: triggerer
-            )
-          }
-          then {
-            unregister(
-              stat: engagement,
-              lifetime: while_engaged,
-              investigator: triggerer,
-              scope: all_engaged
-            )
-            and {
-              select picked_location from location traits ["Central"]
-              seq.effect.move(
-                move_kind: move_to,
-                subject_kind: investigator,
-                subject: triggerer,
-                destination: picked_location
+card "01173" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(
+        skill: agility,
+        difficulty: 4,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if !success {
+            {
+              seq.effect.deal(
+                kind: damage,
+                amount: 1,
+                target: triggerer
               )
+              and
+              seq.effect.deal(
+                kind: horror,
+                amount: 1,
+                target: triggerer
+              )
+            }
+            then {
+              unregister(
+                stat: engagement,
+                lifetime: while_engaged,
+                investigator: triggerer,
+                scope: all_engaged
+              )
+              and {
+                select picked_location from location traits ["Central"]
+                seq.effect.move(
+                  move_kind: move_to,
+                  subject_kind: investigator,
+                  subject: triggerer,
+                  destination: picked_location
+                )
+              }
             }
           }
         }
@@ -5674,40 +5830,38 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Attach to the location with the most clues, and without a Locked Door attached. The attached location cannot be investigated. [action]: Test [combat] (4) to break down the door or [agility] (4) to pick the locks. If you succeed, discard Locked Door.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    select target_loc from location
-      where !exists(card "01174" attached_to it)
-      max_by it.clues
-    seq.effect.attach(card: source, target: target_loc)
+card "01174" {
+  ability revelation:0 : revelation {
+    effects {
+      select target_loc from location
+        where !exists(card "01174" attached_to it)
+        max_by it.clues
+      seq.effect.attach(card: source, target: target_loc)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source.location,
-      lifetime: while_in_play,
-      forbid_intent: investigate
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source.location,
+        lifetime: while_in_play,
+        forbid_intent: investigate
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    select door_skill from options("combat", "agility")
-    seq.skill_test(
-      skill: door_skill,
-      difficulty: 4,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.discard_card(card: source, destination: encounter_discard)
+  ability action:0 : action {
+    effects {
+      select door_skill from options("combat", "agility")
+      seq.skill_test(
+        skill: door_skill,
+        difficulty: 4,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.discard_card(card: source, destination: encounter_discard)
+          }
         }
       }
     }
@@ -5722,30 +5876,32 @@ ability action:0 : action {
 > <b>Revelation</b> - Test [willpower] (4). If you fail, take 2 horror and search your deck for a [[Madness]] weakness. Draw that card and shuffle your deck.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 4,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if !success {
-          seq.effect.deal(
-            kind: horror,
-            amount: 2,
-            target: triggerer
-          )
-          and {
-            seq.effect.search(
-              investigator: triggerer,
-              deck: triggerer.deck,
-              trait: "Madness",
-              weakness: true,
-              pick: 1,
-              outcome: draw
+card "01176" {
+  ability revelation:0 : revelation {
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 4,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if !success {
+            seq.effect.deal(
+              kind: horror,
+              amount: 2,
+              target: triggerer
             )
-            seq.effect.shuffle(region: triggerer.deck)
+            and {
+              seq.effect.search(
+                investigator: triggerer,
+                deck: triggerer.deck,
+                trait: "Madness",
+                weakness: true,
+                pick: 1,
+                outcome: draw
+              )
+              seq.effect.shuffle(region: triggerer.deck)
+            }
           }
         }
       }
@@ -5761,26 +5917,28 @@ ability revelation:0 : revelation {
 > Peril. <b>Revelation</b> - You must either (choose one): draw 2 cards and place 2 doom on the current agenda (this effect can cause the current agenda to advance), or take 2 horror.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    select power_choice from options("draw_and_doom", "take_horror")
-    if power_choice == "draw_and_doom" {
-      seq.draw(amount: 2, investigator: triggerer)
-      and
-      transfer_marker(
-        kind: doom,
-        amount: 2,
-        from: "$supply",
-        to: current_agenda
-      )
-      then
-      seq.advance()
-    } else {
-      seq.effect.deal(
-        kind: horror,
-        amount: 2,
-        target: triggerer
-      )
+card "01178" {
+  ability revelation:0 : revelation {
+    effects {
+      select power_choice from options("draw_and_doom", "take_horror")
+      if power_choice == "draw_and_doom" {
+        seq.draw(amount: 2, investigator: triggerer)
+        and
+        transfer_marker(
+          kind: doom,
+          amount: 2,
+          from: "$supply",
+          to: current_agenda
+        )
+        then
+        seq.advance()
+      } else {
+        seq.effect.deal(
+          kind: horror,
+          amount: 2,
+          target: triggerer
+        )
+      }
     }
   }
 }
@@ -5793,45 +5951,43 @@ ability revelation:0 : revelation {
 > <b>Revelation</b> - Put Dreams of R'lyeh into play in your threat area. You get -1 [willpower] and -1 sanity. [action]: Test [willpower] (3). If you succeed, Discard Dreams of R'lyeh.
 
 ```text
-ability revelation:0 : revelation {
-  effects {
-    move_card(card: source, to: triggerer.threat_area)
+card "01182" {
+  ability revelation:0 : revelation {
+    effects {
+      move_card(card: source, to: triggerer.threat_area)
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: triggerer,
-      lifetime: while_in_play,
-      stat: skill_willpower,
-      op: sub,
-      value: 1
-    )
-    register(
-      bearer: triggerer,
-      lifetime: while_in_play,
-      stat: sanity,
-      op: sub,
-      value: 1
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: triggerer,
+        lifetime: while_in_play,
+        stat: skill_willpower,
+        op: sub,
+        value: 1
+      )
+      register(
+        bearer: triggerer,
+        lifetime: while_in_play,
+        stat: sanity,
+        op: sub,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 3,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if success {
-          seq.effect.discard_card(card: source, destination: encounter_discard)
+  ability action:0 : action {
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 3,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if success {
+            seq.effect.discard_card(card: source, destination: encounter_discard)
+          }
         }
       }
     }
@@ -5848,30 +6004,30 @@ ability action:0 : action {
 生成指示是指令。本条挂改道：与猎物交战，落到猎物调查员的威胁区。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01121b" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_prey = investigator printed_prey(source)
-    register(
-      divert: spawn_engaged_with_prey,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_prey: spawn_prey
-    )
+    when subject == source
+    effects {
+      let spawn_prey = investigator printed_prey(source)
+      register(
+        divert: spawn_engaged_with_prey,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_prey: spawn_prey
+      )
+    }
   }
-}
-```
 
-```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      forbid_engaged_intent: discover_or_spend_clues
-    )
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        forbid_engaged_intent: discover_or_spend_clues
+      )
+    }
   }
 }
 ```
@@ -5885,35 +6041,35 @@ ability constant:0 : constant {
 生成指示是指令。本条挂改道：合法地点是墓地。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01138" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location "01133" revealed true
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location "01133" revealed true
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  action parley
-  costs {
-    select 4 discard_cards from card in triggerer.hand
-    seq.effect.discard_card(
-      from: hand,
-      cards: discard_cards,
-      destination: triggerer.discard
-    )
-  }
-  effects {
-    move_card(card: source, to: victory_display)
+  ability action:0 : action {
+    action parley
+    costs {
+      select 4 discard_cards from card in triggerer.hand
+      seq.effect.discard_card(
+        from: hand,
+        cards: discard_cards,
+        destination: triggerer.discard
+      )
+    }
+    effects {
+      move_card(card: source, to: victory_display)
+    }
   }
 }
 ```
@@ -5925,20 +6081,20 @@ ability action:0 : action {
 > Hunter. Massive. Umôrdhoth gets +4 health per investigator. <b>Forced</b> - At the end of each investigator's turn: Ready Umôrdhoth. [action] If you control Lita Chantler: "It's only after her!" You throw Lita to Umôrdhoth in order to spare your lives. <b>(→R3)</b>
 
 ```text
-ability forced:0 : forced {
-  on seq.investigation step turn_ends at
+card "01157" {
+  ability forced:0 : forced {
+    on seq.investigation step turn_ends at
 
-  effects {
-    seq.effect.ready(card: source)
+    effects {
+      seq.effect.ready(card: source)
+    }
   }
-}
-```
 
-```text
-ability action:0 : action {
-  when exists(card "01117" in play controlled_by triggerer)
-  effects {
-    seq.scenario.resolution(resolution: "R3")
+  ability action:0 : action {
+    when exists(card "01117" in play controlled_by triggerer)
+    effects {
+      seq.scenario.resolution(resolution: "R3")
+    }
   }
 }
 ```
@@ -5952,33 +6108,33 @@ ability action:0 : action {
 生成指示是指令。本条挂改道：合法地点是任一空地点。
 
 ```text
-ability spawn:0 : instruction {
-  on seq.encounter.spawn when
+card "01170" {
+  ability spawn:0 : instruction {
+    on seq.encounter.spawn when
 
-  when subject == source
-  effects {
-    let spawn_legal = location where it.revealed && !exists(investigator at it)
-    register(
-      divert: spawn_at,
-      lifetime: while_in_play,
-      bearer: source,
-      spawn_legal: spawn_legal
-    )
+    when subject == source
+    effects {
+      let spawn_legal = location where it.revealed && !exists(investigator at it)
+      register(
+        divert: spawn_at,
+        lifetime: while_in_play,
+        bearer: source,
+        spawn_legal: spawn_legal
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.mythos step phase_ends at
+  ability forced:0 : forced {
+    on seq.mythos step phase_ends at
 
-  effects {
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: source
-    )
+    effects {
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: source
+      )
+    }
   }
 }
 ```
@@ -5990,14 +6146,16 @@ ability forced:0 : forced {
 > Hunter. While attempting to evade Hunting Nightgaunt, double the negative modifier of each revealed chaos token.
 
 ```text
-ability constant:0 : constant {
-  when test_kind == evasion_attempt
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      double_negative_chaos_modifiers: true
-    )
+card "01172" {
+  ability constant:0 : constant {
+    when test_kind == evasion_attempt
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        double_negative_chaos_modifiers: true
+      )
+    }
   }
 }
 ```
@@ -6009,23 +6167,25 @@ ability constant:0 : constant {
 > <b>Prey</b> - Lowest remaining sanity. Hunter. While engaged with an investigator with remaining sanity 4 or fewer, Screeching Byakhee gets +1 fight and +1 evade.
 
 ```text
-ability constant:0 : constant {
-  when exists(investigator engaged_with source where it.remaining_sanity <= 4)
-  effects {
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      stat: enemy_fight,
-      op: add,
-      value: 1
-    )
-    register(
-      bearer: source,
-      lifetime: while_in_play,
-      stat: enemy_evade,
-      op: add,
-      value: 1
-    )
+card "01175" {
+  ability constant:0 : constant {
+    when exists(investigator engaged_with source where it.remaining_sanity <= 4)
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        stat: enemy_fight,
+        op: add,
+        value: 1
+      )
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        stat: enemy_evade,
+        op: add,
+        value: 1
+      )
+    }
   }
 }
 ```
@@ -6037,37 +6197,39 @@ ability constant:0 : constant {
 > <b>Prey</b> - Fewest cards in hand. <b>Forced</b> - When Yithian Observer attacks you: Discard 1 card at random from your hand. If you cannot, Yithian Observer deals +1 damage and +1 horror for this attack.
 
 ```text
-ability forced:0 : forced {
-  on seq.enemy.attack when
+card "01177" {
+  ability forced:0 : forced {
+    on seq.enemy.attack when
 
-  when subject == source
-  effects {
-    if exists(card in step.target.hand) {
-      seq.effect.discard_card(
-        from: hand,
-        investigator: step.target,
-        amount: 1,
-        random: true,
-        destination: step.target.discard
-      )
-    } else {
-      register(
-        bearer: source,
-        lifetime: duration,
-        duration: this_attack,
-        plan_kind: attack_damage,
-        op: add,
-        value: 1
-      )
-      and
-      register(
-        bearer: source,
-        lifetime: duration,
-        duration: this_attack,
-        plan_kind: attack_horror,
-        op: add,
-        value: 1
-      )
+    when subject == source
+    effects {
+      if exists(card in step.target.hand) {
+        seq.effect.discard_card(
+          from: hand,
+          investigator: step.target,
+          amount: 1,
+          random: true,
+          destination: step.target.discard
+        )
+      } else {
+        register(
+          bearer: source,
+          lifetime: duration,
+          duration: this_attack,
+          plan_kind: attack_damage,
+          op: add,
+          value: 1
+        )
+        and
+        register(
+          bearer: source,
+          lifetime: duration,
+          duration: this_attack,
+          plan_kind: attack_horror,
+          op: add,
+          value: 1
+        )
+      }
     }
   }
 }
@@ -6080,15 +6242,17 @@ ability forced:0 : forced {
 > <b>Prey</b> - Lowest [agility]. <b>Forced</b> - At the end of the round: Heal 2 damage from Relentless Dark Young.
 
 ```text
-ability forced:0 : forced {
-  on seq.round step round_ends at
+card "01179" {
+  ability forced:0 : forced {
+    on seq.round step round_ends at
 
-  effects {
-    seq.effect.heal(
-      kind: damage,
-      amount: 2,
-      target: source
-    )
+    effects {
+      seq.effect.heal(
+        kind: damage,
+        amount: 2,
+        target: source
+      )
+    }
   }
 }
 ```
@@ -6100,30 +6264,32 @@ ability forced:0 : forced {
 > The lead investigator must decide (choose one): Either each investigator discards 1 card at random from his or her hand, or the lead investigator takes 2 horror.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01105" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    select agenda_choice from options("all_discard_random", "lead_horror_2")
-    if agenda_choice == "all_discard_random" {
-      repeat target_inv in each(investigator) {
-        if exists(card in target_inv.hand) {
-          seq.effect.discard_card(
-            from: hand,
-            investigator: target_inv,
-            amount: 1,
-            random: true,
-            destination: target_inv.discard
-          )
+    when subject == source
+    effects {
+      select agenda_choice from options("all_discard_random", "lead_horror_2")
+      if agenda_choice == "all_discard_random" {
+        repeat target_inv in each(investigator) {
+          if exists(card in target_inv.hand) {
+            seq.effect.discard_card(
+              from: hand,
+              investigator: target_inv,
+              amount: 1,
+              random: true,
+              destination: target_inv.discard
+            )
+          }
         }
+      } else {
+        seq.effect.deal(
+          kind: horror,
+          amount: 2,
+          target: lead_investigator
+        )
       }
-    } else {
-      seq.effect.deal(
-        kind: horror,
-        amount: 2,
-        target: lead_investigator
-      )
     }
   }
 }
@@ -6136,24 +6302,26 @@ ability forced:0 : forced {
 > Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until a [[Ghoul]] enemy is discarded. The lead investigator draws that enemy.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01106" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.effect.shuffle(
-      region: encounter_deck,
-      from: encounter_discard
-    )
-    repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Ghoul"]) {
-      seq.effect.discard_card(
-        card: top_card(encounter_deck),
-        destination: encounter_discard
+    when subject == source
+    effects {
+      seq.effect.shuffle(
+        region: encounter_deck,
+        from: encounter_discard
       )
-    }
-    if exists(enemy in encounter_discard traits ["Ghoul"]) {
-      let drawn_ghoul = enemy in encounter_discard traits ["Ghoul"]
-      seq.enter_hand(card: drawn_ghoul, investigator: lead_investigator)
+      repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Ghoul"]) {
+        seq.effect.discard_card(
+          card: top_card(encounter_deck),
+          destination: encounter_discard
+        )
+      }
+      if exists(enemy in encounter_discard traits ["Ghoul"]) {
+        let drawn_ghoul = enemy in encounter_discard traits ["Ghoul"]
+        seq.enter_hand(card: drawn_ghoul, investigator: lead_investigator)
+      }
     }
   }
 }
@@ -6166,66 +6334,64 @@ ability forced:0 : forced {
 > <b>Forced</b> - At the end of the enemy phase: Each unengaged [[Ghoul]] enemy moves 1 location towards the Parlor. <b>Forced</b> - At the end of the round: Place 1 doom on this agenda for each [[Ghoul]] enemy in the Hallway or Parlor. - If the investigators are at Act 1 or 2, they are trapped inside the house as the ghouls tear them apart. <b>(→R3)</b> - If the investigators are at Act 3, they barely escape with their lives, allowing the ghouls to run rampant. Each investigator who has not resigned is defeated and suffers 1 physical trauma.
 
 ```text
-ability forced:0 : forced {
-  on seq.enemy step phase_ends at
+card "01107" {
+  ability forced:0 : forced {
+    on seq.enemy step phase_ends at
 
-  effects {
-    let parlor = location "01115"
-    repeat ghoul in (enemy engaged false traits ["Ghoul"]) {
-      if ghoul.location != parlor {
-        select ghoul_step from location
-          at (location distance_to(ghoul.location) == 1)
-          in connected_to(parlor)
-          distance_to(parlor) == (shortest_distance(ghoul.location, parlor) - 1)
-        seq.effect.move(
-          move_kind: move,
-          subject_kind: enemy,
-          subject: ghoul,
-          destination: ghoul_step
+    effects {
+      let parlor = location "01115"
+      repeat ghoul in (enemy engaged false traits ["Ghoul"]) {
+        if ghoul.location != parlor {
+          select ghoul_step from location
+            at (location distance_to(ghoul.location) == 1)
+            in connected_to(parlor)
+            distance_to(parlor) == (shortest_distance(ghoul.location, parlor) - 1)
+          seq.effect.move(
+            move_kind: move,
+            subject_kind: enemy,
+            subject: ghoul,
+            destination: ghoul_step
+          )
+        }
+      }
+    }
+  }
+
+  ability forced:1 : forced {
+    on seq.round step round_ends at
+
+    effects {
+      let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at (location "01112" | location "01115")
+      if exists(ghouls_in_hall_or_parlor) {
+        transfer_marker(
+          kind: doom,
+          amount: count(ghouls_in_hall_or_parlor),
+          from: "$supply",
+          to: source
         )
       }
     }
   }
-}
-```
 
-```text
-ability forced:1 : forced {
-  on seq.round step round_ends at
+  ability forced:2 : forced {
+    on seq.advance resolve
 
-  effects {
-    let ghouls_in_hall_or_parlor = enemy traits ["Ghoul"] at (location "01112" | location "01115")
-    if exists(ghouls_in_hall_or_parlor) {
-      transfer_marker(
-        kind: doom,
-        amount: count(ghouls_in_hall_or_parlor),
-        from: "$supply",
-        to: source
-      )
-    }
-  }
-}
-```
-
-```text
-ability forced:2 : forced {
-  on seq.advance resolve
-
-  when subject == source
-  effects {
-    if current_act.card_code == "01108" || current_act.card_code == "01109" {
-      seq.scenario.resolution(resolution: "R3")
-    } else {
-      repeat surviving_inv in each(investigator) {
-        seq.effect.defeat(investigator: surviving_inv)
-        and
-        register(
-          lifetime: while_in_campaign,
-          bearer: surviving_inv,
-          stat: physical_trauma,
-          op: add,
-          value: 1
-        )
+    when subject == source
+    effects {
+      if current_act.card_code == "01108" || current_act.card_code == "01109" {
+        seq.scenario.resolution(resolution: "R3")
+      } else {
+        repeat surviving_inv in each(investigator) {
+          seq.effect.defeat(investigator: surviving_inv)
+          and
+          register(
+            lifetime: while_in_campaign,
+            bearer: surviving_inv,
+            stat: physical_trauma,
+            op: add,
+            value: 1
+          )
+        }
       }
     }
   }
@@ -6239,35 +6405,37 @@ ability forced:2 : forced {
 > Shuffle the encounter discard pile into the encounter deck and discard cards from the top until a [[Monster]] enemy is discarded. Spawn that enemy at the Main Path. Then, place 1 doom on that enemy.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01143" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.effect.shuffle(
-      region: encounter_deck,
-      from: encounter_discard
-    )
-    repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Monster"]) {
-      seq.effect.discard_card(
-        card: top_card(encounter_deck),
-        destination: encounter_discard
+    when subject == source
+    effects {
+      seq.effect.shuffle(
+        region: encounter_deck,
+        from: encounter_discard
       )
-    }
-    if exists(enemy in encounter_discard traits ["Monster"]) {
-      let spawned_monster = enemy in encounter_discard traits ["Monster"]
-      seq.encounter.spawn(
-        enemy: spawned_monster,
-        investigator: lead_investigator,
-        spawn_at: "01149"
-      )
-      then
-      transfer_marker(
-        kind: doom,
-        amount: 1,
-        from: "$supply",
-        to: spawned_monster
-      )
+      repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Monster"]) {
+        seq.effect.discard_card(
+          card: top_card(encounter_deck),
+          destination: encounter_discard
+        )
+      }
+      if exists(enemy in encounter_discard traits ["Monster"]) {
+        let spawned_monster = enemy in encounter_discard traits ["Monster"]
+        seq.encounter.spawn(
+          enemy: spawned_monster,
+          investigator: lead_investigator,
+          spawn_at: "01149"
+        )
+        then
+        transfer_marker(
+          kind: doom,
+          amount: 1,
+          from: "$supply",
+          to: spawned_monster
+        )
+      }
     }
   }
 }
@@ -6280,45 +6448,45 @@ ability forced:0 : forced {
 > Each enemy gets +1 fight and +1 evade. In player order, each investigator must test [willpower] (6). Each investigator who fails must search the collection for a random basic [[Madness]] weakness and add it to his or her hand.
 
 ```text
-ability constant:0 : constant {
-  effects {
-    register(
-      bearer: enemy in play,
-      lifetime: while_in_play,
-      stat: enemy_fight,
-      op: add,
-      value: 1
-    )
-    register(
-      bearer: enemy in play,
-      lifetime: while_in_play,
-      stat: enemy_evade,
-      op: add,
-      value: 1
-    )
+card "01144" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: enemy in play,
+        lifetime: while_in_play,
+        stat: enemy_fight,
+        op: add,
+        value: 1
+      )
+      register(
+        bearer: enemy in play,
+        lifetime: while_in_play,
+        stat: enemy_evade,
+        op: add,
+        value: 1
+      )
+    }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.advance resolve
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.skill_test(
-      skill: willpower,
-      difficulty: 6,
-      investigator: investigators_in_game
-    ) {
-      in_st_7 {
-        if !success {
-          seq.effect.search(
-            deck: collection,
-            trait: "Madness",
-            weakness: true,
-            outcome: add_to_hand
-          )
+    when subject == source
+    effects {
+      seq.skill_test(
+        skill: willpower,
+        difficulty: 6,
+        investigator: investigators_in_game
+      ) {
+        in_st_7 {
+          if !success {
+            seq.effect.search(
+              deck: collection,
+              trait: "Madness",
+              weakness: true,
+              outcome: add_to_hand
+            )
+          }
         }
       }
     }
@@ -6333,25 +6501,27 @@ ability forced:0 : forced {
 > <b>Forced</b> - When this agenda advances: - If the investigators are at Act 1, put the set-aside Ritual Site into play and spawn the set-aside Umôrdhoth there. - If the investigators are at Act 2 or 3, discard all enemies at the Ritual Site and spawn the set-aside Umôrdhoth there. <b>Revelation</b> - Replace the current Act and Agenda with The Devourer Below. This card is both the current Act and the current Agenda. <b>Objective</b> - If Umôrdhoth is defeated, <b>(→R2)</b>
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01145" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    if !exists(location "01156" in play) {
-      move_card(card: card "01156" in set_aside, to: play)
-    } else {
-      if exists(enemy at location "01156") {
-        seq.effect.discard_card(
-          card: enemy at location "01156",
-          destination: encounter_discard
-        )
+    when subject == source
+    effects {
+      if !exists(location "01156" in play) {
+        move_card(card: card "01156" in set_aside, to: play)
+      } else {
+        if exists(enemy at location "01156") {
+          seq.effect.discard_card(
+            card: enemy at location "01156",
+            destination: encounter_discard
+          )
+        }
       }
+      seq.encounter.spawn(
+        enemy: card "01157" in set_aside,
+        spawn_at: "01156"
+      )
     }
-    seq.encounter.spawn(
-      enemy: card "01157" in set_aside,
-      spawn_at: "01156"
-    )
   }
 }
 ```
@@ -6363,32 +6533,34 @@ ability forced:0 : forced {
 > Put into play the set-aside Hallway, Cellar, Attic, and Parlor. Discard each enemy in the Study. Place each investigator in the Hallway. Remove the Study from the game.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01108" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    let house_locations = (card "01112" in set_aside)
-      | (card "01113" in set_aside)
-      | (card "01114" in set_aside)
-      | (card "01115" in set_aside)
-    move_card(card: house_locations, to: play)
-    if exists(enemy at location "01111") {
-      seq.effect.discard_card(
-        card: enemy at location "01111",
-        destination: encounter_discard
+    when subject == source
+    effects {
+      let house_locations = (card "01112" in set_aside)
+        | (card "01113" in set_aside)
+        | (card "01114" in set_aside)
+        | (card "01115" in set_aside)
+      move_card(card: house_locations, to: play)
+      if exists(enemy at location "01111") {
+        seq.effect.discard_card(
+          card: enemy at location "01111",
+          destination: encounter_discard
+        )
+      }
+      seq.effect.move(
+        move_kind: move_to,
+        subject_kind: investigator,
+        subject: each(investigator),
+        destination: location "01112"
+      )
+      move_card(
+        card: location "01111",
+        to: removed_from_game
       )
     }
-    seq.effect.move(
-      move_kind: move_to,
-      subject_kind: investigator,
-      subject: each(investigator),
-      destination: location "01112"
-    )
-    move_card(
-      card: location "01111",
-      to: removed_from_game
-    )
   }
 }
 ```
@@ -6400,30 +6572,32 @@ ability forced:0 : forced {
 > <b>Objective</b> - When the round ends, investigators in the hallway may, as a group, spend the requisite number of clues to advance. The barrier blocking passage into the parlor has vanished. Reveal the Parlor. Put the set-aside Lita Chantler into play in the Parlor. Spawn the set-aside Ghoul Priest in the Hallway.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01109" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    set_face(card: location "01115", face: a)
-    then
-    transfer_marker(
-      kind: clue,
-      amount: (location "01115").clue_value,
-      from: "$supply",
-      to: location "01115"
-    )
-    move_card(card: card "01117" in set_aside, to: play)
-    seq.effect.move(
-      move_kind: move_to,
-      subject_kind: attachment,
-      subject: card "01117",
-      destination: location "01115"
-    )
-    seq.encounter.spawn(
-      enemy: card "01116" in set_aside,
-      spawn_at: "01112"
-    )
+    when subject == source
+    effects {
+      set_face(card: location "01115", face: a)
+      then
+      transfer_marker(
+        kind: clue,
+        amount: (location "01115").clue_value,
+        from: "$supply",
+        to: location "01115"
+      )
+      move_card(card: card "01117" in set_aside, to: play)
+      seq.effect.move(
+        move_kind: move_to,
+        subject_kind: attachment,
+        subject: card "01117",
+        destination: location "01115"
+      )
+      seq.encounter.spawn(
+        enemy: card "01116" in set_aside,
+        spawn_at: "01112"
+      )
+    }
   }
 }
 ```
@@ -6435,13 +6609,15 @@ ability forced:0 : forced {
 > <b>Objective</b> - If the Ghoul Priest is Defeated, advance. The lead investigator must decide (choose one): - It was never much of a home. Burn it down! <b>(→R1)</b> - This hell-pit is my home! No way are we burning it! <b>(→R2)</b>
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01110" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    select res_choice from options("R1", "R2")
-    seq.scenario.resolution(resolution: res_choice)
+    when subject == source
+    effects {
+      select res_choice from options("R1", "R2")
+      seq.scenario.resolution(resolution: res_choice)
+    }
   }
 }
 ```
@@ -6453,28 +6629,28 @@ ability forced:0 : forced {
 > [action] The investigators spend 2 clues per investigator, as a group: Draw the top card of the Cultist deck. <b>Objective</b> - Find as many unique [[Cultist]] enemies as you can and add them to the victory display. If there are 6 unique [[Cultist]] enemies in the victory display, advance. (Note: Not all 6 of them are in the Cultist deck.) <b>(→R1)</b>
 
 ```text
-ability action:0 : action {
-  costs {
-    transfer_marker(
-      kind: clue,
-      amount: count(investigators_in_game) * 2,
-      from: triggerer,
-      to: "$supply"
-    )
+card "01123" {
+  ability action:0 : action {
+    costs {
+      transfer_marker(
+        kind: clue,
+        amount: count(investigators_in_game) * 2,
+        from: triggerer,
+        to: "$supply"
+      )
+    }
+    effects {
+      seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
+    }
   }
-  effects {
-    seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
-  }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.advance resolve
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.scenario.resolution(resolution: "R1")
+    when subject == source
+    effects {
+      seq.scenario.resolution(resolution: "R1")
+    }
   }
 }
 ```
@@ -6486,24 +6662,26 @@ ability forced:0 : forced {
 > Put the set-aside Ritual Site into play if it is not already in play. Search the collection for each enemy recorded in your Campaign Log under "Cultists Who Got Away," and spawn those enemies at the Main Path.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01146" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    if !exists(location "01156" in play) {
-      move_card(card: card "01156" in set_aside, to: play)
+    when subject == source
+    effects {
+      if !exists(location "01156" in play) {
+        move_card(card: card "01156" in set_aside, to: play)
+      }
+      seq.effect.search(
+        deck: collection,
+        campaign_log_key: "cultists_who_got_away",
+        bind_picked: escaped_cultists
+      )
+      then
+      seq.encounter.spawn(
+        enemy: escaped_cultists,
+        spawn_at: "01149"
+      )
     }
-    seq.effect.search(
-      deck: collection,
-      campaign_log_key: "cultists_who_got_away",
-      bind_picked: escaped_cultists
-    )
-    then
-    seq.encounter.spawn(
-      enemy: escaped_cultists,
-      spawn_at: "01149"
-    )
   }
 }
 ```
@@ -6515,34 +6693,36 @@ ability forced:0 : forced {
 > <b>Objective</b> - If an investigator enters the Ritual Site, advance. Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.
 
 ```text
-ability forced:0 : forced {
-  on seq.advance resolve
+card "01147" {
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.effect.shuffle(
-      region: encounter_deck,
-      from: encounter_discard
-    )
-    if count(investigators_in_game) >= 3 {
-      let enemy_quota = 2
-    } else {
-      let enemy_quota = 1
-    }
-    repeat until !exists(encounter_deck) || count(enemy in encounter_discard) >= enemy_quota {
-      seq.effect.discard_card(
-        card: top_card(encounter_deck),
-        destination: encounter_discard
+    when subject == source
+    effects {
+      seq.effect.shuffle(
+        region: encounter_deck,
+        from: encounter_discard
       )
-    }
-    if exists(enemy in encounter_discard) {
-      let discarded_enemies = enemy in encounter_discard
-      repeat spawned_enemy in discarded_enemies {
-        seq.encounter.spawn(
-          enemy: spawned_enemy,
-          investigator: lead_investigator,
-          spawn_at: "01156"
+      if count(investigators_in_game) >= 3 {
+        let enemy_quota = 2
+      } else {
+        let enemy_quota = 1
+      }
+      repeat until !exists(encounter_deck) || count(enemy in encounter_discard) >= enemy_quota {
+        seq.effect.discard_card(
+          card: top_card(encounter_deck),
+          destination: encounter_discard
         )
+      }
+      if exists(enemy in encounter_discard) {
+        let discarded_enemies = enemy in encounter_discard
+        repeat spawned_enemy in discarded_enemies {
+          seq.encounter.spawn(
+            enemy: spawned_enemy,
+            investigator: lead_investigator,
+            spawn_at: "01156"
+          )
+        }
       }
     }
   }
@@ -6556,44 +6736,44 @@ ability forced:0 : forced {
 > [action] Spend 1 clue: Test [willpower] (3) or [agility] (3). If you succeed, place 1 clue on this Act. <b>Objective</b> - If there are 2 clues per investigator on this Act, advance. <b>(→R1)</b>
 
 ```text
-ability action:0 : action {
-  costs {
-    transfer_marker(
-      kind: clue,
-      amount: 1,
-      from: triggerer,
-      to: "$supply"
-    )
-  }
-  effects {
-    select ritual_skill from options("willpower", "agility")
-    seq.skill_test(
-      skill: ritual_skill,
-      difficulty: 3,
-      investigator: triggerer
-    ) {
-      in_st_7 {
-        if success {
-          transfer_marker(
-            kind: clue,
-            amount: 1,
-            from: "$supply",
-            to: source
-          )
+card "01148" {
+  ability action:0 : action {
+    costs {
+      transfer_marker(
+        kind: clue,
+        amount: 1,
+        from: triggerer,
+        to: "$supply"
+      )
+    }
+    effects {
+      select ritual_skill from options("willpower", "agility")
+      seq.skill_test(
+        skill: ritual_skill,
+        difficulty: 3,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if success {
+            transfer_marker(
+              kind: clue,
+              amount: 1,
+              from: "$supply",
+              to: source
+            )
+          }
         }
       }
     }
   }
-}
-```
 
-```text
-ability forced:0 : forced {
-  on seq.advance resolve
+  ability forced:0 : forced {
+    on seq.advance resolve
 
-  when subject == source
-  effects {
-    seq.scenario.resolution(resolution: "R1")
+    when subject == source
+    effects {
+      seq.scenario.resolution(resolution: "R1")
+    }
   }
 }
 ```

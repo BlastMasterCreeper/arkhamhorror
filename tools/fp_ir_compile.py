@@ -923,6 +923,7 @@ OBJECT_BARE_ENUMS: set[str] = (
     | EXPR_ENUMS
 )
 TOP_KEYS = {
+    "card_code",
     "ability_id",
     "ability_kind",
     "active_zone",
@@ -1140,6 +1141,55 @@ class Parser:
             self.i += 1
             return True
         return False
+
+    def _reset_ability_state(self) -> None:
+        self.binds = set()
+        self.block_binds = set()
+        self.partial_binds = set()
+        self.option_binds = {}
+        self.lambda_vars = []
+        self.frame_stack = [("flow", "seq.perform", None)]
+        self._last_atom_bare = False
+
+    def parse_program(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        while self.cur().kind != "eof":
+            if self.cur().value == "card" and self.peek().kind == "string":
+                out.extend(self.parse_card_block())
+            elif self.cur().value == "ability":
+                self._reset_ability_state()
+                out.append(self.parse_program_ability())
+            else:
+                raise self.err("顶层只允许 card \"<code>\" { ... } 或 ability ...")
+        if not out:
+            raise self.err("程序块不能为空")
+        return out
+
+    def parse_card_block(self) -> list[dict[str, Any]]:
+        self.eat("card")
+        code = self.eat(kind="string").value
+        if not re.fullmatch(r"[0-9A-Za-z_-]+", code):
+            raise self.err(f"非法 card_code {code!r}")
+        self.eat("{")
+        abilities: list[dict[str, Any]] = []
+        seen_local: set[str] = set()
+        while self.cur().value != "}":
+            self._reset_ability_state()
+            ab = self.parse_program_ability()
+            raw_id = ab["ability_id"]
+            if raw_id in seen_local:
+                raise self.err(f"卡牌 {code!r} 内重复 ability_id {raw_id!r}")
+            seen_local.add(raw_id)
+            full_id = raw_id if raw_id.startswith(f"{code}:") else f"{code}:{raw_id}"
+            ordered: dict[str, Any] = {"card_code": code, "ability_id": full_id}
+            for k, v in ab.items():
+                if k not in {"card_code", "ability_id"}:
+                    ordered[k] = v
+            abilities.append(ordered)
+        self.eat("}")
+        if not abilities:
+            raise self.err(f"card {code!r} 块内至少须有 1 条 ability")
+        return abilities
 
     def parse_program_ability(self) -> dict[str, Any]:
         self.eat("ability")
@@ -2652,7 +2702,7 @@ def encode_expr_for_env(val: Any, key: str) -> Any:
 
 def extract_abilities(md: str) -> list[str]:
     blocks = re.findall(r"```text\n(.*?)```", md, flags=re.S)
-    return [b for b in blocks if b.lstrip().startswith("ability ")]
+    return [b for b in blocks if b.lstrip().startswith(("ability ", "card "))]
 
 
 def compile_source(src: str, filename: str = "") -> dict[str, Any]:
@@ -2663,13 +2713,30 @@ def compile_source(src: str, filename: str = "") -> dict[str, Any]:
     return ability
 
 
-def compile_markdown(path: Path, ids: set[str] | None = None) -> list[dict[str, Any]]:
+def compile_program(src: str, filename: str = "") -> list[dict[str, Any]]:
+    parser = Parser(src, filename)
+    return parser.parse_program()
+
+
+def compile_markdown(
+    path: Path,
+    ids: set[str] | None = None,
+    require_card_code: bool = False,
+) -> list[dict[str, Any]]:
     text = path.read_text(encoding="utf-8")
-    out = []
+    out: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     for i, src in enumerate(extract_abilities(text)):
-        ability = compile_source(src, f"{path.name}#{i+1}")
-        if ids is None or ability["ability_id"] in ids:
-            out.append(ability)
+        abilities = compile_program(src, f"{path.name}#{i+1}")
+        for ability in abilities:
+            if require_card_code and not ability.get("card_code"):
+                raise CompileError(f"{path.name}#{i+1}: 卡牌能力须包裹在 card \"<code>\" {{ ... }} 块内")
+            if ids is None or ability["ability_id"] in ids:
+                aid = ability["ability_id"]
+                if aid in seen_ids:
+                    raise CompileError(f"{path.name}#{i+1}: 全局重复 ability_id {aid!r}")
+                seen_ids.add(aid)
+                out.append(ability)
     return out
 
 
@@ -2684,6 +2751,10 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
     for req in ("ability_id", "ability_kind", "condition", "limit", "costs", "effects"):
         if req not in ability:
             raise LoadError(f"{path}: 缺 {req}")
+    if "card_code" in ability:
+        cc = ability["card_code"]
+        if not isinstance(cc, str) or not re.fullmatch(r"[0-9A-Za-z_-]+", cc):
+            raise LoadError(f"{path}: 非法 card_code {cc!r}")
     if not ability["ability_id"]:
         raise LoadError(f"{path}: ability_id 空")
     if ability["ability_kind"] not in KINDS:
@@ -3246,16 +3317,21 @@ def load_file(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise LoadError(f"{path}: 顶层须数组")
+    seen_ids: set[str] = set()
     for i, ability in enumerate(data):
         load_ability(ability, f"{path.name}[{i}]")
+        aid = ability["ability_id"]
+        if aid in seen_ids:
+            raise LoadError(f"{path.name}[{i}]: 全局重复 ability_id {aid!r}")
+        seen_ids.add(aid)
     return data
 
 
 TARGETS = [
-    ("fp-framework-rules-ir.md", "fp-framework-rules-ir.json", None),
-    ("fp-keyword-ir.md", "fp-keyword-ir.json", None),
-    ("fp-instruction-ir.md", "fp-instruction-ir.json", {"prey:mount", "prey_only:mount"}),
-    ("fp-cards-ir.md", "fp-cards-ir.json", None),
+    ("fp-framework-rules-ir.md", "fp-framework-rules-ir.json", None, False),
+    ("fp-keyword-ir.md", "fp-keyword-ir.json", None, False),
+    ("fp-instruction-ir.md", "fp-instruction-ir.json", {"prey:mount", "prey_only:mount"}, False),
+    ("fp-cards-ir.md", "fp-cards-ir.json", None, True),
 ]
 FENCES = [
     ("fp-framework-rules-translation.md", "fp-framework-rules-ir.json"),
@@ -3314,13 +3390,18 @@ def sync_instruction_fences(abilities: list[dict[str, Any]]) -> None:
 
 def compile_all(write: bool) -> dict[str, list[dict[str, Any]]]:
     compiled: dict[str, list[dict[str, Any]]] = {}
-    for md, js, ids in TARGETS:
-        abilities = compile_markdown(DOCS / md, ids)
+    for md, js, ids, req_cc in TARGETS:
+        abilities = compile_markdown(DOCS / md, ids, require_card_code=req_cc)
         compiled[js] = abilities
         raw = dump_json(abilities)
         parsed = json.loads(raw)
+        seen_ids: set[str] = set()
         for i, ability in enumerate(parsed):
             load_ability(ability, f"{js}[{i}]")
+            aid = ability["ability_id"]
+            if aid in seen_ids:
+                raise LoadError(f"{js}[{i}]: 全局重复 ability_id {aid!r}")
+            seen_ids.add(aid)
         if write:
             (DOCS / js).write_text(raw, encoding="utf-8", newline="\n")
     if write:
@@ -3343,7 +3424,7 @@ def main() -> int:
     for js, abilities in compiled.items():
         print(f"{js}: {len(abilities)}")
     if args.check and not args.write:
-        for md, js, ids in TARGETS:
+        for md, js, ids, _ in TARGETS:
             current = json.loads((DOCS / js).read_text(encoding="utf-8"))
             if current != compiled[js]:
                 print(f"{js}: 与文本 IR 编译结果不一致", file=sys.stderr)
