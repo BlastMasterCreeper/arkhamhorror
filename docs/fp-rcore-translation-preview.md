@@ -700,7 +700,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "condition": {
     "eq": [
       {
-        "step": "actor"
+        "step": "investigator"
       },
       {
         "ref": "controller"
@@ -1461,7 +1461,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
       "flow": {
         "flow_id": "seq.effect.evade",
         "env": {
-          "mode": "automatic",
+          "mode": "auto",
           "enemy": {
             "each_in": {
               "entity": "card",
@@ -2520,7 +2520,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
       "flow": {
         "flow_id": "seq.effect.evade",
         "env": {
-          "mode": "automatic",
+          "mode": "auto",
           "enemy": {
             "memory": {
               "key": "picked_enemy"
@@ -3063,7 +3063,11 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
           "flow": {
             "flow_id": "seq.effect.gain_resource",
             "env": {
-              "amount_plan": "cancelled_amount",
+              "amount_plan": {
+                "memory": {
+                  "key": "cancelled_amount"
+                }
+              },
               "investigator": "controller"
             }
           }
@@ -4339,9 +4343,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                               "env": {
                                 "kind": "horror",
                                 "amount": 2,
-                                "target": {
-                                  "step": "subject"
-                                }
+                                "target": "performing"
                               }
                             }
                           },
@@ -4350,9 +4352,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                               "flow_id": "seq.effect.move",
                               "env": {
                                 "move_kind": "move_to",
-                                "subject": {
-                                  "step": "subject"
-                                },
+                                "subject": "performing",
                                 "destination": "01125"
                               }
                             }
@@ -4725,9 +4725,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                           "env": {
                             "kind": "damage",
                             "amount": 1,
-                            "target": {
-                              "step": "subject"
-                            }
+                            "target": "performing"
                           }
                         }
                       },
@@ -4737,9 +4735,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                           "env": {
                             "kind": "horror",
                             "amount": 1,
-                            "target": {
-                              "step": "subject"
-                            }
+                            "target": "performing"
                           }
                         }
                       }
@@ -9361,7 +9357,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                               "key": "picked_investigator"
                             }
                           },
-                          "card": "searched_card",
+                          "card": {
+                            "memory": {
+                              "key": "searched_card"
+                            }
+                          },
                           "cost_delta": -2
                         }
                       }
@@ -9782,7 +9782,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 {
                   "proj": {
                     "of": {
-                      "lit": "looked_cards"
+                      "memory": {
+                        "key": "looked_cards"
+                      }
                     },
                     "field": "traits"
                   }
@@ -9797,7 +9799,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 {
                   "proj": {
                     "of": {
-                      "lit": "looked_cards"
+                      "memory": {
+                        "key": "looked_cards"
+                      }
                     },
                     "field": "traits"
                   }
@@ -10555,7 +10559,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       {
         "eq": [
           {
-            "step": "actor"
+            "step": "investigator"
           },
           {
             "ref": "controller"
@@ -11023,7 +11027,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       {
         "eq": [
           {
-            "step": "actor"
+            "step": "investigator"
           },
           {
             "ref": "controller"
@@ -13993,7 +13997,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           {
             "proj": {
               "of": {
-                "step": "target"
+                "step": "enemy"
               },
               "field": "traits"
             }
@@ -16600,7 +16604,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       "key": "drawn_ghoul"
                     }
                   },
-                  "investigator": "lead"
+                  "investigator": "lead_investigator"
                 }
               }
             }
@@ -16917,7 +16921,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 {
                   "proj": {
                     "of": {
-                      "lit": "current_act"
+                      "ref": "current_act"
                     },
                     "field": "card_code"
                   }
@@ -16932,7 +16936,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                 {
                   "proj": {
                     "of": {
-                      "lit": "current_act"
+                      "ref": "current_act"
                     },
                     "field": "card_code"
                   }
@@ -17145,7 +17149,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "key": "spawned_monster"
                         }
                       },
-                      "investigator": "lead",
+                      "investigator": "lead_investigator",
                       "spawn_at": "01149"
                     }
                   }
@@ -17966,7 +17970,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           "flow": {
             "flow_id": "seq.encounter.spawn",
             "env": {
-              "enemy": "escaped_cultists",
+              "enemy": {
+                "memory": {
+                  "key": "escaped_cultists"
+                }
+              },
               "spawn_at": "01149"
             }
           }
@@ -18157,7 +18165,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                             "key": "spawned_enemy"
                           }
                         },
-                        "investigator": "lead",
+                        "investigator": "lead_investigator",
                         "spawn_at": "01156"
                       }
                     }

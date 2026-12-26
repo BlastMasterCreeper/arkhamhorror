@@ -2078,9 +2078,7 @@
           "enemy": {
             "step": "enemy"
           },
-          "investigator": {
-            "step": "performing"
-          },
+          "investigator": "performing",
           "exhaust_after": false
         }
       }
@@ -2240,9 +2238,7 @@
           "enemy": {
             "step": "enemy"
           },
-          "investigator": {
-            "step": "performing"
-          },
+          "investigator": "performing",
           "exhaust_after": false
         }
       }

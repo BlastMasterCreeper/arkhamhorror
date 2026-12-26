@@ -255,7 +255,7 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "effects": [
     {
       "candidates": {
-        "bind_key": "lead_investigator",
+        "bind_key": "picked_lead",
         "filter": {
           "entity": "investigator"
         }
@@ -267,7 +267,7 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
         "stat": "lead",
         "bearer": {
           "memory": {
-            "key": "lead_investigator"
+            "key": "picked_lead"
           }
         }
       }
@@ -979,7 +979,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
         {
           "proj": {
             "of": {
-              "lit": "current_agenda"
+              "ref": "current_agenda"
             },
             "field": "has_objective"
           }
@@ -1006,7 +1006,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
             "right": {
               "char": {
                 "of": {
-                  "lit": "current_agenda"
+                  "ref": "current_agenda"
                 },
                 "name": "doom_threshold"
               }
@@ -1158,20 +1158,42 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
                           }
                         },
                         "right": {
-                          "then": {
-                            "before": {
-                              "set_face": {
-                                "card": "next_agenda",
-                                "face": "a"
+                          "group": [
+                            {
+                              "query": {
+                                "bind_key": "next_agenda",
+                                "val": {
+                                  "top_card": {
+                                    "lit": "agenda_deck"
+                                  }
+                                }
                               }
                             },
-                            "then": {
-                              "move_card": {
-                                "card": "next_agenda",
-                                "to": "current_agenda"
+                            {
+                              "then": {
+                                "before": {
+                                  "set_face": {
+                                    "card": {
+                                      "memory": {
+                                        "key": "next_agenda"
+                                      }
+                                    },
+                                    "face": "a"
+                                  }
+                                },
+                                "then": {
+                                  "move_card": {
+                                    "card": {
+                                      "memory": {
+                                        "key": "next_agenda"
+                                      }
+                                    },
+                                    "to": "current_agenda"
+                                  }
+                                }
                               }
                             }
-                          }
+                          ]
                         }
                       }
                     }
@@ -1190,7 +1212,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
                     "left": {
                       "char": {
                         "of": {
-                          "lit": "current_act"
+                          "ref": "current_act"
                         },
                         "name": "clues"
                       }
@@ -1207,7 +1229,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
                     "amount": {
                       "char": {
                         "of": {
-                          "lit": "current_act"
+                          "ref": "current_act"
                         },
                         "name": "clues"
                       }
@@ -1249,20 +1271,42 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
                           }
                         },
                         "right": {
-                          "then": {
-                            "before": {
-                              "set_face": {
-                                "card": "next_act",
-                                "face": "a"
+                          "group": [
+                            {
+                              "query": {
+                                "bind_key": "next_act",
+                                "val": {
+                                  "top_card": {
+                                    "lit": "act_deck"
+                                  }
+                                }
                               }
                             },
-                            "then": {
-                              "move_card": {
-                                "card": "next_act",
-                                "to": "current_act"
+                            {
+                              "then": {
+                                "before": {
+                                  "set_face": {
+                                    "card": {
+                                      "memory": {
+                                        "key": "next_act"
+                                      }
+                                    },
+                                    "face": "a"
+                                  }
+                                },
+                                "then": {
+                                  "move_card": {
+                                    "card": {
+                                      "memory": {
+                                        "key": "next_act"
+                                      }
+                                    },
+                                    "to": "current_act"
+                                  }
+                                }
                               }
                             }
-                          }
+                          ]
                         }
                       }
                     }
@@ -4631,7 +4675,12 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "condition": {
     "eq": [
       {
-        "step": "subject_kind"
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "card_type"
+        }
       },
       {
         "lit": "enemy"
@@ -6278,7 +6327,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
                       "step": "subject"
                     },
                     {
-                      "lit": "lead"
+                      "ref": "lead_investigator"
                     }
                   ]
                 },

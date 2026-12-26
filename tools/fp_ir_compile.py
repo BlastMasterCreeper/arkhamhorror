@@ -32,6 +32,177 @@ REFS = {
     "performing",
     "triggerer",
     "active_investigator",
+    "lead_investigator",
+    "current_agenda",
+    "current_act",
+}
+ACTIVE_ZONES = {"hand", "committed", "discard", "play"}
+LIMIT_PERIODS = {"round", "phase", "game", "turn"}
+TEST_KINDS = {"attack", "evasion_attempt", "investigation"}
+ACTION_TYPES = {
+    "draw",
+    "gain_resource",
+    "activate",
+    "play",
+    "move",
+    "investigate",
+    "engage",
+    "evade",
+    "fight",
+    "parley",
+    "resign",
+    "end_turn",
+}
+TOKEN_KINDS = {
+    "action",
+    "ammo",
+    "charge",
+    "clue",
+    "damage",
+    "doom",
+    "horror",
+    "resource",
+    "secret",
+    "supply",
+}
+CARD_TYPES = {
+    "asset",
+    "event",
+    "skill",
+    "treachery",
+    "enemy",
+    "location",
+    "investigator",
+    "agenda",
+    "act",
+    "scenario_reference",
+}
+SUBJECT_KINDS = {"investigator", "enemy", "attachment", "marker"}
+ZONE_CLASSES = {"in_play", "out_of_play"}
+SKILLS = {"willpower", "intellect", "combat", "agility", "wild", "choice"}
+CHAOS_SYMBOLS = {"skull", "cultist", "tablet", "elder_thing", "auto_fail", "elder_sign"}
+DIVERT_NAMES = {
+    "spawn_at",
+    "spawn_engaged_with_prey",
+    "spawn_override",
+    "spawn_unengaged",
+    "skip_default_g4",
+    "skip_public_reveal",
+}
+PLACEMENT_MODES = {"enter_threat", "virtual"}
+DEAL_KINDS = {"damage", "horror"}
+LIFETIMES = {
+    "duration",
+    "end_of_phase",
+    "until_end_of_round",
+    "until_fired",
+    "while_drawn_card_resolving",
+    "while_engaged",
+    "while_hidden_in_hand",
+    "while_in_campaign",
+    "while_in_game",
+    "while_in_hand",
+    "while_in_play",
+    "while_setup",
+}
+DURATIONS = {
+    "end_of_phase",
+    "end_of_round",
+    "end_of_turn",
+    "this_action",
+    "this_attack",
+    "this_revelation",
+    "this_skill_test",
+}
+KEYWORDS = {
+    "hunter",
+    "patrol",
+    "surge",
+    "peril",
+    "hidden",
+    "aloof",
+    "massive",
+    "retaliate",
+    "alert",
+    "elusive",
+    "seal",
+    "doomed",
+}
+STATS = {
+    "additional_action",
+    "all_skills",
+    "enemy_evade",
+    "enemy_fight",
+    "engagement",
+    "lead",
+    "mental_trauma",
+    "physical_trauma",
+    "sanity",
+    "shroud",
+    "skill_agility",
+    "skill_combat",
+    "skill_intellect",
+    "skill_value",
+    "skill_willpower",
+    "token_modifier",
+    "token_types",
+    "xp",
+}
+FLOW_NAMED_STEPS: dict[str, set[str]] = {
+    "seq.setup": {
+        "choose_investigators",
+        "apply_trauma",
+        "choose_lead",
+        "shuffle_investigator_decks",
+        "assemble_token_pool",
+        "assemble_chaos_bag",
+        "starting_resources",
+        "opening_hands",
+        "read_intro",
+        "scenario_setup",
+        "set_agenda_deck",
+        "set_act_deck",
+        "place_reference",
+        "game_begins",
+    },
+    "seq.round": {"round_begins", "round_ends"},
+    "seq.mythos": {"phase_begins", "place_doom", "draw_encounter", "phase_ends"},
+    "seq.investigation": {"phase_begins", "turn_begins", "take_action", "turn_ends", "phase_ends"},
+    "seq.enemy": {"phase_begins", "hunter_move", "engaged_attacks", "phase_ends"},
+    "seq.upkeep": {
+        "phase_begins",
+        "flip_mini_cards",
+        "ready_exhausted",
+        "draw_and_resource",
+        "check_hand_size",
+        "phase_ends",
+    },
+    "seq.draw": {"draw_card"},
+    "seq.skill_test": {
+        "begin",
+        "commit",
+        "apply_symbols",
+        "determine_skill",
+        "determine_success",
+        "apply_results",
+        "end",
+    },
+}
+ALL_NAMED_STEPS: set[str] = set().union(*FLOW_NAMED_STEPS.values())
+BIND_OUTPUT_KEYS = {"bind_key", "bind_picked", "bind_cancelled"}
+ENTITY_ONLY_ENV_KEYS = {
+    "target",
+    "enemy",
+    "investigator",
+    "card",
+    "cards",
+    "bearer",
+    "owner",
+    "subject",
+    "location",
+    "amount_plan",
+    "a",
+    "b",
 }
 ENTITIES = {"investigator", "enemy", "location", "card", "region", "amount_leg"}
 CARD_TYPE_ENTITIES = {
@@ -178,14 +349,241 @@ STEP_FIELDS = {
     "action_type",
     "kind",
     "token",
-    "actor",
-    "performing",
     "resolution",
     "placement",
     "modified_skill_value",
     "token_kind",
     "revealed_symbols",
 }
+FLOW_FRAME_FIELDS: dict[str, set[str]] = {
+    "seq.initiation": {
+        "subject",
+        "card",
+        "investigator",
+        "ability_kind",
+        "action_type",
+        "initiation_kind",
+        "limit_remaining",
+    },
+    "seq.perform": {
+        "subject",
+        "card",
+        "investigator",
+        "ability_kind",
+        "action_type",
+        "limit_remaining",
+        "token",
+    },
+    "seq.draw": {"investigator", "amount", "source", "causing_flow", "cause_source"},
+    "seq.mulligan": {"investigator", "amount"},
+    "seq.enter_hand": {"subject", "card", "investigator", "causing_flow", "cause_source"},
+    "seq.effect.revelation": {"investigator"},
+    "seq.encounter.spawn": {"subject", "spawn_at", "location", "investigator"},
+    "seq.skill_test": {"skill", "investigator", "enemy", "location"},
+    "seq.chaos.reveal": {"subject", "token", "token_kind", "token_modifier", "modified_skill_value"},
+    "seq.chaos.return": {"subject", "token"},
+    "seq.effect.move": {"subject", "subject_kind", "origin", "destination", "causing_flow", "cause_source"},
+    "seq.engage": {"subject", "target", "enemy", "investigator", "placement"},
+    "seq.enemy.attack": {"subject", "target", "enemy", "investigator", "attack_kind", "attack_damage"},
+    "seq.effect.evade": {"subject", "enemy", "investigator"},
+    "seq.effect.deal": {
+        "target",
+        "kind",
+        "amount",
+        "damage",
+        "horror",
+        "subjects",
+        "legs",
+        "causing_flow",
+        "cause_source",
+    },
+    "seq.effect.apply": {
+        "target",
+        "kind",
+        "amount",
+        "damage",
+        "horror",
+        "subjects",
+        "legs",
+        "causing_flow",
+        "cause_source",
+    },
+    "seq.effect.heal": {"target", "kind", "amount"},
+    "seq.effect.gain_resource": {"investigator", "amount"},
+    "seq.effect.lose_resources": {"investigator", "amount"},
+    "seq.effect.discover_clue": {"investigator", "location", "amount"},
+    "seq.effect.exhaust": {"subject", "card"},
+    "seq.effect.ready": {"subject", "card"},
+    "seq.effect.discard_card": {"subject", "card", "investigator", "destination", "causing_flow", "cause_source"},
+    "seq.effect.search": {"investigator", "subject"},
+    "seq.effect.shuffle": {"investigator"},
+    "seq.effect.attach": {"subject", "card", "target"},
+    "seq.effect.defeat": {"subject", "cause_source", "causing_flow"},
+    "seq.investigator.eliminate": {"subject", "investigator"},
+    "seq.effect.seal": {"subject", "token", "card"},
+    "seq.effect.release_seal": {"subject", "token", "card"},
+    "seq.interrupt.cancel": {"subject"},
+    "seq.interrupt.ignore": {"subject"},
+    "seq.replace.instead": {"subject"},
+    "seq.setup": {"subject", "investigator"},
+    "seq.round": {"round", "phase", "boundary"},
+    "seq.mythos": {"phase", "boundary", "investigator"},
+    "seq.mythos.check_doom_threshold": {"subject"},
+    "seq.advance": {"subject"},
+    "seq.investigation": {"phase", "boundary", "investigator"},
+    "seq.enemy": {"phase", "boundary", "subject", "investigator"},
+    "seq.upkeep": {"phase", "boundary", "investigator"},
+    "seq.scenario.resolution": {"resolution"},
+}
+STEP_FRAME_FIELDS: dict[tuple[str, str], set[str]] = {
+    ("seq.draw", "draw_card"): {"investigator", "source", "card", "subject", "causing_flow", "cause_source"},
+    ("seq.skill_test", "begin"): {"skill", "investigator", "enemy", "location"},
+    ("seq.skill_test", "commit"): {"skill", "investigator", "enemy", "location"},
+    ("seq.skill_test", "apply_symbols"): {
+        "skill",
+        "token",
+        "token_kind",
+        "token_modifier",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    ("seq.skill_test", "determine_skill"): {
+        "skill",
+        "modified_skill_value",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    ("seq.skill_test", "determine_success"): {
+        "skill",
+        "modified_skill_value",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    ("seq.skill_test", "apply_results"): {
+        "skill",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    ("seq.skill_test", "end"): {
+        "skill",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    ("seq.enemy", "hunter_move"): {"subject"},
+    ("seq.enemy", "engaged_attacks"): {"subject", "investigator"},
+    ("seq.round", "round_begins"): {"round", "phase", "boundary"},
+    ("seq.round", "round_ends"): {"round", "phase", "boundary"},
+}
+INSERT_FRAME_FIELDS: dict[str, set[str]] = {
+    "after_st_1_frame": {"skill", "investigator", "enemy", "location"},
+    "after_st_6_after_window": {
+        "skill",
+        "modified_skill_value",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    "in_st_7_batch": {
+        "skill",
+        "modified_skill_value",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+    "before_st_8": {
+        "skill",
+        "fail_by",
+        "succeed_by",
+        "revealed_symbols",
+        "investigator",
+        "enemy",
+        "location",
+    },
+}
+PRIMITIVE_FRAME_FIELDS: dict[str, set[str]] = {
+    "move_card": {"subject", "origin", "destination"},
+    "transfer_marker": {"subject", "kind", "amount", "origin", "destination"},
+    "set_face": {"subject"},
+    "set_exhausted": {"subject"},
+    "shuffle": {"subject"},
+    "swap_places": {"subject"},
+    "register": {"subject"},
+    "unregister": {"subject"},
+    "chronicle_log": set(),
+    "chronicle_remember": set(),
+}
+
+
+def frame_ctx_from_hook(hook: dict[str, Any] | None) -> tuple[Any, ...]:
+    if hook is None:
+        return ("flow", "seq.perform", None)
+    if "flow_id" in hook:
+        return ("flow", hook["flow_id"], hook.get("step"))
+    if "flow_ids" in hook:
+        return ("flows", tuple(hook["flow_ids"]), hook.get("step"))
+    if "primitive" in hook:
+        return ("primitive", hook["primitive"])
+    if "window" in hook:
+        return ("window", hook["window"])
+    return ("flow", "seq.perform", None)
+
+
+def allowed_step_fields(frame_ctx: tuple[Any, ...]) -> set[str]:
+    kind = frame_ctx[0]
+    if kind == "flow":
+        fid, step = frame_ctx[1], frame_ctx[2]
+        if step is not None and (fid, step) in STEP_FRAME_FIELDS:
+            return STEP_FRAME_FIELDS[(fid, step)]
+        return FLOW_FRAME_FIELDS.get(fid, set())
+    if kind == "flows":
+        fids, step = frame_ctx[1], frame_ctx[2]
+        sets = [allowed_step_fields(("flow", f, step)) for f in fids]
+        return set.intersection(*sets) if sets else set()
+    if kind == "primitive":
+        return PRIMITIVE_FRAME_FIELDS.get(frame_ctx[1], set())
+    if kind == "insert":
+        return INSERT_FRAME_FIELDS.get(frame_ctx[1], set())
+    if kind == "window":
+        return set()
+    return set()
+
+
+def format_frame_ctx(frame_ctx: tuple[Any, ...]) -> str:
+    kind = frame_ctx[0]
+    if kind == "flow":
+        return f"{frame_ctx[1]} step {frame_ctx[2]}" if frame_ctx[2] else frame_ctx[1]
+    if kind == "flows":
+        f = "[" + ", ".join(frame_ctx[1]) + "]"
+        return f"{f} step {frame_ctx[2]}" if frame_ctx[2] else f
+    if kind == "primitive":
+        return f"primitive {frame_ctx[1]}"
+    if kind == "insert":
+        return f"seq.skill_test insert {frame_ctx[1]}"
+    if kind == "window":
+        return f"{frame_ctx[1]}_window"
+    return str(frame_ctx)
 FILTER_KEYS = {
     "at",
     "in",
@@ -348,6 +746,102 @@ FLOW_IDS = {
     "seq.effect.attach",
     "seq.scenario.resolution",
 }
+EXPR_ENUMS: set[str] = (
+    ZONES
+    | ZONE_CLASSES
+    | CARD_TYPES
+    | SUBJECT_KINDS
+    | ACTION_TYPES
+    | KINDS
+    | SKILLS
+    | CHAOS_SYMBOLS
+    | DIVERT_NAMES
+    | PLACEMENT_MODES
+    | DEAL_KINDS
+)
+ENV_KEY_ENUMS: dict[str, set[str]] = {
+    "ability_kind": KINDS,
+    "action_type": ACTION_TYPES,
+    "apply_mode": {"consume_choose_one_leg"},
+    "as_token": CHAOS_SYMBOLS,
+    "attack_kind": {"alert", "opportunity", "phase", "retaliate"},
+    "card_type": CARD_TYPES,
+    "commit_only": {"performing_is_controller"},
+    "destination": ZONES | {"deck_bottom"},
+    "difficulty_bind": {"enemy_evade", "enemy_fight", "shroud"},
+    "discard_if_zero_token": TOKEN_KINDS,
+    "divert": DIVERT_NAMES,
+    "duration": DURATIONS,
+    "face": {"a", "b", "faceup", "facedown"},
+    "forbid_engaged_intent": {"discover_or_spend_clues"},
+    "forbid_intent": {
+        "enemy_attack",
+        "enemy_move_into",
+        "investigate",
+        "leave_play",
+        "play_asset_or_event",
+        "reveal_chaos_token",
+    },
+    "gate": {"forbid_reaction", "forbid_revelation", "prey_tie_narrow"},
+    "grant_play_from": {"top_discard_event"},
+    "investigation_skill_override": {"willpower", "intellect", "combat", "agility"},
+    "keyword": KEYWORDS,
+    "kind": TOKEN_KINDS,
+    "lifetime": LIFETIMES,
+    "mode": {"attempt", "auto", "effect", "look_at"},
+    "move_kind": {"move", "move_to"},
+    "op": {"add", "sub", "mul", "set", "negate"},
+    "order": {"player_order"},
+    "outcome": {"add_to_hand", "draw"},
+    "placement": PLACEMENT_MODES,
+    "plan_kind": {"attack_damage", "attack_horror", "discover_clue_amount"},
+    "proposition": {"as_if_threat_area", "massive_virtual_engage", "prey_only_target"},
+    "replacement": PRIMITIVES | FLOW_IDS,
+    "restriction": {
+        "abilities_bearer_only",
+        "forbid_attack_unengaged",
+        "forbid_commit_to_test",
+        "forbid_leave_hand",
+        "forbid_play",
+        "forbid_threat_area",
+        "forbid_trigger",
+        "skip_aoo",
+        "suppress_auto_engage",
+    },
+    "scope": {"all_engaged", "each_other_engaged"},
+    "sequence": {"current"},
+    "skill": {"willpower", "intellect", "combat", "agility"},
+    "source": ZONES | {"scenario_reference_or_elder_sign"},
+    "stat": STATS,
+    "step": ALL_NAMED_STEPS,
+    "subject_kind": SUBJECT_KINDS,
+    "substitute_skill": {"willpower", "intellect", "combat", "agility"},
+    "target_kind": {
+        "attack_damage",
+        "chaos_token",
+        "damage_horror",
+        "default_discover_clue",
+        "discard_card",
+        "discover_clue",
+        "reveal_chaos_token",
+        "revelation",
+        "sequence",
+        "skill_discard",
+    },
+    "test_kind": TEST_KINDS,
+    "timing": {"when_the_game_ends"},
+    "to": ZONES | {"deck_bottom"},
+    "token": TOKEN_KINDS,
+    "treat_as": CHAOS_SYMBOLS,
+    "treat_token": CHAOS_SYMBOLS,
+    "value_bind": CHAR_FIELDS | {"skill_willpower", "skill_intellect", "skill_combat", "skill_agility"},
+}
+OBJECT_BARE_ENUMS: set[str] = (
+    FLOW_IDS
+    | ALL_NAMED_STEPS
+    | {"simultaneous", "resolve", "after", "would", "when", "if", "at"}
+    | EXPR_ENUMS
+)
 TOP_KEYS = {
     "ability_id",
     "ability_kind",
@@ -505,6 +999,22 @@ class Parser:
         self.binds: set[str] = set()
         self.block_binds: set[str] = set()
         self.partial_binds: set[str] = set()
+        self.option_binds: dict[str, set[str]] = {}
+        self.frame_stack: list[tuple[Any, ...]] = [("flow", "seq.perform", None)]
+        self._last_atom_bare: bool = False
+
+    def current_frame(self) -> tuple[Any, ...]:
+        return self.frame_stack[-1]
+
+    def check_step_field(self, field: str) -> None:
+        if field not in STEP_FIELDS:
+            raise self.err(f"未知帧字段 step.{field}")
+        frame = self.current_frame()
+        allowed = allowed_step_fields(frame)
+        if field not in allowed:
+            raise self.err(
+                f"帧 {format_frame_ctx(frame)} 无字段 step.{field}（允许：{sorted(allowed)}）"
+            )
 
     def register_bind(self, name: str) -> None:
         forbidden = (
@@ -572,15 +1082,20 @@ class Parser:
             if v == "zone":
                 self.eat("zone")
                 active_zone = self.eat().value
+                if active_zone not in ACTIVE_ZONES:
+                    raise self.err(f"未知 active_zone {active_zone!r}")
             elif v == "action":
                 self.eat("action")
                 action_type = self.eat().value
+                if action_type not in ACTION_TYPES:
+                    raise self.err(f"未知 action_type {action_type!r}")
             elif v == "play":
                 self.eat("play")
                 self.eat("fast")
                 play_form = "fast_timing" if self.accept("timed") else "fast_window"
             elif v == "on":
                 hook = self.parse_hook()
+                self.frame_stack = [frame_ctx_from_hook(hook)]
             elif v == "when":
                 self.eat("when")
                 if self.accept("always"):
@@ -640,9 +1155,14 @@ class Parser:
             while self.accept(","):
                 flows.append(self.eat(kind="flow").value)
             self.eat("]")
+            for f in flows:
+                if f not in FLOW_IDS:
+                    raise self.err(f"未列 hook.flow_id {f!r}")
             hook: dict[str, Any] = {"flow_ids": flows}
         elif self.cur().kind == "flow":
             flow_id = self.eat(kind="flow").value
+            if flow_id not in FLOW_IDS:
+                raise self.err(f"未列 hook.flow_id {flow_id!r}")
             hook = {"flow_id": flow_id}
         else:
             prim = self.eat().value
@@ -650,7 +1170,23 @@ class Parser:
                 raise self.err(f"未知挂钩 {prim}")
             hook = {"primitive": prim}
         if self.accept("step"):
-            hook["step"] = self.eat().value
+            step_name = self.eat().value
+            if "flow_id" in hook:
+                valid_steps = FLOW_NAMED_STEPS.get(hook["flow_id"], set())
+                if step_name not in valid_steps:
+                    raise self.err(
+                        f"{hook['flow_id']} 无具名步 {step_name!r}（允许：{sorted(valid_steps)}）"
+                    )
+            elif "flow_ids" in hook:
+                for f in hook["flow_ids"]:
+                    valid_steps = FLOW_NAMED_STEPS.get(f, set())
+                    if step_name not in valid_steps:
+                        raise self.err(
+                            f"{f} 无具名步 {step_name!r}（允许：{sorted(valid_steps)}）"
+                        )
+            else:
+                raise self.err("primitive 挂钩不能写 step")
+            hook["step"] = step_name
         if self.accept("resolve"):
             hook["slot"] = "resolve"
             return hook
@@ -677,13 +1213,22 @@ class Parser:
         if self.accept("group"):
             self.eat("once")
             self.eat("per")
-            return {"group_once_per": self.eat().value}
+            period = self.eat().value
+            if period not in LIMIT_PERIODS:
+                raise self.err(f"未知 limit 周期 {period!r}")
+            return {"group_once_per": period}
         if self.accept("once"):
             self.eat("per")
-            return {"once_per": self.eat().value}
+            period = self.eat().value
+            if period not in LIMIT_PERIODS:
+                raise self.err(f"未知 limit 周期 {period!r}")
+            return {"once_per": period}
         n = int(self.eat(kind="int").value)
         self.eat("per")
-        return {"per": self.eat().value, "n": n}
+        period = self.eat().value
+        if period not in LIMIT_PERIODS:
+            raise self.err(f"未知 limit 周期 {period!r}")
+        return {"per": period, "n": n}
 
     def parse_block_body(self) -> list[Any]:
         self.eat("{")
@@ -765,16 +1310,20 @@ class Parser:
         outer_binds = set(self.binds)
         outer_block = set(self.block_binds)
         outer_partial = set(self.partial_binds)
+        outer_opts = dict(self.option_binds)
 
         self.binds = set(outer_binds)
         self.block_binds = set()
+        self.option_binds = dict(outer_opts)
         then_body = self.parse_block_body()
         then_new = self.binds - outer_binds
+        then_opts = dict(self.option_binds)
 
         else_body: Any
         if self.accept("else"):
             self.binds = set(outer_binds)
             self.block_binds = set()
+            self.option_binds = dict(outer_opts)
             if self.cur().value == "if":
                 else_body = self.parse_if()
                 else_new = self.binds - outer_binds
@@ -782,8 +1331,10 @@ class Parser:
                 else_stmts = self.parse_block_body()
                 else_new = self.binds - outer_binds
                 else_body = body_as_eff(else_stmts)
+            else_opts = dict(self.option_binds)
         else:
             else_new = set()
+            else_opts = dict(outer_opts)
             else_body = {"pass": None}
 
         both_new = then_new & else_new
@@ -791,6 +1342,10 @@ class Parser:
         self.binds = outer_binds | both_new
         self.block_binds = outer_block | both_new
         self.partial_binds = (outer_partial | only_one) - self.binds
+        self.option_binds = dict(outer_opts)
+        for k in both_new:
+            if k in then_opts and k in else_opts:
+                self.option_binds[k] = then_opts[k] | else_opts[k]
         return {"if": {"pred": pred, "then": body_as_eff(then_body), "else": else_body}}
 
     def parse_repeat(self) -> Any:
@@ -850,6 +1405,8 @@ class Parser:
         self.eat("from")
         spec = self.parse_candidate_spec()
         self.register_bind(name)
+        if "options" in spec:
+            self.option_binds[name] = set(spec["options"])
         node = {"bind_key": name}
         node.update(spec)
         return {"candidates": node}
@@ -895,7 +1452,11 @@ class Parser:
             if at in seen:
                 raise self.err(f"拼装点重复 {at}")
             seen.add(at)
-            body = self.parse_block_body()
+            self.frame_stack.append(("insert", INSERT_AT[at]))
+            try:
+                body = self.parse_block_body()
+            finally:
+                self.frame_stack.pop()
             inserts.append({"at": INSERT_AT[at], "body": body})
         self.eat("}")
         return inserts
@@ -920,25 +1481,75 @@ class Parser:
         return env
 
     def parse_named_value(self, key: str) -> Any:
+        if key in BIND_OUTPUT_KEYS:
+            if self.cur().kind not in {"ident", "kw"}:
+                raise self.err(f"{key} 须写新绑定变量名")
+            name = self.eat().value
+            self.register_bind(name)
+            return name
         if self.cur().value == "[":
             return self.parse_kind_list()
         if self.cur().value == "{":
             return self.parse_object_lit()
         if self.cur().kind == "flow":
-            return self.eat(kind="flow").value
+            fid = self.eat(kind="flow").value
+            if fid not in FLOW_IDS:
+                raise self.err(f"未列 flow_id {fid!r}")
+            return fid
+        if (
+            key in ENV_KEY_ENUMS
+            and self.cur().kind in {"ident", "kw"}
+            and self.peek().value in {",", ")"}
+        ):
+            word = self.cur().value
+            if word in self.binds:
+                self.eat()
+                return {"memory": {"key": word}}
+            if word in self.partial_binds:
+                raise self.err(f"{word!r} 只在 if 单个分支绑定，不能在分支外读取")
+            if word in REFS:
+                self.eat()
+                return word
+            if word == "subject":
+                self.eat()
+                self.check_step_field("subject")
+                return {"step": "subject"}
+            if word in NAMED_SETS:
+                self.eat()
+                return encode_set_for_env({"named": word}, key)
+            if word in ENV_KEY_ENUMS[key]:
+                self.eat()
+                return word
+            raise self.err(
+                f"参数 {key} 未知枚举值 {word!r}（允许：{sorted(ENV_KEY_ENUMS[key])}，或已绑定变量）"
+            )
         if self.looks_like_set():
             parsed = self.parse_set()
             return encode_set_for_env(parsed, key)
         val = self.parse_expr()
+        if (
+            key in ENTITY_ONLY_ENV_KEYS
+            and self._last_atom_bare
+            and isinstance(val, dict)
+            and set(val) == {"lit"}
+        ):
+            raise self.err(f"实体参数 {key} 不能传裸枚举 {val['lit']!r}（请传变量、座位或加引号）")
         return encode_expr_for_env(val, key)
 
     def parse_kind_list(self) -> list[str]:
         self.eat("[")
         items: list[str] = []
         if self.cur().value != "]":
-            items.append(self.eat().value)
-            while self.accept(","):
-                items.append(self.eat().value)
+            while True:
+                t = self.cur()
+                if t.kind == "string":
+                    items.append(self.eat(kind="string").value)
+                elif t.kind in {"ident", "kw"} and t.value in TOKEN_KINDS:
+                    items.append(self.eat().value)
+                else:
+                    raise self.err(f"标记种类列表含非法项 {t.value!r}（允许：{sorted(TOKEN_KINDS)}）")
+                if not self.accept(","):
+                    break
         self.eat("]")
         return items
 
@@ -976,9 +1587,17 @@ class Parser:
             return int(self.eat(kind="int").value)
         if self.cur().kind == "bool":
             return self.cur().value == "true" and bool(self.eat().value)
+        if self.cur().kind == "flow":
+            fid = self.eat(kind="flow").value
+            if fid not in FLOW_IDS:
+                raise self.err(f"未列 flow_id {fid!r}")
+            return fid
         if self.looks_like_call() or self.cur().value in REFS or self.cur().value == "subject" or self.cur().value == "step":
             return as_val(self.parse_expr())
-        return self.eat().value
+        t = self.cur()
+        if t.kind in {"ident", "kw"} and t.value in OBJECT_BARE_ENUMS:
+            return self.eat().value
+        raise self.err(f"对象字面量含未知裸标识符 {t.value!r}（字符串请加引号）")
 
     def looks_like_call(self) -> bool:
         return self.cur().kind in {"ident", "kw"} and self.peek().value == "("
@@ -1090,15 +1709,23 @@ class Parser:
         if self.cur().value == "test_kind" and self.peek().value == "==":
             self.eat("test_kind")
             self.eat("==")
-            return {"test_kind": self.eat().value}
+            tk = self.eat().value
+            if tk not in TEST_KINDS:
+                raise self.err(f"未知 test_kind {tk!r}（允许：{sorted(TEST_KINDS)}）")
+            return {"test_kind": tk}
         if self.cur().value == "performing" and self.peek().value == "==":
             self.eat("performing")
             self.eat("==")
-            return {"performing_is": self.eat().value}
+            who = self.eat().value
+            if who not in REFS and who not in self.binds:
+                raise self.err(f"performing 比较目标 {who!r} 须为已知座位或已绑定变量")
+            return {"performing_is": who}
         if self.cur().value == "created":
             self.eat("created")
             self.eat("(")
             step = self.eat().value
+            if step not in {"prev", "self"}:
+                raise self.err(f"created(...) 只允许 prev 或 self，收到 {step!r}")
             self.eat(")")
             self.eat("==")
             n = int(self.eat(kind="int").value)
@@ -1116,11 +1743,13 @@ class Parser:
                 pass
             self.i = save
             left = self.parse_expr()
-            return self.finish_rel(left)
+            left_bare = self._last_atom_bare
+            return self.finish_rel(left, left_bare)
         left = self.parse_set_or_expr()
-        return self.finish_rel(left)
+        left_bare = self._last_atom_bare
+        return self.finish_rel(left, left_bare)
 
-    def finish_rel(self, left: Any) -> Any:
+    def finish_rel(self, left: Any, left_bare: bool = False) -> Any:
         op = self.cur().value
         if op in {"==", "!=", "<", "<=", ">", ">=", "in"}:
             self.eat()
@@ -1128,7 +1757,11 @@ class Parser:
                 right = self.parse_set_or_expr()
                 return {"includes": [as_set_val(right), as_val(left)]}
             right = self.parse_set_or_expr()
+            right_bare = self._last_atom_bare
             lv, rv = as_val(left), as_val(right)
+            if op in {"==", "!="}:
+                self._check_option_cmp(lv, rv, right_bare)
+                self._check_option_cmp(rv, lv, left_bare)
             if op == "==":
                 return {"eq": [lv, rv]}
             if op == "!=":
@@ -1138,6 +1771,24 @@ class Parser:
         if left == {"success": True} or (isinstance(left, dict) and ("success" in left or "all" in left or "any" in left or "eq" in left or "cmp" in left)):
             return left
         raise self.err("条件缺比较")
+
+    def _check_option_cmp(self, maybe_bind: Any, maybe_lit: Any, lit_is_bare: bool) -> None:
+        if (
+            isinstance(maybe_bind, dict)
+            and set(maybe_bind) == {"memory"}
+            and isinstance(maybe_bind["memory"], dict)
+            and maybe_bind["memory"].get("key") in self.option_binds
+            and isinstance(maybe_lit, dict)
+            and set(maybe_lit) == {"lit"}
+            and isinstance(maybe_lit["lit"], str)
+        ):
+            bkey = maybe_bind["memory"]["key"]
+            opts = self.option_binds[bkey]
+            val = maybe_lit["lit"]
+            if lit_is_bare:
+                raise self.err(f"选项变量 {bkey} 比较请加引号，如 == {val!r}")
+            if val not in opts:
+                raise self.err(f"选项变量 {bkey} 只允许 {sorted(opts)}，不能比较 {val!r}")
 
     def parse_set_or_expr(self) -> Any:
         if self.looks_like_set():
@@ -1166,6 +1817,7 @@ class Parser:
         return left
 
     def parse_atom(self) -> Any:
+        self._last_atom_bare = False
         t = self.cur()
         if t.kind == "int":
             self.eat()
@@ -1181,6 +1833,8 @@ class Parser:
             node = {"lit": t.value}
         elif t.kind == "flow":
             self.eat()
+            if t.value not in FLOW_IDS:
+                raise self.err(f"未列 flow_id {t.value!r}")
             node = {"lit": t.value}
         elif t.value == "(":
             self.eat("(")
@@ -1196,6 +1850,7 @@ class Parser:
         else:
             raise self.err("期望表达式")
         while self.accept("."):
+            self._last_atom_bare = False
             field = self.eat().value
             node = self.apply_field(node, field)
         if isinstance(node, dict) and node.get("_pending_step"):
@@ -1209,6 +1864,7 @@ class Parser:
         if name == "gate_mounted":
             return {"gate_mounted": None}
         if name == "subject":
+            self.check_step_field("subject")
             return {"step": "subject"}
         if name == "step":
             return {"_pending_step": True}
@@ -1218,12 +1874,14 @@ class Parser:
             return {"memory": {"key": name}}
         if name in self.partial_binds:
             raise self.err(f"{name!r} 只在 if 单个分支绑定，不能在分支外读取")
-        return {"lit": name}
+        if name in EXPR_ENUMS:
+            self._last_atom_bare = True
+            return {"lit": name}
+        raise self.err(f"未绑定标识符 {name!r}（变量须先绑定，枚举须在闭集内，字符串请加引号）")
 
     def apply_field(self, node: Any, field: str) -> Any:
         if isinstance(node, dict) and node.get("_pending_step"):
-            if field not in STEP_FIELDS:
-                raise self.err(f"未知帧字段 step.{field}")
+            self.check_step_field(field)
             return {"step": field}
         if field in REL_DOT_FIELDS:
             ent, rel_key = REL_DOT_FIELDS[field]
@@ -1246,6 +1904,28 @@ class Parser:
         if name in RETIRED_READS:
             raise self.err(f"反查写集合查询，不写 {name}")
         self.eat("(")
+        if name == "causing":
+            flow = self.eat(kind="flow").value
+            if flow not in FLOW_IDS:
+                raise self.err(f"causing 未知 flow_id {flow!r}")
+            self.eat(",")
+            step_field = self.eat().value
+            allowed = FLOW_FRAME_FIELDS.get(flow, set())
+            if step_field not in allowed:
+                raise self.err(
+                    f"causing({flow}, {step_field}) 帧无字段 {step_field!r}（允许：{sorted(allowed)}）"
+                )
+            self.eat(")")
+            return {"causing": {"land": {"flow_id": flow}, "step": step_field}}
+        if name in {"char", "proj"}:
+            of = self.parse_set_or_expr()
+            self.eat(",")
+            fld = self.eat().value
+            allowed = CHAR_FIELDS if name == "char" else PROJ_FIELDS
+            if fld not in allowed:
+                raise self.err(f"{name} 未知字段 {fld!r}")
+            self.eat(")")
+            return {"char": {"of": as_val(of), "name": fld}} if name == "char" else {"proj": {"of": as_val(of), "field": fld}}
         args = []
         kwargs = {}
         if self.cur().value != ")":
@@ -1374,7 +2054,7 @@ class Parser:
                 else:
                     spec["in"] = as_set_val(self.parse_set_or_expr())
             elif key in {"exhausted", "engaged", "revealed", "has_revelation", "no_enemies", "no_investigators"}:
-                spec[key] = self.eat().value == "true"
+                spec[key] = self.eat(kind="bool").value == "true"
             elif key in {"engaged_with", "owned_by", "owns", "controlled_by", "controls", "host", "other_than"}:
                 spec[key] = encode_filter_val(self.parse_set_or_expr())
             elif key == "max_remaining_sanity":
@@ -1694,10 +2374,21 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
         if "flow_id" in hook:
             if hook["flow_id"] not in FLOW_IDS:
                 raise LoadError(f"{path}: 未列 hook.flow_id {hook['flow_id']!r}")
+            if "step" in hook:
+                valid_steps = FLOW_NAMED_STEPS.get(hook["flow_id"], set())
+                if hook["step"] not in valid_steps:
+                    raise LoadError(f"{path}: {hook['flow_id']} 无具名步 {hook['step']!r}")
         if "flow_ids" in hook:
             fids = hook["flow_ids"]
             if not isinstance(fids, list) or len(fids) < 2 or any(f not in FLOW_IDS for f in fids):
                 raise LoadError(f"{path}: 非法 hook.flow_ids {fids!r}")
+            if "step" in hook:
+                for f in fids:
+                    valid_steps = FLOW_NAMED_STEPS.get(f, set())
+                    if hook["step"] not in valid_steps:
+                        raise LoadError(f"{path}: {f} 无具名步 {hook['step']!r}")
+        if "primitive" in hook and "step" in hook:
+            raise LoadError(f"{path}: primitive 挂钩不能写 step")
         if hook.get("slot") not in {"simultaneous", "resolve", "after"}:
             raise LoadError(f"{path}: 未知 slot")
         if hook.get("slot") == "resolve" and "timing_word" in hook:
@@ -1710,11 +2401,12 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
     load_limit(ability["limit"], path)
     if not isinstance(ability["costs"], list) or not isinstance(ability["effects"], list) or not ability["effects"]:
         raise LoadError(f"{path}: costs/effects 须为数组，effects 非空")
-    load_cond(ability["condition"], path)
+    frame_ctx = frame_ctx_from_hook(hook)
+    load_cond(ability["condition"], path, frame_ctx)
     for item in ability["costs"]:
-        load_eff(item, path, in_skill=False)
+        load_eff(item, path, in_skill=False, frame_ctx=frame_ctx)
     for item in ability["effects"]:
-        load_eff(item, path, in_skill=False)
+        load_eff(item, path, in_skill=False, frame_ctx=frame_ctx)
 
 
 def load_limit(limit: Any, path: str) -> None:
@@ -1731,7 +2423,7 @@ def load_limit(limit: Any, path: str) -> None:
     raise LoadError(f"{path}: 非法 limit {limit!r}")
 
 
-def load_cond(cond: Any, path: str) -> None:
+def load_cond(cond: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if not isinstance(cond, dict) or len(cond) != 1:
         raise LoadError(f"{path}: Cond 须单键 {cond!r}")
     key = next(iter(cond))
@@ -1742,46 +2434,62 @@ def load_cond(cond: Any, path: str) -> None:
         if not isinstance(val, list):
             raise LoadError(f"{path}: {key} 须数组")
         for c in val:
-            load_cond(c, path)
+            load_cond(c, path, frame_ctx)
         return
     if key == "not":
-        load_cond(val, path)
+        load_cond(val, path, frame_ctx)
         return
     if key == "eq":
         if not isinstance(val, list) or len(val) != 2:
             raise LoadError(f"{path}: eq 须两元")
-        load_val(val[0], path)
-        load_val(val[1], path)
+        load_val(val[0], path, frame_ctx)
+        load_val(val[1], path, frame_ctx)
         return
     if key == "includes":
-        load_val(val[0], path)
-        load_val(val[1], path)
+        load_val(val[0], path, frame_ctx)
+        load_val(val[1], path, frame_ctx)
         return
     if key == "cmp":
         if val.get("op") not in {"eq", "le", "ge", "lt", "gt"}:
             raise LoadError(f"{path}: 未知 cmp op")
-        load_val(val["left"], path)
-        load_val(val["right"], path)
+        load_val(val["left"], path, frame_ctx)
+        load_val(val["right"], path, frame_ctx)
         return
-    if key in {"success", "test_kind", "performing_is", "created_eq"}:
+    if key == "test_kind":
+        if val not in TEST_KINDS:
+            raise LoadError(f"{path}: 未知 test_kind {val!r}")
+        return
+    if key in {"success", "performing_is", "created_eq"}:
         return
     raise LoadError(f"{path}: 未知 Cond {key}")
 
 
-def load_val(val: Any, path: str) -> None:
+def load_val(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if val is None or isinstance(val, (int, bool, str)):
         return
     if isinstance(val, list):
         for x in val:
-            load_val(x, path)
+            load_val(x, path, frame_ctx)
         return
     if not isinstance(val, dict) or len(val) != 1:
         raise LoadError(f"{path}: Val 须单键 {val!r}")
     key = next(iter(val))
     inner = val[key]
-    if key in {"lit", "ref", "step"}:
-        if key == "ref" and inner not in REFS:
+    if key == "lit":
+        return
+    if key == "ref":
+        if inner not in REFS:
             raise LoadError(f"{path}: 未知 ref {inner}")
+        return
+    if key == "step":
+        if inner not in STEP_FIELDS:
+            raise LoadError(f"{path}: 未知 step 字段 {inner!r}")
+        if frame_ctx is not None:
+            allowed = allowed_step_fields(frame_ctx)
+            if inner not in allowed:
+                raise LoadError(
+                    f"{path}: 帧 {format_frame_ctx(frame_ctx)} 无字段 step.{inner}（允许：{sorted(allowed)}）"
+                )
         return
     if key in {
         "location_of",
@@ -1795,21 +2503,44 @@ def load_val(val: Any, path: str) -> None:
         "prey_designated_target",
     }:
         if key == "prey_designated_target" and isinstance(inner, dict) and "of" in inner:
-            load_val(inner["of"], path)
+            load_val(inner["of"], path, frame_ctx)
         else:
-            load_val(inner, path)
+            load_val(inner, path, frame_ctx)
         return
     if key == "each_in":
-        load_set_spec(inner, path)
+        load_set_spec(inner, path, frame_ctx)
         return
     if key == "count":
-        load_set_spec(inner["set"] if isinstance(inner, dict) and "set" in inner else inner, path)
+        load_set_spec(inner["set"] if isinstance(inner, dict) and "set" in inner else inner, path, frame_ctx)
         return
     if key in {"add", "mul", "sub"}:
-        load_val(inner[0], path)
-        load_val(inner[1], path)
+        load_val(inner[0], path, frame_ctx)
+        load_val(inner[1], path, frame_ctx)
         return
-    if key in {"memory", "proj", "char", "causing", "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set"}:
+    if key == "causing":
+        land_fid = inner.get("land", {}).get("flow_id") if isinstance(inner, dict) else None
+        step_f = inner.get("step") if isinstance(inner, dict) else None
+        if land_fid not in FLOW_IDS:
+            raise LoadError(f"{path}: causing 未知 land.flow_id {land_fid!r}")
+        if step_f not in FLOW_FRAME_FIELDS.get(land_fid, set()):
+            raise LoadError(f"{path}: causing({land_fid}, {step_f}) 帧无该字段")
+        return
+    if key in {"proj", "char"}:
+        if isinstance(inner, dict) and "of" in inner:
+            load_val(inner["of"], path, frame_ctx)
+        return
+    if key == "shortest_distance":
+        if isinstance(inner, dict):
+            load_val(inner.get("from"), path, frame_ctx)
+            load_val(inner.get("to"), path, frame_ctx)
+        return
+    if key == "any_of":
+        load_set_spec(inner, path, frame_ctx)
+        return
+    if key == "matching":
+        load_set_spec(inner, path, frame_ctx)
+        return
+    if key in {"memory", "collected_reactions", "gate_mounted", "set"}:
         return
     raise LoadError(f"{path}: 未知 Val {key}")
 
@@ -1848,6 +2579,10 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
     for pk, pv in env.items():
         if pv is None:
             raise LoadError(f"{path}: {fid} env.{pk} 不能为 null")
+    if "step" in env and isinstance(env["step"], str):
+        valid_steps = FLOW_NAMED_STEPS.get(fid, set())
+        if env["step"] not in valid_steps:
+            raise LoadError(f"{path}: {fid} 无具名步 env.step={env['step']!r}")
     if fid == "seq.effect.discard_card":
         if "destination" not in env:
             raise LoadError(f"{path}: seq.effect.discard_card 缺 destination")
@@ -1911,7 +2646,7 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
             raise LoadError(f"{path}: seq.effect.heal 禁 investigator（用 target）")
 
 
-def load_eff(node: Any, path: str, in_skill: bool) -> None:
+def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if not isinstance(node, dict) or len(node) != 1:
         raise LoadError(f"{path}: Eff 须单键 {node!r}")
     key = next(iter(node))
@@ -1923,7 +2658,7 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
             raise LoadError(f"{path}: 原语参数须对象")
         _validate_primitive_args(key, val, path)
         for ev in val.values():
-            load_env_value(ev, path)
+            load_env_value(ev, path, frame_ctx)
         return
     if key == "flow":
         fid = val.get("flow_id")
@@ -1935,7 +2670,7 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
         env_map = val.get("env") or {}
         _validate_flow_args(fid, env_map, path)
         for ev in env_map.values():
-            load_env_value(ev, path)
+            load_env_value(ev, path, frame_ctx)
         if "inserts" in val:
             if fid != "seq.skill_test":
                 raise LoadError(f"{path}: inserts 只许 seq.skill_test")
@@ -1946,46 +2681,55 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
                 if ins["at"] in seen:
                     raise LoadError(f"{path}: insert at 重复")
                 seen.add(ins["at"])
+                ins_ctx = ("insert", ins["at"])
                 for item in ins.get("body") or []:
-                    load_eff(item, path, in_skill=True)
+                    load_eff(item, path, in_skill=True, frame_ctx=ins_ctx)
         return
     if key == "seq":
         for item in val:
-            load_eff(item, path, in_skill)
+            load_eff(item, path, in_skill, frame_ctx)
         return
     if key == "then":
-        load_group(val["before"], path, in_skill)
-        load_group(val["then"], path, in_skill)
+        load_group(val["before"], path, in_skill, frame_ctx)
+        load_group(val["then"], path, in_skill, frame_ctx)
         return
     if key == "and":
-        load_group(val["left"], path, in_skill)
-        load_group(val["right"], path, in_skill)
+        load_group(val["left"], path, in_skill, frame_ctx)
+        load_group(val["right"], path, in_skill, frame_ctx)
         return
     if key == "if":
-        load_cond(val["pred"], path)
-        load_eff(val["then"], path, in_skill)
-        load_eff(val["else"], path, in_skill)
+        load_cond(val["pred"], path, frame_ctx)
+        load_eff(val["then"], path, in_skill, frame_ctx)
+        load_eff(val["else"], path, in_skill, frame_ctx)
         return
     if key == "repeat":
+        if "times" in val:
+            load_val(val["times"], path, frame_ctx)
+        if "over" in val:
+            load_set_spec(val["over"], path, frame_ctx)
+        if "until" in val:
+            load_cond(val["until"], path, frame_ctx)
         body = val.get("body") or []
         if not body:
             raise LoadError(f"{path}: repeat body 空")
         for item in body:
-            load_eff(item, path, in_skill)
+            load_eff(item, path, in_skill, frame_ctx)
         return
     if key == "query":
-        load_val(val["val"], path)
+        load_val(val["val"], path, frame_ctx)
         return
     if key == "candidates":
         if "filter" in val:
             extra = set(val["filter"]) - CANDIDATE_KEYS
             if extra:
                 raise LoadError(f"{path}: candidate 未知键 {extra}")
+            load_set_spec(val["filter"], path, frame_ctx)
         elif "any_of" in val:
             for filt in val["any_of"]:
                 extra = set(filt) - CANDIDATE_KEYS
                 if extra:
                     raise LoadError(f"{path}: candidate 未知键 {extra}")
+                load_set_spec(filt, path, frame_ctx)
         elif "options" not in val:
             raise LoadError(f"{path}: candidates 缺 filter/any_of/options")
         return
@@ -1993,53 +2737,58 @@ def load_eff(node: Any, path: str, in_skill: bool) -> None:
         raise LoadError(f"{path}: 文本编译装载形不写 ask")
     if key == "group":
         for item in val:
-            load_eff(item, path, in_skill)
+            load_eff(item, path, in_skill, frame_ctx)
         return
     raise LoadError(f"{path}: 未知 Eff {key}")
 
 
-def load_group(node: Any, path: str, in_skill: bool) -> None:
+def load_group(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if isinstance(node, dict) and set(node) == {"group"}:
         for item in node["group"]:
-            load_eff(item, path, in_skill)
+            load_eff(item, path, in_skill, frame_ctx)
         return
-    load_eff(node, path, in_skill)
+    load_eff(node, path, in_skill, frame_ctx)
 
 
-def load_set_spec(spec: Any, path: str) -> None:
+def load_set_spec(spec: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if spec is None or isinstance(spec, (str, int, bool)):
         return
     if isinstance(spec, list):
         for item in spec:
-            load_set_spec(item, path)
+            load_set_spec(item, path, frame_ctx)
         return
     if not isinstance(spec, dict):
         raise LoadError(f"{path}: 非法集合 {spec!r}")
     if set(spec) == {"matching"}:
-        load_set_spec(spec["matching"], path)
+        load_set_spec(spec["matching"], path, frame_ctx)
         return
     if "any_of" in spec and len(spec) == 1:
-        load_set_spec(spec["any_of"], path)
+        load_set_spec(spec["any_of"], path, frame_ctx)
         return
     if set(spec) <= {"memory", "key"} or "memory" in spec or "step" in spec or "ref" in spec or "each_in" in spec or "location_of" in spec:
-        load_val(spec, path)
+        load_val(spec, path, frame_ctx)
         return
     extra = set(spec) - CANDIDATE_KEYS - {"set", "cards_in_hand_of", "collected_reactions"}
     if extra:
         raise LoadError(f"{path}: 集合未知键 {extra}")
     for key, val in spec.items():
-        if key in {"at", "in", "owned_by", "owns", "controlled_by", "controls", "host", "other_than", "engaged_with", "nearest_by_path_from", "farthest_by_path_from"}:
-            load_val(val, path) if not (isinstance(val, dict) and ("entity" in val or "matching" in val or "set" in val)) else load_set_spec(val, path)
+        if key in {"at", "in", "owned_by", "owns", "controlled_by", "controls", "host", "other_than", "engaged_with", "nearest_by_path_from", "farthest_by_path_from", "matching_skill"}:
+            load_val(val, path, frame_ctx) if not (isinstance(val, dict) and ("entity" in val or "matching" in val or "set" in val)) else load_set_spec(val, path, frame_ctx)
+        elif key == "shortest_distance_eq" and isinstance(val, dict):
+            load_val(val.get("to"), path, frame_ctx)
+            load_val(val.get("equals"), path, frame_ctx)
+        elif key in {"printed_prey", "prey_only_legal", "prey_redirect", "designated_patrol_target"} and isinstance(val, dict):
+            load_val(val.get("of"), path, frame_ctx)
 
 
-def load_env_value(val: Any, path: str) -> None:
+def load_env_value(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None) -> None:
     if val is None:
         raise LoadError(f"{path}: env 值不能为 null")
     if isinstance(val, (int, bool, str)):
         return
     if isinstance(val, list):
         for item in val:
-            load_env_value(item, path)
+            load_env_value(item, path, frame_ctx)
         return
     if isinstance(val, dict):
         if len(val) == 1 and next(iter(val)) in {
@@ -2048,10 +2797,10 @@ def load_env_value(val: Any, path: str) -> None:
             "each_in", "count", "add", "mul", "sub", "memory", "proj", "char", "causing",
             "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set",
         }:
-            load_val(val, path)
+            load_val(val, path, frame_ctx)
             return
         for item in val.values():
-            load_env_value(item, path)
+            load_env_value(item, path, frame_ctx)
         return
     raise LoadError(f"{path}: 非法 env 值 {val!r}")
 

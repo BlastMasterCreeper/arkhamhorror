@@ -379,7 +379,7 @@
     "condition": {
       "eq": [
         {
-          "step": "actor"
+          "step": "investigator"
         },
         {
           "ref": "controller"
@@ -983,7 +983,7 @@
         "flow": {
           "flow_id": "seq.effect.evade",
           "env": {
-            "mode": "automatic",
+            "mode": "auto",
             "enemy": {
               "each_in": {
                 "entity": "card",
@@ -1913,7 +1913,7 @@
         "flow": {
           "flow_id": "seq.effect.evade",
           "env": {
-            "mode": "automatic",
+            "mode": "auto",
             "enemy": {
               "memory": {
                 "key": "picked_enemy"
@@ -2370,7 +2370,11 @@
             "flow": {
               "flow_id": "seq.effect.gain_resource",
               "env": {
-                "amount_plan": "cancelled_amount",
+                "amount_plan": {
+                  "memory": {
+                    "key": "cancelled_amount"
+                  }
+                },
                 "investigator": "controller"
               }
             }
@@ -3487,9 +3491,7 @@
                                 "env": {
                                   "kind": "horror",
                                   "amount": 2,
-                                  "target": {
-                                    "step": "subject"
-                                  }
+                                  "target": "performing"
                                 }
                               }
                             },
@@ -3498,9 +3500,7 @@
                                 "flow_id": "seq.effect.move",
                                 "env": {
                                   "move_kind": "move_to",
-                                  "subject": {
-                                    "step": "subject"
-                                  },
+                                  "subject": "performing",
                                   "destination": "01125"
                                 }
                               }
@@ -3824,9 +3824,7 @@
                             "env": {
                               "kind": "damage",
                               "amount": 1,
-                              "target": {
-                                "step": "subject"
-                              }
+                              "target": "performing"
                             }
                           }
                         },
@@ -3836,9 +3834,7 @@
                             "env": {
                               "kind": "horror",
                               "amount": 1,
-                              "target": {
-                                "step": "subject"
-                              }
+                              "target": "performing"
                             }
                           }
                         }
@@ -7728,7 +7724,11 @@
                                 "key": "picked_investigator"
                               }
                             },
-                            "card": "searched_card",
+                            "card": {
+                              "memory": {
+                                "key": "searched_card"
+                              }
+                            },
                             "cost_delta": -2
                           }
                         }
@@ -8108,7 +8108,9 @@
                   {
                     "proj": {
                       "of": {
-                        "lit": "looked_cards"
+                        "memory": {
+                          "key": "looked_cards"
+                        }
                       },
                       "field": "traits"
                     }
@@ -8123,7 +8125,9 @@
                   {
                     "proj": {
                       "of": {
-                        "lit": "looked_cards"
+                        "memory": {
+                          "key": "looked_cards"
+                        }
                       },
                       "field": "traits"
                     }
@@ -8783,7 +8787,7 @@
         {
           "eq": [
             {
-              "step": "actor"
+              "step": "investigator"
             },
             {
               "ref": "controller"
@@ -9174,7 +9178,7 @@
         {
           "eq": [
             {
-              "step": "actor"
+              "step": "investigator"
             },
             {
               "ref": "controller"
@@ -11778,7 +11782,7 @@
             {
               "proj": {
                 "of": {
-                  "step": "target"
+                  "step": "enemy"
                 },
                 "field": "traits"
               }
@@ -14031,7 +14035,7 @@
                         "key": "drawn_ghoul"
                       }
                     },
-                    "investigator": "lead"
+                    "investigator": "lead_investigator"
                   }
                 }
               }
@@ -14324,7 +14328,7 @@
                   {
                     "proj": {
                       "of": {
-                        "lit": "current_act"
+                        "ref": "current_act"
                       },
                       "field": "card_code"
                     }
@@ -14339,7 +14343,7 @@
                   {
                     "proj": {
                       "of": {
-                        "lit": "current_act"
+                        "ref": "current_act"
                       },
                       "field": "card_code"
                     }
@@ -14543,7 +14547,7 @@
                             "key": "spawned_monster"
                           }
                         },
-                        "investigator": "lead",
+                        "investigator": "lead_investigator",
                         "spawn_at": "01149"
                       }
                     }
@@ -15270,7 +15274,11 @@
             "flow": {
               "flow_id": "seq.encounter.spawn",
               "env": {
-                "enemy": "escaped_cultists",
+                "enemy": {
+                  "memory": {
+                    "key": "escaped_cultists"
+                  }
+                },
                 "spawn_at": "01149"
               }
             }
@@ -15451,7 +15459,7 @@
                               "key": "spawned_enemy"
                             }
                           },
-                          "investigator": "lead",
+                          "investigator": "lead_investigator",
                           "spawn_at": "01156"
                         }
                       }

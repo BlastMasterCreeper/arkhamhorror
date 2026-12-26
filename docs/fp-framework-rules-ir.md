@@ -177,11 +177,11 @@ ability framework:setup_03 : forced {
   on seq.setup step choose_lead resolve
 
   effects {
-    candidates lead_investigator from investigator
+    candidates picked_lead from investigator
     register(
       lifetime: while_in_campaign,
       stat: lead,
-      bearer: lead_investigator
+      bearer: picked_lead
     )
   }
 }
@@ -521,6 +521,7 @@ ability framework:agenda_advance : forced {
       then {
         move_card(card: current_agenda, to: removed_from_game)
         and {
+          let next_agenda = top_card(agenda_deck)
           set_face(card: next_agenda, face: a)
           then
           move_card(card: next_agenda, to: current_agenda)
@@ -541,6 +542,7 @@ ability framework:agenda_advance : forced {
       then {
         move_card(card: current_act, to: removed_from_game)
         and {
+          let next_act = top_card(act_deck)
           set_face(card: next_act, face: a)
           then
           move_card(card: next_act, to: current_act)
@@ -640,7 +642,7 @@ ability framework:inv_2_2_1 : forced {
   when controller == active_investigator
   effects {
     candidates chosen_action from options("draw", "gain_resource", "activate", "play", "move", "investigate", "engage", "evade", "fight", "parley", "resign", "end_turn")
-    if chosen_action == end_turn {
+    if chosen_action == "end_turn" {
       seq.investigation(step: turn_ends)
     } else {
       seq.initiation(action_type: chosen_action)
@@ -1318,7 +1320,7 @@ ability framework:spawn : forced {
 ability framework:auto_engage : forced {
   on move_card after
 
-  when step.subject_kind == enemy
+  when subject.card_type == enemy
   effects {
     if subject.prey_only_mounted == true {
       if controller == prey_designated_target(subject) {
@@ -1836,9 +1838,9 @@ ability framework:eliminate : forced {
     move_card(card: subject, to: removed_from_game)
     then
     if !exists(investigators_in_game) {
-      seq.scenario.resolution(resolution: NO_RESOLUTION)
+      seq.scenario.resolution(resolution: "NO_RESOLUTION")
     } else {
-      if subject == lead {
+      if subject == lead_investigator {
         unregister(
           lifetime: while_in_campaign,
           stat: lead,

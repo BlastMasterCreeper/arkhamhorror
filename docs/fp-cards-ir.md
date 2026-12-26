@@ -389,7 +389,7 @@ ability play:0 : play {
 ability reaction:0 : reaction {
   on seq.effect.evade after
 
-  when step.actor == controller
+  when step.investigator == controller
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -678,7 +678,7 @@ ability play:0 : play {
 
   effects {
     seq.effect.evade(
-      mode: automatic,
+      mode: auto,
       enemy: card at controller.location,
       investigator: controller
     )
@@ -774,7 +774,7 @@ ability action:0 : action {
   limit once per turn
   effects {
     candidates heal_choice from options("damage", "horror")
-    if heal_choice == damage {
+    if heal_choice == "damage" {
       seq.effect.heal(
         kind: damage,
         amount: 1,
@@ -1085,7 +1085,7 @@ ability free:0 : free {
   effects {
     candidates picked_enemy from enemy at controller.location without_traits ["Elite"]
     seq.effect.evade(
-      mode: automatic,
+      mode: auto,
       enemy: picked_enemy,
       investigator: controller
     )
@@ -1463,7 +1463,7 @@ ability action:0 : action {
           )
           if step.succeed_by >= 3 {
             candidates extra_action_choice from options("take", "skip")
-            if extra_action_choice == take {
+            if extra_action_choice == "take" {
               transfer_marker(
                 kind: action,
                 amount: 1,
@@ -1755,16 +1755,16 @@ ability forced:0 : forced {
       in_st_7 {
         if !success {
           candidates fail_choice from options("horror", "rivertown")
-          if fail_choice == horror {
+          if fail_choice == "horror" {
             seq.effect.deal(
               kind: horror,
               amount: 2,
-              target: subject
+              target: performing
             )
           } else {
             seq.effect.move(
               move_kind: move_to,
-              subject: subject,
+              subject: performing,
               destination: "01125"
             )
           }
@@ -1813,7 +1813,7 @@ ability revelation:0 : revelation {
   effects {
     if triggerer.clues >= 1 {
       candidates shadow_choice from options("spend_clue", "take_damage")
-      if shadow_choice == spend_clue {
+      if shadow_choice == "spend_clue" {
         transfer_marker(
           kind: clue,
           amount: 1,
@@ -1914,13 +1914,13 @@ ability forced:0 : forced {
           seq.effect.deal(
             kind: damage,
             amount: 1,
-            target: subject
+            target: performing
           )
           and
           seq.effect.deal(
             kind: horror,
             amount: 1,
-            target: subject
+            target: performing
           )
         }
       }
@@ -2080,7 +2080,7 @@ ability play:0 : play {
 
   when subject.location == controller.location
     && subject.is_weakness == false
-    && !(Elite in subject.traits)
+    && !("Elite" in subject.traits)
   effects {
     seq.effect.shuffle(
       region: encounter_deck,
@@ -2738,7 +2738,7 @@ ability action:0 : action {
   effects {
     candidates picked_investigator from investigator at controller.location
     candidates heal_choice from options("damage", "horror")
-    if heal_choice == damage {
+    if heal_choice == "damage" {
       seq.effect.heal(
         kind: damage,
         amount: 1,
@@ -3403,7 +3403,7 @@ ability skill:0 : skill {
   effects {
     {
       candidates disengage_choice from options("disengage", "skip")
-      if disengage_choice == disengage {
+      if disengage_choice == "disengage" {
         unregister(
           stat: engagement,
           lifetime: while_engaged,
@@ -3414,7 +3414,7 @@ ability skill:0 : skill {
     }
     and {
       candidates move_choice from options("move", "skip")
-      if move_choice == move {
+      if move_choice == "move" {
         candidates picked_location from location distance_to(performing.location) == 1
         seq.effect.move(
           move_kind: move,
@@ -3610,7 +3610,7 @@ ability constant:0 : constant {
       stat: additional_action,
       op: add,
       value: 1,
-      restrict_trait: Tome
+      restrict_trait: "Tome"
     )
   }
 }
@@ -3630,7 +3630,7 @@ ability elder_sign:0 : forced {
       stat: skill_value,
       op: add,
       value: 0,
-      on_success_draw_per_trait: Tome
+      on_success_draw_per_trait: "Tome"
     )
   }
 }
@@ -3843,7 +3843,7 @@ ability action:0 : action {
     }
     then {
       candidates play_choice from options("spend_and_play", "skip")
-      if play_choice == spend_and_play {
+      if play_choice == "spend_and_play" {
         transfer_marker(
           kind: secret,
           amount: 1,
@@ -3898,7 +3898,7 @@ ability reaction:0 : reaction {
       investigator: controller,
       deck: controller.deck,
       card_type: asset,
-      trait: Tome,
+      trait: "Tome",
       pick: 1,
       outcome: add_to_hand
     )
@@ -3986,7 +3986,7 @@ ability free:0 : free {
       reorder: true,
       bind_key: looked_cards
     )
-    if Terror in looked_cards.traits || Omen in looked_cards.traits {
+    if "Terror" in looked_cards.traits || "Omen" in looked_cards.traits {
       seq.effect.deal(
         kind: horror,
         amount: 1,
@@ -4053,7 +4053,7 @@ ability free:0 : free {
       investigator: controller,
       deck: controller.deck,
       top: 3,
-      trait: Spell,
+      trait: "Spell",
       pick: 1,
       outcome: draw
     )
@@ -4103,7 +4103,7 @@ ability action:0 : action {
       investigator: triggerer,
       deck: triggerer.deck,
       card_type: asset,
-      trait: Ally,
+      trait: "Ally",
       pick: 1,
       outcome: add_to_hand
     )
@@ -4271,7 +4271,7 @@ ability revelation:0 : revelation {
 ability reaction:0 : reaction {
   on seq.effect.discover_clue would
 
-  when step.actor == controller
+  when step.investigator == controller
     && step.location == controller.location
   effects {
     seq.replace.instead(
@@ -4393,7 +4393,7 @@ ability play:0 : play {
       lifetime: duration,
       duration: end_of_round,
       forbid_intent: enemy_attack,
-      exclude_trait: Elite
+      exclude_trait: "Elite"
     )
   }
 }
@@ -4458,8 +4458,8 @@ ability forced:0 : forced {
 ability reaction:0 : reaction {
   on seq.initiation after
 
-  when step.actor == controller
-    && Spell in subject.traits
+  when step.investigator == controller
+    && "Spell" in subject.traits
   effects {
     seq.draw(amount: 1, investigator: controller)
   }
@@ -4718,7 +4718,7 @@ ability constant:0 : constant {
       bearer: source.location,
       lifetime: while_in_play,
       forbid_intent: enemy_move_into,
-      exclude_trait: Elite
+      exclude_trait: "Elite"
     )
   }
 }
@@ -4748,7 +4748,7 @@ ability reaction:0 : reaction {
 
   when subject.card_type == enemy
     && step.destination == controller.location
-    && !(Elite in subject.traits)
+    && !("Elite" in subject.traits)
   costs {
     seq.effect.discard_card(
       card: source,
@@ -5497,7 +5497,7 @@ ability reaction:0 : reaction {
   when success
     && test_kind == attack
     && performing.location == source.location
-    && Monster in step.target.traits
+    && "Monster" in step.enemy.traits
   effects {
     register(
       bearer: performing,
@@ -5528,7 +5528,7 @@ ability constant:0 : constant {
       lifetime: while_in_play,
       play_cost_delta: -2,
       card_type: asset,
-      trait: Ally
+      trait: "Ally"
     )
   }
 }
@@ -5637,7 +5637,7 @@ ability revelation:0 : revelation {
           repeat step.fail_by {
             if exists(card in triggerer.hand) {
               candidates wrath_choice from options("discard_card", "damage_and_horror")
-              if wrath_choice == discard_card {
+              if wrath_choice == "discard_card" {
                 candidates picked_card from card in triggerer.hand
                 seq.effect.discard_card(
                   card: picked_card,
@@ -5882,7 +5882,7 @@ ability revelation:0 : revelation {
       seq.effect.search(
         investigator: triggerer,
         deck: union(encounter_deck, encounter_discard),
-        trait: Cultist,
+        trait: "Cultist",
         pick: 1,
         outcome: draw
       )
@@ -6025,7 +6025,7 @@ ability revelation:0 : revelation {
             seq.effect.search(
               investigator: triggerer,
               deck: triggerer.deck,
-              trait: Madness,
+              trait: "Madness",
               weakness: true,
               pick: 1,
               outcome: draw
@@ -6051,7 +6051,7 @@ ability revelation:0 : revelation {
 
   effects {
     candidates power_choice from options("draw_and_doom", "take_horror")
-    if power_choice == draw_and_doom {
+    if power_choice == "draw_and_doom" {
       seq.draw(amount: 2, investigator: triggerer)
       and
       transfer_marker(
@@ -6237,7 +6237,7 @@ ability action:0 : action {
 
   when exists(card "01117" in play controlled_by triggerer)
   effects {
-    seq.scenario.resolution(resolution: R3)
+    seq.scenario.resolution(resolution: "R3")
   }
 }
 ```
@@ -6409,7 +6409,7 @@ ability forced:0 : forced {
   when subject == source
   effects {
     candidates agenda_choice from options("all_discard_random", "lead_horror_2")
-    if agenda_choice == all_discard_random {
+    if agenda_choice == "all_discard_random" {
       repeat target_inv in each(investigator) {
         if exists(card in target_inv.hand) {
           seq.effect.discard_card(
@@ -6456,7 +6456,7 @@ ability forced:0 : forced {
     }
     if exists(enemy in encounter_discard traits ["Ghoul"]) {
       let drawn_ghoul = enemy in encounter_discard traits ["Ghoul"]
-      seq.enter_hand(card: drawn_ghoul, investigator: lead)
+      seq.enter_hand(card: drawn_ghoul, investigator: lead_investigator)
     }
   }
 }
@@ -6517,7 +6517,7 @@ ability forced:2 : forced {
   when subject == source
   effects {
     if current_act.card_code == "01108" || current_act.card_code == "01109" {
-      seq.scenario.resolution(resolution: R3)
+      seq.scenario.resolution(resolution: "R3")
     } else {
       repeat surviving_inv in each(investigator) {
         seq.effect.defeat(investigator: surviving_inv)
@@ -6561,7 +6561,7 @@ ability forced:0 : forced {
       let spawned_monster = enemy in encounter_discard traits ["Monster"]
       seq.encounter.spawn(
         enemy: spawned_monster,
-        investigator: lead,
+        investigator: lead_investigator,
         spawn_at: "01149"
       )
       then
@@ -6620,7 +6620,7 @@ ability forced:0 : forced {
         if !success {
           seq.effect.search(
             deck: collection,
-            trait: Madness,
+            trait: "Madness",
             weakness: true,
             outcome: add_to_hand
           )
@@ -6783,7 +6783,7 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    seq.scenario.resolution(resolution: R1)
+    seq.scenario.resolution(resolution: "R1")
   }
 }
 ```
@@ -6805,7 +6805,7 @@ ability forced:0 : forced {
     }
     seq.effect.search(
       deck: collection,
-      campaign_log_key: cultists_who_got_away,
+      campaign_log_key: "cultists_who_got_away",
       bind_picked: escaped_cultists
     )
     then
@@ -6849,7 +6849,7 @@ ability forced:0 : forced {
       repeat spawned_enemy in discarded_enemies {
         seq.encounter.spawn(
           enemy: spawned_enemy,
-          investigator: lead,
+          investigator: lead_investigator,
           spawn_at: "01156"
         )
       }
@@ -6904,7 +6904,7 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    seq.scenario.resolution(resolution: R1)
+    seq.scenario.resolution(resolution: "R1")
   }
 }
 ```

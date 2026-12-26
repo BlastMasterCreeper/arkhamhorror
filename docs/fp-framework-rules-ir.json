@@ -159,7 +159,7 @@
     "effects": [
       {
         "candidates": {
-          "bind_key": "lead_investigator",
+          "bind_key": "picked_lead",
           "filter": {
             "entity": "investigator"
           }
@@ -171,7 +171,7 @@
           "stat": "lead",
           "bearer": {
             "memory": {
-              "key": "lead_investigator"
+              "key": "picked_lead"
             }
           }
         }
@@ -717,7 +717,7 @@
           {
             "proj": {
               "of": {
-                "lit": "current_agenda"
+                "ref": "current_agenda"
               },
               "field": "has_objective"
             }
@@ -744,7 +744,7 @@
               "right": {
                 "char": {
                   "of": {
-                    "lit": "current_agenda"
+                    "ref": "current_agenda"
                   },
                   "name": "doom_threshold"
                 }
@@ -885,20 +885,42 @@
                             }
                           },
                           "right": {
-                            "then": {
-                              "before": {
-                                "set_face": {
-                                  "card": "next_agenda",
-                                  "face": "a"
+                            "group": [
+                              {
+                                "query": {
+                                  "bind_key": "next_agenda",
+                                  "val": {
+                                    "top_card": {
+                                      "lit": "agenda_deck"
+                                    }
+                                  }
                                 }
                               },
-                              "then": {
-                                "move_card": {
-                                  "card": "next_agenda",
-                                  "to": "current_agenda"
+                              {
+                                "then": {
+                                  "before": {
+                                    "set_face": {
+                                      "card": {
+                                        "memory": {
+                                          "key": "next_agenda"
+                                        }
+                                      },
+                                      "face": "a"
+                                    }
+                                  },
+                                  "then": {
+                                    "move_card": {
+                                      "card": {
+                                        "memory": {
+                                          "key": "next_agenda"
+                                        }
+                                      },
+                                      "to": "current_agenda"
+                                    }
+                                  }
                                 }
                               }
-                            }
+                            ]
                           }
                         }
                       }
@@ -917,7 +939,7 @@
                       "left": {
                         "char": {
                           "of": {
-                            "lit": "current_act"
+                            "ref": "current_act"
                           },
                           "name": "clues"
                         }
@@ -934,7 +956,7 @@
                       "amount": {
                         "char": {
                           "of": {
-                            "lit": "current_act"
+                            "ref": "current_act"
                           },
                           "name": "clues"
                         }
@@ -976,20 +998,42 @@
                             }
                           },
                           "right": {
-                            "then": {
-                              "before": {
-                                "set_face": {
-                                  "card": "next_act",
-                                  "face": "a"
+                            "group": [
+                              {
+                                "query": {
+                                  "bind_key": "next_act",
+                                  "val": {
+                                    "top_card": {
+                                      "lit": "act_deck"
+                                    }
+                                  }
                                 }
                               },
-                              "then": {
-                                "move_card": {
-                                  "card": "next_act",
-                                  "to": "current_act"
+                              {
+                                "then": {
+                                  "before": {
+                                    "set_face": {
+                                      "card": {
+                                        "memory": {
+                                          "key": "next_act"
+                                        }
+                                      },
+                                      "face": "a"
+                                    }
+                                  },
+                                  "then": {
+                                    "move_card": {
+                                      "card": {
+                                        "memory": {
+                                          "key": "next_act"
+                                        }
+                                      },
+                                      "to": "current_act"
+                                    }
+                                  }
                                 }
                               }
-                            }
+                            ]
                           }
                         }
                       }
@@ -4050,7 +4094,12 @@
     "condition": {
       "eq": [
         {
-          "step": "subject_kind"
+          "proj": {
+            "of": {
+              "step": "subject"
+            },
+            "field": "card_type"
+          }
         },
         {
           "lit": "enemy"
@@ -5456,7 +5505,7 @@
                         "step": "subject"
                       },
                       {
-                        "lit": "lead"
+                        "ref": "lead_investigator"
                       }
                     ]
                   },

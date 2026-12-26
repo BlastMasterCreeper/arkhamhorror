@@ -266,7 +266,7 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 |---|---|
 | `subject` | `{ "step": "subject" }`（本能力挂钩帧的主体实体） |
 | `step.<field>` | `{ "step": "<field>" }`（帧字段严格走 `step.`，不与实体属性混淆） |
-| `controller` / `source` / `performing` / `triggerer` / `active_investigator` | `{ "ref": "…" }` |
+| `controller` / `source` / `performing` / `triggerer` / `active_investigator` / `lead_investigator` / `current_agenda` / `current_act` | `{ "ref": "…" }` |
 | `E.location` | `{ "each_in": { "entity": "location", "at": E } }`（`location at E` 的可组合导航形） |
 | `E.owner` | `{ "each_in": { "entity": "investigator", "owns": E } }`（`investigator owns E`） |
 | `E.controller` | `{ "each_in": { "entity": "investigator", "controls": E } }`（`investigator controls E`） |
@@ -281,7 +281,13 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 - `card in controller.hand` → `card in (region in hand host controller)`
 - `(location "01115").clue_value` → `char(location card_code "01115", clue_value)`
 
-帧字段闭集随 schema `StepField` 增长：`subject` `subject_kind` `exhausted` `engaged` `origin` `destination` `location` `target` `enemy` `damage` `horror` `fail_by` `succeed_by` `subjects` `legs` `causing_flow` `cause_source` `phase` `boundary` `token_modifier` `token_kind` `revealed_symbols` `modified_skill_value` `attack_kind` `spawn_at` `investigator` `amount` `initiation_kind` `limit_remaining` `ability_kind` `card` …
+帧字段按当前挂钩帧 `(flow_id, step)` / `primitive` / `seq.skill_test insert` 分帧校验（`causing(flow_id, field)` 亦按目标 `flow_id` 帧校验；`hook.step` 与 `env.step` 按 `FLOW_NAMED_STEPS` 分流校验）。`actor` / `performing` 已退场：统一用 `step.investigator` 与座位 `performing`。
+
+严格标识符与枚举规则：
+
+- **禁止未绑定裸标识符静默降级为 `lit`**：表达式、条件、具名实参中出现的裸标识符必须是当前作用域已绑定变量（`let` / `candidates` / `repeat` / `bind_key` / `bind_picked` / `bind_cancelled`）、内置座位（`REFS`）、`subject` / `step.*`、具名集合或对应位置的闭集枚举值；否则编译报错。
+- **特征名（`"Elite"` / `"Tome"` / `"Monster"` 等）、结局编号（`"R1"` / `"NO_RESOLUTION"`）、战役记录键、以及 `options(...)` 选项值比较**一律写引号字符串；对 `options(...)` 绑定的变量做 `==` / `!=` 比较时，编译器还会静态校验该字符串属于其声明的选项闭集。
+- **实体类实参**（`target` / `enemy` / `investigator` / `card` / `cards` / `bearer` / `owner` / `subject` / `location` / `amount_plan`）禁止传入非变量的裸枚举字面量。
 
 `move_card` 帧上 `origin` / `destination` 是区，与 hidden 的 `step.destination == hand` 同型。`seq.effect.move` 帧上同名字段是地点，与 `step.origin == source.location` 同型。
 

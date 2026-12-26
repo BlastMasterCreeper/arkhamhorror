@@ -650,7 +650,7 @@ ability retaliate:attack : keyword {
     seq.enemy.attack(
       attack_kind: retaliate,
       enemy: step.enemy,
-      investigator: step.performing,
+      investigator: performing,
       exhaust_after: false
     )
   }
@@ -698,7 +698,7 @@ ability alert:attack : keyword {
     seq.enemy.attack(
       attack_kind: alert,
       enemy: step.enemy,
-      investigator: step.performing,
+      investigator: performing,
       exhaust_after: false
     )
   }
