@@ -99,7 +99,7 @@ ability hunter:move : keyword {
     } else {
       let hunter_targets = hunter_nearest
     }
-    candidates hunter_step from location at (location distance_to(subject.location) == 1) in connected_to(hunter_targets) distance_to(hunter_targets) == (shortest_distance(subject.location, hunter_targets) - 1)
+    select hunter_step from location at (location distance_to(subject.location) == 1) in connected_to(hunter_targets) distance_to(hunter_targets) == (shortest_distance(subject.location, hunter_targets) - 1)
     seq.effect.move(
       move_kind: move,
       subject_kind: enemy,
@@ -147,11 +147,11 @@ ability patrol:move : keyword {
   when subject.exhausted == false
     && subject.engaged == false
   effects {
-    candidates patrol_target from location designated_patrol_target(subject)
+    select patrol_target from location designated_patrol_target(subject)
     if subject.location == patrol_target {
       pass
     } else {
-      candidates patrol_step from location at (location distance_to(subject.location) == 1) in connected_to(patrol_target) distance_to(patrol_target) == (shortest_distance(subject.location, patrol_target) - 1)
+      select patrol_step from location at (location distance_to(subject.location) == 1) in connected_to(patrol_target) distance_to(patrol_target) == (shortest_distance(subject.location, patrol_target) - 1)
       seq.effect.move(
         move_kind: move,
         subject_kind: enemy,
@@ -742,7 +742,7 @@ ability elusive:flee : keyword {
   when subject.exhausted == false
   effects {
     {
-      candidates flee_location from location distance_to(subject.location) == 1
+      select flee_location from location distance_to(subject.location) == 1
       seq.effect.move(
         move_kind: move,
         subject_kind: enemy,

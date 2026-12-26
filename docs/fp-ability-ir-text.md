@@ -20,7 +20,7 @@
 | 导航与集合用 `investigator at subject.location` · `asset "01514" in play` | `matching` + `entity` 对象 |
 | 效果用 `seq.effect.move(...)` | `{ "flow": { "flow_id", "env" } }` |
 | `let` 命名中间查询 | 把中间集写成候选 |
-| 只对最终目标写 `candidates` | 在源程序里写问询 |
+| 只对最终目标/分摊写 `select` | 在源程序里写问询 |
 
 编译器负责补上 JSON 所需的字段名、`matching.entity`、`memory` 键。作者不手写装载形。
 
@@ -46,12 +46,12 @@ Bool       = "true" | "false"
 运算符（最长匹配）：
 
 ```text
-&&   ||   !   ==   !=   <   <=   >   >=
+&&   ||   !   ==   !=   <   <=   >   >=   ..
 +    -    *    .
 :    ,    ( )  { }  [ ]
 ```
 
-`=` 只用于 `let` / `candidates`。流程 id 由词法一次识别为 `FlowId`，其中的 `.` 不是字段访问。
+`=` 只用于 `let`。`..` 用于 `select` 的数量区间（如 `1..3` / `0..*`）。流程 id 由词法一次识别为 `FlowId`，其中的 `.` 不是字段访问。
 
 保留字：
 
@@ -59,7 +59,7 @@ Bool       = "true" | "false"
 ability on when limit costs effects
 always success test_kind performing created exists
 let if else then and repeat until empty pass
-candidates from where
+select from where
 once per unlimited group
 at in
 true false null
@@ -285,7 +285,7 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 
 严格标识符与枚举规则：
 
-- **禁止未绑定裸标识符静默降级为 `lit`**：表达式、条件、具名实参中出现的裸标识符必须是当前作用域已绑定变量（`let` / `candidates` / `repeat` / `bind_key` / `bind_picked` / `bind_cancelled`）、内置座位（`REFS`）、`subject` / `step.*`、具名集合或对应位置的闭集枚举值；否则编译报错。
+- **禁止未绑定裸标识符静默降级为 `lit`**：表达式、条件、具名实参中出现的裸标识符必须是当前作用域已绑定变量（`let` / `select` / `repeat` / `bind_key` / `bind_picked` / `bind_cancelled`）、内置座位（`REFS`）、`subject` / `step.*`、具名集合或对应位置的闭集枚举值；否则编译报错。
 - **特征名（`"Elite"` / `"Tome"` / `"Monster"` 等）、结局编号（`"R1"` / `"NO_RESOLUTION"`）、战役记录键、以及 `options(...)` 选项值比较**一律写引号字符串；对 `options(...)` 绑定的变量做 `==` / `!=` 比较时，编译器还会静态校验该字符串属于其声明的选项闭集。
 - **实体类实参**（`target` / `enemy` / `investigator` / `card` / `cards` / `bearer` / `owner` / `subject` / `location` / `amount_plan`）禁止传入非变量的裸枚举字面量。
 
@@ -318,7 +318,7 @@ zone_class(step.origin) == out_of_play
 
 离场把两侧类别对调。禁止用区名比较判场上 / 场外。`in_play` / `out_of_play` 只作 `zone_class` 的类别字面。
 
-`let` 名、`candidates` 名在表达式里直接用，编译为 `{ "memory": { "key": 名 } }`。这是装载形的能力内指称。
+`let` 名、`select` 名在表达式里直接用，编译为 `{ "memory": { "key": 名 } }`。这是装载形的能力内指称。
 
 共用区域用已有集合名：`encounter_deck`、`encounter_discard`。席位区域用宿主点号导航 `E.deck` / `E.discard` / `E.hand` / `E.threat_area`（等价于 `region in <区> host E`，编译为同一 `each_in` 区域查询）：
 
@@ -437,7 +437,7 @@ location in S nearest from x
 ## 5. 语句
 
 ```text
-Stmt = Let | If | Then | And | Repeat | Candidates | Flow | Primitive
+Stmt = Let | If | Then | And | Repeat | Select | Flow | Primitive
      | PayCosts | ResolveEffects | ConsumeLimit
      | "empty" | "pass"
 
@@ -467,9 +467,13 @@ Repeat = "repeat" Expr Block
        | "repeat" BindName "in" Set "order" "player_order" Block
        | "repeat" "until" Cond Block
 
-Candidates = "candidates" BindName "from" Set
-           | "candidates" BindName "from" "union" "(" Set { "," Set } ")"
-           | "candidates" BindName "from" "options" "(" String { "," String } ")"
+Select   = "select" [ "optional" ] [ "assign" ] [ Quantity ] BindName "from" SelectSpec
+Quantity = "any"
+         | "up_to" Expr
+         | Expr [ ".." ( "*" | Expr ) ]
+SelectSpec = Set
+           | "union" "(" Set { "," Set } ")"
+           | "options" "(" String { "," String } ")"
 
 Flow = FlowId "(" [ Named { "," Named } ] ")" [ Inserts ]
 Named = Ident ":" ( Expr | Set | FlowId | String | Int | Bool | KindList )
@@ -499,18 +503,39 @@ let related = (location at investigator)
 let nearest = location in related nearest from (location at subject)
 ```
 
-### 5.2 `candidates`
+### 5.2 `select`
 
-只用于**最终要确认**的集合。
+只用于**最终要确认**的目标选取、选项枚举或点数分摊（取代旧关键字 `candidates`）。
 
 ```text
-candidates one_step from location
+// 1. 默认：必选恰 1 个
+select one_step from location
   at (location distance_to(subject.location) == 1)
   in connected_to(targets)
   distance_to(targets) == shortest_distance(subject.location, targets) - 1
+
+// 2. 可选单选（0 或 1 个，允许跳过且无候选不失败）
+select optional picked_location from location distance_to(performing.location) == 1
+
+// 3. 精确 N 个（常量或动态表达式）
+select 4 discard_cards from card in triggerer.hand
+select (count(card in controller.hand) - 8) discard_to_limit from card in controller.hand
+
+// 4. 任意个 / 区间 / 最多 N（允许空选）
+select any mulligan_cards from card in step.investigator.hand
+select 1..3 picked_cards from card in controller.hand
+select optional 2 discard_cards from card in controller.hand
+
+// 5. 分摊点数（AmountPlan）：必须指定总额或上限（不能用 options / * / any）
+select assign up_to 5 cancel_shares from amount_leg in step.legs controlled_by controller
+select assign 2 clue_shares from union(controller.location, location distance_to(controller.location) == 1)
+select assign step.amount deal_shares from card controlled_by step.target
 ```
 
-源程序不写 `ask`。运行时：候选集为 0 失败，1 自动确认，≥2 才问。调度 `mulligan_cards` 与投入 `committed` 这类可选子集允许确认空选。空选不是候选集为 0。
+源程序不写 `ask`。运行时不变量：
+- **必选且精确 `N`**（默认 `N = 1`）：候选数为 0 失败；恰等于 `N` 自动确认；多于 `N` 才问。
+- **`optional: true` 或 `min == 0`**：候选不足时直接绑定空（不触发零候选失败）；有合法候选时**绝不自动确认非空**，由玩家决定是否选取或选多少。
+- **`mode: "assign"`**：产出 `AmountPlan`；`exact T` 须分满 `min(T, 总容量)`，`min..max`（含 `up_to N`）由玩家在范围内决定分摊总额与各目标份额。
 
 ### 5.3 流程调用
 
@@ -663,7 +688,12 @@ then seq.advance()
 | 源程序 | JSON |
 |---|---|
 | `let n = E` | `{ "query": { "bind_key": "n", "val": E } }` |
-| `candidates n from S` | `{ "candidates": { "bind_key": "n", "filter": S } }` |
+| `select n from S` | `{ "select": { "bind_key": "n", "filter": S } }`（默认 `mode="pick"`、`exact 1`、`optional=false` 省略） |
+| `select optional n from S` | `{ "select": { "bind_key": "n", "optional": true, "filter": S } }` |
+| `select N n from S` | `{ "select": { "bind_key": "n", "quantity": { "exact": N }, "filter": S } }` |
+| `select any n from S` | `{ "select": { "bind_key": "n", "quantity": { "min": { "lit": 0 } }, "optional": true, "filter": S } }` |
+| `select assign up_to 5 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "min": { "lit": 0 }, "max": { "lit": 5 } }, "optional": true, "filter": S } }` |
+| `select assign 2 n from S` | `{ "select": { "bind_key": "n", "mode": "assign", "quantity": { "exact": { "lit": 2 } }, "filter": S } }` |
 | `union(A, B)` | `{ "any_of": [A, B] }` |
 | `seq.foo(a: 1)` | `{ "flow": { "flow_id": "seq.foo", "env": { "a": 1 } } }` |
 | `if C { T } else { E }` | `{ "if": … }`；块内多语句 → `seq` |
@@ -713,7 +743,7 @@ ability hunter:move : keyword {
       let targets = nearest
     }
 
-    candidates one_step from location
+    select one_step from location
       at (location distance_to(subject.location) == 1)
       in connected_to(targets)
       distance_to(targets) == shortest_distance(subject.location, targets) - 1
@@ -733,7 +763,7 @@ ability hunter:move : keyword {
 1. `on seq.enemy step hunter_move at` → hook `(seq.enemy, hunter_move, simultaneous, at)`。
 2. 同地停步在 `when`：`!exists(investigator at subject.location)` 编译为当前地点调查员数等于 0。
 3. `related` / `nearest` / `targets` 是 `let` 查询；`.location` 直接展开为 `location at …`。
-4. 只有 `one_step` 是 `candidates`。
+4. 只有 `one_step` 是 `select`。
 5. 移动读确认后的 `one_step`。
 6. 无 `ask`。无 `hunter_one_step`。
 
@@ -952,7 +982,7 @@ ability hunter:move : keyword {
       }
     },
     {
-      "candidates": {
+      "select": {
         "bind_key": "one_step",
         "filter": {
           "entity": "location",
@@ -1060,7 +1090,8 @@ ability reaction:0 : reaction {
 | `count(investigator at (location at subject)) + 1` | 合法，编译为 `add` |
 | `on seq.enemy` | 缺时点用语或 `resolve` |
 | `let x = hunter_one_step(subject)` | 禁捆绑算子 |
-| `candidates related from location in related` | 中间集用 `let` |
+| `select related from location in related` | 中间集用 `let` |
+| `candidates x from enemy` | 已改名 `select` |
 | `ask one_step` | 问询不进源程序 |
 | `effects { }` | 效果不能空 |
 
@@ -1073,7 +1104,7 @@ ability reaction:0 : reaction {
 | 谁写 | 人 | 编译器 / 装载器 |
 | 条件 | `&&` `==` `>` | `all` `eq` `cmp` |
 | 查询 | `let` + 集合表达式 | `query` + `matching` |
-| 最终目标 | `candidates` | `candidates` |
+| 最终目标 / 分摊 | `select` | `select` |
 | 问询 | 不写 | 旧样例可仍含 `Ask` |
 | 既有 JSON 活文档 | 不替换 | 保持原样 |
 | 文本 IR 版 | [fp-ir-edition.md](fp-ir-edition.md) | 同名 `*-ir.json` |

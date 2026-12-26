@@ -385,7 +385,7 @@
       }
     },
     {
-      "candidates": {
+      "select": {
         "bind_key": "hunter_step",
         "filter": {
           "entity": "location",
@@ -649,7 +649,7 @@
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "patrol_target",
         "filter": {
           "entity": "location",
@@ -686,7 +686,7 @@
         "else": {
           "seq": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "patrol_step",
                 "filter": {
                   "entity": "location",
@@ -2383,7 +2383,7 @@
         "before": {
           "group": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "flee_location",
                 "filter": {
                   "entity": "location",

@@ -664,7 +664,7 @@ RESERVED = {
     "until",
     "empty",
     "pass",
-    "candidates",
+    "select",
     "from",
     "where",
     "once",
@@ -677,7 +677,7 @@ RESERVED = {
     "false",
     "null",
 }
-FORBIDDEN_SRC = {"eq", "cmp", "all", "any", "not", "includes", "lit", "ref", "matching", "ask"}
+FORBIDDEN_SRC = {"eq", "cmp", "all", "any", "not", "includes", "lit", "ref", "matching", "ask", "candidates"}
 RETIRED_READS = {
     "location_of",
     "controller_of",
@@ -975,7 +975,7 @@ def tokenize(src: str) -> list[Tok]:
             adv(j - i)
             continue
         two = src[i : i + 2]
-        if two in {"&&", "||", "==", "!=", "<=", ">="}:
+        if two in {"&&", "||", "==", "!=", "<=", ">=", ".."}:
             tokens.append(Tok("op", two, start_line, start_col))
             adv(2)
             continue
@@ -1269,8 +1269,10 @@ class Parser:
             return self.parse_if()
         if v == "repeat":
             return self.parse_repeat()
+        if v == "select":
+            return self.parse_select()
         if v == "candidates":
-            return self.parse_candidates()
+            raise self.err("candidates 已改名 select，请写 select [optional] [assign] [<数量>] <名> from ...")
         if v == "pay_costs":
             self.eat("pay_costs")
             return {"pay_costs": None}
@@ -1399,17 +1401,74 @@ class Parser:
         # repeat NAME in SET
         return self.peek().value == "in"
 
-    def parse_candidates(self) -> Any:
-        self.eat("candidates")
+    def parse_select(self) -> Any:
+        self.eat("select")
+        optional = self.accept("optional")
+        mode = "assign" if self.accept("assign") else "pick"
+        if mode == "assign" and self.cur().value == "optional":
+            raise self.err("optional 请写在 assign 之前：select optional assign ...")
+        quantity: dict[str, Any] | None = None
+        if self.accept("any"):
+            if mode == "assign":
+                raise self.err("select assign 须指定分摊额度或上限，不能写 any")
+            quantity = {"min": {"lit": 0}}
+            optional = True
+        elif self.accept("up_to"):
+            hi = as_val(self.parse_expr())
+            if isinstance(hi, dict) and set(hi) == {"lit"} and isinstance(hi["lit"], int) and hi["lit"] < 1:
+                raise self.err(f"up_to 上限须 >= 1，收到 {hi['lit']}")
+            quantity = {"min": {"lit": 0}, "max": hi}
+            optional = True
+        elif not (self.cur().kind in {"ident", "kw"} and self.peek().value == "from"):
+            lo = as_val(self.parse_expr())
+            if self.accept(".."):
+                if self.accept("*"):
+                    if mode == "assign":
+                        raise self.err("select assign 须指定分摊上限，不能写 *")
+                    if isinstance(lo, dict) and set(lo) == {"lit"} and isinstance(lo["lit"], int) and lo["lit"] < 0:
+                        raise self.err(f"选取下限不能小于 0，收到 {lo['lit']}")
+                    quantity = {"min": lo}
+                else:
+                    hi = as_val(self.parse_expr())
+                    if (
+                        isinstance(lo, dict)
+                        and set(lo) == {"lit"}
+                        and isinstance(lo["lit"], int)
+                        and isinstance(hi, dict)
+                        and set(hi) == {"lit"}
+                        and isinstance(hi["lit"], int)
+                    ):
+                        if lo["lit"] < 0 or hi["lit"] < lo["lit"]:
+                            raise self.err(f"非法区间 {lo['lit']}..{hi['lit']}")
+                    quantity = {"min": lo, "max": hi}
+                if lo == {"lit": 0}:
+                    optional = True
+            else:
+                if isinstance(lo, dict) and set(lo) == {"lit"} and isinstance(lo["lit"], int) and lo["lit"] < 1:
+                    raise self.err(f"精确选取基数须 >= 1，收到 {lo['lit']}")
+                if not (mode == "pick" and lo == {"lit": 1}):
+                    quantity = {"exact": lo}
+        else:
+            if mode == "assign":
+                raise self.err("select assign 须指定分摊总额或上限（如 assign 2 / assign up_to 5 / assign step.amount）")
+
         name = self.eat().value
         self.eat("from")
         spec = self.parse_candidate_spec()
+        if mode == "assign" and "options" in spec:
+            raise self.err("select assign 不能作用于 options(...)")
         self.register_bind(name)
         if "options" in spec:
             self.option_binds[name] = set(spec["options"])
-        node = {"bind_key": name}
+        node: dict[str, Any] = {"bind_key": name}
+        if mode != "pick":
+            node["mode"] = mode
+        if quantity is not None:
+            node["quantity"] = quantity
+        if optional:
+            node["optional"] = True
         node.update(spec)
-        return {"candidates": node}
+        return {"select": node}
 
     def parse_candidate_spec(self) -> dict[str, Any]:
         if self.accept("options"):
@@ -2200,9 +2259,9 @@ def _check_untruncated_connector(stmt: Any, parser: Parser) -> None:
         lhs = stmt[op]["before" if op == "then" else "left"]
         rhs = _rightmost_connector_leaf(stmt)
         for side_name, side in (("左侧", lhs), ("右侧", rhs)):
-            if isinstance(side, dict) and ("query" in side or "candidates" in side):
+            if isinstance(side, dict) and ("query" in side or "select" in side):
                 raise parser.err(
-                    f"{op} {side_name}只有孤立 let/candidates，后续语句掉出连接词；请用 {{ ... }} 包起多步序列组"
+                    f"{op} {side_name}只有孤立 let/select，后续语句掉出连接词；请用 {{ ... }} 包起多步序列组"
                 )
 
 
@@ -2590,6 +2649,8 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
             raise LoadError(f"{path}: seq.effect.discard_card 缺 card/cards/from")
         if "zone" in env:
             raise LoadError(f"{path}: seq.effect.discard_card 禁旧键 zone")
+        if "keep" in env:
+            raise LoadError(f"{path}: seq.effect.discard_card 禁旧键 keep（请用 select 指定弃牌张数）")
     elif fid == "seq.effect.search":
         banned = {
             "shuffle",
@@ -2718,21 +2779,70 @@ def load_eff(node: Any, path: str, in_skill: bool, frame_ctx: tuple[Any, ...] | 
     if key == "query":
         load_val(val["val"], path, frame_ctx)
         return
-    if key == "candidates":
+    if key == "select":
+        if not isinstance(val, dict):
+            raise LoadError(f"{path}: select 须为对象")
+        extra_s = set(val) - {"bind_key", "mode", "quantity", "optional", "filter", "any_of", "options"}
+        if extra_s:
+            raise LoadError(f"{path}: select 未知键 {sorted(extra_s)}")
+        if not isinstance(val.get("bind_key"), str) or not val["bind_key"]:
+            raise LoadError(f"{path}: select 缺有效 bind_key")
+        mode = val.get("mode", "pick")
+        if mode not in {"pick", "assign"}:
+            raise LoadError(f"{path}: select 未知 mode {mode!r}")
+        if "optional" in val and not isinstance(val["optional"], bool):
+            raise LoadError(f"{path}: select.optional 须为 bool")
+        spec_keys = [k for k in ("filter", "any_of", "options") if k in val]
+        if len(spec_keys) != 1:
+            raise LoadError(f"{path}: select 须恰有 filter/any_of/options 之一")
+        if mode == "assign":
+            if "quantity" not in val:
+                raise LoadError(f"{path}: select(mode=assign) 必带 quantity")
+            if "options" in val:
+                raise LoadError(f"{path}: select(mode=assign) 不能用 options")
+        if "quantity" in val:
+            q = val["quantity"]
+            if not isinstance(q, dict):
+                raise LoadError(f"{path}: select.quantity 须为对象")
+            if set(q) == {"exact"}:
+                load_val(q["exact"], path, frame_ctx)
+                if isinstance(q["exact"], dict) and set(q["exact"]) == {"lit"} and isinstance(q["exact"]["lit"], int) and q["exact"]["lit"] < 1:
+                    raise LoadError(f"{path}: select.quantity.exact 须 >= 1")
+            elif "min" in q and set(q) <= {"min", "max"}:
+                load_val(q["min"], path, frame_ctx)
+                if "max" in q:
+                    load_val(q["max"], path, frame_ctx)
+                    if (
+                        isinstance(q["min"], dict)
+                        and set(q["min"]) == {"lit"}
+                        and isinstance(q["min"]["lit"], int)
+                        and isinstance(q["max"], dict)
+                        and set(q["max"]) == {"lit"}
+                        and isinstance(q["max"]["lit"], int)
+                        and (q["min"]["lit"] < 0 or q["max"]["lit"] < q["min"]["lit"])
+                    ):
+                        raise LoadError(f"{path}: select.quantity 区间非法")
+                elif mode == "assign":
+                    raise LoadError(f"{path}: select(mode=assign) 区间必须带 max 上限")
+            else:
+                raise LoadError(f"{path}: 非法 select.quantity {q!r}")
         if "filter" in val:
             extra = set(val["filter"]) - CANDIDATE_KEYS
             if extra:
-                raise LoadError(f"{path}: candidate 未知键 {extra}")
+                raise LoadError(f"{path}: select.filter 未知键 {extra}")
             load_set_spec(val["filter"], path, frame_ctx)
         elif "any_of" in val:
             for filt in val["any_of"]:
                 extra = set(filt) - CANDIDATE_KEYS
                 if extra:
-                    raise LoadError(f"{path}: candidate 未知键 {extra}")
+                    raise LoadError(f"{path}: select.any_of 未知键 {extra}")
                 load_set_spec(filt, path, frame_ctx)
-        elif "options" not in val:
-            raise LoadError(f"{path}: candidates 缺 filter/any_of/options")
+        else:
+            if not isinstance(val["options"], list) or not val["options"] or any(not isinstance(o, str) for o in val["options"]):
+                raise LoadError(f"{path}: select.options 须非空字符串数组")
         return
+    if key == "candidates":
+        raise LoadError(f"{path}: 旧节点 candidates 已改名 select")
     if key == "ask":
         raise LoadError(f"{path}: 文本编译装载形不写 ask")
     if key == "group":

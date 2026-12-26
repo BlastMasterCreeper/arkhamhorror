@@ -519,7 +519,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -578,7 +578,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_firearm",
         "filter": {
           "entity": "card",
@@ -650,7 +650,7 @@ R1 批注：[fp-translation-sample-rcore-r1.md](fp-translation-sample-rcore-r1.m
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -1083,7 +1083,7 @@ Cost = Pay settle `seq.effect.exhaust` @ source（与 effects 同构；禁独立
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -1678,7 +1678,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "heal_choice",
         "options": [
           "damage",
@@ -1764,7 +1764,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -1947,7 +1947,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -2070,7 +2070,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -2417,7 +2417,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -2496,7 +2496,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -2834,7 +2834,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "heal_target",
         "any_of": [
           {
@@ -3004,7 +3004,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 先写 `Candidates`：本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者。确认 = 通用 Ask **`assign_amount`**，上限 **`max_total: 5`** 在 Ask 上 → 命名流程 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）。翻译只写这一条；handler 按份额减少已分配点数。env：`target_kind` / `amount_plan` / `bind_cancelled`。流程读份额并减少；上限由 Ask 约束。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
+*Cancel up to 5* → hook **`seq.effect.deal` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 写 **`select assign up_to 5 cancel_shares`**（本包已分配**点数**：`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援，**≠** `subjects` 接收者；上限 `0..5` 直接落在 `select.quantity`）→ 命名流程 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）。翻译只写这一条；handler 按份额减少已分配点数。env：`target_kind` / `amount_plan` / `bind_cancelled`。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
 
 ```json
 {
@@ -3030,8 +3030,18 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "cancel_shares",
+        "mode": "assign",
+        "quantity": {
+          "min": {
+            "lit": 0
+          },
+          "max": {
+            "lit": 5
+          }
+        },
+        "optional": true,
         "filter": {
           "entity": "amount_leg",
           "in": {
@@ -3084,7 +3094,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 
 > <b>Investigate.</b> If you succeed, instead of discovering a clue at your location, discover 2 total clues from among your location and connecting locations.
 
-成功后在本地点与连接地点之间分配**共计 2** 线索（可一地 2、或两地各 1）：先写 `Candidates`（本地点 ∪ 连接地点），再确认 Ask **`assign_amount`**，上限 **`max_total: 2`**；份额写入 `clue_shares`，Instead 按份额发现。
+成功后在本地点与连接地点之间分配**共计 2** 线索（可一地 2、或两地各 1）：写 **`select assign 2 clue_shares`**（本地点 ∪ 连接地点，总额 `exact: 2` 直接落在 `select.quantity`），份额写入 `clue_shares`，Instead 按份额发现。
 
 ```json
 {
@@ -3129,8 +3139,14 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                   "then": {
                     "seq": [
                       {
-                        "candidates": {
+                        "select": {
                           "bind_key": "clue_shares",
+                          "mode": "assign",
+                          "quantity": {
+                            "exact": {
+                              "lit": 2
+                            }
+                          },
                           "any_of": [
                             {
                               "entity": "location",
@@ -3450,7 +3466,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -3563,7 +3579,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                           "then": {
                             "seq": [
                               {
-                                "candidates": {
+                                "select": {
                                   "bind_key": "extra_action_choice",
                                   "options": [
                                     "take",
@@ -3911,7 +3927,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "divert_enemy",
         "filter": {
           "entity": "enemy",
@@ -4315,7 +4331,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
                   "then": {
                     "seq": [
                       {
-                        "candidates": {
+                        "select": {
                           "bind_key": "fail_choice",
                           "options": [
                             "horror",
@@ -4463,7 +4479,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
         "then": {
           "seq": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "shadow_choice",
                 "options": [
                   "spend_clue",
@@ -4905,7 +4921,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_location",
         "any_of": [
           {
@@ -6402,7 +6418,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -6466,7 +6482,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -6482,7 +6498,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       }
     },
     {
-      "candidates": {
+      "select": {
         "bind_key": "heal_choice",
         "options": [
           "damage",
@@ -6828,7 +6844,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -6983,7 +6999,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -7289,7 +7305,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "divert_enemy",
         "filter": {
           "entity": "enemy",
@@ -7456,7 +7472,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -7738,7 +7754,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_item",
         "filter": {
           "entity": "card",
@@ -8123,7 +8139,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "left": {
           "group": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "disengage_choice",
                 "options": [
                   "disengage",
@@ -8163,67 +8179,60 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "right": {
           "group": [
             {
-              "candidates": {
-                "bind_key": "move_choice",
-                "options": [
-                  "move",
-                  "skip"
-                ]
+              "select": {
+                "bind_key": "picked_location",
+                "optional": true,
+                "filter": {
+                  "entity": "location",
+                  "shortest_distance_eq": {
+                    "to": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "equals": {
+                      "lit": 1
+                    }
+                  }
+                }
               }
             },
             {
               "if": {
                 "pred": {
-                  "eq": [
-                    {
-                      "memory": {
-                        "key": "move_choice"
+                  "cmp": {
+                    "left": {
+                      "count": {
+                        "set": {
+                          "memory": {
+                            "key": "picked_location"
+                          }
+                        }
                       }
                     },
-                    {
-                      "lit": "move"
+                    "op": "ge",
+                    "right": {
+                      "lit": 1
                     }
-                  ]
+                  }
                 },
                 "then": {
-                  "seq": [
-                    {
-                      "candidates": {
-                        "bind_key": "picked_location",
-                        "filter": {
-                          "entity": "location",
-                          "shortest_distance_eq": {
-                            "to": {
-                              "each_in": {
-                                "entity": "location",
-                                "at": {
-                                  "ref": "performing"
-                                }
-                              }
-                            },
-                            "equals": {
-                              "lit": 1
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "flow": {
-                        "flow_id": "seq.effect.move",
-                        "env": {
-                          "move_kind": "move",
-                          "subject_kind": "investigator",
-                          "subject": "performing",
-                          "destination": {
-                            "memory": {
-                              "key": "picked_location"
-                            }
-                          }
+                  "flow": {
+                    "flow_id": "seq.effect.move",
+                    "env": {
+                      "move_kind": "move",
+                      "subject_kind": "investigator",
+                      "subject": "performing",
+                      "destination": {
+                        "memory": {
+                          "key": "picked_location"
                         }
                       }
                     }
-                  ]
+                  }
                 },
                 "else": {
                   "pass": null
@@ -8849,7 +8858,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -8956,7 +8965,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   },
   "costs": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "discard_card",
         "filter": {
           "entity": "card",
@@ -9145,7 +9154,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -9243,7 +9252,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -9316,7 +9325,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "then": {
           "group": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "play_choice",
                 "options": [
                   "spend_and_play",
@@ -9586,7 +9595,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "target_deck",
         "any_of": [
           {
@@ -9733,7 +9742,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "target_deck",
         "any_of": [
           {
@@ -10069,7 +10078,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_spell",
         "filter": {
           "entity": "card",
@@ -10300,7 +10309,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -11285,7 +11294,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -11462,7 +11471,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -11990,7 +11999,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "investigator",
@@ -12006,7 +12015,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       }
     },
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_skill",
         "options": [
           "skill_willpower",
@@ -12146,7 +12155,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "right": {
           "group": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "picked_location",
                 "filter": {
                   "entity": "location",
@@ -12260,7 +12269,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "right": {
           "group": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "picked_location",
                 "filter": {
                   "entity": "location",
@@ -12388,7 +12397,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -12632,7 +12641,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -12805,7 +12814,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -13002,7 +13011,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -13201,7 +13210,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -13414,23 +13423,113 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.discard_card",
-        "env": {
-          "from": "hand",
-          "investigator": "controller",
-          "keep": 1,
-          "destination": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "investigator_discard"
-              ],
-              "host": {
-                "ref": "controller"
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "card",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "hand"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
               }
+            },
+            "op": "gt",
+            "right": {
+              "lit": 1
             }
           }
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "discard_cards",
+                "quantity": {
+                  "exact": {
+                    "sub": [
+                      {
+                        "count": {
+                          "set": {
+                            "each_in": {
+                              "entity": "card",
+                              "in": {
+                                "each_in": {
+                                  "entity": "region",
+                                  "zones": [
+                                    "hand"
+                                  ],
+                                  "host": {
+                                    "ref": "controller"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "lit": 1
+                      }
+                    ]
+                  }
+                },
+                "filter": {
+                  "entity": "card",
+                  "in": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "hand"
+                      ],
+                      "host": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "from": "hand",
+                  "cards": {
+                    "memory": {
+                      "key": "discard_cards"
+                    }
+                  },
+                  "destination": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "investigator_discard"
+                      ],
+                      "host": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "empty": null
         }
       }
     }
@@ -14315,7 +14414,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                             "then": {
                               "seq": [
                                 {
-                                  "candidates": {
+                                  "select": {
                                     "bind_key": "wrath_choice",
                                     "options": [
                                       "discard_card",
@@ -14340,7 +14439,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                                     "then": {
                                       "seq": [
                                         {
-                                          "candidates": {
+                                          "select": {
                                             "bind_key": "picked_card",
                                             "filter": {
                                               "entity": "card",
@@ -14761,7 +14860,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                       "then": {
                         "seq": [
                           {
-                            "candidates": {
+                            "select": {
                               "bind_key": "picked_asset",
                               "filter": {
                                 "entity": "card",
@@ -15017,7 +15116,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
         "then": {
           "seq": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "nearest_cultist",
                 "filter": {
                   "entity": "enemy",
@@ -15165,7 +15264,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                           "right": {
                             "group": [
                               {
-                                "candidates": {
+                                "select": {
                                   "bind_key": "picked_location",
                                   "filter": {
                                     "entity": "location",
@@ -15298,7 +15397,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "door_skill",
         "options": [
           "combat",
@@ -15484,7 +15583,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "power_choice",
         "options": [
           "draw_and_doom",
@@ -15855,12 +15954,39 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "limit": "unlimited",
   "costs": [
     {
+      "select": {
+        "bind_key": "discard_cards",
+        "quantity": {
+          "exact": {
+            "lit": 4
+          }
+        },
+        "filter": {
+          "entity": "card",
+          "in": {
+            "each_in": {
+              "entity": "region",
+              "zones": [
+                "hand"
+              ],
+              "host": {
+                "ref": "triggerer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "flow": {
         "flow_id": "seq.effect.discard_card",
         "env": {
           "from": "hand",
-          "investigator": "triggerer",
-          "amount": 4,
+          "cards": {
+            "memory": {
+              "key": "discard_cards"
+            }
+          },
           "destination": {
             "each_in": {
               "entity": "region",
@@ -16345,7 +16471,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "agenda_choice",
         "options": [
           "all_discard_random",
@@ -16696,7 +16822,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
               "then": {
                 "seq": [
                   {
-                    "candidates": {
+                    "select": {
                       "bind_key": "ghoul_step",
                       "filter": {
                         "entity": "location",
@@ -17768,7 +17894,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "res_choice",
         "options": [
           "R1",
@@ -18218,7 +18344,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "ritual_skill",
         "options": [
           "willpower",

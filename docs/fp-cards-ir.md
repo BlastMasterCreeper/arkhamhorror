@@ -328,7 +328,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location exhausted true
+    select picked_enemy from enemy at controller.location exhausted true
     seq.effect.deal(
       kind: damage,
       amount: 2,
@@ -349,7 +349,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
+    select picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
     transfer_marker(
       kind: ammo,
       amount: 3,
@@ -373,7 +373,7 @@ ability play:0 : play {
 
   when controller == active_investigator
   effects {
-    candidates picked_investigator from investigator at controller.location
+    select picked_investigator from investigator at controller.location
     seq.draw(amount: 3, investigator: picked_investigator)
   }
 }
@@ -552,7 +552,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: agility,
       test_kind: attack,
@@ -773,7 +773,7 @@ ability action:0 : action {
 
   limit once per turn
   effects {
-    candidates heal_choice from options("damage", "horror")
+    select heal_choice from options("damage", "horror")
     if heal_choice == "damage" {
       seq.effect.heal(
         kind: damage,
@@ -811,7 +811,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -881,7 +881,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -921,7 +921,7 @@ ability action:1 : action {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -1059,7 +1059,7 @@ ability free:0 : free {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
@@ -1083,7 +1083,7 @@ ability free:0 : free {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
   effects {
-    candidates picked_enemy from enemy at controller.location without_traits ["Elite"]
+    select picked_enemy from enemy at controller.location without_traits ["Elite"]
     seq.effect.evade(
       mode: auto,
       enemy: picked_enemy,
@@ -1212,7 +1212,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates heal_target from union(investigator at controller.location, asset at controller.location traits ["Ally"])
+    select heal_target from union(investigator at controller.location, asset at controller.location traits ["Ally"])
     seq.effect.heal(
       kind: damage,
       amount: 1,
@@ -1273,7 +1273,7 @@ ability play:0 : play {
 
   when step.target == controller
   effects {
-    candidates cancel_shares from amount_leg in step.legs controlled_by controller
+    select assign up_to 5 cancel_shares from amount_leg in step.legs controlled_by controller
     seq.interrupt.cancel(
       target_kind: damage_horror,
       amount_plan: cancel_shares,
@@ -1305,7 +1305,7 @@ ability play:0 : play {
     ) {
       in_st_7 {
         if success {
-          candidates clue_shares from union(controller.location, location distance_to(controller.location) == 1)
+          select assign 2 clue_shares from union(controller.location, location distance_to(controller.location) == 1)
           seq.replace.instead(
             target_kind: default_discover_clue,
             replacement: seq.effect.discover_clue,
@@ -1426,7 +1426,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       investigator: controller,
@@ -1462,7 +1462,7 @@ ability action:0 : action {
             target: picked_enemy
           )
           if step.succeed_by >= 3 {
-            candidates extra_action_choice from options("take", "skip")
+            select extra_action_choice from options("take", "skip")
             if extra_action_choice == "take" {
               transfer_marker(
                 kind: action,
@@ -1593,7 +1593,7 @@ ability reaction:0 : reaction {
     )
   }
   effects {
-    candidates divert_enemy from enemy at controller.location
+    select divert_enemy from enemy at controller.location
     seq.replace.instead(
       target_kind: attack_damage,
       sequence: current,
@@ -1754,7 +1754,7 @@ ability forced:0 : forced {
     ) {
       in_st_7 {
         if !success {
-          candidates fail_choice from options("horror", "rivertown")
+          select fail_choice from options("horror", "rivertown")
           if fail_choice == "horror" {
             seq.effect.deal(
               kind: horror,
@@ -1812,7 +1812,7 @@ ability revelation:0 : revelation {
 
   effects {
     if triggerer.clues >= 1 {
-      candidates shadow_choice from options("spend_clue", "take_damage")
+      select shadow_choice from options("spend_clue", "take_damage")
       if shadow_choice == "spend_clue" {
         transfer_marker(
           kind: clue,
@@ -1998,7 +1998,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_location from union(controller.location, location distance_to(controller.location) == 1)
+    select picked_location from union(controller.location, location distance_to(controller.location) == 1)
     seq.effect.deal(
       kind: damage,
       amount: 3,
@@ -2707,7 +2707,7 @@ ability free:0 : free {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
@@ -2736,8 +2736,8 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_investigator from investigator at controller.location
-    candidates heal_choice from options("damage", "horror")
+    select picked_investigator from investigator at controller.location
+    select heal_choice from options("damage", "horror")
     if heal_choice == "damage" {
       seq.effect.heal(
         kind: damage,
@@ -2879,7 +2879,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -2942,7 +2942,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -3058,7 +3058,7 @@ ability reaction:0 : reaction {
     )
   }
   effects {
-    candidates divert_enemy from enemy at controller.location other_than subject
+    select divert_enemy from enemy at controller.location other_than subject
     seq.replace.instead(
       target_kind: attack_damage,
       sequence: current,
@@ -3122,7 +3122,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_investigator from investigator at controller.location
+    select picked_investigator from investigator at controller.location
     seq.skill_test(
       skill: intellect,
       difficulty: 2,
@@ -3229,7 +3229,7 @@ ability reaction:0 : reaction {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_item from card in controller.discard traits ["Item"]
+    select picked_item from card in controller.discard traits ["Item"]
     seq.enter_hand(card: picked_item, investigator: controller)
   }
 }
@@ -3402,7 +3402,7 @@ ability skill:0 : skill {
     && test_kind == evasion_attempt
   effects {
     {
-      candidates disengage_choice from options("disengage", "skip")
+      select disengage_choice from options("disengage", "skip")
       if disengage_choice == "disengage" {
         unregister(
           stat: engagement,
@@ -3413,9 +3413,8 @@ ability skill:0 : skill {
       }
     }
     and {
-      candidates move_choice from options("move", "skip")
-      if move_choice == "move" {
-        candidates picked_location from location distance_to(performing.location) == 1
+      select optional picked_location from location distance_to(performing.location) == 1
+      if exists(picked_location) {
         seq.effect.move(
           move_kind: move,
           subject_kind: investigator,
@@ -3701,7 +3700,7 @@ ability reaction:0 : reaction {
     && step.horror > 0
   limit once per phase
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.effect.deal(
       kind: damage,
       amount: 1,
@@ -3743,7 +3742,7 @@ ability reaction:0 : reaction {
   when performing == controller
   limit once per round
   costs {
-    candidates discard_card from card in controller.hand
+    select discard_card from card in controller.hand
     seq.effect.discard_card(
       card: discard_card,
       destination: controller.discard
@@ -3802,7 +3801,7 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at controller.location
+    select picked_investigator from investigator at controller.location
     seq.effect.search(
       investigator: picked_investigator,
       deck: picked_investigator.deck,
@@ -3829,7 +3828,7 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at controller.location
+    select picked_investigator from investigator at controller.location
     {
       seq.effect.search(
         investigator: picked_investigator,
@@ -3842,7 +3841,7 @@ ability action:0 : action {
       seq.effect.shuffle(region: picked_investigator.deck)
     }
     then {
-      candidates play_choice from options("spend_and_play", "skip")
+      select play_choice from options("spend_and_play", "skip")
       if play_choice == "spend_and_play" {
         transfer_marker(
           kind: secret,
@@ -3927,7 +3926,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates target_deck from union(each(investigator).deck, region in encounter_deck)
+    select target_deck from union(each(investigator).deck, region in encounter_deck)
     seq.effect.search(
       mode: look_at,
       investigator: controller,
@@ -3977,7 +3976,7 @@ ability free:0 : free {
     )
   }
   effects {
-    candidates target_deck from union(each(investigator).deck, region in encounter_deck)
+    select target_deck from union(each(investigator).deck, region in encounter_deck)
     seq.effect.search(
       mode: look_at,
       investigator: controller,
@@ -4076,7 +4075,7 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_spell from asset traits ["Spell"] controlled_by controller
+    select picked_spell from asset traits ["Spell"] controlled_by controller
     transfer_marker(
       kind: charge,
       amount: 1,
@@ -4176,7 +4175,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4544,7 +4543,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4608,7 +4607,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -4778,8 +4777,8 @@ ability action:0 : action {
     seq.effect.exhaust(card: source)
   }
   effects {
-    candidates picked_investigator from investigator at controller.location
-    candidates picked_skill from options("skill_willpower", "skill_intellect", "skill_combat", "skill_agility")
+    select picked_investigator from investigator at controller.location
+    select picked_skill from options("skill_willpower", "skill_intellect", "skill_combat", "skill_agility")
     register(
       bearer: picked_investigator,
       lifetime: duration,
@@ -4856,7 +4855,7 @@ ability play:0 : play {
       scope: all_engaged
     )
     and {
-      candidates picked_location from location revealed true no_enemies true
+      select picked_location from location revealed true no_enemies true
       seq.effect.move(
         move_kind: move_to,
         subject_kind: investigator,
@@ -4912,7 +4911,7 @@ ability action:0 : action {
         scope: all_engaged
       )
       and {
-        candidates picked_location from location distance_to(controller.location) == 1
+        select picked_location from location distance_to(controller.location) == 1
         seq.effect.move(
           move_kind: move,
           subject_kind: investigator,
@@ -4970,7 +4969,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: willpower,
       test_kind: attack,
@@ -5041,7 +5040,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy engaged_with controller
+    select picked_enemy from enemy engaged_with controller
     seq.skill_test(
       skill: willpower,
       test_kind: evasion_attempt,
@@ -5085,7 +5084,7 @@ ability play:0 : play {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy engaged_with controller
+    select picked_enemy from enemy engaged_with controller
     seq.skill_test(
       skill: willpower,
       test_kind: evasion_attempt,
@@ -5135,7 +5134,7 @@ ability play:0 : play {
   on [seq.mythos, seq.investigation, seq.enemy, seq.upkeep] step phase_begins after
 
   effects {
-    candidates picked_enemy from enemy at controller.location without_traits ["Elite"]
+    select picked_enemy from enemy at controller.location without_traits ["Elite"]
     register(
       bearer: picked_enemy,
       lifetime: duration,
@@ -5222,7 +5221,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       test_kind: attack,
@@ -5301,12 +5300,16 @@ ability revelation:0 : revelation {
   on seq.perform resolve
 
   effects {
-    seq.effect.discard_card(
-      from: hand,
-      investigator: controller,
-      keep: 1,
-      destination: controller.discard
-    )
+    if count(card in controller.hand) > 1 {
+      select (count(card in controller.hand) - 1) discard_cards from card in controller.hand
+      seq.effect.discard_card(
+        from: hand,
+        cards: discard_cards,
+        destination: controller.discard
+      )
+    } else {
+      empty
+    }
   }
 }
 ```
@@ -5636,9 +5639,9 @@ ability revelation:0 : revelation {
         if !success {
           repeat step.fail_by {
             if exists(card in triggerer.hand) {
-              candidates wrath_choice from options("discard_card", "damage_and_horror")
+              select wrath_choice from options("discard_card", "damage_and_horror")
               if wrath_choice == "discard_card" {
-                candidates picked_card from card in triggerer.hand
+                select picked_card from card in triggerer.hand
                 seq.effect.discard_card(
                   card: picked_card,
                   destination: triggerer.discard
@@ -5791,7 +5794,7 @@ ability revelation:0 : revelation {
       in_st_7 {
         if !success {
           if exists(asset in play controlled_by triggerer) {
-            candidates picked_asset from asset in play controlled_by triggerer
+            select picked_asset from asset in play controlled_by triggerer
             seq.effect.discard_card(
               card: picked_asset,
               destination: picked_asset.owner.discard
@@ -5871,7 +5874,7 @@ ability revelation:0 : revelation {
 
   effects {
     if exists(enemy in play traits ["Cultist"]) {
-      candidates nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
+      select nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
       transfer_marker(
         kind: doom,
         amount: 2,
@@ -5931,7 +5934,7 @@ ability revelation:0 : revelation {
               scope: all_engaged
             )
             and {
-              candidates picked_location from location traits ["Central"]
+              select picked_location from location traits ["Central"]
               seq.effect.move(
                 move_kind: move_to,
                 subject_kind: investigator,
@@ -5982,7 +5985,7 @@ ability action:0 : action {
   on seq.perform resolve
 
   effects {
-    candidates door_skill from options("combat", "agility")
+    select door_skill from options("combat", "agility")
     seq.skill_test(
       skill: door_skill,
       difficulty: 4,
@@ -6050,7 +6053,7 @@ ability revelation:0 : revelation {
   on seq.perform resolve
 
   effects {
-    candidates power_choice from options("draw_and_doom", "take_horror")
+    select power_choice from options("draw_and_doom", "take_horror")
     if power_choice == "draw_and_doom" {
       seq.draw(amount: 2, investigator: triggerer)
       and
@@ -6202,10 +6205,10 @@ ability action:0 : action {
   on seq.perform resolve
 
   costs {
+    select 4 discard_cards from card in triggerer.hand
     seq.effect.discard_card(
       from: hand,
-      investigator: triggerer,
-      amount: 4,
+      cards: discard_cards,
       destination: triggerer.discard
     )
   }
@@ -6408,7 +6411,7 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    candidates agenda_choice from options("all_discard_random", "lead_horror_2")
+    select agenda_choice from options("all_discard_random", "lead_horror_2")
     if agenda_choice == "all_discard_random" {
       repeat target_inv in each(investigator) {
         if exists(card in target_inv.hand) {
@@ -6476,7 +6479,7 @@ ability forced:0 : forced {
     let parlor = location "01115"
     repeat ghoul in (enemy engaged false traits ["Ghoul"]) {
       if ghoul.location != parlor {
-        candidates ghoul_step from location
+        select ghoul_step from location
           at (location distance_to(ghoul.location) == 1)
           in connected_to(parlor)
           distance_to(parlor) == (shortest_distance(ghoul.location, parlor) - 1)
@@ -6747,7 +6750,7 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    candidates res_choice from options("R1", "R2")
+    select res_choice from options("R1", "R2")
     seq.scenario.resolution(resolution: res_choice)
   }
 }
@@ -6877,7 +6880,7 @@ ability action:0 : action {
     )
   }
   effects {
-    candidates ritual_skill from options("willpower", "agility")
+    select ritual_skill from options("willpower", "agility")
     seq.skill_test(
       skill: ritual_skill,
       difficulty: 3,

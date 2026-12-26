@@ -132,7 +132,7 @@
       }
     },
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_investigator",
         "filter": {
           "entity": "card",
@@ -254,7 +254,7 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_lead",
         "filter": {
           "entity": "investigator"
@@ -1460,7 +1460,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "next_turn_investigator",
         "filter": {
           "entity": "investigator"
@@ -1514,7 +1514,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "chosen_action",
         "options": [
           "draw",
@@ -1779,7 +1779,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
               "before": {
                 "group": [
                   {
-                    "candidates": {
+                    "select": {
                       "bind_key": "attack_order",
                       "filter": {
                         "entity": "enemy",
@@ -2089,8 +2089,37 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, s
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "discard_to_limit",
+        "quantity": {
+          "exact": {
+            "sub": [
+              {
+                "count": {
+                  "set": {
+                    "each_in": {
+                      "entity": "card",
+                      "in": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "hand"
+                          ],
+                          "host": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "lit": 8
+              }
+            ]
+          }
+        },
         "filter": {
           "entity": "card",
           "in": {
@@ -2853,8 +2882,14 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
             "before": {
               "group": [
                 {
-                  "candidates": {
+                  "select": {
                     "bind_key": "mulligan_cards",
+                    "quantity": {
+                      "min": {
+                        "lit": 0
+                      }
+                    },
+                    "optional": true,
                     "filter": {
                       "entity": "card",
                       "in": {
@@ -4269,7 +4304,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                 "else": {
                   "seq": [
                     {
-                      "candidates": {
+                      "select": {
                         "bind_key": "spawn_location",
                         "filter": {
                           "entity": "location",
@@ -4363,7 +4398,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                     "else": {
                       "seq": [
                         {
-                          "candidates": {
+                          "select": {
                             "bind_key": "spawn_location",
                             "filter": {
                               "entity": "location",
@@ -4457,7 +4492,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                         "else": {
                           "seq": [
                             {
-                              "candidates": {
+                              "select": {
                                 "bind_key": "spawn_prey_pick",
                                 "filter": {
                                   "entity": "investigator",
@@ -4559,7 +4594,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                             "else": {
                               "seq": [
                                 {
-                                  "candidates": {
+                                  "select": {
                                     "bind_key": "spawn_location",
                                     "filter": {
                                       "entity": "location",
@@ -4862,7 +4897,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -5006,7 +5041,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_location",
         "filter": {
           "entity": "location",
@@ -5154,7 +5189,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -5240,7 +5275,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "picked_enemy",
         "filter": {
           "entity": "enemy",
@@ -5566,7 +5601,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
         "then": {
           "seq": [
             {
-              "candidates": {
+              "select": {
                 "bind_key": "chosen_skill",
                 "options": [
                   "willpower",
@@ -5612,55 +5647,137 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
   "costs": [],
   "effects": [
     {
-      "candidates": {
-        "bind_key": "committed_cards",
-        "filter": {
-          "entity": "card",
-          "in": {
-            "each_in": {
-              "entity": "region",
-              "zones": [
-                "hand"
-              ],
-              "host": {
-                "ref": "controller"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "if": {
         "pred": {
-          "cmp": {
-            "left": {
-              "count": {
-                "set": {
-                  "memory": {
-                    "key": "committed_cards"
+          "eq": [
+            {
+              "ref": "controller"
+            },
+            {
+              "ref": "performing"
+            }
+          ]
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "committed_cards",
+                "quantity": {
+                  "min": {
+                    "lit": 0
+                  }
+                },
+                "optional": true,
+                "filter": {
+                  "entity": "card",
+                  "in": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "hand"
+                      ],
+                      "host": {
+                        "ref": "controller"
+                      }
+                    }
                   }
                 }
               }
             },
-            "op": "ge",
-            "right": {
-              "lit": 1
-            }
-          }
-        },
-        "then": {
-          "move_card": {
-            "card": {
-              "memory": {
-                "key": "committed_cards"
+            {
+              "if": {
+                "pred": {
+                  "cmp": {
+                    "left": {
+                      "count": {
+                        "set": {
+                          "memory": {
+                            "key": "committed_cards"
+                          }
+                        }
+                      }
+                    },
+                    "op": "ge",
+                    "right": {
+                      "lit": 1
+                    }
+                  }
+                },
+                "then": {
+                  "move_card": {
+                    "card": {
+                      "memory": {
+                        "key": "committed_cards"
+                      }
+                    },
+                    "to": "committed"
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
               }
-            },
-            "to": "committed"
-          }
+            }
+          ]
         },
         "else": {
-          "pass": null
+          "seq": [
+            {
+              "select": {
+                "bind_key": "committed_card",
+                "optional": true,
+                "filter": {
+                  "entity": "card",
+                  "in": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "hand"
+                      ],
+                      "host": {
+                        "ref": "controller"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "pred": {
+                  "cmp": {
+                    "left": {
+                      "count": {
+                        "set": {
+                          "memory": {
+                            "key": "committed_card"
+                          }
+                        }
+                      }
+                    },
+                    "op": "ge",
+                    "right": {
+                      "lit": 1
+                    }
+                  }
+                },
+                "then": {
+                  "move_card": {
+                    "card": {
+                      "memory": {
+                        "key": "committed_card"
+                      }
+                    },
+                    "to": "committed"
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -5824,7 +5941,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "st7_order",
         "options": [
           "initiator",
@@ -5947,8 +6064,14 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "costs": [],
   "effects": [
     {
-      "candidates": {
+      "select": {
         "bind_key": "deal_shares",
+        "mode": "assign",
+        "quantity": {
+          "exact": {
+            "step": "amount"
+          }
+        },
         "filter": {
           "entity": "card",
           "controlled_by": {
@@ -6345,7 +6468,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
                     "then": {
                       "group": [
                         {
-                          "candidates": {
+                          "select": {
                             "bind_key": "new_lead",
                             "filter": {
                               "entity": "investigator"

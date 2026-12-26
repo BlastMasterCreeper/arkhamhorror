@@ -129,7 +129,7 @@ ability framework:setup_01 : forced {
 
   effects {
     let already_placed = investigator in play_area
-    candidates picked_investigator from campaign_investigator_cards
+    select picked_investigator from campaign_investigator_cards
       other_than already_placed
     move_card(card: picked_investigator, to: play_area)
   }
@@ -177,7 +177,7 @@ ability framework:setup_03 : forced {
   on seq.setup step choose_lead resolve
 
   effects {
-    candidates picked_lead from investigator
+    select picked_lead from investigator
     register(
       lifetime: while_in_campaign,
       stat: lead,
@@ -618,7 +618,7 @@ ability framework:inv_2_2 : forced {
   on seq.investigation step turn_begins resolve
 
   effects {
-    candidates next_turn_investigator from investigator
+    select next_turn_investigator from investigator
     transfer_marker(
       kind: action,
       amount: 3,
@@ -641,7 +641,7 @@ ability framework:inv_2_2_1 : forced {
 
   when controller == active_investigator
   effects {
-    candidates chosen_action from options("draw", "gain_resource", "activate", "play", "move", "investigate", "engage", "evade", "fight", "parley", "resign", "end_turn")
+    select chosen_action from options("draw", "gain_resource", "activate", "play", "move", "investigate", "engage", "evade", "fight", "parley", "resign", "end_turn")
     if chosen_action == "end_turn" {
       seq.investigation(step: turn_ends)
     } else {
@@ -737,7 +737,7 @@ ability framework:enemy_3_3 : forced {
   effects {
     repeat until !exists(enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]) {
       {
-        candidates attack_order from enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]
+        select attack_order from enemy exhausted false engaged_with step.investigator keyword_exclude ["massive"]
         seq.enemy.attack(
           attack_kind: phase,
           enemy: attack_order,
@@ -854,7 +854,7 @@ ability framework:upkeep_4_5 : forced {
 
   when count(card in controller.hand) > 8
   effects {
-    candidates discard_to_limit from card in controller.hand
+    select (count(card in controller.hand) - 8) discard_to_limit from card in controller.hand
     seq.effect.discard_card(
       from: hand,
       cards: discard_to_limit,
@@ -1022,7 +1022,7 @@ ability framework:mulligan : forced {
       )
     }
     then {
-      candidates mulligan_cards from card in step.investigator.hand
+      select any mulligan_cards from card in step.investigator.hand
       if !exists(mulligan_cards) {
         empty
       } else {
@@ -1272,7 +1272,7 @@ ability framework:spawn : forced {
       if !exists(spawn_legal) {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
-        candidates spawn_location from location in spawn_legal
+        select spawn_location from location in spawn_legal
         move_card(card: subject, to: spawn_location)
       }
     } else if subject.spawn_override == true {
@@ -1280,7 +1280,7 @@ ability framework:spawn : forced {
       if !exists(spawn_legal) {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
-        candidates spawn_location from location in spawn_legal
+        select spawn_location from location in spawn_legal
         move_card(card: subject, to: spawn_location)
       }
     } else if subject.spawn_divert == spawn_engaged_with_prey {
@@ -1288,7 +1288,7 @@ ability framework:spawn : forced {
       if !exists(spawn_prey_set) {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
-        candidates spawn_prey_pick from investigator in spawn_prey_set
+        select spawn_prey_pick from investigator in spawn_prey_set
         move_card(card: subject, to: spawn_prey_pick.threat_area)
       }
     } else if subject.spawn_divert == spawn_at {
@@ -1296,7 +1296,7 @@ ability framework:spawn : forced {
       if !exists(spawn_legal) {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       } else {
-        candidates spawn_location from location in spawn_legal
+        select spawn_location from location in spawn_legal
         move_card(card: subject, to: spawn_location)
       }
     } else if subject.spawn_unengaged == true {
@@ -1380,7 +1380,7 @@ ability action:engage : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_enemy from enemy at controller.location keyword_exclude ["massive"]
+    select picked_enemy from enemy at controller.location keyword_exclude ["massive"]
     seq.engage(
       mode: effect,
       placement: enter_threat,
@@ -1437,7 +1437,7 @@ ability action:move : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_location from location distance_to(controller.location) == 1
+    select picked_location from location distance_to(controller.location) == 1
     seq.effect.move(
       move_kind: move,
       subject_kind: investigator,
@@ -1492,7 +1492,7 @@ ability action:evade : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_enemy from enemy engaged_with controller
+    select picked_enemy from enemy engaged_with controller
     seq.skill_test(
       skill: agility,
       difficulty_bind: enemy_evade,
@@ -1521,7 +1521,7 @@ ability action:fight : action {
 
   when controller == active_investigator
   effects {
-    candidates picked_enemy from enemy at controller.location
+    select picked_enemy from enemy at controller.location
     seq.skill_test(
       skill: combat,
       difficulty_bind: enemy_fight,
@@ -1623,7 +1623,7 @@ ability framework:st_1 : forced {
 
   effects {
     if step.skill == choice {
-      candidates chosen_skill from options("willpower", "intellect", "combat", "agility")
+      select chosen_skill from options("willpower", "intellect", "combat", "agility")
       pass
     }
   }
@@ -1641,9 +1641,16 @@ ability framework:st_2 : forced {
   on seq.skill_test step commit resolve
 
   effects {
-    candidates committed_cards from card in controller.hand
-    if exists(committed_cards) {
-      move_card(card: committed_cards, to: committed)
+    if controller == performing {
+      select any committed_cards from card in controller.hand
+      if exists(committed_cards) {
+        move_card(card: committed_cards, to: committed)
+      }
+    } else {
+      select optional committed_card from card in controller.hand
+      if exists(committed_card) {
+        move_card(card: committed_card, to: committed)
+      }
     }
   }
 }
@@ -1724,7 +1731,7 @@ ability framework:st_7 : forced {
   on seq.skill_test step apply_results resolve
 
   effects {
-    candidates st7_order from options("initiator", "committed", "other")
+    select st7_order from options("initiator", "committed", "other")
     pass
   }
 }
@@ -1764,7 +1771,7 @@ ability framework:deal : forced {
   on seq.effect.deal resolve
 
   effects {
-    candidates deal_shares from card controlled_by step.target
+    select assign step.amount deal_shares from card controlled_by step.target
     pass
     then
     seq.effect.deal(
@@ -1847,7 +1854,7 @@ ability framework:eliminate : forced {
           bearer: subject
         )
         then {
-          candidates new_lead from investigator
+          select new_lead from investigator
           register(
             lifetime: while_in_campaign,
             stat: lead,

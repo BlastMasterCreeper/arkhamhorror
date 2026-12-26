@@ -230,7 +230,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -276,7 +276,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_firearm",
           "filter": {
             "entity": "card",
@@ -338,7 +338,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -680,7 +680,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -1158,7 +1158,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "heal_choice",
           "options": [
             "damage",
@@ -1228,7 +1228,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -1391,7 +1391,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -1509,7 +1509,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -1819,7 +1819,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -1889,7 +1889,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -2165,7 +2165,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "heal_target",
           "any_of": [
             {
@@ -2337,8 +2337,18 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "cancel_shares",
+          "mode": "assign",
+          "quantity": {
+            "min": {
+              "lit": 0
+            },
+            "max": {
+              "lit": 5
+            }
+          },
+          "optional": true,
           "filter": {
             "entity": "amount_leg",
             "in": {
@@ -2425,8 +2435,14 @@
                     "then": {
                       "seq": [
                         {
-                          "candidates": {
+                          "select": {
                             "bind_key": "clue_shares",
+                            "mode": "assign",
+                            "quantity": {
+                              "exact": {
+                                "lit": 2
+                              }
+                            },
                             "any_of": [
                               {
                                 "entity": "location",
@@ -2712,7 +2728,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -2825,7 +2841,7 @@
                             "then": {
                               "seq": [
                                 {
-                                  "candidates": {
+                                  "select": {
                                     "bind_key": "extra_action_choice",
                                     "options": [
                                       "take",
@@ -3142,7 +3158,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "divert_enemy",
           "filter": {
             "entity": "enemy",
@@ -3463,7 +3479,7 @@
                     "then": {
                       "seq": [
                         {
-                          "candidates": {
+                          "select": {
                             "bind_key": "fail_choice",
                             "options": [
                               "horror",
@@ -3590,7 +3606,7 @@
           "then": {
             "seq": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "shadow_choice",
                   "options": [
                     "spend_clue",
@@ -3960,7 +3976,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_location",
           "any_of": [
             {
@@ -5204,7 +5220,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -5258,7 +5274,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -5274,7 +5290,7 @@
         }
       },
       {
-        "candidates": {
+        "select": {
           "bind_key": "heal_choice",
           "options": [
             "damage",
@@ -5558,7 +5574,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -5697,7 +5713,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -5979,7 +5995,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "divert_enemy",
           "filter": {
             "entity": "enemy",
@@ -6120,7 +6136,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -6371,7 +6387,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_item",
           "filter": {
             "entity": "card",
@@ -6673,7 +6689,7 @@
           "left": {
             "group": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "disengage_choice",
                   "options": [
                     "disengage",
@@ -6713,67 +6729,60 @@
           "right": {
             "group": [
               {
-                "candidates": {
-                  "bind_key": "move_choice",
-                  "options": [
-                    "move",
-                    "skip"
-                  ]
+                "select": {
+                  "bind_key": "picked_location",
+                  "optional": true,
+                  "filter": {
+                    "entity": "location",
+                    "shortest_distance_eq": {
+                      "to": {
+                        "each_in": {
+                          "entity": "location",
+                          "at": {
+                            "ref": "performing"
+                          }
+                        }
+                      },
+                      "equals": {
+                        "lit": 1
+                      }
+                    }
+                  }
                 }
               },
               {
                 "if": {
                   "pred": {
-                    "eq": [
-                      {
-                        "memory": {
-                          "key": "move_choice"
+                    "cmp": {
+                      "left": {
+                        "count": {
+                          "set": {
+                            "memory": {
+                              "key": "picked_location"
+                            }
+                          }
                         }
                       },
-                      {
-                        "lit": "move"
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
                       }
-                    ]
+                    }
                   },
                   "then": {
-                    "seq": [
-                      {
-                        "candidates": {
-                          "bind_key": "picked_location",
-                          "filter": {
-                            "entity": "location",
-                            "shortest_distance_eq": {
-                              "to": {
-                                "each_in": {
-                                  "entity": "location",
-                                  "at": {
-                                    "ref": "performing"
-                                  }
-                                }
-                              },
-                              "equals": {
-                                "lit": 1
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "flow": {
-                          "flow_id": "seq.effect.move",
-                          "env": {
-                            "move_kind": "move",
-                            "subject_kind": "investigator",
-                            "subject": "performing",
-                            "destination": {
-                              "memory": {
-                                "key": "picked_location"
-                              }
-                            }
+                    "flow": {
+                      "flow_id": "seq.effect.move",
+                      "env": {
+                        "move_kind": "move",
+                        "subject_kind": "investigator",
+                        "subject": "performing",
+                        "destination": {
+                          "memory": {
+                            "key": "picked_location"
                           }
                         }
                       }
-                    ]
+                    }
                   },
                   "else": {
                     "pass": null
@@ -7260,7 +7269,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -7347,7 +7356,7 @@
     },
     "costs": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "discard_card",
           "filter": {
             "entity": "card",
@@ -7522,7 +7531,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -7610,7 +7619,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -7683,7 +7692,7 @@
           "then": {
             "group": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "play_choice",
                   "options": [
                     "spend_and_play",
@@ -7928,7 +7937,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "target_deck",
           "any_of": [
             {
@@ -8059,7 +8068,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "target_deck",
           "any_of": [
             {
@@ -8362,7 +8371,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_spell",
           "filter": {
             "entity": "card",
@@ -8552,7 +8561,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -9400,7 +9409,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -9567,7 +9576,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -10038,7 +10047,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_investigator",
           "filter": {
             "entity": "investigator",
@@ -10054,7 +10063,7 @@
         }
       },
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_skill",
           "options": [
             "skill_willpower",
@@ -10166,7 +10175,7 @@
           "right": {
             "group": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "picked_location",
                   "filter": {
                     "entity": "location",
@@ -10263,7 +10272,7 @@
           "right": {
             "group": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "picked_location",
                   "filter": {
                     "entity": "location",
@@ -10371,7 +10380,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -10600,7 +10609,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -10764,7 +10773,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -10949,7 +10958,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -11117,7 +11126,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "picked_enemy",
           "filter": {
             "entity": "enemy",
@@ -11311,23 +11320,113 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.effect.discard_card",
-          "env": {
-            "from": "hand",
-            "investigator": "controller",
-            "keep": 1,
-            "destination": {
-              "each_in": {
-                "entity": "region",
-                "zones": [
-                  "investigator_discard"
-                ],
-                "host": {
-                  "ref": "controller"
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": {
+                    "each_in": {
+                      "entity": "card",
+                      "in": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "hand"
+                          ],
+                          "host": {
+                            "ref": "controller"
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
+              },
+              "op": "gt",
+              "right": {
+                "lit": 1
               }
             }
+          },
+          "then": {
+            "seq": [
+              {
+                "select": {
+                  "bind_key": "discard_cards",
+                  "quantity": {
+                    "exact": {
+                      "sub": [
+                        {
+                          "count": {
+                            "set": {
+                              "each_in": {
+                                "entity": "card",
+                                "in": {
+                                  "each_in": {
+                                    "entity": "region",
+                                    "zones": [
+                                      "hand"
+                                    ],
+                                    "host": {
+                                      "ref": "controller"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "lit": 1
+                        }
+                      ]
+                    }
+                  },
+                  "filter": {
+                    "entity": "card",
+                    "in": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "hand"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.discard_card",
+                  "env": {
+                    "from": "hand",
+                    "cards": {
+                      "memory": {
+                        "key": "discard_cards"
+                      }
+                    },
+                    "destination": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "investigator_discard"
+                        ],
+                        "host": {
+                          "ref": "controller"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "empty": null
           }
         }
       }
@@ -12046,7 +12145,7 @@
                               "then": {
                                 "seq": [
                                   {
-                                    "candidates": {
+                                    "select": {
                                       "bind_key": "wrath_choice",
                                       "options": [
                                         "discard_card",
@@ -12071,7 +12170,7 @@
                                       "then": {
                                         "seq": [
                                           {
-                                            "candidates": {
+                                            "select": {
                                               "bind_key": "picked_card",
                                               "filter": {
                                                 "entity": "card",
@@ -12437,7 +12536,7 @@
                         "then": {
                           "seq": [
                             {
-                              "candidates": {
+                              "select": {
                                 "bind_key": "picked_asset",
                                 "filter": {
                                   "entity": "card",
@@ -12661,7 +12760,7 @@
           "then": {
             "seq": [
               {
-                "candidates": {
+                "select": {
                   "bind_key": "nearest_cultist",
                   "filter": {
                     "entity": "enemy",
@@ -12800,7 +12899,7 @@
                             "right": {
                               "group": [
                                 {
-                                  "candidates": {
+                                  "select": {
                                     "bind_key": "picked_location",
                                     "filter": {
                                       "entity": "location",
@@ -12910,7 +13009,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "door_skill",
           "options": [
             "combat",
@@ -13075,7 +13174,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "power_choice",
           "options": [
             "draw_and_doom",
@@ -13390,12 +13489,39 @@
     "limit": "unlimited",
     "costs": [
       {
+        "select": {
+          "bind_key": "discard_cards",
+          "quantity": {
+            "exact": {
+              "lit": 4
+            }
+          },
+          "filter": {
+            "entity": "card",
+            "in": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "ref": "triggerer"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
         "flow": {
           "flow_id": "seq.effect.discard_card",
           "env": {
             "from": "hand",
-            "investigator": "triggerer",
-            "amount": 4,
+            "cards": {
+              "memory": {
+                "key": "discard_cards"
+              }
+            },
             "destination": {
               "each_in": {
                 "entity": "region",
@@ -13785,7 +13911,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "agenda_choice",
           "options": [
             "all_discard_random",
@@ -14113,7 +14239,7 @@
                 "then": {
                   "seq": [
                     {
-                      "candidates": {
+                      "select": {
                         "bind_key": "ghoul_step",
                         "filter": {
                           "entity": "location",
@@ -15100,7 +15226,7 @@
     "costs": [],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "res_choice",
           "options": [
             "R1",
@@ -15499,7 +15625,7 @@
     ],
     "effects": [
       {
-        "candidates": {
+        "select": {
           "bind_key": "ritual_skill",
           "options": [
             "willpower",

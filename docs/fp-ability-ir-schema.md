@@ -537,17 +537,18 @@ EffIr =
   | Repeat { until: Cond, body: EffectBody }  // 每次先执行 body，再检查 until。until 为真则停。body ≥1。起手/调度：until 为手牌张数达到要求，或这次抽牌后牌库与弃牌堆仍双空。双空不得在调用 seq.draw 前成立而跳过抽牌
   | Query { bind_key, val: Val }
   // 求值 `val`（Val 读头，含集合），写入 `memory[bind_key]`。不是候选，不 Ask，不确认。
-  // 中间集合查询用本节点。`Candidates` 只用于最终要确认的目的地 / 目标集。
-  | Candidates { bind_key, spec: CandidatesIr }
-  // 只算候选集。卡牌、关键词、框架规则在此写出**最终要确认**的集合；**不**写 Ask、自动确认或 dry-run。
-  // 中间集合走 `Query`，不走 `Candidates`。
+  // 中间集合查询用本节点。`Select` 只用于最终要确认的目标选取 / 选项枚举 / 点数分摊。
+  | Select {
+      bind_key,
+      mode?: "pick" | "assign",           // 默认 "pick"（可省）；"assign" 产出 AmountPlan
+      quantity?: QuantityIr,              // 默认 { exact: { lit: 1 } }（可省）；assign 必填
+      optional?: bool,                    // 默认 false（可省）；允许空选/放弃（不触发零候选失败且永不自动确认非空）
+      spec: CandidatesIr                  // filter | any_of | options（assign 禁 options）
+    }
+  // 取代旧节点 `Candidates`：直接承载选取基数、可选性与分摊上限/总额。文本 IR 不写 `Ask`。
+  // QuantityIr = { exact: Val } | { min: Val, max?: Val }（range 缺 max 表示无上限 `*`；assign 必须带 max）。
   | Ask { ask_id, kind, bind_key, max_total?: i32, cont: EffIr }
-  // Ask **不再**拥有候选 filter。`bind_key` 对齐前一条 `Candidates`。
-  // 既有确认：Ask 只因可能多目标；零候选 dry-run 失败；恰一候选自动确认并绑定 `memory`。
-  // `choose_cards` 可选子集允许确认空选。调度 `mulligan_cards`、投入 `committed` 属此类。空选不是零候选。
-  // 确认只作用于需要选择的最终候选集，不作用于 `Query` 绑定的中间集合。
-  // `max_total`：`assign_amount` 点数上限（纸面 *up to N*）。Ask 约束份额；**不是** flow env。
-  // **禁**把 `candidates` / filter / `any_of` / `options` 嵌进 Ask。
+  // 仅旧手写 JSON 兼容保留；文本编译装载形禁写 `Ask`，由 `Select` 驱动运行时确认。
   // 发起方结算 **only** on `flow` `seq.skill_test` 的 `inserts` (**ban** 其它 flow 的 inserts / nested `"st7"` / `env.st7_plan`)
   // Success / fail are **conditions** inside `in_st_7_batch`, not insert names.
 CandidatesIr = Filter(CandidateFilter) | AnyOf [CandidateFilter] | Options [String]
@@ -588,7 +589,7 @@ CandidateFilter = {
 // 巡逻一步：`at: connecting_to(当前地点)` ∧ `in: connected_to(已选目标)` ∧ `shortest_distance_eq` 当前最短距 − 1。
 // **禁** `unique`。恰一成员走既有确认：自动确认并绑定 `memory`，再读该指称。Ask 只因可能多目标。
 // **禁** `blocked_move`：卡面阻挡是否改图 / 是否只挡迈步，见地点图开放项。
-// 01684 = hook `seq.effect.deal` **WOULD** + `Candidates` filter `amount_leg`/`in: step.legs`/`controlled_by: controller` + 确认 `assign_amount` + Ask `max_total: 5`；份额由 AmountPlan Assign 确认。翻译写 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）；handler 按份额减少已分配点数，翻译层不写 reduce / inner。env：`target_kind`、`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
+// 01684 = hook `seq.effect.deal` **WOULD** + `Select(mode: assign, quantity: 0..5, optional: true)` filter `amount_leg`/`in: step.legs`/`controlled_by: controller`；份额由 AmountPlan Assign 确认。翻译写 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）；handler 按份额减少已分配点数，翻译层不写 reduce / inner。env：`target_kind`、`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -610,7 +611,7 @@ CandidateFilter = {
 | `And` | 两侧 + After 整组优先 | 例：`{ "and": { "left": {flow}, "right": {flow} } }` |
 | `If` | `If { pred, then, else }` | pred 用 `Cond`；求值只读世界 |
 | `Query` | 集合 / 读头查询 | `{ "query": { "bind_key", "val" } }`。求值 Val 并绑定 `memory`；**不是**候选；不 Ask |
-| `Candidates` | 候选集 | `{ "candidates": { "bind_key", "filter" \| "any_of" \| "options" } }`。只算**最终要确认**的集合；**禁**把 filter 写进 Ask；**禁**用本节点绑定中间查询集合 |
+| `Select` | 目标选取 / 分摊 | `{ "select": { "bind_key", "mode"?, "quantity"?, "optional"?, "filter" \| "any_of" \| "options" } }`。取代旧 `Candidates`，直接承载选取基数（`exact` / `min..max` / `any`）、可选性（`optional`）与分摊总额/上限（`mode: "assign"`）；**禁**用本节点绑定中间查询集合 |
 | `Ask` | `Ask { … }` | 确认：`kind` + bind/cont；**无** `candidates`。**无**短语 `candidates_spec`；**无** `default_spec`。`assign_amount` 上限用 **`max_total`**。只因可能多目标才真正询问 |
 
 ### 5.0 §Then / §And（Grimoire 连接词 · 一等）
@@ -1247,3 +1248,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-25 | 反查改走集合查询。`location at` 反查所在地点。`controls` 反查控制者。威胁区写 `region in threat_area host …`。一跳写 `distance_to == 1`。 |
 | 2026-12-27 | 按 [fp-named-sequence-table.md](fp-named-sequence-table.md) 清空全部 24 条未入闭集/残留 `seq.*`：14 条 `seq.setup.*` 收成单一信封 `seq.setup` + 具名步；`seq.scenario.trigger_resolution` 合并入 `seq.scenario.resolution`；删 `seq.act_agenda.resolve_back` / `seq.campaign.resolve_outcome` / `seq.effect.reveal` / `seq.effect.cancel_damage_horror` / `seq.effect.look_at` / `seq.effect.suffer_trauma` / `seq.effect.modify_xp` / `seq.effect.modify_chaos_token`，分别收敛至已有闭集序列与原语（`set_face` / `chronicle_log` / `register` / `seq.interrupt.cancel` / `seq.effect.search`），编译器 `FLOW_IDS` 与命名序列表严格 1:1（42 条）。 |
 | 2026-12-27 | 补齐编译与装载静态校验缺漏：消除未绑定裸标识符静默降级为 `lit`（全量区分已绑定变量、闭集枚举与引号字符串；校验 `options(...)` 比较值；自动注册 `bind_key`/`bind_picked`/`bind_cancelled`）；增座位 `lead_investigator`/`current_agenda`/`current_act`；按 `(flow_id, step)` / `primitive` / `seq.skill_test insert` 分帧校验 `step.<field>`、`causing(flow, field)` 及 `hook.step`/`env.step`；退场 `step.actor`/`step.performing` 并修复语料中的帧字段与未绑定引用错误（`01690`/`01686`/`01684`/`01146`/`01507`/`01512`/`01546`/`01117`/`01133`/`01150`/`retaliate`/`alert`/`ENGAGE_AUTO`/`AGENDA_ADVANCE`）。 |
+| 2026-12-27 | `Candidates` 改名并升级为 `Select`（文本 IR `select [optional] [assign] [<Qty>] <name> from <Spec>`，JSON `select` 节点增 `mode?: "pick" \| "assign"`、`quantity?: { exact } \| { min, max? }`、`optional?: bool`），彻底补回先前去掉 `Ask` 后丢失的选取基数、可选性与分摊上限/总额语义（修复 `01684`/`01685`/`DEAL`/`UPKEEP_4_5`/`MULLIGAN`/`ST_2`/`01581`/`01138`/`01596`，并在 `seq.effect.discard_card` 禁用旧键 `keep`）。 |
