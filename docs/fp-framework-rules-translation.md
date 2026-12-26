@@ -29,9 +29,9 @@
 
 | id | 原文锚 | kind | 命名流程 |
 |---|---|---|---|
-| `SETUP_FORBID` | 游戏设置期间禁显现与反应 | `forced` | `seq.setup.choose_investigators` |
-| `SETUP_01`…`SETUP_14` | Setup 1–14 | `forced` | `seq.setup.*` |
-| `SETUP_LIFT` | 卸下设置禁令后开局显现 | `forced` | `seq.setup.game_begins` |
+| `SETUP_FORBID` | 游戏设置期间禁显现与反应 | `forced` | `seq.setup`（具名步 `choose_investigators`） |
+| `SETUP_01`…`SETUP_14` | Setup 1–14 | `forced` | `seq.setup`（具名步 `choose_investigators`…`game_begins`） |
+| `SETUP_LIFT` | 卸下设置禁令后开局显现 | `forced` | `seq.setup`（具名步 `game_begins`） |
 | `MYTHOS_1_1`…`1_5` | 神话 1.1–1.5 | `forced` | `seq.mythos` · `seq.mythos.*` · `seq.draw` |
 | `INV_2_1`…`2_3` | 调查 2.1–2.3 | `forced` | `seq.investigation`（具名步 `phase_begins` / `turn_begins` / `take_action` / `turn_ends`） |
 | `ENEMY_3_1`…`3_4` | 敌人 3.1–3.4 | `forced` | `seq.enemy` · `seq.enemy` |
@@ -57,14 +57,15 @@
 
 ### SETUP_FORBID · 游戏设置期间禁显现与反应 · `forced`
 
-游戏设置期间禁止显现和反应能力触发。本手续订 `(seq.setup.choose_investigators, when)`，在 Setup 1 开始时挂上 gate。寿命 `while_setup`：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不卸 gate。卸下见 `SETUP_LIFT`。
+游戏设置期间禁止显现和反应能力触发。本手续订 `(seq.setup, step: choose_investigators, when)`，在 Setup 1 开始时挂上 gate。寿命 `while_setup`：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不卸 gate。卸下见 `SETUP_LIFT`。
 
 ```json
 {
   "ability_id": "framework:setup_forbid",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.choose_investigators",
+    "flow_id": "seq.setup",
+    "step": "choose_investigators",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -100,14 +101,15 @@
 
 > 1. Choose investigators. Each player chooses an investigator and places that investigator’s card in their play area. (Note that players must each choose a different investigator to play.)
 
-每位玩家从本剧本该玩家可选、且尚未放置的调查员卡里选定一名，放入自己的场面。放置后，after 窗开火该调查员订在 `(seq.setup.choose_investigators, after)` 上的 setup 能力。框架不另加空 after 单元，也不调用 `seq.perform`。
+每位玩家从本剧本该玩家可选、且尚未放置的调查员卡里选定一名，放入自己的场面。放置后，after 窗开火该调查员订在 `(seq.setup, step: choose_investigators, after)` 上的 setup 能力。框架不另加空 after 单元，也不调用 `seq.perform`。
 
 ```json
 {
   "ability_id": "framework:setup_01",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.choose_investigators",
+    "flow_id": "seq.setup",
+    "step": "choose_investigators",
     "slot": "resolve"
   },
   "condition": {
@@ -159,7 +161,7 @@
 }
 ```
 
-有 Setup 正文时，该调查员卡自己的强制能力订 `on seq.setup.choose_investigators after`，`when controller_of(subject) == controller`，正文是 Setup 段译出的效果组合。Revised Core 01501–01505 没有 Setup 正文，本版不装这条能力。
+有 Setup 正文时，该调查员卡自己的强制能力订 `on seq.setup step choose_investigators after`，`when controller_of(subject) == controller`，正文是 Setup 段译出的效果组合。Revised Core 01501–01505 没有 Setup 正文，本版不装这条能力。
 
 ### SETUP_02 · 放置创伤 · `forced`
 
@@ -172,7 +174,8 @@
   "ability_id": "framework:setup_02",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.apply_trauma",
+    "flow_id": "seq.setup",
+    "step": "apply_trauma",
     "slot": "resolve"
   },
   "condition": {
@@ -240,7 +243,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_03",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.choose_lead",
+    "flow_id": "seq.setup",
+    "step": "choose_lead",
     "slot": "resolve"
   },
   "condition": {
@@ -283,7 +287,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_04",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.shuffle_investigator_decks",
+    "flow_id": "seq.setup",
+    "step": "shuffle_investigator_decks",
     "slot": "resolve"
   },
   "condition": {
@@ -343,7 +348,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_05",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.assemble_token_pool",
+    "flow_id": "seq.setup",
+    "step": "assemble_token_pool",
     "slot": "resolve"
   },
   "condition": {
@@ -388,7 +394,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_06",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.assemble_chaos_bag",
+    "flow_id": "seq.setup",
+    "step": "assemble_chaos_bag",
     "slot": "resolve"
   },
   "condition": {
@@ -398,11 +405,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.campaign.resolve_outcome",
-        "env": {
-          "entry": "chaos_bag_setup"
-        }
+      "chronicle_log": {
+        "text": "chaos_bag_setup"
       }
     }
   ]
@@ -420,7 +424,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_07",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.starting_resources",
+    "flow_id": "seq.setup",
+    "step": "starting_resources",
     "slot": "resolve"
   },
   "condition": {
@@ -461,7 +466,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_08",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.opening_hands",
+    "flow_id": "seq.setup",
+    "step": "opening_hands",
     "slot": "resolve"
   },
   "condition": {
@@ -496,7 +502,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_09",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.read_intro",
+    "flow_id": "seq.setup",
+    "step": "read_intro",
     "slot": "resolve"
   },
   "condition": {
@@ -506,11 +513,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.campaign.resolve_outcome",
-        "env": {
-          "entry": "scenario_intro"
-        }
+      "chronicle_log": {
+        "text": "scenario_intro"
       }
     }
   ]
@@ -530,7 +534,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_10",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.scenario_setup",
+    "flow_id": "seq.setup",
+    "step": "scenario_setup",
     "slot": "resolve"
   },
   "condition": {
@@ -540,11 +545,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.campaign.resolve_outcome",
-        "env": {
-          "entry": "scenario_setup"
-        }
+      "chronicle_log": {
+        "text": "scenario_setup"
       }
     }
   ]
@@ -564,7 +566,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_11",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.set_agenda_deck",
+    "flow_id": "seq.setup",
+    "step": "set_agenda_deck",
     "slot": "resolve"
   },
   "condition": {
@@ -628,7 +631,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_12",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.set_act_deck",
+    "flow_id": "seq.setup",
+    "step": "set_act_deck",
     "slot": "resolve"
   },
   "condition": {
@@ -692,7 +696,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_13",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.place_reference",
+    "flow_id": "seq.setup",
+    "step": "place_reference",
     "slot": "resolve"
   },
   "condition": {
@@ -756,7 +761,8 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
   "ability_id": "framework:setup_14",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.game_begins",
+    "flow_id": "seq.setup",
+    "step": "game_begins",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -777,14 +783,15 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
 
 ### SETUP_LIFT · 卸下设置禁令后开局显现 · `forced`
 
-Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.game_begins, after)`。正文用 Then：先卸下 `while_setup`，再按玩家顺序结算手里的显现。开局显现写在卸下之后，不另订一条相同 after 钩。不订 `seq.enter_hand`，也不走抽出后的入手显现路径。
+Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, step: game_begins, after)`。正文用 Then：先卸下 `while_setup`，再按玩家顺序结算手里的显现。开局显现写在卸下之后，不另订一条相同 after 钩。不订 `seq.enter_hand`，也不走抽出后的入手显现路径。
 
 ```json
 {
   "ability_id": "framework:setup_lift",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.setup.game_begins",
+    "flow_id": "seq.setup",
+    "step": "game_begins",
     "slot": "after",
     "timing_word": "after"
   },
@@ -1126,33 +1133,44 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
             {
               "then": {
                 "before": {
-                  "flow": {
-                    "flow_id": "seq.act_agenda.resolve_back",
-                    "env": {
-                      "kind": "agenda"
-                    }
+                  "set_face": {
+                    "card": "current_agenda",
+                    "face": "b"
                   }
                 },
                 "then": {
-                  "and": {
-                    "left": {
-                      "move_card": {
-                        "card": "current_agenda",
-                        "to": "removed_from_game"
+                  "then": {
+                    "before": {
+                      "flow": {
+                        "flow_id": "seq.perform",
+                        "env": {
+                          "card": "current_agenda",
+                          "ability_kind": "forced"
+                        }
                       }
                     },
-                    "right": {
-                      "then": {
-                        "before": {
-                          "set_face": {
-                            "card": "next_agenda",
-                            "face": "a"
+                    "then": {
+                      "and": {
+                        "left": {
+                          "move_card": {
+                            "card": "current_agenda",
+                            "to": "removed_from_game"
                           }
                         },
-                        "then": {
-                          "move_card": {
-                            "card": "next_agenda",
-                            "to": "current_agenda"
+                        "right": {
+                          "then": {
+                            "before": {
+                              "set_face": {
+                                "card": "next_agenda",
+                                "face": "a"
+                              }
+                            },
+                            "then": {
+                              "move_card": {
+                                "card": "next_agenda",
+                                "to": "current_agenda"
+                              }
+                            }
                           }
                         }
                       }
@@ -1206,33 +1224,44 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
             {
               "then": {
                 "before": {
-                  "flow": {
-                    "flow_id": "seq.act_agenda.resolve_back",
-                    "env": {
-                      "kind": "act"
-                    }
+                  "set_face": {
+                    "card": "current_act",
+                    "face": "b"
                   }
                 },
                 "then": {
-                  "and": {
-                    "left": {
-                      "move_card": {
-                        "card": "current_act",
-                        "to": "removed_from_game"
+                  "then": {
+                    "before": {
+                      "flow": {
+                        "flow_id": "seq.perform",
+                        "env": {
+                          "card": "current_act",
+                          "ability_kind": "forced"
+                        }
                       }
                     },
-                    "right": {
-                      "then": {
-                        "before": {
-                          "set_face": {
-                            "card": "next_act",
-                            "face": "a"
+                    "then": {
+                      "and": {
+                        "left": {
+                          "move_card": {
+                            "card": "current_act",
+                            "to": "removed_from_game"
                           }
                         },
-                        "then": {
-                          "move_card": {
-                            "card": "next_act",
-                            "to": "current_act"
+                        "right": {
+                          "then": {
+                            "before": {
+                              "set_face": {
+                                "card": "next_act",
+                                "face": "a"
+                              }
+                            },
+                            "then": {
+                              "move_card": {
+                                "card": "next_act",
+                                "to": "current_act"
+                              }
+                            }
                           }
                         }
                       }
@@ -1249,7 +1278,7 @@ Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.ga
 }
 ```
 
-背面写 `(→R#)` 时，背面结算 nest `seq.scenario.trigger_resolution`。场景推进同核，命名流程 `seq.advance`，默认入口是花费线索的卡面/场景能力，不是本阈值步。
+背面写 `(→R#)` 时，背面结算调用 `seq.scenario.resolution`。场景推进同核，命名流程 `seq.advance`，默认入口是花费线索的卡面/场景能力，不是本阈值步。
 
 ### MYTHOS_1_4 · 每位抽取遭遇 · `forced`
 
@@ -2333,15 +2362,14 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                 {
                   "and": {
                     "left": {
-                      "flow": {
-                        "flow_id": "seq.effect.suffer_trauma",
-                        "env": {
-                          "kind": "mental",
-                          "amount": 1,
-                          "investigator": {
-                            "step": "investigator"
-                          }
-                        }
+                      "register": {
+                        "lifetime": "while_in_campaign",
+                        "bearer": {
+                          "step": "investigator"
+                        },
+                        "stat": "mental_trauma",
+                        "op": "add",
+                        "value": 1
                       }
                     },
                     "right": {
@@ -3199,13 +3227,11 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           ]
         },
         "then": {
-          "flow": {
-            "flow_id": "seq.effect.reveal",
-            "env": {
-              "card": {
-                "step": "subject"
-              }
-            }
+          "set_face": {
+            "card": {
+              "step": "subject"
+            },
+            "face": "faceup"
           }
         },
         "else": {
@@ -6238,7 +6264,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
             },
             "then": {
               "flow": {
-                "flow_id": "seq.scenario.trigger_resolution",
+                "flow_id": "seq.scenario.resolution",
                 "env": {
                   "resolution": "NO_RESOLUTION"
                 }
@@ -6396,7 +6422,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "ability_id": "framework:resolution",
   "ability_kind": "forced",
   "hook": {
-    "flow_id": "seq.scenario.trigger_resolution",
+    "flow_id": "seq.scenario.resolution",
     "slot": "resolve"
   },
   "condition": {
@@ -6406,12 +6432,9 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.campaign.resolve_outcome",
-        "env": {
-          "resolution": {
-            "step": "resolution"
-          }
+      "chronicle_log": {
+        "text": {
+          "step": "resolution"
         }
       }
     }
@@ -6425,16 +6448,14 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
 
 | `flow_id` | 单元 |
 |---|---|
-| `seq.setup.*` | SETUP_01–14 |
-| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 各阶段 begins/ends |
+| `seq.setup`（具名步 `choose_investigators`…`game_begins`） | SETUP_FORBID / SETUP_01–14 / SETUP_LIFT |
+| `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 各阶段 begins/ends 与阶段具名步 |
 | 一轮游标 | 轮始指向阶段信封；轮末 = 维护结束 |
 | `seq.mythos` 具名步 `place_doom` | 1.2 搬毁灭标记 |
 | `seq.mythos.check_doom_threshold` | 1.3 |
-| `seq.advance` / `seq.advance` | 推进核 |
-| `seq.act_agenda.resolve_back` | 背面结算 |
+| `seq.advance` | 推进核（翻面 `set_face` + `seq.perform`） |
 | `seq.draw` | 抽牌。来源由这次指示给出。抽出后加入手牌。加入手牌是这次抽牌的一部分。不另订抽出后后续 |
 | `seq.mulligan` | 调度。参数 `investigator` / `amount` |
-| `seq.effect.defeat` | 双空击败 |
 | `seq.enter_hand` | 入手 / 显现触发入口。有显现则调用 `seq.initiation`。`forbid_revelation` 挂在这次发起上 |
 | `seq.perform` | 发起内结算体。先付费，再借机，再 `resolve_effects`。显现同一次只扣一次 `limit` |
 | `seq.initiation` | 发起。先读 gate；挂上则不发起、不计 `limit`。通过后按剩余次数发起并扣次 |
@@ -6443,13 +6464,10 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
 | 结算区后续 | 订 `(seq.perform, after)`。结算后仍停在 `limbo` 时处理 |
 | `seq.encounter.spawn` | 生成 |
 | `seq.engage` | 接战核 |
-| `seq.enemy` | 敌人 3.2 |
-| `seq.enemy` | 敌人 3.3 |
+| `seq.enemy`（具名步 `hunters_move` / `enemies_attack`） | 敌人 3.2 / 3.3 |
 | `seq.enemy.attack` | 敌人攻击 |
-| `seq.initiation` | 基本行动外壳 |
 | `seq.skill_test` 与 `st_*` | 检定 |
-| `seq.effect.gain_action` | 回合开始获得行动 |
 | `seq.effect.deal` | 伤害 / 恐惧 |
-| `seq.effect.defeat` / `seq.defeat.leave_play` | 击败 / 退场 |
+| `seq.effect.defeat` | 击败（含退场与双空击败） |
 | `seq.investigator.eliminate` | 淘汰 |
-| `seq.scenario.trigger_resolution` | 结局 |
+| `seq.scenario.resolution` | 剧本结局（含 `NO_RESOLUTION` 与具体 `R#`） |

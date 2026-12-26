@@ -9,29 +9,6 @@
 > **区名**：移牌目的地写具体区或席位区域（如 `step.investigator.hand`、`controller.threat_area`）。场上写 `play_area`。`in_play` / `out_of_play` 不是区名，不写进 `move_card` 的 `to`。`doom_in_play` / `clear_all_in_play` 是标记集合名，不是区。过渡区写 `transit`。起手弱点子区写 `opening_weakness`（席位区域 `E.opening_weakness`）。调度旁置写 `mulligan_aside`（席位区域 `E.mulligan_aside`）。结算区写 `limbo`。席位区域写 `E.hand` / `E.deck` / `E.discard` / `E.threat_area`（等价于 `region in <区> host E`），查出的是区域对象。
 
 
-## 尚未收入闭集的流程 id
-
-下列 id 仍出现在本版源程序中，与活文档同源；本版不另铸闭集条目。
-
-- `seq.setup.choose_investigators`
-- `seq.setup.apply_trauma`
-- `seq.setup.choose_lead`
-- `seq.setup.shuffle_investigator_decks`
-- `seq.setup.assemble_token_pool`
-- `seq.setup.assemble_chaos_bag`
-- `seq.campaign.resolve_outcome`
-- `seq.setup.starting_resources`
-- `seq.setup.opening_hands`
-- `seq.setup.read_intro`
-- `seq.setup.scenario_setup`
-- `seq.setup.set_agenda_deck`
-- `seq.setup.set_act_deck`
-- `seq.setup.place_reference`
-- `seq.setup.game_begins`
-- `seq.effect.reveal`
-- `seq.act_agenda.resolve_back`
-- `seq.scenario.trigger_resolution`
-
 ---
 
 ## 目录
@@ -114,11 +91,11 @@
 
 ## SETUP_FORBID · 游戏设置期间禁显现与反应 · `forced`
 
-游戏设置期间禁止显现和反应能力触发。本手续订 `(seq.setup.choose_investigators, when)`，在 Setup 1 开始时挂上 gate。寿命 `while_setup`：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不卸 gate。卸下见 `SETUP_LIFT`。
+游戏设置期间禁止显现和反应能力触发。本手续订 `(seq.setup, step: choose_investigators, when)`，在 Setup 1 开始时挂上 gate。寿命 `while_setup`：Setup 1 开始到 Setup 14「游戏开始时」结束。寿命本身不卸 gate。卸下见 `SETUP_LIFT`。
 
 ```text
 ability framework:setup_forbid : forced {
-  on seq.setup.choose_investigators when
+  on seq.setup step choose_investigators when
 
   effects {
     register(
@@ -142,13 +119,13 @@ ability framework:setup_forbid : forced {
 
 选定调查员，不是只移一张牌。每位玩家是本单元的 `controller`。候选池是本剧本该玩家可选的调查员卡 `campaign_investigator_cards`：剧本进行中已登记且未阵亡、未发疯的那一名；尚未登记或须换人时，是本场仍可选、且未在本剧本阵亡或发疯的调查员卡。不是收藏里每一张类型为调查员的牌，也不是已经放入场面的调查员。确认后，该卡进入该玩家的场面。
 
-放置完成后，本手续进入 after。after 窗开火订在 `(seq.setup.choose_investigators, after)` 上的卡面能力。该调查员自己的 setup 就是订这条 after 的强制能力；框架不另加 after 单元，也不调用 `seq.perform`。
+放置完成后，本手续进入 after。after 窗开火订在 `(seq.setup, step: choose_investigators, after)` 上的卡面能力。该调查员自己的 setup 就是订这条 after 的强制能力；框架不另加 after 单元，也不调用 `seq.perform`。
 
-有 Setup 正文的调查员卡，setup 是该卡自己的强制能力：`on seq.setup.choose_investigators after`，`when subject.controller == controller`，`effects` 是该卡 Setup 段译出的效果组合，与其它卡面强制能力同形。Revised Core 已查 01501 Roland Banks、01502 Daisy Walker、01503 "Skids" O'Toole、01504 Agnes Baker、01505 Wendy Adams：没有 Setup 正文，本版不装调查员 setup 能力，也不写假正文。没有订户时，after 窗没有 setup 可跑。
+有 Setup 正文的调查员卡，setup 是该卡自己的强制能力：`on seq.setup step choose_investigators after`，`when subject.controller == controller`，`effects` 是该卡 Setup 段译出的效果组合，与其它卡面强制能力同形。Revised Core 已查 01501 Roland Banks、01502 Daisy Walker、01503 "Skids" O'Toole、01504 Agnes Baker、01505 Wendy Adams：没有 Setup 正文，本版不装调查员 setup 能力，也不写假正文。没有订户时，after 窗没有 setup 可跑。
 
 ```text
 ability framework:setup_01 : forced {
-  on seq.setup.choose_investigators resolve
+  on seq.setup step choose_investigators resolve
 
   effects {
     let already_placed = investigator in play_area
@@ -167,7 +144,7 @@ ability framework:setup_01 : forced {
 
 ```text
 ability framework:setup_02 : forced {
-  on seq.setup.apply_trauma resolve
+  on seq.setup step apply_trauma resolve
 
   effects {
     seq.effect.deal(
@@ -197,7 +174,7 @@ Grimoire 写 *for this game*。队长的 Registration 跟剧本走，不跟本�
 
 ```text
 ability framework:setup_03 : forced {
-  on seq.setup.choose_lead resolve
+  on seq.setup step choose_lead resolve
 
   effects {
     candidates lead_investigator from investigator
@@ -220,7 +197,7 @@ ability framework:setup_03 : forced {
 
 ```text
 ability framework:setup_04 : forced {
-  on seq.setup.shuffle_investigator_decks resolve
+  on seq.setup step shuffle_investigator_decks resolve
 
   effects {
     repeat setup_investigator in each(investigator) {
@@ -242,7 +219,7 @@ Grimoire 原文是把伤害、恐惧、线索/毁灭、资源与连接标记放�
 
 ```text
 ability framework:setup_05 : forced {
-  on seq.setup.assemble_token_pool resolve
+  on seq.setup step assemble_token_pool resolve
 
   effects {
     register(
@@ -266,10 +243,10 @@ ability framework:setup_05 : forced {
 
 ```text
 ability framework:setup_06 : forced {
-  on seq.setup.assemble_chaos_bag resolve
+  on seq.setup step assemble_chaos_bag resolve
 
   effects {
-    seq.campaign.resolve_outcome(entry: chaos_bag_setup)
+    chronicle_log(text: "chaos_bag_setup")
   }
 }
 ```
@@ -282,7 +259,7 @@ ability framework:setup_06 : forced {
 
 ```text
 ability framework:setup_07 : forced {
-  on seq.setup.starting_resources resolve
+  on seq.setup step starting_resources resolve
 
   effects {
     seq.effect.gain_resource(amount: 5, investigator: each(investigator))
@@ -302,7 +279,7 @@ ability framework:setup_07 : forced {
 
 ```text
 ability framework:setup_08 : forced {
-  on seq.setup.opening_hands resolve
+  on seq.setup step opening_hands resolve
 
   effects {
     seq.mulligan(
@@ -321,10 +298,10 @@ ability framework:setup_08 : forced {
 
 ```text
 ability framework:setup_09 : forced {
-  on seq.setup.read_intro resolve
+  on seq.setup step read_intro resolve
 
   effects {
-    seq.campaign.resolve_outcome(entry: scenario_intro)
+    chronicle_log(text: "scenario_intro")
   }
 }
 ```
@@ -337,10 +314,10 @@ ability framework:setup_09 : forced {
 
 ```text
 ability framework:setup_10 : forced {
-  on seq.setup.scenario_setup resolve
+  on seq.setup step scenario_setup resolve
 
   effects {
-    seq.campaign.resolve_outcome(entry: scenario_setup)
+    chronicle_log(text: "scenario_setup")
   }
 }
 ```
@@ -353,7 +330,7 @@ ability framework:setup_10 : forced {
 
 ```text
 ability framework:setup_11 : forced {
-  on seq.setup.set_agenda_deck resolve
+  on seq.setup step set_agenda_deck resolve
 
   effects {
     let agenda_cards = agenda in set_aside
@@ -372,7 +349,7 @@ ability framework:setup_11 : forced {
 
 ```text
 ability framework:setup_12 : forced {
-  on seq.setup.set_act_deck resolve
+  on seq.setup step set_act_deck resolve
 
   effects {
     let act_cards = act in set_aside
@@ -391,7 +368,7 @@ ability framework:setup_12 : forced {
 
 ```text
 ability framework:setup_13 : forced {
-  on seq.setup.place_reference resolve
+  on seq.setup step place_reference resolve
 
   effects {
     let reference_card = scenario_reference in set_aside
@@ -410,7 +387,7 @@ ability framework:setup_13 : forced {
 
 ```text
 ability framework:setup_14 : forced {
-  on seq.setup.game_begins when
+  on seq.setup step game_begins when
 
   effects {
     pass
@@ -420,11 +397,11 @@ ability framework:setup_14 : forced {
 
 ## SETUP_LIFT · 卸下设置禁令后开局显现 · `forced`
 
-Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup.game_begins, after)`。正文用 Then：先卸下 `while_setup`，再按玩家顺序结算手里的显现。开局显现写在卸下之后，不另订一条相同 after 钩。不订 `seq.enter_hand`，也不走抽出后的入手显现路径。
+Setup 14「游戏开始时」结束后结算一次。本手续订 `(seq.setup, step: game_begins, after)`。正文用 Then：先卸下 `while_setup`，再按玩家顺序结算手里的显现。开局显现写在卸下之后，不另订一条相同 after 钩。不订 `seq.enter_hand`，也不走抽出后的入手显现路径。
 
 ```text
 ability framework:setup_lift : forced {
-  on seq.setup.game_begins after
+  on seq.setup step game_begins after
 
   effects {
     unregister(lifetime: while_setup)
@@ -538,7 +515,9 @@ ability framework:agenda_advance : forced {
           )
         }
       }
-      seq.act_agenda.resolve_back(kind: agenda)
+      set_face(card: current_agenda, face: b)
+      then
+      seq.perform(card: current_agenda, ability_kind: forced)
       then {
         move_card(card: current_agenda, to: removed_from_game)
         and {
@@ -556,7 +535,9 @@ ability framework:agenda_advance : forced {
           to: "$supply"
         )
       }
-      seq.act_agenda.resolve_back(kind: act)
+      set_face(card: current_act, face: b)
+      then
+      seq.perform(card: current_act, ability_kind: forced)
       then {
         move_card(card: current_act, to: removed_from_game)
         and {
@@ -963,10 +944,12 @@ ability framework:draw_card : forced {
     if step.source == step.investigator.deck && !exists(card in step.investigator.deck) {
       if !exists(card in step.investigator.discard) {
         let empty_reshuffle_horror = false
-        seq.effect.suffer_trauma(
-          kind: mental,
-          amount: 1,
-          investigator: step.investigator
+        register(
+          lifetime: while_in_campaign,
+          bearer: step.investigator,
+          stat: mental_trauma,
+          op: add,
+          value: 1
         )
         and
         seq.effect.defeat(investigator: step.investigator)
@@ -1081,7 +1064,7 @@ ability framework:mulligan : forced {
 `resolve` 按顺序执行四拍（全部在 `after` 之前）：
 
 1. **统一入过渡区**：若牌尚未进入 `transit` 且尚未在 `step.investigator.hand`（例如来自场上/弃牌堆/牌库的非抽牌入手，且未被 `hidden:secret_revelation` 在 `when` 窗提前秘密入手），先移入 `transit`。
-2. **公开揭示**：未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或带印刷显现（`has_revelation == true`）时调用 `seq.effect.reveal`；常规无显现玩家牌不向其他玩家多余揭示。
+2. **公开揭示**：未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或带印刷显现（`has_revelation == true`）时调用物理原语 `set_face(card: subject, face: faceup)`；常规无显现玩家牌不向其他玩家多余揭示。
 3. **发起印刷显现**：`subject.has_revelation == true` 时调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。游戏设置期间由 `forbid_revelation` 拦住，Dilemma 超限时由 `limit_remaining == 0` 拦住；发起成功则进 `limbo` 执行卡面 `on seq.perform resolve` 显现正文，结束仍留 `limbo` 的牌交 `LIMBO_FOLLOW` 收尾。
 4. **滞留过渡区的去向收束**：若牌仍停在 `transit`（无印刷显现、设置期间被拦、超限、或被 01565 取消显现），按规则收束：挂有 `skip_default_g4` → 移入 `step.investigator.hand`；`enemy` → `seq.encounter.spawn`；`treachery` → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余玩家牌（`asset` / `event` / `skill`）→ 移入 `step.investigator.hand`。
 
@@ -1097,7 +1080,7 @@ ability framework:enter_hand : forced {
       && (subject.card_type == enemy
         || subject.card_type == treachery
         || subject.has_revelation == true) {
-      seq.effect.reveal(card: subject)
+      set_face(card: subject, face: faceup)
     }
     if subject.has_revelation == true {
       seq.initiation(
@@ -1853,7 +1836,7 @@ ability framework:eliminate : forced {
     move_card(card: subject, to: removed_from_game)
     then
     if !exists(investigators_in_game) {
-      seq.scenario.trigger_resolution(resolution: NO_RESOLUTION)
+      seq.scenario.resolution(resolution: NO_RESOLUTION)
     } else {
       if subject == lead {
         unregister(
@@ -1908,10 +1891,10 @@ ability framework:reveal_location : forced {
 
 ```text
 ability framework:resolution : forced {
-  on seq.scenario.trigger_resolution resolve
+  on seq.scenario.resolution resolve
 
   effects {
-    seq.campaign.resolve_outcome(resolution: step.resolution)
+    chronicle_log(text: step.resolution)
   }
 }
 ```

@@ -3,7 +3,8 @@
     "ability_id": "framework:setup_forbid",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.choose_investigators",
+      "flow_id": "seq.setup",
+      "step": "choose_investigators",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -35,7 +36,8 @@
     "ability_id": "framework:setup_01",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.choose_investigators",
+      "flow_id": "seq.setup",
+      "step": "choose_investigators",
       "slot": "resolve"
     },
     "condition": {
@@ -89,7 +91,8 @@
     "ability_id": "framework:setup_02",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.apply_trauma",
+      "flow_id": "seq.setup",
+      "step": "apply_trauma",
       "slot": "resolve"
     },
     "condition": {
@@ -144,7 +147,8 @@
     "ability_id": "framework:setup_03",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.choose_lead",
+      "flow_id": "seq.setup",
+      "step": "choose_lead",
       "slot": "resolve"
     },
     "condition": {
@@ -178,7 +182,8 @@
     "ability_id": "framework:setup_04",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.shuffle_investigator_decks",
+      "flow_id": "seq.setup",
+      "step": "shuffle_investigator_decks",
       "slot": "resolve"
     },
     "condition": {
@@ -225,7 +230,8 @@
     "ability_id": "framework:setup_05",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.assemble_token_pool",
+      "flow_id": "seq.setup",
+      "step": "assemble_token_pool",
       "slot": "resolve"
     },
     "condition": {
@@ -261,7 +267,8 @@
     "ability_id": "framework:setup_06",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.assemble_chaos_bag",
+      "flow_id": "seq.setup",
+      "step": "assemble_chaos_bag",
       "slot": "resolve"
     },
     "condition": {
@@ -271,11 +278,8 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.campaign.resolve_outcome",
-          "env": {
-            "entry": "chaos_bag_setup"
-          }
+        "chronicle_log": {
+          "text": "chaos_bag_setup"
         }
       }
     ]
@@ -284,7 +288,8 @@
     "ability_id": "framework:setup_07",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.starting_resources",
+      "flow_id": "seq.setup",
+      "step": "starting_resources",
       "slot": "resolve"
     },
     "condition": {
@@ -312,7 +317,8 @@
     "ability_id": "framework:setup_08",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.opening_hands",
+      "flow_id": "seq.setup",
+      "step": "opening_hands",
       "slot": "resolve"
     },
     "condition": {
@@ -336,7 +342,8 @@
     "ability_id": "framework:setup_09",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.read_intro",
+      "flow_id": "seq.setup",
+      "step": "read_intro",
       "slot": "resolve"
     },
     "condition": {
@@ -346,11 +353,8 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.campaign.resolve_outcome",
-          "env": {
-            "entry": "scenario_intro"
-          }
+        "chronicle_log": {
+          "text": "scenario_intro"
         }
       }
     ]
@@ -359,7 +363,8 @@
     "ability_id": "framework:setup_10",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.scenario_setup",
+      "flow_id": "seq.setup",
+      "step": "scenario_setup",
       "slot": "resolve"
     },
     "condition": {
@@ -369,11 +374,8 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.campaign.resolve_outcome",
-          "env": {
-            "entry": "scenario_setup"
-          }
+        "chronicle_log": {
+          "text": "scenario_setup"
         }
       }
     ]
@@ -382,7 +384,8 @@
     "ability_id": "framework:setup_11",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.set_agenda_deck",
+      "flow_id": "seq.setup",
+      "step": "set_agenda_deck",
       "slot": "resolve"
     },
     "condition": {
@@ -437,7 +440,8 @@
     "ability_id": "framework:setup_12",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.set_act_deck",
+      "flow_id": "seq.setup",
+      "step": "set_act_deck",
       "slot": "resolve"
     },
     "condition": {
@@ -492,7 +496,8 @@
     "ability_id": "framework:setup_13",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.place_reference",
+      "flow_id": "seq.setup",
+      "step": "place_reference",
       "slot": "resolve"
     },
     "condition": {
@@ -547,7 +552,8 @@
     "ability_id": "framework:setup_14",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.game_begins",
+      "flow_id": "seq.setup",
+      "step": "game_begins",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -566,7 +572,8 @@
     "ability_id": "framework:setup_lift",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.setup.game_begins",
+      "flow_id": "seq.setup",
+      "step": "game_begins",
       "slot": "after",
       "timing_word": "after"
     },
@@ -853,33 +860,44 @@
               {
                 "then": {
                   "before": {
-                    "flow": {
-                      "flow_id": "seq.act_agenda.resolve_back",
-                      "env": {
-                        "kind": "agenda"
-                      }
+                    "set_face": {
+                      "card": "current_agenda",
+                      "face": "b"
                     }
                   },
                   "then": {
-                    "and": {
-                      "left": {
-                        "move_card": {
-                          "card": "current_agenda",
-                          "to": "removed_from_game"
+                    "then": {
+                      "before": {
+                        "flow": {
+                          "flow_id": "seq.perform",
+                          "env": {
+                            "card": "current_agenda",
+                            "ability_kind": "forced"
+                          }
                         }
                       },
-                      "right": {
-                        "then": {
-                          "before": {
-                            "set_face": {
-                              "card": "next_agenda",
-                              "face": "a"
+                      "then": {
+                        "and": {
+                          "left": {
+                            "move_card": {
+                              "card": "current_agenda",
+                              "to": "removed_from_game"
                             }
                           },
-                          "then": {
-                            "move_card": {
-                              "card": "next_agenda",
-                              "to": "current_agenda"
+                          "right": {
+                            "then": {
+                              "before": {
+                                "set_face": {
+                                  "card": "next_agenda",
+                                  "face": "a"
+                                }
+                              },
+                              "then": {
+                                "move_card": {
+                                  "card": "next_agenda",
+                                  "to": "current_agenda"
+                                }
+                              }
                             }
                           }
                         }
@@ -933,33 +951,44 @@
               {
                 "then": {
                   "before": {
-                    "flow": {
-                      "flow_id": "seq.act_agenda.resolve_back",
-                      "env": {
-                        "kind": "act"
-                      }
+                    "set_face": {
+                      "card": "current_act",
+                      "face": "b"
                     }
                   },
                   "then": {
-                    "and": {
-                      "left": {
-                        "move_card": {
-                          "card": "current_act",
-                          "to": "removed_from_game"
+                    "then": {
+                      "before": {
+                        "flow": {
+                          "flow_id": "seq.perform",
+                          "env": {
+                            "card": "current_act",
+                            "ability_kind": "forced"
+                          }
                         }
                       },
-                      "right": {
-                        "then": {
-                          "before": {
-                            "set_face": {
-                              "card": "next_act",
-                              "face": "a"
+                      "then": {
+                        "and": {
+                          "left": {
+                            "move_card": {
+                              "card": "current_act",
+                              "to": "removed_from_game"
                             }
                           },
-                          "then": {
-                            "move_card": {
-                              "card": "next_act",
-                              "to": "current_act"
+                          "right": {
+                            "then": {
+                              "before": {
+                                "set_face": {
+                                  "card": "next_act",
+                                  "face": "a"
+                                }
+                              },
+                              "then": {
+                                "move_card": {
+                                  "card": "next_act",
+                                  "to": "current_act"
+                                }
+                              }
                             }
                           }
                         }
@@ -1848,15 +1877,14 @@
                   {
                     "and": {
                       "left": {
-                        "flow": {
-                          "flow_id": "seq.effect.suffer_trauma",
-                          "env": {
-                            "kind": "mental",
-                            "amount": 1,
-                            "investigator": {
-                              "step": "investigator"
-                            }
-                          }
+                        "register": {
+                          "lifetime": "while_in_campaign",
+                          "bearer": {
+                            "step": "investigator"
+                          },
+                          "stat": "mental_trauma",
+                          "op": "add",
+                          "value": 1
                         }
                       },
                       "right": {
@@ -2690,13 +2718,11 @@
             ]
           },
           "then": {
-            "flow": {
-              "flow_id": "seq.effect.reveal",
-              "env": {
-                "card": {
-                  "step": "subject"
-                }
-              }
+            "set_face": {
+              "card": {
+                "step": "subject"
+              },
+              "face": "faceup"
             }
           },
           "else": {
@@ -5416,7 +5442,7 @@
               },
               "then": {
                 "flow": {
-                  "flow_id": "seq.scenario.trigger_resolution",
+                  "flow_id": "seq.scenario.resolution",
                   "env": {
                     "resolution": "NO_RESOLUTION"
                   }
@@ -5556,7 +5582,7 @@
     "ability_id": "framework:resolution",
     "ability_kind": "forced",
     "hook": {
-      "flow_id": "seq.scenario.trigger_resolution",
+      "flow_id": "seq.scenario.resolution",
       "slot": "resolve"
     },
     "condition": {
@@ -5566,12 +5592,9 @@
     "costs": [],
     "effects": [
       {
-        "flow": {
-          "flow_id": "seq.campaign.resolve_outcome",
-          "env": {
-            "resolution": {
-              "step": "resolution"
-            }
+        "chronicle_log": {
+          "text": {
+            "step": "resolution"
           }
         }
       }

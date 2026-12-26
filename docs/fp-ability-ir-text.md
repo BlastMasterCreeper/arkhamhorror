@@ -558,7 +558,7 @@ seq.effect.move(
 `seq.enter_hand`（参数 `card` / `investigator`）是**遭遇显现与玩家/弱点显现的唯一统一入口**（抽牌默认尝试入手，搜寻 `add_to_hand`、01540 放大镜↑、01573 拾荒等非抽牌入手也直接调用本序列，调用方无需手工先移入 `transit`）：
 
 - **`on seq.enter_hand when`**：抽出/尝试入手时点（01565 护身符、险境禁令、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 与无印刷显现时的 `hidden:secret_revelation` 均订此拍，读 `step.investigator` 与 `subject`）。
-- **`on seq.enter_hand resolve`**：先将不在 `transit` 且不在 `step.investigator.hand` 的牌置入 `transit`；再在未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或 `has_revelation == true` 时调用 `seq.effect.reveal`；随后对 `subject.has_revelation == true` 调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`；最后对仍留在 `transit` 的牌按 `skip_default_g4` 移入手牌 / `enemy` 生成 / `treachery` 按 `exists(subject.owner)` 弃置 / 其余玩家牌移入 `step.investigator.hand` 收束。
+- **`on seq.enter_hand resolve`**：先将不在 `transit` 且不在 `step.investigator.hand` 的牌置入 `transit`；再在未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或 `has_revelation == true` 时调用 `set_face(card: subject, face: faceup)` 公开翻面；随后对 `subject.has_revelation == true` 调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`；最后对仍留在 `transit` 的牌按 `skip_default_g4` 移入手牌 / `enemy` 生成 / `treachery` 按 `exists(subject.owner)` 弃置 / 其余玩家牌移入 `step.investigator.hand` 收束。
 - **`on seq.enter_hand after`**：单张入手与显现全部结算完毕后卸下 `while_drawn_card_resolving`（险境）并触发 `surge:redraw`（多张连抽与搜牌弱点均逐张隔离）。
 
 所有卡面 `revelation` 能力（含 `hidden:secret_enter_hand`）统一挂 `on seq.perform resolve`（与 `play` / `action` / `free` 一致，由 `seq.initiation` → `seq.perform` 统一驱动），不再与 `framework:enter_hand` 争抢 `on seq.enter_hand resolve`。

@@ -8,18 +8,6 @@
 > **分母**：有正文 189 = AbilitySpecIr 卡 + grant 挂载。grant 无能力体。生成指示写 `instruction`，不是 grant。
 
 
-## 尚未收入闭集的流程 id
-
-下列 id 仍出现在本版源程序中，与活文档同源；本版不另铸闭集条目。
-
-- `seq.effect.reveal`
-- `seq.effect.cancel_damage_horror`
-- `seq.effect.look_at`
-- `seq.scenario.resolution`
-- `seq.effect.suffer_trauma`
-- `seq.effect.modify_xp`
-- `seq.effect.modify_chaos_token`
-
 ---
 
 ## 目录
@@ -1194,7 +1182,7 @@ ability forced:0 : forced {
   when source in hand
     && controller == active_investigator
   effects {
-    seq.effect.reveal(card: source)
+    set_face(card: source, face: faceup)
     and
     seq.effect.deal(
       kind: horror,
@@ -1286,7 +1274,11 @@ ability play:0 : play {
   when step.target == controller
   effects {
     candidates cancel_shares from amount_leg in step.legs controlled_by controller
-    seq.effect.cancel_damage_horror(amount_plan: cancel_shares, bind_cancelled: cancelled_amount)
+    seq.interrupt.cancel(
+      target_kind: damage_horror,
+      amount_plan: cancel_shares,
+      bind_cancelled: cancelled_amount
+    )
     then
     seq.effect.gain_resource(amount_plan: cancelled_amount, investigator: controller)
   }
@@ -3935,9 +3927,11 @@ ability action:0 : action {
     )
   }
   effects {
-    seq.effect.look_at(
+    candidates target_deck from union(each(investigator).deck, region in encounter_deck)
+    seq.effect.search(
+      mode: look_at,
       investigator: controller,
-      deck_scope: any_investigator_or_encounter,
+      deck: target_deck,
       top: 3,
       reorder: true
     )
@@ -3983,9 +3977,11 @@ ability free:0 : free {
     )
   }
   effects {
-    seq.effect.look_at(
+    candidates target_deck from union(each(investigator).deck, region in encounter_deck)
+    seq.effect.search(
+      mode: look_at,
       investigator: controller,
-      deck_scope: any_investigator_or_encounter,
+      deck: target_deck,
       top: 3,
       reorder: true,
       bind_key: looked_cards
@@ -4295,10 +4291,12 @@ ability forced:0 : forced {
 
   when source.clues >= 1
   effects {
-    seq.effect.suffer_trauma(
-      kind: mental,
-      amount: 1,
-      investigator: controller
+    register(
+      lifetime: while_in_campaign,
+      bearer: controller,
+      stat: mental_trauma,
+      op: add,
+      value: 1
     )
   }
 }
@@ -4439,7 +4437,13 @@ ability forced:0 : forced {
 
   when source.resources < 6
   effects {
-    seq.effect.modify_xp(amount: -2, investigator: controller)
+    register(
+      lifetime: while_in_campaign,
+      bearer: controller,
+      stat: xp,
+      op: add,
+      value: -2
+    )
   }
 }
 ```
@@ -4935,7 +4939,13 @@ ability play:0 : play {
   when performing == controller
     && step.token_modifier < 0
   effects {
-    seq.effect.modify_chaos_token(token: subject, op: negate_negative_to_positive)
+    register(
+      bearer: subject,
+      lifetime: duration,
+      duration: this_skill_test,
+      stat: token_modifier,
+      op: negate
+    )
   }
 }
 ```
@@ -6438,12 +6448,16 @@ ability forced:0 : forced {
       region: encounter_deck,
       from: encounter_discard
     )
-    seq.effect.search(
-      investigator: lead_investigator,
-      deck: encounter_deck,
-      discard_until_trait: Ghoul,
-      outcome: draw
-    )
+    repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Ghoul"]) {
+      seq.effect.discard_card(
+        card: top_card(encounter_deck),
+        destination: encounter_discard
+      )
+    }
+    if exists(enemy in encounter_discard traits ["Ghoul"]) {
+      let drawn_ghoul = enemy in encounter_discard traits ["Ghoul"]
+      seq.enter_hand(card: drawn_ghoul, investigator: lead)
+    }
   }
 }
 ```
@@ -6459,11 +6473,21 @@ ability forced:0 : forced {
   on seq.enemy step phase_ends at
 
   effects {
-    seq.effect.move(
-      move_kind: move,
-      subject_unengaged_trait: Ghoul,
-      towards: "01115"
-    )
+    let parlor = location "01115"
+    repeat ghoul in (enemy engaged false traits ["Ghoul"]) {
+      if ghoul.location != parlor {
+        candidates ghoul_step from location
+          at (location distance_to(ghoul.location) == 1)
+          in connected_to(parlor)
+          distance_to(parlor) == (shortest_distance(ghoul.location, parlor) - 1)
+        seq.effect.move(
+          move_kind: move,
+          subject_kind: enemy,
+          subject: ghoul,
+          destination: ghoul_step
+        )
+      }
+    }
   }
 }
 ```
@@ -6492,7 +6516,21 @@ ability forced:2 : forced {
 
   when subject == source
   effects {
-    seq.scenario.resolution(resolution_act_1_2: R3, act_3_trauma: 1)
+    if current_act.card_code == "01108" || current_act.card_code == "01109" {
+      seq.scenario.resolution(resolution: R3)
+    } else {
+      repeat surviving_inv in each(investigator) {
+        seq.effect.defeat(investigator: surviving_inv)
+        and
+        register(
+          lifetime: while_in_campaign,
+          bearer: surviving_inv,
+          stat: physical_trauma,
+          op: add,
+          value: 1
+        )
+      }
+    }
   }
 }
 ```
@@ -6509,25 +6547,31 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    seq.effect.search(
-      deck: encounter_deck,
-      include_discard: true,
-      discard_until_trait: Monster,
-      bind_picked: spawned_monster
+    seq.effect.shuffle(
+      region: encounter_deck,
+      from: encounter_discard
     )
-    then
-    seq.encounter.spawn(
-      enemy: spawned_monster,
-      investigator: controller,
-      spawn_at: "01149"
-    )
-    then
-    transfer_marker(
-      kind: doom,
-      amount: 1,
-      from: "$supply",
-      to: spawned_monster
-    )
+    repeat until !exists(encounter_deck) || exists(enemy in encounter_discard traits ["Monster"]) {
+      seq.effect.discard_card(
+        card: top_card(encounter_deck),
+        destination: encounter_discard
+      )
+    }
+    if exists(enemy in encounter_discard traits ["Monster"]) {
+      let spawned_monster = enemy in encounter_discard traits ["Monster"]
+      seq.encounter.spawn(
+        enemy: spawned_monster,
+        investigator: lead,
+        spawn_at: "01149"
+      )
+      then
+      transfer_marker(
+        kind: doom,
+        amount: 1,
+        from: "$supply",
+        to: spawned_monster
+      )
+    }
   }
 }
 ```
@@ -6785,17 +6829,31 @@ ability forced:0 : forced {
 
   when subject == source
   effects {
-    seq.effect.search(
-      deck: encounter_deck,
-      include_discard: true,
-      discard_until_enemy_count: "1_or_2_if_3p",
-      bind_picked: discarded_enemies
+    seq.effect.shuffle(
+      region: encounter_deck,
+      from: encounter_discard
     )
-    then
-    seq.encounter.spawn(
-      enemy: discarded_enemies,
-      spawn_at: "01156"
-    )
+    if count(investigators_in_game) >= 3 {
+      let enemy_quota = 2
+    } else {
+      let enemy_quota = 1
+    }
+    repeat until !exists(encounter_deck) || count(enemy in encounter_discard) >= enemy_quota {
+      seq.effect.discard_card(
+        card: top_card(encounter_deck),
+        destination: encounter_discard
+      )
+    }
+    if exists(enemy in encounter_discard) {
+      let discarded_enemies = enemy in encounter_discard
+      repeat spawned_enemy in discarded_enemies {
+        seq.encounter.spawn(
+          enemy: spawned_enemy,
+          investigator: lead,
+          spawn_at: "01156"
+        )
+      }
+    }
   }
 }
 ```

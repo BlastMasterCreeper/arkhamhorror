@@ -2777,11 +2777,9 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
     {
       "and": {
         "left": {
-          "flow": {
-            "flow_id": "seq.effect.reveal",
-            "env": {
-              "card": "source"
-            }
+          "set_face": {
+            "card": "source",
+            "face": "faceup"
           }
         },
         "right": {
@@ -3006,7 +3004,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 > Fast. Play when you are dealt damage and/or horror.
 > Cancel up to 5 damage and/or horror just dealt to you. Then, gain that many resources.
 
-*Cancel up to 5* → hook **`seq.effect.deal` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 先写 `Candidates`：本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者。确认 = 通用 Ask **`assign_amount`**，上限 **`max_total: 5`** 在 Ask 上 → 命名流程 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。翻译只写这一条；handler 拆封为减少已分配点数。env：`amount_plan` / `bind_cancelled`。流程读份额并减少；上限由 Ask 约束。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
+*Cancel up to 5* → hook **`seq.effect.deal` WOULD**（Assign 后、Apply 前；Assign PI 不挂时点）→ 先写 `Candidates`：本包已分配**点数**（`entity: amount_leg` · `in: step.legs` · `controlled_by: controller`；FAQ 2.12 含你控制的支援），**≠** `subjects` 接收者。确认 = 通用 Ask **`assign_amount`**，上限 **`max_total: 5`** 在 Ask 上 → 命名流程 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）。翻译只写这一条；handler 按份额减少已分配点数。env：`target_kind` / `amount_plan` / `bind_cancelled`。流程读份额并减少；上限由 Ask 约束。腿由流程读当前帧已分配腿。Then 获 `cancelled_amount` 资源。0 点不结算。
 
 ```json
 {
@@ -3049,8 +3047,9 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
       "then": {
         "before": {
           "flow": {
-            "flow_id": "seq.effect.cancel_damage_horror",
+            "flow_id": "seq.interrupt.cancel",
             "env": {
+              "target_kind": "damage_horror",
               "amount_plan": {
                 "memory": {
                   "key": "cancel_shares"
@@ -9587,11 +9586,40 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
+      "candidates": {
+        "bind_key": "target_deck",
+        "any_of": [
+          {
+            "entity": "region",
+            "zones": [
+              "investigator_deck"
+            ],
+            "host": {
+              "each_in": {
+                "entity": "investigator"
+              }
+            }
+          },
+          {
+            "entity": "region",
+            "zones": [
+              "encounter_deck"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "flow": {
-        "flow_id": "seq.effect.look_at",
+        "flow_id": "seq.effect.search",
         "env": {
+          "mode": "look_at",
           "investigator": "controller",
-          "deck_scope": "any_investigator_or_encounter",
+          "deck": {
+            "memory": {
+              "key": "target_deck"
+            }
+          },
           "top": 3,
           "reorder": true
         }
@@ -9705,11 +9733,40 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   ],
   "effects": [
     {
+      "candidates": {
+        "bind_key": "target_deck",
+        "any_of": [
+          {
+            "entity": "region",
+            "zones": [
+              "investigator_deck"
+            ],
+            "host": {
+              "each_in": {
+                "entity": "investigator"
+              }
+            }
+          },
+          {
+            "entity": "region",
+            "zones": [
+              "encounter_deck"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "flow": {
-        "flow_id": "seq.effect.look_at",
+        "flow_id": "seq.effect.search",
         "env": {
+          "mode": "look_at",
           "investigator": "controller",
-          "deck_scope": "any_investigator_or_encounter",
+          "deck": {
+            "memory": {
+              "key": "target_deck"
+            }
+          },
           "top": 3,
           "reorder": true,
           "bind_key": "looked_cards"
@@ -10572,13 +10629,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.suffer_trauma",
-        "env": {
-          "kind": "mental",
-          "amount": 1,
-          "investigator": "controller"
-        }
+      "register": {
+        "lifetime": "while_in_campaign",
+        "bearer": "controller",
+        "stat": "mental_trauma",
+        "op": "add",
+        "value": 1
       }
     }
   ]
@@ -10934,12 +10990,12 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.modify_xp",
-        "env": {
-          "amount": -2,
-          "investigator": "controller"
-        }
+      "register": {
+        "lifetime": "while_in_campaign",
+        "bearer": "controller",
+        "stat": "xp",
+        "op": "add",
+        "value": -2
       }
     }
   ]
@@ -12282,14 +12338,14 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.modify_chaos_token",
-        "env": {
-          "token": {
-            "step": "subject"
-          },
-          "op": "negate_negative_to_positive"
-        }
+      "register": {
+        "bearer": {
+          "step": "subject"
+        },
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "token_modifier",
+        "op": "negate"
       }
     }
   ]
@@ -16437,13 +16493,121 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       }
     },
     {
-      "flow": {
-        "flow_id": "seq.effect.search",
-        "env": {
-          "investigator": "lead_investigator",
-          "deck": "encounter_deck",
-          "discard_until_trait": "Ghoul",
-          "outcome": "draw"
+      "repeat": {
+        "until": {
+          "any": [
+            {
+              "eq": [
+                {
+                  "count": {
+                    "set": "encounter_deck"
+                  }
+                },
+                {
+                  "lit": 0
+                }
+              ]
+            },
+            {
+              "cmp": {
+                "left": {
+                  "count": {
+                    "set": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "encounter_discard"
+                        ],
+                        "traits": [
+                          "Ghoul"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "op": "ge",
+                "right": {
+                  "lit": 1
+                }
+              }
+            }
+          ]
+        },
+        "body": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "top_card": "encounter_deck"
+                },
+                "destination": "encounter_discard"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ],
+                    "traits": [
+                      "Ghoul"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "seq": [
+            {
+              "query": {
+                "bind_key": "drawn_ghoul",
+                "val": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ],
+                    "traits": [
+                      "Ghoul"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "flow": {
+                "flow_id": "seq.enter_hand",
+                "env": {
+                  "card": {
+                    "memory": {
+                      "key": "drawn_ghoul"
+                    }
+                  },
+                  "investigator": "lead"
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
         }
       }
     }
@@ -16479,13 +16643,149 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.move",
-        "env": {
-          "move_kind": "move",
-          "subject_unengaged_trait": "Ghoul",
-          "towards": "01115"
+      "query": {
+        "bind_key": "parlor",
+        "val": {
+          "each_in": {
+            "entity": "location",
+            "card_code": "01115"
+          }
         }
+      }
+    },
+    {
+      "repeat": {
+        "over": {
+          "each_in": {
+            "entity": "enemy",
+            "engaged": false,
+            "traits": [
+              "Ghoul"
+            ]
+          }
+        },
+        "bind_key": "ghoul",
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "not": {
+                  "eq": [
+                    {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "memory": {
+                            "key": "ghoul"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "memory": {
+                        "key": "parlor"
+                      }
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "seq": [
+                  {
+                    "candidates": {
+                      "bind_key": "ghoul_step",
+                      "filter": {
+                        "entity": "location",
+                        "at": {
+                          "each_in": {
+                            "entity": "location",
+                            "shortest_distance_eq": {
+                              "to": {
+                                "each_in": {
+                                  "entity": "location",
+                                  "at": {
+                                    "memory": {
+                                      "key": "ghoul"
+                                    }
+                                  }
+                                }
+                              },
+                              "equals": {
+                                "lit": 1
+                              }
+                            }
+                          }
+                        },
+                        "in": {
+                          "connected_to": {
+                            "memory": {
+                              "key": "parlor"
+                            }
+                          }
+                        },
+                        "shortest_distance_eq": {
+                          "to": {
+                            "memory": {
+                              "key": "parlor"
+                            }
+                          },
+                          "equals": {
+                            "sub": [
+                              {
+                                "shortest_distance": {
+                                  "from": {
+                                    "each_in": {
+                                      "entity": "location",
+                                      "at": {
+                                        "memory": {
+                                          "key": "ghoul"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "to": {
+                                    "memory": {
+                                      "key": "parlor"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "lit": 1
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "flow": {
+                      "flow_id": "seq.effect.move",
+                      "env": {
+                        "move_kind": "move",
+                        "subject_kind": "enemy",
+                        "subject": {
+                          "memory": {
+                            "key": "ghoul"
+                          }
+                        },
+                        "destination": {
+                          "memory": {
+                            "key": "ghoul_step"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
       }
     }
   ]
@@ -16609,11 +16909,89 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.scenario.resolution",
-        "env": {
-          "resolution_act_1_2": "R3",
-          "act_3_trauma": 1
+      "if": {
+        "pred": {
+          "any": [
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "lit": "current_act"
+                    },
+                    "field": "card_code"
+                  }
+                },
+                {
+                  "lit": "01108"
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "lit": "current_act"
+                    },
+                    "field": "card_code"
+                  }
+                },
+                {
+                  "lit": "01109"
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.scenario.resolution",
+            "env": {
+              "resolution": "R3"
+            }
+          }
+        },
+        "else": {
+          "repeat": {
+            "over": {
+              "each_in": {
+                "entity": "investigator"
+              }
+            },
+            "bind_key": "surviving_inv",
+            "body": [
+              {
+                "and": {
+                  "left": {
+                    "flow": {
+                      "flow_id": "seq.effect.defeat",
+                      "env": {
+                        "investigator": {
+                          "memory": {
+                            "key": "surviving_inv"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "right": {
+                    "register": {
+                      "lifetime": "while_in_campaign",
+                      "bearer": {
+                        "memory": {
+                          "key": "surviving_inv"
+                        }
+                      },
+                      "stat": "physical_trauma",
+                      "op": "add",
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
         }
       }
     }
@@ -16649,39 +17027,147 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.search",
-            "env": {
-              "deck": "encounter_deck",
-              "include_discard": true,
-              "discard_until_trait": "Monster",
-              "bind_picked": "spawned_monster"
+      "flow": {
+        "flow_id": "seq.effect.shuffle",
+        "env": {
+          "region": "encounter_deck",
+          "from": "encounter_discard"
+        }
+      }
+    },
+    {
+      "repeat": {
+        "until": {
+          "any": [
+            {
+              "eq": [
+                {
+                  "count": {
+                    "set": "encounter_deck"
+                  }
+                },
+                {
+                  "lit": 0
+                }
+              ]
+            },
+            {
+              "cmp": {
+                "left": {
+                  "count": {
+                    "set": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "encounter_discard"
+                        ],
+                        "traits": [
+                          "Monster"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "op": "ge",
+                "right": {
+                  "lit": 1
+                }
+              }
+            }
+          ]
+        },
+        "body": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "top_card": "encounter_deck"
+                },
+                "destination": "encounter_discard"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ],
+                    "traits": [
+                      "Monster"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
             }
           }
         },
         "then": {
-          "then": {
-            "before": {
-              "flow": {
-                "flow_id": "seq.encounter.spawn",
-                "env": {
-                  "enemy": "spawned_monster",
-                  "investigator": "controller",
-                  "spawn_at": "01149"
+          "seq": [
+            {
+              "query": {
+                "bind_key": "spawned_monster",
+                "val": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ],
+                    "traits": [
+                      "Monster"
+                    ]
+                  }
                 }
               }
             },
-            "then": {
-              "transfer_marker": {
-                "kind": "doom",
-                "amount": 1,
-                "from": "$supply",
-                "to": "spawned_monster"
+            {
+              "then": {
+                "before": {
+                  "flow": {
+                    "flow_id": "seq.encounter.spawn",
+                    "env": {
+                      "enemy": {
+                        "memory": {
+                          "key": "spawned_monster"
+                        }
+                      },
+                      "investigator": "lead",
+                      "spawn_at": "01149"
+                    }
+                  }
+                },
+                "then": {
+                  "transfer_marker": {
+                    "kind": "doom",
+                    "amount": 1,
+                    "from": "$supply",
+                    "to": {
+                      "memory": {
+                        "key": "spawned_monster"
+                      }
+                    }
+                  }
+                }
               }
             }
-          }
+          ]
+        },
+        "else": {
+          "pass": null
         }
       }
     }
@@ -17520,26 +18006,169 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "then": {
-        "before": {
-          "flow": {
-            "flow_id": "seq.effect.search",
-            "env": {
-              "deck": "encounter_deck",
-              "include_discard": true,
-              "discard_until_enemy_count": "1_or_2_if_3p",
-              "bind_picked": "discarded_enemies"
+      "flow": {
+        "flow_id": "seq.effect.shuffle",
+        "env": {
+          "region": "encounter_deck",
+          "from": "encounter_discard"
+        }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": "investigators_in_game"
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 3
             }
           }
         },
         "then": {
-          "flow": {
-            "flow_id": "seq.encounter.spawn",
-            "env": {
-              "enemy": "discarded_enemies",
-              "spawn_at": "01156"
+          "query": {
+            "bind_key": "enemy_quota",
+            "val": {
+              "lit": 2
             }
           }
+        },
+        "else": {
+          "query": {
+            "bind_key": "enemy_quota",
+            "val": {
+              "lit": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "repeat": {
+        "until": {
+          "any": [
+            {
+              "eq": [
+                {
+                  "count": {
+                    "set": "encounter_deck"
+                  }
+                },
+                {
+                  "lit": 0
+                }
+              ]
+            },
+            {
+              "cmp": {
+                "left": {
+                  "count": {
+                    "set": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "encounter_discard"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "op": "ge",
+                "right": {
+                  "memory": {
+                    "key": "enemy_quota"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "body": [
+          {
+            "flow": {
+              "flow_id": "seq.effect.discard_card",
+              "env": {
+                "card": {
+                  "top_card": "encounter_deck"
+                },
+                "destination": "encounter_discard"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "seq": [
+            {
+              "query": {
+                "bind_key": "discarded_enemies",
+                "val": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "encounter_discard"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "repeat": {
+                "over": {
+                  "memory": {
+                    "key": "discarded_enemies"
+                  }
+                },
+                "bind_key": "spawned_enemy",
+                "body": [
+                  {
+                    "flow": {
+                      "flow_id": "seq.encounter.spawn",
+                      "env": {
+                        "enemy": {
+                          "memory": {
+                            "key": "spawned_enemy"
+                          }
+                        },
+                        "investigator": "lead",
+                        "spawn_at": "01156"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
         }
       }
     }

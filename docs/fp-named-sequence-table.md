@@ -2,7 +2,7 @@
 
 > **地位**：命名序列闭集。大改目录、译文、内核时以本表为准。  
 > **范围**：只钉命名。原语见 [fp-primitive-table.md](fp-primitive-table.md)。内核与译文按本表改钉。  
-> **本版**：2026-12-25。
+> **本版**：2026-12-27。
 
 ---
 
@@ -126,7 +126,7 @@ flowchart TB
 抽牌不按来源拆序列。调查员牌库作为默认来源时调用方只需写 `seq.draw(amount: N, investigator: …)`；遭遇牌库写 `source: encounter_deck`。单张抽取具名步 `draw_card` 在 `seq.draw` 信封内，不另铸序列：负责空库规则、`top_card` 取顶牌入 `transit`、调度弱点直入 `opening_weakness`，随后统一调用 `seq.enter_hand`。遭遇显现、玩家弱点显现与 Dilemma 显现全部统一绑定 `seq.enter_hand`：`seq.enter_hand when` 是抽出/尝试入手时点（01565 护身符、险境、涌动、隐秘改道与 `hidden:secret_revelation` 均订此拍，读 `step.investigator`）；`seq.enter_hand after` 是单张入手与显现结算完毕的时点（险境卸下、涌动再抽订此拍，保证多张连抽与搜牌弱点均逐张隔离）。所有卡面显现能力体统一订 `on seq.perform resolve`，由 `seq.initiation` → `seq.perform` 执行。搜寻 `outcome: draw` 走完整抽牌；搜寻 `outcome: add_to_hand` 或卡面从场上/弃牌堆拿回手牌直接走 `seq.enter_hand`。  
 开局起手与调度走 `seq.mulligan`。SETUP_08 调用它。本序列内的抽牌仍是完整 `seq.draw`，加入手牌是这次抽牌的一部分。进入过渡区的弱点自动移入 `opening_weakness`，因此不入手、不结算显现。游戏设置期间 `forbid_revelation` 挡住显现发起。每次先调用 `seq.draw`，再检查手牌张数；未到且这次抽牌后仍双空时，空库击败已在 `seq.draw` 内结算。不得在调用抽牌前因双空停。调度可选，允许空选。非空选时把选出的牌移到 `mulligan_aside`，再抽到起手张数。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回。  
 游戏设置期间禁止显现和反应能力触发。Setup 1 开始时挂上 gate：`forbid_revelation` 与 `forbid_reaction`，寿命 `while_setup`。显现与反应都先调用 `seq.initiation`。`framework:initiation` 读 `gate_mounted`。`seq.enter_hand` 有显现时调用发起；`seq.effect.revelation` 对每张手里显现调用发起。挂上则该次不发起，也不计入 `limit`。反应订各自时点，该钩只进入该时点响应窗的收集。响应窗 resolve 对收集到的每条反应调用 `seq.initiation`。发起成功才 `seq.perform`。流程正文不写 gate 分支。  
-Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文先卸下 `while_setup`，然后按玩家顺序对 `each(investigator)` 里的每位调查员调用 `seq.effect.revelation`。这次结算不订 `seq.enter_hand`。发起该张显现成功后，牌进入结算区 `limbo`，再走 `seq.perform`。显现同一次只扣一次 `limit`。结算后若仍在 `limbo`，走结算区后续。  
+Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup, step: game_begins, after)`。正文先卸下 `while_setup`，然后按玩家顺序对 `each(investigator)` 里的每位调查员调用 `seq.effect.revelation`。这次结算不订 `seq.enter_hand`。发起该张显现成功后，牌进入结算区 `limbo`，再走 `seq.perform`。显现同一次只扣一次 `limit`。结算后若仍在 `limbo`，走结算区后续。  
 生成手续读改道 `spawn_override` / `spawn_divert` / `spawn_unengaged`。印刷指示挂 `spawn_at` 或 `spawn_engaged_with_prey`。这次调用覆盖写 env `spawn_at`，手续读 `step.spawn_at`。
 
 ### 1.3 检定 / 混乱袋
@@ -190,7 +190,7 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 | Exhaust | 横置 | 改为横置 | `seq.effect.exhaust` |
 | Ready | 重整 | 改为未横置 | `seq.effect.ready` |
 | Discard | 弃牌 | 把牌放到对应弃牌堆。`destination` 写明落到哪一堆：玩家弃牌堆写 `destination: controller.discard`（即 `region in investigator_discard host …`），遭遇弃牌堆写 `encounter_discard`。禁止只写 `discard` | `seq.effect.discard_card` |
-| Search | 搜寻 | 查找。调查员牌库写 `deck: controller.deck`（即 `region in investigator_deck host …`）。遭遇库写 `encounter_deck`。`outcome: draw` 走完整抽牌，加入手牌是这次抽牌的一部分。搜牌库之后的洗牌走洗牌，不把洗牌收成搜寻参数 | `seq.effect.search` |
+| Search | 搜寻 | 查找（含 `mode: look_at` 查看并重排牌库顶）。调查员牌库写 `deck: controller.deck`。遭遇库写 `encounter_deck`。`outcome: draw` 走完整抽牌，加入手牌是这次抽牌的一部分。搜牌库之后的洗牌走洗牌，弃牌库顶直到命中条件走 `repeat until` + `top_card` + `seq.effect.discard_card`，均不收成搜寻参数 | `seq.effect.search` |
 | Shuffle | 洗牌 | 一个区域里的牌重排。调查员牌库写 `region: controller.deck`。并入的牌或区域走可选 `from`。并入调查员弃牌堆时写 `controller.discard`。搜寻之后须洗的，也走本序列 | `seq.effect.shuffle` |
 | Revelation (direct) | 直接结算显现 | 见 §1.2。不订入手手续。每张手里显现调用 `seq.initiation`。结算后仍停在 `limbo` 走结算区后续 | `seq.effect.revelation` |
 | Attach to | 附属 | 把牌附到目标。进场时可附，已在场也可附。已附属的牌改附到另一目标时，先离开原目标再附上 | `seq.effect.attach` |
@@ -198,7 +198,7 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 | Elimination | 淘汰 | 击败或撤退后的淘汰清理 | `seq.investigator.eliminate` |
 | Seal | 封印 | 混乱标记离开袋并封到卡上 | `seq.effect.seal` |
 | Release | 释放封印 | 封印标记回到袋 | `seq.effect.release_seal` |
-| Cancel | 取消 | 取消指示的效果或时机 | `seq.interrupt.cancel` |
+| Cancel | 取消 | 取消指示的效果、时机或已分配伤害/恐惧点数（含 01684 `target_kind: damage_horror`） | `seq.interrupt.cancel` |
 | Ignore | 忽略 | 忽略费用或效果 | `seq.interrupt.ignore` |
 | Instead | 改为 | 替换即将发生的事 | `seq.replace.instead` |
 
@@ -220,7 +220,8 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 | Upkeep phase | 维护阶段 | 信封。4.1 开始，4.6 结束。里面跑翻回调查员标记、重整、抽牌得资源、检查手牌上限 | `seq.upkeep` |
 | Ready exhausted cards | 重整已横置的牌 | 维护 4.3。调用重整 | `seq.effect.ready` |
 | Each investigator draws 1 card and gains 1 resource | 每位调查员抽 1 张并获得 1 资源 | 维护 4.4。先抽牌，再获得资源 | `seq.draw` · `seq.effect.gain_resource` |
-| Setup | 开局 | Setup 1–14 各步按原文指代。游戏设置期间禁止显现和反应能力触发。第 5 步准备本场就绪标记种类，缩小当前枚举；不是摆实体供应堆。第 8 步起手与调度调用 `seq.mulligan`。第 14 步打开游戏开始时之后，先卸下设置禁令，再让手里的显现走 `seq.effect.revelation` | `seq.setup.*` 待按步精简 |
+| Setup | 开局 | Setup 信封，含 14 个具名步（`choose_investigators` / `apply_trauma` / … / `game_begins`）。游戏设置期间禁止显现和反应能力触发。第 5 步准备本场就绪标记种类；第 8 步起手与调度调用 `seq.mulligan`；第 14 步后先卸下设置禁令，再让手里显现走 `seq.effect.revelation` | `seq.setup` |
+| Resolution | 结局 | 冒险结束进入指定结局或无结局（`NO_RESOLUTION`），并触发「游戏结束时」能力 | `seq.scenario.resolution` |
 
 阶段信封本身是命名序列。阶段开始、阶段结束是该信封的时点，不另铸序列，也不收成 `seq.mythos`。  
 一轮用游标指向阶段信封。第一轮游标直接指向调查。跳过阶段把游标移到下一阶段；重复阶段把游标移回该阶段开始。跳过阶段内某一步，阶段游标移过该具名步。见 [fp-cursor.md](fp-cursor.md)。
@@ -267,6 +268,15 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup.game_begins, after)`。正文�
 | `seq.zone.move` · `seq.defeat.leave_play` | 删出命名。离场是移牌过滤 |
 | `seq.effect.reveal_location` | 删出命名。翻面 + 放线索 |
 | `seq.skill_test.st_*` | 删出命名。检定拆步 |
+| `seq.setup.*`（14 条拆步） | 收成单一信封 `seq.setup` + 14 个具名步（`choose_investigators`…`game_begins`） |
+| `seq.act_agenda.resolve_back` | 删出命名。翻面 `set_face(face: b)` + `seq.perform(ability_kind: forced)` |
+| `seq.campaign.resolve_outcome` | 删出命名。战役记录走原语 `chronicle_log` |
+| `seq.scenario.trigger_resolution` | 并入 `seq.scenario.resolution` |
+| `seq.effect.reveal` | 删出命名。显露牌面走原语 `set_face(face: faceup)` |
+| `seq.effect.cancel_damage_horror` | 并入 `seq.interrupt.cancel`（`target_kind: damage_horror`） |
+| `seq.effect.look_at` | 并入 `seq.effect.search`（`mode: look_at`） |
+| `seq.effect.suffer_trauma` · `seq.effect.modify_xp` | 删出命名。战役持久属性变更走 `register(lifetime: while_in_campaign, ...)` |
+| `seq.effect.modify_chaos_token` | 删出命名。检定期间混乱标记修正值变更走 `register(lifetime: duration, duration: this_skill_test, ...)` |
 | `seq.gain_resource` · `seq.enemy.move` · `seq.enemy.defeat` · `seq.effect.damage*` | 别名，随正式 id |
 
 ---

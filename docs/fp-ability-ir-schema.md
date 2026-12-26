@@ -588,7 +588,7 @@ CandidateFilter = {
 // 巡逻一步：`at: connecting_to(当前地点)` ∧ `in: connected_to(已选目标)` ∧ `shortest_distance_eq` 当前最短距 − 1。
 // **禁** `unique`。恰一成员走既有确认：自动确认并绑定 `memory`，再读该指称。Ask 只因可能多目标。
 // **禁** `blocked_move`：卡面阻挡是否改图 / 是否只挡迈步，见地点图开放项。
-// 01684 = hook `seq.effect.deal` **WOULD** + `Candidates` filter `amount_leg`/`in: step.legs`/`controlled_by: controller` + 确认 `assign_amount` + Ask `max_total: 5`；份额由 AmountPlan Assign 确认。翻译只写 **`seq.effect.cancel_damage_horror`**（取消伤害/恐惧；≠ `seq.interrupt.cancel`）。handler 拆封为减少已分配点数；翻译层不写 reduce / inner。env：`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
+// 01684 = hook `seq.effect.deal` **WOULD** + `Candidates` filter `amount_leg`/`in: step.legs`/`controlled_by: controller` + 确认 `assign_amount` + Ask `max_total: 5`；份额由 AmountPlan Assign 确认。翻译写 **`seq.interrupt.cancel`**（`target_kind: "damage_horror"`）；handler 按份额减少已分配点数，翻译层不写 reduce / inner。env：`target_kind`、`amount_plan`、`bind_cancelled`。**禁** flow env `max_total`。腿读当前帧；**禁** `legs: {step: legs}`。
 // traits 极性：["Arkham"] | { all } | { any } | { none:["Elite"] }
 // *non-[[Elite]]* → traits:{ none:["Elite"] }；**禁** bool `elite`；**禁**平行 `trait_exclude` / `traits_any`
 ```
@@ -828,26 +828,19 @@ EnvValue =
 | `seq.effect.discover_clue` | 发现线索（12022） |
 | `seq.enemy.attack` | 敌人攻击（12164 不能失去资源时） |
 | `seq.effect.exhaust` · `seq.effect.ready` | 横置 / 重整 |
-| `seq.effect.search` | 搜寻。搜牌库之后若须洗，另走 `seq.effect.shuffle`。调查员牌库写 `deck: region in investigator_deck host …`。`investigator` 是这次搜寻的调查员。遭遇库写 `encounter_deck`。收藏写 `collection`。`outcome: draw` 走完整抽牌，加入手牌是这次抽牌的一部分 |
-| `seq.effect.shuffle` | 洗牌。env：`region` 是被洗的区域查询。调查员牌库写 `region: region in investigator_deck host …`。共用区域写集合名 `encounter_deck`。可选 `from`：并入后再排的牌或区域。并入调查员弃牌堆写 `region in investigator_discard host …`。并入遭遇弃牌堆写 `encounter_discard`。并入选出的若干张牌写查询（如 `set_aside_together`，或 `union(card in region in opening_weakness host …, card in region in mulligan_aside host …)`） |
-| `seq.effect.reveal` | 揭示卡牌。env：`card`。可见性写入，不计 CREATED。入手默认公开揭示走本序列 |
+| `seq.effect.search` | 搜寻（含 `mode: look_at` 查看并重排）。搜牌库之后若须洗，另走 `seq.effect.shuffle`；弃牌库顶直到命中条件走 `repeat until` + `top_card` + `seq.effect.discard_card`。调查员牌库写 `deck: controller.deck`，遭遇库写 `encounter_deck`，收藏写 `collection`。`outcome: draw` 走完整抽牌，加入手牌是这次抽牌的一部分 |
+| `seq.effect.shuffle` | 洗牌。env：`region` 是被洗的区域查询。调查员牌库写 `region: controller.deck`。共用区域写集合名 `encounter_deck`。可选 `from`：并入后再排的牌或区域 |
 | `seq.effect.evade` | 躲避效果 |
 | `seq.effect.defeat` | 击败 |
 | `seq.investigator.eliminate` | 淘汰 |
+| `seq.effect.seal` · `seq.effect.release_seal` | 封印 / 释放封印 |
 | `seq.round` | 一轮信封（`round_begins` / 阶段游标 / `round_ends`；与具体阶段解耦，跳过神话或维护阶段不丢轮次时点） |
 | `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 阶段信封（具名步 `phase_begins` / … / `phase_ends`） |
+| `seq.setup` | 开局设置信封（14 个具名步：`choose_investigators` / `apply_trauma` / … / `game_begins`） |
 | `seq.mythos.check_doom_threshold` | 神话 1.3 |
-| `seq.interrupt.cancel` · `seq.interrupt.ignore` · `seq.replace.instead` | Cancel / Ignore / Instead |
+| `seq.interrupt.cancel` · `seq.interrupt.ignore` · `seq.replace.instead` | Cancel（含 01684 取消已分配伤/恐点数）/ Ignore / Instead |
 | `seq.effect.attach` | 附属 |
-| `seq.effect.cancel_damage_horror` | 取消已分配伤害 / 恐惧 |
-| `seq.effect.look_at` | 查看 |
-| `seq.effect.suffer_trauma` | 承受创伤 |
-| `seq.effect.modify_xp` | 修正经验 |
-| `seq.effect.modify_chaos_token` | 修正混乱标记 |
-| `seq.act_agenda.resolve_back` | 场景 / 密谋背面结算 |
-| `seq.campaign.resolve_outcome` | 剧本 / 冒险设置结局手续 |
-| `seq.scenario.resolution` · `seq.scenario.trigger_resolution` | 冒险结局 |
-| `seq.setup.choose_investigators` · `seq.setup.apply_trauma` · `seq.setup.choose_lead` · `seq.setup.shuffle_investigator_decks` · `seq.setup.assemble_token_pool` · `seq.setup.assemble_chaos_bag` · `seq.setup.starting_resources` · `seq.setup.opening_hands` · `seq.setup.read_intro` · `seq.setup.scenario_setup` · `seq.setup.set_agenda_deck` · `seq.setup.set_act_deck` · `seq.setup.place_reference` · `seq.setup.game_begins` | Setup 手续 |
+| `seq.scenario.resolution` | 冒险结局（含编号结局 `R1`/`R2`/`R3` 与 `NO_RESOLUTION`） |
 
 放置线索 / 毁灭、移除、防止走原语 `transfer_marker`，不进本白名单。Register 是原语，不铸 `register`。行动类型打在 `seq.initiation` / `seq.perform` 上，不铸 `seq.initiation`。
 
@@ -1252,4 +1245,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-25 | 席位区域参数改查区域对象。`CandidateFilter.entity` 增 `region`。写 `region in investigator_deck controlled_by …`。取牌仍写 `card in …`。不另增区域 Val。 |
 | 2026-12-25 | 席位区域按宿主指出。`CandidateFilter` 增 `host`。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出。 |
 | 2026-12-25 | 反查改走集合查询。`location at` 反查所在地点。`controls` 反查控制者。威胁区写 `region in threat_area host …`。一跳写 `distance_to == 1`。 |
-| 2026-12-26 | 抽取管线优化与 `Val::TopCard`：`Val` 增 `top_card`；`seq.draw` 缺省来源落到 `step.investigator.deck`，具名步 `draw_card` 承载单张抽牌（空库创伤击败 / 洗回受恐 / `top_card` / 调度弱点直入 `opening_weakness`）后统一调用 `seq.enter_hand`；坚持显现统一绑定 `seq.enter_hand`（`when` 挂 01565 / 险境 / 涌动 / 隐秘，`after` 卸险境与涌动），全体 `revelation` 结算体统一订 `(seq.perform, resolve)`；`LIMBO_FOLLOW` 补齐 `event` 弃回拥有者弃牌堆并直接落手防重入。 |
+| 2026-12-27 | 按 [fp-named-sequence-table.md](fp-named-sequence-table.md) 清空全部 24 条未入闭集/残留 `seq.*`：14 条 `seq.setup.*` 收成单一信封 `seq.setup` + 具名步；`seq.scenario.trigger_resolution` 合并入 `seq.scenario.resolution`；删 `seq.act_agenda.resolve_back` / `seq.campaign.resolve_outcome` / `seq.effect.reveal` / `seq.effect.cancel_damage_horror` / `seq.effect.look_at` / `seq.effect.suffer_trauma` / `seq.effect.modify_xp` / `seq.effect.modify_chaos_token`，分别收敛至已有闭集序列与原语（`set_face` / `chronicle_log` / `register` / `seq.interrupt.cancel` / `seq.effect.search`），编译器 `FLOW_IDS` 与命名序列表严格 1:1（42 条）。 |

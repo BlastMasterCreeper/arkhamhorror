@@ -37,12 +37,9 @@
 - 框架手续体写 `on … resolve`；具名步手续写 `on seq.… step … resolve`。响应窗 resolve 写 `on response_window`。
 - grant 无 AbilitySpecIr，只保留挂载说明。
 
-## 尚未收入闭集
+## 流程闭集
 
-本版不另铸闭集。下列 id 与活文档同源，见各 IR 文首清单：
-
-- 框架：`seq.setup.*` · `seq.act_agenda.resolve_back` · `seq.campaign.resolve_outcome` · `seq.scenario.trigger_resolution`
-- 卡牌：`seq.effect.look_at` · `seq.effect.cancel_damage_horror` · `seq.effect.reveal` · `seq.effect.suffer_trauma` · `seq.effect.modify_xp` · `seq.effect.modify_chaos_token` · `seq.scenario.resolution`
+全库源程序（框架、关键词、指令、卡牌）仅允许使用 [fp-named-sequence-table.md](fp-named-sequence-table.md) 登记的 42 条闭集命名序列，不再保留未入闭集的临时/工程 `seq.*` id。
 
 ## 变更
 
@@ -100,4 +97,4 @@
 | 2026-12-25 | 席位区域参数改查区域对象。通用查询实体增 `region`。写 `region in investigator_deck controlled_by …`。取牌仍写 `card in …` |
 | 2026-12-25 | 席位区域按宿主指出。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出 |
 | 2026-12-25 | 反查改走集合查询。所在地点写 `location at …`。控制者写 `investigator controls …`。所在区写成员判断。威胁区写 `region in threat_area host …`。一跳地点写 `location distance_to(…) == 1` |
-| 2026-12-26 | 优化抽取与入手管线（`DRAW` / `DRAW_CARD` / `MULLIGAN` / `ENTER_HAND` / `LIMBO_FOLLOW`，删全局 `move_card` 监听 `TRANSIT_OPENING_WEAKNESS`，框架共 73 单元；`seq.draw` 默认调查员牌库并补齐双空精神创伤、洗回后抽牌受恐与 `top_card`；坚持遭遇与玩家显现统一绑定 `seq.enter_hand`，全体 `revelation` 能力改订 `on seq.perform resolve`，01565 / 涌动 / 险境 / 隐秘统一订 `seq.enter_hand when` 与 `after` 并读 `step.investigator`）；全面升级文本 IR 实体查询为链式点号导航、一等卡牌类型名词、内联卡号、`without_traits`/`any_traits`、`exists` 与 `top_card` |
+| 2026-12-27 | 按 [fp-named-sequence-table.md](fp-named-sequence-table.md) 彻底清理 24 条未入闭集/残留 `seq.*`（14 条 `seq.setup.*` → 单一信封 `seq.setup` + 具名步；`seq.scenario.trigger_resolution` → `seq.scenario.resolution`；删 `seq.act_agenda.resolve_back` / `seq.campaign.resolve_outcome` / `seq.effect.reveal` / `seq.effect.cancel_damage_horror` / `seq.effect.look_at` / `seq.effect.suffer_trauma` / `seq.effect.modify_xp` / `seq.effect.modify_chaos_token`），并清理 `01106`/`01107`/`01143`/`01147` 里的搜寻/移动/结局私货参数，编译器 `FLOW_IDS` 与命名序列表严格 1:1（42 条） |

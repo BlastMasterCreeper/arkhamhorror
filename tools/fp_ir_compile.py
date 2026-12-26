@@ -330,43 +330,23 @@ FLOW_IDS = {
     "seq.effect.ready",
     "seq.effect.search",
     "seq.effect.shuffle",
-    "seq.effect.reveal",
     "seq.effect.evade",
     "seq.effect.defeat",
     "seq.investigator.eliminate",
+    "seq.effect.seal",
+    "seq.effect.release_seal",
     "seq.round",
     "seq.mythos",
     "seq.investigation",
     "seq.enemy",
     "seq.upkeep",
+    "seq.setup",
     "seq.mythos.check_doom_threshold",
     "seq.interrupt.cancel",
     "seq.interrupt.ignore",
     "seq.replace.instead",
     "seq.effect.attach",
-    "seq.effect.cancel_damage_horror",
-    "seq.effect.look_at",
-    "seq.effect.suffer_trauma",
-    "seq.effect.modify_xp",
-    "seq.effect.modify_chaos_token",
-    "seq.act_agenda.resolve_back",
-    "seq.campaign.resolve_outcome",
     "seq.scenario.resolution",
-    "seq.scenario.trigger_resolution",
-    "seq.setup.choose_investigators",
-    "seq.setup.apply_trauma",
-    "seq.setup.choose_lead",
-    "seq.setup.shuffle_investigator_decks",
-    "seq.setup.assemble_token_pool",
-    "seq.setup.assemble_chaos_bag",
-    "seq.setup.starting_resources",
-    "seq.setup.opening_hands",
-    "seq.setup.read_intro",
-    "seq.setup.scenario_setup",
-    "seq.setup.set_agenda_deck",
-    "seq.setup.set_act_deck",
-    "seq.setup.place_reference",
-    "seq.setup.game_begins",
 }
 TOP_KEYS = {
     "ability_id",
@@ -1876,9 +1856,27 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
         if "zone" in env:
             raise LoadError(f"{path}: seq.effect.discard_card 禁旧键 zone")
     elif fid == "seq.effect.search":
-        banned = {"shuffle", "area", "filter_trait", "then_draw", "take_count"} & set(env)
+        banned = {
+            "shuffle",
+            "area",
+            "filter_trait",
+            "then_draw",
+            "take_count",
+            "include_discard",
+            "discard_until_trait",
+            "discard_until_enemy_count",
+            "deck_scope",
+        } & set(env)
         if banned:
-            raise LoadError(f"{path}: seq.effect.search 禁旧键 {sorted(banned)}（洗牌请走 seq.effect.shuffle）")
+            raise LoadError(f"{path}: seq.effect.search 禁旧键/非搜寻糖键 {sorted(banned)}（洗牌请走 seq.effect.shuffle，顶牌弃置循环请用 repeat until + top_card + discard_card）")
+    elif fid == "seq.effect.move":
+        banned = {"subject_unengaged_trait", "towards"} & set(env)
+        if banned:
+            raise LoadError(f"{path}: seq.effect.move 禁糖键 {sorted(banned)}（请用地点图算子展开）")
+    elif fid == "seq.scenario.resolution":
+        banned = {"resolution_act_1_2", "act_3_trauma"} & set(env)
+        if banned:
+            raise LoadError(f"{path}: seq.scenario.resolution 禁糖键 {sorted(banned)}（请用 if 分支展开）")
     elif fid == "seq.effect.deal":
         missing = {"kind", "amount", "target"} - set(env)
         if missing:
