@@ -556,8 +556,10 @@ PRIMITIVE_FRAME_FIELDS: dict[str, set[str]] = {
 }
 
 
-def frame_ctx_from_hook(hook: dict[str, Any] | None) -> tuple[Any, ...]:
+def frame_ctx_from_hook(hook: dict[str, Any] | None, ability_kind: str | None = None) -> tuple[Any, ...]:
     if hook is None:
+        if ability_kind == "constant":
+            return ("constant", None)
         return ("flow", "seq.perform", None)
     if "flow_id" in hook:
         return ("flow", hook["flow_id"], hook.get("step"))
@@ -585,7 +587,7 @@ def allowed_step_fields(frame_ctx: tuple[Any, ...]) -> set[str]:
         return PRIMITIVE_FRAME_FIELDS.get(frame_ctx[1], set())
     if kind == "insert":
         return INSERT_FRAME_FIELDS.get(frame_ctx[1], set())
-    if kind == "window":
+    if kind in {"window", "constant"}:
         return set()
     return set()
 
@@ -603,7 +605,61 @@ def format_frame_ctx(frame_ctx: tuple[Any, ...]) -> str:
         return f"seq.skill_test insert {frame_ctx[1]}"
     if kind == "window":
         return f"{frame_ctx[1]}_window"
+    if kind == "constant":
+        return "static constant（无事件帧）"
     return str(frame_ctx)
+
+
+DIRECT_PERFORM_KINDS = {"action", "free", "revelation", "play"}
+
+
+def _is_basic_action(ability_id: str, kind: str, action_type: str | None) -> bool:
+    return kind == "action" and bool(action_type) and ability_id == f"action:{action_type}"
+
+
+def _validate_static_constant_effects(nodes: list[Any], active_zone: str | None, path: str) -> None:
+    expected_hand = active_zone == "hand"
+
+    def check(node: Any) -> None:
+        if not isinstance(node, dict) or len(node) != 1:
+            return
+        k = next(iter(node))
+        v = node[k]
+        if k in {"pass", "empty"}:
+            return
+        if k == "register":
+            lt = v.get("lifetime")
+            if expected_hand and lt not in {"while_in_hand", "while_hidden_in_hand"}:
+                raise LoadError(
+                    f"{path}: zone hand 的静态 constant 须配 lifetime while_in_hand，收到 {lt!r}"
+                )
+            if not expected_hand and lt in {"while_in_hand", "while_hidden_in_hand"}:
+                raise LoadError(
+                    f"{path}: lifetime {lt!r} 的静态 constant 须声明 zone hand"
+                )
+            return
+        if k in {"seq", "group"}:
+            for item in v:
+                check(item)
+            return
+        if k == "and":
+            for side in (v["left"], v["right"]):
+                if isinstance(side, dict) and set(side) == {"group"}:
+                    for item in side["group"]:
+                        check(item)
+                else:
+                    check(side)
+            return
+        if k == "if":
+            check(v["then"])
+            check(v["else"])
+            return
+        raise LoadError(
+            f"{path}: 无 on 挂钩的静态 constant 只能包含声明式 register（收到 {k!r}；若是带时点的持续触发/替代能力请写 on <时点>）"
+        )
+
+    for item in nodes:
+        check(item)
 FILTER_KEYS = {
     "at",
     "in",
@@ -1092,6 +1148,8 @@ class Parser:
         kind = self.eat(kind="ident").value if self.cur().kind in {"ident", "kw"} else self.eat().value
         if kind not in KINDS:
             raise self.err(f"未知 ability_kind {kind}")
+        if kind == "constant":
+            self.frame_stack = [("constant", None)]
         self.eat("{")
         active_zone = None
         action_type = None
@@ -1119,7 +1177,7 @@ class Parser:
                 play_form = "fast_timing" if self.accept("timed") else "fast_window"
             elif v == "on":
                 hook = self.parse_hook()
-                self.frame_stack = [frame_ctx_from_hook(hook)]
+                self.frame_stack = [frame_ctx_from_hook(hook, kind)]
             elif v == "when":
                 self.eat("when")
                 if self.accept("always"):
@@ -1141,10 +1199,28 @@ class Parser:
             raise CompileError("缺 effects")
         if not effects:
             raise CompileError("效果不能空")
-        if hook is None and not (kind == "action" and action_type):
-            raise CompileError("缺 on")
         if play_form and kind != "play":
             raise CompileError("非 play 不能写 play fast")
+        if kind == "constant":
+            if hook is not None:
+                if hook.get("slot") == "resolve":
+                    raise CompileError(
+                        f"{self.filename}: constant 禁止挂 resolve（含假的 on seq.perform resolve）；静态持续请省略 on，带时点持续请写具体时点钩子（would/when/after）"
+                    )
+            else:
+                if costs:
+                    raise CompileError(f"{self.filename}: 静态 constant 不能写 costs")
+                if limit != "unlimited":
+                    raise CompileError(f"{self.filename}: 静态 constant 不能写 limit")
+        elif hook is None:
+            if _is_basic_action(ability_id, kind, action_type):
+                pass
+            elif kind in DIRECT_PERFORM_KINDS and play_form != "fast_timing":
+                hook = {"flow_id": "seq.perform", "slot": "resolve"}
+            else:
+                raise CompileError(f"{self.filename}: {kind}（或 play fast timed）缺 on")
+        elif kind == "play" and play_form == "fast_timing" and hook.get("slot") == "resolve":
+            raise CompileError(f"{self.filename}: play fast timed 须挂具体时点，不能挂 resolve")
         out: dict[str, Any] = {
             "ability_id": ability_id,
             "ability_kind": kind,
@@ -2644,12 +2720,25 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
         extra_h = set(hook) - {"flow_id", "flow_ids", "primitive", "window", "step", "slot", "timing_word"}
         if extra_h:
             raise LoadError(f"{path}: hook 未知字段 {extra_h}")
-    elif not (ability["ability_kind"] == "action" and ability.get("action_type")):
-        raise LoadError(f"{path}: 缺 hook")
+        if ability["ability_kind"] == "constant" and hook.get("slot") == "resolve":
+            raise LoadError(f"{path}: constant 禁止挂 resolve hook（静态持续请省略 hook，带时点持续请用 simultaneous/after）")
+        if ability.get("play_form") == "fast_timing" and hook.get("slot") == "resolve":
+            raise LoadError(f"{path}: play fast timed 须挂时点 hook")
+    else:
+        kind = ability["ability_kind"]
+        if kind == "constant":
+            if ability["costs"]:
+                raise LoadError(f"{path}: 静态 constant 不能有 costs")
+            if ability["limit"] != "unlimited":
+                raise LoadError(f"{path}: 静态 constant limit 须为 unlimited")
+        elif not _is_basic_action(ability["ability_id"], kind, ability.get("action_type")):
+            raise LoadError(f"{path}: 缺 hook")
     load_limit(ability["limit"], path)
     if not isinstance(ability["costs"], list) or not isinstance(ability["effects"], list) or not ability["effects"]:
         raise LoadError(f"{path}: costs/effects 须为数组，effects 非空")
-    frame_ctx = frame_ctx_from_hook(hook)
+    if ability["ability_kind"] == "constant" and hook is None:
+        _validate_static_constant_effects(ability["effects"], ability.get("active_zone"), path)
+    frame_ctx = frame_ctx_from_hook(hook, ability["ability_kind"])
     load_cond(ability["condition"], path, frame_ctx)
     for item in ability["costs"]:
         load_eff(item, path, in_skill=False, frame_ctx=frame_ctx)

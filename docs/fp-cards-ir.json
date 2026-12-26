@@ -1773,10 +1773,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -1963,10 +1959,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -2336,10 +2328,6 @@
   {
     "ability_id": "constant:discard_if_empty",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -2734,10 +2722,6 @@
   {
     "ability_id": "constant:discard_if_empty",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -4918,10 +4902,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -5282,10 +5262,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -5526,10 +5502,6 @@
   {
     "ability_id": "constant:discard_if_empty",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -5548,10 +5520,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "test_kind": "investigation"
     },
@@ -5617,10 +5585,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "test_kind": "investigation"
     },
@@ -6166,10 +6130,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -6454,10 +6414,6 @@
   {
     "ability_id": "constant:discard_if_empty",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -6752,10 +6708,7 @@
   {
     "ability_id": "constant:commit_only",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -6959,10 +6912,7 @@
   {
     "ability_id": "constant:max_committed",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -7006,10 +6956,7 @@
   {
     "ability_id": "constant:max_committed",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -7053,10 +7000,7 @@
   {
     "ability_id": "constant:max_committed",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -7100,10 +7044,7 @@
   {
     "ability_id": "constant:max_committed",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -7221,10 +7162,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -8676,10 +8613,7 @@
   {
     "ability_id": "constant:max_committed",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
+    "active_zone": "hand",
     "condition": {
       "always": null
     },
@@ -9077,10 +9011,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -9100,10 +9030,6 @@
   {
     "ability_id": "constant:1",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "cmp": {
         "left": {
@@ -9388,10 +9314,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -9999,10 +9921,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -10266,10 +10184,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -10290,10 +10204,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -10421,10 +10331,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -11332,10 +11238,6 @@
   {
     "ability_id": "constant:discard_if_empty",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -11710,10 +11612,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12011,10 +11909,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "eq": [
         {
@@ -12050,10 +11944,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12156,10 +12046,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12187,10 +12073,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12209,10 +12091,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12231,10 +12109,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12562,10 +12436,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12676,10 +12546,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -12891,10 +12757,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -13272,10 +13134,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -13578,10 +13436,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -13712,10 +13566,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },
@@ -14036,10 +13886,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "test_kind": "evasion_attempt"
     },
@@ -14058,10 +13904,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "cmp": {
         "left": {
@@ -15070,10 +14912,6 @@
   {
     "ability_id": "constant:0",
     "ability_kind": "constant",
-    "hook": {
-      "flow_id": "seq.perform",
-      "slot": "resolve"
-    },
     "condition": {
       "always": null
     },

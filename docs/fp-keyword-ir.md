@@ -334,8 +334,6 @@ ability hidden:secret_revelation : keyword {
 
 ```text
 ability hidden:secret_enter_hand : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: step.card, to: step.investigator.hand)
   }

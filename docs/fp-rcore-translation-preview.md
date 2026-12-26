@@ -2366,10 +2366,6 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -2584,10 +2580,6 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -3016,10 +3008,6 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 {
   "ability_id": "constant:discard_if_empty",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -3459,10 +3447,6 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 {
   "ability_id": "constant:discard_if_empty",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -6014,10 +5998,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -6475,10 +6455,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -6745,10 +6721,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:discard_if_empty",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -6778,10 +6750,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "test_kind": "investigation"
   },
@@ -6871,10 +6839,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "test_kind": "investigation"
   },
@@ -7488,10 +7452,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -7811,10 +7771,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:discard_if_empty",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -8183,10 +8139,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:commit_only",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -8424,10 +8377,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:max_committed",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -8487,10 +8437,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:max_committed",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -8550,10 +8497,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:max_committed",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -8613,10 +8557,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:max_committed",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -8770,10 +8711,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -10410,10 +10347,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:max_committed",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
+  "active_zone": "hand",
   "condition": {
     "always": null
   },
@@ -10872,10 +10806,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -10900,10 +10830,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:1",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "cmp": {
       "left": {
@@ -11250,10 +11176,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -11928,10 +11850,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -12227,10 +12145,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -12260,10 +12174,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -12413,10 +12323,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -13406,10 +13312,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:discard_if_empty",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -13831,10 +13733,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14196,10 +14094,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "eq": [
       {
@@ -14260,10 +14154,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14380,10 +14270,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14420,10 +14306,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14451,10 +14333,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14482,10 +14360,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14849,10 +14723,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -14986,10 +14856,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -15233,10 +15099,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -15655,10 +15517,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -16005,10 +15863,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -16162,10 +16016,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },
@@ -16550,10 +16400,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "test_kind": "evasion_attempt"
   },
@@ -16585,10 +16431,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "cmp": {
       "left": {
@@ -17684,10 +17526,6 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 {
   "ability_id": "constant:0",
   "ability_kind": "constant",
-  "hook": {
-    "flow_id": "seq.perform",
-    "slot": "resolve"
-  },
   "condition": {
     "always": null
   },

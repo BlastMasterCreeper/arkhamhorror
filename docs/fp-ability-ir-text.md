@@ -133,9 +133,10 @@ NamedStep = begin | commit | reveal | apply_symbols | determine_skill
 | `on seq.enter_hand when` | `simultaneous` / `when`。抽出/尝试入手时点（01565 护身符、险境禁令、涌动武装、隐秘改道与 `hidden:secret_revelation`） |
 | `on seq.enter_hand resolve` | `resolve`，无 `timing_word`。只许 `framework:enter_hand`（唯一显现发起与去向收束入口） |
 | `on seq.enter_hand after` | `after` / `after`。单张入手与显现结算完毕（险境卸下、涌动再抽） |
-| `on seq.perform resolve` | `resolve`，无 `timing_word`。框架 `framework:perform` 与被发起能力（`play` / `action` / `free` / `revelation`）结算体 |
+| `on seq.perform resolve` | `resolve`，无 `timing_word`。框架 `framework:perform` 与被发起能力（`play` / `action` / `free` / `revelation`）结算体；上述直接发起能力在源程序里**可省略 `on`**，由编译器自动补全 |
 | `on seq.perform after` | `after` / `after`。只许 `framework:limbo_follow` |
-| 基本行动不写 `on` | 默认 effects 由 `resolve_effects` 结算，不订 `seq.perform` |
+| 框架基本行动（`action:<type>`）不写 `on` | 默认 effects 由 `resolve_effects` 结算，JSON 无 `hook`，不订 `seq.perform` |
+| `constant`（持续能力） | **双形态**：① 静态持续省略 `on`（JSON 无 `hook`，仅允许声明式 `register`，且 `zone hand` 与 `while_in_hand` 联动校验）；② 带时点的持续替代 / 被动触发直接写 `on <seq/primitive> would\|when\|after`（保留 `constant` 身份与分帧 `step.*` 校验）。**禁止**对 `constant` 写假的 `on seq.perform resolve` |
 | `on move_card after` | `primitive: move_card`，进场 / 离场再按区划类别过滤 |
 | `on response_window` | `window: response`，`slot: resolve`，无 `timing_word`。只许 `framework:reaction_trigger`。该单元是响应窗自己的 resolve 体 |
 | `on seq.draw step draw_card resolve` | `resolve`，`step: draw_card`。单张抽取生命周期（空库规则、`top_card` 入 `transit`、调度弱点入 `opening_weakness`、调 `seq.enter_hand`） |
@@ -165,12 +166,14 @@ Effects = "effects" Block        -- 至少一条语句
 Block   = "{" { Stmt } "}"
 ```
 
-必写：`on` / `effects`。种类写在 `ability` 行。
+必写：`effects`；时点驱动能力（`reaction` / `forced` / `play fast timed` / `skill` / `keyword` / `instruction`）必写 `on`。种类写在 `ability` 行。
 
-`when` / `limit` / `costs` 可缺省：
+`on`（直接发起与静态持续）、`when` / `limit` / `costs` 可缺省：
 
 | 源程序省略 | 编译 JSON |
 |---|---|
+| `action` / `free` / `revelation` / 非 `timed` 的 `play` 无 `on` | `"hook": { "flow_id": "seq.perform", "slot": "resolve" }`（框架基本行动 `action:<type>` 除外，不写 `hook`） |
+| `constant` 无 `on` | 无 `"hook"` 字段（静态持续挂载；只允许声明式 `register`，`costs=[]`，`limit="unlimited"`） |
 | 无 `when` | `"condition": { "always": null }` |
 | 无 `limit` | `"limit": "unlimited"` |
 | 无 `costs` | `"costs": []` |

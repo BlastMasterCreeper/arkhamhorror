@@ -209,8 +209,6 @@
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     seq.effect.gain_resource(amount: 3, investigator: controller)
   }
@@ -225,8 +223,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     seq.effect.gain_resource(amount: 10, investigator: controller)
   }
@@ -241,8 +237,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     seq.effect.gain_resource(amount: 3, investigator: controller)
     and
@@ -259,8 +253,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     seq.draw(amount: 1, investigator: controller, source: encounter_deck)
     then
@@ -282,8 +274,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     seq.effect.discover_clue(
@@ -325,8 +315,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location exhausted true
     seq.effect.deal(
@@ -346,8 +334,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     select picked_firearm from asset traits ["Firearm"] controlled_by investigator at controller.location
     transfer_marker(
@@ -369,8 +355,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     select picked_investigator from investigator at controller.location
@@ -428,8 +412,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per game
   effects {
     seq.draw(amount: 3, investigator: triggerer)
@@ -445,8 +427,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per game
   effects {
     seq.effect.heal(
@@ -466,8 +446,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per game
   effects {
     seq.effect.gain_resource(amount: 3, investigator: triggerer)
@@ -483,8 +461,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per game
   effects {
     seq.effect.heal(
@@ -549,8 +525,6 @@ ability forced:0 : forced {
 ```text
 ability play:0 : play {
   action fight
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location
     seq.skill_test(
@@ -617,8 +591,6 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.effect.lose_resources(all: true, investigator: controller)
   }
@@ -674,8 +646,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   action evade
-  on seq.perform resolve
-
   effects {
     seq.effect.evade(
       mode: auto,
@@ -694,8 +664,6 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     transfer_marker(
       kind: doom,
@@ -717,8 +685,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(skill: agility, difficulty: 3) {
       in_st_7 {
@@ -743,8 +709,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(skill: willpower, difficulty: 3) {
       in_st_7 {
@@ -769,8 +733,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per turn
   effects {
     select heal_choice from options("damage", "horror")
@@ -800,8 +762,6 @@ ability action:0 : action {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: ammo,
@@ -878,8 +838,6 @@ ability keyword:uses : keyword {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location
     seq.skill_test(
@@ -915,8 +873,6 @@ ability action:0 : action {
 ```text
 ability action:1 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -970,8 +926,6 @@ ability action:1 : action {
 ```text
 ability action:0 : action {
   action investigate
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: supply,
@@ -1037,8 +991,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -1053,8 +1005,6 @@ ability constant:0 : constant {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -1077,8 +1027,6 @@ ability free:0 : free {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -1101,8 +1049,6 @@ ability free:0 : free {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -1159,8 +1105,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     transfer_marker(
       kind: doom,
@@ -1201,8 +1145,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: supply,
@@ -1248,8 +1190,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:discard_if_empty : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -1294,8 +1234,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   action investigate
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: intellect,
@@ -1328,8 +1266,6 @@ ability play:0 : play {
 ```text
 ability action:0 : action {
   action investigate
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -1394,8 +1330,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:discard_if_empty : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -1415,8 +1349,6 @@ ability constant:discard_if_empty : constant {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: ammo,
@@ -1506,8 +1438,6 @@ ability keyword:uses : keyword {
 ```text
 ability action:0 : action {
   action investigate
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: charge,
@@ -1654,8 +1584,6 @@ Permanent 额外 accessory slot = Grant mount；**无** AbilitySpecIr。
 ```text
 ability action:0 : action {
   action resign
-  on seq.perform resolve
-
   effects {
     seq.initiation(investigator: triggerer)
   }
@@ -1671,8 +1599,6 @@ ability action:0 : action {
 ```text
 ability action:0 : action {
   action resign
-  on seq.perform resolve
-
   effects {
     seq.initiation(investigator: triggerer)
   }
@@ -1688,8 +1614,6 @@ ability action:0 : action {
 ```text
 ability action:0 : action {
   action resign
-  on seq.perform resolve
-
   effects {
     seq.initiation(investigator: triggerer)
   }
@@ -1723,8 +1647,6 @@ ability forced:1 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per turn
   effects {
     seq.draw(amount: 1, investigator: triggerer)
@@ -1783,8 +1705,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit group once per game
   costs {
     seq.effect.lose_resources(amount: 5, investigator: triggerer)
@@ -1808,8 +1728,6 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     if triggerer.clues >= 1 {
       select shadow_choice from options("spend_clue", "take_damage")
@@ -1846,8 +1764,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     if triggerer.clues == 0 {
       register(
@@ -1883,8 +1799,6 @@ ability revelation:0 : revelation {
 ```text
 ability action:0 : action {
   action resign
-  on seq.perform resolve
-
   effects {
     seq.initiation(investigator: triggerer)
   }
@@ -1995,8 +1909,6 @@ ability spawn:0 : instruction {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     select picked_location from controller.location | (location distance_to(controller.location) == 1)
     seq.effect.deal(
@@ -2158,8 +2070,6 @@ ability spawn:0 : instruction {
 ```text
 ability action:0 : action {
   action parley
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: clue,
@@ -2202,8 +2112,6 @@ ability spawn:0 : instruction {
 ```text
 ability action:0 : action {
   action parley
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2375,8 +2283,6 @@ ability forced:0 : forced {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -2397,8 +2303,6 @@ ability constant:0 : constant {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2422,8 +2326,6 @@ ability free:0 : free {
 
 ```text
 ability free:1 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2453,8 +2355,6 @@ ability free:1 : free {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2478,8 +2378,6 @@ ability free:0 : free {
 
 ```text
 ability free:1 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2509,8 +2407,6 @@ ability free:1 : free {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2534,8 +2430,6 @@ ability free:0 : free {
 
 ```text
 ability free:1 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2565,8 +2459,6 @@ ability free:1 : free {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2590,8 +2482,6 @@ ability free:0 : free {
 
 ```text
 ability free:1 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2621,8 +2511,6 @@ ability free:1 : free {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2646,8 +2534,6 @@ ability free:0 : free {
 
 ```text
 ability free:1 : free {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -2677,8 +2563,6 @@ ability free:1 : free {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -2693,8 +2577,6 @@ ability constant:0 : constant {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
     seq.effect.deal(
@@ -2722,8 +2604,6 @@ ability free:0 : free {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: supply,
@@ -2772,8 +2652,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:discard_if_empty : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -2792,8 +2670,6 @@ ability constant:discard_if_empty : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   when test_kind == investigation
   effects {
     register(
@@ -2810,8 +2686,6 @@ ability constant:0 : constant {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   effects {
     empty
   }
@@ -2827,8 +2701,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     pass
@@ -2838,8 +2710,6 @@ ability play:0 : play {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   when test_kind == investigation
   effects {
     register(
@@ -2855,8 +2725,6 @@ ability constant:0 : constant {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   when controller.location.clues == 0
   effects {
     seq.enter_hand(card: source, investigator: controller)
@@ -2873,8 +2741,6 @@ ability free:0 : free {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location
     seq.skill_test(
@@ -2911,8 +2777,6 @@ ability action:0 : action {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   effects {
     empty
   }
@@ -2928,8 +2792,6 @@ ability play:0 : play {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: ammo,
@@ -3008,8 +2870,6 @@ ability keyword:uses : keyword {
 ```text
 ability action:0 : action {
   action investigate
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -3075,8 +2935,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -3091,8 +2949,6 @@ ability constant:0 : constant {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   when active_investigator.location == controller.location
   costs {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
@@ -3116,8 +2972,6 @@ ability free:0 : free {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     select picked_investigator from investigator at controller.location
     seq.skill_test(
@@ -3153,8 +3007,6 @@ ability action:0 : action {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
     seq.effect.deal(
@@ -3196,8 +3048,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:discard_if_empty : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -3241,8 +3091,6 @@ ability reaction:0 : reaction {
 ```text
 ability action:0 : action {
   action parley
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: resource,
@@ -3352,8 +3200,7 @@ ability skill:0 : skill {
 
 ```text
 ability constant:commit_only : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -3443,8 +3290,7 @@ ability skill:0 : skill {
 
 ```text
 ability constant:max_committed : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -3474,8 +3320,7 @@ ability skill:0 : skill {
 
 ```text
 ability constant:max_committed : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -3505,8 +3350,7 @@ ability skill:0 : skill {
 
 ```text
 ability constant:max_committed : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -3536,8 +3380,7 @@ ability skill:0 : skill {
 
 ```text
 ability constant:max_committed : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -3597,8 +3440,6 @@ ability elder_sign:0 : forced {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -3640,8 +3481,6 @@ ability elder_sign:0 : forced {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   when controller == active_investigator
   limit once per turn
   costs {
@@ -3792,8 +3631,6 @@ ability elder_sign:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -3819,8 +3656,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -3911,8 +3746,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
     transfer_marker(
@@ -3961,8 +3794,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
     transfer_marker(
@@ -4039,8 +3870,6 @@ ability forced:0 : forced {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -4066,8 +3895,6 @@ ability free:0 : free {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -4091,8 +3918,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   limit once per game
   effects {
     seq.effect.search(
@@ -4116,8 +3941,6 @@ ability action:0 : action {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     seq.effect.search(
       investigator: triggerer,
@@ -4140,8 +3963,7 @@ ability action:0 : action {
 
 ```text
 ability constant:max_committed : constant {
-  on seq.perform resolve
-
+  zone hand
   effects {
     register(
       bearer: source,
@@ -4161,8 +3983,6 @@ ability constant:max_committed : constant {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: ammo,
@@ -4249,8 +4069,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
     transfer_marker(
@@ -4306,8 +4124,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
     transfer_marker(
@@ -4322,8 +4138,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -4337,8 +4151,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:1 : constant {
-  on seq.perform resolve
-
   when source.horror >= 1
   effects {
     register(
@@ -4352,8 +4164,6 @@ ability constant:1 : constant {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     transfer_marker(
       kind: horror,
@@ -4403,8 +4213,6 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
   }
@@ -4413,8 +4221,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability free:0 : free {
-  on seq.perform resolve
-
   limit 2 per round
   effects {
     transfer_marker(
@@ -4470,8 +4276,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -4508,8 +4312,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.effect.deal(
       kind: horror,
@@ -4537,8 +4339,6 @@ ability revelation:0 : revelation {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location
     seq.skill_test(
@@ -4593,8 +4393,6 @@ ability action:0 : action {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: ammo,
@@ -4674,8 +4472,6 @@ ability keyword:uses : keyword {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     register(
@@ -4697,8 +4493,6 @@ ability play:0 : play {
 
 ```text
 ability play:0 : play {
-  on seq.perform resolve
-
   effects {
     seq.effect.attach(card: source, target: controller.location)
   }
@@ -4707,8 +4501,6 @@ ability play:0 : play {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source.location,
@@ -4768,8 +4560,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -4796,8 +4586,6 @@ ability action:0 : action {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -4818,8 +4606,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -4841,8 +4627,6 @@ ability constant:0 : constant {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     unregister(
@@ -4872,8 +4656,6 @@ ability play:0 : play {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -4888,8 +4670,6 @@ ability constant:0 : constant {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     seq.effect.exhaust(card: source)
   }
@@ -4955,8 +4735,6 @@ ability play:0 : play {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: charge,
@@ -5034,8 +4812,6 @@ ability keyword:uses : keyword {
 ```text
 ability play:0 : play {
   action evade
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy engaged_with controller
     seq.skill_test(
@@ -5078,8 +4854,6 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   action evade
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy engaged_with controller
     seq.skill_test(
@@ -5194,8 +4968,6 @@ ability keyword:uses : keyword {
 
 ```text
 ability constant:discard_if_empty : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -5215,8 +4987,6 @@ ability constant:discard_if_empty : constant {
 ```text
 ability action:0 : action {
   action fight
-  on seq.perform resolve
-
   effects {
     select picked_enemy from enemy at controller.location
     seq.skill_test(
@@ -5272,8 +5042,6 @@ ability action:0 : action {
 ```text
 ability play:0 : play {
   play fast
-  on seq.perform resolve
-
   when controller == active_investigator
   effects {
     register(
@@ -5294,8 +5062,6 @@ ability play:0 : play {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     if count(card in controller.hand) > 1 {
       select (count(card in controller.hand) - 1) discard_cards from card in controller.hand
@@ -5319,8 +5085,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
   }
@@ -5329,8 +5093,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: controller,
@@ -5345,8 +5107,6 @@ ability constant:0 : constant {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -5361,8 +5121,6 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
   }
@@ -5388,8 +5146,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -5404,8 +5160,6 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: controller.threat_area)
   }
@@ -5431,8 +5185,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     seq.effect.discard_card(card: source, destination: source.owner.discard)
   }
@@ -5447,8 +5199,6 @@ ability action:0 : action {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   when source.location == controller.location
   effects {
     register(
@@ -5476,8 +5226,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: investigator at source.location,
@@ -5520,8 +5268,6 @@ ability reaction:0 : reaction {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: investigator at source,
@@ -5542,8 +5288,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -5562,8 +5306,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -5582,8 +5324,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -5624,8 +5364,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: willpower,
@@ -5685,8 +5423,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
@@ -5695,8 +5431,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: triggerer,
@@ -5737,8 +5471,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
@@ -5747,8 +5479,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: triggerer,
@@ -5780,8 +5510,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: willpower,
@@ -5818,8 +5546,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.effect.attach(
       card: source,
@@ -5832,8 +5558,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source.location,
@@ -5867,8 +5591,6 @@ ability forced:0 : forced {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     if exists(enemy in play traits ["Cultist"]) {
       select nearest_cultist from enemy in play traits ["Cultist"] nearest from triggerer.location
@@ -5900,8 +5622,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: agility,
@@ -5955,8 +5675,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     select target_loc from location
       where !exists(card "01174" attached_to it)
@@ -5968,8 +5686,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source.location,
@@ -5982,8 +5698,6 @@ ability constant:0 : constant {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     select door_skill from options("combat", "agility")
     seq.skill_test(
@@ -6009,8 +5723,6 @@ ability action:0 : action {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: willpower,
@@ -6050,8 +5762,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     select power_choice from options("draw_and_doom", "take_horror")
     if power_choice == "draw_and_doom" {
@@ -6084,8 +5794,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability revelation:0 : revelation {
-  on seq.perform resolve
-
   effects {
     move_card(card: source, to: triggerer.threat_area)
   }
@@ -6094,8 +5802,6 @@ ability revelation:0 : revelation {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: triggerer,
@@ -6117,8 +5823,6 @@ ability constant:0 : constant {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   effects {
     seq.skill_test(
       skill: willpower,
@@ -6162,8 +5866,6 @@ ability spawn:0 : instruction {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: source,
@@ -6202,8 +5904,6 @@ ability spawn:0 : instruction {
 ```text
 ability action:0 : action {
   action parley
-  on seq.perform resolve
-
   costs {
     select 4 discard_cards from card in triggerer.hand
     seq.effect.discard_card(
@@ -6236,8 +5936,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   when exists(card "01117" in play controlled_by triggerer)
   effects {
     seq.scenario.resolution(resolution: "R3")
@@ -6293,8 +5991,6 @@ ability forced:0 : forced {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   when test_kind == evasion_attempt
   effects {
     register(
@@ -6314,8 +6010,6 @@ ability constant:0 : constant {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   when exists(investigator engaged_with source where it.remaining_sanity <= 4)
   effects {
     register(
@@ -6587,8 +6281,6 @@ ability forced:0 : forced {
 
 ```text
 ability constant:0 : constant {
-  on seq.perform resolve
-
   effects {
     register(
       bearer: enemy in play,
@@ -6762,8 +6454,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: clue,
@@ -6867,8 +6557,6 @@ ability forced:0 : forced {
 
 ```text
 ability action:0 : action {
-  on seq.perform resolve
-
   costs {
     transfer_marker(
       kind: clue,
