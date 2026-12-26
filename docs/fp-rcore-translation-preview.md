@@ -1327,7 +1327,7 @@ Hook = `(seq.enemy.attack, simultaneous, timing_word=would)`（个人版 *would 
 
 ### 01565 Ward of Protection · `play` · **Then**
 
-Hook = `(seq.draw, step=draw_out, simultaneous, timing_word=when)`（印刷 *Play when…*；抽出时，牌在过渡区；同步 `resolve` 随后揭示并发起显现）。
+Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…*；抽出/尝试入手时牌在过渡区；`resolve` 随后按需揭示并发起显现，全体卡面 `revelation` 能力统一挂 `on seq.perform resolve`）。
 
 印刷 *when you draw* 指牌已离开牌库。个人版钉 **抽出 / draw out**：时点是抽出时，牌在过渡区。**抽取 / draw** 仍只表示整条抽取流程开始。对照见 [personal-card-text · 01565](personal-card-text.md#01565--ward-of-protection守护结界)。
 
@@ -1352,8 +1352,7 @@ Hook = `(seq.draw, step=draw_out, simultaneous, timing_word=when)`（印刷 *Pla
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.draw",
-    "step": "draw_out",
+    "flow_id": "seq.enter_hand",
     "slot": "simultaneous",
     "timing_word": "when"
   },

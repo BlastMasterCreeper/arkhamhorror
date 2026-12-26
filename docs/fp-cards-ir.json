@@ -887,8 +887,7 @@
     "ability_kind": "play",
     "play_form": "fast_timing",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },

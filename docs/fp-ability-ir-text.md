@@ -116,7 +116,7 @@ Hook = "on" FlowId Timing
 Timing  = "would" | "when" | "if" | "at" | "after" | "the" "first" "time"
 NamedStep = begin | commit | reveal | apply_symbols | determine_skill
           | determine_success | apply_results | end
-          | draw_card | draw_out
+          | draw_card
           | round_begins | round_ends
           | phase_begins | phase_ends | place_doom | draw_encounter
           | turn_begins | take_action | turn_ends
@@ -130,17 +130,15 @@ NamedStep = begin | commit | reveal | apply_symbols | determine_skill
 | `on seq.skill_test step determine_success after` | `after` / `after`，`step: determine_success` |
 | `on seq.skill_test step determine_success resolve` | `resolve`，`step: determine_success`，无 `timing_word`。框架手续体用 |
 | `on seq.chaos.reveal when` | `simultaneous` / `when` |
-| `on seq.enter_hand when` | `simultaneous` / `when` |
-| `on seq.enter_hand resolve` | `resolve`，无 `timing_word`。只许 `framework:enter_hand` |
+| `on seq.enter_hand when` | `simultaneous` / `when`。抽出/尝试入手时点（01565 护身符、险境禁令、涌动武装、隐秘改道与 `hidden:secret_revelation`） |
+| `on seq.enter_hand resolve` | `resolve`，无 `timing_word`。只许 `framework:enter_hand`（唯一显现发起与去向收束入口） |
+| `on seq.enter_hand after` | `after` / `after`。单张入手与显现结算完毕（险境卸下、涌动再抽） |
 | `on seq.perform resolve` | `resolve`，无 `timing_word`。框架 `framework:perform` 与被发起能力（`play` / `action` / `free` / `revelation`）结算体 |
 | `on seq.perform after` | `after` / `after`。只许 `framework:limbo_follow` |
 | 基本行动不写 `on` | 默认 effects 由 `resolve_effects` 结算，不订 `seq.perform` |
 | `on move_card after` | `primitive: move_card`，进场 / 离场再按区划类别过滤 |
 | `on response_window` | `window: response`，`slot: resolve`，无 `timing_word`。只许 `framework:reaction_trigger`。该单元是响应窗自己的 resolve 体 |
-| `on seq.draw step draw_card resolve` | `resolve`，`step: draw_card`。单张抽取生命周期 |
-| `on seq.draw step draw_card after` | `after` / `after`，`step: draw_card`。单张抽牌及结算完毕（险境卸下、涌动再抽） |
-| `on seq.draw step draw_out when` | `simultaneous` / `when`，`step: draw_out`。牌已抽出到过渡区、揭示与显现前（01565 护身符、险境、涌动、隐秘武装） |
-| `on seq.draw step draw_out resolve` | `resolve`，`step: draw_out`。抽出牌公开揭示、显现发起与抽出后去向分流 |
+| `on seq.draw step draw_card resolve` | `resolve`，`step: draw_card`。单张抽取生命周期（空库规则、`top_card` 入 `transit`、调度弱点入 `opening_weakness`、调 `seq.enter_hand`） |
 
 `resolve` 不得再跟时点用语。`after` 的用语就是 `after`。
 
@@ -553,16 +551,19 @@ seq.effect.move(
 
 `seq.encounter.spawn` 的调用参数 `spawn_at` 编译进 env。框架读这次覆盖写 `step.spawn_at`。
 
-`seq.mulligan` 的调用参数是 `investigator` / `amount`。框架读这次调度写 `step.investigator` / `step.amount`。本序列内抽牌写 `seq.draw(amount: 1, investigator: step.investigator)`。单张抽牌 `draw_card` 在 `step.causing_flow == "seq.mulligan"` 且抽出弱点时，直接将弱点移入 `step.investigator.opening_weakness`，不进入 `draw_out`（不揭示、不显现、不生成、不入手）。调度选出的牌移入 `step.investigator.mulligan_aside`，与弱点子区分开。抽牌写 `repeat until`。每次先调用 `seq.draw`，再检查：手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则空库击败与创伤已在 `draw_card` 内结算后停。不得在调用抽牌前因双空停。调度可选，允许空选。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回。
+`seq.mulligan` 的调用参数是 `investigator` / `amount`。框架读这次调度写 `step.investigator` / `step.amount`。本序列内抽牌写 `seq.draw(amount: 1, investigator: step.investigator)`。单张抽牌 `draw_card` 在 `step.causing_flow == "seq.mulligan"` 且抽出弱点时，直接将弱点移入 `step.investigator.opening_weakness`，不调用 `seq.enter_hand`（不揭示、不显现、不生成、不入手）。调度选出的牌移入 `step.investigator.mulligan_aside`，与弱点子区分开。抽牌写 `repeat until`。每次先调用 `seq.draw`，再检查：手牌张数达到这次要求则停；未到且这次抽牌后仍双空，则空库击败与创伤已在 `draw_card` 内结算后停。不得在调用抽牌前因双空停。调度可选，允许空选。结束时把 `opening_weakness` 与 `mulligan_aside` 一次洗回。
 
-`seq.draw` 参数为 `investigator`（必填）、`amount`（外部调用必填）、`source`（可选，省略时 `framework:draw` 缺省取 `step.investigator.deck`）。外层 `framework:draw` 按 `step.amount` 逐次调用内部具名步 `seq.draw(step: draw_card, investigator: step.investigator, source: draw_source)`：
+`seq.draw` 参数为 `investigator`（必填）、`amount`（外部调用必填）、`source`（可选，省略时 `framework:draw` 缺省取 `step.investigator.deck`）。外层 `framework:draw` 按 `step.amount` 逐次调用内部具名步 `seq.draw(step: draw_card, investigator: step.investigator, source: draw_source)`：`draw_card` 先处理空牌库（调查员牌库与弃牌堆双空 → 承受 1 点精神创伤并立即击败；调查员牌库为空而弃牌堆非空 → 先洗回弃牌堆，抽出该牌并同时承受 1 点恐惧；遭遇牌库为空而遭遇弃牌堆非空 → 洗回遭遇弃牌堆）；若来源非空，用 `top_card(step.source)` 取顶牌移入 `transit`；若处于 `seq.mulligan` 且为弱点则移入 `step.investigator.opening_weakness`，否则调用 `seq.enter_hand(card: drawn_card, investigator: step.investigator)`。
 
-1. **`draw_card`（单张抽取生命周期）**：先处理空牌库（调查员牌库为空且弃牌堆亦空 → 承受 1 点精神创伤并立即击败；调查员牌库为空而弃牌堆非空 → 先把弃牌堆洗回牌库，抽出该牌并同时承受 1 点恐惧；遭遇牌库为空而遭遇弃牌堆非空 → 洗回遭遇弃牌堆）。若来源非空，用 `top_card(step.source)` 取顶牌移入 `transit`；若处于 `seq.mulligan` 且为弱点则移入 `step.investigator.opening_weakness`，否则进入具名步 `draw_out`。单张 `draw_card after` 时点用于卸下 `while_drawn_card_resolving`（如险境）以及触发涌动 `surge:redraw`（以 `step.investigator` 再抽 1 张遭遇牌），保证多张连抽时逐张隔离。
-2. **`draw_out`（牌已抽出到过渡区 · 显现与去向分流）**：`on seq.draw step draw_out when` 是「当你抽到某牌时」的标准时点（01565 护身符、险境限制、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 均挂在此步，通过 `step.investigator` 读抽牌调查员）。`draw_out resolve` 先按 `subject.skip_public_reveal` 决定是否 `seq.effect.reveal`，再对 `subject.has_revelation == true` 调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。随后若牌仍留在 `transit`（无印刷显现、设置期间被 `forbid_revelation` 拦住、或显现被 01565 取消），按卡牌自身性质分流：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`（绝不误调 `seq.enter_hand`）；诡计 → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；玩家支援/事件/技能 → `seq.enter_hand`。
+`seq.enter_hand`（参数 `card` / `investigator`）是**遭遇显现与玩家/弱点显现的唯一统一入口**（抽牌默认尝试入手，搜寻 `add_to_hand`、01540 放大镜↑、01573 拾荒等非抽牌入手也直接调用本序列，调用方无需手工先移入 `transit`）：
 
-`seq.enter_hand` 的调用参数是 `card` / `investigator`，语义回归纯粹的「卡牌进入某调查员手牌」（抽牌末尾入手、搜寻 `add_to_hand`、01540 放大镜↑ / 01573 拾荒从场上或弃牌堆拿回手牌均直接调用本序列，无需手工先移入 `transit`）。`framework:enter_hand` 将 `step.card` 移入 `step.investigator.hand`；若 `step.causing_flow != "seq.draw"` 且 `step.card.is_weakness == true`（非抽牌途径使弱点入手），按规则立即发起其显现（或生成弱点敌人）。无印刷显现的隐秘牌由 `hidden:secret_revelation` 在 `on seq.enter_hand when` 发起秘密入手显现。所有卡面 `revelation` 能力统一挂 `on seq.perform resolve`（与 `play` / `action` / `free` 一致，由 `seq.initiation` → `seq.perform` 统一驱动），不再与 `framework:enter_hand` 争抢 `on seq.enter_hand resolve`。
+- **`on seq.enter_hand when`**：抽出/尝试入手时点（01565 护身符、险境禁令、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 与无印刷显现时的 `hidden:secret_revelation` 均订此拍，读 `step.investigator` 与 `subject`）。
+- **`on seq.enter_hand resolve`**：先将不在 `transit` 且不在 `step.investigator.hand` 的牌置入 `transit`；再在未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或 `has_revelation == true` 时调用 `seq.effect.reveal`；随后对 `subject.has_revelation == true` 调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`；最后对仍留在 `transit` 的牌按 `skip_default_g4` 移入手牌 / `enemy` 生成 / `treachery` 按 `exists(subject.owner)` 弃置 / 其余玩家牌移入 `step.investigator.hand` 收束。
+- **`on seq.enter_hand after`**：单张入手与显现全部结算完毕后卸下 `while_drawn_card_resolving`（险境）并触发 `surge:redraw`（多张连抽与搜牌弱点均逐张隔离）。
 
-结算期间进入 `limbo` 且在 `(seq.perform, after)` 仍停在 `limbo` 的牌，由 `LIMBO_FOLLOW` 统一收尾：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`；诡计或打出完毕的事件（`treachery` / `event`）→ 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余（如带显现的支援）→ `seq.enter_hand`。
+所有卡面 `revelation` 能力（含 `hidden:secret_enter_hand`）统一挂 `on seq.perform resolve`（与 `play` / `action` / `free` 一致，由 `seq.initiation` → `seq.perform` 统一驱动），不再与 `framework:enter_hand` 争抢 `on seq.enter_hand resolve`。
+
+结算期间进入 `limbo` 且在 `(seq.perform, after)` 仍停在 `limbo` 的牌，由 `LIMBO_FOLLOW` 统一收尾：挂有 `skip_default_g4` → 直接移入 `step.investigator.hand`；敌人 → `seq.encounter.spawn`；诡计或已结算事件（`treachery` / `event`，含打出的事件与已结算显现的 Dilemma 事件）→ 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余（如显现未自行移走的支援/技能）→ 直接移入 `step.investigator.hand`。
 
 `repeat until C { S }` 每次先执行 body，再检查 `C`。`C` 为真则停。循环体至少一条语句。
 
@@ -1122,4 +1123,4 @@ ability reaction:0 : reaction {
 | 2026-12-25 | 席位区域按宿主指出。写 `region in investigator_deck host …`。取该区牌写 `card in region in … host …`。牌库、手牌、弃牌堆不再用控制过滤指出 |
 | 2026-12-25 | 反查改走集合查询。所在地点写 `location at …`。控制者写 `investigator controls …`。所在区写 `… in 区名`。威胁区写 `region in threat_area host …`。一跳地点写 `location distance_to(…) == 1` |
 | 2026-12-25 | 编译器与语法加固：① 裸实体词仅在带过滤尾或集合槽位作集合，比较与标量参数位作字面量；② 绑定名在 env 编译为 `memory`（不再误套 `each_in`），禁遮蔽座位/区名/集合名，支持 `if/else` 双分支同名汇合；③ `then`/`and` 多步侧支持 `{ … }` 序列组块并拦截截断写法；④ 支持整数加法 `+`（`add`）、`owns` 反查、多阶段信封并列挂钩 `on [seq.mythos, …]` 与独立轮次信封 `seq.round`；⑤ 启用原语与核心序列参数签名强校验、禁 `null` 参数 |
-| 2026-12-26 | 抽取管线重构与实体查询易用化：① `seq.draw` 缺省来源自动落到 `step.investigator.deck`，拆清具名步 `draw_card`（空库洗回受恐 / 双空精神创伤并击败、`top_card` 取顶牌、调度弱点入 `opening_weakness`、`after` 卸险境与触发涌动）与 `draw_out`（`when` 挂 01565 护身符 / 险境 / 涌动 / 隐秘改道，`resolve` 揭示、发起显现并按敌人生成 / 诡计弃置 / 玩家牌入手分流）；② `seq.enter_hand` 回归纯粹入手（含非抽牌途径弱点入手立即显现），全体 `revelation` 能力统一订 `on seq.perform resolve`，`LIMBO_FOLLOW` 补齐 `event` 弃回拥有者弃牌堆；③ 实体查询支持链式点号导航（`.location` / `.owner` / `.controller` / `.hand` / `.deck` / `.discard` / `.threat_area` / `.<char>` / `.<proj>`，帧字段严格走 `step.`）、一等卡牌类型名词（`asset` / `treachery` / `agenda` 等）、内联卡号选择器（`location "01112"`）、特性极性过滤（`without_traits` / `any_traits`）、`exists(S)` / `!exists(S)` 与 `top_card(R)` |
+| 2026-12-26 | 抽取管线优化与实体查询易用化：① `seq.draw` 缺省来源自动落到 `step.investigator.deck`，拆清具名步 `draw_card`（空库洗回抽牌同时受恐 / 双空精神创伤并击败、`top_card` 取顶牌入 `transit`、调度弱点直入 `opening_weakness`、调 `seq.enter_hand`）；② 坚持显现统一绑定 `seq.enter_hand`（遭遇显现、玩家弱点与 Dilemma 显现同轨；`enter_hand` 自动置入 `transit` 并按需公开揭示；01565 护身符 / 险境 / 涌动 / 隐秘统一订 `seq.enter_hand when` 与 `after`；全体 `revelation` 能力统一订 `on seq.perform resolve`；`LIMBO_FOLLOW` 补齐 `event` 弃入拥有者弃牌堆并直接落手杜绝重入）；③ 实体查询支持链式点号导航（`.location` / `.owner` / `.controller` / `.hand` / `.deck` / `.discard` / `.threat_area` / `.<char>` / `.<proj>`，帧字段严格走 `step.`）、一等卡牌类型名词（`asset` / `treachery` / `agenda` 等）、内联卡号选择器（`location "01112"`）、特性极性过滤（`without_traits` / `any_traits`）、`exists(S)` / `!exists(S)` 与 `top_card(R)` |

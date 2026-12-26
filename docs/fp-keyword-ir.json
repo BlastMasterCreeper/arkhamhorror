@@ -641,8 +641,7 @@
     "ability_id": "surge:arm",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -659,8 +658,7 @@
             "step": "subject"
           },
           "listener_fire": {
-            "flow_id": "seq.draw",
-            "step": "draw_card",
+            "flow_id": "seq.enter_hand",
             "slot": "after",
             "timing_word": "after"
           },
@@ -673,8 +671,7 @@
     "ability_id": "surge:redraw",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_card",
+      "flow_id": "seq.enter_hand",
       "slot": "after",
       "timing_word": "after"
     },
@@ -733,8 +730,7 @@
     "ability_id": "peril:forbid_play",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -762,8 +758,7 @@
     "ability_id": "peril:forbid_trigger",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -791,8 +786,7 @@
     "ability_id": "peril:forbid_commit",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -820,8 +814,7 @@
     "ability_id": "peril:unregister",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_card",
+      "flow_id": "seq.enter_hand",
       "slot": "after",
       "timing_word": "after"
     },
@@ -876,8 +869,7 @@
     "ability_id": "hidden:skip_public_reveal",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },
@@ -1073,8 +1065,7 @@
     "ability_id": "hidden:skip_g4",
     "ability_kind": "keyword",
     "hook": {
-      "flow_id": "seq.draw",
-      "step": "draw_out",
+      "flow_id": "seq.enter_hand",
       "slot": "simultaneous",
       "timing_word": "when"
     },

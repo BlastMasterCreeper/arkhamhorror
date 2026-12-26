@@ -122,7 +122,7 @@ Register 只写 Buff / Registration。Forced、反应、免费触发是能力，
 | 卸下上述 | `unregister` |
 
 连接限制写在选目的地，不写进 `move_card`。  
-双空精神创伤与击败写在抽牌具名步 `draw_card` 里：条件成立则走创伤与击败，不另开原语。空库规则跟这次抽牌的来源走，留在 `seq.draw` 内。`draw_card` 用 `top_card` 取顶牌送进过渡区 `transit`；`draw_out` 揭示并发起显现，随后按敌人生成 / 诡计弃置 / 玩家牌调 `seq.enter_hand` 入手分流。结算后仍停在 `limbo` 的牌由框架后续处理。
+双空精神创伤与击败写在抽牌具名步 `draw_card` 里：条件成立则走创伤与击败，不另开原语。空库规则跟这次抽牌的来源走，留在 `seq.draw` 内。`draw_card` 用 `top_card` 取顶牌送进过渡区 `transit`，随后统一交由 `seq.enter_hand` 揭示、发起显现并按敌人生成 / 诡计弃置 / 玩家牌移入手牌分流。结算后仍停在 `limbo` 的牌由框架后续处理。
 
 ---
 

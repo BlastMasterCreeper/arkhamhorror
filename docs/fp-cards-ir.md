@@ -660,7 +660,7 @@ ability play:0 : play {
 ```text
 ability play:0 : play {
   play fast timed
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   when step.investigator == controller
     && subject.card_type == treachery

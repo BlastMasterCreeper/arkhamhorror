@@ -77,9 +77,8 @@
 - ROUND_END · 轮结束 · `forced` · 1 条
 - DRAW · 抽牌外层 · `forced` · 1 条
 - DRAW_CARD · 单张抽取 · `forced` · 1 条
-- DRAW_OUT · 抽出分流与显现 · `forced` · 1 条
 - MULLIGAN · 调度 · `forced` · 1 条
-- ENTER_HAND · 卡牌入手 · `forced` · 1 条
+- ENTER_HAND · 入手与显现 · `forced` · 1 条
 - EFFECT_REVELATION · 直接结算显现 · `forced` · 1 条
 - INITIATION · 发起 · `forced` · 1 条
 - PERFORM · 发起内结算体 · `forced` · 1 条
@@ -299,7 +298,7 @@ ability framework:setup_07 : forced {
 >
 > Each weakness card drawn during this step is ignored, set aside (without resolving it), and replaced by drawing another card from the deck. Upon completion of this step, shuffle each of the set-aside weakness cards back into their owner’s deck.
 
-本步调用通用调度序列 `seq.mulligan`。起手抽牌走 `seq.draw`。`DRAW_CARD` 在 `step.causing_flow == "seq.mulligan"` 期间将抽出的弱点直接移入 `step.investigator.opening_weakness`，不进入 `draw_out`（不揭示、不显现、不生成、不入手）。游戏设置期间 `forbid_revelation` 挡住显现发起。调度、补抽和一次洗回都在该序列内。
+本步调用通用调度序列 `seq.mulligan`。起手抽牌走 `seq.draw`。`DRAW_CARD` 在 `step.causing_flow == "seq.mulligan"` 期间将抽出的弱点直接移入 `step.investigator.opening_weakness`，不调用 `seq.enter_hand`（不揭示、不显现、不生成、不入手）。游戏设置期间 `forbid_revelation` 挡住显现发起。调度、补抽和一次洗回都在该序列内。
 
 ```text
 ability framework:setup_08 : forced {
@@ -924,7 +923,7 @@ ability framework:round_end : forced {
 
 > When a player is instructed to draw one or more cards, those cards are drawn from the top of their investigator deck and added to their hand. If an investigator with an empty deck needs to draw, that investigator immediately shuffles their discard pile back into their deck, then draws the card and takes one horror. If an investigator would draw from an empty deck and has no cards in their discard pile, that investigator is immediately defeated and suffers 1 mental trauma.
 
-抽牌外层统一归一化来源与张数循环：调用方未显式传 `source`（帧读 `"none"`）时，缺省取 `step.investigator.deck`；显式传 `encounter_deck` / `cultist_deck` 等非玩家牌库时按传入来源走。随后按 `step.amount` 逐次进入单张抽取具名步 `draw_card`，保证多张连抽时每张牌的险境寿命与涌动追加严格逐张隔离。
+抽牌外层统一归一化来源与张数循环：调用方未显式传 `source`（帧读 `"none"`）时，缺省取 `step.investigator.deck`；显式传 `encounter_deck` / `cultist_deck` 等非玩家牌库时按传入来源走。随后按 `step.amount` 逐次进入单张抽取具名步 `draw_card`，每张牌离库入 `transit` 后调用 `seq.enter_hand`（抽牌默认尝试入手，显现与遭遇分流在入手完成前结算）。
 
 ```text
 ability framework:draw : forced {
@@ -954,8 +953,7 @@ ability framework:draw : forced {
 1. **空牌库规则**：
    - 来源为 `step.investigator.deck` 且为空：若 `step.investigator.discard` 亦空，该调查员立即承受 1 点精神创伤并被击败；若弃牌堆非空，先把弃牌堆洗回牌库，并在随后抽出该牌时同时承受 1 点普通恐惧。
    - 来源为 `encounter_deck` 且为空、同时 `encounter_discard` 非空：把遭遇弃牌堆洗回遭遇牌库。
-2. **取顶牌入过渡区与调度弱点旁置**：来源非空时用 `top_card(step.source)` 显式取牌库顶牌移入 `transit`。若本次抽取位于 `seq.mulligan` 内且 `drawn_card.is_weakness == true`，直接移入 `step.investigator.opening_weakness`（不进入 `draw_out`，不揭示、不显现、不生成、不入手）；否则进入具名步 `draw_out`。
-3. **单张收尾时点**：`on seq.draw step draw_card after` 卸下本张牌的 `while_drawn_card_resolving`（如险境）并触发 `surge:redraw`（以 `step.investigator` 再抽 1 张遭遇牌）。
+2. **取顶牌入过渡区与调度弱点旁置**：来源非空时用 `top_card(step.source)` 显式取牌库顶牌移入 `transit`。若本次抽取位于 `seq.mulligan` 内且 `drawn_card.is_weakness == true`，直接移入 `step.investigator.opening_weakness`（不进入 `seq.enter_hand`，不揭示、不显现、不生成、不入手）；否则调用 `seq.enter_hand(card: drawn_card, investigator: step.investigator)`（洗回受恐标记为真时同时 `deal` 1 点恐惧）。
 
 ```text
 ability framework:draw_card : forced {
@@ -995,11 +993,9 @@ ability framework:draw_card : forced {
       if step.causing_flow == "seq.mulligan" && drawn_card.is_weakness == true {
         move_card(card: drawn_card, to: step.investigator.opening_weakness)
       } else if empty_reshuffle_horror == true {
-        seq.draw(
-          step: draw_out,
+        seq.enter_hand(
           card: drawn_card,
-          investigator: step.investigator,
-          source: step.source
+          investigator: step.investigator
         )
         and
         seq.effect.deal(
@@ -1008,71 +1004,11 @@ ability framework:draw_card : forced {
           target: step.investigator
         )
       } else {
-        seq.draw(
-          step: draw_out,
+        seq.enter_hand(
           card: drawn_card,
-          investigator: step.investigator,
-          source: step.source
+          investigator: step.investigator
         )
       }
-    }
-  }
-}
-```
-
-## DRAW_OUT · 抽出分流与显现 · `forced`
-
-**EN**
-
-> Revelation abilities … trigger when the card on which they are printed is drawn.
->
-> 1.4 … resolves any revelation abilities on the card, and follows the instructions below based on the card’s type.
-
-牌已抽到 `transit` 后的标准揭示、显现与去向分流步。`on seq.draw step draw_out when` 是「当你抽到某牌时」的标准时点（01565 护身符、险境禁令、涌动武装、隐秘 `skip_public_reveal` / `skip_g4` 均订此拍，读 `step.investigator` 与 `subject`）。
-
-`resolve` 按顺序执行三拍：
-
-1. **公开揭示**：未挂 `skip_public_reveal` 时调用 `seq.effect.reveal(card: subject)`。
-2. **发起印刷显现**：`subject.has_revelation == true` 时调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。游戏设置期间由 `forbid_revelation` 在发起入口拦住；发起成功则移入 `limbo` 并交 `seq.perform` 结算。
-3. **滞留过渡区的去向分流**：若牌仍留在 `transit`（无印刷显现、设置期间被 `forbid_revelation` 拦住、或显现被取消），按卡牌性质分流：挂有 `skip_default_g4` → `seq.enter_hand`；敌人 → `seq.encounter.spawn`（绝不误调 `seq.enter_hand`）；诡计 → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余（玩家支援 / 事件 / 技能）→ `seq.enter_hand`。已进入 `limbo` 结算并在结束后仍留在 `limbo` 的牌由 `LIMBO_FOLLOW` 收尾。
-
-```text
-ability framework:draw_out : forced {
-  on seq.draw step draw_out resolve
-
-  effects {
-    if subject.skip_public_reveal == true {
-      pass
-    } else {
-      seq.effect.reveal(card: subject)
-    }
-    then
-    if subject.has_revelation == true {
-      seq.initiation(
-        card: subject,
-        ability_kind: revelation,
-        investigator: step.investigator
-      )
-    } else {
-      pass
-    }
-    then
-    if subject in transit {
-      if subject.skip_default_g4 == true {
-        seq.enter_hand(card: subject, investigator: step.investigator)
-      } else if subject.card_type == enemy {
-        seq.encounter.spawn(enemy: subject, investigator: step.investigator)
-      } else if subject.card_type == treachery {
-        if exists(subject.owner) {
-          seq.effect.discard_card(card: subject, destination: subject.owner.discard)
-        } else {
-          seq.effect.discard_card(card: subject, destination: encounter_discard)
-        }
-      } else {
-        seq.enter_hand(card: subject, investigator: step.investigator)
-      }
-    } else {
-      pass
     }
   }
 }
@@ -1134,41 +1070,65 @@ ability framework:mulligan : forced {
 }
 ```
 
-## ENTER_HAND · 卡牌入手 · `forced`
+## ENTER_HAND · 入手与显现 · `forced`
 
 **EN**
 
-> When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
+> Revelation abilities … trigger when the card on which they are printed is drawn. When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
 
-纯粹卡牌入手序列。参数 `card` / `investigator`。抽牌末尾入手、搜寻 `add_to_hand`、从场上或弃牌堆把牌拿回手牌（如 01540 放大镜↑、01573 拾荒）统一调用本序列，调用方无需手工先 `move_card` 到 `transit`。
+遭遇显现与玩家/弱点显现的唯一统一入口。抽牌默认调用本序列（牌已在 `transit`）；搜寻拿牌、01540 放大镜↑、01573 拾荒等非抽牌入手也直接调用本序列（无需调用方手工先 `move_card` 到 `transit`）。`on seq.enter_hand when` 是抽出/尝试入手时点（01565 护身符、险境禁令、涌动武装、隐秘改道与 `hidden:secret_revelation` 均订此拍）；`on seq.enter_hand after` 用于单张结束卸险境与触发涌动（多张连抽与搜牌弱点均逐张隔离）。
 
-本手续将 `step.card` 移入 `step.investigator.hand`（若已由 `hidden:secret_revelation` 秘密移入该手牌则不重复移动）。随后若本次入手不是来自 `seq.draw`（`step.causing_flow != "seq.draw"`，例如搜寻拿牌或效果塞牌）且 `step.card.is_weakness == true`，按规则立即视同刚抽到结算弱点：带印刷显现则发起 `revelation`；无印刷显现的弱点敌人则调用 `seq.encounter.spawn`。所有卡面 `revelation` 能力统一订 `on seq.perform resolve`，不再与本手续争抢 `on seq.enter_hand resolve`。
+`resolve` 按顺序执行四拍（全部在 `after` 之前）：
+
+1. **统一入过渡区**：若牌尚未进入 `transit` 且尚未在 `step.investigator.hand`（例如来自场上/弃牌堆/牌库的非抽牌入手，且未被 `hidden:secret_revelation` 在 `when` 窗提前秘密入手），先移入 `transit`。
+2. **公开揭示**：未挂 `skip_public_reveal` 且牌属于 `enemy` / `treachery` 或带印刷显现（`has_revelation == true`）时调用 `seq.effect.reveal`；常规无显现玩家牌不向其他玩家多余揭示。
+3. **发起印刷显现**：`subject.has_revelation == true` 时调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: step.investigator)`。游戏设置期间由 `forbid_revelation` 拦住，Dilemma 超限时由 `limit_remaining == 0` 拦住；发起成功则进 `limbo` 执行卡面 `on seq.perform resolve` 显现正文，结束仍留 `limbo` 的牌交 `LIMBO_FOLLOW` 收尾。
+4. **滞留过渡区的去向收束**：若牌仍停在 `transit`（无印刷显现、设置期间被拦、超限、或被 01565 取消显现），按规则收束：挂有 `skip_default_g4` → 移入 `step.investigator.hand`；`enemy` → `seq.encounter.spawn`；`treachery` → 按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余玩家牌（`asset` / `event` / `skill`）→ 移入 `step.investigator.hand`。
 
 ```text
 ability framework:enter_hand : forced {
   on seq.enter_hand resolve
 
   effects {
-    if !(step.card in step.investigator.hand) {
-      move_card(card: step.card, to: step.investigator.hand)
+    if !(subject in transit) && !(subject in step.investigator.hand) {
+      move_card(card: subject, to: transit)
     } else {
       pass
     }
     then
-    if step.causing_flow != "seq.draw" && step.card.is_weakness == true {
-      if step.card.has_revelation == true {
-        seq.initiation(
-          card: step.card,
-          ability_kind: revelation,
-          investigator: step.investigator
-        )
-      } else if step.card.card_type == enemy {
-        seq.encounter.spawn(
-          enemy: step.card,
-          investigator: step.investigator
-        )
+    if subject.skip_public_reveal == true {
+      pass
+    } else if subject.card_type == enemy
+      || subject.card_type == treachery
+      || subject.has_revelation == true {
+      seq.effect.reveal(card: subject)
+    } else {
+      pass
+    }
+    then
+    if subject.has_revelation == true {
+      seq.initiation(
+        card: subject,
+        ability_kind: revelation,
+        investigator: step.investigator
+      )
+    } else {
+      pass
+    }
+    then
+    if subject in transit {
+      if subject.skip_default_g4 == true {
+        move_card(card: subject, to: step.investigator.hand)
+      } else if subject.card_type == enemy {
+        seq.encounter.spawn(enemy: subject, investigator: step.investigator)
+      } else if subject.card_type == treachery {
+        if exists(subject.owner) {
+          seq.effect.discard_card(card: subject, destination: subject.owner.discard)
+        } else {
+          seq.effect.discard_card(card: subject, destination: encounter_discard)
+        }
       } else {
-        pass
+        move_card(card: subject, to: step.investigator.hand)
       }
     } else {
       pass
@@ -1277,7 +1237,7 @@ ability framework:perform : forced {
 
 任何结算结束后，若牌仍停在结算区 `limbo`，由框架做后续。本手续订 `(seq.perform, after)`。没有结算的牌不进结算区，也不走本手续。
 
-后续正文：先读已挂改道 `skip_default_g4`，挂上则跳过生成与弃置，直接调用 `seq.enter_hand` 入手。未挂上则按类型：敌人调用 `seq.encounter.spawn` 生成；诡计或打出完毕的事件（`treachery` / `event`）按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余仍停在 `limbo` 的牌（如带显现的支援）调用 `seq.enter_hand` 入手。
+后续正文：先读已挂改道 `skip_default_g4`，挂上则跳过生成与弃置，直接移入 `step.investigator.hand`。未挂上则按类型：敌人调用 `seq.encounter.spawn` 生成；诡计或已结算事件（`treachery` / `event`，涵盖打出的事件与已结算显现的 Dilemma 事件）按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余仍停在 `limbo` 的牌（如显现未自行移走的支援/技能）直接移入 `step.investigator.hand`（不再反调 `seq.enter_hand`，杜绝重入）。
 
 ```text
 ability framework:limbo_follow : forced {
@@ -1286,7 +1246,7 @@ ability framework:limbo_follow : forced {
   when subject in limbo
   effects {
     if subject.skip_default_g4 == true {
-      seq.enter_hand(card: subject, investigator: step.investigator)
+      move_card(card: subject, to: step.investigator.hand)
     } else if subject.card_type == enemy {
       seq.encounter.spawn(enemy: subject, investigator: step.investigator)
     } else if subject.card_type == treachery || subject.card_type == event {
@@ -1296,7 +1256,7 @@ ability framework:limbo_follow : forced {
         seq.effect.discard_card(card: subject, destination: encounter_discard)
       }
     } else {
-      seq.enter_hand(card: subject, investigator: step.investigator)
+      move_card(card: subject, to: step.investigator.hand)
     }
   }
 }

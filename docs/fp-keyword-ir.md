@@ -171,13 +171,13 @@ ability patrol:move : keyword {
 
 ```text
 ability surge:arm : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
       lifetime: until_fired,
       bearer: subject,
-      listener_fire: { flow_id: seq.draw, step: draw_card, slot: after, timing_word: after },
+      listener_fire: { flow_id: seq.enter_hand, slot: after, timing_word: after },
       fires: "surge:redraw"
     )
   }
@@ -192,7 +192,7 @@ ability surge:arm : keyword {
 
 ```text
 ability surge:redraw : keyword {
-  on seq.draw step draw_card after
+  on seq.enter_hand after
 
   when subject.card_type == enemy || subject.card_type == treachery
   effects {
@@ -209,7 +209,7 @@ ability surge:redraw : keyword {
 
 ```text
 ability peril:forbid_play : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
@@ -230,7 +230,7 @@ ability peril:forbid_play : keyword {
 
 ```text
 ability peril:forbid_trigger : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
@@ -251,7 +251,7 @@ ability peril:forbid_trigger : keyword {
 
 ```text
 ability peril:forbid_commit : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
@@ -272,7 +272,7 @@ ability peril:forbid_commit : keyword {
 
 ```text
 ability peril:unregister : keyword {
-  on seq.draw step draw_card after
+  on seq.enter_hand after
 
   when subject.card_type == enemy || subject.card_type == treachery
   effects {
@@ -289,7 +289,7 @@ ability peril:unregister : keyword {
 
 ```text
 ability hidden:skip_public_reveal : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
@@ -307,7 +307,7 @@ ability hidden:skip_public_reveal : keyword {
 
 > Hidden cards have Revelation abilities that secretly add them to an investigator’s hand.
 
-`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。抽牌 `DRAW_OUT` 只对印刷显现调用发起，随后对挂着 `skip_default_g4` 的隐秘牌调用 `seq.enter_hand`。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
+`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。框架 `ENTER_HAND` 只对印刷显现调用发起。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
 
 ```text
 ability hidden:secret_revelation : keyword {
@@ -413,7 +413,7 @@ ability hidden:forbid_leave_hand : keyword {
 
 ```text
 ability hidden:skip_g4 : keyword {
-  on seq.draw step draw_out when
+  on seq.enter_hand when
 
   effects {
     register(
