@@ -37,7 +37,7 @@ REFS = {
     "current_act",
 }
 ACTIVE_ZONES = {"hand", "committed", "discard", "play"}
-LIMIT_PERIODS = {"round", "phase", "game", "turn"}
+LIMIT_PERIODS = {"round", "phase", "game", "turn", "test_or_ability"}
 TEST_KINDS = {"attack", "evasion_attempt", "investigation"}
 ACTION_TYPES = {
     "draw",
@@ -130,9 +130,15 @@ KEYWORDS = {
 STATS = {
     "additional_action",
     "all_skills",
+    "campaign_difficulty",
+    "campaign_outcome",
+    "chaos_bag_tokens",
+    "controller",
     "enemy_evade",
     "enemy_fight",
     "engagement",
+    "insane",
+    "killed",
     "lead",
     "mental_trauma",
     "physical_trauma",
@@ -148,6 +154,13 @@ STATS = {
     "xp",
 }
 FLOW_NAMED_STEPS: dict[str, set[str]] = {
+    "seq.campaign": {
+        "campaign_setup",
+        "scenario_transition",
+        "interlude",
+        "resolve_outcome",
+        "purchase_window",
+    },
     "seq.setup": {
         "choose_investigators",
         "apply_trauma",
@@ -226,6 +239,7 @@ REGION_DOT_FIELDS = {
     "transit": "transit",
     "opening_weakness": "opening_weakness",
     "mulligan_aside": "mulligan_aside",
+    "campaign_deck": "campaign_deck",
 }
 CHAR_FIELDS = {
     "clues",
@@ -247,6 +261,7 @@ CHAR_FIELDS = {
     "enemy_horror",
     "physical_trauma",
     "mental_trauma",
+    "unspent_xp",
     "cost",
     "willpower",
     "intellect",
@@ -256,6 +271,7 @@ CHAR_FIELDS = {
 PROJ_FIELDS = {
     "card_type",
     "card_code",
+    "face",
     "traits",
     "keywords",
     "host",
@@ -266,6 +282,8 @@ PROJ_FIELDS = {
     "revealed",
     "exhausted",
     "engaged",
+    "killed",
+    "insane",
     "victory",
     "skip_public_reveal",
     "has_prey_instruction",
@@ -285,6 +303,8 @@ BOOL_PROJ_FIELDS = {
     "revealed",
     "exhausted",
     "engaged",
+    "killed",
+    "insane",
     "skip_public_reveal",
     "has_prey_instruction",
     "prey_designated_only",
@@ -329,6 +349,7 @@ ZONES = {
     "set_aside",
     "victory_display",
     "removed_from_game",
+    "campaign_deck",
     "agenda_deck",
     "act_deck",
     "scenario_reference",
@@ -377,8 +398,21 @@ STEP_FIELDS = {
     "modified_skill_value",
     "token_kind",
     "revealed_symbols",
+    "campaign_id",
+    "scenario_id",
+    "interlude_id",
+    "difficulty",
+    "reason",
 }
 FLOW_FRAME_FIELDS: dict[str, set[str]] = {
+    "seq.campaign": {
+        "campaign_id",
+        "scenario_id",
+        "interlude_id",
+        "resolution",
+        "investigator",
+        "difficulty",
+    },
     "seq.initiation": {
         "subject",
         "card",
@@ -442,13 +476,13 @@ FLOW_FRAME_FIELDS: dict[str, set[str]] = {
     "seq.effect.shuffle": {"investigator"},
     "seq.effect.attach": {"subject", "card", "target"},
     "seq.effect.defeat": {"subject", "cause_source", "causing_flow"},
-    "seq.investigator.eliminate": {"subject", "investigator"},
+    "seq.investigator.eliminate": {"subject", "investigator", "reason"},
     "seq.effect.seal": {"subject", "token", "card"},
     "seq.effect.release_seal": {"subject", "token", "card"},
     "seq.interrupt.cancel": {"subject"},
     "seq.interrupt.ignore": {"subject"},
     "seq.replace.instead": {"subject"},
-    "seq.setup": {"subject", "investigator"},
+    "seq.setup": {"subject", "investigator", "campaign_id", "scenario_id", "difficulty"},
     "seq.round": {"round", "phase", "boundary"},
     "seq.mythos": {"phase", "boundary", "investigator"},
     "seq.mythos.check_doom_threshold": {"subject"},
@@ -456,7 +490,7 @@ FLOW_FRAME_FIELDS: dict[str, set[str]] = {
     "seq.investigation": {"phase", "boundary", "investigator"},
     "seq.enemy": {"phase", "boundary", "subject", "investigator"},
     "seq.upkeep": {"phase", "boundary", "investigator"},
-    "seq.scenario.resolution": {"resolution"},
+    "seq.scenario.resolution": {"resolution", "campaign_id", "scenario_id"},
 }
 STEP_FRAME_FIELDS: dict[tuple[str, str], set[str]] = {
     ("seq.draw", "draw_card"): {"investigator", "source", "card", "subject", "causing_flow", "cause_source"},
@@ -773,6 +807,11 @@ CALLS = {
     "zone_class",
     "char",
     "count",
+    "sum",
+    "max",
+    "chronicle_has",
+    "chronicle_count",
+    "chronicle_entries",
     "connected_to",
     "shortest_distance",
     "causing",
@@ -787,6 +826,7 @@ CALLS = {
     "top_card",
 }
 FLOW_IDS = {
+    "seq.campaign",
     "seq.draw",
     "seq.mulligan",
     "seq.enter_hand",
@@ -830,6 +870,10 @@ FLOW_IDS = {
     "seq.effect.attach",
     "seq.scenario.resolution",
 }
+FACES = {"a", "b", "faceup", "facedown"}
+DIFFICULTIES = {"easy", "standard", "hard", "expert"}
+REASONS = {"defeat", "resign"}
+CHRONICLE_ACTIONS = {"record", "cross_out"}
 EXPR_ENUMS: set[str] = (
     ZONES
     | ZONE_CLASSES
@@ -842,24 +886,30 @@ EXPR_ENUMS: set[str] = (
     | DIVERT_NAMES
     | PLACEMENT_MODES
     | DEAL_KINDS
+    | TOKEN_KINDS
+    | FACES
+    | DIFFICULTIES
+    | REASONS
 )
 ENV_KEY_ENUMS: dict[str, set[str]] = {
     "ability_kind": KINDS,
+    "action": CHRONICLE_ACTIONS,
     "action_type": ACTION_TYPES,
     "apply_mode": {"consume_choose_one_leg"},
     "as_token": CHAOS_SYMBOLS,
     "attack_kind": {"alert", "opportunity", "phase", "retaliate"},
     "card_type": CARD_TYPES,
     "destination": ZONES,
+    "difficulty": DIFFICULTIES,
     "difficulty_bind": {"enemy_evade", "enemy_fight", "shroud"},
     "divert": DIVERT_NAMES,
     "duration": DURATIONS,
-    "face": {"a", "b", "faceup", "facedown"},
+    "face": FACES,
     "from_token": CHAOS_SYMBOLS,
     "gate": {"forbid_reaction", "forbid_revelation", "prey_tie_narrow"},
     "index": {"top", "bottom"},
     "keyword": KEYWORDS,
-    "kind": TOKEN_KINDS,
+    "kind": TOKEN_KINDS | CHAOS_SYMBOLS,
     "lifetime": LIFETIMES,
     "mode": {"attempt", "auto", "effect", "look_at"},
     "move_kind": {"move", "move_to"},
@@ -869,6 +919,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "placement": PLACEMENT_MODES,
     "plan_kind": {"attack_damage", "attack_horror", "discover_clue_amount"},
     "proposition": {"as_if_threat_area", "massive_virtual_engage", "prey_only_target"},
+    "reason": REASONS,
     "restriction": {
         "abilities_bearer_only",
         "forbid_attack_unengaged",
@@ -879,6 +930,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
         "forbid_investigate",
         "forbid_leave_hand",
         "forbid_leave_play",
+        "forbid_move_into",
         "forbid_play",
         "forbid_play_asset_or_event",
         "forbid_reveal_chaos_token",
@@ -891,8 +943,10 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
         "auto_succeed",
         "blank_text_box",
         "commit_only_own_test",
+        "connect_locations",
         "discard_if_zero_token",
         "double_negative_chaos_modifiers",
+        "dual_act_agenda",
         "first_action_extra_cost",
         "grant_play_from_top_discard",
         "max_committed_per_test",
@@ -979,7 +1033,9 @@ REGISTER_RULE_SCHEMAS: dict[str, tuple[set[str], set[str]]] = {
     "auto_succeed": (set(), set()),
     "blank_text_box": (set(), set()),
     "commit_only_own_test": (set(), set()),
+    "connect_locations": ({"target"}, {"target"}),
     "double_negative_chaos_modifiers": (set(), set()),
+    "dual_act_agenda": (set(), set()),
     "discard_if_zero_token": ({"token"}, {"token"}),
     "max_committed_per_test": ({"max"}, {"max"}),
     "treat_chaos_token": ({"from_token", "as_token"}, {"from_token", "as_token"}),
@@ -998,6 +1054,8 @@ OBJECT_BARE_ENUMS: set[str] = (
 )
 TOP_KEYS = {
     "card_code",
+    "campaign_id",
+    "scenario_id",
     "ability_id",
     "ability_kind",
     "active_zone",
@@ -1229,21 +1287,25 @@ class Parser:
         out: list[dict[str, Any]] = []
         while self.cur().kind != "eof":
             if self.cur().value == "card" and self.peek().kind == "string":
-                out.extend(self.parse_card_block())
+                out.extend(self.parse_scoped_block("card", "card_code"))
+            elif self.cur().value == "campaign" and self.peek().kind == "string":
+                out.extend(self.parse_scoped_block("campaign", "campaign_id"))
+            elif self.cur().value == "scenario" and self.peek().kind == "string":
+                out.extend(self.parse_scoped_block("scenario", "scenario_id"))
             elif self.cur().value == "ability":
                 self._reset_ability_state()
                 out.append(self.parse_program_ability())
             else:
-                raise self.err("顶层只允许 card \"<code>\" { ... } 或 ability ...")
+                raise self.err("顶层只允许 card / campaign / scenario \"<id>\" { ... } 或 ability ...")
         if not out:
             raise self.err("程序块不能为空")
         return out
 
-    def parse_card_block(self) -> list[dict[str, Any]]:
-        self.eat("card")
+    def parse_scoped_block(self, kw: str, field: str) -> list[dict[str, Any]]:
+        self.eat(kw)
         code = self.eat(kind="string").value
-        if not re.fullmatch(r"[0-9A-Za-z_-]+", code):
-            raise self.err(f"非法 card_code {code!r}")
+        if not re.fullmatch(r"[0-9A-Za-z_:-]+", code):
+            raise self.err(f"非法 {field} {code!r}")
         self.eat("{")
         abilities: list[dict[str, Any]] = []
         seen_local: set[str] = set()
@@ -1252,17 +1314,17 @@ class Parser:
             ab = self.parse_program_ability()
             raw_id = ab["ability_id"]
             if raw_id in seen_local:
-                raise self.err(f"卡牌 {code!r} 内重复 ability_id {raw_id!r}")
+                raise self.err(f"{kw} {code!r} 内重复 ability_id {raw_id!r}")
             seen_local.add(raw_id)
             full_id = raw_id if raw_id.startswith(f"{code}:") else f"{code}:{raw_id}"
-            ordered: dict[str, Any] = {"card_code": code, "ability_id": full_id}
+            ordered: dict[str, Any] = {field: code, "ability_id": full_id}
             for k, v in ab.items():
-                if k not in {"card_code", "ability_id"}:
+                if k not in {field, "ability_id"}:
                     ordered[k] = v
             abilities.append(ordered)
         self.eat("}")
         if not abilities:
-            raise self.err(f"card {code!r} 块内至少须有 1 条 ability")
+            raise self.err(f"{kw} {code!r} 块内至少须有 1 条 ability")
         return abilities
 
     def parse_program_ability(self) -> dict[str, Any]:
@@ -1842,7 +1904,7 @@ class Parser:
         elif key == "actions":
             allowed = ACTION_TYPES
         else:
-            allowed = TOKEN_KINDS
+            allowed = TOKEN_KINDS | CHAOS_SYMBOLS
         if self.cur().value != "]":
             while True:
                 t = self.cur()
@@ -2012,6 +2074,16 @@ class Parser:
                     "right": {"lit": 1},
                 }
             }
+        if self.cur().value == "chronicle_has" and self.peek().value == "(":
+            self.eat("chronicle_has")
+            self.eat("(")
+            first = self.eat(kind="string").value
+            if self.accept(","):
+                second = self.eat(kind="string").value
+                self.eat(")")
+                return {"chronicle_has": {"section": first, "text": second}}
+            self.eat(")")
+            return {"chronicle_has": first}
         if self.cur().value == "test_kind" and self.peek().value == "==":
             self.eat("test_kind")
             self.eat("==")
@@ -2148,6 +2220,12 @@ class Parser:
     def parse_atom(self) -> Any:
         self._last_atom_bare = False
         t = self.cur()
+        if t.value == "-":
+            self.eat("-")
+            inner = self.parse_atom()
+            if isinstance(inner, dict) and set(inner) == {"lit"} and isinstance(inner["lit"], int):
+                return {"lit": -inner["lit"]}
+            return {"sub": [{"lit": 0}, as_val(inner)]}
         if t.kind == "int":
             self.eat()
             node: Any = {"lit": int(t.value)}
@@ -2259,6 +2337,33 @@ class Parser:
                 raise self.err(f"{name} 未知字段 {fld!r}")
             self.eat(")")
             return {"char": {"of": as_val(of), "name": fld}} if name == "char" else {"proj": {"of": as_val(of), "field": fld}}
+        if name in {"sum", "max"}:
+            over = self.parse_set()
+            self.eat(",")
+            bind = "it"
+            if self.cur().kind in {"ident", "kw"} and self.peek().value == "=>":
+                bind = self.eat().value
+                self.eat("=>")
+            self.lambda_vars.append(bind)
+            try:
+                expr = self.parse_expr()
+            finally:
+                self.lambda_vars.pop()
+            self.eat(")")
+            key = "sum" if name == "sum" else "max_val"
+            return {key: {"over": as_set_val(over), "bind": bind, "of": as_val(expr)}}
+        if name in {"chronicle_count", "chronicle_entries"}:
+            sec = self.eat(kind="string").value
+            self.eat(")")
+            return {name: sec}
+        if name == "chronicle_has":
+            first = self.eat(kind="string").value
+            if self.accept(","):
+                second = self.eat(kind="string").value
+                self.eat(")")
+                return {"chronicle_has": {"section": first, "text": second}}
+            self.eat(")")
+            return {"chronicle_has": first}
         args = []
         kwargs = {}
         if self.cur().value != ")":
@@ -2802,7 +2907,7 @@ def encode_expr_for_env(val: Any, key: str) -> Any:
 
 def extract_abilities(md: str) -> list[str]:
     blocks = re.findall(r"```text\n(.*?)```", md, flags=re.S)
-    return [b for b in blocks if b.lstrip().startswith(("ability ", "card "))]
+    return [b for b in blocks if b.lstrip().startswith(("ability ", "card ", "campaign ", "scenario "))]
 
 
 def compile_source(src: str, filename: str = "") -> dict[str, Any]:
@@ -2855,6 +2960,11 @@ def load_ability(ability: dict[str, Any], path: str) -> None:
         cc = ability["card_code"]
         if not isinstance(cc, str) or not re.fullmatch(r"[0-9A-Za-z_-]+", cc):
             raise LoadError(f"{path}: 非法 card_code {cc!r}")
+    for sc_field in ("campaign_id", "scenario_id"):
+        if sc_field in ability:
+            sv = ability[sc_field]
+            if not isinstance(sv, str) or not re.fullmatch(r"[0-9A-Za-z_:-]+", sv):
+                raise LoadError(f"{path}: 非法 {sc_field} {sv!r}")
     if not ability["ability_id"]:
         raise LoadError(f"{path}: ability_id 空")
     if ability["ability_kind"] not in KINDS:
@@ -2922,11 +3032,11 @@ def load_limit(limit: Any, path: str) -> None:
         return
     if isinstance(limit, dict) and set(limit) == {"unlimited"}:
         return
-    if isinstance(limit, dict) and set(limit) == {"once_per"} and limit["once_per"] in {"round", "phase", "game", "turn"}:
+    if isinstance(limit, dict) and set(limit) == {"once_per"} and limit["once_per"] in LIMIT_PERIODS:
         return
     if isinstance(limit, dict) and set(limit) == {"per", "n"} and isinstance(limit["n"], int) and limit["n"] >= 1:
         return
-    if isinstance(limit, dict) and set(limit) == {"group_once_per"} and limit["group_once_per"] in {"round", "phase", "game", "turn"}:
+    if isinstance(limit, dict) and set(limit) == {"group_once_per"} and limit["group_once_per"] in LIMIT_PERIODS:
         return
     raise LoadError(f"{path}: 非法 limit {limit!r}")
 
@@ -2972,7 +3082,7 @@ def load_cond(
         if val not in TEST_KINDS:
             raise LoadError(f"{path}: 未知 test_kind {val!r}")
         return
-    if key in {"success", "performing_is", "created_eq"}:
+    if key in {"success", "performing_is", "created_eq", "chronicle_has"}:
         return
     raise LoadError(f"{path}: 未知 Cond {key}")
 
@@ -3065,6 +3175,16 @@ def load_val(
     if key == "matching":
         load_set_spec(inner, path, frame_ctx, lambda_vars)
         return
+    if key in {"sum", "max_val"}:
+        if not isinstance(inner, dict) or set(inner) != {"over", "bind", "of"}:
+            raise LoadError(f"{path}: {key} 须含 over/bind/of")
+        if not isinstance(inner["bind"], str) or not inner["bind"]:
+            raise LoadError(f"{path}: {key}.bind 须非空字符串")
+        load_set_spec(inner["over"], path, frame_ctx, lambda_vars)
+        load_val(inner["of"], path, frame_ctx, lambda_vars | {inner["bind"]})
+        return
+    if key in {"chronicle_has", "chronicle_count", "chronicle_entries"}:
+        return
     if key in {"memory", "collected_reactions", "gate_mounted", "set"}:
         return
     raise LoadError(f"{path}: 未知 Val {key}")
@@ -3077,7 +3197,7 @@ PRIMITIVE_SCHEMAS: dict[str, tuple[set[str], set[str] | None]] = {
     "set_exhausted": ({"card", "exhausted"}, {"card", "exhausted"}),
     "swap_places": ({"a", "b"}, {"a", "b"}),
     "shuffle": ({"region"}, {"region"}),
-    "chronicle_log": ({"text"}, {"text", "round"}),
+    "chronicle_log": ({"text"}, {"text", "round", "section", "action"}),
     "chronicle_remember": ({"key", "value"}, {"key", "value"}),
     "register": ({"lifetime"}, None),
     "unregister": (set(), UNREGISTER_ALLOWED),
@@ -3499,7 +3619,7 @@ def load_set_spec(
     if "any_of" in spec and len(spec) == 1:
         load_set_spec(spec["any_of"], path, frame_ctx, lambda_vars)
         return
-    if set(spec) <= {"memory", "key"} or "memory" in spec or "step" in spec or "ref" in spec or "var" in spec or "each_in" in spec or "location_of" in spec or "connected_to" in spec:
+    if set(spec) <= {"memory", "key"} or "memory" in spec or "step" in spec or "ref" in spec or "var" in spec or "each_in" in spec or "location_of" in spec or "connected_to" in spec or "chronicle_entries" in spec:
         load_val(spec, path, frame_ctx, lambda_vars)
         return
     extra = set(spec) - CANDIDATE_KEYS - {"set", "cards_in_hand_of", "collected_reactions"}
@@ -3528,7 +3648,8 @@ def load_env_value(val: Any, path: str, frame_ctx: tuple[Any, ...] | None = None
         if len(val) == 1 and next(iter(val)) in ({
             "lit", "ref", "step", "var", "location_of", "controller_of", "zone_of", "zone_class",
             "threat_area_of", "connecting_to", "connected_to", "top_card", "prey_designated_target",
-            "each_in", "count", "add", "mul", "sub", "memory", "proj", "char", "causing",
+            "each_in", "count", "sum", "max_val", "chronicle_has", "chronicle_count", "chronicle_entries",
+            "add", "mul", "sub", "memory", "proj", "char", "causing",
             "shortest_distance", "any_of", "collected_reactions", "gate_mounted", "matching", "set",
         } | SET_ALGEBRA_KEYS):
             load_val(val, path, frame_ctx)

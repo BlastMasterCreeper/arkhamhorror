@@ -189,15 +189,17 @@
 - 01107 They're Getting Out! · `forced`×2 + agenda advance · 3 条
 - 01143 Arkham Woods (Agenda 1) · `forced` · agenda advance · 1 条
 - 01144 The Ritual Begins · `constant` + agenda advance · 2 条
-- 01145 Vengeance Awaits · `forced` · agenda advance · 1 条
+- 01145 Vengeance Awaits · `forced` + `objective` · agenda advance · 2 条
 - 01108 Trapped · `forced` · act advance · 1 条
-- 01109 The Barrier · `forced` · act advance · 1 条
-- 01110 What Have You Done? · `forced` · act advance · 1 条
-- 01123 Uncovering the Conspiracy · `action` + act advance · 2 条
+- 01109 The Barrier · `forced` + `objective` · act advance · 2 条
+- 01110 What Have You Done? · `forced` + `objective` · act advance · 2 条
+- 01123 Uncovering the Conspiracy · `action` + `objective` + act advance · 3 条
 - 01146 Investigating the Trail · `forced` · act advance · 1 条
-- 01147 Into the Darkness · `forced` · act advance · 1 条
-- 01148 Disrupting the Ritual · `action` + act advance · 2 条
-- 01104 / 01120 / 01142 · grant（冒险参考卡） · grant
+- 01147 Into the Darkness · `forced` + `objective` · act advance · 2 条
+- 01148 Disrupting the Ritual · `action` + `objective` + act advance · 3 条
+- 01104 The Gathering · 冒险参考卡混乱符号 · 6 条
+- 01120 The Midnight Masks · 冒险参考卡混乱符号 · 6 条
+- 01142 The Devourer Below · 冒险参考卡混乱符号 · 8 条
 
 ---
 
@@ -1648,10 +1650,47 @@ Permanent 额外 accessory slot = Grant mount；**无** AbilitySpecIr。
 
 ```text
 card "01115" {
+  ability constant:0 : constant {
+    when !source.revealed
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        restriction: forbid_move_into
+      )
+    }
+  }
+
   ability action:0 : action {
     action resign
     effects {
-      seq.initiation(investigator: triggerer)
+      seq.investigator.eliminate(investigator: triggerer, reason: resign)
+    }
+  }
+
+  ability action:1 : action {
+    action parley
+    when source.revealed
+      && !exists((card "01117").controller)
+      && (card "01117").location == triggerer.location
+    effects {
+      seq.skill_test(
+        skill: intellect,
+        difficulty: 4,
+        investigator: triggerer
+      ) {
+        in_st_7 {
+          if success {
+            register(
+              bearer: card "01117",
+              lifetime: while_in_play,
+              stat: controller,
+              op: set,
+              value: triggerer
+            )
+          }
+        }
+      }
     }
   }
 }
@@ -1668,7 +1707,18 @@ card "01121a" {
   ability action:0 : action {
     action resign
     effects {
-      seq.initiation(investigator: triggerer)
+      seq.investigator.eliminate(investigator: triggerer, reason: resign)
+    }
+  }
+
+  ability forced:0 : forced {
+    on seq.advance resolve
+
+    when subject == source
+    effects {
+      set_face(card: source, face: b)
+      then
+      seq.encounter.spawn(enemy: source, investigator: lead_investigator)
     }
   }
 }
@@ -1685,7 +1735,16 @@ card "01122" {
   ability action:0 : action {
     action resign
     effects {
-      seq.initiation(investigator: triggerer)
+      seq.investigator.eliminate(investigator: triggerer, reason: resign)
+    }
+  }
+
+  ability forced:0 : forced {
+    on seq.advance resolve
+
+    when subject == source
+    effects {
+      seq.scenario.resolution(resolution: "R2")
     }
   }
 }
@@ -1877,10 +1936,21 @@ card "01136" {
 
 ```text
 card "01149" {
+  ability constant:0 : constant {
+    effects {
+      register(
+        bearer: source,
+        lifetime: while_in_play,
+        rule: connect_locations,
+        target: location in play traits ["Woods"] except source
+      )
+    }
+  }
+
   ability action:0 : action {
     action resign
     effects {
-      seq.initiation(investigator: triggerer)
+      seq.investigator.eliminate(investigator: triggerer, reason: resign)
     }
   }
 }
@@ -3729,7 +3799,7 @@ card "01505" {
     on seq.chaos.reveal when
 
     when performing == controller
-    limit once per round
+    limit once per test_or_ability
     costs {
       select discard_card from card in controller.hand
       seq.effect.discard_card(
@@ -3751,7 +3821,7 @@ card "01505" {
     on seq.skill_test step apply_symbols resolve
 
     when performing == controller
-      && step.token == elder_sign
+      && step.token_kind == elder_sign
     effects {
       if exists(card "01514" in play) {
         register(
@@ -5414,6 +5484,7 @@ card "01603" {
 ```text
 card "01117" {
   ability constant:0 : constant {
+    when exists(source.controller)
     effects {
       register(
         bearer: investigator at source.location,
@@ -5428,7 +5499,8 @@ card "01117" {
   ability reaction:0 : reaction {
     on seq.skill_test step determine_success when
 
-    when success
+    when exists(source.controller)
+      && success
       && test_kind == attack
       && performing.location == source.location
       && "Monster" in step.enemy.traits
@@ -6555,6 +6627,12 @@ card "01145" {
 
     when subject == source
     effects {
+      set_face(card: source, face: b)
+      register(
+        bearer: source,
+        lifetime: while_in_game,
+        rule: dual_act_agenda
+      )
       if !exists(location "01156" in play) {
         move_card(card: card "01156" in set_aside, to: play)
       } else {
@@ -6569,6 +6647,16 @@ card "01145" {
         enemy: card "01157" in set_aside,
         spawn_at: "01156"
       )
+    }
+  }
+
+  ability objective:0 : forced {
+    on seq.effect.defeat after
+
+    when source.face == b
+      && subject.card_code == "01157"
+    effects {
+      seq.scenario.resolution(resolution: "R2")
     }
   }
 }
@@ -6621,6 +6709,26 @@ card "01108" {
 
 ```text
 card "01109" {
+  ability objective:0 : forced {
+    on seq.round step round_ends at
+
+    when sum(investigator at location "01112", it.clues) >= (count(investigators_in_game) * 2)
+    effects {
+      select advance_choice from options("advance", "skip")
+      if advance_choice == "advance" {
+        select assign (count(investigators_in_game) * 2) clue_shares from investigator at location "01112"
+        transfer_marker(
+          kind: clue,
+          amount: clue_shares,
+          from: clue_shares,
+          to: "$supply"
+        )
+        then
+        seq.advance(card: source)
+      }
+    }
+  }
+
   ability forced:0 : forced {
     on seq.advance resolve
 
@@ -6658,6 +6766,15 @@ card "01109" {
 
 ```text
 card "01110" {
+  ability objective:0 : forced {
+    on seq.effect.defeat after
+
+    when subject.card_code == "01116"
+    effects {
+      seq.advance(card: source)
+    }
+  }
+
   ability forced:0 : forced {
     on seq.advance resolve
 
@@ -6680,15 +6797,26 @@ card "01110" {
 card "01123" {
   ability action:0 : action {
     costs {
+      select assign (count(investigators_in_game) * 2) clue_shares from investigator in play
       transfer_marker(
         kind: clue,
-        amount: count(investigators_in_game) * 2,
-        from: triggerer,
+        amount: clue_shares,
+        from: clue_shares,
         to: "$supply"
       )
     }
     effects {
       seq.draw(amount: 1, investigator: triggerer, source: cultist_deck)
+    }
+  }
+
+  ability objective:0 : forced {
+    on move_card after
+
+    when step.destination == victory_display
+      && count(enemy in victory_display traits ["Cultist"]) >= 6
+    effects {
+      seq.advance(card: source)
     }
   }
 
@@ -6742,6 +6870,16 @@ card "01146" {
 
 ```text
 card "01147" {
+  ability objective:0 : forced {
+    on seq.effect.move after
+
+    when step.subject_kind == investigator
+      && step.destination == location "01156"
+    effects {
+      seq.advance(card: source)
+    }
+  }
+
   ability forced:0 : forced {
     on seq.advance resolve
 
@@ -6815,6 +6953,16 @@ card "01148" {
     }
   }
 
+  ability objective:0 : forced {
+    on transfer_marker after
+
+    when step.kind == clue
+      && source.clues >= (count(investigators_in_game) * 2)
+    effects {
+      seq.advance(card: source)
+    }
+  }
+
   ability forced:0 : forced {
     on seq.advance resolve
 
@@ -6826,6 +6974,537 @@ card "01148" {
 }
 ```
 
-## 01104 / 01120 / 01142 · grant（冒险参考卡）
+## 01104 The Gathering · 冒险参考卡混乱符号
 
-无 AbilitySpecIr（Grant / 挂载）。
+**EN**
+
+> **Easy / Standard (a)**: [skull]: -X. X is the number of [[Ghoul]] enemies at your location. [cultist]: -1. If you fail, take 1 horror. [tablet]: -2. If there is a [[Ghoul]] enemy at your location, take 1 damage.
+> **Hard / Expert (b)**: [skull]: -2. If you fail, after this skill test, search the encounter deck and discard pile for a [[Ghoul]] enemy, and draw it. Shuffle the encounter deck. [cultist]: Reveal another token. If you fail, take 2 horror. [tablet]: -4. If there is a [[Ghoul]] enemy at your location, take 1 damage and 1 horror.
+
+```text
+card "01104" {
+  ability skull:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -count(enemy at performing.location traits ["Ghoul"])
+      )
+    }
+  }
+
+  ability cultist:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == cultist
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -1
+      )
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if !success {
+          seq.effect.deal(kind: horror, amount: 1, target: performing)
+        }
+      }
+    }
+  }
+
+  ability tablet:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -2
+      )
+      if exists(enemy at performing.location traits ["Ghoul"]) {
+        seq.effect.deal(kind: damage, amount: 1, target: performing)
+      }
+    }
+  }
+
+  ability skull:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -2
+      )
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          slot: after,
+          timing_word: after
+        }
+      ) {
+        if !success {
+          seq.effect.search(
+            deck: encounter_deck | encounter_discard,
+            trait: "Ghoul",
+            outcome: draw,
+            investigator: performing
+          )
+          then
+          seq.effect.shuffle(region: encounter_deck)
+        }
+      }
+    }
+  }
+
+  ability cultist:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == cultist
+    effects {
+      seq.chaos.reveal(amount: 1, investigator: performing)
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if !success {
+          seq.effect.deal(kind: horror, amount: 2, target: performing)
+        }
+      }
+    }
+  }
+
+  ability tablet:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -4
+      )
+      if exists(enemy at performing.location traits ["Ghoul"]) {
+        seq.effect.deal(kind: damage, amount: 1, target: performing)
+        and
+        seq.effect.deal(kind: horror, amount: 1, target: performing)
+      }
+    }
+  }
+}
+```
+
+## 01120 The Midnight Masks · 冒险参考卡混乱符号
+
+**EN**
+
+> **Easy / Standard (a)**: [skull]: -X. X is the highest number of doom on a [[Cultist]] enemy in play. [cultist]: -2. Place 1 doom on the nearest [[Cultist]] enemy. [tablet]: -3. If you fail, place 1 of your clues on your location.
+> **Hard / Expert (b)**: [skull]: -X. X is the total number of doom in play. [cultist]: -2. Place 1 doom on each [[Cultist]] enemy in play. If there are no [[Cultist]] enemies in play, reveal another token. [tablet]: -4. If you fail, place all of your clues on your location.
+
+```text
+card "01120" {
+  ability skull:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -max(enemy in play traits ["Cultist"], it.doom)
+      )
+    }
+  }
+
+  ability cultist:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == cultist
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -2
+      )
+      if exists(enemy in play traits ["Cultist"]) {
+        select nearest_cultist from enemy in play traits ["Cultist"] min_by shortest_distance(performing.location, it.location)
+        transfer_marker(
+          kind: doom,
+          amount: 1,
+          from: "$supply",
+          to: nearest_cultist
+        )
+      }
+    }
+  }
+
+  ability tablet:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -3
+      )
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if !success && performing.clues > 0 {
+          transfer_marker(
+            kind: clue,
+            amount: 1,
+            from: performing,
+            to: performing.location
+          )
+        }
+      }
+    }
+  }
+
+  ability skull:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -sum(card in play, it.doom)
+      )
+    }
+  }
+
+  ability cultist:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == cultist
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -2
+      )
+      if exists(enemy in play traits ["Cultist"]) {
+        repeat cultist_enemy in (enemy in play traits ["Cultist"]) {
+          transfer_marker(
+            kind: doom,
+            amount: 1,
+            from: "$supply",
+            to: cultist_enemy
+          )
+        }
+      } else {
+        seq.chaos.reveal(amount: 1, investigator: performing)
+      }
+    }
+  }
+
+  ability tablet:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -4
+      )
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          step: apply_results,
+          slot: resolve
+        }
+      ) {
+        if !success && performing.clues > 0 {
+          transfer_marker(
+            kind: clue,
+            amount: performing.clues,
+            from: performing,
+            to: performing.location
+          )
+        }
+      }
+    }
+  }
+}
+```
+
+## 01142 The Devourer Below · 冒险参考卡混乱符号
+
+**EN**
+
+> **Easy / Standard (a)**: [skull]: -X. X is the number of [[Monster]] enemies in play. [cultist]: -2. Place 1 doom on the nearest enemy. [tablet]: -3. If there is a [[Monster]] enemy at your location, take 1 damage. [elder_thing]: -5. If there is an [[Ancient One]] enemy in play, reveal another token.
+> **Hard / Expert (b)**: [skull]: -3. If you fail, after this skill test, search the encounter deck and discard pile for a [[Monster]] enemy, and draw it. Shuffle the encounter deck. [cultist]: -4. Place 2 doom on the nearest enemy. [tablet]: -5. If there is a [[Monster]] enemy at your location, take 1 damage and 1 horror. [elder_thing]: -7. If there is an [[Ancient One]] enemy in play, reveal another token.
+
+```text
+card "01142" {
+  ability skull:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -count(enemy in play traits ["Monster"])
+      )
+    }
+  }
+
+  ability cultist:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == cultist
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -2
+      )
+      if exists(enemy in play) {
+        select nearest_enemy from enemy in play min_by shortest_distance(performing.location, it.location)
+        transfer_marker(
+          kind: doom,
+          amount: 1,
+          from: "$supply",
+          to: nearest_enemy
+        )
+      }
+    }
+  }
+
+  ability tablet:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -3
+      )
+      if exists(enemy at performing.location traits ["Monster"]) {
+        seq.effect.deal(kind: damage, amount: 1, target: performing)
+      }
+    }
+  }
+
+  ability elder_thing:std : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == a
+      && step.token_kind == elder_thing
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -5
+      )
+      if exists(enemy in play traits ["Ancient One"]) {
+        seq.chaos.reveal(amount: 1, investigator: performing)
+      }
+    }
+  }
+
+  ability skull:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == skull
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -3
+      )
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        listener_fire: {
+          flow_id: seq.skill_test,
+          slot: after,
+          timing_word: after
+        }
+      ) {
+        if !success {
+          seq.effect.search(
+            deck: encounter_deck | encounter_discard,
+            trait: "Monster",
+            outcome: draw,
+            investigator: performing
+          )
+          then
+          seq.effect.shuffle(region: encounter_deck)
+        }
+      }
+    }
+  }
+
+  ability cultist:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == cultist
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -4
+      )
+      if exists(enemy in play) {
+        select nearest_enemy from enemy in play min_by shortest_distance(performing.location, it.location)
+        transfer_marker(
+          kind: doom,
+          amount: 2,
+          from: "$supply",
+          to: nearest_enemy
+        )
+      }
+    }
+  }
+
+  ability tablet:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == tablet
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -5
+      )
+      if exists(enemy at performing.location traits ["Monster"]) {
+        seq.effect.deal(kind: damage, amount: 1, target: performing)
+        and
+        seq.effect.deal(kind: horror, amount: 1, target: performing)
+      }
+    }
+  }
+
+  ability elder_thing:hard : forced {
+    on seq.skill_test step apply_symbols resolve
+
+    when source.face == b
+      && step.token_kind == elder_thing
+    effects {
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        stat: skill_value,
+        op: add,
+        value: -7
+      )
+      if exists(enemy in play traits ["Ancient One"]) {
+        seq.chaos.reveal(amount: 1, investigator: performing)
+      }
+    }
+  }
+}
+```

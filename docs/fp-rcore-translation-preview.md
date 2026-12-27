@@ -4192,6 +4192,42 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 ```json
 {
   "card_code": "01115",
+  "ability_id": "01115:constant:0",
+  "ability_kind": "constant",
+  "condition": {
+    "not": {
+      "eq": [
+        {
+          "proj": {
+            "of": {
+              "ref": "source"
+            },
+            "field": "revealed"
+          }
+        },
+        {
+          "lit": true
+        }
+      ]
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "source",
+        "lifetime": "while_in_play",
+        "restriction": "forbid_move_into"
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01115",
   "ability_id": "01115:action:0",
   "ability_kind": "action",
   "action_type": "resign",
@@ -4207,10 +4243,133 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.initiation",
+        "flow_id": "seq.investigator.eliminate",
         "env": {
-          "investigator": "triggerer"
+          "investigator": "triggerer",
+          "reason": "resign"
         }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01115",
+  "ability_id": "01115:action:1",
+  "ability_kind": "action",
+  "action_type": "parley",
+  "hook": {
+    "flow_id": "seq.perform",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "revealed"
+            }
+          },
+          {
+            "lit": true
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "count": {
+              "set": {
+                "each_in": {
+                  "entity": "investigator",
+                  "controls": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01117"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "lit": 0
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "each_in": {
+              "entity": "location",
+              "at": {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01117"
+                }
+              }
+            }
+          },
+          {
+            "each_in": {
+              "entity": "location",
+              "at": {
+                "ref": "triggerer"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.skill_test",
+        "env": {
+          "skill": "intellect",
+          "difficulty": 4,
+          "investigator": "triggerer"
+        },
+        "inserts": [
+          {
+            "at": "in_st_7_batch",
+            "body": [
+              {
+                "if": {
+                  "pred": {
+                    "success": true
+                  },
+                  "then": {
+                    "register": {
+                      "bearer": {
+                        "each_in": {
+                          "entity": "card",
+                          "card_code": "01117"
+                        }
+                      },
+                      "lifetime": "while_in_play",
+                      "stat": "controller",
+                      "op": "set",
+                      "value": "triggerer"
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   ]
@@ -4241,9 +4400,55 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.initiation",
+        "flow_id": "seq.investigator.eliminate",
         "env": {
-          "investigator": "triggerer"
+          "investigator": "triggerer",
+          "reason": "resign"
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01121a",
+  "ability_id": "01121a:forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.advance",
+    "slot": "resolve"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "then": {
+        "before": {
+          "set_face": {
+            "card": "source",
+            "face": "b"
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.encounter.spawn",
+            "env": {
+              "enemy": "source",
+              "investigator": "lead_investigator"
+            }
+          }
         }
       }
     }
@@ -4276,9 +4481,44 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.initiation",
+        "flow_id": "seq.investigator.eliminate",
         "env": {
-          "investigator": "triggerer"
+          "investigator": "triggerer",
+          "reason": "resign"
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01122",
+  "ability_id": "01122:forced:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.advance",
+    "slot": "resolve"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "subject"
+      },
+      {
+        "ref": "source"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R2"
         }
       }
     }
@@ -4780,6 +5020,46 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
 ```json
 {
   "card_code": "01149",
+  "ability_id": "01149:constant:0",
+  "ability_kind": "constant",
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "source",
+        "lifetime": "while_in_play",
+        "rule": "connect_locations",
+        "target": {
+          "set_diff": {
+            "from": {
+              "each_in": {
+                "entity": "location",
+                "zones": [
+                  "play"
+                ],
+                "traits": [
+                  "Woods"
+                ]
+              }
+            },
+            "exclude": {
+              "ref": "source"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01149",
   "ability_id": "01149:action:0",
   "ability_kind": "action",
   "action_type": "resign",
@@ -4795,9 +5075,10 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "effects": [
     {
       "flow": {
-        "flow_id": "seq.initiation",
+        "flow_id": "seq.investigator.eliminate",
         "env": {
-          "investigator": "triggerer"
+          "investigator": "triggerer",
+          "reason": "resign"
         }
       }
     }
@@ -9342,7 +9623,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
     "performing_is": "controller"
   },
   "limit": {
-    "once_per": "round"
+    "once_per": "test_or_ability"
   },
   "costs": [
     {
@@ -9449,7 +9730,7 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       {
         "eq": [
           {
-            "step": "token"
+            "step": "token_kind"
           },
           {
             "lit": "elder_sign"
@@ -14569,7 +14850,24 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "ability_id": "01117:constant:0",
   "ability_kind": "constant",
   "condition": {
-    "always": null
+    "cmp": {
+      "left": {
+        "count": {
+          "set": {
+            "each_in": {
+              "entity": "investigator",
+              "controls": {
+                "ref": "source"
+              }
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "lit": 1
+      }
+    }
   },
   "limit": "unlimited",
   "costs": [],
@@ -14614,6 +14912,26 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   },
   "condition": {
     "all": [
+      {
+        "cmp": {
+          "left": {
+            "count": {
+              "set": {
+                "each_in": {
+                  "entity": "investigator",
+                  "controls": {
+                    "ref": "source"
+                  }
+                }
+              }
+            }
+          },
+          "op": "ge",
+          "right": {
+            "lit": 1
+          }
+        }
+      },
       {
         "success": true
       },
@@ -18137,6 +18455,19 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
+      "set_face": {
+        "card": "source",
+        "face": "b"
+      }
+    },
+    {
+      "register": {
+        "bearer": "source",
+        "lifetime": "while_in_game",
+        "rule": "dual_act_agenda"
+      }
+    },
+    {
       "if": {
         "pred": {
           "eq": [
@@ -18237,6 +18568,65 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             }
           },
           "spawn_at": "01156"
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01145",
+  "ability_id": "01145:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.defeat",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "step": "subject"
+              },
+              "field": "card_code"
+            }
+          },
+          {
+            "lit": "01157"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.scenario.resolution",
+        "env": {
+          "resolution": "R2"
         }
       }
     }
@@ -18426,6 +18816,156 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```json
 {
   "card_code": "01109",
+  "ability_id": "01109:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.round",
+    "step": "round_ends",
+    "slot": "simultaneous",
+    "timing_word": "at"
+  },
+  "condition": {
+    "cmp": {
+      "left": {
+        "sum": {
+          "over": {
+            "each_in": {
+              "entity": "investigator",
+              "at": {
+                "each_in": {
+                  "entity": "location",
+                  "card_code": "01112"
+                }
+              }
+            }
+          },
+          "bind": "it",
+          "of": {
+            "char": {
+              "of": {
+                "var": "it"
+              },
+              "name": "clues"
+            }
+          }
+        }
+      },
+      "op": "ge",
+      "right": {
+        "mul": [
+          {
+            "count": {
+              "set": "investigators_in_game"
+            }
+          },
+          {
+            "lit": 2
+          }
+        ]
+      }
+    }
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "select": {
+        "bind_key": "advance_choice",
+        "options": [
+          "advance",
+          "skip"
+        ]
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "eq": [
+            {
+              "memory": {
+                "key": "advance_choice"
+              }
+            },
+            {
+              "lit": "advance"
+            }
+          ]
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "clue_shares",
+                "mode": "assign",
+                "quantity": {
+                  "exact": {
+                    "mul": [
+                      {
+                        "count": {
+                          "set": "investigators_in_game"
+                        }
+                      },
+                      {
+                        "lit": 2
+                      }
+                    ]
+                  }
+                },
+                "from": {
+                  "each_in": {
+                    "entity": "investigator",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "card_code": "01112"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "then": {
+                "before": {
+                  "transfer_marker": {
+                    "kind": "clue",
+                    "amount": {
+                      "memory": {
+                        "key": "clue_shares"
+                      }
+                    },
+                    "from": {
+                      "memory": {
+                        "key": "clue_shares"
+                      }
+                    },
+                    "to": "$supply"
+                  }
+                },
+                "then": {
+                  "flow": {
+                    "flow_id": "seq.advance",
+                    "env": {
+                      "card": "source"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01109",
   "ability_id": "01109:forced:0",
   "ability_kind": "forced",
   "hook": {
@@ -18551,6 +19091,46 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```json
 {
   "card_code": "01110",
+  "ability_id": "01110:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.defeat",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "eq": [
+      {
+        "proj": {
+          "of": {
+            "step": "subject"
+          },
+          "field": "card_code"
+        }
+      },
+      {
+        "lit": "01116"
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.advance",
+        "env": {
+          "card": "source"
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01110",
   "ability_id": "01110:forced:0",
   "ability_kind": "forced",
   "hook": {
@@ -18620,21 +19200,46 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "limit": "unlimited",
   "costs": [
     {
+      "select": {
+        "bind_key": "clue_shares",
+        "mode": "assign",
+        "quantity": {
+          "exact": {
+            "mul": [
+              {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              {
+                "lit": 2
+              }
+            ]
+          }
+        },
+        "from": {
+          "each_in": {
+            "entity": "investigator",
+            "zones": [
+              "play"
+            ]
+          }
+        }
+      }
+    },
+    {
       "transfer_marker": {
         "kind": "clue",
         "amount": {
-          "mul": [
-            {
-              "count": {
-                "set": "investigators_in_game"
-              }
-            },
-            {
-              "lit": 2
-            }
-          ]
+          "memory": {
+            "key": "clue_shares"
+          }
         },
-        "from": "triggerer",
+        "from": {
+          "memory": {
+            "key": "clue_shares"
+          }
+        },
         "to": "$supply"
       }
     }
@@ -18655,6 +19260,68 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```
 
 **`forced:0`**
+
+```json
+{
+  "card_code": "01123",
+  "ability_id": "01123:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "primitive": "move_card",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "lit": "victory_display"
+          }
+        ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "count": {
+              "set": {
+                "each_in": {
+                  "entity": "enemy",
+                  "zones": [
+                    "victory_display"
+                  ],
+                  "traits": [
+                    "Cultist"
+                  ]
+                }
+              }
+            }
+          },
+          "op": "ge",
+          "right": {
+            "lit": 6
+          }
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.advance",
+        "env": {
+          "card": "source"
+        }
+      }
+    }
+  ]
+}
+```
 
 ```json
 {
@@ -18797,6 +19464,58 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 
 > <b>Objective</b> - If an investigator enters the Ritual Site, advance.
 > Shuffle the encounter discard pile into the encounter deck. Discard cards from the top of the encounter deck until 1 enemy is discarded (2 enemies instead if there are 3 or more players in the game). Spawn each discarded enemy at the Ritual Site.
+
+```json
+{
+  "card_code": "01147",
+  "ability_id": "01147:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.effect.move",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "subject_kind"
+          },
+          {
+            "lit": "investigator"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "destination"
+          },
+          {
+            "each_in": {
+              "entity": "location",
+              "card_code": "01156"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.advance",
+        "env": {
+          "card": "source"
+        }
+      }
+    }
+  ]
+}
+```
 
 ```json
 {
@@ -19082,6 +19801,70 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 ```json
 {
   "card_code": "01148",
+  "ability_id": "01148:objective:0",
+  "ability_kind": "forced",
+  "hook": {
+    "primitive": "transfer_marker",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "step": "kind"
+          },
+          {
+            "lit": "clue"
+          }
+        ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "char": {
+              "of": {
+                "ref": "source"
+              },
+              "name": "clues"
+            }
+          },
+          "op": "ge",
+          "right": {
+            "mul": [
+              {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              {
+                "lit": 2
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.advance",
+        "env": {
+          "card": "source"
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01148",
   "ability_id": "01148:forced:0",
   "ability_kind": "forced",
   "hook": {
@@ -19113,9 +19896,2135 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
 }
 ```
 
-### 01104 / 01120 / 01142 · grant（冒险参考卡）
+### 01104 The Gathering · 冒险参考卡混乱符号
 
-The Gathering（`01104`）、The Midnight Masks（`01120`）、The Devourer Below（`01142`）= `ScenarioReferenceDefinition` 符号效果表挂载；**无** AbilitySpecIr。
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:skull:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": {
+          "sub": [
+            {
+              "lit": 0
+            },
+            {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "traits": [
+                      "Ghoul"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:cultist:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -1
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": false
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 1,
+                    "target": "performing"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:tablet:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -2
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "traits": [
+                      "Ghoul"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.deal",
+            "env": {
+              "kind": "damage",
+              "amount": 1,
+              "target": "performing"
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:skull:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -2
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "slot": "after",
+          "timing_word": "after"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": false
+              },
+              "then": {
+                "then": {
+                  "before": {
+                    "flow": {
+                      "flow_id": "seq.effect.search",
+                      "env": {
+                        "deck": {
+                          "set_union": [
+                            "encounter_deck",
+                            "encounter_discard"
+                          ]
+                        },
+                        "trait": "Ghoul",
+                        "outcome": "draw",
+                        "investigator": "performing"
+                      }
+                    }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.shuffle",
+                      "env": {
+                        "region": "encounter_deck"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:cultist:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "flow": {
+        "flow_id": "seq.chaos.reveal",
+        "env": {
+          "amount": 1,
+          "investigator": "performing"
+        }
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": false
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.effect.deal",
+                  "env": {
+                    "kind": "horror",
+                    "amount": 2,
+                    "target": "performing"
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01104",
+  "ability_id": "01104:tablet:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -4
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "traits": [
+                      "Ghoul"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 1,
+                  "target": "performing"
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "horror",
+                  "amount": 1,
+                  "target": "performing"
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+### 01120 The Midnight Masks · 冒险参考卡混乱符号
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:skull:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": {
+          "sub": [
+            {
+              "lit": 0
+            },
+            {
+              "max_val": {
+                "over": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ]
+                  }
+                },
+                "bind": "it",
+                "of": {
+                  "char": {
+                    "of": {
+                      "var": "it"
+                    },
+                    "name": "doom"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:cultist:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -2
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "nearest_cultist",
+                "from": {
+                  "extrema": {
+                    "over": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "play"
+                        ],
+                        "traits": [
+                          "Cultist"
+                        ]
+                      }
+                    },
+                    "bind": "it",
+                    "order": "min",
+                    "by": {
+                      "shortest_distance": {
+                        "from": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "ref": "performing"
+                            }
+                          }
+                        },
+                        "to": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "transfer_marker": {
+                "kind": "doom",
+                "amount": 1,
+                "from": "$supply",
+                "to": {
+                  "memory": {
+                    "key": "nearest_cultist"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:tablet:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -3
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "all": [
+                  {
+                    "success": false
+                  },
+                  {
+                    "cmp": {
+                      "left": {
+                        "char": {
+                          "of": {
+                            "ref": "performing"
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "op": "gt",
+                      "right": {
+                        "lit": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "transfer_marker": {
+                  "kind": "clue",
+                  "amount": 1,
+                  "from": "performing",
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "ref": "performing"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:skull:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": {
+          "sub": [
+            {
+              "lit": 0
+            },
+            {
+              "sum": {
+                "over": {
+                  "each_in": {
+                    "entity": "card",
+                    "zones": [
+                      "play"
+                    ]
+                  }
+                },
+                "bind": "it",
+                "of": {
+                  "char": {
+                    "of": {
+                      "var": "it"
+                    },
+                    "name": "doom"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:cultist:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -2
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Cultist"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "repeat": {
+            "over": {
+              "each_in": {
+                "entity": "enemy",
+                "zones": [
+                  "play"
+                ],
+                "traits": [
+                  "Cultist"
+                ]
+              }
+            },
+            "bind_key": "cultist_enemy",
+            "body": [
+              {
+                "transfer_marker": {
+                  "kind": "doom",
+                  "amount": 1,
+                  "from": "$supply",
+                  "to": {
+                    "memory": {
+                      "key": "cultist_enemy"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "else": {
+          "flow": {
+            "flow_id": "seq.chaos.reveal",
+            "env": {
+              "amount": 1,
+              "investigator": "performing"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01120",
+  "ability_id": "01120:tablet:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -4
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "step": "apply_results",
+          "slot": "resolve"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "all": [
+                  {
+                    "success": false
+                  },
+                  {
+                    "cmp": {
+                      "left": {
+                        "char": {
+                          "of": {
+                            "ref": "performing"
+                          },
+                          "name": "clues"
+                        }
+                      },
+                      "op": "gt",
+                      "right": {
+                        "lit": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "transfer_marker": {
+                  "kind": "clue",
+                  "amount": {
+                    "char": {
+                      "of": {
+                        "ref": "performing"
+                      },
+                      "name": "clues"
+                    }
+                  },
+                  "from": "performing",
+                  "to": {
+                    "each_in": {
+                      "entity": "location",
+                      "at": {
+                        "ref": "performing"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### 01142 The Devourer Below · 冒险参考卡混乱符号
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:skull:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": {
+          "sub": [
+            {
+              "lit": 0
+            },
+            {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Monster"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:cultist:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -2
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "nearest_enemy",
+                "from": {
+                  "extrema": {
+                    "over": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "play"
+                        ]
+                      }
+                    },
+                    "bind": "it",
+                    "order": "min",
+                    "by": {
+                      "shortest_distance": {
+                        "from": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "ref": "performing"
+                            }
+                          }
+                        },
+                        "to": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "transfer_marker": {
+                "kind": "doom",
+                "amount": 1,
+                "from": "$supply",
+                "to": {
+                  "memory": {
+                    "key": "nearest_enemy"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:tablet:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -3
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "traits": [
+                      "Monster"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.effect.deal",
+            "env": {
+              "kind": "damage",
+              "amount": 1,
+              "target": "performing"
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:elder_thing:std",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "a"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_thing"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -5
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Ancient One"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.chaos.reveal",
+            "env": {
+              "amount": 1,
+              "investigator": "performing"
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:skull:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "skull"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -3
+      }
+    },
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "listener_fire": {
+          "flow_id": "seq.skill_test",
+          "slot": "after",
+          "timing_word": "after"
+        },
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "success": false
+              },
+              "then": {
+                "then": {
+                  "before": {
+                    "flow": {
+                      "flow_id": "seq.effect.search",
+                      "env": {
+                        "deck": {
+                          "set_union": [
+                            "encounter_deck",
+                            "encounter_discard"
+                          ]
+                        },
+                        "trait": "Monster",
+                        "outcome": "draw",
+                        "investigator": "performing"
+                      }
+                    }
+                  },
+                  "then": {
+                    "flow": {
+                      "flow_id": "seq.effect.shuffle",
+                      "env": {
+                        "region": "encounter_deck"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:cultist:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "cultist"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -4
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "seq": [
+            {
+              "select": {
+                "bind_key": "nearest_enemy",
+                "from": {
+                  "extrema": {
+                    "over": {
+                      "each_in": {
+                        "entity": "enemy",
+                        "zones": [
+                          "play"
+                        ]
+                      }
+                    },
+                    "bind": "it",
+                    "order": "min",
+                    "by": {
+                      "shortest_distance": {
+                        "from": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "ref": "performing"
+                            }
+                          }
+                        },
+                        "to": {
+                          "each_in": {
+                            "entity": "location",
+                            "at": {
+                              "var": "it"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "transfer_marker": {
+                "kind": "doom",
+                "amount": 2,
+                "from": "$supply",
+                "to": {
+                  "memory": {
+                    "key": "nearest_enemy"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:tablet:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "tablet"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -5
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "at": {
+                      "each_in": {
+                        "entity": "location",
+                        "at": {
+                          "ref": "performing"
+                        }
+                      }
+                    },
+                    "traits": [
+                      "Monster"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "and": {
+            "left": {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "damage",
+                  "amount": 1,
+                  "target": "performing"
+                }
+              }
+            },
+            "right": {
+              "flow": {
+                "flow_id": "seq.effect.deal",
+                "env": {
+                  "kind": "horror",
+                  "amount": 1,
+                  "target": "performing"
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "card_code": "01142",
+  "ability_id": "01142:elder_thing:hard",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.skill_test",
+    "step": "apply_symbols",
+    "slot": "resolve"
+  },
+  "condition": {
+    "all": [
+      {
+        "eq": [
+          {
+            "proj": {
+              "of": {
+                "ref": "source"
+              },
+              "field": "face"
+            }
+          },
+          {
+            "lit": "b"
+          }
+        ]
+      },
+      {
+        "eq": [
+          {
+            "step": "token_kind"
+          },
+          {
+            "lit": "elder_thing"
+          }
+        ]
+      }
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "stat": "skill_value",
+        "op": "add",
+        "value": -7
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "cmp": {
+            "left": {
+              "count": {
+                "set": {
+                  "each_in": {
+                    "entity": "enemy",
+                    "zones": [
+                      "play"
+                    ],
+                    "traits": [
+                      "Ancient One"
+                    ]
+                  }
+                }
+              }
+            },
+            "op": "ge",
+            "right": {
+              "lit": 1
+            }
+          }
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.chaos.reveal",
+            "env": {
+              "amount": 1,
+              "investigator": "performing"
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
 
 ## 维护约定
 
