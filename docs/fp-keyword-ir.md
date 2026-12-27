@@ -22,12 +22,10 @@
 - peril:forbid_commit · 禁其他玩家投入 · 1 条
 - peril:unregister · 结算完毕卸限制 · 1 条
 - hidden:skip_public_reveal · 跳过公开揭示 · 1 条
-- hidden:secret_revelation · 秘密显现入手 · 1 条
 - hidden:secret_enter_hand · 秘密入手 · 1 条
 - hidden:as_if_threat · 视为在威胁区 · 1 条
 - hidden:bearer_only · 仅持有者可触发 · 1 条
 - hidden:forbid_leave_hand · 禁非卡面离手 · 1 条
-- hidden:skip_g4 · 跳过默认 G4 · 1 条
 - hidden:discard_to_encounter · 弃置进遭遇弃牌堆 · 1 条
 - aloof:spawn_unengaged · 生成未交战 · 1 条
 - aloof:suppress_auto_engage · 禁自动接战 · 1 条
@@ -171,13 +169,13 @@ ability patrol:move : keyword {
 
 ```text
 ability surge:arm : keyword {
-  on seq.enter_hand when
+  on seq.draw step resolve_drawn when
 
   effects {
     register(
       lifetime: until_fired,
       bearer: subject,
-      listener_fire: { flow_id: seq.enter_hand, slot: after, timing_word: after },
+      listener_fire: { flow_id: seq.draw, step: resolve_drawn, slot: after, timing_word: after },
       fires: "surge:redraw"
     )
   }
@@ -192,7 +190,7 @@ ability surge:arm : keyword {
 
 ```text
 ability surge:redraw : keyword {
-  on seq.enter_hand after
+  on seq.draw step resolve_drawn after
 
   when subject.card_type == enemy || subject.card_type == treachery
   effects {
@@ -209,7 +207,7 @@ ability surge:redraw : keyword {
 
 ```text
 ability peril:forbid_play : keyword {
-  on seq.enter_hand when
+  on seq.draw step resolve_drawn when
 
   effects {
     register(
@@ -230,7 +228,7 @@ ability peril:forbid_play : keyword {
 
 ```text
 ability peril:forbid_trigger : keyword {
-  on seq.enter_hand when
+  on seq.draw step resolve_drawn when
 
   effects {
     register(
@@ -251,7 +249,7 @@ ability peril:forbid_trigger : keyword {
 
 ```text
 ability peril:forbid_commit : keyword {
-  on seq.enter_hand when
+  on seq.draw step resolve_drawn when
 
   effects {
     register(
@@ -272,9 +270,8 @@ ability peril:forbid_commit : keyword {
 
 ```text
 ability peril:unregister : keyword {
-  on seq.enter_hand after
+  on seq.draw step resolve_drawn after
 
-  when subject.card_type == enemy || subject.card_type == treachery
   effects {
     unregister(lifetime: while_drawn_card_resolving, bearer: subject)
   }
@@ -289,7 +286,7 @@ ability peril:unregister : keyword {
 
 ```text
 ability hidden:skip_public_reveal : keyword {
-  on seq.enter_hand when
+  on seq.draw step resolve_drawn when
 
   effects {
     register(
@@ -301,36 +298,13 @@ ability hidden:skip_public_reveal : keyword {
 }
 ```
 
-## hidden:secret_revelation · 秘密显现入手
+## hidden:secret_enter_hand · 秘密入手
 
 **EN**
 
 > Hidden cards have Revelation abilities that secretly add them to an investigator’s hand.
 
-`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。框架 `ENTER_HAND` 只对印刷显现调用发起。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
-
-```text
-ability hidden:secret_revelation : keyword {
-  on seq.enter_hand when
-
-  when subject.has_revelation == false
-  effects {
-    seq.initiation(
-      card: subject,
-      ability_kind: revelation,
-      investigator: step.investigator
-    )
-  }
-}
-```
-
-## hidden:secret_enter_hand · 秘密入手
-
-**EN**
-
-> … secretly add them to an investigator’s hand.
-
-这条是隐秘自带显现的结算体，与卡面 `revelation` 一致统一挂 `on seq.perform resolve`。发起成功后由 `seq.perform` 的 `resolve_effects` 结算，将 `step.card` 秘密移入 `step.investigator.hand`。
+这条是隐秘自带显现的结算体，与卡面 `revelation` 一致统一挂 `on seq.perform resolve`。进入调查员过渡区后由 `framework:transit_revelation` 对 `has_revelation || hidden` 统一发起 `seq.initiation(ability_kind: revelation)`；发起成功后由 `seq.perform` 的 `resolve_effects` 结算本条（若无印刷显现），将 `step.card` 秘密移入 `step.investigator.hand`（离开 `limbo`/`transit`）。若该显现被取消，牌留在 `transit`，按 `treachery` 默认弃置，不会误入手。
 
 ```text
 ability hidden:secret_enter_hand : revelation {
@@ -397,26 +371,6 @@ ability hidden:forbid_leave_hand : keyword {
     register(
       restriction: forbid_leave_hand,
       lifetime: while_hidden_in_hand,
-      bearer: subject
-    )
-  }
-}
-```
-
-## hidden:skip_g4 · 跳过默认 G4
-
-**EN**
-
-> （索引展开）隐秘入手后，遭遇类型收束不把该牌按默认诡计弃置或敌人生成。
-
-```text
-ability hidden:skip_g4 : keyword {
-  on seq.enter_hand when
-
-  effects {
-    register(
-      divert: skip_default_g4,
-      lifetime: while_drawn_card_resolving,
       bearer: subject
     )
   }

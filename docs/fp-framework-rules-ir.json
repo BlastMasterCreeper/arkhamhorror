@@ -2204,119 +2204,79 @@
                 }
               },
               {
-                "then": {
-                  "before": {
+                "if": {
+                  "pred": {
+                    "all": [
+                      {
+                        "eq": [
+                          {
+                            "step": "causing_flow"
+                          },
+                          {
+                            "lit": "seq.mulligan"
+                          }
+                        ]
+                      },
+                      {
+                        "eq": [
+                          {
+                            "proj": {
+                              "of": {
+                                "memory": {
+                                  "key": "drawn_card"
+                                }
+                              },
+                              "field": "is_weakness"
+                            }
+                          },
+                          {
+                            "lit": true
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": {
                     "move_card": {
                       "card": {
                         "memory": {
                           "key": "drawn_card"
                         }
                       },
-                      "to": "transit"
+                      "to": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "opening_weakness"
+                          ],
+                          "host": {
+                            "step": "investigator"
+                          }
+                        }
+                      }
                     }
                   },
-                  "then": {
+                  "else": {
                     "if": {
                       "pred": {
-                        "all": [
+                        "eq": [
                           {
-                            "eq": [
-                              {
-                                "step": "causing_flow"
-                              },
-                              {
-                                "lit": "seq.mulligan"
-                              }
-                            ]
+                            "memory": {
+                              "key": "empty_reshuffle_horror"
+                            }
                           },
                           {
-                            "eq": [
-                              {
-                                "proj": {
-                                  "of": {
-                                    "memory": {
-                                      "key": "drawn_card"
-                                    }
-                                  },
-                                  "field": "is_weakness"
-                                }
-                              },
-                              {
-                                "lit": true
-                              }
-                            ]
+                            "lit": true
                           }
                         ]
                       },
                       "then": {
-                        "move_card": {
-                          "card": {
-                            "memory": {
-                              "key": "drawn_card"
-                            }
-                          },
-                          "to": {
-                            "each_in": {
-                              "entity": "region",
-                              "zones": [
-                                "opening_weakness"
-                              ],
-                              "host": {
-                                "step": "investigator"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "else": {
-                        "if": {
-                          "pred": {
-                            "eq": [
-                              {
-                                "memory": {
-                                  "key": "empty_reshuffle_horror"
-                                }
-                              },
-                              {
-                                "lit": true
-                              }
-                            ]
-                          },
-                          "then": {
-                            "and": {
-                              "left": {
-                                "flow": {
-                                  "flow_id": "seq.enter_hand",
-                                  "env": {
-                                    "card": {
-                                      "memory": {
-                                        "key": "drawn_card"
-                                      }
-                                    },
-                                    "investigator": {
-                                      "step": "investigator"
-                                    }
-                                  }
-                                }
-                              },
-                              "right": {
-                                "flow": {
-                                  "flow_id": "seq.effect.deal",
-                                  "env": {
-                                    "kind": "horror",
-                                    "amount": 1,
-                                    "target": {
-                                      "step": "investigator"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "else": {
+                        "and": {
+                          "left": {
                             "flow": {
-                              "flow_id": "seq.enter_hand",
+                              "flow_id": "seq.draw",
                               "env": {
+                                "step": "resolve_drawn",
                                 "card": {
                                   "memory": {
                                     "key": "drawn_card"
@@ -2327,6 +2287,34 @@
                                 }
                               }
                             }
+                          },
+                          "right": {
+                            "flow": {
+                              "flow_id": "seq.effect.deal",
+                              "env": {
+                                "kind": "horror",
+                                "amount": 1,
+                                "target": {
+                                  "step": "investigator"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.draw",
+                          "env": {
+                            "step": "resolve_drawn",
+                            "card": {
+                              "memory": {
+                                "key": "drawn_card"
+                              }
+                            },
+                            "investigator": {
+                              "step": "investigator"
+                            }
                           }
                         }
                       }
@@ -2335,6 +2323,366 @@
                 }
               }
             ]
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "framework:resolve_drawn",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.draw",
+      "step": "resolve_drawn",
+      "slot": "resolve"
+    },
+    "condition": {
+      "always": null
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "move_card": {
+          "card": {
+            "step": "subject"
+          },
+          "to": {
+            "each_in": {
+              "entity": "region",
+              "zones": [
+                "transit"
+              ],
+              "host": {
+                "step": "investigator"
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "includes": [
+              {
+                "each_in": {
+                  "entity": "region",
+                  "zones": [
+                    "transit"
+                  ],
+                  "host": {
+                    "step": "investigator"
+                  }
+                }
+              },
+              {
+                "step": "subject"
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "proj": {
+                      "of": {
+                        "step": "subject"
+                      },
+                      "field": "card_type"
+                    }
+                  },
+                  {
+                    "lit": "enemy"
+                  }
+                ]
+              },
+              "then": {
+                "flow": {
+                  "flow_id": "seq.encounter.spawn",
+                  "env": {
+                    "enemy": {
+                      "step": "subject"
+                    },
+                    "investigator": {
+                      "step": "investigator"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "card_type"
+                        }
+                      },
+                      {
+                        "lit": "treachery"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "if": {
+                      "pred": {
+                        "cmp": {
+                          "left": {
+                            "count": {
+                              "set": {
+                                "each_in": {
+                                  "entity": "investigator",
+                                  "owns": {
+                                    "step": "subject"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "op": "ge",
+                          "right": {
+                            "lit": 1
+                          }
+                        }
+                      },
+                      "then": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": {
+                              "step": "subject"
+                            },
+                            "destination": {
+                              "each_in": {
+                                "entity": "region",
+                                "zones": [
+                                  "investigator_discard"
+                                ],
+                                "host": {
+                                  "each_in": {
+                                    "entity": "investigator",
+                                    "owns": {
+                                      "step": "subject"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "flow": {
+                          "flow_id": "seq.effect.discard_card",
+                          "env": {
+                            "card": {
+                              "step": "subject"
+                            },
+                            "destination": "encounter_discard"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "flow": {
+                      "flow_id": "seq.enter_hand",
+                      "env": {
+                        "card": {
+                          "step": "subject"
+                        },
+                        "investigator": {
+                          "step": "investigator"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "framework:transit_revelation",
+    "ability_kind": "forced",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "destination"
+        },
+        "transit"
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "drawer",
+          "val": {
+            "proj": {
+              "of": {
+                "step": "destination"
+              },
+              "field": "host"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "all": [
+              {
+                "not": {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "skip_public_reveal"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                }
+              },
+              {
+                "any": [
+                  {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "card_type"
+                        }
+                      },
+                      {
+                        "lit": "enemy"
+                      }
+                    ]
+                  },
+                  {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "card_type"
+                        }
+                      },
+                      {
+                        "lit": "treachery"
+                      }
+                    ]
+                  },
+                  {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "has_revelation"
+                        }
+                      },
+                      {
+                        "lit": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "set_face": {
+              "card": {
+                "step": "subject"
+              },
+              "face": "faceup"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "any": [
+              {
+                "eq": [
+                  {
+                    "proj": {
+                      "of": {
+                        "step": "subject"
+                      },
+                      "field": "has_revelation"
+                    }
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              {
+                "eq": [
+                  {
+                    "proj": {
+                      "of": {
+                        "step": "subject"
+                      },
+                      "field": "hidden"
+                    }
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.initiation",
+              "env": {
+                "card": {
+                  "step": "subject"
+                },
+                "ability_kind": "revelation",
+                "investigator": {
+                  "memory": {
+                    "key": "drawer"
+                  }
+                }
+              }
+            }
           },
           "else": {
             "pass": null
@@ -2766,159 +3114,41 @@
             "all": [
               {
                 "not": {
-                  "includes": [
-                    "transit",
-                    {
-                      "step": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "not": {
-                  "includes": [
-                    {
-                      "each_in": {
-                        "entity": "region",
-                        "zones": [
-                          "hand"
-                        ],
-                        "host": {
-                          "step": "investigator"
-                        }
-                      }
-                    },
-                    {
-                      "step": "subject"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          "then": {
-            "move_card": {
-              "card": {
-                "step": "subject"
-              },
-              "to": "transit"
-            }
-          },
-          "else": {
-            "pass": null
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "all": [
-              {
-                "not": {
                   "eq": [
                     {
-                      "proj": {
-                        "of": {
-                          "step": "subject"
-                        },
-                        "field": "skip_public_reveal"
-                      }
+                      "step": "causing_flow"
                     },
                     {
-                      "lit": true
+                      "lit": "seq.draw"
                     }
                   ]
                 }
               },
               {
-                "any": [
+                "eq": [
                   {
-                    "eq": [
-                      {
-                        "proj": {
-                          "of": {
-                            "step": "subject"
-                          },
-                          "field": "card_type"
-                        }
+                    "proj": {
+                      "of": {
+                        "step": "subject"
                       },
-                      {
-                        "lit": "enemy"
-                      }
-                    ]
+                      "field": "is_weakness"
+                    }
                   },
                   {
-                    "eq": [
-                      {
-                        "proj": {
-                          "of": {
-                            "step": "subject"
-                          },
-                          "field": "card_type"
-                        }
-                      },
-                      {
-                        "lit": "treachery"
-                      }
-                    ]
-                  },
-                  {
-                    "eq": [
-                      {
-                        "proj": {
-                          "of": {
-                            "step": "subject"
-                          },
-                          "field": "has_revelation"
-                        }
-                      },
-                      {
-                        "lit": true
-                      }
-                    ]
+                    "lit": true
                   }
                 ]
               }
             ]
           },
           "then": {
-            "set_face": {
-              "card": {
-                "step": "subject"
-              },
-              "face": "faceup"
-            }
-          },
-          "else": {
-            "pass": null
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "eq": [
-              {
-                "proj": {
-                  "of": {
-                    "step": "subject"
-                  },
-                  "field": "has_revelation"
-                }
-              },
-              {
-                "lit": true
-              }
-            ]
-          },
-          "then": {
             "flow": {
-              "flow_id": "seq.initiation",
+              "flow_id": "seq.draw",
               "env": {
+                "step": "resolve_drawn",
                 "card": {
                   "step": "subject"
                 },
-                "ability_kind": "revelation",
                 "investigator": {
                   "step": "investigator"
                 }
@@ -2926,189 +3156,22 @@
             }
           },
           "else": {
-            "pass": null
-          }
-        }
-      },
-      {
-        "if": {
-          "pred": {
-            "includes": [
-              "transit",
-              {
+            "move_card": {
+              "card": {
                 "step": "subject"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "pred": {
-                "eq": [
-                  {
-                    "proj": {
-                      "of": {
-                        "step": "subject"
-                      },
-                      "field": "skip_default_g4"
-                    }
-                  },
-                  {
-                    "lit": true
-                  }
-                ]
               },
-              "then": {
-                "move_card": {
-                  "card": {
-                    "step": "subject"
-                  },
-                  "to": {
-                    "each_in": {
-                      "entity": "region",
-                      "zones": [
-                        "hand"
-                      ],
-                      "host": {
-                        "step": "investigator"
-                      }
-                    }
-                  }
-                }
-              },
-              "else": {
-                "if": {
-                  "pred": {
-                    "eq": [
-                      {
-                        "proj": {
-                          "of": {
-                            "step": "subject"
-                          },
-                          "field": "card_type"
-                        }
-                      },
-                      {
-                        "lit": "enemy"
-                      }
-                    ]
-                  },
-                  "then": {
-                    "flow": {
-                      "flow_id": "seq.encounter.spawn",
-                      "env": {
-                        "enemy": {
-                          "step": "subject"
-                        },
-                        "investigator": {
-                          "step": "investigator"
-                        }
-                      }
-                    }
-                  },
-                  "else": {
-                    "if": {
-                      "pred": {
-                        "eq": [
-                          {
-                            "proj": {
-                              "of": {
-                                "step": "subject"
-                              },
-                              "field": "card_type"
-                            }
-                          },
-                          {
-                            "lit": "treachery"
-                          }
-                        ]
-                      },
-                      "then": {
-                        "if": {
-                          "pred": {
-                            "cmp": {
-                              "left": {
-                                "count": {
-                                  "set": {
-                                    "each_in": {
-                                      "entity": "investigator",
-                                      "owns": {
-                                        "step": "subject"
-                                      }
-                                    }
-                                  }
-                                }
-                              },
-                              "op": "ge",
-                              "right": {
-                                "lit": 1
-                              }
-                            }
-                          },
-                          "then": {
-                            "flow": {
-                              "flow_id": "seq.effect.discard_card",
-                              "env": {
-                                "card": {
-                                  "step": "subject"
-                                },
-                                "destination": {
-                                  "each_in": {
-                                    "entity": "region",
-                                    "zones": [
-                                      "investigator_discard"
-                                    ],
-                                    "host": {
-                                      "each_in": {
-                                        "entity": "investigator",
-                                        "owns": {
-                                          "step": "subject"
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "else": {
-                            "flow": {
-                              "flow_id": "seq.effect.discard_card",
-                              "env": {
-                                "card": {
-                                  "step": "subject"
-                                },
-                                "destination": "encounter_discard"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "else": {
-                        "move_card": {
-                          "card": {
-                            "step": "subject"
-                          },
-                          "to": {
-                            "each_in": {
-                              "entity": "region",
-                              "zones": [
-                                "hand"
-                              ],
-                              "host": {
-                                "step": "investigator"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
+              "to": {
+                "each_in": {
+                  "entity": "region",
+                  "zones": [
+                    "hand"
+                  ],
+                  "host": {
+                    "step": "investigator"
                   }
                 }
               }
             }
-          },
-          "else": {
-            "pass": null
           }
         }
       }
@@ -3515,28 +3578,23 @@
                   "of": {
                     "step": "subject"
                   },
-                  "field": "skip_default_g4"
+                  "field": "card_type"
                 }
               },
               {
-                "lit": true
+                "lit": "enemy"
               }
             ]
           },
           "then": {
-            "move_card": {
-              "card": {
-                "step": "subject"
-              },
-              "to": {
-                "each_in": {
-                  "entity": "region",
-                  "zones": [
-                    "hand"
-                  ],
-                  "host": {
-                    "step": "investigator"
-                  }
+            "flow": {
+              "flow_id": "seq.encounter.spawn",
+              "env": {
+                "enemy": {
+                  "step": "subject"
+                },
+                "investigator": {
+                  "step": "investigator"
                 }
               }
             }
@@ -3544,145 +3602,113 @@
           "else": {
             "if": {
               "pred": {
-                "eq": [
+                "any": [
                   {
-                    "proj": {
-                      "of": {
-                        "step": "subject"
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "card_type"
+                        }
                       },
-                      "field": "card_type"
-                    }
+                      {
+                        "lit": "treachery"
+                      }
+                    ]
                   },
                   {
-                    "lit": "enemy"
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "step": "subject"
+                          },
+                          "field": "card_type"
+                        }
+                      },
+                      {
+                        "lit": "event"
+                      }
+                    ]
                   }
                 ]
               },
               "then": {
-                "flow": {
-                  "flow_id": "seq.encounter.spawn",
-                  "env": {
-                    "enemy": {
-                      "step": "subject"
-                    },
-                    "investigator": {
-                      "step": "investigator"
-                    }
-                  }
-                }
-              },
-              "else": {
                 "if": {
                   "pred": {
-                    "any": [
-                      {
-                        "eq": [
-                          {
-                            "proj": {
-                              "of": {
+                    "cmp": {
+                      "left": {
+                        "count": {
+                          "set": {
+                            "each_in": {
+                              "entity": "investigator",
+                              "owns": {
                                 "step": "subject"
-                              },
-                              "field": "card_type"
+                              }
                             }
-                          },
-                          {
-                            "lit": "treachery"
                           }
-                        ]
+                        }
                       },
-                      {
-                        "eq": [
-                          {
-                            "proj": {
-                              "of": {
-                                "step": "subject"
-                              },
-                              "field": "card_type"
-                            }
-                          },
-                          {
-                            "lit": "event"
-                          }
-                        ]
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
                       }
-                    ]
+                    }
                   },
                   "then": {
-                    "if": {
-                      "pred": {
-                        "cmp": {
-                          "left": {
-                            "count": {
-                              "set": {
-                                "each_in": {
-                                  "entity": "investigator",
-                                  "owns": {
-                                    "step": "subject"
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "op": "ge",
-                          "right": {
-                            "lit": 1
-                          }
-                        }
-                      },
-                      "then": {
-                        "flow": {
-                          "flow_id": "seq.effect.discard_card",
-                          "env": {
-                            "card": {
-                              "step": "subject"
-                            },
-                            "destination": {
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "step": "subject"
+                        },
+                        "destination": {
+                          "each_in": {
+                            "entity": "region",
+                            "zones": [
+                              "investigator_discard"
+                            ],
+                            "host": {
                               "each_in": {
-                                "entity": "region",
-                                "zones": [
-                                  "investigator_discard"
-                                ],
-                                "host": {
-                                  "each_in": {
-                                    "entity": "investigator",
-                                    "owns": {
-                                      "step": "subject"
-                                    }
-                                  }
+                                "entity": "investigator",
+                                "owns": {
+                                  "step": "subject"
                                 }
                               }
                             }
-                          }
-                        }
-                      },
-                      "else": {
-                        "flow": {
-                          "flow_id": "seq.effect.discard_card",
-                          "env": {
-                            "card": {
-                              "step": "subject"
-                            },
-                            "destination": "encounter_discard"
                           }
                         }
                       }
                     }
                   },
                   "else": {
-                    "move_card": {
-                      "card": {
-                        "step": "subject"
-                      },
-                      "to": {
-                        "each_in": {
-                          "entity": "region",
-                          "zones": [
-                            "hand"
-                          ],
-                          "host": {
-                            "step": "investigator"
-                          }
-                        }
+                    "flow": {
+                      "flow_id": "seq.effect.discard_card",
+                      "env": {
+                        "card": {
+                          "step": "subject"
+                        },
+                        "destination": "encounter_discard"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "move_card": {
+                  "card": {
+                    "step": "subject"
+                  },
+                  "to": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "hand"
+                      ],
+                      "host": {
+                        "step": "investigator"
                       }
                     }
                   }

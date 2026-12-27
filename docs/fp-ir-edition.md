@@ -10,8 +10,8 @@
 
 | 范围 | 文本 IR | 条数 |
 |---|---|---|
-| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 73 单元 |
-| 关键词能力组 | [fp-keyword-ir.md](fp-keyword-ir.md) | 34 条 |
+| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 75 单元 |
+| 关键词能力组 | [fp-keyword-ir.md](fp-keyword-ir.md) | 32 条 |
 | 指令 | [fp-instruction-ir.md](fp-instruction-ir.md) | 2 条全局挂载 · 生成指示按卡挂改道 |
 | Revised Core 卡牌 | [fp-cards-ir.md](fp-cards-ir.md) | 270 条 AbilitySpecIr · 180 张有能力体 · 9 张 grant |
 
@@ -107,3 +107,4 @@
 | 2026-12-27 | 新增 `card "<card_code>" { ... }` 顶层块包裹 `fp-cards-ir.md` 全量 180 张卡（270 条能力），编译自动注入 `card_code` 与全局唯一 `<card_code>:<ability_id>`，`fp-cards-ir.json` 可自包含独立装载 |
 | 2026-12-27 | `seq.replace.instead` 改为结构化替换效果块 `{ ... }`（JSON `flow.body: EffIr[]`），禁用旧扁平 `replacement:` 字符串并新增 `move_card.index: top \| bottom`，迁移全库 8 处替换效果 |
 | 2026-12-27 | 收紧 `register` 为 9 族封闭判别载荷（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`）并封闭 `unregister` 键集；`listener_fire` 新增内联延时效果块 `{ ... }`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头，退场 `forbid_intent`/`forbid_engaged_intent`/`value_bind`/`on_success_*`/CSV 列表与散装规则键，迁移全库 33 处 `register` 调用 |
+| 2026-12-27 | 重构抽牌、过渡区显现与入手：`transit` 升级为席位区 `inv.transit`（增 `.host`）；`seq.draw` 增具名步 `resolve_drawn` 承载单张抽出信封（`Peril`/`Surge`/`hidden:skip_public_reveal` 挂其 `when`/`after`）；`framework:transit_revelation` 挂 `on move_card after (step.destination == transit)` 统一翻面并发起 `has_revelation \|\| hidden` 显现，`01565` 改挂 `on seq.initiation when` 取消显现；滞留 `inv.transit` 按牌型收束（敌人生成 / 诡计弃置 / 玩家牌调 `seq.enter_hand`）；删除 `hidden:skip_g4`/`skip_default_g4` 与 `hidden:secret_revelation`，根治隐秘诡计显现被取消后误入手的 Bug；`seq.enter_hand` 回归纯粹入手（框架 75 / 关键词 32） |

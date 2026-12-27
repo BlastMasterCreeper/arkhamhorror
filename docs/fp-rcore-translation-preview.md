@@ -1382,12 +1382,22 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
   "ability_kind": "play",
   "play_form": "fast_timing",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.initiation",
     "slot": "simultaneous",
     "timing_word": "when"
   },
   "condition": {
     "all": [
+      {
+        "eq": [
+          {
+            "step": "ability_kind"
+          },
+          {
+            "lit": "revelation"
+          }
+        ]
+      },
       {
         "eq": [
           {
@@ -1403,7 +1413,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
           {
             "proj": {
               "of": {
-                "step": "subject"
+                "step": "card"
               },
               "field": "card_type"
             }
@@ -1418,7 +1428,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
           {
             "proj": {
               "of": {
-                "step": "subject"
+                "step": "card"
               },
               "field": "is_weakness"
             }
@@ -1441,7 +1451,7 @@ Hook = `(seq.enter_hand, simultaneous, timing_word=when)`（印刷 *Play when…
             "env": {
               "target_kind": "revelation",
               "card": {
-                "step": "subject"
+                "step": "card"
               }
             }
           }
@@ -17385,8 +17395,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             },
             {
               "flow": {
-                "flow_id": "seq.enter_hand",
+                "flow_id": "seq.draw",
                 "env": {
+                  "step": "resolve_drawn",
                   "card": {
                     "memory": {
                       "key": "drawn_ghoul"

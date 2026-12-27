@@ -22,7 +22,7 @@
 | **Patrol** 巡逻 | `patrol:arm` · `patrol:move` |
 | **Surge** 涌动 | `surge:arm` · `surge:redraw` |
 | **Peril** 险境 | `peril:forbid_play` · `peril:forbid_trigger` · `peril:forbid_commit` · `peril:unregister` |
-| **Hidden** 隐秘 | `hidden:skip_public_reveal` · `hidden:secret_revelation` · `hidden:secret_enter_hand` · `hidden:as_if_threat` · `hidden:bearer_only` · `hidden:forbid_leave_hand` · `hidden:skip_g4` · `hidden:discard_to_encounter` |
+| **Hidden** 隐秘 | `hidden:skip_public_reveal` · `hidden:secret_enter_hand` · `hidden:as_if_threat` · `hidden:bearer_only` · `hidden:forbid_leave_hand` · `hidden:discard_to_encounter` |
 | **Aloof** 冷漠 | `aloof:spawn_unengaged` · `aloof:suppress_auto_engage` · `aloof:forbid_attack_unengaged` |
 | **Massive** 庞大 | `massive:spawn_at_location` · `massive:virtual_engage` · `massive:no_threat_area` · `massive:phase_attacks` · `massive:exhaust_after_all` |
 | **Retaliate** 反击 | `retaliate:arm` · `retaliate:attack` |
@@ -796,8 +796,8 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `surge:arm` | 抽出/入手时注册：本张 `seq.enter_hand` after 开火 `surge:redraw` | `seq.enter_hand` 同时拍 `when` |
-| `surge:redraw` | 本张遭遇牌结算完毕后，以 `step.investigator` 再抽 1 张遭遇牌 | `seq.enter_hand` after |
+| `surge:arm` | 单张抽出时注册：本张 `seq.draw(step: resolve_drawn)` after 开火 `surge:redraw` | `seq.draw step resolve_drawn` 同时拍 `when` |
+| `surge:redraw` | 本张遭遇牌抽出结算完毕后，以 `step.investigator` 再抽 1 张遭遇牌 | `seq.draw step resolve_drawn` after |
 
 ### surge:arm · 抽出注册延时再抽
 
@@ -810,7 +810,8 @@
   "ability_id": "surge:arm",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -827,7 +828,8 @@
           "step": "subject"
         },
         "listener_fire": {
-          "flow_id": "seq.enter_hand",
+          "flow_id": "seq.draw",
+          "step": "resolve_drawn",
           "slot": "after",
           "timing_word": "after"
         },
@@ -844,14 +846,15 @@
 
 > After an investigator draws and resolves an encounter card that has the surge keyword, that investigator must draw and resolve another encounter card.
 
-`seq.draw` 按张运行具名步 `draw_card` 并调用 `seq.enter_hand`。本条订 `on seq.enter_hand after`。当前牌已在这次单张入手/显现里完成结算。本条以 `step.investigator` 再抽下一张遭遇。若下一张也有涌动，由那张自己的 `seq.enter_hand after` 再抽。
+`seq.draw` 按张运行具名步 `draw_card` 并进入 `resolve_drawn`。本条订 `on seq.draw step resolve_drawn after`。当前牌已在这次单张抽出信封里完成过渡区显现与生成/弃置收束（即便显现被取消，涌动仍正常结算）。本条以 `step.investigator` 再抽下一张遭遇。若下一张也有涌动，由那张自己的 `resolve_drawn after` 再抽。
 
 ```json
 {
   "ability_id": "surge:redraw",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "after",
     "timing_word": "after"
   },
@@ -923,10 +926,10 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `peril:forbid_play` | 其他玩家不能打出（`except: step.investigator`） | `seq.enter_hand` 同时拍 `when`，显现前注册 |
+| `peril:forbid_play` | 其他玩家不能打出（`except: step.investigator`） | `seq.draw step resolve_drawn` 同时拍 `when`，进过渡区显现前注册 |
 | `peril:forbid_trigger` | 其他玩家不能触发能力 | 同上 |
 | `peril:forbid_commit` | 其他玩家不能投入该调查员的检定 | 同上 |
-| `peril:unregister` | 本张结算完毕卸限制 | `seq.enter_hand` after，遭遇类型牌 |
+| `peril:unregister` | 本张抽出结算完毕卸限制 | `seq.draw step resolve_drawn` after |
 
 协商是桌谈，不落 IR。三条禁令分别注册，抽取者除外。
 
@@ -941,7 +944,8 @@
   "ability_id": "peril:forbid_play",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -978,7 +982,8 @@
   "ability_id": "peril:forbid_trigger",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -1015,7 +1020,8 @@
   "ability_id": "peril:forbid_commit",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -1052,43 +1058,13 @@
   "ability_id": "peril:unregister",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "after",
     "timing_word": "after"
   },
   "condition": {
-    "any": [
-      {
-        "eq": [
-          {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
-          },
-          {
-            "lit": "enemy"
-          }
-        ]
-      },
-      {
-        "eq": [
-          {
-            "proj": {
-              "of": {
-                "step": "subject"
-              },
-              "field": "card_type"
-            }
-          },
-          {
-            "lit": "treachery"
-          }
-        ]
-      }
-    ]
+    "always": null
   },
   "limit": "unlimited",
   "costs": [],
@@ -1122,13 +1098,11 @@
 
 | ability_id | 条款 | 何时 |
 |---|---|---|
-| `hidden:skip_public_reveal` | 抽出/入手时跳过公开揭示 | `seq.enter_hand` 同时拍 `when` |
-| `hidden:secret_revelation` | 无印刷显现时在入手发起隐秘自带显现 | `seq.enter_hand` 同时拍 `when` |
-| `hidden:secret_enter_hand` | 隐秘显现结算时秘密入手 | `on seq.perform resolve`（由 `seq.perform` 的 `resolve_effects` 结算） |
+| `hidden:skip_public_reveal` | 抽出时跳过公开揭示 | `seq.draw step resolve_drawn` 同时拍 `when` |
+| `hidden:secret_enter_hand` | 隐秘显现结算时秘密入手（进过渡区后由 `framework:transit_revelation` 统一发起） | `on seq.perform resolve`（由 `seq.perform` 的 `resolve_effects` 结算） |
 | `hidden:as_if_threat` | 手牌中视为在威胁区 | 入手后注册 |
 | `hidden:bearer_only` | 常时生效；仅持有者可触发 | 入手后注册 |
 | `hidden:forbid_leave_hand` | 非卡面途径不得离手 | 入手后注册 |
-| `hidden:skip_g4` | 不走默认诡计弃置 / 生成 | `seq.enter_hand` 同时拍 `when` 注册改道 |
 | `hidden:discard_to_encounter` | 弃置进入遭遇弃牌堆 | 合法离手 after |
 
 暴露→生成属卡面正文，不归本关键词。
@@ -1144,7 +1118,8 @@
   "ability_id": "hidden:skip_public_reveal",
   "ability_kind": "keyword",
   "hook": {
-    "flow_id": "seq.enter_hand",
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
     "slot": "simultaneous",
     "timing_word": "when"
   },
@@ -1167,62 +1142,9 @@
 }
 ```
 
-### hidden:secret_revelation · 秘密显现入手
-
-`has_revelation` 只读印刷显现。隐秘自带的这条显现不是印刷显现。框架 `ENTER_HAND` 只对印刷显现调用发起。没有印刷显现时，本条在 `on seq.enter_hand when` 发起这条隐秘显现，走 `seq.initiation`，并带上这次入手的 `step.investigator`。已有印刷显现时本条不发起，避免与框架各发起一次。发起读 gate 与 `limit`，不直接 `seq.perform`。游戏设置期间显现发起由 `forbid_revelation` 拦住。
-
-**EN**
-
-> Hidden cards have Revelation abilities that secretly add them to an investigator’s hand.
-
-```json
-{
-  "ability_id": "hidden:secret_revelation",
-  "ability_kind": "keyword",
-  "hook": {
-    "flow_id": "seq.enter_hand",
-    "slot": "simultaneous",
-    "timing_word": "when"
-  },
-  "condition": {
-    "eq": [
-      {
-        "proj": {
-          "of": {
-            "step": "subject"
-          },
-          "field": "has_revelation"
-        }
-      },
-      {
-        "lit": false
-      }
-    ]
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "flow": {
-        "flow_id": "seq.initiation",
-        "env": {
-          "card": {
-            "step": "subject"
-          },
-          "ability_kind": "revelation",
-          "investigator": {
-            "step": "investigator"
-          }
-        }
-      }
-    }
-  ]
-}
-```
-
 ### hidden:secret_enter_hand · 秘密入手
 
-这条是隐秘自带显现的结算体。发起成功后由 `seq.perform` 的 `resolve_effects` 结算。隐秘显现的效果就是秘密入手，本条写出这次入手。不在入手 resolve 移牌。牌面不向其他调查员公开，由 `hidden:skip_public_reveal` 处理。
+这条是隐秘自带显现的结算体。进入调查员过渡区后由 `framework:transit_revelation` 对 `has_revelation || hidden` 统一发起 `seq.initiation(ability_kind: revelation)`，发起成功后由 `seq.perform` 的 `resolve_effects` 结算本条（若无印刷显现），将 `step.card` 秘密移入 `step.investigator.hand`。若该显现被取消，牌停在 `transit`，按 `treachery` 默认弃置，不会误入手。牌面不向其他调查员公开，由 `hidden:skip_public_reveal` 处理。
 
 **EN**
 
@@ -1390,40 +1312,6 @@
 ```
 
 计入上限不另开效果。卡面自写离手路径合法。淘汰清手另案。
-
-### hidden:skip_g4 · 跳过默认 G4
-
-**EN**
-
-> （索引展开）隐秘入手后，遭遇类型收束不把该牌按默认诡计弃置或敌人生成。
-
-```json
-{
-  "ability_id": "hidden:skip_g4",
-  "ability_kind": "keyword",
-  "hook": {
-    "flow_id": "seq.enter_hand",
-    "slot": "simultaneous",
-    "timing_word": "when"
-  },
-  "condition": {
-    "always": null
-  },
-  "limit": "unlimited",
-  "costs": [],
-  "effects": [
-    {
-      "register": {
-        "divert": "skip_default_g4",
-        "lifetime": "while_drawn_card_resolving",
-        "bearer": {
-          "step": "subject"
-        }
-      }
-    }
-  ]
-}
-```
 
 ### hidden:discard_to_encounter · 弃置进遭遇弃牌堆
 

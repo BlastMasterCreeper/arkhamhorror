@@ -663,13 +663,14 @@ card "01523" {
 card "01565" {
   ability play:0 : play {
     play fast timed
-    on seq.enter_hand when
+    on seq.initiation when
 
-    when step.investigator == controller
-      && subject.card_type == treachery
-      && subject.is_weakness == false
+    when step.ability_kind == revelation
+      && step.investigator == controller
+      && step.card.card_type == treachery
+      && step.card.is_weakness == false
     effects {
-      seq.interrupt.cancel(target_kind: revelation, card: subject)
+      seq.interrupt.cancel(target_kind: revelation, card: step.card)
       then
       seq.effect.deal(
         kind: horror,
@@ -6367,7 +6368,7 @@ card "01106" {
       }
       if exists(enemy in encounter_discard traits ["Ghoul"]) {
         let drawn_ghoul = enemy in encounter_discard traits ["Ghoul"]
-        seq.enter_hand(card: drawn_ghoul, investigator: lead_investigator)
+        seq.draw(step: resolve_drawn, card: drawn_ghoul, investigator: lead_investigator)
       }
     }
   }

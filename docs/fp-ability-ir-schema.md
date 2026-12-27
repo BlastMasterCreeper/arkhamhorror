@@ -303,7 +303,7 @@ Val =
 
 | 区名 | 含义 |
 |---|---|
-| `transit` | 过渡区。单张抽牌 `draw_card` 用 `top_card` 取来源顶牌放入这里，随后调用 `seq.enter_hand` 统一结算揭示、显现与去向分流；非抽牌途径调用 `seq.enter_hand` 也会在 `resolve` 自动先入本区 |
+| `transit` | 席位过渡区（`E.transit` / `region in transit host E`），严格仅用于抽取与弱点入手。`resolve_drawn` 将牌移入 `step.investigator.transit` 后，`move_card after` 自动触发 `framework:transit_revelation`（通过 `step.destination.host` 读所属调查员）执行翻面与 `has_revelation \|\| hidden` 显现发起；显现取消或结束后若牌仍留过渡区，按牌型默认收束（敌人生成 / 诡计弃置 / 其余玩家牌调 `seq.enter_hand`） |
 | `opening_weakness` | 过渡区的弱点子区。起手与调度（`seq.mulligan`）期间，`draw_card` 抽入过渡区的弱点直接移入本子区，不调用 `seq.enter_hand`，因此不揭示、不显现、不生成、不入手 |
 | `mulligan_aside` | 调度选出牌的旁置区。与 `opening_weakness` 分开。结束时与 `opening_weakness` 一次洗回该调查员牌库 |
 
@@ -333,7 +333,7 @@ Val =
 | `traits` | 印刷特性 | 特性集合 |
 | `is_weakness` | 印刷弱点 | bool |
 | `hidden` | 印刷隐秘 | bool |
-| `skip_default_g4` | bearer 上是否挂着改道 `skip_default_g4` | 挂着为 `true`；未挂为 `false` |
+| `host` | 席位区域宿主调查员 | 调查员（如 `step.destination.host`） |
 | `skip_public_reveal` | bearer 上是否挂着改道 `skip_public_reveal` | 挂着为 `true`；未挂为 `false` |
 | `has_revelation` | 印刷显现 | bool |
 | `has_objective` | 印刷目标句 | bool |
@@ -786,8 +786,7 @@ EnvValue =
 | `spawn_engaged_with_prey` | 敌人（生成指示写 `source`） | `spawn_prey`：猎物调查员集 | `framework:spawn` resolve。读 `proj(subject, spawn_divert) == spawn_engaged_with_prey`，再读 `proj(subject, spawn_prey)` | 生成默认进抽取者威胁区 |
 | `spawn_override` | 敌人（01124 写这次生成的 `subject`） | `spawn_legal`：覆盖落到的地点集 | `framework:spawn` resolve。读 `proj(subject, spawn_override) == true`，再读 `proj(subject, spawn_legal)` | 覆盖印刷生成指示与默认威胁区 |
 | `spawn_unengaged` | 敌人（冷漠 / 庞大写 `subject`） | 无 | `framework:spawn` resolve。读 `proj(subject, spawn_unengaged) == true`。落到抽取者地点，不写 Engagement | 生成默认进抽取者威胁区并交战 |
-| `skip_public_reveal` | 抽出牌 | 无 | 入手手续读该改道，跳过公开揭示 | 入手默认公开揭示 |
-| `skip_default_g4` | 抽出牌 | 无 | 结算区后续读该改道。挂上则跳过默认诡计弃置或敌人生成 | 结算后仍停在 `limbo` 的默认后续 |
+| `skip_public_reveal` | 抽出牌 | 无 | 过渡区显现读该改道，跳过公开揭示 | 进过渡区默认公开揭示 |
 
 `spawn_legal` / `spawn_prey` 是改道附带载荷，也是投影字段。查询绑定名可以叫同一个字，装载后进 `memory`；框架手续读的是 bearer 上的投影，不是这次查询的临时绑定。
 
@@ -832,9 +831,9 @@ EnvValue =
 
 | `flow_id` | 用途 |
 |---|---|
-| `seq.draw` | 抽牌。已登记外部参数：`investigator`（必填）/ `amount`（必填）/ `source`（可选，省略时 `framework:draw` 缺省取 `step.investigator.deck`）/ `order`。内部具名步 `draw_card` 承载单张抽取生命周期（空库洗回并抽牌同时受 1 恐惧，或双空承受 1 精神创伤并击败；`top_card` 取顶牌入 `transit`；`seq.mulligan` 期间弱点直入 `opening_weakness`；其余调用 `seq.enter_hand`） |
-| `seq.mulligan` | 调度。已登记参数：`investigator` / `amount`。`amount` 是起手张数。本序列内抽牌走 `seq.draw(amount: 1, investigator: step.investigator)`。`draw_card` 在 `causing_flow == "seq.mulligan"` 时将抽到的弱点直接移入 `step.investigator.opening_weakness`（不调用 `seq.enter_hand`）。每次先调用 `seq.draw`，再检查手牌张数达到要求或双空。调度可选，允许空选；非空选时移入 `step.investigator.mulligan_aside` 再补抽；结束把 `opening_weakness` 与 `mulligan_aside` 一次洗回 `step.investigator.deck` |
-| `seq.enter_hand` | 入手与显现统一入口。已登记参数：`card` / `investigator`。帧字段：`step.card` / `step.investigator`。抽牌默认调用，搜寻 `add_to_hand`、卡面拿回手牌（01540 / 01573）均直接调用本序列。`when` 挂载 01565 护身符 / 险境 / 涌动 / 隐秘改道与 `hidden:secret_revelation`；`resolve` 自动入 `transit`、按需公开揭示、对印刷显现调用 `seq.initiation`、对滞留 `transit` 按 `skip_default_g4` 入手 / 敌人生成 / 诡计弃置 / 玩家牌移入 `step.investigator.hand` 收束；`after` 卸险境并触发涌动再抽 |
+| `seq.draw` | 抽牌。已登记外部参数：`investigator`（必填）/ `amount`（必填）/ `source`（可选，省略时 `framework:draw` 缺省取 `step.investigator.deck`）/ `order`。内部具名步 `draw_card` 处理空库规则、取顶牌与 `seq.mulligan` 弱点直入 `opening_weakness`；具名步 `resolve_drawn`（必填 `card` / `investigator`）包裹单张抽出生命周期：`when` 挂 `Peril`/`Surge`/`hidden:skip_public_reveal`；`resolve` 先移入 `step.investigator.transit`（由 `on move_card after` 触发 `framework:transit_revelation` 翻面与显现），若仍留过渡区按牌型收束（`enemy`→生成、`treachery`→弃置、其余玩家牌→`seq.enter_hand`）；`after` 卸 `Peril` 并触发 `Surge` 再抽 |
+| `seq.mulligan` | 调度。已登记参数：`investigator` / `amount`。`amount` 是起手张数。本序列内抽牌走 `seq.draw(amount: 1, investigator: step.investigator)`。`draw_card` 在 `causing_flow == "seq.mulligan"` 时将抽到的弱点直接移入 `step.investigator.opening_weakness`（不进 `transit`、不进 `resolve_drawn`）。每次先调用 `seq.draw`，再检查手牌张数达到要求或双空。调度可选，允许空选；非空选时移入 `step.investigator.mulligan_aside` 再补抽；结束把 `opening_weakness` 与 `mulligan_aside` 一次洗回 `step.investigator.deck` |
+| `seq.enter_hand` | 纯粹加入手牌。已登记参数：`card` / `investigator`。帧字段：`step.card` / `step.investigator` / `step.causing_flow`。非抽牌途径（`causing_flow != "seq.draw"`）且牌为弱点（`is_weakness == true`）时转发 `seq.draw(step: resolve_drawn)`；其余（抽牌 `resolve_drawn` 转来的玩家牌、01540 / 01573、搜寻普通玩家牌等）直接移入 `step.investigator.hand` |
 | `seq.effect.revelation` | 直接结算显现。已登记参数：`investigator`。对该调查员手里带印刷显现的牌各调用一次 `seq.initiation`，并带上这次的 `investigator`。不订 `seq.enter_hand`。帧字段：`step.investigator`。正文不写 gate 分支 |
 | `seq.encounter.spawn` | 生成。可选 env `spawn_at`：这次生成覆盖印刷指示，落到该地点。帧字段 `step.spawn_at` 读这次覆盖。改道名 `spawn_at` 见 §5.1.1 |
 | `seq.initiation` | 发起全程。框架正文 `framework:initiation`。先读 `gate_mounted`；挂上则不发起、不计 `limit`。通过后读 `limit_remaining`：`0` 不发起；否则 `consume_limit` 再 `seq.perform`，并带上这次的 `investigator`。显现发起成功后先入 `limbo`。帧字段：`step.card` / `step.ability_kind` / `step.limit_remaining` / `step.initiation_kind` / `step.investigator` |
@@ -1278,3 +1277,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-27 | 新增顶层 `card "<card_code>" { ... }` 块：卡牌语料全部能力自动注入 `"card_code"` 并将 `ability_id` 规范化为全局唯一 `"<card_code>:<ability_id>"`，`fp-cards-ir.json` 成为自包含可独立装载包（编译器与装载器强制全局唯一性）。 |
 | 2026-12-27 | `seq.replace.instead` 升级为结构化替换体 `Flow.body: EffIr[]`（文本 IR `seq.replace.instead(...) { ... }`），封闭其 `env` 为 `{"target_kind", "sequence"}` 并禁用旧扁平 `replacement` 字符串黑盒；`move_card` 增 `index: top \| bottom` 取代伪区名 `deck_bottom`；全量迁移语料 8 处替换效果。 |
 | 2026-12-27 | 收紧 `register` / `unregister` 为封闭结构化 schema：`register` 须恰匹配 9 族判别载荷之一（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`），`duration` 与 `lifetime: duration` 双向约束，`listener_fire` 新增内联延时效果块 `body: EffIr[]`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头取代 `value_bind`；退场 `forbid_intent`/`forbid_engaged_intent`/`on_success_*`/CSV 列表与散装 rule 键；全量迁移 33 处卡牌 `register` 调用。 |
+| 2026-12-27 | 重构抽牌、过渡区显现与入手边界：`transit` 升级为席位区域 `E.transit`（增 `Proj.host`），`seq.draw` 新增具名步 `resolve_drawn` 承载单张抽出信封（`Peril`/`Surge`/`hidden:skip_public_reveal` 挂其 `when`/`after`）；显现与公开翻面改由 `framework:transit_revelation` 挂 `on move_card after (step.destination == transit)` 对 `has_revelation \|\| hidden` 统一发起，`01565` 改挂 `on seq.initiation when` 精准取消显现；滞留 `inv.transit` 严格按牌型固有归宿收束（敌人生成 / 诡计弃置 / 其余玩家牌调 `seq.enter_hand`）；彻底删除 `hidden:skip_g4`、`skip_default_g4` 与抢跑的 `hidden:secret_revelation`，根治隐秘诡计显现被取消后误入手的 Bug；`seq.enter_hand` 回归纯粹入手（仅非抽牌弱点转发 `resolve_drawn`），`01106` 改调 `seq.draw(step: resolve_drawn)`。 |

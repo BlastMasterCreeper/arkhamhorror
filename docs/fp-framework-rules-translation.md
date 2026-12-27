@@ -36,7 +36,7 @@
 | `INV_2_1`…`2_3` | 调查 2.1–2.3 | `forced` | `seq.investigation`（具名步 `phase_begins` / `turn_begins` / `take_action` / `turn_ends`） |
 | `ENEMY_3_1`…`3_4` | 敌人 3.1–3.4 | `forced` | `seq.enemy` · `seq.enemy` |
 | `UPKEEP_4_1`…`4_6` | 维护 4.1–4.6 | `forced` | `seq.upkeep` |
-| `DRAW` / `DRAW_CARD` / `ENTER_HAND` | Drawing Cards · Revelation · Enter Hand | `forced` | `seq.draw`（具名步 `draw_card`）· `seq.enter_hand` |
+| `DRAW` / `DRAW_CARD` / `RESOLVE_DRAWN` / `TRANSIT_REVELATION` / `ENTER_HAND` | Drawing Cards · Revelation · Enter Hand | `forced` | `seq.draw`（具名步 `draw_card` / `resolve_drawn`）· `move_card` after · `seq.enter_hand` |
 | `EFFECT_REVELATION` | 直接结算显现 | `forced` | `seq.effect.revelation` |
 | `INITIATION` | 发起 | `forced` | `seq.initiation` |
 | `PERFORM` | 发起内结算体 | `forced` | `seq.perform` |
@@ -2325,7 +2325,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
 
 > When a player is instructed to draw one or more cards, those cards are drawn from the top of their investigator deck and added to their hand. If an investigator with an empty deck needs to draw, that investigator immediately shuffles their discard pile back into their deck, then draws the card and takes one horror. If an investigator would draw from an empty deck and has no cards in their discard pile, that investigator is immediately defeated and suffers 1 mental trauma.
 
-抽牌外层统一归一化来源与张数循环：调用方未显式传 `source`（帧读 `"none"`）时，缺省取 `step.investigator.deck`；显式传 `encounter_deck` / `cultist_deck` 等非玩家牌库时按传入来源走。随后按 `step.amount` 逐次进入单张抽取具名步 `draw_card`，每张牌离库入 `transit` 后调用 `seq.enter_hand`（抽牌默认尝试入手，显现与遭遇分流在入手完成前结算）。
+抽牌外层统一归一化来源与张数循环：调用方未显式传 `source`（帧读 `"none"`）时，缺省取 `step.investigator.deck`；显式传 `encounter_deck` / `cultist_deck` 等非玩家牌库时按传入来源走。随后按 `step.amount` 逐次进入单张抽取具名步 `draw_card`，再对非调度弱点的牌进入单张抽出结算步 `resolve_drawn`（先入 `step.investigator.transit` 触发过渡区显现，再按牌型默认收束）。
 
 ```json
 {
@@ -2410,7 +2410,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
 
 ### DRAW_CARD · 单张抽取 · `forced`
 
-单张抽取生命周期（`on seq.draw step draw_card`）：先检查空牌库（调查员牌库与弃牌堆双空 → 立即承受 1 点精神创伤并击败；调查员牌库为空而弃牌堆非空 → 先洗回弃牌堆并在抽出该牌时同时受 1 点恐惧；遭遇牌库为空而遭遇弃牌堆非空 → 洗回遭遇弃牌堆）。若来源非空，用 `top_card(step.source)` 取顶牌移入 `transit`；若处于 `seq.mulligan` 且为弱点则直接移入 `step.investigator.opening_weakness`，否则调用 `seq.enter_hand` 统一结算揭示、显现与去向分流。
+单张抽取生命周期（`on seq.draw step draw_card`）：先检查空牌库（调查员牌库与弃牌堆双空 → 立即承受 1 点精神创伤并击败；调查员牌库为空而弃牌堆非空 → 先洗回弃牌堆并在抽出该牌时同时受 1 点恐惧；遭遇牌库为空而遭遇弃牌堆非空 → 洗回遭遇弃牌堆）。若来源非空，用 `top_card(step.source)` 取顶牌；若处于 `seq.mulligan` 且为弱点则直接移入 `step.investigator.opening_weakness`（不进过渡区、不触发显现），否则调用 `seq.draw(step: resolve_drawn)` 统一结算单张抽出。
 
 ```json
 {
@@ -2689,119 +2689,79 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
               }
             },
             {
-              "then": {
-                "before": {
+              "if": {
+                "pred": {
+                  "all": [
+                    {
+                      "eq": [
+                        {
+                          "step": "causing_flow"
+                        },
+                        {
+                          "lit": "seq.mulligan"
+                        }
+                      ]
+                    },
+                    {
+                      "eq": [
+                        {
+                          "proj": {
+                            "of": {
+                              "memory": {
+                                "key": "drawn_card"
+                              }
+                            },
+                            "field": "is_weakness"
+                          }
+                        },
+                        {
+                          "lit": true
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "then": {
                   "move_card": {
                     "card": {
                       "memory": {
                         "key": "drawn_card"
                       }
                     },
-                    "to": "transit"
+                    "to": {
+                      "each_in": {
+                        "entity": "region",
+                        "zones": [
+                          "opening_weakness"
+                        ],
+                        "host": {
+                          "step": "investigator"
+                        }
+                      }
+                    }
                   }
                 },
-                "then": {
+                "else": {
                   "if": {
                     "pred": {
-                      "all": [
+                      "eq": [
                         {
-                          "eq": [
-                            {
-                              "step": "causing_flow"
-                            },
-                            {
-                              "lit": "seq.mulligan"
-                            }
-                          ]
+                          "memory": {
+                            "key": "empty_reshuffle_horror"
+                          }
                         },
                         {
-                          "eq": [
-                            {
-                              "proj": {
-                                "of": {
-                                  "memory": {
-                                    "key": "drawn_card"
-                                  }
-                                },
-                                "field": "is_weakness"
-                              }
-                            },
-                            {
-                              "lit": true
-                            }
-                          ]
+                          "lit": true
                         }
                       ]
                     },
                     "then": {
-                      "move_card": {
-                        "card": {
-                          "memory": {
-                            "key": "drawn_card"
-                          }
-                        },
-                        "to": {
-                          "each_in": {
-                            "entity": "region",
-                            "zones": [
-                              "opening_weakness"
-                            ],
-                            "host": {
-                              "step": "investigator"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "else": {
-                      "if": {
-                        "pred": {
-                          "eq": [
-                            {
-                              "memory": {
-                                "key": "empty_reshuffle_horror"
-                              }
-                            },
-                            {
-                              "lit": true
-                            }
-                          ]
-                        },
-                        "then": {
-                          "and": {
-                            "left": {
-                              "flow": {
-                                "flow_id": "seq.enter_hand",
-                                "env": {
-                                  "card": {
-                                    "memory": {
-                                      "key": "drawn_card"
-                                    }
-                                  },
-                                  "investigator": {
-                                    "step": "investigator"
-                                  }
-                                }
-                              }
-                            },
-                            "right": {
-                              "flow": {
-                                "flow_id": "seq.effect.deal",
-                                "env": {
-                                  "kind": "horror",
-                                  "amount": 1,
-                                  "target": {
-                                    "step": "investigator"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "else": {
+                      "and": {
+                        "left": {
                           "flow": {
-                            "flow_id": "seq.enter_hand",
+                            "flow_id": "seq.draw",
                             "env": {
+                              "step": "resolve_drawn",
                               "card": {
                                 "memory": {
                                   "key": "drawn_card"
@@ -2812,6 +2772,34 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                               }
                             }
                           }
+                        },
+                        "right": {
+                          "flow": {
+                            "flow_id": "seq.effect.deal",
+                            "env": {
+                              "kind": "horror",
+                              "amount": 1,
+                              "target": {
+                                "step": "investigator"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.draw",
+                        "env": {
+                          "step": "resolve_drawn",
+                          "card": {
+                            "memory": {
+                              "key": "drawn_card"
+                            }
+                          },
+                          "investigator": {
+                            "step": "investigator"
+                          }
                         }
                       }
                     }
@@ -2820,6 +2808,384 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
               }
             }
           ]
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+### RESOLVE_DRAWN · 单张抽出结算 · `forced`
+
+已确定具体牌张与所属调查员后的单张抽出信封（`on seq.draw step resolve_drawn`）。牌库抽牌（`draw_card`）、指定抽牌（如 `01106` 抽弃牌堆食尸鬼）与非抽牌途径加入手牌的弱点均汇入本步：`when` 拍挂载 `Peril` / `Surge` / `hidden:skip_public_reveal`；`resolve` 先将牌移入 `step.investigator.transit`（自动触发 `TRANSIT_REVELATION` 翻面与显现），若牌仍停留在 `step.investigator.transit` 则严格按牌型固有默认归宿收束（`enemy` → 生成、`treachery` → 弃置、其余玩家牌 → `seq.enter_hand`）；`after` 拍卸 `Peril` 并触发 `Surge` 再抽。
+
+```json
+{
+  "ability_id": "framework:resolve_drawn",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.draw",
+    "step": "resolve_drawn",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "move_card": {
+        "card": {
+          "step": "subject"
+        },
+        "to": {
+          "each_in": {
+            "entity": "region",
+            "zones": [
+              "transit"
+            ],
+            "host": {
+              "step": "investigator"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "includes": [
+            {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "transit"
+                ],
+                "host": {
+                  "step": "investigator"
+                }
+              }
+            },
+            {
+              "step": "subject"
+            }
+          ]
+        },
+        "then": {
+          "if": {
+            "pred": {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "card_type"
+                  }
+                },
+                {
+                  "lit": "enemy"
+                }
+              ]
+            },
+            "then": {
+              "flow": {
+                "flow_id": "seq.encounter.spawn",
+                "env": {
+                  "enemy": {
+                    "step": "subject"
+                  },
+                  "investigator": {
+                    "step": "investigator"
+                  }
+                }
+              }
+            },
+            "else": {
+              "if": {
+                "pred": {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "card_type"
+                      }
+                    },
+                    {
+                      "lit": "treachery"
+                    }
+                  ]
+                },
+                "then": {
+                  "if": {
+                    "pred": {
+                      "cmp": {
+                        "left": {
+                          "count": {
+                            "set": {
+                              "each_in": {
+                                "entity": "investigator",
+                                "owns": {
+                                  "step": "subject"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "op": "ge",
+                        "right": {
+                          "lit": 1
+                        }
+                      }
+                    },
+                    "then": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "card": {
+                            "step": "subject"
+                          },
+                          "destination": {
+                            "each_in": {
+                              "entity": "region",
+                              "zones": [
+                                "investigator_discard"
+                              ],
+                              "host": {
+                                "each_in": {
+                                  "entity": "investigator",
+                                  "owns": {
+                                    "step": "subject"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "else": {
+                      "flow": {
+                        "flow_id": "seq.effect.discard_card",
+                        "env": {
+                          "card": {
+                            "step": "subject"
+                          },
+                          "destination": "encounter_discard"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "flow": {
+                    "flow_id": "seq.enter_hand",
+                    "env": {
+                      "card": {
+                        "step": "subject"
+                      },
+                      "investigator": {
+                        "step": "investigator"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    }
+  ]
+}
+```
+
+### TRANSIT_REVELATION · 过渡区揭示与显现 · `forced`
+
+**EN**
+
+> Revelation abilities … trigger when the card on which they are printed is drawn. When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
+
+当牌移入调查员席位过渡区（`on move_card after` 且 `step.destination == transit`）时，从 `step.destination.host` 读出所属调查员 `drawer`：未挂 `skip_public_reveal` 且牌属 `enemy` / `treachery` 或带印刷显现时公开翻面；对 `has_revelation == true || hidden == true` 统一调用 `seq.initiation(card: subject, ability_kind: revelation, investigator: drawer)`。`01565` 挂在 `on seq.initiation when` 取消显现本身；若被取消，牌留在 `drawer.transit`，由 `RESOLVE_DRAWN` 按 `treachery` 弃置。
+
+```json
+{
+  "ability_id": "framework:transit_revelation",
+  "ability_kind": "forced",
+  "hook": {
+    "primitive": "move_card",
+    "slot": "after",
+    "timing_word": "after"
+  },
+  "condition": {
+    "eq": [
+      {
+        "step": "destination"
+      },
+      "transit"
+    ]
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "query": {
+        "bind_key": "drawer",
+        "val": {
+          "proj": {
+            "of": {
+              "step": "destination"
+            },
+            "field": "host"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "all": [
+            {
+              "not": {
+                "eq": [
+                  {
+                    "proj": {
+                      "of": {
+                        "step": "subject"
+                      },
+                      "field": "skip_public_reveal"
+                    }
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              }
+            },
+            {
+              "any": [
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "card_type"
+                      }
+                    },
+                    {
+                      "lit": "enemy"
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "card_type"
+                      }
+                    },
+                    {
+                      "lit": "treachery"
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "has_revelation"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "set_face": {
+            "card": {
+              "step": "subject"
+            },
+            "face": "faceup"
+          }
+        },
+        "else": {
+          "pass": null
+        }
+      }
+    },
+    {
+      "if": {
+        "pred": {
+          "any": [
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "has_revelation"
+                  }
+                },
+                {
+                  "lit": true
+                }
+              ]
+            },
+            {
+              "eq": [
+                {
+                  "proj": {
+                    "of": {
+                      "step": "subject"
+                    },
+                    "field": "hidden"
+                  }
+                },
+                {
+                  "lit": true
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "flow": {
+            "flow_id": "seq.initiation",
+            "env": {
+              "card": {
+                "step": "subject"
+              },
+              "ability_kind": "revelation",
+              "investigator": {
+                "memory": {
+                  "key": "drawer"
+                }
+              }
+            }
+          }
         },
         "else": {
           "pass": null
@@ -3247,13 +3613,13 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
 }
 ```
 
-### ENTER_HAND · 入手与显现 · `forced`
+### ENTER_HAND · 纯粹入手 · `forced`
 
 **EN**
 
-> Revelation abilities … trigger when the card on which they are printed is drawn. When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
+> When a weakness card enters an investigator’s hand by any means, that investigator must immediately resolve any revelation ability on that card as if it were just drawn.
 
-遭遇显现与玩家/弱点显现的唯一统一入口。抽牌默认调用本序列（牌已在 `transit`）；搜寻拿牌、01540 放大镜↑、01573 拾荒等非抽牌入手也直接调用本序列（无需调用方手工先移入 `transit`）。`on seq.enter_hand when` 挂载 01565 护身符、险境禁令、涌动武装、隐秘改道与 `hidden:secret_revelation`；`on seq.enter_hand after` 卸险境与触发涌动。`resolve` 依次确保入 `transit`、按需公开揭示（仅遭遇类型牌或带印刷显现的牌，未挂 `skip_public_reveal` 时）、对 `has_revelation == true` 调 `seq.initiation`、并对仍留 `transit` 的牌按 `skip_default_g4` 入手 / 敌人生成 / 诡计弃置 / 玩家牌移入 `step.investigator.hand` 收束。所有卡面 `revelation` 能力统一挂 `on seq.perform resolve`，不再与本手续争抢 `on seq.enter_hand resolve`。
+纯粹的「加入手牌」手续（`on seq.enter_hand resolve`）：非抽牌途径（`step.causing_flow != "seq.draw"`）且牌为弱点（`subject.is_weakness == true`）时转发 `seq.draw(step: resolve_drawn)` 走统一过渡区显现与牌型收束；其余全部直接 `move_card(card: subject, to: step.investigator.hand)`。
 
 ```json
 {
@@ -3275,159 +3641,41 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           "all": [
             {
               "not": {
-                "includes": [
-                  "transit",
-                  {
-                    "step": "subject"
-                  }
-                ]
-              }
-            },
-            {
-              "not": {
-                "includes": [
-                  {
-                    "each_in": {
-                      "entity": "region",
-                      "zones": [
-                        "hand"
-                      ],
-                      "host": {
-                        "step": "investigator"
-                      }
-                    }
-                  },
-                  {
-                    "step": "subject"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        "then": {
-          "move_card": {
-            "card": {
-              "step": "subject"
-            },
-            "to": "transit"
-          }
-        },
-        "else": {
-          "pass": null
-        }
-      }
-    },
-    {
-      "if": {
-        "pred": {
-          "all": [
-            {
-              "not": {
                 "eq": [
                   {
-                    "proj": {
-                      "of": {
-                        "step": "subject"
-                      },
-                      "field": "skip_public_reveal"
-                    }
+                    "step": "causing_flow"
                   },
                   {
-                    "lit": true
+                    "lit": "seq.draw"
                   }
                 ]
               }
             },
             {
-              "any": [
+              "eq": [
                 {
-                  "eq": [
-                    {
-                      "proj": {
-                        "of": {
-                          "step": "subject"
-                        },
-                        "field": "card_type"
-                      }
+                  "proj": {
+                    "of": {
+                      "step": "subject"
                     },
-                    {
-                      "lit": "enemy"
-                    }
-                  ]
+                    "field": "is_weakness"
+                  }
                 },
                 {
-                  "eq": [
-                    {
-                      "proj": {
-                        "of": {
-                          "step": "subject"
-                        },
-                        "field": "card_type"
-                      }
-                    },
-                    {
-                      "lit": "treachery"
-                    }
-                  ]
-                },
-                {
-                  "eq": [
-                    {
-                      "proj": {
-                        "of": {
-                          "step": "subject"
-                        },
-                        "field": "has_revelation"
-                      }
-                    },
-                    {
-                      "lit": true
-                    }
-                  ]
+                  "lit": true
                 }
               ]
             }
           ]
         },
         "then": {
-          "set_face": {
-            "card": {
-              "step": "subject"
-            },
-            "face": "faceup"
-          }
-        },
-        "else": {
-          "pass": null
-        }
-      }
-    },
-    {
-      "if": {
-        "pred": {
-          "eq": [
-            {
-              "proj": {
-                "of": {
-                  "step": "subject"
-                },
-                "field": "has_revelation"
-              }
-            },
-            {
-              "lit": true
-            }
-          ]
-        },
-        "then": {
           "flow": {
-            "flow_id": "seq.initiation",
+            "flow_id": "seq.draw",
             "env": {
+              "step": "resolve_drawn",
               "card": {
                 "step": "subject"
               },
-              "ability_kind": "revelation",
               "investigator": {
                 "step": "investigator"
               }
@@ -3435,189 +3683,22 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
           }
         },
         "else": {
-          "pass": null
-        }
-      }
-    },
-    {
-      "if": {
-        "pred": {
-          "includes": [
-            "transit",
-            {
+          "move_card": {
+            "card": {
               "step": "subject"
-            }
-          ]
-        },
-        "then": {
-          "if": {
-            "pred": {
-              "eq": [
-                {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
-                    },
-                    "field": "skip_default_g4"
-                  }
-                },
-                {
-                  "lit": true
-                }
-              ]
             },
-            "then": {
-              "move_card": {
-                "card": {
-                  "step": "subject"
-                },
-                "to": {
-                  "each_in": {
-                    "entity": "region",
-                    "zones": [
-                      "hand"
-                    ],
-                    "host": {
-                      "step": "investigator"
-                    }
-                  }
-                }
-              }
-            },
-            "else": {
-              "if": {
-                "pred": {
-                  "eq": [
-                    {
-                      "proj": {
-                        "of": {
-                          "step": "subject"
-                        },
-                        "field": "card_type"
-                      }
-                    },
-                    {
-                      "lit": "enemy"
-                    }
-                  ]
-                },
-                "then": {
-                  "flow": {
-                    "flow_id": "seq.encounter.spawn",
-                    "env": {
-                      "enemy": {
-                        "step": "subject"
-                      },
-                      "investigator": {
-                        "step": "investigator"
-                      }
-                    }
-                  }
-                },
-                "else": {
-                  "if": {
-                    "pred": {
-                      "eq": [
-                        {
-                          "proj": {
-                            "of": {
-                              "step": "subject"
-                            },
-                            "field": "card_type"
-                          }
-                        },
-                        {
-                          "lit": "treachery"
-                        }
-                      ]
-                    },
-                    "then": {
-                      "if": {
-                        "pred": {
-                          "cmp": {
-                            "left": {
-                              "count": {
-                                "set": {
-                                  "each_in": {
-                                    "entity": "investigator",
-                                    "owns": {
-                                      "step": "subject"
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "op": "ge",
-                            "right": {
-                              "lit": 1
-                            }
-                          }
-                        },
-                        "then": {
-                          "flow": {
-                            "flow_id": "seq.effect.discard_card",
-                            "env": {
-                              "card": {
-                                "step": "subject"
-                              },
-                              "destination": {
-                                "each_in": {
-                                  "entity": "region",
-                                  "zones": [
-                                    "investigator_discard"
-                                  ],
-                                  "host": {
-                                    "each_in": {
-                                      "entity": "investigator",
-                                      "owns": {
-                                        "step": "subject"
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "else": {
-                          "flow": {
-                            "flow_id": "seq.effect.discard_card",
-                            "env": {
-                              "card": {
-                                "step": "subject"
-                              },
-                              "destination": "encounter_discard"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "else": {
-                      "move_card": {
-                        "card": {
-                          "step": "subject"
-                        },
-                        "to": {
-                          "each_in": {
-                            "entity": "region",
-                            "zones": [
-                              "hand"
-                            ],
-                            "host": {
-                              "step": "investigator"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
+            "to": {
+              "each_in": {
+                "entity": "region",
+                "zones": [
+                  "hand"
+                ],
+                "host": {
+                  "step": "investigator"
                 }
               }
             }
           }
-        },
-        "else": {
-          "pass": null
         }
       }
     }
@@ -4028,7 +4109,7 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
 
 任何结算结束后，若牌仍停在结算区 `limbo`，由框架做后续。本手续订 `(seq.perform, after)`。没有结算的牌不进结算区，也不走本手续。
 
-后续正文：先读已挂改道 `skip_default_g4`，挂上则跳过生成与弃置，直接移入 `step.investigator.hand`。未挂上则按类型：敌人调用 `seq.encounter.spawn` 生成；诡计或已结算事件（`treachery` / `event`，含打出的事件与已结算显现的 Dilemma 事件）按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余仍停在 `limbo` 的牌直接移入 `step.investigator.hand`（不再反调 `seq.enter_hand`）。
+后续正文按类型收束：敌人调用 `seq.encounter.spawn` 生成；诡计或已结算事件（`treachery` / `event`，含打出的事件与已结算显现的 Dilemma 事件）按 `exists(subject.owner)` 弃入 `subject.owner.discard` 或 `encounter_discard`；其余仍停在 `limbo` 的牌直接移入 `step.investigator.hand`（不再反调 `seq.enter_hand`）。隐秘牌显现正文已自行移入手牌，已移除 `skip_default_g4` 改道。
 
 ```json
 {
@@ -4061,28 +4142,23 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
                 "of": {
                   "step": "subject"
                 },
-                "field": "skip_default_g4"
+                "field": "card_type"
               }
             },
             {
-              "lit": true
+              "lit": "enemy"
             }
           ]
         },
         "then": {
-          "move_card": {
-            "card": {
-              "step": "subject"
-            },
-            "to": {
-              "each_in": {
-                "entity": "region",
-                "zones": [
-                  "hand"
-                ],
-                "host": {
-                  "step": "investigator"
-                }
+          "flow": {
+            "flow_id": "seq.encounter.spawn",
+            "env": {
+              "enemy": {
+                "step": "subject"
+              },
+              "investigator": {
+                "step": "investigator"
               }
             }
           }
@@ -4090,145 +4166,113 @@ Ask 次数 = 手牌数 − 上限。按玩家顺序逐人确认。
         "else": {
           "if": {
             "pred": {
-              "eq": [
+              "any": [
                 {
-                  "proj": {
-                    "of": {
-                      "step": "subject"
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "card_type"
+                      }
                     },
-                    "field": "card_type"
-                  }
+                    {
+                      "lit": "treachery"
+                    }
+                  ]
                 },
                 {
-                  "lit": "enemy"
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "field": "card_type"
+                      }
+                    },
+                    {
+                      "lit": "event"
+                    }
+                  ]
                 }
               ]
             },
             "then": {
-              "flow": {
-                "flow_id": "seq.encounter.spawn",
-                "env": {
-                  "enemy": {
-                    "step": "subject"
-                  },
-                  "investigator": {
-                    "step": "investigator"
-                  }
-                }
-              }
-            },
-            "else": {
               "if": {
                 "pred": {
-                  "any": [
-                    {
-                      "eq": [
-                        {
-                          "proj": {
-                            "of": {
+                  "cmp": {
+                    "left": {
+                      "count": {
+                        "set": {
+                          "each_in": {
+                            "entity": "investigator",
+                            "owns": {
                               "step": "subject"
-                            },
-                            "field": "card_type"
+                            }
                           }
-                        },
-                        {
-                          "lit": "treachery"
                         }
-                      ]
+                      }
                     },
-                    {
-                      "eq": [
-                        {
-                          "proj": {
-                            "of": {
-                              "step": "subject"
-                            },
-                            "field": "card_type"
-                          }
-                        },
-                        {
-                          "lit": "event"
-                        }
-                      ]
+                    "op": "ge",
+                    "right": {
+                      "lit": 1
                     }
-                  ]
+                  }
                 },
                 "then": {
-                  "if": {
-                    "pred": {
-                      "cmp": {
-                        "left": {
-                          "count": {
-                            "set": {
-                              "each_in": {
-                                "entity": "investigator",
-                                "owns": {
-                                  "step": "subject"
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "op": "ge",
-                        "right": {
-                          "lit": 1
-                        }
-                      }
-                    },
-                    "then": {
-                      "flow": {
-                        "flow_id": "seq.effect.discard_card",
-                        "env": {
-                          "card": {
-                            "step": "subject"
-                          },
-                          "destination": {
+                  "flow": {
+                    "flow_id": "seq.effect.discard_card",
+                    "env": {
+                      "card": {
+                        "step": "subject"
+                      },
+                      "destination": {
+                        "each_in": {
+                          "entity": "region",
+                          "zones": [
+                            "investigator_discard"
+                          ],
+                          "host": {
                             "each_in": {
-                              "entity": "region",
-                              "zones": [
-                                "investigator_discard"
-                              ],
-                              "host": {
-                                "each_in": {
-                                  "entity": "investigator",
-                                  "owns": {
-                                    "step": "subject"
-                                  }
-                                }
+                              "entity": "investigator",
+                              "owns": {
+                                "step": "subject"
                               }
                             }
                           }
-                        }
-                      }
-                    },
-                    "else": {
-                      "flow": {
-                        "flow_id": "seq.effect.discard_card",
-                        "env": {
-                          "card": {
-                            "step": "subject"
-                          },
-                          "destination": "encounter_discard"
                         }
                       }
                     }
                   }
                 },
                 "else": {
-                  "move_card": {
-                    "card": {
-                      "step": "subject"
-                    },
-                    "to": {
-                      "each_in": {
-                        "entity": "region",
-                        "zones": [
-                          "hand"
-                        ],
-                        "host": {
-                          "step": "investigator"
-                        }
-                      }
+                  "flow": {
+                    "flow_id": "seq.effect.discard_card",
+                    "env": {
+                      "card": {
+                        "step": "subject"
+                      },
+                      "destination": "encounter_discard"
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "move_card": {
+                "card": {
+                  "step": "subject"
+                },
+                "to": {
+                  "each_in": {
+                    "entity": "region",
+                    "zones": [
+                      "hand"
+                    ],
+                    "host": {
+                      "step": "investigator"
                     }
                   }
                 }
@@ -6775,7 +6819,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
 | `seq.advance` | 推进核（翻面 `set_face` + `seq.perform`） |
 | `seq.draw` | 抽牌。来源由这次指示给出。抽出后加入手牌。加入手牌是这次抽牌的一部分。不另订抽出后后续 |
 | `seq.mulligan` | 调度。参数 `investigator` / `amount` |
-| `seq.enter_hand` | 入手 / 显现触发入口。有显现则调用 `seq.initiation`。`forbid_revelation` 挂在这次发起上 |
+| `seq.enter_hand` | 纯粹加入手牌。非抽牌途径加入的弱点转发 `seq.draw(step: resolve_drawn)`；其余直接移入 `step.investigator.hand` |
 | `seq.perform` | 发起内结算体。先付费，再借机，再 `resolve_effects`。显现同一次只扣一次 `limit` |
 | `seq.initiation` | 发起。先读 gate；挂上则不发起、不计 `limit`。通过后按剩余次数发起并扣次 |
 | `response_window` | 响应窗自己的 resolve。收集 `collected_reactions` 后逐条发起。发起时计入该反应的 `limit`。`forbid_reaction` 挂在这次发起上。反应牌时点钩只进入收集 |

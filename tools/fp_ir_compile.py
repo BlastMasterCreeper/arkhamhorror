@@ -86,7 +86,6 @@ DIVERT_NAMES = {
     "spawn_engaged_with_prey",
     "spawn_override",
     "spawn_unengaged",
-    "skip_default_g4",
     "skip_public_reveal",
 }
 PLACEMENT_MODES = {"enter_threat", "virtual"}
@@ -177,7 +176,7 @@ FLOW_NAMED_STEPS: dict[str, set[str]] = {
         "check_hand_size",
         "phase_ends",
     },
-    "seq.draw": {"draw_card"},
+    "seq.draw": {"draw_card", "resolve_drawn"},
     "seq.skill_test": {
         "begin",
         "commit",
@@ -224,6 +223,7 @@ REGION_DOT_FIELDS = {
     "deck": "investigator_deck",
     "discard": "investigator_discard",
     "threat_area": "threat_area",
+    "transit": "transit",
     "opening_weakness": "opening_weakness",
     "mulligan_aside": "mulligan_aside",
 }
@@ -258,6 +258,7 @@ PROJ_FIELDS = {
     "card_code",
     "traits",
     "keywords",
+    "host",
     "is_weakness",
     "hidden",
     "has_revelation",
@@ -266,7 +267,6 @@ PROJ_FIELDS = {
     "exhausted",
     "engaged",
     "victory",
-    "skip_default_g4",
     "skip_public_reveal",
     "has_prey_instruction",
     "prey_designated_only",
@@ -285,7 +285,6 @@ BOOL_PROJ_FIELDS = {
     "revealed",
     "exhausted",
     "engaged",
-    "skip_default_g4",
     "skip_public_reveal",
     "has_prey_instruction",
     "prey_designated_only",
@@ -461,6 +460,7 @@ FLOW_FRAME_FIELDS: dict[str, set[str]] = {
 }
 STEP_FRAME_FIELDS: dict[tuple[str, str], set[str]] = {
     ("seq.draw", "draw_card"): {"investigator", "source", "card", "subject", "causing_flow", "cause_source"},
+    ("seq.draw", "resolve_drawn"): {"subject", "card", "investigator", "causing_flow", "cause_source"},
     ("seq.skill_test", "begin"): {"skill", "investigator", "enemy", "location"},
     ("seq.skill_test", "commit"): {"skill", "investigator", "enemy", "location"},
     ("seq.skill_test", "apply_symbols"): {
@@ -3248,9 +3248,15 @@ def _validate_flow_args(fid: str, env: dict[str, Any], path: str) -> None:
         if "investigator" not in env:
             raise LoadError(f"{path}: seq.draw 缺必填参数 ['investigator']")
         if "step" in env:
-            extra = set(env) - {"step", "card", "investigator", "source"}
+            st = env["step"]
+            if st == "resolve_drawn":
+                if "card" not in env:
+                    raise LoadError(f"{path}: seq.draw(step=resolve_drawn) 缺必填参数 ['card']")
+                extra = set(env) - {"step", "card", "investigator"}
+            else:
+                extra = set(env) - {"step", "investigator", "source"}
             if extra:
-                raise LoadError(f"{path}: seq.draw 内部步含未允许参数 {sorted(extra)}")
+                raise LoadError(f"{path}: seq.draw 内部步 {st!r} 含未允许参数 {sorted(extra)}")
         else:
             if "amount" not in env:
                 raise LoadError(f"{path}: seq.draw 缺必填参数 ['amount']")
