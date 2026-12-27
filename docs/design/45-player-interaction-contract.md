@@ -115,6 +115,7 @@ Godot 客户端通过 `RulesBridge` 的以下方法驱动完整交互闭环（�
 | `trigger_flow_json(flow_id, env_json, src, ctrl, seed)` | 执行命名流（`seq.*`），遇玩家抉择自动挂起 | `IrRunOutcome` |
 | `trigger_ability_json(ability_id, src, ctrl, env_json, seed)` | 按 ID 执行单条已编译能力 | `IrRunOutcome` |
 | `open_action_window_json(investigator_id, seed)` | 由实时牌桌 + IR 语料构造调查阶段行动 `PlayerWindow` | `InteractionStepDto` |
+| `init_preset_scenario_json(scenario_id)` | 在内核侧初始化预设剧本（如 `"the_gathering"`）并返回初始投影 | `ViewStateDto` |
 
 `InteractionStepDto` 仅有 3 种返回态（`status` 标签）：
 - `need_interaction`：`{ "status": "need_interaction", "gen": ..., "interaction": InteractionRequest }`
@@ -128,4 +129,4 @@ Godot 客户端通过 `RulesBridge` 的以下方法驱动完整交互闭环（�
 ## 5. 与下一步的衔接
 
 - **第二步（已完成 — `arkham_rules::ir`）**：已落地强类型 FP IR 加载器（426 条能力无损解析）、纯表达式/集合求值器（`ir/eval.rs`）、可挂起延续栈解释器（`ir/runtime.rs`）、`RulesSession`/`RulesBridge` 接入，以及《狂热之夜》剧本一《聚集》全流程无头集成测试（`arkham_rules/tests/gathering_integration.rs`）。
-- **第三步（Godot 正式牌桌 UI）**：Godot 仅需实现 **1 个只读牌桌渲染器**（消费 `view_state_json()`）+ **5 个交互小组件**（分别对应 `pick_entities`、`pick_option`、`assign_amounts`、`player_window`、`response_window`，回调 `submit_interaction_json()`）。
+- **第三步（已完成 — Godot 正式牌桌 `res://ui/tabletop/`）**：已落地 [tabletop.tscn](../../ui/tabletop/tabletop.tscn)、只读牌桌主场景 [tabletop_root.gd](../../ui/tabletop/tabletop_root.gd)、严格类型桥梁封装 [rules_bridge_client.gd](../../ui/tabletop/rules_bridge_client.gd)、简中展示字典 [tabletop_catalog.gd](../../ui/tabletop/tabletop_catalog.gd)、统一 5 类交互小组件面板 [interaction_panel.gd](../../ui/tabletop/interaction_panel.gd)，以及 Windows DLL 安装脚本 [install-gdext.ps1](../../scripts/install-gdext.ps1) 与 Godot 桥接冒烟脚本 [test_tabletop_bridge.gd](../../tests/test_tabletop_bridge.gd)。

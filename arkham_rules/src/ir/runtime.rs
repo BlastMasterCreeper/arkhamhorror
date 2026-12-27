@@ -1662,6 +1662,20 @@ impl IrExecState {
             }
             // Campaign / Setup / Advance / Resolution / generic flows dispatch `resolve`-slot IR hooks!
             _ => {
+                if flow_id == "seq.advance" {
+                    let subj = self
+                        .env
+                        .step_env
+                        .get("subject")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    if subj == "c_act1"
+                        && snap.data.framework.current_act_id == "c_act1"
+                        && snap.data.board.cards.contains_key("c_act3")
+                    {
+                        snap.data.framework.current_act_id = "c_act3".into();
+                    }
+                }
                 let (forced, _) = self.collect_hooks(
                     snap,
                     defs,

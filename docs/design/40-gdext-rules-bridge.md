@@ -43,7 +43,7 @@ Workspace：根 `Cargo.toml` members = `arkham_rules`, `arkham_gdext`。
 | 写入 | `commit_json` / `dry_run_json`（`IntentDto[]`） | 同名 → JSON `CommitReportDto` |
 | Eff | `run_draw_one` / `answer_ask` / `has_pending_ask` | 同名 → JSON `StepOutcomeDto` |
 | 交互与投影（45） | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode_str` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout` / `interaction_log_json` | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout_json` / `interaction_log_json` |
-| FP IR 运行时（45） | `load_ir_json` / `load_ir_canonical_dir` / `ir_ability_count` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window` | `load_ir_json` / `ir_ability_count` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window_json` |
+| FP IR 运行时（45） | `load_ir_json` / `load_ir_canonical_dir` / `ir_ability_count` / `init_preset_scenario_json` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window` | `load_ir_json` / `ir_ability_count` / `init_preset_scenario_json` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window_json` |
 
 **DTO**：`IntentDto` · `CommitReportDto` · `AskDto` · `StepOutcomeDto`（`done` / `need_ask` / `halt`） · `ViewStateDto` · `InteractionRequest` / `InteractionAnswer`（封闭 5 类，详见 [45-player-interaction-contract.md](45-player-interaction-contract.md)） · `InteractionStepDto`（`need_interaction` / `resolved` / `failed_empty`）。
 
@@ -59,7 +59,8 @@ cargo test -p arkham_rules
 
 # 编译扩展（需 Rust ≥ 1.87，godot-rust 0.4.x）
 cargo build -p arkham_gdext
-./scripts/install-gdext.sh   # 拷贝 .so/.dll 到 addons/…/bin/
+./scripts/install-gdext.sh      # Linux/macOS 拷贝 .so/.dylib 到 addons/…/bin/
+.\scripts\install-gdext.ps1     # Windows 编译并拷贝 arkham_gdext.dll 到 addons/…/bin/
 ```
 
 本竖切 **不**要求本机 `godot` 二进制做加载冒烟；有 Godot 4.3+ 时可在编辑器启用 addon 后 `RulesBridge.new()`。

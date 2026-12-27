@@ -9,6 +9,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod preset;
+
 use crate::catalog::Catalog;
 use crate::characteristic::DefinitionTable;
 use crate::choice::AutoChoiceMode;
@@ -247,6 +249,32 @@ impl RulesSession {
         self.ir_corpus
             .load_canonical_dir(docs_dir)
             .map_err(|e| HostError::Ir(e.to_string()))
+    }
+
+    /// Initialize an authoritative preset scenario (preserving loaded `ir_corpus`),
+    /// returning the initial read-only [`ViewStateDto`].
+    pub fn init_preset_scenario(&mut self, scenario_id: &str) -> Result<ViewStateDto, HostError> {
+        let (snap, defs) = match scenario_id {
+            "the_gathering" => preset::build_notz_the_gathering(),
+            other => {
+                return Err(HostError::Ir(format!(
+                    "unknown preset scenario_id: {other}"
+                )))
+            }
+        };
+        self.snap = snap;
+        self.defs = defs;
+        self.pending = None;
+        self.pending_interaction = None;
+        self.ir_exec = None;
+        self.active_action_window_inv = None;
+        self.interaction_log.clear();
+        Ok(self.view_state())
+    }
+
+    pub fn init_preset_scenario_json(&mut self, scenario_id: &str) -> Result<String, HostError> {
+        let vs = self.init_preset_scenario(scenario_id)?;
+        serde_json::to_string(&vs).map_err(|e| HostError::Json(e.to_string()))
     }
 
     /// Execute an FP IR flow (`seq.*`), suspending into `pending_interaction` if player input is required.

@@ -53,6 +53,12 @@ func _build_ui() -> void:
 	_status_label = Label.new()
 	_status_label.modulate = Color(0.6, 0.75, 0.65)
 	header.add_child(_status_label)
+	var tabletop_btn := Button.new()
+	tabletop_btn.text = "正式牌桌 (RulesBridge)"
+	tabletop_btn.pressed.connect(func() -> void:
+		get_tree().change_scene_to_file("res://ui/tabletop/tabletop.tscn")
+	)
+	header.add_child(tabletop_btn)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL

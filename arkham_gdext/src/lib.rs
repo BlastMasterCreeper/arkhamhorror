@@ -240,6 +240,18 @@ impl RulesBridge {
         }
     }
 
+    /// Initialize an authoritative preset scenario (e.g. `"the_gathering"`). Returns initial `ViewStateDto` JSON or `ERR:...`.
+    #[func]
+    fn init_preset_scenario_json(&mut self, scenario_id: GString) -> GString {
+        match self
+            .session
+            .init_preset_scenario_json(&scenario_id.to_string())
+        {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
     /// Open an Investigation-phase `PlayerWindow` for `investigator_id`. Returns `InteractionStepDto` JSON.
     #[func]
     fn open_action_window_json(&mut self, investigator_id: GString, seed: i64) -> GString {
