@@ -31,7 +31,9 @@
 ```text
 AbilitySpecIr {
   card_code:      string?            // 可选；卡牌语料（fp-cards-ir.json）每条必填，由顶层 card "<code>" { ... } 自动注入
-  ability_id:     AbilityId          // 非空全局唯一 id；卡牌语料自动规范化为 "<card_code>:<ability_id>"
+  campaign_id:    string?            // 可选；剧本语料由 campaign "<id>" { ... } 自动注入
+  scenario_id:    string?            // 可选；冒险语料由 scenario "<id>" { ... } 自动注入
+  ability_id:     AbilityId          // 非空全局唯一 id；带作用域块自动规范化为 "<scope>:<ability_id>"
   ability_kind:   AbilityKind        // 封闭枚举（含 play；同级）
   active_zone:    ActiveZoneIr?      // 可选；仅非默认区生效能力显式标明具体区名（hand / committed / discard）。省略 = 默认场上区 play。框架正文写 play_area，与 play 同属场上区。in_play / out_of_play 不是区名
   action_type:    ActionTypeIr?      // 可选；粗体标示词 Fight./Evade./… → 能力属性（≠ 自动挂 seq.initiation）
@@ -864,7 +866,8 @@ EnvValue =
 | `seq.mythos.check_doom_threshold` | 神话 1.3 |
 | `seq.interrupt.cancel` · `seq.interrupt.ignore` · `seq.replace.instead` | Cancel（含 01684 取消已分配伤/恐点数）/ Ignore / Instead |
 | `seq.effect.attach` | 附属 |
-| `seq.scenario.resolution` | 冒险结局（含编号结局 `R1`/`R2`/`R3` 与 `NO_RESOLUTION`） |
+| `seq.scenario.resolution` | 冒险结局（含编号结局 `R1`/`R2`/`R3` 与 `NO_RESOLUTION`，并衔接 `seq.campaign(step: resolve_outcome)`） |
+| `seq.campaign` | 剧本与幕间信封（5 具名步：`campaign_setup` / `resolve_outcome` / `interlude` / `purchase_window` / `scenario_transition`） |
 
 放置线索 / 毁灭、移除、防止走原语 `transfer_marker`，不进本白名单。Register 是原语，不铸 `register`。行动类型打在 `seq.initiation` / `seq.perform` 上，不铸 `seq.initiation`。
 
@@ -1278,3 +1281,4 @@ Double / FAQ 1.6 additional action 见 [fp-translation-sample-double.md](fp-tran
 | 2026-12-27 | `seq.replace.instead` 升级为结构化替换体 `Flow.body: EffIr[]`（文本 IR `seq.replace.instead(...) { ... }`），封闭其 `env` 为 `{"target_kind", "sequence"}` 并禁用旧扁平 `replacement` 字符串黑盒；`move_card` 增 `index: top \| bottom` 取代伪区名 `deck_bottom`；全量迁移语料 8 处替换效果。 |
 | 2026-12-27 | 收紧 `register` / `unregister` 为封闭结构化 schema：`register` 须恰匹配 9 族判别载荷之一（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`），`duration` 与 `lifetime: duration` 双向约束，`listener_fire` 新增内联延时效果块 `body: EffIr[]`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头取代 `value_bind`；退场 `forbid_intent`/`forbid_engaged_intent`/`on_success_*`/CSV 列表与散装 rule 键；全量迁移 33 处卡牌 `register` 调用。 |
 | 2026-12-27 | 重构抽牌、过渡区显现与入手边界：`transit` 升级为席位区域 `E.transit`（增 `Proj.host`），`seq.draw` 新增具名步 `resolve_drawn` 承载单张抽出信封（`Peril`/`Surge`/`hidden:skip_public_reveal` 挂其 `when`/`after`）；显现与公开翻面改由 `framework:transit_revelation` 挂 `on move_card after (step.destination == transit)` 对 `has_revelation \|\| hidden` 统一发起，`01565` 改挂 `on seq.initiation when` 精准取消显现；滞留 `inv.transit` 严格按牌型固有归宿收束（敌人生成 / 诡计弃置 / 其余玩家牌调 `seq.enter_hand`）；彻底删除 `hidden:skip_g4`、`skip_default_g4` 与抢跑的 `hidden:secret_revelation`，根治隐秘诡计显现被取消后误入手的 Bug；`seq.enter_hand` 回归纯粹入手（仅非抽牌弱点转发 `resolve_drawn`），`01106` 改调 `seq.draw(step: resolve_drawn)`。 |
+| 2026-12-27 | 补全 NotZ 卡牌 IR 缺漏并落地剧本与幕间层：① 增 `seq.campaign`（5 具名步：`campaign_setup`/`resolve_outcome`/`interlude`/`purchase_window`/`scenario_transition`，官方命名序列闭集 42→43）、顶层 `campaign`/`scenario` 块、聚合读头 `sum`/`max` + 一元负号、剧本日志读头 `chronicle_has`/`chronicle_count`/`chronicle_entries`、`chronicle_log` 分区与划除（`section`/`action`）、`E.campaign_deck`、`Proj.{face,killed,insane}`、`LimitPeriod.test_or_ability`、`rule.{connect_locations,dual_act_agenda}`、`restriction.forbid_move_into`；② 补齐 `01104`/`01120`/`01142` 三张冒险参考卡双面 20 条混乱符号 IR、4 张 Resign 改调 `seq.investigator.eliminate(reason: resign)`、补全 `01115`/`01121a`/`01122`/`01145`/`01149` 与 5 张 Act `Objective` 及 `01117`/`01505`（卡牌 270→301 条）；③ 框架规则加厚 `SETUP_13`/`ELIM`/`RESOLUTION` 并新增 5 条剧本/幕间通用手续（75→80 单元），落地完整基础剧本 [fp-campaign-notz-ir.md](fp-campaign-notz-ir.md)（11 条，覆盖 NotZ 开局、2 处幕间与三场冒险全部 Setup/结局）。 |

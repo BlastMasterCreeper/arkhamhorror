@@ -726,13 +726,51 @@ Grimoire 写 *for this game*。队长 Registration 用 `lifetime: while_in_campa
     {
       "then": {
         "before": {
-          "set_face": {
-            "card": {
-              "memory": {
-                "key": "reference_card"
+          "if": {
+            "pred": {
+              "any": [
+                {
+                  "eq": [
+                    {
+                      "step": "difficulty"
+                    },
+                    {
+                      "lit": "hard"
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "step": "difficulty"
+                    },
+                    {
+                      "lit": "expert"
+                    }
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "set_face": {
+                "card": {
+                  "memory": {
+                    "key": "reference_card"
+                  }
+                },
+                "face": "b"
               }
             },
-            "face": "a"
+            "else": {
+              "set_face": {
+                "card": {
+                  "memory": {
+                    "key": "reference_card"
+                  }
+                },
+                "face": "a"
+              }
+            }
           }
         },
         "then": {
@@ -6492,6 +6530,286 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
     {
       "if": {
         "pred": {
+          "eq": [
+            {
+              "step": "reason"
+            },
+            {
+              "lit": "resign"
+            }
+          ]
+        },
+        "then": {
+          "chronicle_remember": {
+            "key": "investigator_resigned",
+            "value": {
+              "step": "subject"
+            }
+          }
+        },
+        "else": {
+          "seq": [
+            {
+              "if": {
+                "pred": {
+                  "all": [
+                    {
+                      "cmp": {
+                        "left": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "damage"
+                          }
+                        },
+                        "op": "ge",
+                        "right": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "health"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "cmp": {
+                        "left": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "horror"
+                          }
+                        },
+                        "op": "ge",
+                        "right": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "sanity"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "seq": [
+                    {
+                      "select": {
+                        "bind_key": "defeat_trauma",
+                        "options": [
+                          "physical",
+                          "mental"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "pred": {
+                          "eq": [
+                            {
+                              "memory": {
+                                "key": "defeat_trauma"
+                              }
+                            },
+                            {
+                              "lit": "physical"
+                            }
+                          ]
+                        },
+                        "then": {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "step": "subject"
+                            },
+                            "stat": "physical_trauma",
+                            "op": "add",
+                            "value": 1
+                          }
+                        },
+                        "else": {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "step": "subject"
+                            },
+                            "stat": "mental_trauma",
+                            "op": "add",
+                            "value": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "else": {
+                  "if": {
+                    "pred": {
+                      "cmp": {
+                        "left": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "damage"
+                          }
+                        },
+                        "op": "ge",
+                        "right": {
+                          "char": {
+                            "of": {
+                              "step": "subject"
+                            },
+                            "name": "health"
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "register": {
+                        "lifetime": "while_in_campaign",
+                        "bearer": {
+                          "step": "subject"
+                        },
+                        "stat": "physical_trauma",
+                        "op": "add",
+                        "value": 1
+                      }
+                    },
+                    "else": {
+                      "if": {
+                        "pred": {
+                          "cmp": {
+                            "left": {
+                              "char": {
+                                "of": {
+                                  "step": "subject"
+                                },
+                                "name": "horror"
+                              }
+                            },
+                            "op": "ge",
+                            "right": {
+                              "char": {
+                                "of": {
+                                  "step": "subject"
+                                },
+                                "name": "sanity"
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "step": "subject"
+                            },
+                            "stat": "mental_trauma",
+                            "op": "add",
+                            "value": 1
+                          }
+                        },
+                        "else": {
+                          "pass": null
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "pred": {
+                  "cmp": {
+                    "left": {
+                      "char": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "name": "physical_trauma"
+                      }
+                    },
+                    "op": "ge",
+                    "right": {
+                      "char": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "name": "health"
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "register": {
+                    "lifetime": "while_in_campaign",
+                    "bearer": {
+                      "step": "subject"
+                    },
+                    "stat": "killed",
+                    "op": "set",
+                    "value": true
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            },
+            {
+              "if": {
+                "pred": {
+                  "cmp": {
+                    "left": {
+                      "char": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "name": "mental_trauma"
+                      }
+                    },
+                    "op": "ge",
+                    "right": {
+                      "char": {
+                        "of": {
+                          "step": "subject"
+                        },
+                        "name": "sanity"
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "register": {
+                    "lifetime": "while_in_campaign",
+                    "bearer": {
+                      "step": "subject"
+                    },
+                    "stat": "insane",
+                    "op": "set",
+                    "value": true
+                  }
+                },
+                "else": {
+                  "pass": null
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "pred": {
           "cmp": {
             "left": {
               "char": {
@@ -6795,9 +7113,718 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
   "costs": [],
   "effects": [
     {
+      "chronicle_remember": {
+        "key": "scenario_resolution",
+        "value": {
+          "step": "resolution"
+        }
+      }
+    },
+    {
       "chronicle_log": {
         "text": {
           "step": "resolution"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.campaign",
+        "env": {
+          "step": "resolve_outcome",
+          "campaign_id": {
+            "step": "campaign_id"
+          },
+          "scenario_id": {
+            "step": "scenario_id"
+          },
+          "resolution": {
+            "step": "resolution"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+## 剧本与幕间
+
+### CAMPAIGN_SETUP · 剧本开局 · `forced`
+
+**EN**
+
+> To begin a campaign, choose a difficulty level, assemble the chaos bag according to the campaign guide, and create investigator campaign records.
+
+```json
+{
+  "ability_id": "framework:campaign_setup",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.campaign",
+    "step": "campaign_setup",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "select": {
+        "bind_key": "picked_difficulty",
+        "options": [
+          "easy",
+          "standard",
+          "hard",
+          "expert"
+        ]
+      }
+    },
+    {
+      "register": {
+        "lifetime": "while_in_campaign",
+        "stat": "campaign_difficulty",
+        "op": "set",
+        "value": {
+          "memory": {
+            "key": "picked_difficulty"
+          }
+        }
+      }
+    },
+    {
+      "chronicle_log": {
+        "text": "campaign_setup"
+      }
+    }
+  ]
+}
+```
+
+### CAMPAIGN_RESOLVE_OUTCOME · 冒险结局剧本结算 · `forced`
+
+**EN**
+
+> Resolve the scenario’s resolution in the campaign guide: record entries in the Campaign Log, earn experience from the victory display plus scenario bonuses, apply trauma/killed/insane thresholds, and proceed to the next interlude or scenario.
+
+```json
+{
+  "ability_id": "framework:campaign_resolve_outcome",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.campaign",
+    "step": "resolve_outcome",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "query": {
+        "bind_key": "victory_xp",
+        "val": {
+          "sum": {
+            "over": {
+              "each_in": {
+                "entity": "card",
+                "zones": [
+                  "victory_display"
+                ]
+              }
+            },
+            "bind": "it",
+            "of": {
+              "proj": {
+                "of": {
+                  "var": "it"
+                },
+                "field": "victory"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "chronicle_remember": {
+        "key": "victory_display_xp",
+        "value": {
+          "memory": {
+            "key": "victory_xp"
+          }
+        }
+      }
+    },
+    {
+      "repeat": {
+        "over": "campaign_investigator_cards",
+        "bind_key": "camp_inv",
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "memory": {
+                          "key": "camp_inv"
+                        }
+                      },
+                      "name": "physical_trauma"
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "char": {
+                      "of": {
+                        "memory": {
+                          "key": "camp_inv"
+                        }
+                      },
+                      "name": "health"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "register": {
+                  "lifetime": "while_in_campaign",
+                  "bearer": {
+                    "memory": {
+                      "key": "camp_inv"
+                    }
+                  },
+                  "stat": "killed",
+                  "op": "set",
+                  "value": true
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          },
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "memory": {
+                          "key": "camp_inv"
+                        }
+                      },
+                      "name": "mental_trauma"
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "char": {
+                      "of": {
+                        "memory": {
+                          "key": "camp_inv"
+                        }
+                      },
+                      "name": "sanity"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "register": {
+                  "lifetime": "while_in_campaign",
+                  "bearer": {
+                    "memory": {
+                      "key": "camp_inv"
+                    }
+                  },
+                  "stat": "insane",
+                  "op": "set",
+                  "value": true
+                }
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### CAMPAIGN_INTERLUDE · 幕间节点 · `forced`
+
+**EN**
+
+> Interludes occur between scenarios in a campaign. Read the campaign guide, check Campaign Log entries, resolve player choices, modify the Campaign Log, chaos bag, trauma, XP, or story assets, and advance the campaign.
+
+```json
+{
+  "ability_id": "framework:campaign_interlude",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.campaign",
+    "step": "interlude",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "chronicle_remember": {
+        "key": "current_interlude",
+        "value": {
+          "step": "interlude_id"
+        }
+      }
+    },
+    {
+      "chronicle_log": {
+        "text": {
+          "step": "interlude_id"
+        }
+      }
+    }
+  ]
+}
+```
+
+### CAMPAIGN_PURCHASE_WINDOW · 冒险间经验升级窗 · `forced`
+
+**EN**
+
+> Between scenarios, investigators may spend unspent experience to purchase new cards or upgrade existing cards in their campaign deck while maintaining deck size.
+
+```json
+{
+  "ability_id": "framework:campaign_purchase_window",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.campaign",
+    "step": "purchase_window",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "repeat": {
+        "over": {
+          "filter_where": {
+            "over": "campaign_investigator_cards",
+            "bind": "it",
+            "pred": {
+              "all": [
+                {
+                  "not": {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "var": "it"
+                          },
+                          "field": "killed"
+                        }
+                      },
+                      {
+                        "lit": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "not": {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "var": "it"
+                          },
+                          "field": "insane"
+                        }
+                      },
+                      {
+                        "lit": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "bind_key": "camp_inv",
+        "body": [
+          {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "char": {
+                      "of": {
+                        "memory": {
+                          "key": "camp_inv"
+                        }
+                      },
+                      "name": "unspent_xp"
+                    }
+                  },
+                  "op": "gt",
+                  "right": {
+                    "lit": 0
+                  }
+                }
+              },
+              "then": {
+                "seq": [
+                  {
+                    "select": {
+                      "bind_key": "upgrade_action",
+                      "options": [
+                        "upgrade_deck",
+                        "done"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "pred": {
+                        "eq": [
+                          {
+                            "memory": {
+                              "key": "upgrade_action"
+                            }
+                          },
+                          {
+                            "lit": "upgrade_deck"
+                          }
+                        ]
+                      },
+                      "then": {
+                        "seq": [
+                          {
+                            "select": {
+                              "bind_key": "bought_card",
+                              "optional": true,
+                              "from": {
+                                "each_in": {
+                                  "entity": "card",
+                                  "in": "collection"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "pred": {
+                                "cmp": {
+                                  "left": {
+                                    "count": {
+                                      "set": {
+                                        "memory": {
+                                          "key": "bought_card"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "op": "ge",
+                                  "right": {
+                                    "lit": 1
+                                  }
+                                }
+                              },
+                              "then": {
+                                "seq": [
+                                  {
+                                    "move_card": {
+                                      "card": {
+                                        "memory": {
+                                          "key": "bought_card"
+                                        }
+                                      },
+                                      "to": {
+                                        "each_in": {
+                                          "entity": "region",
+                                          "zones": [
+                                            "campaign_deck"
+                                          ],
+                                          "host": {
+                                            "memory": {
+                                              "key": "camp_inv"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "select": {
+                                      "bind_key": "removed_card",
+                                      "optional": true,
+                                      "from": {
+                                        "filter_where": {
+                                          "over": {
+                                            "each_in": {
+                                              "entity": "card",
+                                              "in": {
+                                                "each_in": {
+                                                  "entity": "region",
+                                                  "zones": [
+                                                    "campaign_deck"
+                                                  ],
+                                                  "host": {
+                                                    "memory": {
+                                                      "key": "camp_inv"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "bind": "it",
+                                          "pred": {
+                                            "not": {
+                                              "eq": [
+                                                {
+                                                  "proj": {
+                                                    "of": {
+                                                      "var": "it"
+                                                    },
+                                                    "field": "is_weakness"
+                                                  }
+                                                },
+                                                {
+                                                  "lit": true
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "if": {
+                                      "pred": {
+                                        "cmp": {
+                                          "left": {
+                                            "count": {
+                                              "set": {
+                                                "memory": {
+                                                  "key": "removed_card"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "op": "ge",
+                                          "right": {
+                                            "lit": 1
+                                          }
+                                        }
+                                      },
+                                      "then": {
+                                        "move_card": {
+                                          "card": {
+                                            "memory": {
+                                              "key": "removed_card"
+                                            }
+                                          },
+                                          "to": "removed_from_game"
+                                        }
+                                      },
+                                      "else": {
+                                        "pass": null
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "register": {
+                                      "lifetime": "while_in_campaign",
+                                      "bearer": {
+                                        "memory": {
+                                          "key": "camp_inv"
+                                        }
+                                      },
+                                      "stat": "xp",
+                                      "op": "sub",
+                                      "value": {
+                                        "char": {
+                                          "of": {
+                                            "memory": {
+                                              "key": "bought_card"
+                                            }
+                                          },
+                                          "name": "cost"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "else": {
+                                "pass": null
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "else": {
+                        "pass": null
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "pass": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### CAMPAIGN_SCENARIO_TRANSITION · 冒险衔接与换人 · `forced`
+
+**EN**
+
+> Before beginning the next scenario, any player whose investigator was killed or driven insane chooses a new investigator. Then proceed to Scenario Setup.
+
+```json
+{
+  "ability_id": "framework:campaign_scenario_transition",
+  "ability_kind": "forced",
+  "hook": {
+    "flow_id": "seq.campaign",
+    "step": "scenario_transition",
+    "slot": "resolve"
+  },
+  "condition": {
+    "always": null
+  },
+  "limit": "unlimited",
+  "costs": [],
+  "effects": [
+    {
+      "repeat": {
+        "over": {
+          "filter_where": {
+            "over": "campaign_investigator_cards",
+            "bind": "it",
+            "pred": {
+              "any": [
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "var": "it"
+                        },
+                        "field": "killed"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "proj": {
+                        "of": {
+                          "var": "it"
+                        },
+                        "field": "insane"
+                      }
+                    },
+                    {
+                      "lit": true
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "bind_key": "fallen_inv",
+        "body": [
+          {
+            "select": {
+              "bind_key": "replacement_inv",
+              "from": {
+                "filter_where": {
+                  "over": {
+                    "each_in": {
+                      "entity": "card",
+                      "in": "collection"
+                    }
+                  },
+                  "bind": "it",
+                  "pred": {
+                    "eq": [
+                      {
+                        "proj": {
+                          "of": {
+                            "var": "it"
+                          },
+                          "field": "card_type"
+                        }
+                      },
+                      {
+                        "lit": "investigator"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "chronicle_log": {
+              "text": "investigator_replaced"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "chronicle_log": {
+        "text": {
+          "step": "scenario_id"
+        }
+      }
+    },
+    {
+      "flow": {
+        "flow_id": "seq.setup",
+        "env": {
+          "step": "choose_investigators",
+          "campaign_id": {
+            "step": "campaign_id"
+          },
+          "scenario_id": {
+            "step": "scenario_id"
+          }
         }
       }
     }
@@ -6811,6 +7838,7 @@ ST.6 只锁定 `success` / `succeed_by` / `fail_by`。发起方 *If you succeed*
 
 | `flow_id` | 单元 |
 |---|---|
+| `seq.campaign`（具名步 `campaign_setup` / `resolve_outcome` / `interlude` / `purchase_window` / `scenario_transition`） | CAMPAIGN_SETUP / CAMPAIGN_RESOLVE_OUTCOME / CAMPAIGN_INTERLUDE / CAMPAIGN_PURCHASE_WINDOW / CAMPAIGN_SCENARIO_TRANSITION |
 | `seq.setup`（具名步 `choose_investigators`…`game_begins`） | SETUP_FORBID / SETUP_01–14 / SETUP_LIFT |
 | `seq.mythos` · `seq.investigation` · `seq.enemy` · `seq.upkeep` | 各阶段 begins/ends 与阶段具名步 |
 | 一轮游标 | 轮始指向阶段信封；轮末 = 维护结束 |

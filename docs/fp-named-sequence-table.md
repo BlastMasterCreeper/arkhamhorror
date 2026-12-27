@@ -220,8 +220,9 @@ Setup 14 结束后，`SETUP_LIFT` 订 `(seq.setup, step: game_begins, after)`。
 | Upkeep phase | 维护阶段 | 信封。4.1 开始，4.6 结束。里面跑翻回调查员标记、重整、抽牌得资源、检查手牌上限 | `seq.upkeep` |
 | Ready exhausted cards | 重整已横置的牌 | 维护 4.3。调用重整 | `seq.effect.ready` |
 | Each investigator draws 1 card and gains 1 resource | 每位调查员抽 1 张并获得 1 资源 | 维护 4.4。先抽牌，再获得资源 | `seq.draw` · `seq.effect.gain_resource` |
-| Setup | 开局 | Setup 信封，含 14 个具名步（`choose_investigators` / `apply_trauma` / … / `game_begins`）。游戏设置期间禁止显现和反应能力触发。第 5 步准备本场就绪标记种类；第 8 步起手与调度调用 `seq.mulligan`；第 14 步后先卸下设置禁令，再让手里显现走 `seq.effect.revelation` | `seq.setup` |
-| Resolution | 结局 | 冒险结束进入指定结局或无结局（`NO_RESOLUTION`），并触发「游戏结束时」能力 | `seq.scenario.resolution` |
+| Setup | 开局 | Setup 信封，含 14 个具名步（`choose_investigators` / `apply_trauma` / … / `game_begins`）。游戏设置期间禁止显现和反应能力触发。第 5 步准备本场就绪标记种类；第 8 步起手与调度调用 `seq.mulligan`；第 13 步按剧本难度摆放冒险参考卡正反面（简单/标准 `a`、困难/专家 `b`）；第 14 步后先卸下设置禁令，再让手里显现走 `seq.effect.revelation` | `seq.setup` |
+| Resolution | 结局 | 冒险结束进入指定结局或无结局（`NO_RESOLUTION`），记录结局并转入 `seq.campaign(step: resolve_outcome)` | `seq.scenario.resolution` |
+| Campaign | 剧本与幕间 | 剧本级信封，含 5 个具名步：`campaign_setup`（选难度/建初始混乱袋）、`resolve_outcome`（汇总胜利区 XP、创伤阵亡/发疯检查与具体冒险结局分支）、`interlude`（幕间节点读写剧本日志与抉择）、`purchase_window`（冒险间经验消费与牌组升级窗）、`scenario_transition`（阵亡/发疯换人与衔接下一场 `seq.setup`） | `seq.campaign` |
 
 阶段信封本身是命名序列。阶段开始、阶段结束是该信封的时点，不另铸序列，也不收成 `seq.mythos`。  
 一轮用游标指向阶段信封。第一轮游标直接指向调查。跳过阶段把游标移到下一阶段；重复阶段把游标移回该阶段开始。跳过阶段内某一步，阶段游标移过该具名步。见 [fp-cursor.md](fp-cursor.md)。

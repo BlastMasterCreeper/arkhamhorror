@@ -3679,6 +3679,7 @@ TARGETS = [
     ("fp-keyword-ir.md", "fp-keyword-ir.json", None, False),
     ("fp-instruction-ir.md", "fp-instruction-ir.json", {"prey:mount", "prey_only:mount"}, False),
     ("fp-cards-ir.md", "fp-cards-ir.json", None, True),
+    ("fp-campaign-notz-ir.md", "fp-campaign-notz-ir.json", None, False),
 ]
 FENCES = [
     ("fp-framework-rules-translation.md", "fp-framework-rules-ir.json"),

@@ -48,7 +48,7 @@
 |---|---|---|---|
 | `register` | 插入一条 Registration | 载荷字段按 schema。改道载荷写 `divert` / `lifetime` / `bearer`，附带字段见 schema §5.1.1。gate 载荷写 `gate` / `lifetime`，有挂靠实体时再写 `bearer`，见 schema §5.1.2 | RegistrationStore |
 | `unregister` | 卸下 Registration | 按 `reg_id`，或按改道 `divert` + `bearer`，或按 `lifetime` 卸下该寿命的全部 Registration | RegistrationStore |
-| `chronicle_log` | 追加一条日志 | `text` · `round` | `ChronicleLog` |
+| `chronicle_log` | 追加或划掉一条剧本日志 | `text` · `round?` · `section?` · `action?`（`record` \| `cross_out`） | `ChronicleLog` |
 | `chronicle_remember` | 写入或覆盖一条记住 | `key` · `value` | `ChronicleRemember` |
 
 Register 只写 Buff / Registration。Forced、反应、免费触发是能力，不走这条原语冒充。
@@ -81,6 +81,8 @@ Register 只写 Buff / Registration。Forced、反应、免费触发是能力，
 | `top_card` | 牌库或区域顶牌 |
 | `char` | 线索、剩余神智等特征 |
 | `count` | 集合大小 |
+| `sum` / `max` | 对集合成员投影求和 / 取最大值（空集返回 0，如胜利点数汇总、邪教徒最高毁灭） |
+| `chronicle_has` / `chronicle_count` / `chronicle_entries` | 读取剧本日志条目存在性、分区条目数与分区条目集 |
 | `threat_area_of` | 威胁区 |
 | `proj` | 印刷或投影字段 |
 | `connecting_to` | 一跳连接地点 |

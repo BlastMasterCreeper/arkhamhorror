@@ -10,10 +10,11 @@
 
 | 范围 | 文本 IR | 条数 |
 |---|---|---|
-| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 75 单元 |
+| 框架规则 | [fp-framework-rules-ir.md](fp-framework-rules-ir.md) | 80 单元 |
 | 关键词能力组 | [fp-keyword-ir.md](fp-keyword-ir.md) | 32 条 |
 | 指令 | [fp-instruction-ir.md](fp-instruction-ir.md) | 2 条全局挂载 · 生成指示按卡挂改道 |
-| Revised Core 卡牌 | [fp-cards-ir.md](fp-cards-ir.md) | 270 条 AbilitySpecIr · 180 张有能力体 · 9 张 grant |
+| Revised Core 卡牌 | [fp-cards-ir.md](fp-cards-ir.md) | 301 条 AbilitySpecIr · 183 张有能力体（含 3 张冒险参考卡） · 6 张 grant |
+| 狂热者之夜剧本与幕间 | [fp-campaign-notz-ir.md](fp-campaign-notz-ir.md) | 11 条（剧本开局 + 2 幕间 + 3 场冒险 Setup 与全部结局） |
 
 关键词单独成文，与框架规则并列，同属规则翻译。指令单独成文。猎物、指定目标 only、生成指示不进关键词索引。
 
@@ -25,6 +26,7 @@
 | 关键词 | [fp-keyword-ir.json](fp-keyword-ir.json) |
 | 指令 | [fp-instruction-ir.json](fp-instruction-ir.json) |
 | Revised Core | [fp-cards-ir.json](fp-cards-ir.json) |
+| 狂热者之夜剧本与幕间 | [fp-campaign-notz-ir.json](fp-campaign-notz-ir.json) |
 
 装载形由 [`tools/fp_ir_compile.py`](../tools/fp_ir_compile.py) 从文本 IR 编译。文本 IR 不写问询：`select` 之后直接写确认后的结算。编译后的 JSON 不写 `ask`。
 
@@ -41,7 +43,7 @@
 
 ## 流程闭集
 
-全库源程序（框架、关键词、指令、卡牌）仅允许使用 [fp-named-sequence-table.md](fp-named-sequence-table.md) 登记的 42 条闭集命名序列，不再保留未入闭集的临时/工程 `seq.*` id。
+全库源程序（框架、关键词、指令、卡牌、剧本）仅允许使用 [fp-named-sequence-table.md](fp-named-sequence-table.md) 登记的 43 条闭集命名序列，不再保留未入闭集的临时/工程 `seq.*` id。
 
 ## 变更
 
@@ -108,3 +110,4 @@
 | 2026-12-27 | `seq.replace.instead` 改为结构化替换效果块 `{ ... }`（JSON `flow.body: EffIr[]`），禁用旧扁平 `replacement:` 字符串并新增 `move_card.index: top \| bottom`，迁移全库 8 处替换效果 |
 | 2026-12-27 | 收紧 `register` 为 9 族封闭判别载荷（`stat`/`plan_kind`/`divert`/`gate`/`restriction`/`proposition`/`listener_fire`/`keyword`/`rule`）并封闭 `unregister` 键集；`listener_fire` 新增内联延时效果块 `{ ... }`；新增 `willpower`/`intellect`/`combat`/`agility` 属性读头，退场 `forbid_intent`/`forbid_engaged_intent`/`value_bind`/`on_success_*`/CSV 列表与散装规则键，迁移全库 33 处 `register` 调用 |
 | 2026-12-27 | 重构抽牌、过渡区显现与入手：`transit` 升级为席位区 `inv.transit`（增 `.host`）；`seq.draw` 增具名步 `resolve_drawn` 承载单张抽出信封（`Peril`/`Surge`/`hidden:skip_public_reveal` 挂其 `when`/`after`）；`framework:transit_revelation` 挂 `on move_card after (step.destination == transit)` 统一翻面并发起 `has_revelation \|\| hidden` 显现，`01565` 改挂 `on seq.initiation when` 取消显现；滞留 `inv.transit` 按牌型收束（敌人生成 / 诡计弃置 / 玩家牌调 `seq.enter_hand`）；删除 `hidden:skip_g4`/`skip_default_g4` 与 `hidden:secret_revelation`，根治隐秘诡计显现被取消后误入手的 Bug；`seq.enter_hand` 回归纯粹入手（框架 75 / 关键词 32） |
+| 2026-12-27 | 补全 NotZ 卡牌 IR 缺漏（`01104`/`01120`/`01142` 三张冒险参考卡双面 20 条混乱符号、4 张 Resign 改走 `seq.investigator.eliminate`、`01115`/`01121a`/`01122`/`01145`/`01149` + 5 张 Act `Objective` + `01117`/`01505`，卡牌 270→301 条）；新增 `seq.campaign` 剧本信封（闭集 42→43）、`campaign`/`scenario` 顶层块、`sum`/`max` 聚合与 `chronicle_*` 剧本日志读头，加厚框架 `SETUP_13`/`ELIM`/`RESOLUTION` 及 5 条剧本/幕间通用单元（框架 75→80），并新增完整基础游戏剧本 IR [fp-campaign-notz-ir.md](fp-campaign-notz-ir.md)（11 条） |

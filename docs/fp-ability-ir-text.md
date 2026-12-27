@@ -74,9 +74,11 @@ true false null
 ## 2. 程序与能力
 
 ```text
-Program   = { CardBlock | Ability }
+Program       = { CardBlock | CampaignBlock | ScenarioBlock | Ability }
 
-CardBlock = "card" String "{" { Ability } "}"
+CardBlock     = "card" String "{" { Ability } "}"
+CampaignBlock = "campaign" String "{" { Ability } "}"
+ScenarioBlock = "scenario" String "{" { Ability } "}"
 
 Ability   = "ability" AbilityId ":" AbilityKind "{"
               [ Hook ]
@@ -90,7 +92,7 @@ AbilityKind = reaction | forced | free | action | play
             | constant | skill | keyword | revelation | instruction
 ```
 
-卡牌语料（[fp-cards-ir.md](fp-cards-ir.md)）中的全部能力须包裹在 `card "<card_code>" { ... }` 顶层块内（不得为空块）：编译器自动为块内每条能力注入 `"card_code": "<card_code>"`，并将局部 `ability_id` 规范化为全局唯一的 `"<card_code>:<ability_id>"`（例如 `card "01516"` 内的 `action:0` 编译为 `"01516:action:0"`；单文件与全库装载器均强制全局 `ability_id` 唯一）。框架规则、关键词与指令文件仍直接写顶层 `ability`。
+卡牌语料（[fp-cards-ir.md](fp-cards-ir.md)）中的全部能力须包裹在 `card "<card_code>" { ... }` 顶层块内（不得为空块）：编译器自动为块内每条能力注入 `"card_code": "<card_code>"`，并将局部 `ability_id` 规范化为全局唯一的 `"<card_code>:<ability_id>"`。剧本与冒险语料（如 [fp-campaign-notz-ir.md](fp-campaign-notz-ir.md)）同理可使用 `campaign "<campaign_id>" { ... }` / `scenario "<scenario_id>" { ... }` 顶层块，分别自动注入 `"campaign_id"` / `"scenario_id"` 并加前缀确保全局唯一。框架规则、关键词与指令文件仍直接写顶层 `ability`。
 
 `instruction` 是能力来源 **指令**（instruction）。猎物（Prey）、指定目标 only、生成指示（Spawn –）走本种类。指令可以挂成能力，因为它们改道既有手续；指令自己不开时点。既有手续读取已挂上的指令后自行改道。生成指示订 `seq.encounter.spawn when` 挂改道；无生成指示时框架走默认威胁区。`keyword` 仍只表示关键词展开来源。
 
@@ -164,7 +166,7 @@ Limit   = "limit" "unlimited"
         | "limit" "once" "per" Period
         | "limit" "group" "once" "per" Period
         | "limit" Int "per" Period
-Period  = round | phase | game | turn
+Period  = round | phase | game | turn | test_or_ability
 
 Costs   = "costs" Block          -- 空块 = []
 Effects = "effects" Block        -- 至少一条语句
@@ -278,9 +280,9 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 | `E.location` | `{ "each_in": { "entity": "location", "at": E } }`（`location at E` 的可组合导航形） |
 | `E.owner` | `{ "each_in": { "entity": "investigator", "owns": E } }`（`investigator owns E`） |
 | `E.controller` | `{ "each_in": { "entity": "investigator", "controls": E } }`（`investigator controls E`） |
-| `E.hand` / `E.deck` / `E.discard` / `E.threat_area` / `E.transit` / `E.opening_weakness` / `E.mulligan_aside` | `{ "each_in": { "entity": "region", "zones": ["…"], "host": E } }`（席位宿主区域对象，其中 `deck`→`investigator_deck`，`discard`→`investigator_discard`） |
-| `E.<char>`（`clues` / `clue_value` / `doom` / `doom_threshold` / `resources` / `actions_remaining` / `damage` / `horror` / `health` / `sanity` / `remaining_sanity` / `shroud` / `enemy_damage` / `enemy_horror` / `physical_trauma` / `mental_trauma` / `cost` / `willpower` / `intellect` / `combat` / `agility` 等） | `{ "char": { "of": E, "name": "<char>" } }`（与 `char(E, <char>)` 同义） |
-| `E.<proj>`（`card_type` / `card_code` / `traits` / `keywords` / `host` / `is_weakness` / `hidden` / `has_revelation` / `has_objective` / `revealed` / `exhausted` / `engaged` / `skip_public_reveal` / `spawn_divert` / `spawn_legal` / `spawn_prey` 等） | `{ "proj": { "of": E, "field": "<proj>" } }`（与 `proj(E, <proj>)` 同义） |
+| `E.hand` / `E.deck` / `E.discard` / `E.threat_area` / `E.transit` / `E.opening_weakness` / `E.mulligan_aside` / `E.campaign_deck` | `{ "each_in": { "entity": "region", "zones": ["…"], "host": E } }`（席位宿主区域对象，其中 `deck`→`investigator_deck`，`discard`→`investigator_discard`） |
+| `E.<char>`（`clues` / `clue_value` / `doom` / `doom_threshold` / `resources` / `actions_remaining` / `damage` / `horror` / `health` / `sanity` / `remaining_sanity` / `shroud` / `enemy_damage` / `enemy_horror` / `physical_trauma` / `mental_trauma` / `unspent_xp` / `cost` / `willpower` / `intellect` / `combat` / `agility` 等） | `{ "char": { "of": E, "name": "<char>" } }`（与 `char(E, <char>)` 同义） |
+| `E.<proj>`（`card_type` / `card_code` / `face` / `traits` / `keywords` / `host` / `is_weakness` / `hidden` / `has_revelation` / `has_objective` / `revealed` / `exhausted` / `engaged` / `killed` / `insane` / `victory` / `skip_public_reveal` / `spawn_divert` / `spawn_legal` / `spawn_prey` 等） | `{ "proj": { "of": E, "field": "<proj>" } }`（与 `proj(E, <proj>)` 同义） |
 
 链式组合示例：
 
@@ -309,6 +311,8 @@ Arg  = Expr | Set | Name ":" Expr | Name ":" Set
 | `zone_class(z)` | `{ "zone_class": z }`。`z` 是区；读出 `in_play` 或 `out_of_play` |
 | `char(x, clues)` | `{ "char": { "of": x, "name": "clues" } }`（可简写为 `x.clues`） |
 | `count(S)` | `{ "count": { "set": S } }` |
+| `sum(S, [x =>] E)` / `max(S, [x =>] E)` | `{ "sum" \| "max_val": { "over": S, "bind": "it"\|"x", "of": E } }`（支持一元负号 `-E`） |
+| `chronicle_has(text)` / `chronicle_count(sec)` / `chronicle_entries(sec)` | 剧本日志存在性条件 / 分区计数 / 分区条目集 |
 | `connected_to(x)` | `{ "connected_to": x }` |
 | `shortest_distance(a, b)` | `{ "shortest_distance": { "from": a, "to": b } }` |
 | `causing(seq.enemy.attack, subject)` | `{ "causing": { "land": { "flow_id": "seq.enemy.attack" }, "step": "subject" } }` |

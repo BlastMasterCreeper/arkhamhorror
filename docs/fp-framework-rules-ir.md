@@ -88,6 +88,11 @@
 - ELIM · 淘汰 · `forced` · 1 条
 - REVEAL_LOC · 揭示地点 · `forced` · 1 条
 - RESOLUTION · 结局 · `forced` · 1 条
+- CAMPAIGN_SETUP · 剧本开局 · `forced` · 1 条
+- CAMPAIGN_RESOLVE_OUTCOME · 冒险结局剧本结算 · `forced` · 1 条
+- CAMPAIGN_INTERLUDE · 幕间节点 · `forced` · 1 条
+- CAMPAIGN_PURCHASE_WINDOW · 冒险间经验升级窗 · `forced` · 1 条
+- CAMPAIGN_SCENARIO_TRANSITION · 冒险衔接与换人 · `forced` · 1 条
 
 ---
 
@@ -373,7 +378,11 @@ ability framework:setup_13 : forced {
 
   effects {
     let reference_card = scenario_reference in set_aside
-    set_face(card: reference_card, face: a)
+    if step.difficulty == hard || step.difficulty == expert {
+      set_face(card: reference_card, face: b)
+    } else {
+      set_face(card: reference_card, face: a)
+    }
     then
     move_card(card: reference_card, to: scenario_reference)
   }
@@ -1864,6 +1873,64 @@ ability framework:eliminate : forced {
 
   effects {
     seq.perform(timing: when_the_game_ends, owner: subject)
+    if step.reason == resign {
+      chronicle_remember(key: "investigator_resigned", value: subject)
+    } else {
+      if subject.damage >= subject.health && subject.horror >= subject.sanity {
+        select defeat_trauma from options("physical", "mental")
+        if defeat_trauma == "physical" {
+          register(
+            lifetime: while_in_campaign,
+            bearer: subject,
+            stat: physical_trauma,
+            op: add,
+            value: 1
+          )
+        } else {
+          register(
+            lifetime: while_in_campaign,
+            bearer: subject,
+            stat: mental_trauma,
+            op: add,
+            value: 1
+          )
+        }
+      } else if subject.damage >= subject.health {
+        register(
+          lifetime: while_in_campaign,
+          bearer: subject,
+          stat: physical_trauma,
+          op: add,
+          value: 1
+        )
+      } else if subject.horror >= subject.sanity {
+        register(
+          lifetime: while_in_campaign,
+          bearer: subject,
+          stat: mental_trauma,
+          op: add,
+          value: 1
+        )
+      }
+      if subject.physical_trauma >= subject.health {
+        register(
+          lifetime: while_in_campaign,
+          bearer: subject,
+          stat: killed,
+          op: set,
+          value: true
+        )
+      }
+      if subject.mental_trauma >= subject.sanity {
+        register(
+          lifetime: while_in_campaign,
+          bearer: subject,
+          stat: insane,
+          op: set,
+          value: true
+        )
+      }
+    }
     if subject.clues > 0 {
       transfer_marker(
         kind: clue,
@@ -1934,12 +2001,170 @@ ability framework:reveal_location : forced {
 
 > If there are no remaining investigators in the game, the scenario ends. Refer to the “no resolution was reached” entry.
 
+进入冒险结局后，先记住并记录本场结局编号，再转入剧本结局结算步 `seq.campaign(step: resolve_outcome)` 结算剧本日志、胜利点数 XP、创伤、故事支援与后续幕间。
+
 ```text
 ability framework:resolution : forced {
   on seq.scenario.resolution resolve
 
   effects {
+    chronicle_remember(key: "scenario_resolution", value: step.resolution)
     chronicle_log(text: step.resolution)
+    seq.campaign(
+      step: resolve_outcome,
+      campaign_id: step.campaign_id,
+      scenario_id: step.scenario_id,
+      resolution: step.resolution
+    )
+  }
+}
+```
+
+## CAMPAIGN_SETUP · 剧本开局 · `forced`
+
+**EN**
+
+> To begin a campaign, choose a difficulty level, assemble the chaos bag according to the campaign guide, and create investigator campaign records.
+
+剧本信封 `seq.campaign` 的开局步：选定剧本难度（`easy` / `standard` / `hard` / `expert`）并登记 `campaign_difficulty`（寿命 `while_in_campaign`）。具体剧本的初始混乱袋与起始冒险设置订在 `on seq.campaign step campaign_setup after`。
+
+```text
+ability framework:campaign_setup : forced {
+  on seq.campaign step campaign_setup resolve
+
+  effects {
+    select picked_difficulty from options("easy", "standard", "hard", "expert")
+    register(
+      lifetime: while_in_campaign,
+      stat: campaign_difficulty,
+      op: set,
+      value: picked_difficulty
+    )
+    chronicle_log(text: "campaign_setup")
+  }
+}
+```
+
+## CAMPAIGN_RESOLVE_OUTCOME · 冒险结局剧本结算 · `forced`
+
+**EN**
+
+> Resolve the scenario’s resolution in the campaign guide: record entries in the Campaign Log, earn experience from the victory display plus scenario bonuses, apply trauma/killed/insane thresholds, and proceed to the next interlude or scenario.
+
+冒险结局的剧本侧统一外壳：先汇总胜利区基础经验 `sum(card in victory_display, it.victory)` 并记住 `victory_display_xp`，再对每位剧本调查员检查创伤是否达到生命/神智上限（达标则登记 `killed` / `insane`）。具体剧本各结局分支正文订在 `on seq.campaign step resolve_outcome after`（按 `step.scenario_id` 与 `step.resolution` 路由）。
+
+```text
+ability framework:campaign_resolve_outcome : forced {
+  on seq.campaign step resolve_outcome resolve
+
+  effects {
+    let victory_xp = sum(card in victory_display, it.victory)
+    chronicle_remember(key: "victory_display_xp", value: victory_xp)
+    repeat camp_inv in campaign_investigator_cards {
+      if camp_inv.physical_trauma >= camp_inv.health {
+        register(
+          lifetime: while_in_campaign,
+          bearer: camp_inv,
+          stat: killed,
+          op: set,
+          value: true
+        )
+      }
+      if camp_inv.mental_trauma >= camp_inv.sanity {
+        register(
+          lifetime: while_in_campaign,
+          bearer: camp_inv,
+          stat: insane,
+          op: set,
+          value: true
+        )
+      }
+    }
+  }
+}
+```
+
+## CAMPAIGN_INTERLUDE · 幕间节点 · `forced`
+
+**EN**
+
+> Interludes occur between scenarios in a campaign. Read the campaign guide, check Campaign Log entries, resolve player choices, modify the Campaign Log, chaos bag, trauma, XP, or story assets, and advance the campaign.
+
+幕间（Interlude）通用信封节点：记住当前幕间 ID 并记入日志。具体剧本的幕间分支、日志检查、玩家抉择与后续衔接订在 `on seq.campaign step interlude after`（按 `step.interlude_id` 匹配）。
+
+```text
+ability framework:campaign_interlude : forced {
+  on seq.campaign step interlude resolve
+
+  effects {
+    chronicle_remember(key: "current_interlude", value: step.interlude_id)
+    chronicle_log(text: step.interlude_id)
+  }
+}
+```
+
+## CAMPAIGN_PURCHASE_WINDOW · 冒险间经验升级窗 · `forced`
+
+**EN**
+
+> Between scenarios, investigators may spend unspent experience to purchase new cards or upgrade existing cards in their campaign deck while maintaining deck size.
+
+冒险间经验消费与牌组升级窗：按玩家顺序对每位未阵亡、未发疯且持有 `unspent_xp > 0` 的调查员开放可选购买/升级循环；每次从收藏选入 1 张新卡进 `campaign_deck`、移除 1 张非永久旧卡保持张数，并按费用扣减 `xp`。
+
+```text
+ability framework:campaign_purchase_window : forced {
+  on seq.campaign step purchase_window resolve
+
+  effects {
+    repeat camp_inv in (campaign_investigator_cards where !it.killed && !it.insane) {
+      if camp_inv.unspent_xp > 0 {
+        select upgrade_action from options("upgrade_deck", "done")
+        if upgrade_action == "upgrade_deck" {
+          select optional bought_card from card in collection
+          if exists(bought_card) {
+            move_card(card: bought_card, to: camp_inv.campaign_deck)
+            select optional removed_card from card in camp_inv.campaign_deck where !it.is_weakness
+            if exists(removed_card) {
+              move_card(card: removed_card, to: removed_from_game)
+            }
+            register(
+              lifetime: while_in_campaign,
+              bearer: camp_inv,
+              stat: xp,
+              op: sub,
+              value: bought_card.cost
+            )
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+## CAMPAIGN_SCENARIO_TRANSITION · 冒险衔接与换人 · `forced`
+
+**EN**
+
+> Before beginning the next scenario, any player whose investigator was killed or driven insane chooses a new investigator. Then proceed to Scenario Setup.
+
+进入下一场冒险的统一衔接手续：检查是否有阵亡或发疯的调查员并引导换人，记入目标冒险日志后，拉起下一场冒险的 `seq.setup`。
+
+```text
+ability framework:campaign_scenario_transition : forced {
+  on seq.campaign step scenario_transition resolve
+
+  effects {
+    repeat fallen_inv in (campaign_investigator_cards where it.killed || it.insane) {
+      select replacement_inv from card in collection where it.card_type == investigator
+      chronicle_log(text: "investigator_replaced")
+    }
+    chronicle_log(text: step.scenario_id)
+    seq.setup(
+      step: choose_investigators,
+      campaign_id: step.campaign_id,
+      scenario_id: step.scenario_id
+    )
   }
 }
 ```
