@@ -63,8 +63,29 @@ func _restart_gathering() -> void:
 	if res.has("_error"):
 		_set_status("初始化剧本失败：%s" % str(res["_error"]), Color(0.95, 0.45, 0.40))
 		return
-	_selected_card_id = "inv_roland"
-	_set_status("已加载 %d 条 FP IR · 《狂热之夜：聚集》就绪" % _client.ability_count(), Color(0.58, 0.88, 0.66))
+	# 立即执行剧本 Setup（将书房放入场面、部署罗兰至书房、其余四地点置于一旁），再拉起战役难度选择
+	var setup_res: Dictionary = _client.trigger_flow(
+		"seq.setup",
+		{"step": "scenario_setup", "scenario_id": "the_gathering"},
+		"",
+		"inv_roland",
+		_next_seed()
+	)
+	if setup_res.has("_error"):
+		_set_status("剧本 Setup 失败：%s" % str(setup_res["_error"]), Color(0.95, 0.45, 0.40))
+		return
+	var camp_res: Dictionary = _client.trigger_flow(
+		"seq.campaign",
+		{"step": "campaign_setup", "campaign_id": "night_of_the_zealot"},
+		"",
+		"inv_roland",
+		_next_seed()
+	)
+	if camp_res.has("_error"):
+		_set_status("战役 Setup 失败：%s" % str(camp_res["_error"]), Color(0.95, 0.45, 0.40))
+		return
+	_selected_card_id = "loc_study"
+	_set_status("已加载 %d 条 FP IR · 书房已部署，请先选择战役难度" % _client.ability_count(), Color(0.58, 0.88, 0.66))
 	_refresh_view()
 
 
@@ -408,6 +429,8 @@ func _render_locations() -> void:
 	var locs: Array = locs_var as Array if locs_var is Array else []
 	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
 
+	var in_play_locs: Array[Dictionary] = []
+	var aside_locs: Array[Dictionary] = []
 	for item_var: Variant in locs:
 		if not (item_var is Dictionary):
 			continue
@@ -415,60 +438,91 @@ func _render_locations() -> void:
 		var loc_id: String = str(loc.get("card_id", ""))
 		var card_info: Dictionary = cards_dict.get(loc_id, {}) as Dictionary
 		var place: String = str(card_info.get("place", ""))
-		# Only display locations currently in play (hide set_aside / removed_from_game / collection)
-		if place != "play" and place != "play_area" and place != "locations" and place != "":
-			continue
+		if place == "play" or place == "play_area" or place == "locations" or place == "":
+			in_play_locs.append(loc)
+		elif place == "set_aside" or place == "collection":
+			aside_locs.append(loc)
 
-		var revealed: bool = bool(loc.get("revealed", false))
-		var clues: int = int(loc.get("clues", 0))
-		var doom: int = int(loc.get("doom", 0))
-		var def_id: String = str(loc.get("definition_id", ""))
-		var here_var: Variant = loc.get("card_ids_here", [])
-		var here: Array = here_var as Array if here_var is Array else []
-		var conns_var: Variant = loc.get("connections", [])
-		var conns: Array = conns_var as Array if conns_var is Array else []
+	if in_play_locs.is_empty():
+		var empty_lbl: Label = Label.new()
+		empty_lbl.text = "（暂无在场地点，请点击上方「② 剧本 Setup」部署书房）"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.modulate = Color(0.90, 0.72, 0.42)
+		_locations_box.add_child(empty_lbl)
+	else:
+		for loc: Dictionary in in_play_locs:
+			_add_location_card(loc, cards_dict, false)
 
-		var card_panel: PanelContainer = _make_panel(
-			Color(0.14, 0.16, 0.21) if revealed else Color(0.11, 0.11, 0.14),
-			Color(0.55, 0.68, 0.56) if revealed else Color(0.35, 0.35, 0.42)
-		)
-		_locations_box.add_child(card_panel)
+	if not aside_locs.is_empty():
+		var sep: HSeparator = HSeparator.new()
+		_locations_box.add_child(sep)
+		var aside_hdr: Label = Label.new()
+		aside_hdr.text = "置于一旁 · 待展开地点（推进场景 1a 后入场）"
+		aside_hdr.add_theme_font_size_override("font_size", 11)
+		aside_hdr.modulate = Color(0.62, 0.65, 0.72)
+		_locations_box.add_child(aside_hdr)
+		for loc: Dictionary in aside_locs:
+			_add_location_card(loc, cards_dict, true)
 
-		var v: VBoxContainer = VBoxContainer.new()
-		v.add_theme_constant_override("separation", 4)
-		card_panel.add_child(v)
 
-		var hdr_btn: Button = Button.new()
-		hdr_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		hdr_btn.text = "%s [%s]  线索:%d  毁灭:%d" % [
-			TabletopCatalog.card_title(def_id, loc_id),
-			"已揭示" if revealed else "未揭示",
-			clues,
-			doom,
-		]
-		hdr_btn.pressed.connect(_select_card.bind(loc_id))
-		v.add_child(hdr_btn)
+func _add_location_card(loc: Dictionary, cards_dict: Dictionary, is_aside: bool) -> void:
+	var loc_id: String = str(loc.get("card_id", ""))
+	var revealed: bool = bool(loc.get("revealed", false))
+	var clues: int = int(loc.get("clues", 0))
+	var doom: int = int(loc.get("doom", 0))
+	var def_id: String = str(loc.get("definition_id", ""))
+	var here_var: Variant = loc.get("card_ids_here", [])
+	var here: Array = here_var as Array if here_var is Array else []
+	var conns_var: Variant = loc.get("connections", [])
+	var conns: Array = conns_var as Array if conns_var is Array else []
 
-		if not conns.is_empty():
-			var conn_names: PackedStringArray = PackedStringArray()
-			for c_id: Variant in conns:
-				conn_names.append(TabletopCatalog.entity_title(str(c_id), _view_state))
-			var c_lbl: Label = Label.new()
-			c_lbl.add_theme_font_size_override("font_size", 11)
-			c_lbl.modulate = Color(0.65, 0.72, 0.80)
-			c_lbl.text = "连接：%s" % " / ".join(conn_names)
-			v.add_child(c_lbl)
+	var bg_col: Color = Color(0.08, 0.08, 0.10) if is_aside else (Color(0.14, 0.18, 0.23) if revealed else Color(0.11, 0.12, 0.17))
+	var bd_col: Color = Color(0.26, 0.27, 0.32) if is_aside else (Color(0.45, 0.78, 0.56) if revealed else Color(0.55, 0.50, 0.72))
+	var card_panel: PanelContainer = _make_panel(bg_col, bd_col)
+	_locations_box.add_child(card_panel)
 
-		if not here.is_empty():
-			var occ_row: HFlowContainer = HFlowContainer.new()
-			occ_row.add_theme_constant_override("h_separation", 4)
-			v.add_child(occ_row)
-			for occ_var: Variant in here:
-				var occ_id: String = str(occ_var)
-				var pill: Button = Button.new()
-				pill.text = "● %s" % TabletopCatalog.entity_title(occ_id, _view_state)
-				pill.pressed.connect(_select_card.bind(occ_id))
-				occ_row.add_child(pill)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	card_panel.add_child(v)
+
+	var state_tag: String = "置于一旁" if is_aside else ("已揭示" if revealed else "未揭示")
+	var hdr_btn: Button = Button.new()
+	hdr_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hdr_btn.text = "%s [%s]  线索:%d  毁灭:%d" % [
+		TabletopCatalog.card_title(def_id, loc_id),
+		state_tag,
+		clues,
+		doom,
+	]
+	if is_aside:
+		hdr_btn.modulate = Color(0.72, 0.74, 0.78)
+	hdr_btn.pressed.connect(_select_card.bind(loc_id))
+	v.add_child(hdr_btn)
+
+	if not conns.is_empty():
+		var conn_names: PackedStringArray = PackedStringArray()
+		for c_id: Variant in conns:
+			conn_names.append(TabletopCatalog.entity_title(str(c_id), _view_state))
+		var c_lbl: Label = Label.new()
+		c_lbl.add_theme_font_size_override("font_size", 11)
+		c_lbl.modulate = Color(0.65, 0.72, 0.80)
+		c_lbl.text = "连接：%s" % " / ".join(conn_names)
+		v.add_child(c_lbl)
+
+	if not here.is_empty():
+		var occ_row: HFlowContainer = HFlowContainer.new()
+		occ_row.add_theme_constant_override("h_separation", 4)
+		v.add_child(occ_row)
+		for occ_var: Variant in here:
+			var occ_id: String = str(occ_var)
+			var occ_info: Dictionary = cards_dict.get(occ_id, {}) as Dictionary
+			var occ_type: String = str(occ_info.get("card_type", ""))
+			var icon: String = "☠" if occ_type == "enemy" else "★"
+			var pill: Button = Button.new()
+			pill.text = "%s %s" % [icon, TabletopCatalog.entity_title(occ_id, _view_state)]
+			pill.modulate = Color(0.98, 0.56, 0.52) if occ_type == "enemy" else Color(0.95, 0.88, 0.58)
+			pill.pressed.connect(_select_card.bind(occ_id))
+			occ_row.add_child(pill)
 
 
 func _render_investigator_area() -> void:
@@ -607,12 +661,21 @@ func _render_chronicle_and_audit() -> void:
 # =============================================================================
 
 func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Dictionary) -> void:
+	var prev_prompt: String = ""
+	var pend_var: Variant = _view_state.get("pending_interaction", null)
+	if pend_var is Dictionary:
+		prev_prompt = str((pend_var as Dictionary).get("prompt", ""))
 	var res: Dictionary = _client.submit_interaction(interaction_id, answer_payload)
 	if res.has("_error"):
 		_interaction_panel.show_validation_error(str(res["_error"]))
 		_set_status("提交被内核拒绝：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
 		return
-	_set_status("已提交应答 · 状态：%s" % str(res.get("status", "ok")))
+	# 选完战役难度后若无后续挂起交互，自动展开调查阶段行动窗方便立即游玩
+	if prev_prompt == "picked_difficulty" and str(res.get("status", "")) == "resolved" and not _client.has_pending_interaction():
+		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+		_set_status("混乱袋已组装完成 · 已自动开启调查阶段行动窗", Color(0.58, 0.88, 0.66))
+	else:
+		_set_status("已提交应答 · 状态：%s" % str(res.get("status", "ok")))
 	_refresh_view()
 
 
@@ -726,6 +789,7 @@ func _add_drive_button(parent: Control, label_text: String, cb: Callable) -> voi
 
 func _clear_children(node: Node) -> void:
 	for child: Node in node.get_children():
+		node.remove_child(child)
 		child.queue_free()
 
 

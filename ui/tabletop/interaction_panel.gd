@@ -556,4 +556,5 @@ func _quantity_bounds(qty_var: Variant, avail: int) -> Vector2i:
 
 func _clear_children(node: Node) -> void:
 	for child: Node in node.get_children():
+		node.remove_child(child)
 		child.queue_free()
