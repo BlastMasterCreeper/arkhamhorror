@@ -263,6 +263,15 @@ impl RulesBridge {
             Err(e) => GString::from(format!("ERR:{e}").as_str()),
         }
     }
+
+    /// Perform Upkeep + Next Round transition (ready cards, +1 resource, refill 3 actions, +1 doom on Agenda).
+    #[func]
+    fn advance_round_json(&mut self, seed: i64) -> GString {
+        match self.session.advance_round_json(seed as u64) {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
 }
 
 fn outcome_json(o: &StepOutcomeDto) -> GString {

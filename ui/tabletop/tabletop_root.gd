@@ -387,9 +387,13 @@ func _render_story_and_skill_test() -> void:
 	_story_box.add_child(row)
 
 	if agenda_id != "":
+		var cards_d: Dictionary = _view_state.get("cards", {}) as Dictionary
+		var ag_info: Dictionary = cards_d.get(agenda_id, {}) as Dictionary
+		var ag_toks: Dictionary = ag_info.get("tokens", {}) as Dictionary
+		var ag_doom: int = int(ag_toks.get("doom", 0))
 		var ag_btn: Button = Button.new()
 		ag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ag_btn.text = "密谋：%s" % TabletopCatalog.entity_title(agenda_id, _view_state)
+		ag_btn.text = "密谋：%s（毁灭 %d）" % [TabletopCatalog.entity_title(agenda_id, _view_state), ag_doom]
 		ag_btn.pressed.connect(_select_card.bind(agenda_id))
 		row.add_child(ag_btn)
 	if act_id != "":
@@ -665,26 +669,74 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 	var pend_var: Variant = _view_state.get("pending_interaction", null)
 	if pend_var is Dictionary:
 		prev_prompt = str((pend_var as Dictionary).get("prompt", ""))
+	var is_end_turn_pass: bool = (
+		prev_prompt == "investigation_action_window"
+		and str(answer_payload.get("kind", "")) == "player_window_choice"
+		and answer_payload.get("entry_id", null) == null
+	)
 	var res: Dictionary = _client.submit_interaction(interaction_id, answer_payload)
 	if res.has("_error"):
 		_interaction_panel.show_validation_error(str(res["_error"]))
 		_set_status("提交被内核拒绝：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
 		return
-	# 选完战役难度后若无后续挂起交互，自动展开调查阶段行动窗方便立即游玩
-	if prev_prompt == "picked_difficulty" and str(res.get("status", "")) == "resolved" and not _client.has_pending_interaction():
-		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
-		_set_status("混乱袋已组装完成 · 已自动开启调查阶段行动窗", Color(0.58, 0.88, 0.66))
-	else:
-		_set_status("已提交应答 · 状态：%s" % str(res.get("status", "ok")))
-	_refresh_view()
+	_auto_continue_turn_loop(is_end_turn_pass, str(res.get("status", "ok")))
 
 
 func _on_interaction_timeout_requested() -> void:
+	var prev_prompt: String = ""
+	var pend_var: Variant = _view_state.get("pending_interaction", null)
+	if pend_var is Dictionary:
+		prev_prompt = str((pend_var as Dictionary).get("prompt", ""))
+	var is_end_turn_pass: bool = prev_prompt == "investigation_action_window"
 	var res: Dictionary = _client.resolve_timeout(_next_seed())
 	if res.has("_error"):
 		_set_status("超时默认失败：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
 		return
-	_set_status("已按规则采用默认应答", Color(0.92, 0.80, 0.45))
+	_auto_continue_turn_loop(is_end_turn_pass, "timeout_default")
+
+
+func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void:
+	# 若当前仍有嵌套挂起交互（如响应窗、分摊、分支选择），直接渲染等待玩家抉择
+	if _client.has_pending_interaction():
+		_set_status("等待后续交互 · 状态：%s" % status_tag)
+		_refresh_view()
+		return
+
+	var vs_now: Dictionary = _client.fetch_view_state()
+	var rem_var: Variant = vs_now.get("remembered", {})
+	var rem: Dictionary = rem_var as Dictionary if rem_var is Dictionary else {}
+	if rem.has("scenario_resolution"):
+		_set_status("剧本已抵达结局：%s" % str(rem["scenario_resolution"]), Color(0.95, 0.84, 0.46))
+		_refresh_view()
+		return
+
+	if end_turn_passed:
+		var adv_res: Dictionary = _client.advance_round(_next_seed())
+		if adv_res.has("_error"):
+			_set_status("推进下一回合失败：%s" % str(adv_res["_error"]), Color(0.95, 0.48, 0.42))
+			_refresh_view()
+			return
+		if _client.has_pending_interaction():
+			_set_status("神话阶段触发密谋推进！请做出抉择", Color(0.95, 0.72, 0.42))
+			_refresh_view()
+			return
+		var _pw_next: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+		_set_status("已完成补给与神话阶段，进入新回合行动窗", Color(0.58, 0.88, 0.66))
+		_refresh_view()
+		return
+
+	# 任意行动 / 反应 / 分摊完成后自动续开行动窗，无需手动点击「打开行动窗」
+	var invs: Array = vs_now.get("investigators", []) as Array
+	var has_location: bool = not invs.is_empty() and str((invs[0] as Dictionary).get("location_id", "")) != ""
+	if has_location:
+		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+		var left_acts: int = int((invs[0] as Dictionary).get("actions_remaining", 0))
+		if left_acts > 0:
+			_set_status("行动完成 · 剩余 %d 点行动，已自动续开行动窗" % left_acts, Color(0.58, 0.88, 0.66))
+		else:
+			_set_status("本回合行动点已用尽 · 可发动快速能力或点击「结束本回合」", Color(0.92, 0.80, 0.45))
+	else:
+		_set_status("已完成 · 状态：%s" % status_tag)
 	_refresh_view()
 
 
@@ -744,8 +796,7 @@ func _run_flow(flow_id: String, env: Dictionary, src: String, ctrl: String) -> v
 	if res.has("_error"):
 		_set_status("执行 %s 失败：%s" % [flow_id, str(res["_error"])], Color(0.95, 0.48, 0.42))
 		return
-	_set_status("执行 %s → %s" % [flow_id, str(res.get("status", "ok"))])
-	_refresh_view()
+	_auto_continue_turn_loop(false, "%s→%s" % [flow_id, str(res.get("status", "ok"))])
 
 
 func _select_card(card_id: String) -> void:

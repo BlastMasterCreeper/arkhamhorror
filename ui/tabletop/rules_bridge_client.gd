@@ -109,6 +109,10 @@ func open_action_window(investigator_id: String, seed_val: int = 1) -> Dictionar
 	return _parse_dict_result(_call_str("open_action_window_json", [investigator_id, seed_val]))
 
 
+func advance_round(seed_val: int = 1) -> Dictionary:
+	return _parse_dict_result(_call_str("advance_round_json", [seed_val]))
+
+
 func submit_interaction(interaction_id: String, answer_payload: Dictionary) -> Dictionary:
 	var envelope: Dictionary = {
 		"interaction_id": interaction_id,

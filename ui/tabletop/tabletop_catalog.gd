@@ -188,6 +188,8 @@ const ABILITY_LABELS: Dictionary = {
 	"01537:play:0": "打出 灵机一动 [快速] · 发现 1 个线索",
 	"action:investigate": "调查当前地点",
 	"action:move": "移动至相邻地点",
+	"action:fight": "攻击当前地点敌人",
+	"action:advance_act": "推进场景 1a · 受困（花费 2 线索）",
 	"action:draw": "抽取 1 张卡牌",
 	"action:gain_resource": "获得 1 点资源",
 }
@@ -291,6 +293,8 @@ static func ability_label(ability_id: String, card_id: String, view_state: Dicti
 		return "调查 · %s" % entity_title(card_id, view_state)
 	if ability_id == "action:move" and card_id != "":
 		return "移动至 · %s" % entity_title(card_id, view_state)
+	if ability_id == "action:fight" and card_id != "":
+		return "攻击 · %s" % entity_title(card_id, view_state)
 	if ABILITY_LABELS.has(ability_id):
 		return str(ABILITY_LABELS[ability_id])
 	if fallback_label != "":

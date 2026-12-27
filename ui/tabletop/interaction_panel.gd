@@ -520,7 +520,13 @@ func _render_window(payload: Dictionary, is_response: bool) -> void:
 
 	if can_pass:
 		var pass_btn: Button = Button.new()
-		pass_btn.text = "放弃响应（Pass）" if is_response else "结束当前行动窗（Pass）"
+		var win_kind: String = str(payload.get("window_kind", ""))
+		if is_response:
+			pass_btn.text = "放弃响应（Pass）"
+		elif win_kind == "investigation_action":
+			pass_btn.text = "结束本回合 → 补给并进入下一回合"
+		else:
+			pass_btn.text = "结束当前窗口（Pass）"
 		pass_btn.pressed.connect(func() -> void:
 			_emit_answer({"kind": ans_kind, "entry_id": null})
 		)

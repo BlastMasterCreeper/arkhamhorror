@@ -2314,6 +2314,51 @@ pub fn build_action_window(
                 });
             }
         }
+        // Basic Fight against any enemy at current location
+        for (cid, card) in &snap.data.board.cards {
+            if card.card_type == CardType::Enemy
+                && resolve_location_of(snap, cid).as_deref() == Some(loc_id.as_str())
+            {
+                entries.push(WindowEntryDto {
+                    entry_id: format!("basic:fight:{cid}"),
+                    card_id: cid.clone(),
+                    ability_id: "action:fight".into(),
+                    kind: "basic_action".into(),
+                    label: format!("Fight ({cid})"),
+                    action_cost: 1,
+                    resource_cost: 0,
+                    enabled: has_action,
+                    disabled_reason: if has_action {
+                        String::new()
+                    } else {
+                        "no_actions_remaining".into()
+                    },
+                });
+            }
+        }
+    }
+    // Free Act 1a advance when living investigators hold >= 2 clues
+    if snap.data.framework.current_act_id == "c_act1" {
+        let total_clues: i32 = snap
+            .data
+            .seats
+            .iter()
+            .filter(|(_, s)| !s.eliminated && !s.resigned)
+            .map(|(id, _)| snap.token_on_card(id, "clue"))
+            .sum();
+        if total_clues >= 2 {
+            entries.push(WindowEntryDto {
+                entry_id: "advance:c_act1".into(),
+                card_id: "c_act1".into(),
+                ability_id: "action:advance_act".into(),
+                kind: "free".into(),
+                label: "Advance Act 1a (spend 2 clues)".into(),
+                action_cost: 0,
+                resource_cost: 0,
+                enabled: true,
+                disabled_reason: String::new(),
+            });
+        }
     }
     entries.push(WindowEntryDto {
         entry_id: "basic:draw".into(),
