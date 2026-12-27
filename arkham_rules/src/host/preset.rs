@@ -196,7 +196,7 @@ pub fn build_notz_definitions() -> DefinitionTable {
         },
     );
     defs.insert(
-        "01538",
+        "01539",
         PrintedProfile {
             title: "Deduction".into(),
             card_type: Some(CardType::Skill),
@@ -237,7 +237,7 @@ pub fn build_notz_the_gathering_full() -> (Snapshot, DefinitionTable) {
         ("c_milan_1", "01533", CardType::Asset),
         ("c_hunch_1", "01537", CardType::Event),
         ("c_dog_1", "01521", CardType::Asset),
-        ("c_deduction_1", "01538", CardType::Skill),
+        ("c_deduction_1", "01539", CardType::Skill),
         ("c_evidence_1", "01522", CardType::Event),
         ("c_vicious_1", "01525", CardType::Skill),
         ("c_ecache_2", "01588", CardType::Event),
@@ -245,7 +245,7 @@ pub fn build_notz_the_gathering_full() -> (Snapshot, DefinitionTable) {
         ("c_hunch_2", "01537", CardType::Event),
         ("c_dog_2", "01521", CardType::Asset),
         ("c_flame_1", "01564", CardType::Event),
-        ("c_deduction_2", "01538", CardType::Skill),
+        ("c_deduction_2", "01539", CardType::Skill),
     ];
     let mut deck_ids = Vec::new();
     for &(cid, code, ctype) in deck_spec {

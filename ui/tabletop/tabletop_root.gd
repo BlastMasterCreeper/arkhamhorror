@@ -1,59 +1,84 @@
 extends Control
 
-## 阿卡姆恐怖 · 正式牌桌主界面（只读 ViewStateDto 投影 + 5 类封闭交互协议）。
-## 严禁在此脚本中直写任何规则状态；全部变更均通过 RulesBridgeClient 走 Rust 内核。
+## 阿卡姆恐怖 · 第一关《聚集》2D 沉浸式桌面主界面
+## 严格架构：全量画面由只读 ViewStateDto 驱动，全部玩家操作转为 5 类封闭 InteractionAnswer 走 Rust 内核。
 
 var _client: RulesBridgeClient
+var _art_cache: CardArtCache
 var _view_state: Dictionary = {}
-var _selected_card_id: String = ""
 var _seed_counter: int = 100
+var _last_seen_test_str: String = ""
 
-# Header & Status
-var _status_label: Label
-var _meta_strip_label: Label
+# Top HUD Bar
+var _round_pill_lbl: Label
+var _phase_pills: Dictionary = {}
+var _chaos_btn: Button
+var _last_test_pill: PanelContainer
+var _last_test_lbl: Label
+var _status_lbl: Label
 var _auto_mode_opt: OptionButton
-var _debug_bar: HFlowContainer
 
-# Left column: Act/Agenda + SkillTest + Locations
-var _story_box: VBoxContainer
-var _skill_test_panel: PanelContainer
-var _skill_test_label: RichTextLabel
-var _locations_box: VBoxContainer
+# Middle Tabletop: Story Column + Spatial Location Board
+var _agenda_host: Control
+var _act_host: Control
+var _ref_host: Control
+var _enc_deck_lbl: Label
+var _enc_discard_lbl: Label
+var _location_board: LocationBoard
 
-# Center column: Investigator dashboard + Hand/Play/Threat + LastTestBanner + InteractionPanel
-var _inv_header_label: RichTextLabel
-var _hand_box: HFlowContainer
-var _play_box: HFlowContainer
-var _threat_box: HFlowContainer
-var _last_test_panel: PanelContainer
-var _last_test_label: Label
+# Bottom Player Cockpit: Roland Dashboard + Play/Threat Strip + HandFan + Action Dock
+var _roland_card_host: Control
+var _action_pips_box: HBoxContainer
+var _health_lbl: Label
+var _sanity_lbl: Label
+var _resource_lbl: Label
+var _clue_lbl: Label
+var _deck_lbl: Label
+var _discard_lbl: Label
+var _play_cards_box: HBoxContainer
+var _threat_panel: PanelContainer
+var _threat_cards_box: HBoxContainer
+var _hand_fan: HandFan
+var _action_dock_box: VBoxContainer
+var _end_turn_btn: Button
+
+# Overlays & Drawers
 var _interaction_panel: InteractionPanel
-
-# Right column: Card inspector + Chronicle/Audit tabs
-var _inspector_title: Label
-var _inspector_meta: Label
-var _inspector_body: RichTextLabel
+var _preview_popup: CardPreviewPopup
+var _chaos_drawer: PanelContainer
+var _chaos_tokens_flow: HFlowContainer
+var _log_drawer: PanelContainer
 var _chronicle_text: RichTextLabel
 var _audit_text: RichTextLabel
+var _debug_drawer: PanelContainer
+var _resolution_overlay: PanelContainer
+var _resolution_title: Label
+var _resolution_body: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	CardTextCatalog.ensure_loaded()
-	_build_ui()
+	_art_cache = CardArtCache.new()
+	add_child(_art_cache)
+	_build_tabletop_ui()
 	_boot_rules_bridge()
+
+
+func _draw() -> void:
+	# Smooth obsidian base (radial lantern glow rendered by GradientTexture2D background node)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.045, 0.062, 0.080))
 
 
 func _boot_rules_bridge() -> void:
 	_client = RulesBridgeClient.new()
 	if not _client.is_ready():
-		_set_status("引擎未就绪：%s" % _client.last_error(), Color(0.95, 0.45, 0.40))
-		_interaction_panel.show_validation_error(_client.last_error())
+		_set_status("引擎未就绪：%s" % _client.last_error(), Color(0.96, 0.45, 0.40))
 		return
 
 	var loaded: int = _client.load_canonical_ir()
 	if loaded < 0:
-		_set_status("加载 FP IR 失败：%s" % _client.last_error(), Color(0.95, 0.45, 0.40))
+		_set_status("加载 FP IR 失败：%s" % _client.last_error(), Color(0.96, 0.45, 0.40))
 		return
 
 	_client.set_interactive_skill_tests(true)
@@ -63,11 +88,13 @@ func _boot_rules_bridge() -> void:
 func _restart_gathering() -> void:
 	if _client == null or not _client.is_ready():
 		return
+	_last_seen_test_str = ""
+	if _resolution_overlay != null:
+		_resolution_overlay.visible = false
 	var res: Dictionary = _client.init_preset_scenario("the_gathering_full")
 	if res.has("_error"):
-		_set_status("初始化剧本失败：%s" % str(res["_error"]), Color(0.95, 0.45, 0.40))
+		_set_status("初始化剧本失败：%s" % str(res["_error"]), Color(0.96, 0.45, 0.40))
 		return
-	# 从头开始：1. 先选战役难度 -> 2. 自动布置书房/5资源/抽5张起手牌并进入 Mulligan -> 3. 第1回合调查阶段
 	var camp_res: Dictionary = _client.trigger_flow(
 		"seq.campaign",
 		{"step": "campaign_setup", "campaign_id": "night_of_the_zealot"},
@@ -76,10 +103,9 @@ func _restart_gathering() -> void:
 		_next_seed()
 	)
 	if camp_res.has("_error"):
-		_set_status("战役 Setup 失败：%s" % str(camp_res["_error"]), Color(0.95, 0.45, 0.40))
+		_set_status("战役 Setup 失败：%s" % str(camp_res["_error"]), Color(0.96, 0.45, 0.40))
 		return
-	_selected_card_id = "inv_roland"
-	_set_status("新局已开启（426 条 IR）· 第一步：选择战役难度", Color(0.58, 0.88, 0.66))
+	_set_status("欢迎来到《聚集》· 请选择难度开始调查", Color(0.88, 0.80, 0.52))
 	_refresh_view()
 
 
@@ -88,240 +114,425 @@ func _next_seed() -> int:
 	return _seed_counter
 
 
-func _set_status(msg: String, color: Color = Color(0.70, 0.82, 0.72)) -> void:
-	_status_label.text = msg
-	_status_label.modulate = color
+func _set_status(msg: String, color: Color = Color(0.76, 0.84, 0.78)) -> void:
+	if _status_lbl != null:
+		_status_lbl.text = msg
+		_status_lbl.modulate = color
 
 
 # =============================================================================
-# UI Construction (Dark Lovecraftian Brass & Parchment Theme)
+# 2D Card Game UI Construction
 # =============================================================================
 
-func _build_ui() -> void:
-	var bg: ColorRect = ColorRect.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.07, 0.10)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	add_child(margin)
+func _build_tabletop_ui() -> void:
+	# Smooth radial gradient Lovecraftian playmat felt (zero banding rings!)
+	var bg_tex: TextureRect = TextureRect.new()
+	bg_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var grad: Gradient = Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.115, 0.175, 0.185, 1.0),
+		Color(0.075, 0.115, 0.130, 1.0),
+		Color(0.050, 0.070, 0.090, 1.0),
+		Color(0.035, 0.045, 0.062, 1.0),
+	])
+	var rtex: GradientTexture2D = GradientTexture2D.new()
+	rtex.width = 512
+	rtex.height = 512
+	rtex.fill = GradientTexture2D.FILL_RADIAL
+	rtex.fill_from = Vector2(0.55, 0.38)
+	rtex.fill_to = Vector2(1.05, 0.98)
+	rtex.gradient = grad
+	bg_tex.texture = rtex
+	add_child(bg_tex)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 8)
-	margin.add_child(root_v)
+	root_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_v.add_theme_constant_override("separation", 0)
+	add_child(root_v)
 
-	# 1. Top Header
-	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	root_v.add_child(header)
+	# ── 1. Slim Top HUD Bar (46px) ───────────────────────────────────────────
+	var top_bar: PanelContainer = _make_styled_panel(
+		Color(0.04, 0.055, 0.075, 0.94),
+		Color(0.32, 0.26, 0.16, 0.80),
+		0, 0, 12, 12, 6, 6
+	)
+	top_bar.custom_minimum_size = Vector2(0, 46)
+	root_v.add_child(top_bar)
 
-	var title: Label = Label.new()
-	title.text = "阿卡姆恐怖 · 正式牌桌 (RulesBridge FP IR)"
-	title.add_theme_font_size_override("font_size", 21)
-	title.modulate = Color(0.93, 0.82, 0.52)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	var top_h: HBoxContainer = HBoxContainer.new()
+	top_h.add_theme_constant_override("separation", 10)
+	top_bar.add_child(top_h)
 
-	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 13)
-	header.add_child(_status_label)
+	var emblem: Label = Label.new()
+	emblem.text = "✦ 聚集 · THE GATHERING"
+	emblem.add_theme_font_size_override("font_size", 15)
+	emblem.modulate = Color(0.94, 0.80, 0.46)
+	top_h.add_child(emblem)
 
-	_auto_mode_opt = OptionButton.new()
-	_auto_mode_opt.add_item("交互模式：询问 (Ask)", 0)
-	_auto_mode_opt.add_item("交互模式：注册序", 1)
-	_auto_mode_opt.add_item("交互模式：随机", 2)
-	_auto_mode_opt.item_selected.connect(_on_auto_mode_changed)
-	header.add_child(_auto_mode_opt)
+	var round_box: PanelContainer = _make_styled_panel(Color(0.11, 0.14, 0.19), Color(0.46, 0.38, 0.24), 1, 10, 10, 10, 2, 2)
+	top_h.add_child(round_box)
+	_round_pill_lbl = Label.new()
+	_round_pill_lbl.text = "第 1 回合"
+	_round_pill_lbl.add_theme_font_size_override("font_size", 12)
+	_round_pill_lbl.modulate = Color(0.95, 0.92, 0.84)
+	round_box.add_child(_round_pill_lbl)
 
-	var restart_btn: Button = Button.new()
-	restart_btn.text = "新开一局《聚集》"
+	# 4-Phase Stepper
+	var phase_row: HBoxContainer = HBoxContainer.new()
+	phase_row.add_theme_constant_override("separation", 4)
+	top_h.add_child(phase_row)
+	for p_key: String in ["MYTHOS", "INVESTIGATION", "ENEMY", "UPKEEP"]:
+		var p_pill: PanelContainer = _make_styled_panel(Color(0.08, 0.10, 0.13), Color(0.22, 0.25, 0.30), 1, 8, 8, 8, 2, 2)
+		var p_lbl: Label = Label.new()
+		p_lbl.text = _phase_short(p_key)
+		p_lbl.add_theme_font_size_override("font_size", 11)
+		p_pill.add_child(p_lbl)
+		phase_row.add_child(p_pill)
+		_phase_pills[p_key] = {"panel": p_pill, "label": p_lbl}
+
+	# Chaos Bag Drawer Toggle
+	_chaos_btn = _make_hud_btn("🎲 混乱袋 (0)", Color(0.14, 0.13, 0.22), Color(0.56, 0.44, 0.78))
+	_chaos_btn.pressed.connect(func() -> void:
+		_chaos_drawer.visible = not _chaos_drawer.visible
+		if _chaos_drawer.visible:
+			_render_chaos_drawer()
+	)
+	top_h.add_child(_chaos_btn)
+
+	# Last Skill Test Compact Result Chip (text already shortened by _compact_test_summary)
+	_last_test_pill = _make_styled_panel(Color(0.10, 0.16, 0.20, 0.94), Color(0.42, 0.72, 0.86), 1, 10, 10, 10, 2, 2)
+	_last_test_pill.visible = false
+	top_h.add_child(_last_test_pill)
+	_last_test_lbl = Label.new()
+	_last_test_lbl.add_theme_font_size_override("font_size", 12)
+	_last_test_pill.add_child(_last_test_lbl)
+
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_h.add_child(spacer)
+
+	_status_lbl = Label.new()
+	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status_lbl.clip_text = true
+	_status_lbl.custom_minimum_size = Vector2(140, 0)
+	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_h.add_child(_status_lbl)
+
+	var log_btn: Button = _make_hud_btn("📜 战报", Color(0.12, 0.15, 0.20), Color(0.42, 0.48, 0.58))
+	log_btn.pressed.connect(func() -> void: _log_drawer.visible = not _log_drawer.visible)
+	top_h.add_child(log_btn)
+
+	var dbg_btn: Button = _make_hud_btn("⚙ 调试", Color(0.12, 0.14, 0.18), Color(0.38, 0.42, 0.50))
+	dbg_btn.pressed.connect(func() -> void: _debug_drawer.visible = not _debug_drawer.visible)
+	top_h.add_child(dbg_btn)
+
+	var restart_btn: Button = _make_hud_btn("↻ 重开", Color(0.20, 0.15, 0.12), Color(0.68, 0.50, 0.30))
 	restart_btn.pressed.connect(_restart_gathering)
-	header.add_child(restart_btn)
+	top_h.add_child(restart_btn)
 
-	var debug_toggle: Button = Button.new()
-	debug_toggle.text = "调试面板"
-	debug_toggle.pressed.connect(func() -> void:
-		if _debug_bar != null:
-			_debug_bar.visible = not _debug_bar.visible
+	# ── 2. Middle Playmat (Story Dock + Spatial Location Board) ──────────────
+	var mid_margin: MarginContainer = MarginContainer.new()
+	mid_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_margin.add_theme_constant_override("margin_left", 12)
+	mid_margin.add_theme_constant_override("margin_right", 12)
+	mid_margin.add_theme_constant_override("margin_top", 8)
+	mid_margin.add_theme_constant_override("margin_bottom", 6)
+	root_v.add_child(mid_margin)
+
+	var mid_h: HBoxContainer = HBoxContainer.new()
+	mid_h.add_theme_constant_override("separation", 12)
+	mid_margin.add_child(mid_h)
+
+	# Left Story Column (Agenda + Act + Scenario Ref & Encounter Stack)
+	var story_panel: PanelContainer = _make_styled_panel(
+		Color(0.055, 0.068, 0.090, 0.82),
+		Color(0.36, 0.29, 0.20, 0.72),
+		1, 10, 10, 10, 8, 8
 	)
-	header.add_child(debug_toggle)
+	story_panel.custom_minimum_size = Vector2(236, 0)
+	mid_h.add_child(story_panel)
 
-	var sandbox_btn: Button = Button.new()
-	sandbox_btn.text = "测卡沙盒"
-	sandbox_btn.pressed.connect(func() -> void:
-		get_tree().change_scene_to_file("res://ui/sandbox/sandbox.tscn")
+	var story_v: VBoxContainer = VBoxContainer.new()
+	story_v.add_theme_constant_override("separation", 8)
+	story_panel.add_child(story_v)
+
+	story_v.add_child(_mini_section("密谋与场景（悬停看译文 · 右键翻面）"))
+
+	_agenda_host = Control.new()
+	_agenda_host.custom_minimum_size = Vector2(214, 150)
+	story_v.add_child(_agenda_host)
+
+	_act_host = Control.new()
+	_act_host.custom_minimum_size = Vector2(214, 150)
+	story_v.add_child(_act_host)
+
+	var deck_row: HBoxContainer = HBoxContainer.new()
+	deck_row.add_theme_constant_override("separation", 8)
+	deck_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	story_v.add_child(deck_row)
+
+	_ref_host = Control.new()
+	_ref_host.custom_minimum_size = Vector2(72, 100)
+	deck_row.add_child(_ref_host)
+
+	var enc_col: VBoxContainer = VBoxContainer.new()
+	enc_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enc_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	enc_col.add_theme_constant_override("separation", 6)
+	deck_row.add_child(enc_col)
+
+	var enc_pile: PanelContainer = _make_styled_panel(Color(0.18, 0.09, 0.12, 0.92), Color(0.62, 0.28, 0.34), 1, 8, 8, 8, 6, 6)
+	enc_col.add_child(enc_pile)
+	_enc_deck_lbl = Label.new()
+	_enc_deck_lbl.text = "☠ 遭遇牌堆\n8 张"
+	_enc_deck_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enc_deck_lbl.add_theme_font_size_override("font_size", 12)
+	_enc_deck_lbl.modulate = Color(0.95, 0.78, 0.78)
+	enc_pile.add_child(_enc_deck_lbl)
+
+	var enc_disc: PanelContainer = _make_styled_panel(Color(0.10, 0.11, 0.15, 0.88), Color(0.32, 0.35, 0.42), 1, 8, 8, 8, 4, 4)
+	enc_col.add_child(enc_disc)
+	_enc_discard_lbl = Label.new()
+	_enc_discard_lbl.text = "遭遇弃牌：0"
+	_enc_discard_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enc_discard_lbl.add_theme_font_size_override("font_size", 11)
+	_enc_discard_lbl.modulate = Color(0.72, 0.76, 0.82)
+	enc_disc.add_child(_enc_discard_lbl)
+
+	# Center-Right Spatial Location Board
+	_location_board = LocationBoard.new()
+	_location_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_location_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_location_board.bind_art_cache(_art_cache)
+	_location_board.card_hovered.connect(_on_card_hovered)
+	_location_board.card_unhovered.connect(_on_card_unhovered)
+	_location_board.card_right_clicked.connect(_on_card_right_clicked)
+	_location_board.window_entry_triggered.connect(_on_window_entry_direct)
+	mid_h.add_child(_location_board)
+
+	# ── 3. Bottom Player Cockpit (308px) ─────────────────────────────────────
+	var cockpit: PanelContainer = _make_styled_panel(
+		Color(0.048, 0.058, 0.078, 0.94),
+		Color(0.42, 0.34, 0.22, 0.85),
+		1, 0, 12, 12, 8, 8
 	)
-	header.add_child(sandbox_btn)
+	cockpit.custom_minimum_size = Vector2(0, 322)
+	root_v.add_child(cockpit)
 
-	# 2. Global Frame Telemetry + Optional Collapsible Debug Strip
-	var bar_panel: PanelContainer = _make_panel(Color(0.09, 0.10, 0.14), Color(0.24, 0.27, 0.34))
-	root_v.add_child(bar_panel)
+	var cock_h: HBoxContainer = HBoxContainer.new()
+	cock_h.add_theme_constant_override("separation", 12)
+	cockpit.add_child(cock_h)
 
-	var bar_v: VBoxContainer = VBoxContainer.new()
-	bar_v.add_theme_constant_override("separation", 6)
-	bar_panel.add_child(bar_v)
+	# Left: Investigator Portrait & Tactile Counters (246px)
+	var inv_col: VBoxContainer = VBoxContainer.new()
+	inv_col.custom_minimum_size = Vector2(246, 0)
+	inv_col.add_theme_constant_override("separation", 6)
+	cock_h.add_child(inv_col)
 
-	_meta_strip_label = Label.new()
-	_meta_strip_label.add_theme_font_size_override("font_size", 13)
-	_meta_strip_label.modulate = Color(0.84, 0.86, 0.90)
-	bar_v.add_child(_meta_strip_label)
+	_roland_card_host = Control.new()
+	_roland_card_host.custom_minimum_size = Vector2(242, 170)
+	inv_col.add_child(_roland_card_host)
 
-	_debug_bar = HFlowContainer.new()
-	_debug_bar.visible = false
-	_debug_bar.add_theme_constant_override("h_separation", 6)
-	_debug_bar.add_theme_constant_override("v_separation", 4)
-	bar_v.add_child(_debug_bar)
+	# Action Pips Row
+	var pips_panel: PanelContainer = _make_styled_panel(Color(0.08, 0.10, 0.14), Color(0.36, 0.30, 0.18), 1, 8, 8, 8, 4, 4)
+	inv_col.add_child(pips_panel)
+	var pips_h: HBoxContainer = HBoxContainer.new()
+	pips_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	pips_h.add_theme_constant_override("separation", 8)
+	pips_panel.add_child(pips_h)
+	var pips_title: Label = Label.new()
+	pips_title.text = "行动点"
+	pips_title.add_theme_font_size_override("font_size", 11)
+	pips_title.modulate = Color(0.84, 0.76, 0.56)
+	pips_h.add_child(pips_title)
+	_action_pips_box = HBoxContainer.new()
+	_action_pips_box.add_theme_constant_override("separation", 6)
+	pips_h.add_child(_action_pips_box)
 
-	_add_drive_button(_debug_bar, "[调试] 强推密谋", _on_drive_advance_agenda1)
-	_add_drive_button(_debug_bar, "[调试] 强推场景1a", _on_drive_advance_act1)
-	_add_drive_button(_debug_bar, "[调试] 召唤祭司", _on_drive_spawn_priest)
-	_add_drive_button(_debug_bar, "[调试] 秒杀祭司", _on_drive_defeat_priest)
+	# Health / Sanity / Resource / Clue Tactile Grid
+	var stats_grid: GridContainer = GridContainer.new()
+	stats_grid.columns = 2
+	stats_grid.add_theme_constant_override("h_separation", 6)
+	stats_grid.add_theme_constant_override("v_separation", 4)
+	inv_col.add_child(stats_grid)
 
-	# 3. Main 3-Column Body
-	var body: HBoxContainer = HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	root_v.add_child(body)
+	_health_lbl = _add_stat_chip(stats_grid, Color(0.34, 0.12, 0.14), Color(0.86, 0.36, 0.34), Color(0.98, 0.74, 0.72))
+	_sanity_lbl = _add_stat_chip(stats_grid, Color(0.16, 0.16, 0.34), Color(0.56, 0.54, 0.92), Color(0.84, 0.82, 0.98))
+	_resource_lbl = _add_stat_chip(stats_grid, Color(0.24, 0.20, 0.10), Color(0.86, 0.70, 0.30), Color(0.98, 0.88, 0.58))
+	_clue_lbl = _add_stat_chip(stats_grid, Color(0.10, 0.24, 0.28), Color(0.38, 0.82, 0.88), Color(0.76, 0.96, 0.98))
 
-	# —— Left Column: Story (Act/Agenda) + Active Skill Test + Locations ——
-	var left_col: VBoxContainer = VBoxContainer.new()
-	left_col.custom_minimum_size = Vector2(320, 0)
-	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 8)
-	body.add_child(left_col)
+	var deck_info_h: HBoxContainer = HBoxContainer.new()
+	deck_info_h.add_theme_constant_override("separation", 8)
+	inv_col.add_child(deck_info_h)
+	_deck_lbl = Label.new()
+	_deck_lbl.add_theme_font_size_override("font_size", 11)
+	_deck_lbl.modulate = Color(0.70, 0.76, 0.84)
+	_deck_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deck_info_h.add_child(_deck_lbl)
+	_discard_lbl = Label.new()
+	_discard_lbl.add_theme_font_size_override("font_size", 11)
+	_discard_lbl.modulate = Color(0.64, 0.68, 0.76)
+	deck_info_h.add_child(_discard_lbl)
 
-	var story_panel: PanelContainer = _make_panel(Color(0.10, 0.10, 0.13), Color(0.45, 0.34, 0.24))
-	left_col.add_child(story_panel)
-	_story_box = VBoxContainer.new()
-	_story_box.add_theme_constant_override("separation", 4)
-	story_panel.add_child(_story_box)
+	# Center: Play Area + Threat Area + Arched HandFan (Expands!)
+	var center_cock: VBoxContainer = VBoxContainer.new()
+	center_cock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_cock.add_theme_constant_override("separation", 6)
+	cock_h.add_child(center_cock)
 
-	_skill_test_panel = _make_panel(Color(0.14, 0.11, 0.18), Color(0.72, 0.48, 0.85))
-	_skill_test_panel.visible = false
-	left_col.add_child(_skill_test_panel)
-	_skill_test_label = RichTextLabel.new()
-	_skill_test_label.bbcode_enabled = true
-	_skill_test_label.fit_content = true
-	_skill_test_panel.add_child(_skill_test_label)
+	# Upper strip: Assets & Engaged Threat (136px so bottom action pills never clip!)
+	var field_strip: HBoxContainer = HBoxContainer.new()
+	field_strip.custom_minimum_size = Vector2(0, 138)
+	field_strip.add_theme_constant_override("separation", 10)
+	center_cock.add_child(field_strip)
 
-	var loc_panel: PanelContainer = _make_panel(Color(0.09, 0.10, 0.13), Color(0.26, 0.30, 0.38))
-	loc_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_col.add_child(loc_panel)
+	var play_panel: PanelContainer = _make_styled_panel(Color(0.065, 0.085, 0.11, 0.88), Color(0.24, 0.34, 0.44), 1, 8, 8, 8, 4, 4)
+	play_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field_strip.add_child(play_panel)
+	var play_v: VBoxContainer = VBoxContainer.new()
+	play_v.add_theme_constant_override("separation", 3)
+	play_panel.add_child(play_v)
+	play_v.add_child(_mini_section("场上支援（点击发光武器/能力可直用）"))
+	_play_cards_box = HBoxContainer.new()
+	_play_cards_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_play_cards_box.add_theme_constant_override("separation", 10)
+	play_v.add_child(_play_cards_box)
 
-	var loc_v: VBoxContainer = VBoxContainer.new()
-	loc_v.add_theme_constant_override("separation", 6)
-	loc_panel.add_child(loc_v)
-	loc_v.add_child(_section_label("地点网络（点击卡牌查看详情）"))
+	_threat_panel = _make_styled_panel(Color(0.16, 0.07, 0.08, 0.90), Color(0.76, 0.28, 0.26), 1, 8, 8, 8, 4, 4)
+	_threat_panel.custom_minimum_size = Vector2(210, 0)
+	field_strip.add_child(_threat_panel)
+	var threat_v: VBoxContainer = VBoxContainer.new()
+	threat_v.add_theme_constant_override("separation", 3)
+	_threat_panel.add_child(threat_v)
+	var threat_hdr: Label = _mini_section("⚔ 威胁区（交战敌人）")
+	threat_hdr.modulate = Color(0.98, 0.64, 0.60)
+	threat_v.add_child(threat_hdr)
+	_threat_cards_box = HBoxContainer.new()
+	_threat_cards_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_threat_cards_box.add_theme_constant_override("separation", 12)
+	threat_v.add_child(_threat_cards_box)
 
-	var loc_scroll: ScrollContainer = ScrollContainer.new()
-	loc_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	loc_v.add_child(loc_scroll)
-	_locations_box = VBoxContainer.new()
-	_locations_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_locations_box.add_theme_constant_override("separation", 6)
-	loc_scroll.add_child(_locations_box)
+	# Lower strip: Fanned Hand
+	_hand_fan = HandFan.new()
+	_hand_fan.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_hand_fan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hand_fan.bind_art_cache(_art_cache)
+	_hand_fan.card_hovered.connect(_on_card_hovered)
+	_hand_fan.card_unhovered.connect(_on_card_unhovered)
+	_hand_fan.card_right_clicked.connect(_on_card_right_clicked)
+	_hand_fan.card_clicked.connect(_on_hand_card_clicked)
+	center_cock.add_child(_hand_fan)
 
-	# —— Center Column: Investigator Tabletop + Unified 5-Kind InteractionPanel ——
-	var center_col: VBoxContainer = VBoxContainer.new()
-	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center_col.add_theme_constant_override("separation", 8)
-	body.add_child(center_col)
+	# Right: Action Dock & Prominent End Turn Button (214px)
+	var dock_panel: PanelContainer = _make_styled_panel(Color(0.06, 0.078, 0.105, 0.92), Color(0.36, 0.30, 0.20), 1, 8, 8, 8, 6, 6)
+	dock_panel.custom_minimum_size = Vector2(216, 0)
+	cock_h.add_child(dock_panel)
 
-	var inv_panel: PanelContainer = _make_panel(Color(0.09, 0.11, 0.14), Color(0.32, 0.45, 0.56))
-	inv_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center_col.add_child(inv_panel)
+	var dock_v: VBoxContainer = VBoxContainer.new()
+	dock_v.add_theme_constant_override("separation", 6)
+	dock_panel.add_child(dock_v)
+	dock_v.add_child(_mini_section("调查行动快捷栏"))
 
-	var inv_scroll: ScrollContainer = ScrollContainer.new()
-	inv_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	inv_panel.add_child(inv_scroll)
+	var dock_scroll: ScrollContainer = ScrollContainer.new()
+	dock_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dock_v.add_child(dock_scroll)
+	_action_dock_box = VBoxContainer.new()
+	_action_dock_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_action_dock_box.add_theme_constant_override("separation", 4)
+	dock_scroll.add_child(_action_dock_box)
 
-	var inv_v: VBoxContainer = VBoxContainer.new()
-	inv_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inv_v.add_theme_constant_override("separation", 8)
-	inv_scroll.add_child(inv_v)
+	_end_turn_btn = _make_hud_btn("结束本回合 ⏭", Color(0.24, 0.20, 0.12), Color(0.76, 0.62, 0.32))
+	_end_turn_btn.custom_minimum_size = Vector2(0, 42)
+	_end_turn_btn.add_theme_font_size_override("font_size", 14)
+	_end_turn_btn.pressed.connect(_on_end_turn_pressed)
+	dock_v.add_child(_end_turn_btn)
 
-	_inv_header_label = RichTextLabel.new()
-	_inv_header_label.bbcode_enabled = true
-	_inv_header_label.fit_content = true
-	inv_v.add_child(_inv_header_label)
-
-	inv_v.add_child(_section_label("场上支援区"))
-	_play_box = HFlowContainer.new()
-	_play_box.add_theme_constant_override("h_separation", 6)
-	_play_box.add_theme_constant_override("v_separation", 6)
-	inv_v.add_child(_play_box)
-
-	inv_v.add_child(_section_label("手牌区"))
-	_hand_box = HFlowContainer.new()
-	_hand_box.add_theme_constant_override("h_separation", 6)
-	_hand_box.add_theme_constant_override("v_separation", 6)
-	inv_v.add_child(_hand_box)
-
-	inv_v.add_child(_section_label("威胁区"))
-	_threat_box = HFlowContainer.new()
-	_threat_box.add_theme_constant_override("h_separation", 6)
-	_threat_box.add_theme_constant_override("v_separation", 6)
-	inv_v.add_child(_threat_box)
-
-	_last_test_panel = _make_panel(Color(0.11, 0.14, 0.19), Color(0.42, 0.62, 0.82))
-	_last_test_panel.visible = false
-	center_col.add_child(_last_test_panel)
-	_last_test_label = Label.new()
-	_last_test_label.add_theme_font_size_override("font_size", 13)
-	_last_test_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_last_test_panel.add_child(_last_test_label)
-
+	# ── 4. Top-Layer Overlays, Drawers & Floating Preview ────────────────────
 	_interaction_panel = InteractionPanel.new()
+	_interaction_panel.bind_art_cache(_art_cache)
 	_interaction_panel.answer_submitted.connect(_on_interaction_answer_submitted)
 	_interaction_panel.timeout_requested.connect(_on_interaction_timeout_requested)
-	center_col.add_child(_interaction_panel)
+	_interaction_panel.card_hovered.connect(_on_card_hovered)
+	_interaction_panel.card_unhovered.connect(_on_card_unhovered)
+	_interaction_panel.card_right_clicked.connect(_on_card_right_clicked)
+	add_child(_interaction_panel)
 
-	# —— Right Column: Parchment Card Inspector + Chronicle/Audit Tabs ——
-	var right_col: VBoxContainer = VBoxContainer.new()
-	right_col.custom_minimum_size = Vector2(330, 0)
-	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 8)
-	body.add_child(right_col)
+	_build_chaos_drawer()
+	_build_log_drawer()
+	_build_debug_drawer()
+	_build_resolution_overlay()
 
-	var insp_panel: PanelContainer = _make_panel(Color(0.92, 0.88, 0.78), Color(0.32, 0.24, 0.16))
-	insp_panel.custom_minimum_size = Vector2(0, 240)
-	right_col.add_child(insp_panel)
+	_preview_popup = CardPreviewPopup.new()
+	_preview_popup.bind_art_cache(_art_cache)
+	add_child(_preview_popup)
 
-	var insp_v: VBoxContainer = VBoxContainer.new()
-	insp_v.add_theme_constant_override("separation", 4)
-	insp_panel.add_child(insp_v)
 
-	_inspector_title = Label.new()
-	_inspector_title.add_theme_font_size_override("font_size", 18)
-	_inspector_title.modulate = Color(0.12, 0.08, 0.05)
-	_inspector_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	insp_v.add_child(_inspector_title)
+func _build_chaos_drawer() -> void:
+	_chaos_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.62, 0.48, 0.84), 2, 10, 14, 14, 10, 10)
+	_chaos_drawer.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_chaos_drawer.position = Vector2(360, 52)
+	_chaos_drawer.custom_minimum_size = Vector2(400, 0)
+	_chaos_drawer.z_index = 110
+	_chaos_drawer.visible = false
+	add_child(_chaos_drawer)
 
-	_inspector_meta = Label.new()
-	_inspector_meta.add_theme_font_size_override("font_size", 12)
-	_inspector_meta.modulate = Color(0.32, 0.24, 0.16)
-	_inspector_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	insp_v.add_child(_inspector_meta)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_chaos_drawer.add_child(v)
 
-	insp_v.add_child(HSeparator.new())
+	var hdr: HBoxContainer = HBoxContainer.new()
+	v.add_child(hdr)
+	var lbl: Label = Label.new()
+	lbl.text = "🎲 混乱袋当前标记一览"
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.modulate = Color(0.92, 0.84, 0.98)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(lbl)
+	var close_b: Button = _make_hud_btn("✕", Color(0.18, 0.18, 0.24), Color(0.45, 0.45, 0.55))
+	close_b.pressed.connect(func() -> void: _chaos_drawer.visible = false)
+	hdr.add_child(close_b)
 
-	_inspector_body = RichTextLabel.new()
-	_inspector_body.bbcode_enabled = true
-	_inspector_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_inspector_body.custom_minimum_size = Vector2(0, 140)
-	_inspector_body.add_theme_color_override("default_color", Color(0.10, 0.08, 0.05))
-	insp_v.add_child(_inspector_body)
+	_chaos_tokens_flow = HFlowContainer.new()
+	_chaos_tokens_flow.add_theme_constant_override("h_separation", 6)
+	_chaos_tokens_flow.add_theme_constant_override("v_separation", 6)
+	v.add_child(_chaos_tokens_flow)
+
+
+func _build_log_drawer() -> void:
+	_log_drawer = _make_styled_panel(Color(0.055, 0.065, 0.09, 0.96), Color(0.76, 0.64, 0.36), 2, 10, 12, 12, 10, 10)
+	_log_drawer.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	_log_drawer.offset_left = -380
+	_log_drawer.offset_top = 52
+	_log_drawer.offset_right = -10
+	_log_drawer.offset_bottom = -12
+	_log_drawer.z_index = 120
+	_log_drawer.visible = false
+	add_child(_log_drawer)
+
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_log_drawer.add_child(v)
+
+	var hdr: HBoxContainer = HBoxContainer.new()
+	v.add_child(hdr)
+	var lbl: Label = Label.new()
+	lbl.text = "📜 战役战报与交互审计"
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.modulate = Color(0.95, 0.84, 0.52)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(lbl)
+	var close_b: Button = _make_hud_btn("✕ 关闭", Color(0.18, 0.20, 0.26), Color(0.46, 0.50, 0.60))
+	close_b.pressed.connect(func() -> void: _log_drawer.visible = false)
+	hdr.add_child(close_b)
 
 	var tabs: TabContainer = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_col.add_child(tabs)
+	v.add_child(tabs)
 
 	_chronicle_text = RichTextLabel.new()
 	_chronicle_text.name = "战役日志"
@@ -336,8 +547,101 @@ func _build_ui() -> void:
 	tabs.add_child(_audit_text)
 
 
+func _build_debug_drawer() -> void:
+	_debug_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.45, 0.52, 0.64), 2, 10, 12, 12, 10, 10)
+	_debug_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_debug_drawer.offset_left = -300
+	_debug_drawer.offset_right = -12
+	_debug_drawer.offset_top = 52
+	_debug_drawer.z_index = 125
+	_debug_drawer.visible = false
+	add_child(_debug_drawer)
+
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_debug_drawer.add_child(v)
+
+	var hdr: HBoxContainer = HBoxContainer.new()
+	v.add_child(hdr)
+	var title: Label = Label.new()
+	title.text = "⚙ 开发者调试工具"
+	title.modulate = Color(0.84, 0.88, 0.96)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title)
+	var close_b: Button = _make_hud_btn("✕", Color(0.18, 0.20, 0.26), Color(0.46, 0.50, 0.60))
+	close_b.pressed.connect(func() -> void: _debug_drawer.visible = false)
+	hdr.add_child(close_b)
+
+	_auto_mode_opt = OptionButton.new()
+	_auto_mode_opt.add_item("交互模式：询问 (Ask)", 0)
+	_auto_mode_opt.add_item("交互模式：注册序", 1)
+	_auto_mode_opt.add_item("交互模式：随机", 2)
+	_auto_mode_opt.item_selected.connect(_on_auto_mode_changed)
+	v.add_child(_auto_mode_opt)
+
+	var b1: Button = _make_hud_btn("[调试] 强推密谋 1a", Color(0.24, 0.14, 0.20), Color(0.72, 0.36, 0.48))
+	b1.pressed.connect(_on_drive_advance_agenda1)
+	v.add_child(b1)
+	var b2: Button = _make_hud_btn("[调试] 强推场景 1a（展开房屋）", Color(0.14, 0.24, 0.30), Color(0.38, 0.72, 0.88))
+	b2.pressed.connect(_on_drive_advance_act1)
+	v.add_child(b2)
+	var b3: Button = _make_hud_btn("[调试] 召唤食尸鬼祭司", Color(0.30, 0.14, 0.14), Color(0.86, 0.36, 0.34))
+	b3.pressed.connect(_on_drive_spawn_priest)
+	v.add_child(b3)
+	var b4: Button = _make_hud_btn("[调试] 秒杀食尸鬼祭司", Color(0.28, 0.22, 0.12), Color(0.88, 0.72, 0.36))
+	b4.pressed.connect(_on_drive_defeat_priest)
+	v.add_child(b4)
+	var b5: Button = _make_hud_btn("切换至测卡沙盒", Color(0.14, 0.16, 0.22), Color(0.46, 0.52, 0.64))
+	b5.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/sandbox/sandbox.tscn"))
+	v.add_child(b5)
+
+
+func _build_resolution_overlay() -> void:
+	_resolution_overlay = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.92, 0.76, 0.38), 2, 12, 24, 24, 18, 18)
+	_resolution_overlay.set_anchors_preset(Control.PRESET_CENTER)
+	_resolution_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_resolution_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_resolution_overlay.custom_minimum_size = Vector2(520, 220)
+	_resolution_overlay.z_index = 130
+	_resolution_overlay.visible = false
+	add_child(_resolution_overlay)
+
+	var v: VBoxContainer = VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 12)
+	_resolution_overlay.add_child(v)
+
+	_resolution_title = Label.new()
+	_resolution_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_resolution_title.add_theme_font_size_override("font_size", 24)
+	_resolution_title.modulate = Color(0.96, 0.84, 0.46)
+	v.add_child(_resolution_title)
+
+	_resolution_body = Label.new()
+	_resolution_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_resolution_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_resolution_body.add_theme_font_size_override("font_size", 14)
+	_resolution_body.modulate = Color(0.86, 0.88, 0.92)
+	v.add_child(_resolution_body)
+
+	var btn_row: HBoxContainer = HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	v.add_child(btn_row)
+
+	var replay_btn: Button = _make_hud_btn("↻ 再玩一局《聚集》", Color(0.18, 0.46, 0.34), Color(0.48, 0.92, 0.66))
+	replay_btn.custom_minimum_size = Vector2(200, 40)
+	replay_btn.pressed.connect(_restart_gathering)
+	btn_row.add_child(replay_btn)
+
+	var close_btn: Button = _make_hud_btn("查看战局与日志", Color(0.16, 0.18, 0.24), Color(0.48, 0.54, 0.64))
+	close_btn.custom_minimum_size = Vector2(150, 40)
+	close_btn.pressed.connect(func() -> void: _resolution_overlay.visible = false)
+	btn_row.add_child(close_btn)
+
+
 # =============================================================================
-# Read-Only ViewState Rendering (`ViewStateDto` -> UI)
+# Read-Only ViewState Rendering (`ViewStateDto` -> 2D Tabletop)
 # =============================================================================
 
 func _refresh_view() -> void:
@@ -345,17 +649,20 @@ func _refresh_view() -> void:
 		return
 	var vs: Dictionary = _client.fetch_view_state()
 	if vs.has("_error"):
-		_set_status("读取 ViewState 失败：%s" % str(vs["_error"]), Color(0.95, 0.45, 0.40))
+		_set_status("读取 ViewState 失败：%s" % str(vs["_error"]), Color(0.96, 0.45, 0.40))
 		return
 	_view_state = vs
+	_preview_popup.hide_preview()
 
-	_render_telemetry()
-	_render_story_and_skill_test()
-	_render_locations()
-	_render_investigator_area()
-	_render_last_test_banner()
-	_render_card_inspector()
+	_render_top_hud()
+	_render_story_dock()
+	_location_board.render(_view_state)
+	_render_player_cockpit()
+	_render_action_dock()
 	_render_chronicle_and_audit()
+	if _chaos_drawer.visible:
+		_render_chaos_drawer()
+	_render_resolution_if_done()
 
 	var pending_var: Variant = _view_state.get("pending_interaction", null)
 	if pending_var is Dictionary and not (pending_var as Dictionary).is_empty():
@@ -364,365 +671,400 @@ func _refresh_view() -> void:
 		_interaction_panel.clear_request()
 
 
-func _render_telemetry() -> void:
-	var gen_num: int = int(_view_state.get("gen", 0))
+func _render_top_hud() -> void:
 	var round_num: int = int(_view_state.get("round", 1))
-	var phase_step: String = str(_view_state.get("phase_step", ""))
-	var lead_id: String = str(_view_state.get("lead_investigator_id", ""))
-	var chaos_var: Variant = _view_state.get("chaos_bag", {})
-	var chaos: Dictionary = chaos_var as Dictionary if chaos_var is Dictionary else {}
+	_round_pill_lbl.text = "第 %d 回合" % round_num
+
+	var phase_step: String = str(_view_state.get("phase_step", "INVESTIGATION"))
+	var active_phase: String = "INVESTIGATION" if (phase_step == "" or phase_step.begins_with("SETUP")) else phase_step
+	for pk: Variant in _phase_pills.keys():
+		var k: String = str(pk)
+		var entry: Dictionary = _phase_pills[k] as Dictionary
+		var p: PanelContainer = entry["panel"] as PanelContainer
+		var l: Label = entry["label"] as Label
+		var is_on: bool = k == active_phase
+		var st: StyleBoxFlat = p.get_theme_stylebox("panel") as StyleBoxFlat
+		if st != null:
+			st.bg_color = Color(0.28, 0.22, 0.11) if is_on else Color(0.08, 0.10, 0.13)
+			st.border_color = Color(0.94, 0.78, 0.36) if is_on else Color(0.20, 0.24, 0.30)
+		l.modulate = Color(0.98, 0.90, 0.56) if is_on else Color(0.56, 0.60, 0.68)
+
+	var chaos: Dictionary = _view_state.get("chaos_bag", {}) as Dictionary
 	var bag_count: int = int(chaos.get("pool_count", 0))
-	var revealed_var: Variant = chaos.get("revealed_tokens", [])
-	var revealed: PackedStringArray = _to_packed_strings(revealed_var)
-	var rev_str: String = "无" if revealed.is_empty() else ", ".join(revealed)
-	var phase_zh: String = _phase_label(phase_step)
-	_meta_strip_label.text = "第 %d 回合 · %s · 队长：%s · 混乱袋：%d 枚（已揭示：%s）· Gen #%d" % [
-		round_num,
-		phase_zh,
-		TabletopCatalog.entity_title(lead_id, _view_state),
-		bag_count,
-		rev_str,
-		gen_num,
-	]
+	_chaos_btn.text = "🎲 混乱袋 (%d)" % bag_count
+
+	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
+	var last_test: String = str(rem.get("last_skill_test", ""))
+	if last_test == "":
+		_last_test_pill.visible = false
+	else:
+		_last_test_pill.visible = true
+		var ok: bool = last_test.contains("成功")
+		_last_test_lbl.text = _compact_test_summary(last_test, ok)
+		_last_test_lbl.tooltip_text = last_test
+		_last_test_lbl.modulate = Color(0.62, 0.96, 0.72) if ok else Color(0.98, 0.58, 0.54)
+		var pst: StyleBoxFlat = _last_test_pill.get_theme_stylebox("panel") as StyleBoxFlat
+		if pst != null:
+			pst.bg_color = Color(0.09, 0.22, 0.16, 0.96) if ok else Color(0.26, 0.10, 0.12, 0.96)
+			pst.border_color = Color(0.42, 0.86, 0.58) if ok else Color(0.92, 0.42, 0.38)
+		if last_test != _last_seen_test_str:
+			_last_seen_test_str = last_test
+			_last_test_pill.pivot_offset = _last_test_pill.size * 0.5
+			var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_last_test_pill.scale = Vector2(1.18, 1.18)
+			tw.tween_property(_last_test_pill, "scale", Vector2.ONE, 0.28)
 
 
-func _render_story_and_skill_test() -> void:
-	_clear_children(_story_box)
-	_story_box.add_child(_section_label("当前密谋 / 场景"))
+func _render_story_dock() -> void:
+	_clear_children(_agenda_host)
+	_clear_children(_act_host)
+	_clear_children(_ref_host)
 
+	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
 	var agenda_id: String = str(_view_state.get("current_agenda_id", ""))
 	var act_id: String = str(_view_state.get("current_act_id", ""))
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_story_box.add_child(row)
+	var enabled_map: Dictionary = _enabled_window_entries()
+	var pi_id: String = _active_player_window_id()
 
-	if agenda_id != "":
-		var cards_d: Dictionary = _view_state.get("cards", {}) as Dictionary
-		var ag_info: Dictionary = cards_d.get(agenda_id, {}) as Dictionary
-		var ag_toks: Dictionary = ag_info.get("tokens", {}) as Dictionary
-		var ag_doom: int = int(ag_toks.get("doom", 0))
-		var ag_btn: Button = Button.new()
-		ag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ag_btn.text = "密谋：%s（毁灭 %d）" % [TabletopCatalog.entity_title(agenda_id, _view_state), ag_doom]
-		ag_btn.pressed.connect(_select_card.bind(agenda_id))
-		row.add_child(ag_btn)
-	if act_id != "":
-		var act_btn: Button = Button.new()
-		act_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		act_btn.text = "场景：%s" % TabletopCatalog.entity_title(act_id, _view_state)
-		act_btn.pressed.connect(_select_card.bind(act_id))
-		row.add_child(act_btn)
+	# Agenda Card (Landscape 212x148)
+	if agenda_id != "" and cards_dict.has(agenda_id):
+		var ainfo: Dictionary = cards_dict[agenda_id] as Dictionary
+		var adef: String = str(ainfo.get("definition_id", "01105"))
+		var atoks: Dictionary = ainfo.get("tokens", {}) as Dictionary
+		var doom: int = int(atoks.get("doom", 0))
+		var thresh: int = TabletopCatalog.doom_threshold(adef)
+		var cw: CardWidget = CardWidget.new()
+		cw.hover_scale = 1.04
+		_agenda_host.add_child(cw)
+		cw.setup(agenda_id, adef, _art_cache, Vector2(212, 148), false, true)
+		var danger: bool = thresh > 0 and doom >= thresh - 1
+		cw.set_visual_flags(danger, Color(0.94, 0.30, 0.44), false, false)
+		cw.set_corner_badges(
+			"密谋",
+			Color(0.36, 0.14, 0.22, 0.94),
+			"☠ %d / %d" % [doom, thresh] if thresh > 0 else "☠ %d" % doom,
+			Color(0.56, 0.14, 0.26, 0.96)
+		)
+		_wire_card_hover(cw)
 
-	var st_var: Variant = _view_state.get("active_skill_test", null)
-	if st_var is Dictionary and not (st_var as Dictionary).is_empty():
-		var st: Dictionary = st_var as Dictionary
-		_skill_test_panel.visible = true
-		var toks_var: Variant = st.get("revealed_tokens", [])
-		var toks: PackedStringArray = _to_packed_strings(toks_var)
-		var res_str: String = "进行中"
-		if st.get("success", null) != null:
-			res_str = "成功" if bool(st["success"]) else "失败（差 %d）" % int(st.get("fail_by", 0))
-		_skill_test_label.text = "[b]技能检定（%s）[/b]\n调查员：%s · 技能：%s · 难度：%d\n基础 %d → 修正 %d（混乱 %d · 标记：%s）· 结果：%s" % [
-			str(st.get("st_step", "")),
-			TabletopCatalog.entity_title(str(st.get("investigator_id", "")), _view_state),
-			str(st.get("skill", "")),
-			int(st.get("difficulty", 0)),
-			int(st.get("base_skill", 0)),
-			int(st.get("modified_skill", 0)),
-			int(st.get("chaos_modifier", 0)),
-			", ".join(toks),
-			res_str,
-		]
-	else:
-		_skill_test_panel.visible = false
+	# Act Card (Landscape 212x148) — glows bright gold when advanceable!
+	if act_id != "" and cards_dict.has(act_id):
+		var cinfo: Dictionary = cards_dict[act_id] as Dictionary
+		var cdef: String = str(cinfo.get("definition_id", "01108"))
+		var inv_clues: int = 0
+		var invs: Array = _view_state.get("investigators", []) as Array
+		if not invs.is_empty() and invs[0] is Dictionary:
+			inv_clues = int((invs[0] as Dictionary).get("clues", 0))
+		var clue_req: int = TabletopCatalog.clue_threshold(cdef)
+		var adv_eid: String = "advance:%s" % act_id
+		var can_adv: bool = pi_id != "" and enabled_map.has(adv_eid)
+
+		var cw: CardWidget = CardWidget.new()
+		cw.hover_scale = 1.04
+		_act_host.add_child(cw)
+		cw.setup(act_id, cdef, _art_cache, Vector2(212, 148), false, true)
+		cw.set_visual_flags(can_adv, Color(0.98, 0.84, 0.32), false, false)
+		var progress_tag: String = ("🔍 %d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
+		cw.set_corner_badges(
+			"场景",
+			Color(0.14, 0.28, 0.42, 0.94),
+			progress_tag,
+			Color(0.14, 0.46, 0.56, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98)
+		)
+		if can_adv:
+			cw.set_action_pills([{"entry_id": adv_eid, "label": "⚡ 推进场景！", "bg": Color(0.68, 0.48, 0.12, 0.98)}])
+			cw.action_badge_pressed.connect(func(eid: String) -> void: _on_window_entry_direct(pi_id, eid))
+			cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, adv_eid))
+		_wire_card_hover(cw)
+
+	# Scenario Reference Mini Card (01104)
+	var ref_cw: CardWidget = CardWidget.new()
+	ref_cw.hover_scale = 1.06
+	_ref_host.add_child(ref_cw)
+	ref_cw.setup("c_ref", "01104", _art_cache, Vector2(72, 100), false, false)
+	_wire_card_hover(ref_cw)
+
+	# Count Encounter Deck & Discard live from cards map
+	var enc_deck_n: int = 0
+	var enc_disc_n: int = 0
+	for cid_var: Variant in cards_dict.keys():
+		var c: Dictionary = cards_dict[cid_var] as Dictionary
+		var pl: String = str(c.get("place", ""))
+		if pl == "encounter_deck":
+			enc_deck_n += 1
+		elif pl == "encounter_discard":
+			enc_disc_n += 1
+	_enc_deck_lbl.text = "☠ 遭遇牌堆\n%d 张" % enc_deck_n
+	_enc_discard_lbl.text = "遭遇弃牌：%d" % enc_disc_n
 
 
-func _render_locations() -> void:
-	_clear_children(_locations_box)
-	var locs_var: Variant = _view_state.get("locations", [])
-	var locs: Array = locs_var as Array if locs_var is Array else []
+func _render_player_cockpit() -> void:
+	_clear_children(_roland_card_host)
+	_clear_children(_action_pips_box)
+	_clear_children(_play_cards_box)
+	_clear_children(_threat_cards_box)
+
+	var invs: Array = _view_state.get("investigators", []) as Array
+	if invs.is_empty() or not (invs[0] is Dictionary):
+		return
+	var inv: Dictionary = invs[0] as Dictionary
+	var inv_id: String = str(inv.get("card_id", "inv_roland"))
+	var inv_def: String = str(inv.get("definition_id", "01501"))
+	var acts_left: int = int(inv.get("actions_remaining", 0))
+	var dmg: int = int(inv.get("damage", 0))
+	var hor: int = int(inv.get("horror", 0))
+	var max_hp: int = TabletopCatalog.card_health(inv_def)
+	var max_san: int = TabletopCatalog.card_sanity(inv_def)
+	var resources: int = int(inv.get("resources", 0))
+	var clues: int = int(inv.get("clues", 0))
+
+	# Roland Banks Landscape Card (240x168)
+	var rcw: CardWidget = CardWidget.new()
+	rcw.hover_scale = 1.03
+	_roland_card_host.add_child(rcw)
+	rcw.setup(inv_id, inv_def, _art_cache, Vector2(240, 168), false, false)
+	_wire_card_hover(rcw)
+
+	# 3 Action Pips
+	for i: int in range(3):
+		var lit: bool = i < acts_left
+		var pip: Label = Label.new()
+		pip.text = "◆" if lit else "◇"
+		pip.add_theme_font_size_override("font_size", 18)
+		pip.modulate = Color(0.98, 0.82, 0.34) if lit else Color(0.32, 0.36, 0.44)
+		_action_pips_box.add_child(pip)
+	var act_num: Label = Label.new()
+	act_num.text = "%d/3" % acts_left
+	act_num.add_theme_font_size_override("font_size", 12)
+	act_num.modulate = Color(0.94, 0.86, 0.58) if acts_left > 0 else Color(0.54, 0.58, 0.66)
+	_action_pips_box.add_child(act_num)
+
+	_health_lbl.text = "♥ 生命 %d / %d" % [maxi(0, max_hp - dmg), max_hp]
+	_sanity_lbl.text = "🧠 神智 %d / %d" % [maxi(0, max_san - hor), max_san]
+	_resource_lbl.text = "◈ 资源 %d" % resources
+	_clue_lbl.text = "🔍 线索 %d" % clues
+	_deck_lbl.text = "玩家牌堆：%d 张" % int(inv.get("deck_count", 0))
+	_discard_lbl.text = "弃牌：%d" % int(inv.get("discard_count", 0))
+
 	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
+	var enabled_map: Dictionary = _enabled_window_entries()
+	var pi_id: String = _active_player_window_id()
 
-	var in_play_locs: Array[Dictionary] = []
-	var aside_locs: Array[Dictionary] = []
-	for item_var: Variant in locs:
+	# Play Area Assets (Visual Cards 72x100)
+	var play_ids: Array = inv.get("play_card_ids", []) as Array
+	if play_ids.is_empty():
+		var empty_l: Label = Label.new()
+		empty_l.text = "（暂无场上支援 · 从下方手牌点击蓝色发光支援卡打出）"
+		empty_l.add_theme_font_size_override("font_size", 12)
+		empty_l.modulate = Color(0.50, 0.56, 0.64)
+		_play_cards_box.add_child(empty_l)
+	else:
+		for cid_var: Variant in play_ids:
+			var cid: String = str(cid_var)
+			var cinfo: Dictionary = cards_dict.get(cid, {}) as Dictionary
+			var def_id: String = str(cinfo.get("definition_id", ""))
+			var exh: bool = bool(cinfo.get("exhausted", false))
+			var toks: Dictionary = cinfo.get("tokens", {}) as Dictionary
+			var activate_eid: String = _find_activate_entry_for_card(cid, enabled_map)
+			var can_act: bool = pi_id != "" and activate_eid != ""
+
+			var cw: CardWidget = CardWidget.new()
+			cw.hover_scale = 1.06
+			_play_cards_box.add_child(cw)
+			cw.setup(cid, def_id, _art_cache, Vector2(64, 88), false, true)
+			cw.set_visual_flags(can_act, Color(0.98, 0.78, 0.32), false, exh)
+
+			var ammo: int = int(toks.get("ammo", 0))
+			var admg: int = int(toks.get("damage", 0))
+			var ahor: int = int(toks.get("horror", 0))
+			var tr_tag: String = ("● %d" % ammo) if ammo > 0 else ""
+			var tl_tag: String = ""
+			if admg > 0 or ahor > 0:
+				tl_tag = "🩸%d 🧠%d" % [admg, ahor]
+			cw.set_corner_badges(tl_tag, Color(0.46, 0.16, 0.18, 0.94), tr_tag, Color(0.56, 0.42, 0.12, 0.96))
+			if can_act:
+				cw.set_action_pills([{"entry_id": activate_eid, "label": "🔫 使用", "bg": Color(0.64, 0.36, 0.12, 0.96)}])
+				cw.action_badge_pressed.connect(func(eid: String) -> void: _on_window_entry_direct(pi_id, eid))
+				cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, activate_eid))
+			_wire_card_hover(cw)
+
+	# Threat Area (Engaged Enemies)
+	var engs: Array = _view_state.get("engagements", []) as Array
+	var engaged_ids: Array[String] = []
+	for e_var: Variant in engs:
+		if e_var is Dictionary and str((e_var as Dictionary).get("investigator_id", "")) == inv_id:
+			engaged_ids.append(str((e_var as Dictionary).get("enemy_id", "")))
+	var threat_ids: Array = inv.get("threat_card_ids", []) as Array
+
+	if engaged_ids.is_empty() and threat_ids.is_empty():
+		_threat_panel.custom_minimum_size = Vector2(180, 0)
+		var safe_l: Label = Label.new()
+		safe_l.text = "（无交战敌人）"
+		safe_l.add_theme_font_size_override("font_size", 12)
+		safe_l.modulate = Color(0.56, 0.52, 0.56)
+		_threat_cards_box.add_child(safe_l)
+	else:
+		_threat_panel.custom_minimum_size = Vector2(clampf(110.0 + float(engaged_ids.size()) * 116.0, 220.0, 380.0), 0)
+		for eid: String in engaged_ids:
+			var einfo: Dictionary = cards_dict.get(eid, {}) as Dictionary
+			var edef: String = str(einfo.get("definition_id", ""))
+			var eexh: bool = bool(einfo.get("exhausted", false))
+			var etoks: Dictionary = einfo.get("tokens", {}) as Dictionary
+			var edmg: int = int(etoks.get("damage", 0))
+			var emax: int = TabletopCatalog.card_health(edef)
+
+			var ew: CardWidget = CardWidget.new()
+			ew.hover_scale = 1.06
+			_threat_cards_box.add_child(ew)
+			ew.setup(eid, edef, _art_cache, Vector2(64, 88), false, true)
+			ew.set_visual_flags(not eexh, Color(0.96, 0.32, 0.28), false, eexh)
+			ew.set_corner_badges(
+				"☠",
+				Color(0.56, 0.14, 0.16, 0.96),
+				("🩸%d/%d" % [edmg, emax]) if emax > 0 else "",
+				Color(0.62, 0.16, 0.16, 0.96)
+			)
+			var e_acts: Array[Dictionary] = []
+			var fight_eid: String = "basic:fight:%s" % eid
+			var evade_eid: String = "basic:evade:%s" % eid
+			if pi_id != "" and enabled_map.has(fight_eid):
+				e_acts.append({"entry_id": fight_eid, "label": "⚔攻", "bg": Color(0.68, 0.22, 0.16, 0.96)})
+			if pi_id != "" and enabled_map.has(evade_eid):
+				e_acts.append({"entry_id": evade_eid, "label": "💨躲", "bg": Color(0.16, 0.44, 0.56, 0.96)})
+			ew.set_action_pills(e_acts)
+			ew.action_badge_pressed.connect(func(ent: String) -> void: _on_window_entry_direct(pi_id, ent))
+			_wire_card_hover(ew)
+
+	# Arched Interactive HandFan
+	var hand_ids: Array = inv.get("hand_card_ids", []) as Array
+	var hand_items: Array[Dictionary] = []
+	for hid_var: Variant in hand_ids:
+		var hid: String = str(hid_var)
+		var hinfo: Dictionary = cards_dict.get(hid, {}) as Dictionary
+		var hdef: String = str(hinfo.get("definition_id", ""))
+		var play_eid: String = _find_play_entry_for_card(hid, enabled_map)
+		var playable: bool = pi_id != "" and play_eid != ""
+		hand_items.append({
+			"card_id": hid,
+			"definition_id": hdef,
+			"playable": playable,
+			"selectable": false,
+			"selected": false,
+			"badge_text": "打出" if playable else "",
+			"badge_color": Color(0.14, 0.52, 0.62, 0.96),
+		})
+	_hand_fan.render_hand(hand_items)
+
+
+func _render_action_dock() -> void:
+	_clear_children(_action_dock_box)
+	var pend_var: Variant = _view_state.get("pending_interaction", null)
+	if not (pend_var is Dictionary):
+		_end_turn_btn.disabled = true
+		return
+	var pend: Dictionary = pend_var as Dictionary
+	var pi_id: String = str(pend.get("interaction_id", ""))
+	var payload_var: Variant = pend.get("payload", {})
+	if not (payload_var is Dictionary):
+		_end_turn_btn.disabled = true
+		return
+	var payload: Dictionary = payload_var as Dictionary
+	if str(payload.get("kind", "")) != "player_window":
+		_end_turn_btn.disabled = true
+		return
+
+	var entries: Array = payload.get("entries", []) as Array
+	for item_var: Variant in entries:
 		if not (item_var is Dictionary):
 			continue
-		var loc: Dictionary = item_var as Dictionary
-		var loc_id: String = str(loc.get("card_id", ""))
-		var card_info: Dictionary = cards_dict.get(loc_id, {}) as Dictionary
-		var place: String = str(card_info.get("place", ""))
-		if place == "play" or place == "play_area" or place == "locations" or place == "":
-			in_play_locs.append(loc)
-		elif place == "set_aside" or place == "collection":
-			aside_locs.append(loc)
+		var entry: Dictionary = item_var as Dictionary
+		var eid: String = str(entry.get("entry_id", ""))
+		var kind_s: String = str(entry.get("kind", ""))
+		# Hand plays are highlighted right on the HandFan; keep dock clean with non-play actions + disabled hints
+		if kind_s == "play":
+			continue
+		var ab_id: String = str(entry.get("ability_id", ""))
+		var cid: String = str(entry.get("card_id", ""))
+		var enabled: bool = bool(entry.get("enabled", true))
+		var reason: String = str(entry.get("disabled_reason", ""))
+		var label: String = TabletopCatalog.ability_label(ab_id, cid, _view_state, str(entry.get("label", eid)))
+		if not enabled and reason != "":
+			label += " [%s]" % TabletopCatalog.disabled_reason_label(reason)
 
-	if in_play_locs.is_empty():
-		var empty_lbl: Label = Label.new()
-		empty_lbl.text = "（暂无在场地点，请点击上方「② 剧本 Setup」部署书房）"
-		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_lbl.modulate = Color(0.90, 0.72, 0.42)
-		_locations_box.add_child(empty_lbl)
-	else:
-		for loc: Dictionary in in_play_locs:
-			_add_location_card(loc, cards_dict, false)
+		var bg: Color = Color(0.12, 0.24, 0.30)
+		var bd: Color = Color(0.36, 0.68, 0.80)
+		if eid.begins_with("advance:"):
+			bg = Color(0.46, 0.34, 0.10)
+			bd = Color(0.96, 0.80, 0.32)
+		elif eid.begins_with("basic:fight:") or eid.begins_with("activate:"):
+			bg = Color(0.38, 0.16, 0.14)
+			bd = Color(0.88, 0.42, 0.34)
+		elif eid.begins_with("basic:move:"):
+			bg = Color(0.12, 0.30, 0.22)
+			bd = Color(0.36, 0.84, 0.56)
 
-	if not aside_locs.is_empty():
-		var sep: HSeparator = HSeparator.new()
-		_locations_box.add_child(sep)
-		var aside_hdr: Label = Label.new()
-		aside_hdr.text = "置于一旁 · 待展开地点（推进场景 1a 后入场）"
-		aside_hdr.add_theme_font_size_override("font_size", 11)
-		aside_hdr.modulate = Color(0.62, 0.65, 0.72)
-		_locations_box.add_child(aside_hdr)
-		for loc: Dictionary in aside_locs:
-			_add_location_card(loc, cards_dict, true)
+		var btn: Button = _make_hud_btn(label, bg, bd)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.tooltip_text = label
+		btn.disabled = not enabled
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.pressed.connect(func() -> void: _on_window_entry_direct(pi_id, eid))
+		_action_dock_box.add_child(btn)
 
-
-func _add_location_card(loc: Dictionary, cards_dict: Dictionary, is_aside: bool) -> void:
-	var loc_id: String = str(loc.get("card_id", ""))
-	var revealed: bool = bool(loc.get("revealed", false))
-	var clues: int = int(loc.get("clues", 0))
-	var doom: int = int(loc.get("doom", 0))
-	var def_id: String = str(loc.get("definition_id", ""))
-	var here_var: Variant = loc.get("card_ids_here", [])
-	var here: Array = here_var as Array if here_var is Array else []
-	var conns_var: Variant = loc.get("connections", [])
-	var conns: Array = conns_var as Array if conns_var is Array else []
-
-	var bg_col: Color = Color(0.08, 0.08, 0.10) if is_aside else (Color(0.14, 0.18, 0.23) if revealed else Color(0.11, 0.12, 0.17))
-	var bd_col: Color = Color(0.26, 0.27, 0.32) if is_aside else (Color(0.45, 0.78, 0.56) if revealed else Color(0.55, 0.50, 0.72))
-	var card_panel: PanelContainer = _make_panel(bg_col, bd_col)
-	_locations_box.add_child(card_panel)
-
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	card_panel.add_child(v)
-
-	var state_tag: String = "置于一旁" if is_aside else ("已揭示" if revealed else "未揭示")
-	var top_row: HBoxContainer = HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 6)
-	v.add_child(top_row)
-
-	var hdr_btn: Button = Button.new()
-	hdr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	hdr_btn.text = "%s [%s]  线索:%d  毁灭:%d" % [
-		TabletopCatalog.card_title(def_id, loc_id),
-		state_tag,
-		clues,
-		doom,
-	]
-	if is_aside:
-		hdr_btn.modulate = Color(0.72, 0.74, 0.78)
-	hdr_btn.pressed.connect(_select_card.bind(loc_id))
-	top_row.add_child(hdr_btn)
-
-	# 若当前行动窗允许直接调查或移动到该地点，在地点卡右侧提供快捷按钮
-	if not is_aside:
-		var inv_entry_id: String = "basic:investigate:%s" % loc_id
-		var inv_pi_id: String = _find_enabled_window_entry_interaction_id(inv_entry_id)
-		if inv_pi_id != "":
-			var inv_btn: Button = Button.new()
-			inv_btn.text = "🔍 调查"
-			inv_btn.modulate = Color(0.62, 0.86, 0.98)
-			inv_btn.pressed.connect(func() -> void:
-				_on_interaction_answer_submitted(
-					inv_pi_id,
-					{"kind": "player_window_choice", "entry_id": inv_entry_id}
-				)
-			)
-			top_row.add_child(inv_btn)
-
-		var move_entry_id: String = "basic:move:%s" % loc_id
-		var pending_id: String = _find_enabled_window_entry_interaction_id(move_entry_id)
-		if pending_id != "":
-			var mv_btn: Button = Button.new()
-			mv_btn.text = "→ 移动"
-			mv_btn.modulate = Color(0.55, 0.94, 0.65)
-			mv_btn.pressed.connect(func() -> void:
-				_on_interaction_answer_submitted(
-					pending_id,
-					{"kind": "player_window_choice", "entry_id": move_entry_id}
-				)
-			)
-			top_row.add_child(mv_btn)
-
-	if not conns.is_empty():
-		var conn_names: PackedStringArray = PackedStringArray()
-		for c_id: Variant in conns:
-			conn_names.append(TabletopCatalog.entity_title(str(c_id), _view_state))
-		var c_lbl: Label = Label.new()
-		c_lbl.add_theme_font_size_override("font_size", 11)
-		c_lbl.modulate = Color(0.65, 0.72, 0.80)
-		c_lbl.text = "连接：%s" % " / ".join(conn_names)
-		v.add_child(c_lbl)
-
-	if not here.is_empty():
-		var occ_row: HFlowContainer = HFlowContainer.new()
-		occ_row.add_theme_constant_override("h_separation", 4)
-		v.add_child(occ_row)
-		for occ_var: Variant in here:
-			var occ_id: String = str(occ_var)
-			var occ_info: Dictionary = cards_dict.get(occ_id, {}) as Dictionary
-			var occ_type: String = str(occ_info.get("card_type", ""))
-			var icon: String = "☠" if occ_type == "enemy" else "★"
-			var pill: Button = Button.new()
-			pill.text = "%s %s" % [icon, TabletopCatalog.entity_title(occ_id, _view_state)]
-			pill.modulate = Color(0.98, 0.56, 0.52) if occ_type == "enemy" else Color(0.95, 0.88, 0.58)
-			pill.pressed.connect(_select_card.bind(occ_id))
-			occ_row.add_child(pill)
+	# Style End Turn Button brightly when 0 actions left!
+	var can_pass: bool = bool(payload.get("can_pass", true))
+	_end_turn_btn.disabled = not can_pass
+	var invs: Array = _view_state.get("investigators", []) as Array
+	var acts_left: int = 1
+	if not invs.is_empty() and invs[0] is Dictionary:
+		acts_left = int((invs[0] as Dictionary).get("actions_remaining", 0))
+	var et_st: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	if et_st != null:
+		if acts_left <= 0 and can_pass:
+			et_st.bg_color = Color(0.56, 0.40, 0.12)
+			et_st.border_color = Color(0.98, 0.84, 0.36)
+			_end_turn_btn.text = "✨ 结束本回合 ⏭"
+		else:
+			et_st.bg_color = Color(0.18, 0.16, 0.14)
+			et_st.border_color = Color(0.56, 0.48, 0.30)
+			_end_turn_btn.text = "结束本回合 ⏭"
 
 
-func _render_investigator_area() -> void:
-	_clear_children(_play_box)
-	_clear_children(_hand_box)
-	_clear_children(_threat_box)
-
-	var invs_var: Variant = _view_state.get("investigators", [])
-	var invs: Array = invs_var as Array if invs_var is Array else []
-	if invs.is_empty():
-		_inv_header_label.text = "当前无在场调查员"
+func _render_chaos_drawer() -> void:
+	_clear_children(_chaos_tokens_flow)
+	var chaos: Dictionary = _view_state.get("chaos_bag", {}) as Dictionary
+	var toks: Array = chaos.get("pool_tokens", []) as Array
+	if toks.is_empty():
+		var empty_l: Label = Label.new()
+		empty_l.text = "混乱袋尚未组装（选择战役难度后自动装入）"
+		empty_l.modulate = Color(0.68, 0.72, 0.78)
+		_chaos_tokens_flow.add_child(empty_l)
 		return
-
-	var inv: Dictionary = invs[0] as Dictionary
-	var inv_id: String = str(inv.get("card_id", ""))
-	var def_id: String = str(inv.get("definition_id", ""))
-	var loc_id: String = str(inv.get("location_id", ""))
-	_inv_header_label.text = "[b]%s[/b]（所在地点：%s）\n行动：[color=#f2d16b]%d[/color]  ·  资源：[color=#7ed999]%d[/color]  ·  线索：[color=#78c2f4]%d[/color]  ·  伤害：[color=#f2746b]%d[/color]  ·  恐惧：[color=#b98bf2]%d[/color]  ·  牌堆 %d / 弃牌 %d" % [
-		TabletopCatalog.card_title(def_id, inv_id),
-		TabletopCatalog.entity_title(loc_id, _view_state) if loc_id != "" else "待部署",
-		int(inv.get("actions_remaining", 0)),
-		int(inv.get("resources", 0)),
-		int(inv.get("clues", 0)),
-		int(inv.get("damage", 0)),
-		int(inv.get("horror", 0)),
-		int(inv.get("deck_count", 0)),
-		int(inv.get("discard_count", 0)),
-	]
-
-	_populate_card_pills(_play_box, inv.get("play_card_ids", []) as Array, "（无支援）")
-	_populate_card_pills(_hand_box, inv.get("hand_card_ids", []) as Array, "（无手牌）")
-
-	# 威胁区：展示与调查员交战中的敌人 + 快捷攻击/躲避按钮
-	var eng_var: Variant = _view_state.get("engagements", [])
-	var engs: Array = eng_var as Array if eng_var is Array else []
-	var threat_ids: Array = (inv.get("threat_card_ids", []) as Array).duplicate()
-	var engaged_enemies: Array[String] = []
-	for item_var: Variant in engs:
-		if item_var is Dictionary:
-			var rel: Dictionary = item_var as Dictionary
-			if str(rel.get("investigator_id", "")) == inv_id:
-				engaged_enemies.append(str(rel.get("enemy_id", "")))
-	if engaged_enemies.is_empty() and threat_ids.is_empty():
-		var lbl: Label = Label.new()
-		lbl.text = "（无交战敌人或威胁卡）"
-		lbl.modulate = Color(0.55, 0.58, 0.65)
-		_threat_box.add_child(lbl)
-	else:
-		var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
-		for eid: String in engaged_enemies:
-			var info: Dictionary = cards_dict.get(eid, {}) as Dictionary
-			var edef: String = str(info.get("definition_id", ""))
-			var etoks: Dictionary = info.get("tokens", {}) as Dictionary
-			var edmg: int = int(etoks.get("damage", 0))
-			var exh: bool = bool(info.get("exhausted", false))
-			var ebtn: Button = Button.new()
-			ebtn.text = "☠ %s（伤害:%d%s）" % [TabletopCatalog.card_title(edef, eid), edmg, " · 横置" if exh else ""]
-			ebtn.modulate = Color(0.98, 0.56, 0.52)
-			ebtn.pressed.connect(_select_card.bind(eid))
-			_threat_box.add_child(ebtn)
-
-			var fight_eid: String = "basic:fight:%s" % eid
-			var fight_pi: String = _find_enabled_window_entry_interaction_id(fight_eid)
-			if fight_pi != "":
-				var fbtn: Button = Button.new()
-				fbtn.text = "⚔ 攻击"
-				fbtn.modulate = Color(0.98, 0.72, 0.42)
-				fbtn.pressed.connect(func() -> void:
-					_on_interaction_answer_submitted(fight_pi, {"kind": "player_window_choice", "entry_id": fight_eid})
-				)
-				_threat_box.add_child(fbtn)
-			var evade_eid: String = "basic:evade:%s" % eid
-			var evade_pi: String = _find_enabled_window_entry_interaction_id(evade_eid)
-			if evade_pi != "":
-				var vbtn: Button = Button.new()
-				vbtn.text = "💨 躲避"
-				vbtn.modulate = Color(0.62, 0.88, 0.96)
-				vbtn.pressed.connect(func() -> void:
-					_on_interaction_answer_submitted(evade_pi, {"kind": "player_window_choice", "entry_id": evade_eid})
-				)
-				_threat_box.add_child(vbtn)
-		if not threat_ids.is_empty():
-			_populate_card_pills(_threat_box, threat_ids, "")
-
-
-func _populate_card_pills(container: HFlowContainer, card_ids: Array, empty_text: String) -> void:
-	if card_ids.is_empty():
-		var lbl: Label = Label.new()
-		lbl.text = empty_text
-		lbl.modulate = Color(0.55, 0.58, 0.65)
-		container.add_child(lbl)
-		return
-	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
-	for cid_var: Variant in card_ids:
-		var cid: String = str(cid_var)
-		var info: Dictionary = cards_dict.get(cid, {}) as Dictionary
-		var def_id: String = str(info.get("definition_id", ""))
-		var tokens: Dictionary = info.get("tokens", {}) as Dictionary
-		var tok_parts: PackedStringArray = PackedStringArray()
-		for k: Variant in tokens.keys():
-			var amt: int = int(tokens[k])
-			if amt > 0:
-				tok_parts.append("%s:%d" % [TabletopCatalog.resource_label(str(k)), amt])
-		var suffix: String = "" if tok_parts.is_empty() else " (%s)" % " ".join(tok_parts)
-		var btn: Button = Button.new()
-		btn.text = "%s%s" % [TabletopCatalog.card_title(def_id, cid), suffix]
-		btn.pressed.connect(_select_card.bind(cid))
-		container.add_child(btn)
-
-
-func _render_card_inspector() -> void:
-	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
-	if _selected_card_id == "" or not cards_dict.has(_selected_card_id):
-		_inspector_title.text = "点击任意卡牌查看详情"
-		_inspector_meta.text = ""
-		_inspector_body.text = ""
-		return
-	var info: Dictionary = cards_dict[_selected_card_id] as Dictionary
-	var def_id: String = str(info.get("definition_id", ""))
-	var raw_type: String = str(info.get("card_type", ""))
-	var place: String = str(info.get("place", ""))
-	var face: String = str(info.get("face", "A"))
-	var exhausted: bool = bool(info.get("exhausted", false))
-	var tokens: Dictionary = info.get("tokens", {}) as Dictionary
-
-	_inspector_title.text = TabletopCatalog.card_title(def_id, _selected_card_id)
-	_inspector_meta.text = "类型：%s · 卡码：%s · 区域：%s · 面：%s%s" % [
-		TabletopCatalog.card_type_label(def_id, raw_type),
-		def_id,
-		TabletopCatalog.zone_label(place),
-		face,
-		" · 已消耗" if exhausted else "",
-	]
-
-	var lines: PackedStringArray = PackedStringArray()
-	var body_text: String = TabletopCatalog.card_text(def_id)
-	if body_text != "":
-		lines.append(body_text)
-	if not tokens.is_empty():
-		var tok_strs: PackedStringArray = PackedStringArray()
-		for k: Variant in tokens.keys():
-			tok_strs.append("%s ×%d" % [TabletopCatalog.resource_label(str(k)), int(tokens[k])])
-		lines.append("\n[b]当前标记：[/b]" + " · ".join(tok_strs))
-	_inspector_body.text = "\n".join(lines)
+	for t_var: Variant in toks:
+		var t_str: String = str(t_var)
+		var meta: Dictionary = TabletopCatalog.chaos_token_meta(t_str)
+		var coin: PanelContainer = _make_styled_panel(
+			meta["bg"] as Color,
+			meta["border"] as Color,
+			2, 18, 8, 8, 4, 4
+		)
+		coin.custom_minimum_size = Vector2(40, 36)
+		var l: Label = Label.new()
+		l.text = str(meta["glyph"])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(0.98, 0.96, 0.92)
+		l.tooltip_text = str(meta["name"])
+		coin.add_child(l)
+		_chaos_tokens_flow.add_child(coin)
 
 
 func _render_chronicle_and_audit() -> void:
 	var log_lines: PackedStringArray = PackedStringArray()
-	log_lines.append("[b]— 剧本记录 —[/b]")
-	var clog_var: Variant = _view_state.get("chronicle_log", [])
-	var clog: Array = clog_var as Array if clog_var is Array else []
+	log_lines.append("[b]— 剧本战报 —[/b]")
+	var clog: Array = _view_state.get("chronicle_log", []) as Array
 	if clog.is_empty():
 		log_lines.append("（暂无记录）")
 	else:
@@ -730,35 +1072,71 @@ func _render_chronicle_and_audit() -> void:
 			if entry_var is Dictionary:
 				var e: Dictionary = entry_var as Dictionary
 				log_lines.append("• [R%d] %s" % [int(e.get("round", 0)), str(e.get("text", ""))])
-
-	var rem_var: Variant = _view_state.get("remembered", {})
-	var rem: Dictionary = rem_var as Dictionary if rem_var is Dictionary else {}
+	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
 	if not rem.is_empty():
-		log_lines.append("\n[b]— 战役记忆 (Remembered) —[/b]")
+		log_lines.append("\n[b]— 战役记忆 —[/b]")
 		for k: Variant in rem.keys():
 			log_lines.append("• %s = [color=#f0d070]%s[/color]" % [str(k), str(rem[k])])
 	_chronicle_text.text = "\n".join(log_lines)
 
 	var audit_lines: PackedStringArray = PackedStringArray()
 	var audits: Array = _client.fetch_interaction_log()
-	if audits.is_empty():
-		audit_lines.append("（尚无交互记录）")
-	else:
-		for item_var: Variant in audits:
-			if item_var is Dictionary:
-				var a: Dictionary = item_var as Dictionary
-				var tag: String = "自动" if bool(a.get("auto_confirmed", false)) else ("超时默认" if bool(a.get("used_default", false)) else "玩家确认")
-				audit_lines.append("• [%s] %s → %s" % [
-					tag,
-					TabletopCatalog.prompt_label(str(a.get("prompt", ""))),
-					JSON.stringify(a.get("answer", {})),
-				])
+	for item_var: Variant in audits:
+		if item_var is Dictionary:
+			var a: Dictionary = item_var as Dictionary
+			var tag: String = "自动" if bool(a.get("auto_confirmed", false)) else ("超时" if bool(a.get("used_default", false)) else "玩家")
+			audit_lines.append("• [%s] %s" % [tag, TabletopCatalog.prompt_label(str(a.get("prompt", "")))])
 	_audit_text.text = "\n".join(audit_lines)
 
 
+func _render_resolution_if_done() -> void:
+	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
+	if not rem.has("scenario_resolution"):
+		_resolution_overlay.visible = false
+		return
+	var res_code: String = str(rem["scenario_resolution"])
+	_resolution_overlay.visible = true
+	match res_code:
+		"R1":
+			_resolution_title.text = "🔥 结局 1 · 宅邸化为灰烬"
+			_resolution_body.text = "你听从了丽塔·钱特勒的警告，将吞噬一切的宅邸付之一炬。食尸鬼祭司已伏诛，第一幕《聚集》胜利通关！"
+		"R2":
+			_resolution_title.text = "🏛 结局 2 · 宅邸仍旧矗立"
+			_resolution_body.text = "你击败了食尸鬼祭司并拒绝烧毁你的家。虽然保住了宅邸，但丽塔对你充满戒心……第一幕《聚集》胜利通关！"
+		"R3_AGENDA_TIMEOUT":
+			_resolution_title.text = "☠ 密谋失控 · 食尸鬼涌出"
+			_resolution_body.text = "毁灭标记已满，成群食尸鬼冲破房屋涌入阿卡姆街道。"
+		"R_DEFEATED":
+			_resolution_title.text = "💀 调查员被击败"
+			_resolution_body.text = "罗兰·班克斯在书房深处的恐怖中倒下了。"
+		_:
+			_resolution_title.text = "第一幕结束 · %s" % res_code
+			_resolution_body.text = "已抵达剧本结局记录：%s" % res_code
+
+
 # =============================================================================
-# Interaction Panel & Scenario Drive Callbacks
+# Interaction Dispatch & Board Direct Callbacks
 # =============================================================================
+
+func _on_window_entry_direct(interaction_id: String, entry_id: String) -> void:
+	_on_interaction_answer_submitted(interaction_id, {"kind": "player_window_choice", "entry_id": entry_id})
+
+
+func _on_hand_card_clicked(card_id: String, _def_id: String) -> void:
+	var pi_id: String = _active_player_window_id()
+	if pi_id == "":
+		return
+	var play_eid: String = _find_play_entry_for_card(card_id, _enabled_window_entries())
+	if play_eid != "":
+		_on_window_entry_direct(pi_id, play_eid)
+
+
+func _on_end_turn_pressed() -> void:
+	var pi_id: String = _active_player_window_id()
+	if pi_id == "":
+		return
+	_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
+
 
 func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Dictionary) -> void:
 	var prev_prompt: String = ""
@@ -773,17 +1151,16 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 	var res: Dictionary = _client.submit_interaction(interaction_id, answer_payload)
 	if res.has("_error"):
 		_interaction_panel.show_validation_error(str(res["_error"]))
-		_set_status("提交被内核拒绝：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
+		_set_status("操作被规则拒绝：%s" % str(res["_error"]), Color(0.96, 0.48, 0.42))
 		return
-	# 刚选完战役难度 -> 自动执行剧本 Setup（布置书房 + 5资源 + 抽5牌 + 起始调度 Mulligan）!
+
 	if prev_prompt == "picked_difficulty" and not _client.has_pending_interaction():
 		var setup_step: Dictionary = _client.run_opening_setup(_next_seed())
 		if setup_step.has("_error"):
-			_set_status("剧本开局布置失败：%s" % str(setup_step["_error"]), Color(0.95, 0.48, 0.42))
+			_set_status("开局布置失败：%s" % str(setup_step["_error"]), Color(0.96, 0.48, 0.42))
 			_refresh_view()
 			return
-		_selected_card_id = "loc_study"
-		_set_status("已组装 16 枚混乱袋、布置书房并发放 5 张起手牌 · 请决定是否调度", Color(0.58, 0.88, 0.66))
+		_set_status("已部署书房并抽取 5 张起手牌 · 请决定是否调度", Color(0.62, 0.90, 0.70))
 		_refresh_view()
 		return
 	_auto_continue_turn_loop(is_end_turn_pass, str(res.get("status", "ok")))
@@ -797,54 +1174,61 @@ func _on_interaction_timeout_requested() -> void:
 	var is_end_turn_pass: bool = prev_prompt == "investigation_action_window"
 	var res: Dictionary = _client.resolve_timeout(_next_seed())
 	if res.has("_error"):
-		_set_status("超时默认失败：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
+		_set_status("默认处理失败：%s" % str(res["_error"]), Color(0.96, 0.48, 0.42))
 		return
 	_auto_continue_turn_loop(is_end_turn_pass, "timeout_default")
 
 
 func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void:
-	# 若当前仍有嵌套挂起交互（如响应窗、分摊、分支选择），直接渲染等待玩家抉择
 	if _client.has_pending_interaction():
-		_set_status("等待后续交互 · 状态：%s" % status_tag)
+		_set_status("等待玩家抉择 · %s" % status_tag, Color(0.94, 0.82, 0.46))
 		_refresh_view()
 		return
 
 	var vs_now: Dictionary = _client.fetch_view_state()
-	var rem_var: Variant = vs_now.get("remembered", {})
-	var rem: Dictionary = rem_var as Dictionary if rem_var is Dictionary else {}
+	var rem: Dictionary = vs_now.get("remembered", {}) as Dictionary
 	if rem.has("scenario_resolution"):
-		_set_status("剧本已抵达结局：%s" % str(rem["scenario_resolution"]), Color(0.95, 0.84, 0.46))
+		_set_status("剧本已抵达结局：%s" % str(rem["scenario_resolution"]), Color(0.96, 0.84, 0.46))
 		_refresh_view()
 		return
 
 	if end_turn_passed:
 		var adv_res: Dictionary = _client.advance_round(_next_seed())
 		if adv_res.has("_error"):
-			_set_status("推进下一回合失败：%s" % str(adv_res["_error"]), Color(0.95, 0.48, 0.42))
+			_set_status("回合推进失败：%s" % str(adv_res["_error"]), Color(0.96, 0.48, 0.42))
 			_refresh_view()
 			return
 		if _client.has_pending_interaction():
-			_set_status("神话阶段触发密谋推进！请做出抉择", Color(0.95, 0.72, 0.42))
+			_set_status("敌军 / 神话阶段触发交互！请处理", Color(0.96, 0.72, 0.42))
 			_refresh_view()
 			return
 		var _pw_next: Dictionary = _client.open_action_window("inv_roland", _next_seed())
-		_set_status("已完成补给与神话阶段，进入新回合行动窗", Color(0.58, 0.88, 0.66))
+		_set_status("已完成敌军、补给与神话阶段，进入新回合！", Color(0.58, 0.90, 0.68))
 		_refresh_view()
 		return
 
-	# 任意行动 / 反应 / 分摊完成后自动续开行动窗，无需手动点击「打开行动窗」
 	var invs: Array = vs_now.get("investigators", []) as Array
-	var has_location: bool = not invs.is_empty() and str((invs[0] as Dictionary).get("location_id", "")) != ""
-	if has_location:
+	var has_loc: bool = not invs.is_empty() and str((invs[0] as Dictionary).get("location_id", "")) != ""
+	if has_loc:
 		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
 		var left_acts: int = int((invs[0] as Dictionary).get("actions_remaining", 0))
 		if left_acts > 0:
-			_set_status("行动完成 · 剩余 %d 点行动，已自动续开行动窗" % left_acts, Color(0.58, 0.88, 0.66))
+			_set_status("剩余 %d 点行动 · 可直接点击手牌或地点操作" % left_acts, Color(0.62, 0.90, 0.72))
 		else:
-			_set_status("本回合行动点已用尽 · 可发动快速能力或点击「结束本回合」", Color(0.92, 0.80, 0.45))
-	else:
-		_set_status("已完成 · 状态：%s" % status_tag)
+			_set_status("行动点已用尽 · 点击右下角「结束本回合」进入下一回合", Color(0.96, 0.82, 0.44))
 	_refresh_view()
+
+
+func _on_card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2) -> void:
+	_preview_popup.show_preview(card_id, definition_id, back_face, global_rect, _view_state)
+
+
+func _on_card_unhovered(card_id: String) -> void:
+	_preview_popup.hide_preview(card_id)
+
+
+func _on_card_right_clicked(_card_id: String, _definition_id: String) -> void:
+	_preview_popup.toggle_face_if_visible(_view_state)
 
 
 func _on_auto_mode_changed(index: int) -> void:
@@ -856,26 +1240,10 @@ func _on_auto_mode_changed(index: int) -> void:
 	elif index == 2:
 		mode = "random"
 	_client.set_auto_choice_mode(mode)
-	_set_status("AutoChoiceMode 已切换为：%s" % mode)
+	_set_status("交互模式已切换为：%s" % mode)
 
 
-func _on_drive_campaign_setup() -> void:
-	_run_flow("seq.campaign", {"step": "campaign_setup", "campaign_id": "night_of_the_zealot"}, "", "inv_roland")
-
-
-func _on_drive_scenario_setup() -> void:
-	_run_flow("seq.setup", {"step": "scenario_setup", "scenario_id": "the_gathering"}, "", "inv_roland")
-
-
-func _on_drive_action_window() -> void:
-	var res: Dictionary = _client.open_action_window("inv_roland", _next_seed())
-	if res.has("_error"):
-		_set_status("打开行动窗失败：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
-		return
-	_set_status("调查阶段行动窗已开启")
-	_refresh_view()
-
-
+# Debug Flow Drivers
 func _on_drive_advance_agenda1() -> void:
 	_run_flow("seq.advance", {"subject": "c_agenda1"}, "c_agenda1", "inv_roland")
 
@@ -901,112 +1269,192 @@ func _on_drive_defeat_priest() -> void:
 func _run_flow(flow_id: String, env: Dictionary, src: String, ctrl: String) -> void:
 	var res: Dictionary = _client.trigger_flow(flow_id, env, src, ctrl, _next_seed())
 	if res.has("_error"):
-		_set_status("执行 %s 失败：%s" % [flow_id, str(res["_error"])], Color(0.95, 0.48, 0.42))
+		_set_status("执行 %s 失败：%s" % [flow_id, str(res["_error"])], Color(0.96, 0.48, 0.42))
+		return
+	# If debug flow didn't open a new modal interaction, refresh the investigation action window so new map/enemies sync immediately!
+	var vs_chk: Dictionary = _client.fetch_view_state()
+	var pend_var: Variant = vs_chk.get("pending_interaction", null)
+	if pend_var is Dictionary and str((pend_var as Dictionary).get("prompt", "")) == "investigation_action_window":
+		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+		_set_status("调试指令完成 · 行动窗已同步更新", Color(0.62, 0.90, 0.72))
+		_refresh_view()
 		return
 	_auto_continue_turn_loop(false, "%s→%s" % [flow_id, str(res.get("status", "ok"))])
 
 
-func _select_card(card_id: String) -> void:
-	_selected_card_id = card_id
-	_render_card_inspector()
+func _compact_test_summary(raw: String, ok: bool) -> String:
+	var icon: String = "✔ " if ok else "✘ "
+	var compact: String = raw
+	compact = compact.replace("investigation · intellect", "调查")
+	compact = compact.replace("fight · combat", "搏斗")
+	compact = compact.replace("evade · agility", "躲避")
+	compact = compact.replace("treachery · willpower", "意志")
+	compact = compact.replace("treachery · agility", "敏捷")
+	compact = compact.replace("parley · intellect", "谈判")
+	compact = compact.replace("[elder_sign]", "[★旧印]")
+	compact = compact.replace("[auto_fail]", "[⊗大失败]")
+	compact = compact.replace("[skull]", "[☠骷髅]")
+	compact = compact.replace("[cultist]", "[☽异教]")
+	compact = compact.replace("[tablet]", "[▣石板]")
+	compact = compact.replace("基础", "")
+	compact = compact.replace(" 投入+0", "")
+	compact = compact.replace("混乱", "")
+	compact = compact.replace("总计 ", "")
+	compact = compact.replace("难度 ", "")
+	if compact.length() > 36:
+		compact = compact.substr(0, 35) + "…"
+	return icon + compact
 
 
 # =============================================================================
-# Visual Helpers
+# Lookup & Styling Helpers
 # =============================================================================
 
-func _make_panel(bg_color: Color, border_color: Color) -> PanelContainer:
-	var p: PanelContainer = PanelContainer.new()
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = bg_color
-	s.border_color = border_color
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.content_margin_left = 10
-	s.content_margin_right = 10
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	p.add_theme_stylebox_override("panel", s)
-	return p
+func _wire_card_hover(cw: CardWidget) -> void:
+	cw.card_hovered.connect(_on_card_hovered)
+	cw.card_unhovered.connect(_on_card_unhovered)
+	cw.card_right_clicked.connect(_on_card_right_clicked)
 
 
-func _section_label(text: String) -> Label:
-	var l: Label = Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 13)
-	l.modulate = Color(0.86, 0.78, 0.56)
-	return l
-
-
-func _add_drive_button(parent: Control, label_text: String, cb: Callable) -> void:
-	var btn: Button = Button.new()
-	btn.text = label_text
-	btn.pressed.connect(cb)
-	parent.add_child(btn)
-
-
-func _clear_children(node: Node) -> void:
-	for child: Node in node.get_children():
-		node.remove_child(child)
-		child.queue_free()
-
-
-func _render_last_test_banner() -> void:
-	var rem_var: Variant = _view_state.get("remembered", {})
-	var rem: Dictionary = rem_var as Dictionary if rem_var is Dictionary else {}
-	var txt: String = str(rem.get("last_skill_test", ""))
-	if txt == "":
-		_last_test_panel.visible = false
-		return
-	_last_test_panel.visible = true
-	var is_ok: bool = txt.contains("成功")
-	_last_test_label.text = ("✔ 上次检定：" if is_ok else "✘ 上次检定：") + txt
-	_last_test_label.modulate = Color(0.58, 0.94, 0.68) if is_ok else Color(0.98, 0.56, 0.52)
-
-
-func _find_enabled_window_entry_interaction_id(target_entry_id: String) -> String:
+func _active_player_window_id() -> String:
 	var pend_var: Variant = _view_state.get("pending_interaction", null)
 	if not (pend_var is Dictionary):
 		return ""
 	var pend: Dictionary = pend_var as Dictionary
 	var payload_var: Variant = pend.get("payload", {})
-	if not (payload_var is Dictionary):
-		return ""
-	var payload: Dictionary = payload_var as Dictionary
-	if str(payload.get("kind", "")) != "player_window":
-		return ""
-	var entries_var: Variant = payload.get("entries", [])
-	if not (entries_var is Array):
-		return ""
-	for item_var: Variant in entries_var as Array:
-		if item_var is Dictionary:
-			var e: Dictionary = item_var as Dictionary
-			if str(e.get("entry_id", "")) == target_entry_id and bool(e.get("enabled", false)):
-				return str(pend.get("interaction_id", ""))
+	if payload_var is Dictionary and str((payload_var as Dictionary).get("kind", "")) == "player_window":
+		return str(pend.get("interaction_id", ""))
 	return ""
 
 
-func _phase_label(raw: String) -> String:
-	match raw:
-		"SETUP":
-			return "准备阶段（选择难度）"
-		"SETUP_MULLIGAN":
-			return "准备阶段（起手调度）"
-		"INVESTIGATION", "":
-			return "调查阶段"
-		"ENEMY":
-			return "敌军阶段"
-		"UPKEEP":
-			return "补给阶段"
-		"MYTHOS":
-			return "神话阶段"
-		_:
-			return raw
-
-
-func _to_packed_strings(raw: Variant) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	if raw is Array:
-		for item: Variant in raw as Array:
-			out.append(str(item))
+func _enabled_window_entries() -> Dictionary:
+	var out: Dictionary = {}
+	var pend_var: Variant = _view_state.get("pending_interaction", null)
+	if not (pend_var is Dictionary):
+		return out
+	var payload_var: Variant = (pend_var as Dictionary).get("payload", {})
+	if not (payload_var is Dictionary):
+		return out
+	var payload: Dictionary = payload_var as Dictionary
+	if str(payload.get("kind", "")) != "player_window":
+		return out
+	for item_var: Variant in payload.get("entries", []) as Array:
+		if item_var is Dictionary:
+			var e: Dictionary = item_var as Dictionary
+			if bool(e.get("enabled", false)):
+				out[str(e.get("entry_id", ""))] = e
 	return out
+
+
+func _find_play_entry_for_card(card_id: String, enabled_map: Dictionary) -> String:
+	for eid_var: Variant in enabled_map.keys():
+		var e: Dictionary = enabled_map[eid_var] as Dictionary
+		if str(e.get("kind", "")) == "play" and str(e.get("card_id", "")) == card_id:
+			return str(eid_var)
+	return ""
+
+
+func _find_activate_entry_for_card(card_id: String, enabled_map: Dictionary) -> String:
+	for eid_var: Variant in enabled_map.keys():
+		var eid: String = str(eid_var)
+		var e: Dictionary = enabled_map[eid_var] as Dictionary
+		if eid.begins_with("activate:") and str(e.get("card_id", "")) == card_id:
+			return eid
+	return ""
+
+
+func _phase_short(key: String) -> String:
+	match key:
+		"MYTHOS":
+			return "Ⅰ 神话"
+		"INVESTIGATION":
+			return "Ⅱ 调查"
+		"ENEMY":
+			return "Ⅲ 敌军"
+		"UPKEEP":
+			return "Ⅳ 补给"
+		_:
+			return key
+
+
+func _add_stat_chip(parent: Control, bg: Color, border: Color, fg: Color) -> Label:
+	var p: PanelContainer = _make_styled_panel(bg, border, 1, 7, 8, 8, 3, 3)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(p)
+	var l: Label = Label.new()
+	l.add_theme_font_size_override("font_size", 12)
+	l.modulate = fg
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return l
+
+
+func _mini_section(txt: String) -> Label:
+	var l: Label = Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", 11)
+	l.modulate = Color(0.84, 0.76, 0.56)
+	return l
+
+
+func _make_styled_panel(
+	bg: Color,
+	border: Color,
+	bw: int = 1,
+	radius: int = 8,
+	ml: int = 8,
+	mr: int = 8,
+	mt: int = 6,
+	mb: int = 6
+) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = ml
+	s.content_margin_right = mr
+	s.content_margin_top = mt
+	s.content_margin_bottom = mb
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+
+func _make_hud_btn(txt: String, bg: Color, border: Color) -> Button:
+	var btn: Button = Button.new()
+	btn.text = txt
+	btn.add_theme_font_size_override("font_size", 12)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(7)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
+	btn.add_theme_stylebox_override("normal", s)
+	var sh: StyleBoxFlat = s.duplicate() as StyleBoxFlat
+	sh.bg_color = bg.lightened(0.15)
+	sh.border_color = border.lightened(0.15)
+	btn.add_theme_stylebox_override("hover", sh)
+	var sp: StyleBoxFlat = s.duplicate() as StyleBoxFlat
+	sp.bg_color = bg.darkened(0.10)
+	btn.add_theme_stylebox_override("pressed", sp)
+	var sd: StyleBoxFlat = s.duplicate() as StyleBoxFlat
+	sd.bg_color = Color(0.10, 0.11, 0.14, 0.65)
+	sd.border_color = Color(0.24, 0.26, 0.32, 0.65)
+	btn.add_theme_stylebox_override("disabled", sd)
+	btn.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	btn.add_theme_color_override("font_disabled_color", Color(0.46, 0.50, 0.56))
+	return btn
+
+
+func _clear_children(node: Node) -> void:
+	if node == null:
+		return
+	for ch: Node in node.get_children():
+		node.remove_child(ch)
+		ch.queue_free()

@@ -1,159 +1,350 @@
 class_name TabletopCatalog
 extends RefCounted
 
-## 正式牌桌展示字典：统一映射卡码、区域、交互提示、分支选项与能力 ID 到简中展示文本。
-## 优先覆盖《狂热之夜》（修订核心 01xxx），其余回退到 CardTextCatalog（2026 核心 12xxx）。
+## 正式牌桌展示字典：统一映射卡码、双面/横竖排、属性、区域、混乱标记、交互提示与能力文案。
+## 优先覆盖《狂热之夜》第一关《聚集》（011xx / 015xx），其余回退到 CardTextCatalog（2026 核心 12xxx）。
 
 const NOTZ_CARDS: Dictionary = {
 	"01104": {
 		"title": "聚集（剧本参考卡）",
+		"en": "The Gathering",
 		"type": "剧本参考",
-		"text": "标准面：[skull] -X（X 为你所在地点食尸鬼敌人数量）。[cultist] -1，若检定失败受到 1 点恐惧。[tablet] -2，若你所在地点有食尸鬼敌人受到 1 点伤害。",
+		"double_sided": true,
+		"landscape": false,
+		"accent": Color(0.55, 0.44, 0.78),
+		"text": "标准面：\n[skull] -X（X 为你所在地点食尸鬼敌人数量）。\n[cultist] -1，若检定失败，受到 1 点恐惧。\n[tablet] -2，若你所在地点有食尸鬼敌人，受到 1 点伤害。",
+		"back_text": "困难 / 专家面：更高惩罚与额外食尸鬼效果。",
 	},
 	"01105": {
 		"title": "密谋 1a · 怎么回事？",
+		"en": "What's Going On?!",
 		"type": "密谋",
-		"text": "推进时选择一项：所有调查员随机弃置 1 张手牌；或调查员队长承受 2 点恐惧。",
+		"double_sided": true,
+		"landscape": true,
+		"doom_threshold": 3,
+		"accent": Color(0.76, 0.30, 0.44),
+		"text": "毁灭阈值：3。\n推进（1b）时选择一项：\n• 所有调查员随机弃置 1 张手牌；\n• 或调查员队长承受 2 点恐惧。",
+		"back_text": "1b · 时光流逝：房门消失，客厅传来诡异的吟唱与刨土声。",
 	},
 	"01106": {
 		"title": "密谋 2a · 食尸鬼崛起",
+		"en": "Rise of the Ghouls",
 		"type": "密谋",
-		"text": "推进时从遭遇牌堆/弃牌堆搜寻并生成一名食尸鬼敌人。",
+		"double_sided": true,
+		"landscape": true,
+		"doom_threshold": 7,
+		"accent": Color(0.76, 0.30, 0.44),
+		"text": "毁灭阈值：7。\n推进（2b）时从遭遇牌堆/弃牌堆搜寻并生成一名食尸鬼敌人。",
+		"back_text": "2b · 地底回声：成群食尸鬼破土而出。",
 	},
 	"01107": {
 		"title": "密谋 3a · 它们出没了！",
+		"en": "They're Getting Out!",
 		"type": "密谋",
-		"text": "每回合结束时持续生成食尸鬼威胁；推进触发失败结局。",
+		"double_sided": true,
+		"landscape": true,
+		"doom_threshold": 10,
+		"accent": Color(0.84, 0.24, 0.32),
+		"text": "毁灭阈值：10。\n每回合结束持续滋生食尸鬼威胁；达到阈值触发失败结局（R3）。",
+		"back_text": "3b · 食尸鬼涌入阿卡姆街道。",
 	},
 	"01108": {
 		"title": "场景 1a · 受困",
+		"en": "Trapped",
 		"type": "场景",
-		"text": "推进：将置于一旁的走廊、阁楼、地下室、客厅放入场面，所有调查员移至走廊，并将书房移出游戏。",
+		"double_sided": true,
+		"landscape": true,
+		"clue_threshold": 2,
+		"accent": Color(0.28, 0.66, 0.86),
+		"text": "线索目标：2（单人）。\n推进（1b）：将置于一旁的走廊、阁楼、地下室、客厅放入场面，所有调查员移至走廊，并将书房移出游戏。",
+		"back_text": "1b · 地板上的暗门：掀开地毯，跃入泥泞走廊。",
 	},
 	"01109": {
 		"title": "场景 2a · 屏障",
+		"en": "The Barrier",
 		"type": "场景",
-		"text": "目标：回合结束时若调查员在走廊集齐足够线索，可推进场景。",
+		"double_sided": true,
+		"landscape": true,
+		"clue_threshold": 3,
+		"accent": Color(0.28, 0.66, 0.86),
+		"text": "线索目标：3（单人）。\n推进（2b）：揭示客厅、在客厅放置丽塔·钱特勒、在走廊生成食尸鬼祭司！",
+		"back_text": "2b · 破碎的封印：客厅门轰然开启，丽塔警告你食尸鬼祭司正在逼近。",
 	},
 	"01110": {
-		"title": "场景 3a · 怎么回事？",
+		"title": "场景 3a · 你做了什么？",
+		"en": "What Have You Done?",
 		"type": "场景",
-		"text": "目标：食尸鬼祭司被击败后立即推进。推进时决定是否听从丽塔烧毁房屋（R1 / R2）。",
+		"double_sided": true,
+		"landscape": true,
+		"clue_threshold": -1,
+		"accent": Color(0.92, 0.72, 0.32),
+		"text": "目标：击败食尸鬼祭司后立即推进。\n推进（3b）时决定是否听从丽塔烧毁房屋（结局 R1 / R2）。",
+		"back_text": "3b · 抉择时刻：付之一炬，还是保留诡异宅邸？",
 	},
 	"01111": {
 		"title": "书房",
+		"en": "Study",
 		"type": "地点",
-		"text": "起始地点。隐蔽值 2，初始线索 2。",
+		"double_sided": true,
+		"landscape": false,
+		"shroud": 2,
+		"printed_clues": 2,
+		"accent": Color(0.74, 0.58, 0.34),
+		"text": "隐蔽值 2 · 初始线索 2。\n书房的房门已经凭空消失，你必须寻找线索脱离此处。",
+		"back_text": "未揭示面：桌上堆满阿卡姆离奇失踪案的剪报与笔录。",
 	},
 	"01112": {
 		"title": "走廊",
+		"en": "Hallway",
 		"type": "地点",
-		"text": "连接阁楼、地下室与客厅。隐蔽值 1。",
+		"double_sided": true,
+		"landscape": false,
+		"shroud": 1,
+		"printed_clues": 0,
+		"accent": Color(0.56, 0.62, 0.74),
+		"text": "隐蔽值 1 · 初始线索 0。\n连接阁楼、地下室与客厅的中央枢纽。",
+		"back_text": "未揭示面：坠落泥泞走廊，木地板已化作湿冷泥土。",
 	},
 	"01113": {
 		"title": "阁楼",
+		"en": "Attic",
 		"type": "地点",
-		"text": "强制 —— 在你进入阁楼后：受到 1 点恐惧。",
+		"double_sided": true,
+		"landscape": false,
+		"shroud": 1,
+		"printed_clues": 2,
+		"accent": Color(0.52, 0.44, 0.72),
+		"text": "隐蔽值 1 · 初始线索 2 · 胜利 1。\n强制 —— 在你进入阁楼后：受到 1 点恐惧。",
+		"back_text": "未揭示面：楼上传来令人作呕的血腥与腐臭气息。",
 	},
 	"01114": {
 		"title": "地下室",
+		"en": "Cellar",
 		"type": "地点",
-		"text": "强制 —— 在你进入地下室后：受到 1 点伤害。",
+		"double_sided": true,
+		"landscape": false,
+		"shroud": 4,
+		"printed_clues": 2,
+		"accent": Color(0.68, 0.36, 0.30),
+		"text": "隐蔽值 4 · 初始线索 2 · 胜利 1。\n强制 —— 在你进入地下室后：受到 1 点伤害。",
+		"back_text": "未揭示面：漆黑的阶梯深处传来利爪抓挠声。",
 	},
 	"01115": {
 		"title": "客厅",
+		"en": "Parlor",
 		"type": "地点",
-		"text": "行动：撤退。行动：与丽塔·钱特勒谈判（智力 4）。",
+		"double_sided": true,
+		"landscape": false,
+		"shroud": 2,
+		"printed_clues": 0,
+		"accent": Color(0.36, 0.70, 0.56),
+		"text": "隐蔽值 2 · 初始线索 0。\n行动：撤退（逃离宅邸）。\n行动：与丽塔·钱特勒谈判（智力 4），成功后控制丽塔。",
+		"back_text": "未揭示面：被神秘屏障封锁的客厅。",
 	},
 	"01116": {
 		"title": "食尸鬼祭司",
+		"en": "Ghoul Priest",
 		"type": "敌人 · 精英",
-		"text": "食尸鬼 · 怪物 · 类人。生命 5，胜利 2。猎手，反击。",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 4,
+		"health": 5,
+		"evade": 4,
+		"enemy_damage": 2,
+		"enemy_horror": 2,
+		"accent": Color(0.92, 0.24, 0.24),
+		"text": "食尸鬼 · 怪物 · 类人 · 精英。胜利 2。\n战力 4 / 生命 5 / 躲避 4 · 攻击 2 伤 2 恐。\n猎手，反击。击败它即可推进场景 3a！",
 	},
 	"01117": {
 		"title": "丽塔·钱特勒",
-		"type": "支援 · 剧情",
-		"text": "同地点的调查员攻击怪物敌人时 +1 战力；攻击命中可额外造成 1 点伤害。",
+		"en": "Lita Chantler",
+		"type": "支援 · 剧情盟友",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 0,
+		"health": 3,
+		"sanity": 3,
+		"accent": Color(0.88, 0.72, 0.36),
+		"text": "生命 3 / 神智 3。\n同地点的调查员攻击怪物敌人时 +1 战力；攻击命中时可额外造成 1 点伤害。",
 	},
 	"01118": {
 		"title": "血肉吞噬者",
-		"type": "敌人",
-		"text": "生成 —— 已揭示的阁楼。",
+		"en": "Flesh-Eater",
+		"type": "敌人 · 食尸鬼",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 4,
+		"health": 4,
+		"evade": 1,
+		"enemy_damage": 1,
+		"enemy_horror": 2,
+		"accent": Color(0.82, 0.30, 0.26),
+		"text": "生成 —— 已揭示的阁楼。胜利 1。\n战力 4 / 生命 4 / 躲避 1 · 攻击 1 伤 2 恐。",
 	},
 	"01160": {
 		"title": "食尸鬼爪牙",
+		"en": "Ghoul Minion",
 		"type": "敌人 · 食尸鬼",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 2,
+		"health": 2,
+		"evade": 2,
+		"enemy_damage": 1,
+		"enemy_horror": 1,
+		"accent": Color(0.80, 0.32, 0.28),
 		"text": "战力 2 / 生命 2 / 躲避 2 · 攻击 1 伤 1 恐。",
 	},
 	"01161": {
 		"title": "贪婪食尸鬼",
+		"en": "Ravenous Ghoul",
 		"type": "敌人 · 食尸鬼",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 3,
+		"health": 3,
+		"evade": 3,
+		"enemy_damage": 1,
+		"enemy_horror": 1,
+		"accent": Color(0.84, 0.28, 0.26),
 		"text": "战力 3 / 生命 3 / 躲避 3 · 攻击 1 伤 1 恐。",
 	},
 	"01162": {
 		"title": "紧抓之手",
+		"en": "Grasping Hands",
 		"type": "诡计 · 遭遇",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.68, 0.26, 0.42),
 		"text": "显现 —— 进行敏捷（3）检定，每失败 1 点受到 1 点伤害。",
 	},
 	"01163": {
 		"title": "腐烂残骸",
+		"en": "Rotting Remains",
 		"type": "诡计 · 遭遇",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.58, 0.28, 0.68),
 		"text": "显现 —— 进行意志（3）检定，每失败 1 点受到 1 点恐惧。",
 	},
 	"01166": {
 		"title": "古老的邪恶",
+		"en": "Ancient Evils",
 		"type": "诡计 · 遭遇",
-		"text": "显现 —— 在当前密谋上放置 1 个毁灭标记（若达阈值将立即推进密谋）。",
-	},
-	"01525": {
-		"title": "猛击",
-		"type": "技能",
-		"text": "投入战斗检定：+1 战力（检定成功额外造成伤害）。",
-	},
-	"01538": {
-		"title": "推理",
-		"type": "技能",
-		"text": "投入调查检定：+1 智力（检定成功额外发现线索）。",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.72, 0.20, 0.34),
+		"text": "显现 —— 在当前密谋上放置 1 个毁灭标记（若达到阈值将立即推进密谋）。",
 	},
 	"01501": {
 		"title": "罗兰·班克斯",
+		"en": "Roland Banks",
 		"type": "调查员 · 守卫者",
+		"double_sided": true,
+		"landscape": true,
+		"health": 9,
+		"sanity": 5,
+		"willpower": 3,
+		"intellect": 3,
+		"combat": 4,
+		"agility": 2,
+		"accent": Color(0.28, 0.56, 0.86),
 		"text": "意志 3 / 智力 3 / 战力 4 / 敏捷 2 · 生命 9 / 神智 5。\n反应（每轮限一次）：在你击败一名敌人后，在你的地点发现 1 个线索。\n旧印：+X（X 为你所在地点上的线索数）。",
+		"back_text": "联邦探员：牌组构筑规则与背景故事。",
 	},
 	"01516": {
 		"title": ".45 自动手枪",
+		"en": ".45 Automatic",
 		"type": "支援 · 武器",
-		"text": "使用（4 发弹药）。行动：花费 1 弹药进行攻击，本次攻击 +1 战力且 +1 伤害。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 4,
+		"accent": Color(0.28, 0.56, 0.86),
+		"text": "费用 4 · 道具 · 武器 · 枪械 · 使用（4 发弹药）。\n行动：花费 1 弹药进行攻击，本次攻击 +1 战力且额外造成 +1 伤害。",
 	},
 	"01521": {
 		"title": "看门狗",
+		"en": "Guard Dog",
 		"type": "支援 · 盟友",
-		"text": "生命 3 / 神智 1。反应：因敌人攻击将伤害分配到看门狗时，对该敌人造成 1 点伤害。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 3,
+		"health": 3,
+		"sanity": 1,
+		"accent": Color(0.28, 0.56, 0.86),
+		"text": "费用 3 · 盟友 · 生物 · 生命 3 / 神智 1。\n反应：因敌人攻击将伤害分配到看门狗时，对该敌人造成 1 点伤害。",
 	},
 	"01522": {
 		"title": "证据！",
+		"en": "Evidence!",
 		"type": "事件 · 快速",
-		"text": "快速。在你击败一名敌人后打出：在你的地点发现 1 个线索。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 1,
+		"accent": Color(0.28, 0.56, 0.86),
+		"text": "费用 1 · 快速。在你击败一名敌人后打出：在你的地点发现 1 个线索。",
+	},
+	"01525": {
+		"title": "猛击",
+		"en": "Vicious Blow",
+		"type": "技能",
+		"double_sided": false,
+		"landscape": false,
+		"cost": -1,
+		"accent": Color(0.28, 0.56, 0.86),
+		"text": "技能牌（投入战力 +1）。\n若本次战斗检定成功，攻击额外造成 +1 伤害。",
 	},
 	"01533": {
 		"title": "米兰·克里斯托弗博士",
+		"en": "Dr. Milan Christopher",
 		"type": "支援 · 盟友",
-		"text": "生命 1 / 神智 2。你 +1 智力。\n反应：在你成功调查后，获得 1 点资源。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 4,
+		"health": 1,
+		"sanity": 2,
+		"accent": Color(0.86, 0.62, 0.22),
+		"text": "费用 4 · 盟友 · 密斯卡托尼克 · 生命 1 / 神智 2。\n持续：你 +1 智力。\n反应：在你成功调查后，获得 1 点资源。",
 	},
 	"01537": {
 		"title": "灵机一动",
+		"en": "Working a Hunch",
 		"type": "事件 · 快速",
-		"text": "快速。仅限你的回合打出：在你的地点发现 1 个线索。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 2,
+		"accent": Color(0.86, 0.62, 0.22),
+		"text": "费用 2 · 快速。仅限你的回合打出：在你的地点发现 1 个线索。",
+	},
+	"01539": {
+		"title": "推理",
+		"en": "Deduction",
+		"type": "技能",
+		"double_sided": false,
+		"landscape": false,
+		"cost": -1,
+		"accent": Color(0.86, 0.62, 0.22),
+		"text": "技能牌（投入智力 +1）。\n若本次调查检定成功，在你的地点额外发现 1 个线索。",
 	},
 	"01564": {
 		"title": "飞蛾扑火",
+		"en": "Drawn to the Flame",
 		"type": "事件",
-		"text": "抽取遭遇牌堆顶部的 1 张卡牌，然后发现你所在地区的 2 个线索。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 0,
+		"accent": Color(0.62, 0.36, 0.82),
+		"text": "费用 0。抽取遭遇牌堆顶部的 1 张卡牌，然后发现你所在地点的 2 个线索。",
 	},
 	"01588": {
 		"title": "紧急储备",
+		"en": "Emergency Cache",
 		"type": "事件",
-		"text": "获得 3 点资源。",
+		"double_sided": false,
+		"landscape": false,
+		"cost": 0,
+		"accent": Color(0.60, 0.62, 0.66),
+		"text": "费用 0 · 补给。获得 3 点资源。",
 	},
 }
 
@@ -169,8 +360,8 @@ const ZONE_LABELS: Dictionary = {
 	"collection": "收藏盒",
 	"victory_display": "胜利展示区",
 	"removed_from_game": "移出游戏",
-	"investigator_deck": "牌堆",
-	"investigator_discard": "弃牌堆",
+	"investigator_deck": "玩家牌堆",
+	"investigator_discard": "玩家弃牌堆",
 	"encounter_deck": "遭遇牌堆",
 	"encounter_discard": "遭遇弃牌堆",
 	"limbo": "结算中",
@@ -178,17 +369,17 @@ const ZONE_LABELS: Dictionary = {
 }
 
 const PROMPT_LABELS: Dictionary = {
-	"picked_difficulty": "选择战役难度",
+	"picked_difficulty": "选择战役难度 · 组装混乱袋",
 	"agenda_choice": "密谋 1a 推进抉择",
-	"res_choice": "场景 3a 结局抉择",
+	"res_choice": "场景 3a · 最终抉择",
 	"assign_horror": "分配恐惧",
 	"assign_damage": "分配伤害",
 	"deal_shares": "分配伤害 / 恐惧",
 	"clue_shares": "分摊线索",
 	"pay_contrib": "共付资源分摊",
-	"slot_exact_cover": "槽位超占：选择弃置的支援",
-	"mulligan_cards": "起始手牌调度（Mulligan）：勾选需要重抽并洗回牌堆的手牌",
-	"commit_cards": "技能检定（ST.2）：投入手牌提升技能值（每张 +1，可选）",
+	"slot_exact_cover": "槽位超占 · 选择弃置支援",
+	"mulligan_cards": "起始手牌调度（Mulligan）",
+	"commit_cards": "技能检定 · 投入手牌（ST.2）",
 	"picked_enemy": "选择目标敌人",
 	"upgrade_action": "幕间经验升级",
 	"investigation_action_window": "调查阶段 · 行动窗",
@@ -212,26 +403,33 @@ const OPTION_LABELS: Dictionary = {
 	"skip": "跳过",
 }
 
+const DIFFICULTY_DESCS: Dictionary = {
+	"easy": "温和开局：含 2×+1、3×0、3×-1、2×-2 等 16 枚标记，适合熟悉节奏。",
+	"standard": "官方推荐体验：+1、2×0、3×-1、2×-2、-3、-4 及 6 枚符号标记（共 16 枚）。",
+	"hard": "高压调查：3×0、2×-1、3×-2、2×-3、-4、-5 及严苛符号标记（共 17 枚）。",
+	"expert": "噩梦试炼：无 +1，含 -6 与 -8 致命惩罚，每一步都需精算投入。",
+}
+
 const ABILITY_LABELS: Dictionary = {
-	"01533:reaction:0": "米兰·克里斯托弗博士 [反应] · 调查成功获得 1 点资源",
-	"01501:reaction:0": "罗兰·班克斯 [反应] · 击败敌人后在当前地点发现 1 个线索",
-	"01521:reaction:0": "看门狗 [反应] · 受击时对攻击敌人造成 1 点伤害",
-	"01522:play:0": "证据！[快速] · 击败敌人后发现 1 个线索",
-	"01588:play:0": "打出 紧急储备 · 获得 3 点资源",
-	"01537:play:0": "打出 灵机一动 [快速] · 发现 1 个线索",
+	"01533:reaction:0": "米兰博士 [反应] · 成功调查后获得 1 资源",
+	"01501:reaction:0": "罗兰·班克斯 [反应] · 击败敌人后发现 1 线索",
+	"01521:reaction:0": "看门狗 [反应] · 受击时反击 1 点伤害",
+	"01522:play:0": "证据！[快速] · 击败敌人后发现 1 线索",
+	"01588:play:0": "紧急储备 · 获得 3 点资源",
+	"01537:play:0": "灵机一动 [快速] · 发现 1 个线索",
 	"action:investigate": "调查当前地点",
 	"action:move": "移动至相邻地点",
-	"action:move_blocked": "移动（受困：需先推进场景 1a 展开相连房间）",
+	"action:move_blocked": "移动（受困：先推进场景 1a）",
 	"action:fight": "攻击当前地点敌人",
 	"action:evade": "躲避交战敌人",
 	"action:engage": "与敌人交战",
 	"action:advance_act": "推进当前场景",
-	"action:advance_01108": "推进场景 1a · 受困（花费 2 线索，展开房屋）",
-	"action:advance_01109": "推进场景 2a · 屏障（花费 3 线索，召唤祭司）",
-	"01516:action:0": ".45 自动手枪 [行动] · 消耗 1 弹药攻击（+1战力/+1伤害）",
-	"01115:action:0": "客厅 [行动] · 撤退",
+	"action:advance_01108": "推进场景 1a · 受困（花费 2 线索）",
+	"action:advance_01109": "推进场景 2a · 屏障（花费 3 线索）",
+	"01516:action:0": ".45 自动手枪 · 消耗 1 弹药射击（+1战力/+1伤）",
+	"01115:action:0": "客厅 [行动] · 撤退逃离",
 	"01115:action:1": "客厅 [谈判] · 与丽塔·钱特勒谈判（智力 4）",
-	"01564:play:0": "打出 飞蛾扑火 · 抽 1 张遭遇牌并发现 2 线索",
+	"01564:play:0": "飞蛾扑火 · 抽 1 遭遇并发现 2 线索",
 	"action:draw": "抽取 1 张卡牌",
 	"action:gain_resource": "获得 1 点资源",
 }
@@ -243,8 +441,32 @@ const RESOURCE_LABELS: Dictionary = {
 	"clue_shares": "线索",
 	"resource": "资源",
 	"ammo": "弹药",
+	"doom": "毁灭",
 	"cancel_damage_horror": "取消伤害/恐惧",
 }
+
+
+static func card_info(definition_id: String) -> Dictionary:
+	if NOTZ_CARDS.has(definition_id):
+		return NOTZ_CARDS[definition_id] as Dictionary
+	return {}
+
+
+static func is_landscape(definition_id: String) -> bool:
+	var info: Dictionary = card_info(definition_id)
+	return bool(info.get("landscape", false))
+
+
+static func is_double_sided(definition_id: String) -> bool:
+	var info: Dictionary = card_info(definition_id)
+	return bool(info.get("double_sided", false))
+
+
+static func card_accent(definition_id: String) -> Color:
+	var info: Dictionary = card_info(definition_id)
+	if info.has("accent"):
+		return info["accent"] as Color
+	return Color(0.58, 0.50, 0.36)
 
 
 static func card_title(definition_id: String, fallback_id: String = "") -> String:
@@ -256,6 +478,11 @@ static func card_title(definition_id: String, fallback_id: String = "") -> Strin
 		if zh_title != "" and zh_title != definition_id:
 			return zh_title
 	return fallback_id if fallback_id != "" else definition_id
+
+
+static func card_en_title(definition_id: String) -> String:
+	var info: Dictionary = card_info(definition_id)
+	return str(info.get("en", ""))
 
 
 static func card_type_label(definition_id: String, raw_type: String = "") -> String:
@@ -285,13 +512,81 @@ static func card_type_label(definition_id: String, raw_type: String = "") -> Str
 			return raw_type
 
 
-static func card_text(definition_id: String) -> String:
+static func card_text(definition_id: String, back_face: bool = false) -> String:
 	if NOTZ_CARDS.has(definition_id):
 		var entry: Dictionary = NOTZ_CARDS[definition_id] as Dictionary
+		if back_face and entry.has("back_text"):
+			return str(entry["back_text"])
 		return str(entry.get("text", ""))
 	if definition_id != "":
-		return CardTextCatalog.to_bbcode(CardTextCatalog.display_text(StringName(definition_id), false))
+		return CardTextCatalog.to_bbcode(CardTextCatalog.display_text(StringName(definition_id), back_face))
 	return ""
+
+
+static func card_cost(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("cost", -1))
+
+
+static func card_shroud(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("shroud", -1))
+
+
+static func card_health(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("health", 0))
+
+
+static func card_sanity(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("sanity", 0))
+
+
+static func doom_threshold(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("doom_threshold", 0))
+
+
+static func clue_threshold(definition_id: String) -> int:
+	var info: Dictionary = card_info(definition_id)
+	return int(info.get("clue_threshold", -1))
+
+
+static func chaos_token_meta(token_str: String) -> Dictionary:
+	match token_str:
+		"elder_sign":
+			return {"glyph": "★", "name": "旧印", "bg": Color(0.14, 0.42, 0.56), "border": Color(0.46, 0.88, 0.96)}
+		"auto_fail":
+			return {"glyph": "⊗", "name": "自动失败", "bg": Color(0.58, 0.10, 0.12), "border": Color(0.98, 0.34, 0.30)}
+		"skull":
+			return {"glyph": "☠", "name": "骷髅", "bg": Color(0.32, 0.22, 0.28), "border": Color(0.86, 0.64, 0.72)}
+		"cultist":
+			return {"glyph": "☽", "name": "异教徒", "bg": Color(0.16, 0.32, 0.24), "border": Color(0.48, 0.84, 0.62)}
+		"tablet":
+			return {"glyph": "▣", "name": "石板", "bg": Color(0.26, 0.28, 0.38), "border": Color(0.68, 0.72, 0.90)}
+		"elder_thing":
+			return {"glyph": "✶", "name": "古神", "bg": Color(0.34, 0.22, 0.44), "border": Color(0.80, 0.56, 0.94)}
+		"+1", "1":
+			return {"glyph": "+1", "name": "+1", "bg": Color(0.18, 0.38, 0.24), "border": Color(0.54, 0.90, 0.64)}
+		"0":
+			return {"glyph": "0", "name": "0", "bg": Color(0.24, 0.27, 0.32), "border": Color(0.72, 0.76, 0.82)}
+		_:
+			return {"glyph": token_str, "name": token_str, "bg": Color(0.26, 0.20, 0.18), "border": Color(0.78, 0.60, 0.42)}
+
+
+static func skill_zh(skill: String) -> String:
+	match skill:
+		"willpower":
+			return "意志"
+		"intellect":
+			return "智力"
+		"combat":
+			return "战力"
+		"agility":
+			return "敏捷"
+		_:
+			return skill
 
 
 static func zone_label(zone: String) -> String:
@@ -305,7 +600,7 @@ static func prompt_label(prompt: String) -> String:
 		return str(PROMPT_LABELS[prompt])
 	if prompt.begins_with("response_window:"):
 		var timing: String = prompt.trim_prefix("response_window:")
-		return "时点响应窗 · %s" % timing_label(timing)
+		return "时点响应 · %s" % timing_label(timing)
 	if prompt.begins_with("player_window:"):
 		return "玩家窗口 · %s" % prompt.trim_prefix("player_window:")
 	return prompt
@@ -314,11 +609,11 @@ static func prompt_label(prompt: String) -> String:
 static func timing_label(raw: String) -> String:
 	match raw:
 		"after_seq.skill_test_determine_success":
-			return "技能检定判定成功后"
+			return "技能检定成功后"
 		"after_seq.effect.defeat":
-			return "卡牌被击败后"
+			return "击败敌人后"
 		"when_seq.effect.deal":
-			return "伤害/恐惧将承时"
+			return "即将承受伤害/恐惧"
 		"after_seq.effect.move":
 			return "移动完成后"
 		_:
@@ -329,6 +624,10 @@ static func option_label(option_id: String, fallback_label: String = "") -> Stri
 	if OPTION_LABELS.has(option_id):
 		return str(OPTION_LABELS[option_id])
 	return fallback_label if fallback_label != "" else option_id
+
+
+static func difficulty_desc(option_id: String) -> String:
+	return str(DIFFICULTY_DESCS.get(option_id, ""))
 
 
 static func ability_label(ability_id: String, card_id: String, view_state: Dictionary, fallback_label: String = "") -> String:
@@ -376,11 +675,11 @@ static func entry_kind_label(kind: String) -> String:
 		"basic_action":
 			return "基础行动"
 		"action":
-			return "行动能力"
+			return "行动"
 		"play":
-			return "打出卡牌"
+			return "打出"
 		"free":
-			return "免费能力"
+			return "免费"
 		"reaction":
 			return "反应"
 		"forced":
@@ -406,8 +705,8 @@ static func disabled_reason_label(reason: String) -> String:
 		"condition_not_met":
 			return "条件未满足"
 		"limit_reached":
-			return "次数已达上限"
+			return "本轮次数已用尽"
 		"disabled":
-			return "已禁用"
+			return "暂不可用"
 		_:
 			return reason

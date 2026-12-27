@@ -32,3 +32,6 @@ arkham_rules/target/
 
 # Built GDExtension binaries (run scripts/install-gdext.sh)
 addons/arkham_rules/bin/
+
+# Downloaded ArkhamDB card images (run tools/fetch_arkhamdb_images.ps1 or auto-cached in-game)
+assets/cards/

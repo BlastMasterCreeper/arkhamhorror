@@ -1,0 +1,418 @@
+class_name CardWidget
+extends Control
+
+## 可复用的 2D 卡牌实体组件：承载 ArkhamDB 英文实拍卡面、圆角阴影框、可交互高亮光环、
+## 角落标记徽章（线索/毁灭/弹药/伤害/恐惧/选中）、中文底栏与直操快捷按钮。
+
+signal card_clicked(card_id: String, definition_id: String)
+signal card_right_clicked(card_id: String, definition_id: String)
+signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
+signal card_unhovered(card_id: String)
+signal action_badge_pressed(entry_id: String)
+
+var card_id: String = ""
+var definition_id: String = ""
+var back_face: bool = false
+var is_exhausted: bool = false
+var is_selected: bool = false
+var is_glowing: bool = false
+var glow_color: Color = Color(0.95, 0.78, 0.34)
+var hover_lift_px: float = 0.0
+var hover_scale: float = 1.0
+var show_zh_ribbon: bool = true
+
+var _art_cache: CardArtCache = null
+var _shadow_panel: Panel
+var _frame_panel: PanelContainer
+var _art_rect: TextureRect
+var _fallback_box: VBoxContainer
+var _fallback_title: Label
+var _fallback_type: Label
+var _zh_ribbon: PanelContainer
+var _zh_label: Label
+var _exhausted_stamp: Label
+var _top_left_badge: PanelContainer
+var _top_left_lbl: Label
+var _top_right_badge: PanelContainer
+var _top_right_lbl: Label
+var _bottom_badges: HBoxContainer
+var _action_bar: HBoxContainer
+var _pulse_time: float = 0.0
+var _base_pos: Vector2 = Vector2.ZERO
+var _hovered: bool = false
+var _hover_tween: Tween = null
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_build_visuals()
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
+	resized.connect(_on_resized)
+	_refresh_visual_state()
+
+
+func _process(delta: float) -> void:
+	if is_glowing or is_selected:
+		_pulse_time += delta * 3.4
+		var pulse: float = 0.72 + 0.28 * sin(_pulse_time)
+		var col: Color = Color(0.98, 0.84, 0.32) if is_selected else glow_color
+		var style: StyleBoxFlat = _frame_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		if style != null:
+			style.border_color = Color(col.r, col.g, col.b, pulse)
+			style.shadow_color = Color(col.r, col.g, col.b, 0.42 * pulse)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			card_clicked.emit(card_id, definition_id)
+			accept_event()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			card_right_clicked.emit(card_id, definition_id)
+			accept_event()
+
+
+func setup(
+	p_card_id: String,
+	p_definition_id: String,
+	p_art_cache: CardArtCache,
+	p_size: Vector2,
+	p_back_face: bool = false,
+	p_show_zh_ribbon: bool = true
+) -> void:
+	card_id = p_card_id
+	definition_id = p_definition_id
+	_art_cache = p_art_cache
+	back_face = p_back_face
+	show_zh_ribbon = p_show_zh_ribbon
+	custom_minimum_size = p_size
+	size = p_size
+	pivot_offset = p_size * 0.5
+	if _art_cache != null and not _art_cache.texture_loaded.is_connected(_on_cache_texture_loaded):
+		_art_cache.texture_loaded.connect(_on_cache_texture_loaded)
+	if is_inside_tree():
+		_refresh_visual_state()
+
+
+func set_visual_flags(p_glowing: bool, p_glow_color: Color, p_selected: bool = false, p_exhausted: bool = false) -> void:
+	is_glowing = p_glowing
+	glow_color = p_glow_color
+	is_selected = p_selected
+	is_exhausted = p_exhausted
+	if is_inside_tree():
+		_apply_border_and_exhaust()
+
+
+func set_corner_badges(top_left_text: String, top_left_bg: Color, top_right_text: String, top_right_bg: Color) -> void:
+	if not is_inside_tree():
+		return
+	if top_left_text != "":
+		_top_left_badge.visible = true
+		_top_left_lbl.text = top_left_text
+		_style_pill(_top_left_badge, top_left_bg, top_left_bg.lightened(0.45))
+	else:
+		_top_left_badge.visible = false
+
+	if top_right_text != "":
+		_top_right_badge.visible = true
+		_top_right_lbl.text = top_right_text
+		_style_pill(_top_right_badge, top_right_bg, top_right_bg.lightened(0.45))
+	else:
+		_top_right_badge.visible = false
+
+
+func set_bottom_tokens(badges: Array[Dictionary]) -> void:
+	if not is_inside_tree():
+		return
+	for ch: Node in _bottom_badges.get_children():
+		_bottom_badges.remove_child(ch)
+		ch.queue_free()
+	for b: Dictionary in badges:
+		var pill: PanelContainer = PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bg: Color = b.get("bg", Color(0.18, 0.20, 0.26, 0.94)) as Color
+		var bd: Color = b.get("border", Color(0.75, 0.65, 0.42)) as Color
+		_style_pill(pill, bg, bd)
+		var lbl: Label = Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.text = str(b.get("text", ""))
+		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.modulate = b.get("fg", Color(0.98, 0.96, 0.92)) as Color
+		pill.add_child(lbl)
+		_bottom_badges.add_child(pill)
+
+
+func set_action_pills(actions: Array[Dictionary]) -> void:
+	if not is_inside_tree():
+		return
+	for ch: Node in _action_bar.get_children():
+		_action_bar.remove_child(ch)
+		ch.queue_free()
+	_action_bar.visible = not actions.is_empty()
+	for act: Dictionary in actions:
+		var entry_id: String = str(act.get("entry_id", ""))
+		var label_txt: String = str(act.get("label", ""))
+		var bg: Color = act.get("bg", Color(0.18, 0.48, 0.36, 0.95)) as Color
+		var btn: Button = Button.new()
+		btn.text = label_txt
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var st: StyleBoxFlat = StyleBoxFlat.new()
+		st.bg_color = bg
+		st.border_color = bg.lightened(0.42)
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(10)
+		st.content_margin_left = 8
+		st.content_margin_right = 8
+		st.content_margin_top = 2
+		st.content_margin_bottom = 2
+		btn.add_theme_stylebox_override("normal", st)
+		var st_h: StyleBoxFlat = st.duplicate() as StyleBoxFlat
+		st_h.bg_color = bg.lightened(0.16)
+		btn.add_theme_stylebox_override("hover", st_h)
+		btn.add_theme_stylebox_override("pressed", st)
+		btn.add_theme_color_override("font_color", Color(0.98, 0.97, 0.93))
+		btn.pressed.connect(func() -> void: action_badge_pressed.emit(entry_id))
+		_action_bar.add_child(btn)
+
+
+func _build_visuals() -> void:
+	_shadow_panel = Panel.new()
+	_shadow_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shadow_panel.offset_left = 3
+	_shadow_panel.offset_top = 5
+	_shadow_panel.offset_right = 3
+	_shadow_panel.offset_bottom = 5
+	_shadow_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh: StyleBoxFlat = StyleBoxFlat.new()
+	sh.bg_color = Color(0.0, 0.0, 0.0, 0.55)
+	sh.set_corner_radius_all(9)
+	_shadow_panel.add_theme_stylebox_override("panel", sh)
+	add_child(_shadow_panel)
+
+	_frame_panel = PanelContainer.new()
+	_frame_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame_panel.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var fs: StyleBoxFlat = StyleBoxFlat.new()
+	fs.bg_color = Color(0.10, 0.09, 0.08)
+	fs.border_color = Color(0.38, 0.34, 0.26)
+	fs.set_border_width_all(2)
+	fs.set_corner_radius_all(8)
+	fs.content_margin_left = 2
+	fs.content_margin_right = 2
+	fs.content_margin_top = 2
+	fs.content_margin_bottom = 2
+	_frame_panel.add_theme_stylebox_override("panel", fs)
+	add_child(_frame_panel)
+
+	var inner: Control = Control.new()
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.clip_contents = true
+	_frame_panel.add_child(inner)
+
+	_art_rect = TextureRect.new()
+	_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_art_rect)
+
+	_fallback_box = VBoxContainer.new()
+	_fallback_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fallback_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_fallback_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_fallback_box)
+
+	_fallback_type = Label.new()
+	_fallback_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fallback_type.add_theme_font_size_override("font_size", 11)
+	_fallback_type.modulate = Color(0.84, 0.72, 0.48)
+	_fallback_type.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fallback_box.add_child(_fallback_type)
+
+	_fallback_title = Label.new()
+	_fallback_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fallback_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fallback_title.add_theme_font_size_override("font_size", 14)
+	_fallback_title.modulate = Color(0.95, 0.92, 0.84)
+	_fallback_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fallback_box.add_child(_fallback_title)
+
+	# Bottom Chinese title strip
+	_zh_ribbon = PanelContainer.new()
+	_zh_ribbon.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_zh_ribbon.offset_top = -23
+	_zh_ribbon.offset_bottom = 0
+	_zh_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rs: StyleBoxFlat = StyleBoxFlat.new()
+	rs.bg_color = Color(0.05, 0.06, 0.09, 0.84)
+	rs.content_margin_left = 4
+	rs.content_margin_right = 4
+	rs.content_margin_top = 2
+	rs.content_margin_bottom = 2
+	_zh_ribbon.add_theme_stylebox_override("panel", rs)
+	inner.add_child(_zh_ribbon)
+
+	_zh_label = Label.new()
+	_zh_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zh_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_zh_label.add_theme_font_size_override("font_size", 11)
+	_zh_label.modulate = Color(0.96, 0.93, 0.82)
+	_zh_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zh_ribbon.add_child(_zh_label)
+
+	# Exhausted overlay tag
+	_exhausted_stamp = Label.new()
+	_exhausted_stamp.set_anchors_preset(Control.PRESET_CENTER)
+	_exhausted_stamp.text = "横置"
+	_exhausted_stamp.add_theme_font_size_override("font_size", 14)
+	_exhausted_stamp.modulate = Color(0.98, 0.82, 0.42, 0.95)
+	_exhausted_stamp.visible = false
+	_exhausted_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_exhausted_stamp)
+
+	# Corner overlay badges (neatly tucked inside corners so neighboring cards never collide)
+	_top_left_badge = PanelContainer.new()
+	_top_left_badge.position = Vector2(3, 3)
+	_top_left_badge.visible = false
+	_top_left_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_top_left_badge)
+	_top_left_lbl = Label.new()
+	_top_left_lbl.add_theme_font_size_override("font_size", 11)
+	_top_left_lbl.modulate = Color(0.98, 0.96, 0.90)
+	_top_left_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_left_badge.add_child(_top_left_lbl)
+
+	_top_right_badge = PanelContainer.new()
+	_top_right_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_top_right_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_top_right_badge.offset_right = -3
+	_top_right_badge.offset_top = 3
+	_top_right_badge.visible = false
+	_top_right_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_top_right_badge)
+	_top_right_lbl = Label.new()
+	_top_right_lbl.add_theme_font_size_override("font_size", 11)
+	_top_right_lbl.modulate = Color(0.98, 0.96, 0.90)
+	_top_right_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_right_badge.add_child(_top_right_lbl)
+
+	_bottom_badges = HBoxContainer.new()
+	_bottom_badges.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bottom_badges.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bottom_badges.offset_top = -48
+	_bottom_badges.offset_bottom = -25
+	_bottom_badges.add_theme_constant_override("separation", 4)
+	_bottom_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bottom_badges)
+
+	_action_bar = HBoxContainer.new()
+	_action_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_action_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_action_bar.offset_top = 4
+	_action_bar.offset_bottom = 28
+	_action_bar.add_theme_constant_override("separation", 4)
+	_action_bar.visible = false
+	add_child(_action_bar)
+
+
+func _refresh_visual_state() -> void:
+	var title: String = TabletopCatalog.card_title(definition_id, card_id)
+	_fallback_title.text = title
+	_fallback_type.text = TabletopCatalog.card_type_label(definition_id, "")
+	_zh_label.text = title
+	_zh_ribbon.visible = show_zh_ribbon
+
+	var tex: ImageTexture = null
+	if _art_cache != null and definition_id != "":
+		tex = _art_cache.get_card_texture(definition_id, back_face)
+	if tex != null:
+		_art_rect.texture = tex
+		_art_rect.visible = true
+		_fallback_box.visible = false
+	else:
+		_art_rect.texture = null
+		_art_rect.visible = false
+		_fallback_box.visible = true
+
+	_apply_border_and_exhaust()
+
+
+func _apply_border_and_exhaust() -> void:
+	var style: StyleBoxFlat = _frame_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if style != null:
+		if is_selected:
+			style.border_color = Color(0.98, 0.84, 0.30)
+			style.set_border_width_all(3)
+			style.shadow_size = 10
+			style.shadow_color = Color(0.98, 0.82, 0.28, 0.45)
+		elif is_glowing:
+			style.border_color = glow_color
+			style.set_border_width_all(3)
+			style.shadow_size = 9
+			style.shadow_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.42)
+		else:
+			var acc: Color = TabletopCatalog.card_accent(definition_id)
+			style.border_color = acc.darkened(0.25)
+			style.set_border_width_all(2)
+			style.shadow_size = 0
+	_exhausted_stamp.visible = is_exhausted
+	_art_rect.modulate = Color(0.58, 0.58, 0.64, 1.0) if is_exhausted else Color(1.0, 1.0, 1.0, 1.0)
+
+
+func _on_cache_texture_loaded(cache_key: String, texture: ImageTexture) -> void:
+	if cache_key == CardArtCache.key_for(definition_id, back_face):
+		_art_rect.texture = texture
+		_art_rect.visible = true
+		_fallback_box.visible = false
+
+
+func _on_resized() -> void:
+	pivot_offset = size * 0.5
+
+
+func _on_mouse_entered() -> void:
+	_hovered = true
+	if hover_lift_px > 0.0 or hover_scale > 1.0:
+		if _hover_tween != null:
+			_hover_tween.kill()
+		_base_pos = position
+		z_index = 25
+		_hover_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if hover_scale > 1.0:
+			_hover_tween.tween_property(self, "scale", Vector2(hover_scale, hover_scale), 0.12)
+		if hover_lift_px > 0.0:
+			_hover_tween.tween_property(self, "position:y", _base_pos.y - hover_lift_px, 0.12)
+	card_hovered.emit(card_id, definition_id, back_face, get_global_rect())
+
+
+func _on_mouse_exited() -> void:
+	_hovered = false
+	if hover_lift_px > 0.0 or hover_scale > 1.0:
+		if _hover_tween != null:
+			_hover_tween.kill()
+		z_index = 0
+		_hover_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_hover_tween.tween_property(self, "scale", Vector2.ONE, 0.12)
+		if hover_lift_px > 0.0:
+			_hover_tween.tween_property(self, "position:y", _base_pos.y, 0.12)
+	card_unhovered.emit(card_id)
+
+
+func _style_pill(pill: PanelContainer, bg: Color, border: Color) -> void:
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(9)
+	s.content_margin_left = 6
+	s.content_margin_right = 6
+	s.content_margin_top = 1
+	s.content_margin_bottom = 1
+	pill.add_theme_stylebox_override("panel", s)

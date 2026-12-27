@@ -1067,6 +1067,8 @@ pub struct SkillTestViewDto {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChaosBagViewDto {
     pub pool_count: usize,
+    #[serde(default)]
+    pub pool_tokens: Vec<String>,
     pub revealed_tokens: Vec<String>,
 }
 
@@ -1281,6 +1283,19 @@ pub fn project_view_state(
 
     let chaos_bag = ChaosBagViewDto {
         pool_count: snap.data.chaos_bag.tokens.len(),
+        pool_tokens: snap
+            .data
+            .chaos_bag
+            .tokens
+            .iter()
+            .map(|t| {
+                if t.kind == "numeric" {
+                    t.modifier.to_string()
+                } else {
+                    t.kind.clone()
+                }
+            })
+            .collect(),
         revealed_tokens: snap
             .data
             .chaos_bag
