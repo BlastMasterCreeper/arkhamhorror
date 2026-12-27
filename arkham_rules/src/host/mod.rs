@@ -3,9 +3,14 @@
 //! Maps World_FP ops (38): query · legal · commit/dry_run · step/answer.
 //! Godot must not write Board/Facts directly; only these entry points.
 
+use std::collections::BTreeMap;
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::catalog::Catalog;
+use crate::characteristic::DefinitionTable;
 use crate::choice::AutoChoiceMode;
 use crate::eff::{
     answer as eff_answer, draw_one_eff, run_to_ask_or_done, AskRequest, Eff, StepResult,
@@ -13,8 +18,11 @@ use crate::eff::{
 use crate::intent::{commit, dry_run, CommitError, Intent};
 use crate::interaction::{
     auto_answer, encode_answer_for_memory, preflight_request, project_view_state, validate_answer,
-    InteractionAnswer, InteractionAuditEntry, InteractionError, InteractionPayload,
-    InteractionRequest, OptionChoiceDto, PreflightOutcome, ViewStateDto,
+    InteractionAnswer, InteractionAnswerPayload, InteractionAuditEntry, InteractionError,
+    InteractionPayload, InteractionRequest, OptionChoiceDto, PreflightOutcome, ViewStateDto,
+};
+use crate::ir::{
+    build_action_window, FlowInsert, FlowStmt, IrCorpus, IrExecState, IrRunOutcome, IrStmt, IrVal,
 };
 use crate::legal::{legal, GuardedAct, LegalVerdict};
 use crate::query::query_stat;
@@ -22,11 +30,15 @@ use crate::world::Snapshot;
 
 const MAX_EFF_STEPS: usize = 64;
 
-/// Host-owned rules session (holds Snapshot + Catalog + pending Interaction / Ask).
+/// Host-owned rules session (holds Snapshot + Catalog + IR Corpus/Runtime + pending Interaction).
 #[derive(Clone, Debug, Default)]
 pub struct RulesSession {
     snap: Snapshot,
     catalog: Catalog,
+    defs: DefinitionTable,
+    ir_corpus: IrCorpus,
+    ir_exec: Option<IrExecState>,
+    active_action_window_inv: Option<String>,
     pending: Option<PendingAsk>,
     pending_interaction: Option<InteractionRequest>,
     auto_choice_mode: AutoChoiceMode,
@@ -152,6 +164,7 @@ pub enum HostError {
     Commit(CommitError),
     Eff(String),
     Interaction(InteractionError),
+    Ir(String),
     NoPendingAsk,
     NoPendingInteraction,
     InvalidAutoChoiceMode(String),
@@ -164,6 +177,7 @@ impl std::fmt::Display for HostError {
             Self::Commit(e) => write!(f, "commit: {e:?}"),
             Self::Eff(s) => write!(f, "eff: {s}"),
             Self::Interaction(e) => write!(f, "interaction: {e}"),
+            Self::Ir(s) => write!(f, "ir: {s}"),
             Self::NoPendingAsk => write!(f, "no pending ask"),
             Self::NoPendingInteraction => write!(f, "no pending interaction"),
             Self::InvalidAutoChoiceMode(m) => write!(f, "invalid auto_choice_mode: {m}"),
@@ -180,6 +194,10 @@ impl RulesSession {
         Self {
             snap,
             catalog: Catalog::new(),
+            defs: DefinitionTable::default(),
+            ir_corpus: IrCorpus::new(),
+            ir_exec: None,
+            active_action_window_inv: None,
             pending: None,
             pending_interaction: None,
             auto_choice_mode: AutoChoiceMode::Ask,
@@ -190,9 +208,142 @@ impl RulesSession {
     pub fn reset(&mut self) {
         self.snap = Snapshot::default();
         self.catalog = Catalog::new();
+        self.defs = DefinitionTable::default();
+        self.ir_corpus = IrCorpus::new();
+        self.ir_exec = None;
+        self.active_action_window_inv = None;
         self.pending = None;
         self.pending_interaction = None;
         self.interaction_log.clear();
+    }
+
+    pub fn definitions(&self) -> &DefinitionTable {
+        &self.defs
+    }
+
+    pub fn definitions_mut(&mut self) -> &mut DefinitionTable {
+        &mut self.defs
+    }
+
+    pub fn ir_corpus(&self) -> &IrCorpus {
+        &self.ir_corpus
+    }
+
+    pub fn ir_corpus_mut(&mut self) -> &mut IrCorpus {
+        &mut self.ir_corpus
+    }
+
+    pub fn ir_ability_count(&self) -> usize {
+        self.ir_corpus.len()
+    }
+
+    pub fn load_ir_json(&mut self, json: &str, source_label: &str) -> Result<usize, HostError> {
+        self.ir_corpus
+            .load_json_str(json, source_label)
+            .map_err(|e| HostError::Ir(e.to_string()))
+    }
+
+    pub fn load_ir_canonical_dir(&mut self, docs_dir: &Path) -> Result<usize, HostError> {
+        self.ir_corpus
+            .load_canonical_dir(docs_dir)
+            .map_err(|e| HostError::Ir(e.to_string()))
+    }
+
+    /// Execute an FP IR flow (`seq.*`), suspending into `pending_interaction` if player input is required.
+    pub fn trigger_flow(
+        &mut self,
+        flow_id: &str,
+        step_env: BTreeMap<String, IrVal>,
+        source_card_id: &str,
+        controller_id: &str,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        let exec = IrExecState::for_flow(flow_id, step_env, source_card_id, controller_id, seed);
+        self.drive_ir_exec(exec)
+    }
+
+    pub fn trigger_flow_json(
+        &mut self,
+        flow_id: &str,
+        env_json: &str,
+        source_card_id: &str,
+        controller_id: &str,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        let step_env = parse_ir_env_json(env_json)?;
+        self.trigger_flow(flow_id, step_env, source_card_id, controller_id, seed)
+    }
+
+    /// Execute a specific compiled ability from `ir_corpus` by `ability_id`.
+    pub fn trigger_ability(
+        &mut self,
+        ability_id: &str,
+        source_card_id: &str,
+        controller_id: &str,
+        step_env: BTreeMap<String, IrVal>,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        let ab = self
+            .ir_corpus
+            .get(ability_id)
+            .cloned()
+            .ok_or_else(|| HostError::Ir(format!("unknown ability_id: {ability_id}")))?;
+        let exec = IrExecState::for_ability(&ab, source_card_id, controller_id, step_env, seed);
+        self.drive_ir_exec(exec)
+    }
+
+    pub fn trigger_ability_json(
+        &mut self,
+        ability_id: &str,
+        source_card_id: &str,
+        controller_id: &str,
+        env_json: &str,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        let step_env = parse_ir_env_json(env_json)?;
+        self.trigger_ability(ability_id, source_card_id, controller_id, step_env, seed)
+    }
+
+    /// Open an Investigation-phase `PlayerWindow` populated from live board state + `ir_corpus`.
+    pub fn open_action_window(
+        &mut self,
+        investigator_id: &str,
+        seed: u64,
+    ) -> Result<InteractionStepDto, HostError> {
+        let pi_id = format!("pw_action_{}_{}", investigator_id, self.snap.gen + 1);
+        let req = build_action_window(
+            &self.snap,
+            &self.defs,
+            &self.ir_corpus,
+            investigator_id,
+            pi_id,
+        );
+        self.active_action_window_inv = Some(investigator_id.to_string());
+        let step = self.open_interaction(req, seed)?;
+        if !matches!(step, InteractionStepDto::NeedInteraction { .. }) {
+            self.active_action_window_inv = None;
+        }
+        Ok(step)
+    }
+
+    fn drive_ir_exec(&mut self, mut exec: IrExecState) -> Result<IrRunOutcome, HostError> {
+        let outcome = exec.drive(
+            &mut self.snap,
+            &self.defs,
+            &self.ir_corpus,
+            self.auto_choice_mode,
+        );
+        match &outcome {
+            IrRunOutcome::NeedInteraction { interaction, .. } => {
+                self.snap.run.focus.open_must_ask_id = interaction.interaction_id.clone();
+                self.pending_interaction = Some(interaction.clone());
+                self.ir_exec = Some(exec);
+            }
+            IrRunOutcome::Done { .. } | IrRunOutcome::Halt { .. } => {
+                self.ir_exec = None;
+            }
+        }
+        Ok(outcome)
     }
 
     pub fn gen(&self) -> u64 {
@@ -216,6 +367,8 @@ impl RulesSession {
         self.snap = serde_json::from_str(json).map_err(|e| HostError::Json(e.to_string()))?;
         self.pending = None;
         self.pending_interaction = None;
+        self.ir_exec = None;
+        self.active_action_window_inv = None;
         Ok(())
     }
 
@@ -327,6 +480,8 @@ impl RulesSession {
     /// Validate and apply a player answer to the current pending interaction.
     ///
     /// If validation fails, the pending interaction remains open so the UI can recover.
+    /// When the interaction belongs to an active FP IR runtime or Investigation action window,
+    /// execution automatically resumes until finished or hitting the next interaction.
     pub fn submit_interaction(
         &mut self,
         ans: InteractionAnswer,
@@ -339,21 +494,7 @@ impl RulesSession {
         let req = self.pending_interaction.take().unwrap();
         self.snap.run.focus.open_must_ask_id.clear();
         let audit = self.record_interaction_resolution(&req, &ans, false, false);
-
-        // If a legacy Eff Ask matches this interaction_id, resume it seamlessly.
-        if self
-            .pending
-            .as_ref()
-            .map_or(false, |p| p.request.ask_id == req.interaction_id)
-        {
-            let encoded = encode_answer_for_memory(&ans.payload);
-            let _ = self.answer_ask(&encoded)?;
-        }
-
-        Ok(InteractionStepDto::Resolved {
-            gen: self.snap.gen,
-            audit,
-        })
+        self.resume_after_interaction(&req, &ans, audit, 0)
     }
 
     pub fn submit_interaction_json(&mut self, ans_json: &str) -> Result<InteractionStepDto, HostError> {
@@ -374,11 +515,85 @@ impl RulesSession {
         self.snap.run.focus.open_must_ask_id.clear();
         let ans = auto_answer(&req, self.auto_choice_mode, seed).map_err(HostError::Interaction)?;
         let audit = self.record_interaction_resolution(&req, &ans, true, false);
+        self.resume_after_interaction(&req, &ans, audit, seed)
+    }
 
+    fn resume_after_interaction(
+        &mut self,
+        req: &InteractionRequest,
+        ans: &InteractionAnswer,
+        audit: InteractionAuditEntry,
+        seed: u64,
+    ) -> Result<InteractionStepDto, HostError> {
+        // 1. Active FP IR runtime resumption
+        if self.ir_exec.as_ref().is_some_and(|ex| {
+            ex.pending_interaction()
+                .is_some_and(|r| r.interaction_id == req.interaction_id)
+        }) {
+            let mut exec = self.ir_exec.take().unwrap();
+            let outcome = exec
+                .submit_answer(
+                    &mut self.snap,
+                    &self.defs,
+                    &self.ir_corpus,
+                    self.auto_choice_mode,
+                    ans,
+                )
+                .map_err(HostError::Interaction)?;
+            return match outcome {
+                IrRunOutcome::NeedInteraction { interaction, .. } => {
+                    self.snap.run.focus.open_must_ask_id = interaction.interaction_id.clone();
+                    self.pending_interaction = Some(interaction.clone());
+                    self.ir_exec = Some(exec);
+                    Ok(InteractionStepDto::NeedInteraction {
+                        gen: self.snap.gen,
+                        interaction,
+                    })
+                }
+                IrRunOutcome::Done { .. } => Ok(InteractionStepDto::Resolved {
+                    gen: self.snap.gen,
+                    audit,
+                }),
+                IrRunOutcome::Halt { reason, .. } => Err(HostError::Ir(reason)),
+            };
+        }
+
+        // 2. Investigation Action PlayerWindow dispatch
+        if let Some(inv_id) = self.active_action_window_inv.take() {
+            if let InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some(entry_id),
+            } = &ans.payload
+            {
+                if let InteractionPayload::PlayerWindow { entries, .. } = &req.payload {
+                    if let Some(entry) = entries.iter().find(|e| e.entry_id == *entry_id) {
+                        if entry.action_cost > 0 {
+                            if let Some(seat) = self.snap.data.seats.get_mut(&inv_id) {
+                                seat.actions_remaining =
+                                    (seat.actions_remaining - entry.action_cost as i32).max(0);
+                            }
+                        }
+                        let outcome =
+                            self.dispatch_action_window_entry(&inv_id, entry_id, &entry.card_id, &entry.ability_id, seed)?;
+                        if let IrRunOutcome::NeedInteraction { interaction, .. } = outcome {
+                            return Ok(InteractionStepDto::NeedInteraction {
+                                gen: self.snap.gen,
+                                interaction,
+                            });
+                        }
+                    }
+                }
+            }
+            return Ok(InteractionStepDto::Resolved {
+                gen: self.snap.gen,
+                audit,
+            });
+        }
+
+        // 3. Legacy Eff Ask resumption
         if self
             .pending
             .as_ref()
-            .map_or(false, |p| p.request.ask_id == req.interaction_id)
+            .is_some_and(|p| p.request.ask_id == req.interaction_id)
         {
             let encoded = encode_answer_for_memory(&ans.payload);
             let _ = self.answer_ask(&encoded)?;
@@ -388,6 +603,86 @@ impl RulesSession {
             gen: self.snap.gen,
             audit,
         })
+    }
+
+    fn dispatch_action_window_entry(
+        &mut self,
+        inv_id: &str,
+        entry_id: &str,
+        card_id: &str,
+        ability_id: &str,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        if let Some(loc_id) = entry_id.strip_prefix("basic:investigate:") {
+            // Basic Investigate: intellect skill test with ST.7 discover_clue(1)
+            let mut env = BTreeMap::new();
+            env.insert("skill".into(), Value::String("intellect".into()));
+            env.insert("test_kind".into(), Value::String("investigation".into()));
+            env.insert("investigator".into(), Value::String(inv_id.into()));
+            env.insert("location".into(), Value::String(loc_id.into()));
+            env.insert("difficulty".into(), Value::Number(2.into()));
+            let discover_stmt = IrStmt::Flow(FlowStmt {
+                flow_id: "seq.effect.discover_clue".into(),
+                env: BTreeMap::from([
+                    ("amount".into(), Value::Number(1.into())),
+                    ("investigator".into(), Value::String(inv_id.into())),
+                    ("location".into(), Value::String(loc_id.into())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            });
+            let st_stmt = IrStmt::Flow(FlowStmt {
+                flow_id: "seq.skill_test".into(),
+                env,
+                inserts: vec![FlowInsert {
+                    at: "in_st_7_batch".into(),
+                    body: vec![IrStmt::If(crate::ir::IfStmt {
+                        pred: serde_json::json!({ "success": true }),
+                        then: Box::new(discover_stmt),
+                        else_branch: None,
+                    })],
+                }],
+                body: Vec::new(),
+            });
+            let synthetic = crate::ir::IrAbility {
+                ability_id: "action:investigate".into(),
+                ability_kind: "action".into(),
+                card_code: None,
+                campaign_id: None,
+                scenario_id: None,
+                play_form: None,
+                action_type: Some("investigate".into()),
+                active_zone: None,
+                hook: None,
+                condition: serde_json::json!({ "always": null }),
+                limit: crate::ir::IrLimit::default(),
+                costs: Vec::new(),
+                effects: vec![st_stmt],
+            };
+            let exec = IrExecState::for_ability(&synthetic, loc_id, inv_id, BTreeMap::new(), seed);
+            return self.drive_ir_exec(exec);
+        }
+        if let Some(dest_id) = entry_id.strip_prefix("basic:move:") {
+            let mut env = BTreeMap::new();
+            env.insert("move_kind".into(), IrVal::Str("move_to".into()));
+            env.insert("subject_kind".into(), IrVal::Str("investigator".into()));
+            env.insert("subject".into(), IrVal::Str(inv_id.into()));
+            env.insert("destination".into(), IrVal::Str(dest_id.into()));
+            return self.trigger_flow("seq.effect.move", env, inv_id, inv_id, seed);
+        }
+        if entry_id == "basic:draw" {
+            let mut env = BTreeMap::new();
+            env.insert("amount".into(), IrVal::Int(1));
+            env.insert("investigator".into(), IrVal::Str(inv_id.into()));
+            return self.trigger_flow("seq.draw", env, inv_id, inv_id, seed);
+        }
+        if entry_id == "basic:resource" {
+            let mut env = BTreeMap::new();
+            env.insert("amount".into(), IrVal::Int(1));
+            env.insert("investigator".into(), IrVal::Str(inv_id.into()));
+            return self.trigger_flow("seq.effect.gain_resource", env, inv_id, inv_id, seed);
+        }
+        self.trigger_ability(ability_id, card_id, inv_id, BTreeMap::new(), seed)
     }
 
     fn record_interaction_resolution(
@@ -572,10 +867,23 @@ impl RulesSession {
     }
 }
 
+fn parse_ir_env_json(env_json: &str) -> Result<BTreeMap<String, IrVal>, HostError> {
+    if env_json.trim().is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let val: Value = serde_json::from_str(env_json).map_err(|e| HostError::Json(e.to_string()))?;
+    let Some(obj) = val.as_object() else {
+        return Err(HostError::Json("env_json must be a JSON object".into()));
+    };
+    Ok(obj
+        .iter()
+        .map(|(k, v)| (k.clone(), IrVal::from_json(v)))
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interaction::InteractionAnswerPayload;
     use crate::world::{Board, Card, CardType, Data, Face, Region, RegionShape, Seat};
     use std::collections::BTreeMap;
 

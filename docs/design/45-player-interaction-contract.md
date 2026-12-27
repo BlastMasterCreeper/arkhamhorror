@@ -110,15 +110,22 @@ Godot 客户端通过 `RulesBridge` 的以下方法驱动完整交互闭环（�
 | `submit_interaction_json(answer_json)` | 校验并提交玩家应答（非法时保留挂起请求） | `InteractionStepDto` |
 | `resolve_interaction_timeout_json(seed)` | 超时/放弃时走确定性默认应答 | `InteractionStepDto` |
 | `interaction_log_json()` | 读取本次会话的全部交互审计日志 | `InteractionAuditEntry[]` |
+| `load_ir_json(json, label)` | 加载已编译的 `docs/fp-*-ir.json` 到会话语料库 | `i64`（加载条数，失败 `-1`） |
+| `ir_ability_count()` | 当前已加载的 FP IR 能力总数 | `i64` |
+| `trigger_flow_json(flow_id, env_json, src, ctrl, seed)` | 执行命名流（`seq.*`），遇玩家抉择自动挂起 | `IrRunOutcome` |
+| `trigger_ability_json(ability_id, src, ctrl, env_json, seed)` | 按 ID 执行单条已编译能力 | `IrRunOutcome` |
+| `open_action_window_json(investigator_id, seed)` | 由实时牌桌 + IR 语料构造调查阶段行动 `PlayerWindow` | `InteractionStepDto` |
 
 `InteractionStepDto` 仅有 3 种返回态（`status` 标签）：
 - `need_interaction`：`{ "status": "need_interaction", "gen": ..., "interaction": InteractionRequest }`
 - `resolved`：`{ "status": "resolved", "gen": ..., "audit": InteractionAuditEntry }`
 - `failed_empty`：`{ "status": "failed_empty", "gen": ..., "reason": "..." }`
 
+> 当挂起的交互来自活动中的 FP IR 解释器（`ir_exec`）或调查阶段行动窗时，`submit_interaction_json` / `resolve_interaction_timeout_json` 会自动续跑解释器，直至完成（`resolved`）或命中下一处交互（`need_interaction`）。
+
 ---
 
 ## 5. 与下一步的衔接
 
-- **第二步（FP IR 解释器接入）**：Rust 侧加载已编译的 5 份 `docs/fp-*-ir.json`（426 条能力），凡执行到 `select`、`PlayerWindow`、`ResponseWindow` 时直接构造对应的 `InteractionRequest` 挂起于 `RulesSession`，收到 `submit_interaction` 后从绑定值继续推进，实现《狂热之夜》剧本一《聚集》的无头全流程跑通。
+- **第二步（已完成 — `arkham_rules::ir`）**：已落地强类型 FP IR 加载器（426 条能力无损解析）、纯表达式/集合求值器（`ir/eval.rs`）、可挂起延续栈解释器（`ir/runtime.rs`）、`RulesSession`/`RulesBridge` 接入，以及《狂热之夜》剧本一《聚集》全流程无头集成测试（`arkham_rules/tests/gathering_integration.rs`）。
 - **第三步（Godot 正式牌桌 UI）**：Godot 仅需实现 **1 个只读牌桌渲染器**（消费 `view_state_json()`）+ **5 个交互小组件**（分别对应 `pick_entities`、`pick_option`、`assign_amounts`、`player_window`、`response_window`，回调 `submit_interaction_json()`）。

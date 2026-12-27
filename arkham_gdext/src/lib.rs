@@ -176,6 +176,81 @@ impl RulesBridge {
             Err(e) => GString::from(format!("ERR:{e}").as_str()),
         }
     }
+
+    // —— FP IR Corpus & Suspendable Runtime ——
+
+    /// Load a compiled `docs/fp-*-ir.json` string into the session IR corpus. Returns count or `-1` on error.
+    #[func]
+    fn load_ir_json(&mut self, json: GString, source_label: GString) -> i64 {
+        match self
+            .session
+            .load_ir_json(&json.to_string(), &source_label.to_string())
+        {
+            Ok(n) => n as i64,
+            Err(_) => -1,
+        }
+    }
+
+    #[func]
+    fn ir_ability_count(&self) -> i64 {
+        self.session.ir_ability_count() as i64
+    }
+
+    /// Execute an FP IR flow (`seq.*`) with JSON object `env_json`. Returns `IrRunOutcome` JSON or `ERR:...`.
+    #[func]
+    fn trigger_flow_json(
+        &mut self,
+        flow_id: GString,
+        env_json: GString,
+        source_card_id: GString,
+        controller_id: GString,
+        seed: i64,
+    ) -> GString {
+        match self.session.trigger_flow_json(
+            &flow_id.to_string(),
+            &env_json.to_string(),
+            &source_card_id.to_string(),
+            &controller_id.to_string(),
+            seed as u64,
+        ) {
+            Ok(o) => GString::from(serde_json::to_string(&o).unwrap_or_default().as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    /// Execute a compiled ability by `ability_id`. Returns `IrRunOutcome` JSON or `ERR:...`.
+    #[func]
+    fn trigger_ability_json(
+        &mut self,
+        ability_id: GString,
+        source_card_id: GString,
+        controller_id: GString,
+        env_json: GString,
+        seed: i64,
+    ) -> GString {
+        match self.session.trigger_ability_json(
+            &ability_id.to_string(),
+            &source_card_id.to_string(),
+            &controller_id.to_string(),
+            &env_json.to_string(),
+            seed as u64,
+        ) {
+            Ok(o) => GString::from(serde_json::to_string(&o).unwrap_or_default().as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    /// Open an Investigation-phase `PlayerWindow` for `investigator_id`. Returns `InteractionStepDto` JSON.
+    #[func]
+    fn open_action_window_json(&mut self, investigator_id: GString, seed: i64) -> GString {
+        match self
+            .session
+            .open_action_window(&investigator_id.to_string(), seed as u64)
+        {
+            Ok(step) => interaction_step_json(&step),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
 }
 
 fn outcome_json(o: &StepOutcomeDto) -> GString {

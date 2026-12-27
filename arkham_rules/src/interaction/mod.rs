@@ -1255,7 +1255,13 @@ pub fn project_view_state(
             .revealed
             .iter()
             .skip(st.reveal_batch_start)
-            .map(|t| format!("{t:?}").to_lowercase())
+            .map(|t| {
+                if t.kind == "numeric" {
+                    t.modifier.to_string()
+                } else {
+                    t.kind.clone()
+                }
+            })
             .collect();
         SkillTestViewDto {
             test_id: st.test_id.clone(),
@@ -1274,13 +1280,19 @@ pub fn project_view_state(
     });
 
     let chaos_bag = ChaosBagViewDto {
-        pool_count: snap.data.chaos_bag.pool.len(),
+        pool_count: snap.data.chaos_bag.tokens.len(),
         revealed_tokens: snap
             .data
             .chaos_bag
             .revealed
             .iter()
-            .map(|t| format!("{t:?}").to_lowercase())
+            .map(|t| {
+                if t.kind == "numeric" {
+                    t.modifier.to_string()
+                } else {
+                    t.kind.clone()
+                }
+            })
             .collect(),
     };
 

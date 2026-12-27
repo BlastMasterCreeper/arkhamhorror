@@ -31,6 +31,7 @@ pub mod host;
 pub mod initiation;
 pub mod intent;
 pub mod interaction;
+pub mod ir;
 pub mod legal;
 pub mod choice;
 pub mod mount;
@@ -197,6 +198,12 @@ pub use eff::{
 pub use host::{
     AskDto, CommitReportDto, HostError, IntentDto, InteractionStepDto, RulesSession,
     StepOutcomeDto,
+};
+pub use ir::{
+    build_action_window, card_zone_of, chaos_token_kind_str, engage_enemy_world, eval_expr, ir_eq,
+    parse_chaos_token, resolve_location_of, shortest_location_distance, zone_class_of,
+    zone_matches, IrAbility, IrCorpus, IrEnv, IrExecState, IrHook, IrLimit, IrLoadError,
+    IrRunOutcome, IrStmt, IrVal, CANONICAL_IR_FILES,
 };
 pub use interaction::{
     auto_answer, decode_amount_allocations, decode_asset_control_place_index,

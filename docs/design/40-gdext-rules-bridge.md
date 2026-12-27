@@ -43,6 +43,7 @@ Workspace：根 `Cargo.toml` members = `arkham_rules`, `arkham_gdext`。
 | 写入 | `commit_json` / `dry_run_json`（`IntentDto[]`） | 同名 → JSON `CommitReportDto` |
 | Eff | `run_draw_one` / `answer_ask` / `has_pending_ask` | 同名 → JSON `StepOutcomeDto` |
 | 交互与投影（45） | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode_str` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout` / `interaction_log_json` | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout_json` / `interaction_log_json` |
+| FP IR 运行时（45） | `load_ir_json` / `load_ir_canonical_dir` / `ir_ability_count` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window` | `load_ir_json` / `ir_ability_count` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window_json` |
 
 **DTO**：`IntentDto` · `CommitReportDto` · `AskDto` · `StepOutcomeDto`（`done` / `need_ask` / `halt`） · `ViewStateDto` · `InteractionRequest` / `InteractionAnswer`（封闭 5 类，详见 [45-player-interaction-contract.md](45-player-interaction-contract.md)） · `InteractionStepDto`（`need_interaction` / `resolved` / `failed_empty`）。
 
@@ -79,3 +80,4 @@ cargo build -p arkham_gdext
 |---|---|
 | 2026-11-30 | v0.1：AHLP-14 薄竖切 — host + gdext + .gdextension |
 | 2026-12-28 | v0.2：接入统一 5 类玩家交互契约与只读 `ViewStateDto` 投影（见 [45-player-interaction-contract.md](45-player-interaction-contract.md)） |
+| 2026-12-28 | v0.3：接入 `arkham_rules::ir` 426 能力加载器与可挂起解释器（`load_ir_json` / `trigger_flow_json` / `trigger_ability_json` / `open_action_window_json`） |
