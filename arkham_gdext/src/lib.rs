@@ -2,7 +2,7 @@
 //!
 //! Host must only call these methods; never mutate Board/Facts from GDScript.
 
-use arkham_rules::host::{RulesSession, StepOutcomeDto};
+use arkham_rules::host::{InteractionStepDto, RulesSession, StepOutcomeDto};
 use godot::prelude::*;
 
 struct ArkhamGdext;
@@ -107,8 +107,81 @@ impl RulesBridge {
     fn has_pending_ask(&self) -> bool {
         self.session.has_pending_ask()
     }
+
+    // —— Unified Player Interaction + Read-Only ViewState (PI Contract) ——
+
+    /// Read-only tabletop projection (`ViewStateDto` JSON) for UI rendering.
+    #[func]
+    fn view_state_json(&self) -> GString {
+        match self.session.view_state_json() {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    #[func]
+    fn has_pending_interaction(&self) -> bool {
+        self.session.has_pending_interaction()
+    }
+
+    #[func]
+    fn pending_interaction_json(&self) -> GString {
+        match self.session.pending_interaction_json() {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    #[func]
+    fn set_auto_choice_mode(&mut self, mode: GString) -> bool {
+        self.session
+            .set_auto_choice_mode_str(&mode.to_string())
+            .is_ok()
+    }
+
+    #[func]
+    fn open_interaction_json(&mut self, request_json: GString, seed: i64) -> GString {
+        match self
+            .session
+            .open_interaction_json(&request_json.to_string(), seed as u64)
+        {
+            Ok(step) => interaction_step_json(&step),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    #[func]
+    fn submit_interaction_json(&mut self, answer_json: GString) -> GString {
+        match self
+            .session
+            .submit_interaction_json(&answer_json.to_string())
+        {
+            Ok(step) => interaction_step_json(&step),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    #[func]
+    fn resolve_interaction_timeout_json(&mut self, seed: i64) -> GString {
+        match self.session.resolve_interaction_timeout(seed as u64) {
+            Ok(step) => interaction_step_json(&step),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    #[func]
+    fn interaction_log_json(&self) -> GString {
+        match self.session.interaction_log_json() {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
 }
 
 fn outcome_json(o: &StepOutcomeDto) -> GString {
     GString::from(serde_json::to_string(o).unwrap_or_default().as_str())
+}
+
+fn interaction_step_json(s: &InteractionStepDto) -> GString {
+    GString::from(serde_json::to_string(s).unwrap_or_default().as_str())
 }

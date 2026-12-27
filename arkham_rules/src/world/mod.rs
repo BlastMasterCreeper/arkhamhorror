@@ -490,7 +490,7 @@ pub struct Chronicle {
     pub remembered: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogEntry {
     pub text: String,
     pub round: i32,

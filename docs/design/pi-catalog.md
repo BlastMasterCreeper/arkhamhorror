@@ -1,7 +1,7 @@
 # Player Interaction（PI）种类表
 
 > **角色**：FP / 竖切工作索引 — 按**选择对象**列出现有 id、状态、是否已竖切。  
-> **规格全集**：[`ChoiceKind` 与域目录见 16](16-player-interaction.md)；目标 DSL 见 [21](21-selection-spec.md)。  
+> **规格全集**：[`ChoiceKind` 与域目录见 16](16-player-interaction.md)；目标 DSL 见 [21](21-selection-spec.md)；**Rust / GDExtension 封闭 5 类交互协议与域适配器**见 [45](45-player-interaction-contract.md)。  
 > **本表不另造枚举**：id 是工作名；落地时仍走 `PlayerInteractionGate` + 16 的 Kind。  
 > **勿按功能场景硬分桶**：发起前 / 检定 / Setup 等只作「竖切锚」备注，不作一级分类。
 
@@ -134,3 +134,4 @@
 - 2026-12-03：钉——`order_*` = 从剩余候选选 1 个优先结算（再重复或默认），**不是**一次排全序；命名备注 pick-next。
 - 2026-12-03：薄默认——非数值无 UI → `AutoChoiceMode.RANDOM`；数值/`amount_assign`/`pay_contrib` 本波仍既有默认。
 - 2026-12-04：`use_ability` / `confirm_step` → 核✅ 窗⏳（PlayerWindow InitiationPool nest 开火 #AHLP-76）。
+- 2026-12-28：落地统一 5 类交互协议与域适配器（`arkham_rules::interaction`，含 `ViewStateDto` 与 `RulesBridge` 绑定），详见 [45-player-interaction-contract.md](45-player-interaction-contract.md)。

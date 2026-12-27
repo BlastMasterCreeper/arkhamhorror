@@ -42,8 +42,9 @@ Workspace：根 `Cargo.toml` members = `arkham_rules`, `arkham_gdext`。
 | legal | `legal_play` / `legal_draw` | 同名 |
 | 写入 | `commit_json` / `dry_run_json`（`IntentDto[]`） | 同名 → JSON `CommitReportDto` |
 | Eff | `run_draw_one` / `answer_ask` / `has_pending_ask` | 同名 → JSON `StepOutcomeDto` |
+| 交互与投影（45） | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode_str` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout` / `interaction_log_json` | `view_state_json` / `has_pending_interaction` / `pending_interaction_json` / `set_auto_choice_mode` / `open_interaction_json` / `submit_interaction_json` / `resolve_interaction_timeout_json` / `interaction_log_json` |
 
-**DTO**：`IntentDto` · `CommitReportDto` · `AskDto` · `StepOutcomeDto`（`done` / `need_ask` / `halt`）。
+**DTO**：`IntentDto` · `CommitReportDto` · `AskDto` · `StepOutcomeDto`（`done` / `need_ask` / `halt`） · `ViewStateDto` · `InteractionRequest` / `InteractionAnswer`（封闭 5 类，详见 [45-player-interaction-contract.md](45-player-interaction-contract.md)） · `InteractionStepDto`（`need_interaction` / `resolved` / `failed_empty`）。
 
 错误：纯 Rust 用 `HostError`；gdext 方法失败时返回以 `ERR:` 开头的字符串（或 `load_snapshot_json` → `false`）。
 
@@ -77,3 +78,4 @@ cargo build -p arkham_gdext
 | 日期 | 说明 |
 |---|---|
 | 2026-11-30 | v0.1：AHLP-14 薄竖切 — host + gdext + .gdextension |
+| 2026-12-28 | v0.2：接入统一 5 类玩家交互契约与只读 `ViewStateDto` 投影（见 [45-player-interaction-contract.md](45-player-interaction-contract.md)） |

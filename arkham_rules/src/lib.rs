@@ -30,6 +30,7 @@ pub mod framework;
 pub mod host;
 pub mod initiation;
 pub mod intent;
+pub mod interaction;
 pub mod legal;
 pub mod choice;
 pub mod mount;
@@ -194,7 +195,21 @@ pub use eff::{
     Pred, StepResult,
 };
 pub use host::{
-    AskDto, CommitReportDto, HostError, IntentDto, RulesSession, StepOutcomeDto,
+    AskDto, CommitReportDto, HostError, IntentDto, InteractionStepDto, RulesSession,
+    StepOutcomeDto,
+};
+pub use interaction::{
+    auto_answer, decode_amount_allocations, decode_asset_control_place_index,
+    decode_path_choice_index, decode_pay_contrib_allocations, decode_player_window_choice,
+    decode_response_window_choice, encode_answer_for_memory, from_amount_plan,
+    from_asset_control_place_request, from_entity_ids, from_initiation_candidates,
+    from_initiation_pool, from_path_choice_request, from_pay_contrib_request,
+    from_response_candidates, from_response_pool, from_slot_discard_request, preflight_request,
+    project_view_state, validate_answer, validate_slot_discard_answer, AssignTargetDto,
+    CardViewDto, ChaosBagViewDto, EngagementViewDto, EntityCandidateDto, InteractionAnswer,
+    InteractionAnswerPayload, InteractionAuditEntry, InteractionError, InteractionPayload,
+    InteractionRequest, InvestigatorViewDto, LocationViewDto, OptionChoiceDto, PreflightOutcome,
+    QuantitySpec, SkillTestViewDto, ViewStateDto, WindowEntryDto,
 };
 pub use initiation::{
     asset_slot_resolve_intents, asset_slot_resolve_intents_defaulting, assign_resource_contrib,
