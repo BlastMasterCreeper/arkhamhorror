@@ -437,3 +437,125 @@ fn gathering_skill_test_evaluates_01104_skull_and_01501_elder_sign_hooks() {
         .unwrap();
     assert!(matches!(out_skull, IrRunOutcome::Done { .. }));
 }
+
+#[test]
+fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_loop() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    let vs0 = session.init_preset_scenario("the_gathering_full").unwrap();
+    assert_eq!(vs0.investigators[0].hand_card_ids.len(), 0);
+    assert_eq!(vs0.investigators[0].deck_count, 14);
+    assert_eq!(vs0.investigators[0].resources, 0);
+
+    // 1. Choose campaign difficulty (`standard`) -> 16-token Standard chaos bag
+    let camp = session
+        .trigger_flow_json(
+            "seq.campaign",
+            r#"{"step":"campaign_setup","campaign_id":"night_of_the_zealot"}"#,
+            "",
+            "inv_roland",
+            100,
+        )
+        .unwrap();
+    let diff_pi = match camp {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected picked_difficulty, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: diff_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("standard".into()),
+            },
+        })
+        .unwrap();
+
+    // 2. Run opening setup -> Study placed, 5 resources, 5 opening hand cards, Mulligan prompt
+    let mul_step = session.run_opening_setup(101).unwrap();
+    let mul_pi = match mul_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected mulligan_cards PickEntities, got {other:?}"),
+    };
+    assert_eq!(mul_pi.prompt, "mulligan_cards");
+    let vs1 = session.view_state();
+    assert_eq!(vs1.investigators[0].location_id, "loc_study");
+    assert_eq!(vs1.investigators[0].resources, 5);
+    assert_eq!(vs1.investigators[0].hand_card_ids.len(), 5);
+    assert_eq!(vs1.investigators[0].deck_count, 9);
+
+    // Mulligan 1 card -> redraws back to 5 cards and enters INVESTIGATION
+    let first_hand_card = vs1.investigators[0].hand_card_ids[0].clone();
+    let after_mul = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: mul_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec![first_hand_card],
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_mul, InteractionStepDto::Resolved { .. }));
+    let vs2 = session.view_state();
+    assert_eq!(vs2.phase_step, "INVESTIGATION");
+    assert_eq!(vs2.investigators[0].hand_card_ids.len(), 5);
+
+    // 3. Action window in Study: shows Investigate + disabled Move hint + playable hand cards
+    let pw = match session.open_action_window("inv_roland", 102).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action PlayerWindow, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw.payload {
+        assert!(entries.iter().any(|e| e.entry_id == "basic:investigate:loc_study" && e.enabled));
+        assert!(entries.iter().any(|e| e.entry_id == "basic:move:none" && !e.enabled));
+    } else {
+        panic!("expected PlayerWindow payload");
+    }
+
+    // 4. Click Investigate -> suspends on ST.2 commit_cards!
+    let st2 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:investigate:loc_study".into()),
+            },
+        })
+        .unwrap();
+    let commit_pi = match st2 {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ST.2 commit_cards PickEntities, got {other:?}"),
+    };
+    assert_eq!(commit_pi.prompt, "commit_cards");
+
+    // Commit 0 cards -> draws chaos token & logs `last_skill_test`
+    let after_inv = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: commit_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+        })
+        .unwrap();
+    assert!(matches!(after_inv, InteractionStepDto::Resolved { .. }));
+    let vs3 = session.view_state();
+    assert!(vs3.remembered.contains_key("last_skill_test"));
+
+    // 5. Advance round (Enemy + Upkeep + Mythos): Round 1 -> 2, +1 resource, +1 card, +1 doom, encounter draw!
+    let mut round_out = session.advance_round(103).unwrap();
+    while let IrRunOutcome::NeedInteraction { .. } = round_out {
+        // Auto-resolve any Treachery Revelation ST.2 commit or damage/horror assign cleanly
+        let step = session.resolve_interaction_timeout(104).unwrap();
+        round_out = match step {
+            InteractionStepDto::NeedInteraction { interaction, gen } => {
+                IrRunOutcome::NeedInteraction { gen, interaction }
+            }
+            InteractionStepDto::Resolved { gen, .. } => IrRunOutcome::Done {
+                gen,
+                created: true,
+                trace: vec![],
+            },
+            InteractionStepDto::FailedEmpty { gen, reason } => IrRunOutcome::Halt { gen, reason },
+        };
+    }
+    let vs4 = session.view_state();
+    assert_eq!(vs4.round, 2);
+    assert_eq!(vs4.investigators[0].actions_remaining, 3);
+    assert_eq!(vs4.investigators[0].resources, 6); // 5 + 1 upkeep
+}

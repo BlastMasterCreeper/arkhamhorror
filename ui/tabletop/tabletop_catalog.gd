@@ -82,8 +82,38 @@ const NOTZ_CARDS: Dictionary = {
 	},
 	"01160": {
 		"title": "食尸鬼爪牙",
-		"type": "敌人",
-		"text": "食尸鬼 · 怪物 · 类人。",
+		"type": "敌人 · 食尸鬼",
+		"text": "战力 2 / 生命 2 / 躲避 2 · 攻击 1 伤 1 恐。",
+	},
+	"01161": {
+		"title": "贪婪食尸鬼",
+		"type": "敌人 · 食尸鬼",
+		"text": "战力 3 / 生命 3 / 躲避 3 · 攻击 1 伤 1 恐。",
+	},
+	"01162": {
+		"title": "紧抓之手",
+		"type": "诡计 · 遭遇",
+		"text": "显现 —— 进行敏捷（3）检定，每失败 1 点受到 1 点伤害。",
+	},
+	"01163": {
+		"title": "腐烂残骸",
+		"type": "诡计 · 遭遇",
+		"text": "显现 —— 进行意志（3）检定，每失败 1 点受到 1 点恐惧。",
+	},
+	"01166": {
+		"title": "古老的邪恶",
+		"type": "诡计 · 遭遇",
+		"text": "显现 —— 在当前密谋上放置 1 个毁灭标记（若达阈值将立即推进密谋）。",
+	},
+	"01525": {
+		"title": "猛击",
+		"type": "技能",
+		"text": "投入战斗检定：+1 战力（检定成功额外造成伤害）。",
+	},
+	"01538": {
+		"title": "推理",
+		"type": "技能",
+		"text": "投入调查检定：+1 智力（检定成功额外发现线索）。",
 	},
 	"01501": {
 		"title": "罗兰·班克斯",
@@ -157,6 +187,9 @@ const PROMPT_LABELS: Dictionary = {
 	"clue_shares": "分摊线索",
 	"pay_contrib": "共付资源分摊",
 	"slot_exact_cover": "槽位超占：选择弃置的支援",
+	"mulligan_cards": "起始手牌调度（Mulligan）：勾选需要重抽并洗回牌堆的手牌",
+	"commit_cards": "技能检定（ST.2）：投入手牌提升技能值（每张 +1，可选）",
+	"picked_enemy": "选择目标敌人",
 	"upgrade_action": "幕间经验升级",
 	"investigation_action_window": "调查阶段 · 行动窗",
 }
@@ -188,8 +221,17 @@ const ABILITY_LABELS: Dictionary = {
 	"01537:play:0": "打出 灵机一动 [快速] · 发现 1 个线索",
 	"action:investigate": "调查当前地点",
 	"action:move": "移动至相邻地点",
+	"action:move_blocked": "移动（受困：需先推进场景 1a 展开相连房间）",
 	"action:fight": "攻击当前地点敌人",
-	"action:advance_act": "推进场景 1a · 受困（花费 2 线索）",
+	"action:evade": "躲避交战敌人",
+	"action:engage": "与敌人交战",
+	"action:advance_act": "推进当前场景",
+	"action:advance_01108": "推进场景 1a · 受困（花费 2 线索，展开房屋）",
+	"action:advance_01109": "推进场景 2a · 屏障（花费 3 线索，召唤祭司）",
+	"01516:action:0": ".45 自动手枪 [行动] · 消耗 1 弹药攻击（+1战力/+1伤害）",
+	"01115:action:0": "客厅 [行动] · 撤退",
+	"01115:action:1": "客厅 [谈判] · 与丽塔·钱特勒谈判（智力 4）",
+	"01564:play:0": "打出 飞蛾扑火 · 抽 1 张遭遇牌并发现 2 线索",
 	"action:draw": "抽取 1 张卡牌",
 	"action:gain_resource": "获得 1 点资源",
 }
@@ -200,6 +242,7 @@ const RESOURCE_LABELS: Dictionary = {
 	"clue": "线索",
 	"clue_shares": "线索",
 	"resource": "资源",
+	"ammo": "弹药",
 	"cancel_damage_horror": "取消伤害/恐惧",
 }
 
@@ -295,6 +338,13 @@ static func ability_label(ability_id: String, card_id: String, view_state: Dicti
 		return "移动至 · %s" % entity_title(card_id, view_state)
 	if ability_id == "action:fight" and card_id != "":
 		return "攻击 · %s" % entity_title(card_id, view_state)
+	if ability_id == "action:evade" and card_id != "":
+		return "躲避 · %s" % entity_title(card_id, view_state)
+	if ability_id == "action:engage" and card_id != "":
+		return "交战 · %s" % entity_title(card_id, view_state)
+	if ability_id.begins_with("play_asset:"):
+		var code: String = ability_id.trim_prefix("play_asset:")
+		return "打出支援 · %s" % card_title(code, card_id)
 	if ABILITY_LABELS.has(ability_id):
 		return str(ABILITY_LABELS[ability_id])
 	if fallback_label != "":
@@ -339,3 +389,25 @@ static func entry_kind_label(kind: String) -> String:
 			return "投入"
 		_:
 			return kind
+
+
+static func disabled_reason_label(reason: String) -> String:
+	match reason:
+		"no_actions_remaining":
+			return "行动点已用尽"
+		"no_connected_locations":
+			return "当前地点无相连通道"
+		"not_enough_resources":
+			return "资源不足"
+		"no_ammo":
+			return "无弹药"
+		"no_enemy_here":
+			return "本地点无敌人"
+		"condition_not_met":
+			return "条件未满足"
+		"limit_reached":
+			return "次数已达上限"
+		"disabled":
+			return "已禁用"
+		_:
+			return reason

@@ -107,6 +107,7 @@ enum IrFrame {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SkillTestRuntimePhase {
     AfterSt1Inserts,
+    St2CommitWindow,
     RevealAndSymbols,
     DetermineSuccessAfterWindow,
     St7Inserts,
@@ -131,6 +132,9 @@ enum PendingSuspension {
         primary_target: String,
         request: InteractionRequest,
     },
+    SkillTestCommit {
+        request: InteractionRequest,
+    },
 }
 
 /// Suspendable execution state of an active FP IR flow or ability.
@@ -145,6 +149,9 @@ pub struct IrExecState {
     pending: Option<PendingSuspension>,
     /// Per-execution ability usage count (backed also by `Snapshot.data.limits`).
     used_limits: BTreeMap<String, u32>,
+    /// When true, EVERY `seq.skill_test` (including Treachery Revelations & .45 Automatic)
+    /// pauses at ST.2 to let the player commit hand cards.
+    pub interactive_skill_tests: bool,
 }
 
 impl IrExecState {
@@ -192,6 +199,7 @@ impl IrExecState {
             trace: Vec::new(),
             pending: None,
             used_limits: BTreeMap::new(),
+            interactive_skill_tests: false,
         }
     }
 
@@ -228,6 +236,37 @@ impl IrExecState {
             trace: vec![format!("ability:{}", ability.ability_id)],
             pending: None,
             used_limits: BTreeMap::new(),
+            interactive_skill_tests: false,
+        }
+    }
+
+    /// Build a multi-statement sequential execution state (used for Enemy + Mythos phase chains).
+    pub fn for_statements(
+        stmts: Vec<IrStmt>,
+        source_card_id: impl Into<String>,
+        controller_id: impl Into<String>,
+        seed: u64,
+    ) -> Self {
+        let controller_id = controller_id.into();
+        let env = IrEnv {
+            source_card_id: source_card_id.into(),
+            controller_id: controller_id.clone(),
+            triggerer_id: controller_id.clone(),
+            performing_id: controller_id,
+            step_env: BTreeMap::new(),
+            memory: BTreeMap::new(),
+            locals: BTreeMap::new(),
+        };
+        Self {
+            frames: vec![IrFrame::Seq(stmts.into())],
+            env,
+            seed,
+            next_pi_seq: 1,
+            last_created: false,
+            trace: vec!["stmts".into()],
+            pending: None,
+            used_limits: BTreeMap::new(),
+            interactive_skill_tests: false,
         }
     }
 
@@ -235,7 +274,8 @@ impl IrExecState {
         self.pending.as_ref().map(|p| match p {
             PendingSuspension::Select { request, .. }
             | PendingSuspension::ResponseWindow { request, .. }
-            | PendingSuspension::DealAssign { request, .. } => request,
+            | PendingSuspension::DealAssign { request, .. }
+            | PendingSuspension::SkillTestCommit { request } => request,
         })
     }
 
@@ -276,7 +316,8 @@ impl IrExecState {
         let req = match pending {
             PendingSuspension::Select { request, .. }
             | PendingSuspension::ResponseWindow { request, .. }
-            | PendingSuspension::DealAssign { request, .. } => request,
+            | PendingSuspension::DealAssign { request, .. }
+            | PendingSuspension::SkillTestCommit { request } => request,
         };
         validate_answer(req, answer)?;
         let pending = self.pending.take().unwrap();
@@ -362,6 +403,16 @@ impl IrExecState {
                         .map(|(k, &v)| (k.clone(), v as i32))
                         .collect();
                     self.settle_deal_legs(snap, defs, kind, &legs, &cause_source, &primary_target);
+                }
+            }
+            PendingSuspension::SkillTestCommit { .. } => {
+                if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
+                    if let Some(st) = snap.run.skill_tests.last_mut() {
+                        st.committed_ids = entity_ids.clone();
+                        st.modified_skill = st.base_skill + entity_ids.len() as i32;
+                    }
+                    self.trace
+                        .push(format!("st2_commit:{}", entity_ids.join(",")));
                 }
             }
         }
@@ -936,6 +987,10 @@ impl IrExecState {
                     c.controller_id = new_ctrl.clone();
                     self.last_created = true;
                 }
+                if !new_ctrl.is_empty() {
+                    let dest = ensure_host_region(snap, &new_ctrl, "play_area");
+                    let _ = move_card_to_region_id(snap, &cid, &dest);
+                }
             }
             if self.last_created {
                 snap.gen += 1;
@@ -978,8 +1033,9 @@ impl IrExecState {
             return;
         }
 
-        // 6. Stat / Skill modifier (`FoldStat` policy in `snap.data.constraints.policies`)
-        if !stat.is_empty() {
+        // 6. Stat / Skill / Attack-Damage modifier (`FoldStat` policy in `snap.data.constraints.policies`)
+        let plan_kind = obj.get("plan_kind").and_then(Value::as_str).unwrap_or("");
+        if !stat.is_empty() || !plan_kind.is_empty() {
             let delta = obj
                 .get("value")
                 .map(|v| eval_expr(snap, defs, &self.env, v).as_i64() as i32)
@@ -988,10 +1044,11 @@ impl IrExecState {
                 .get("bearer")
                 .and_then(|b| self.env.resolve_arg(snap, defs, b).as_id_list().into_iter().next())
                 .unwrap_or_default();
+            let effective_stat = if stat.is_empty() { plan_kind } else { stat };
             let pid = format!(
                 "ir_mod:{}:{}:{}",
                 if duration.is_empty() { lifetime } else { duration },
-                stat,
+                effective_stat,
                 snap.data.constraints.policies.len() + 1
             );
             let subject = if bearer_id.is_empty() {
@@ -1020,9 +1077,10 @@ impl IrExecState {
                     },
                     body: PolicyBody::FoldStat {
                         fold: ModifierPayload {
-                            stat: stat.into(),
+                            stat: effective_stat.into(),
                             op: "add".into(),
                             value: delta,
+                            plan_kind: plan_kind.into(),
                             ..ModifierPayload::default()
                         },
                     },
@@ -1030,7 +1088,8 @@ impl IrExecState {
             );
             snap.gen += 1;
             self.last_created = true;
-            self.trace.push(format!("register_stat:{stat}+{delta}"));
+            self.trace
+                .push(format!("register_stat:{effective_stat}+{delta}"));
         }
     }
 
@@ -1336,6 +1395,48 @@ impl IrExecState {
                         if move_card_to_location(snap, subj, &dest) {
                             moved_any = true;
                             self.trace.push(format!("move:{subj}->{dest}"));
+                            // If investigator moved, drag engaged enemies along and auto-engage ready enemies at dest
+                            let is_inv = snap
+                                .data
+                                .board
+                                .cards
+                                .get(subj)
+                                .is_some_and(|c| c.card_type == CardType::Investigator);
+                            if is_inv {
+                                let engaged_enemies: Vec<String> = snap
+                                    .data
+                                    .facts
+                                    .relations
+                                    .values()
+                                    .filter_map(|r| match &r.body {
+                                        RelationBody::Engagement {
+                                            enemy_id,
+                                            investigator_id,
+                                        } if investigator_id == subj => Some(enemy_id.clone()),
+                                        _ => None,
+                                    })
+                                    .collect();
+                                for eid in engaged_enemies {
+                                    let _ = move_card_to_location(snap, &eid, &dest);
+                                }
+                                let ready_here: Vec<String> = snap
+                                    .data
+                                    .board
+                                    .cards
+                                    .iter()
+                                    .filter(|(cid, c)| {
+                                        c.card_type == CardType::Enemy
+                                            && !c.exhausted
+                                            && resolve_location_of(snap, cid).as_deref()
+                                                == Some(dest.as_str())
+                                            && !snap.is_engaged_with(cid, subj)
+                                    })
+                                    .map(|(cid, _)| cid.clone())
+                                    .collect();
+                                for eid in ready_here {
+                                    engage_enemy_world(snap, &eid, subj);
+                                }
+                            }
                         }
                     }
                     // Auto-reveal unrevealed location when investigator enters
@@ -1363,7 +1464,7 @@ impl IrExecState {
                 } else {
                     Affliction::Damage
                 };
-                let amount = self
+                let mut amount = self
                     .env
                     .step_env
                     .get("amount")
@@ -1387,6 +1488,19 @@ impl IrExecState {
                     return;
                 }
                 let primary = targets[0].clone();
+                // Fold `attack_damage` bonus (e.g. .45 Automatic +1 damage, Lita Chantler +1 vs Monster)
+                if affliction == Affliction::Damage
+                    && snap
+                        .data
+                        .board
+                        .cards
+                        .get(&primary)
+                        .is_some_and(|c| c.card_type == CardType::Enemy)
+                    && !snap.run.skill_tests.is_empty()
+                {
+                    let bonus = crate::query::query_stat(&snap.data, 0, "attack_damage");
+                    amount = (amount + bonus).max(0);
+                }
                 let is_inv = snap
                     .data
                     .board
@@ -1633,23 +1747,70 @@ impl IrExecState {
                     .env
                     .step_env
                     .get("subject")
-                    .and_then(IrVal::as_str)
-                    .map(ToString::to_string)
+                    .or_else(|| self.env.step_env.get("enemy"))
+                    .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                let loc = self
+                let raw_loc = self
                     .env
                     .step_env
                     .get("location")
+                    .or_else(|| self.env.step_env.get("spawn_at"))
                     .and_then(|v| v.as_id_list().into_iter().next())
-                    .or_else(|| {
-                        let inv = self.env.resolve_ref(snap, "active_investigator").to_memory_string();
-                        resolve_location_of(snap, &inv)
-                    })
                     .unwrap_or_default();
+                // Resolve either a concrete location card id (`loc_hallway`) or card_code (`01112`)
+                let loc = if !raw_loc.is_empty() && snap.data.board.cards.contains_key(&raw_loc) {
+                    raw_loc
+                } else if !raw_loc.is_empty() {
+                    snap.data
+                        .board
+                        .cards
+                        .iter()
+                        .find(|(_, c)| c.card_type == CardType::Location && c.definition_id == raw_loc)
+                        .map(|(id, _)| id.clone())
+                        .unwrap_or_default()
+                } else {
+                    let inv = self
+                        .env
+                        .resolve_ref(snap, "active_investigator")
+                        .to_memory_string();
+                    resolve_location_of(snap, &inv).unwrap_or_default()
+                };
                 if !enemy.is_empty() && !loc.is_empty() && move_card_to_location(snap, &enemy, &loc)
                 {
+                    // Auto-engage living investigator at the spawn location
+                    let inv_here = snap
+                        .data
+                        .seats
+                        .iter()
+                        .filter(|(_, s)| !s.eliminated && !s.resigned)
+                        .map(|(id, _)| id.clone())
+                        .find(|id| resolve_location_of(snap, id).as_deref() == Some(loc.as_str()));
+                    if let Some(inv_id) = inv_here {
+                        engage_enemy_world(snap, &enemy, &inv_id);
+                    }
                     self.last_created = true;
                     self.trace.push(format!("spawn:{enemy}@{loc}"));
+                }
+            }
+            "seq.effect.evade" => {
+                let enemy = self
+                    .env
+                    .step_env
+                    .get("enemy")
+                    .or_else(|| self.env.step_env.get("subject"))
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                if !enemy.is_empty() {
+                    snap.data.facts.relations.retain(|_, rel| match &rel.body {
+                        RelationBody::Engagement { enemy_id, .. } => enemy_id != &enemy,
+                        _ => true,
+                    });
+                    if let Some(c) = snap.data.board.cards.get_mut(&enemy) {
+                        c.exhausted = true;
+                    }
+                    snap.gen += 1;
+                    self.last_created = true;
+                    self.trace.push(format!("evade:{enemy}"));
                 }
             }
             "seq.skill_test" => {
@@ -1663,17 +1824,66 @@ impl IrExecState {
             // Campaign / Setup / Advance / Resolution / generic flows dispatch `resolve`-slot IR hooks!
             _ => {
                 if flow_id == "seq.advance" {
-                    let subj = self
+                    let mut subj = self
                         .env
                         .step_env
                         .get("subject")
                         .and_then(IrVal::as_str)
-                        .unwrap_or("");
-                    if subj == "c_act1"
-                        && snap.data.framework.current_act_id == "c_act1"
+                        .unwrap_or("")
+                        .to_string();
+                    // Empty `seq.advance(env: {})` (e.g. from Ancient Evils 01166): only advance if Agenda doom >= threshold!
+                    if subj.is_empty() {
+                        let ag_id = snap.data.framework.current_agenda_id.clone();
+                        let ag_code = snap
+                            .data
+                            .board
+                            .cards
+                            .get(&ag_id)
+                            .map(|c| c.definition_id.as_str())
+                            .unwrap_or("");
+                        let thresh = crate::host::preset::agenda_doom_threshold(ag_code);
+                        if !ag_id.is_empty() && snap.token_on_card(&ag_id, "doom") >= thresh {
+                            subj = ag_id;
+                            self.env
+                                .step_env
+                                .insert("subject".into(), IrVal::Str(subj.clone()));
+                        } else {
+                            return;
+                        }
+                    }
+                    // Promote Act / Agenda deck pointer cleanly
+                    if subj == "c_act1" && snap.data.framework.current_act_id == "c_act1" {
+                        if snap.data.board.cards.contains_key("c_act2") {
+                            snap.data.framework.current_act_id = "c_act2".into();
+                        } else if snap.data.board.cards.contains_key("c_act3") {
+                            snap.data.framework.current_act_id = "c_act3".into();
+                        }
+                    } else if subj == "c_act2"
+                        && snap.data.framework.current_act_id == "c_act2"
                         && snap.data.board.cards.contains_key("c_act3")
                     {
                         snap.data.framework.current_act_id = "c_act3".into();
+                    } else if subj == "c_agenda1" && snap.data.framework.current_agenda_id == "c_agenda1" {
+                        clear_all_doom_tokens(snap);
+                        if snap.data.board.cards.contains_key("c_agenda2") {
+                            snap.data.framework.current_agenda_id = "c_agenda2".into();
+                        }
+                    } else if subj == "c_agenda2" && snap.data.framework.current_agenda_id == "c_agenda2" {
+                        clear_all_doom_tokens(snap);
+                        if snap.data.board.cards.contains_key("c_agenda3") {
+                            snap.data.framework.current_agenda_id = "c_agenda3".into();
+                        }
+                    } else if subj == "c_agenda3" && snap.data.framework.current_agenda_id == "c_agenda3" {
+                        clear_all_doom_tokens(snap);
+                        snap.data
+                            .facts
+                            .chronicle
+                            .remembered
+                            .insert("scenario_resolution".into(), "R3_AGENDA_TIMEOUT".into());
+                        snap.data.facts.chronicle.log.push(LogEntry {
+                            text: "密谋 3a 推进：食尸鬼淹没了房屋，调查员失败（R3）".into(),
+                            round: snap.data.framework.round,
+                        });
                     }
                 }
                 let (forced, _) = self.collect_hooks(
@@ -1715,13 +1925,66 @@ impl IrExecState {
             .and_then(IrVal::as_str)
             .unwrap_or("intellect")
             .to_string();
-        let difficulty = self
-            .env
-            .step_env
-            .get("difficulty")
-            .map(IrVal::as_i64)
-            .unwrap_or(2) as i32;
-        let base_skill = snap
+        let difficulty = if let Some(d) = self.env.step_env.get("difficulty") {
+            d.as_i64() as i32
+        } else {
+            let tk = self
+                .env
+                .step_env
+                .get("test_kind")
+                .and_then(IrVal::as_str)
+                .unwrap_or("");
+            if tk == "attack" {
+                let eid = self
+                    .env
+                    .step_env
+                    .get("enemy")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let code = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&eid)
+                    .map(|c| c.definition_id.as_str())
+                    .unwrap_or("");
+                crate::host::preset::enemy_stats(code).0
+            } else if tk == "evasion_attempt" {
+                let eid = self
+                    .env
+                    .step_env
+                    .get("enemy")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let code = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&eid)
+                    .map(|c| c.definition_id.as_str())
+                    .unwrap_or("");
+                crate::host::preset::enemy_stats(code).1
+            } else if tk == "investigation" {
+                let lid = self
+                    .env
+                    .step_env
+                    .get("location")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .or_else(|| resolve_location_of(snap, &inv))
+                    .unwrap_or_default();
+                let code = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&lid)
+                    .map(|c| c.definition_id.as_str())
+                    .unwrap_or("");
+                crate::host::preset::location_shroud(code)
+            } else {
+                2
+            }
+        };
+        let mut base_skill = snap
             .data
             .board
             .cards
@@ -1729,6 +1992,36 @@ impl IrExecState {
             .and_then(|c| defs.get(&c.definition_id))
             .and_then(|p| p.skills.get(&skill).copied())
             .unwrap_or(3);
+        // Constant passive bonuses from in-play allies: Dr. Milan (+1 intellect) & Lita (+1 combat)
+        if skill == "intellect" {
+            let has_milan = snap
+                .region_for_place(&inv, "play_area")
+                .is_some_and(|r| {
+                    r.card_ids.iter().any(|cid| {
+                        snap.data
+                            .board
+                            .cards
+                            .get(cid)
+                            .is_some_and(|c| c.definition_id == "01533")
+                    })
+                });
+            // Compact fixture already bakes Milan into 01501 (base 4); full fixture has printed 3
+            if has_milan && base_skill == 3 {
+                base_skill += 1;
+            }
+        }
+        if skill == "combat" {
+            let inv_loc = resolve_location_of(snap, &inv);
+            let has_lita = snap.data.board.cards.iter().any(|(cid, c)| {
+                c.definition_id == "01117"
+                    && (c.controller_id == inv
+                        || (inv_loc.is_some() && resolve_location_of(snap, cid) == inv_loc))
+                    && card_zone_of(snap, cid).is_some_and(|z| zone_matches(z, "play"))
+            });
+            if has_lita {
+                base_skill += 1;
+            }
+        }
 
         let st = SkillTest {
             test_id: format!("st_{}", snap.gen + 1),
@@ -1772,12 +2065,57 @@ impl IrExecState {
                     .flat_map(|ins| ins.body.iter().cloned())
                     .collect();
                 self.frames.push(IrFrame::SkillTestStep {
-                    phase: SkillTestRuntimePhase::RevealAndSymbols,
+                    phase: SkillTestRuntimePhase::St2CommitWindow,
                     inserts,
                     env_backup,
                 });
                 if !st1_stmts.is_empty() {
                     self.frames.push(IrFrame::Seq(st1_stmts.into()));
+                }
+            }
+            SkillTestRuntimePhase::St2CommitWindow => {
+                if let Some(st) = snap.run.skill_tests.last_mut() {
+                    st.st_step = "ST.2".into();
+                }
+                self.frames.push(IrFrame::SkillTestStep {
+                    phase: SkillTestRuntimePhase::RevealAndSymbols,
+                    inserts,
+                    env_backup,
+                });
+                let interactive = self.interactive_skill_tests
+                    || self
+                        .env
+                        .step_env
+                        .get("interactive_commit")
+                        .map(IrVal::as_bool)
+                        .unwrap_or(false);
+                if interactive && mode == AutoChoiceMode::Ask {
+                    let inv_id = snap
+                        .run
+                        .skill_tests
+                        .last()
+                        .map(|st| st.investigator_id.clone())
+                        .unwrap_or_default();
+                    let hand_ids: Vec<String> = snap
+                        .region_for_place(&inv_id, "hand")
+                        .map(|r| r.card_ids.clone())
+                        .unwrap_or_default();
+                    let pi_id = self.alloc_pi_id("commit_cards");
+                    let req = from_entity_ids(
+                        pi_id,
+                        inv_id,
+                        "commit_cards",
+                        "committed_cards",
+                        snap,
+                        &hand_ids,
+                        QuantitySpec::any(),
+                        true,
+                        false,
+                        None,
+                    );
+                    if !hand_ids.is_empty() {
+                        self.pending = Some(PendingSuspension::SkillTestCommit { request: req });
+                    }
                 }
             }
             SkillTestRuntimePhase::RevealAndSymbols => {
@@ -1836,22 +2174,34 @@ impl IrExecState {
                 self.push_forced_hooks(snap, corpus, sym_hooks);
             }
             SkillTestRuntimePhase::DetermineSuccessAfterWindow => {
-                // Compute modified skill (base + folded skill_value + typed skill modifiers + chaos)
-                let (inv_id, skill_key, base_skill, difficulty, chaos_mod, auto_fail) = {
+                // Compute modified skill (base + committed cards + folded skill_value + typed skill modifiers + chaos)
+                let (inv_id, skill_key, base_skill, commit_bonus, difficulty, chaos_mod, auto_fail, tok_label) = {
                     let st = snap.run.skill_tests.last().unwrap();
-                    let tok_auto_fail = snap
-                        .data
-                        .chaos_bag
-                        .revealed
-                        .last()
-                        .is_some_and(|t| chaos_token_kind_str(t) == "auto_fail");
+                    let tok_ref = snap.data.chaos_bag.revealed.last();
+                    let tok_auto_fail =
+                        tok_ref.is_some_and(|t| chaos_token_kind_str(t) == "auto_fail");
+                    let tok_label = tok_ref
+                        .map(|t| {
+                            if t.kind == "numeric" {
+                                if t.modifier > 0 {
+                                    format!("+{}", t.modifier)
+                                } else {
+                                    t.modifier.to_string()
+                                }
+                            } else {
+                                chaos_token_kind_str(t).to_string()
+                            }
+                        })
+                        .unwrap_or_else(|| "0".into());
                     (
                         st.investigator_id.clone(),
                         st.skill.clone(),
                         st.base_skill,
+                        st.committed_ids.len() as i32,
                         st.difficulty,
                         st.chaos_modifier,
                         st.auto_fail || tok_auto_fail,
+                        tok_label,
                     )
                 };
                 let typed_key = format!("skill_{skill_key}");
@@ -1866,7 +2216,7 @@ impl IrExecState {
                 let modified = if auto_fail {
                     0
                 } else {
-                    (base_skill + extra_skill + chaos_mod).max(0)
+                    (base_skill + commit_bonus + extra_skill + chaos_mod).max(0)
                 };
                 let success = !auto_fail && modified >= difficulty;
                 let fail_by = if success {
@@ -1887,6 +2237,31 @@ impl IrExecState {
                 self.env
                     .step_env
                     .insert("fail_by".into(), IrVal::Int(i64::from(fail_by)));
+                let test_kind_label = self
+                    .env
+                    .step_env
+                    .get("test_kind")
+                    .and_then(IrVal::as_str)
+                    .unwrap_or("skill_test");
+                let verdict = if success {
+                    "成功".to_string()
+                } else if auto_fail {
+                    "大失败(自动失败)".to_string()
+                } else {
+                    format!("失败(差 {fail_by})")
+                };
+                let summary = format!(
+                    "{test_kind_label} · {skill_key} 基础{base_skill} 投入+{commit_bonus} 修正{extra_skill:+} 混乱[{tok_label}] → 总计 {modified} vs 难度 {difficulty} · {verdict}"
+                );
+                snap.data
+                    .facts
+                    .chronicle
+                    .remembered
+                    .insert("last_skill_test".into(), summary.clone());
+                snap.data.facts.chronicle.log.push(LogEntry {
+                    text: summary,
+                    round: snap.data.framework.round,
+                });
                 self.trace
                     .push(format!("st_result:success={success},mod={modified},diff={difficulty}"));
 
@@ -1937,11 +2312,14 @@ impl IrExecState {
                 }
             }
             SkillTestRuntimePhase::Cleanup => {
-                // Return revealed tokens from this test back to chaos bag tokens
+                // Return revealed tokens from this test back to chaos bag tokens & discard committed cards
                 if let Some(st) = snap.run.skill_tests.pop() {
                     let drained: Vec<ChaosToken> =
                         snap.data.chaos_bag.revealed.drain(st.reveal_batch_start..).collect();
                     snap.data.chaos_bag.tokens.extend(drained);
+                    for cid in &st.committed_ids {
+                        let _ = move_card_to_target(snap, cid, "investigator_discard");
+                    }
                 }
                 // Expire `this_skill_test` modifiers
                 snap.data
@@ -1985,8 +2363,26 @@ impl IrExecState {
                             && dmg >= effective_health(snap, target_id, profile.health);
                         let hit_s = profile.sanity > 0
                             && hor >= effective_sanity(snap, target_id, profile.sanity);
-                        if (hit_h || hit_s) && card.card_type != CardType::Investigator {
-                            defeated_cards.push(target_id.clone());
+                        if hit_h || hit_s {
+                            if card.card_type == CardType::Investigator {
+                                if let Some(seat) = snap.data.seats.get_mut(target_id) {
+                                    seat.eliminated = true;
+                                }
+                                snap.data
+                                    .facts
+                                    .chronicle
+                                    .remembered
+                                    .insert("scenario_resolution".into(), "R_DEFEATED".into());
+                                snap.data.facts.chronicle.log.push(LogEntry {
+                                    text: format!(
+                                        "{} 被击败（伤害 {dmg} / 恐惧 {hor}），剧本失败！",
+                                        profile.title
+                                    ),
+                                    round: snap.data.framework.round,
+                                });
+                            } else {
+                                defeated_cards.push(target_id.clone());
+                            }
                         }
                     }
                 }
@@ -2296,13 +2692,68 @@ pub fn build_action_window(
             },
         });
         if let Some(loc_card) = snap.data.board.cards.get(loc_id) {
-            for dest in &loc_card.connections {
+            if loc_card.connections.is_empty() {
                 entries.push(WindowEntryDto {
-                    entry_id: format!("basic:move:{dest}"),
-                    card_id: dest.clone(),
-                    ability_id: "action:move".into(),
+                    entry_id: "basic:move:none".into(),
+                    card_id: loc_id.clone(),
+                    ability_id: "action:move_blocked".into(),
                     kind: "basic_action".into(),
-                    label: format!("Move to {dest}"),
+                    label: "Move (no connected locations)".into(),
+                    action_cost: 1,
+                    resource_cost: 0,
+                    enabled: false,
+                    disabled_reason: "no_connected_locations".into(),
+                });
+            } else {
+                for dest in &loc_card.connections {
+                    entries.push(WindowEntryDto {
+                        entry_id: format!("basic:move:{dest}"),
+                        card_id: dest.clone(),
+                        ability_id: "action:move".into(),
+                        kind: "basic_action".into(),
+                        label: format!("Move to {dest}"),
+                        action_cost: 1,
+                        resource_cost: 0,
+                        enabled: has_action,
+                        disabled_reason: if has_action {
+                            String::new()
+                        } else {
+                            "no_actions_remaining".into()
+                        },
+                    });
+                }
+            }
+        }
+        // Basic Fight / Evade / Engage for enemies at current location
+        for (cid, card) in &snap.data.board.cards {
+            if card.card_type != CardType::Enemy
+                || resolve_location_of(snap, cid).as_deref() != Some(loc_id.as_str())
+            {
+                continue;
+            }
+            let engaged = snap.is_engaged_with(cid, investigator_id);
+            entries.push(WindowEntryDto {
+                entry_id: format!("basic:fight:{cid}"),
+                card_id: cid.clone(),
+                ability_id: "action:fight".into(),
+                kind: "basic_action".into(),
+                label: format!("Fight ({cid})"),
+                action_cost: 1,
+                resource_cost: 0,
+                enabled: has_action,
+                disabled_reason: if has_action {
+                    String::new()
+                } else {
+                    "no_actions_remaining".into()
+                },
+            });
+            if engaged && !card.exhausted {
+                entries.push(WindowEntryDto {
+                    entry_id: format!("basic:evade:{cid}"),
+                    card_id: cid.clone(),
+                    ability_id: "action:evade".into(),
+                    kind: "basic_action".into(),
+                    label: format!("Evade ({cid})"),
                     action_cost: 1,
                     resource_cost: 0,
                     enabled: has_action,
@@ -2312,19 +2763,13 @@ pub fn build_action_window(
                         "no_actions_remaining".into()
                     },
                 });
-            }
-        }
-        // Basic Fight against any enemy at current location
-        for (cid, card) in &snap.data.board.cards {
-            if card.card_type == CardType::Enemy
-                && resolve_location_of(snap, cid).as_deref() == Some(loc_id.as_str())
-            {
+            } else if !engaged {
                 entries.push(WindowEntryDto {
-                    entry_id: format!("basic:fight:{cid}"),
+                    entry_id: format!("basic:engage:{cid}"),
                     card_id: cid.clone(),
-                    ability_id: "action:fight".into(),
+                    ability_id: "action:engage".into(),
                     kind: "basic_action".into(),
-                    label: format!("Fight ({cid})"),
+                    label: format!("Engage ({cid})"),
                     action_cost: 1,
                     resource_cost: 0,
                     enabled: has_action,
@@ -2337,8 +2782,16 @@ pub fn build_action_window(
             }
         }
     }
-    // Free Act 1a advance when living investigators hold >= 2 clues
-    if snap.data.framework.current_act_id == "c_act1" {
+    // Free Act advancement when living investigators hold enough clues (Act 1a: 2, Act 2a: 3)
+    let cur_act_id = snap.data.framework.current_act_id.clone();
+    let cur_act_code = snap
+        .data
+        .board
+        .cards
+        .get(&cur_act_id)
+        .map(|c| c.definition_id.as_str())
+        .unwrap_or("");
+    if let Some(need_clues) = crate::host::preset::act_clue_threshold(cur_act_code) {
         let total_clues: i32 = snap
             .data
             .seats
@@ -2346,13 +2799,13 @@ pub fn build_action_window(
             .filter(|(_, s)| !s.eliminated && !s.resigned)
             .map(|(id, _)| snap.token_on_card(id, "clue"))
             .sum();
-        if total_clues >= 2 {
+        if total_clues >= need_clues {
             entries.push(WindowEntryDto {
-                entry_id: "advance:c_act1".into(),
-                card_id: "c_act1".into(),
-                ability_id: "action:advance_act".into(),
+                entry_id: format!("advance:{cur_act_id}"),
+                card_id: cur_act_id,
+                ability_id: format!("action:advance_{cur_act_code}"),
                 kind: "free".into(),
-                label: "Advance Act 1a (spend 2 clues)".into(),
+                label: format!("Advance Act (spend {need_clues} clues)"),
                 action_cost: 0,
                 resource_cost: 0,
                 enabled: true,
@@ -2391,12 +2844,45 @@ pub fn build_action_window(
         },
     });
 
-    // 2. Playable hand cards from IrCorpus
+    // 2. Playable hand cards (Assets + Events from IrCorpus, enforcing printed resource cost)
+    let cur_resources: i32 = snap
+        .region_for_place(investigator_id, "resource_pool")
+        .or_else(|| {
+            snap.data
+                .board
+                .regions
+                .values()
+                .find(|r| r.place == "resource_pool" && r.host_card_id == investigator_id)
+        })
+        .and_then(|r| r.token_stacks.get("resource").copied())
+        .unwrap_or(0);
     if let Some(hand) = snap.region_for_place(investigator_id, "hand") {
         for cid in &hand.card_ids {
             let Some(card) = snap.data.board.cards.get(cid) else {
                 continue;
             };
+            let res_cost = crate::host::preset::card_resource_cost(&card.definition_id);
+            let res_ok = cur_resources >= res_cost;
+            if card.card_type == CardType::Asset {
+                entries.push(WindowEntryDto {
+                    entry_id: format!("play_asset:{cid}"),
+                    card_id: cid.clone(),
+                    ability_id: format!("play_asset:{}", card.definition_id),
+                    kind: "play".into(),
+                    label: format!("Play Asset {} ({cid})", card.definition_id),
+                    action_cost: 1,
+                    resource_cost: res_cost,
+                    enabled: has_action && res_ok,
+                    disabled_reason: if !has_action {
+                        "no_actions_remaining".into()
+                    } else if !res_ok {
+                        "not_enough_resources".into()
+                    } else {
+                        String::new()
+                    },
+                });
+                continue;
+            }
             for ab in corpus.for_card(&card.definition_id) {
                 if ab.ability_kind != "play" || ab.play_form.as_deref() == Some("fast_timing") {
                     continue;
@@ -2418,10 +2904,12 @@ pub fn build_action_window(
                     kind: "play".into(),
                     label: format!("Play {} ({cid})", card.definition_id),
                     action_cost: if is_fast { 0 } else { 1 },
-                    resource_cost: 0,
-                    enabled: cond_ok && act_ok,
+                    resource_cost: res_cost,
+                    enabled: cond_ok && act_ok && res_ok,
                     disabled_reason: if !act_ok {
                         "no_actions_remaining".into()
+                    } else if !res_ok {
+                        "not_enough_resources".into()
                     } else if !cond_ok {
                         "condition_not_met".into()
                     } else {
@@ -2454,6 +2942,22 @@ pub fn build_action_window(
             };
             let cond_ok = eval_expr(snap, defs, &env, &ab.condition).as_bool();
             let act_ok = is_free || has_action;
+            // Check ammo cost and enemy target for weapon abilities like 01516:action:0
+            let ammo_ok = if ab.ability_id == "01516:action:0" {
+                snap.token_on_card(cid, "ammo") >= 1
+            } else {
+                true
+            };
+            let target_ok = if ab.action_type.as_deref() == Some("fight") {
+                cur_loc.as_ref().is_some_and(|lid| {
+                    snap.data.board.cards.iter().any(|(ecid, ec)| {
+                        ec.card_type == CardType::Enemy
+                            && resolve_location_of(snap, ecid).as_deref() == Some(lid.as_str())
+                    })
+                })
+            } else {
+                true
+            };
             entries.push(WindowEntryDto {
                 entry_id: format!("activate:{cid}:{}", ab.ability_id),
                 card_id: cid.clone(),
@@ -2462,9 +2966,13 @@ pub fn build_action_window(
                 label: format!("{} ({cid})", ab.ability_id),
                 action_cost: if is_free { 0 } else { 1 },
                 resource_cost: 0,
-                enabled: cond_ok && act_ok,
+                enabled: cond_ok && act_ok && ammo_ok && target_ok,
                 disabled_reason: if !act_ok {
                     "no_actions_remaining".into()
+                } else if !ammo_ok {
+                    "no_ammo".into()
+                } else if !target_ok {
+                    "no_enemy_here".into()
                 } else if !cond_ok {
                     "condition_not_met".into()
                 } else {
@@ -2746,6 +3254,15 @@ fn deterministic_shuffle_vec(items: &mut [String], mut seed: u64) {
         let j = (seed as usize) % (i + 1);
         items.swap(i, j);
     }
+}
+
+fn clear_all_doom_tokens(snap: &mut Snapshot) {
+    for reg in snap.data.board.regions.values_mut() {
+        if reg.place == "tokens" {
+            reg.token_stacks.remove("doom");
+        }
+    }
+    snap.gen += 1;
 }
 
 /// Add a `RelationBody::Engagement` cleanly (helper for integration tests / combat).

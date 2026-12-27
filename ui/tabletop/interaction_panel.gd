@@ -50,7 +50,7 @@ func _process(delta: float) -> void:
 
 
 func _build_shell() -> void:
-	custom_minimum_size = Vector2(0, 230)
+	custom_minimum_size = Vector2(0, 310)
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.11, 0.12, 0.16)
 	style.border_color = Color(0.76, 0.62, 0.34)
@@ -107,7 +107,7 @@ func _build_shell() -> void:
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 120)
+	scroll.custom_minimum_size = Vector2(0, 200)
 	root_v.add_child(scroll)
 
 	_body_box = VBoxContainer.new()
@@ -246,7 +246,13 @@ func _render_pick_entities(payload: Dictionary) -> void:
 
 	if optional or min_n == 0:
 		var skip_btn: Button = Button.new()
-		skip_btn.text = "跳过（不选）"
+		var prompt_str: String = str(_current_request.get("prompt", ""))
+		if prompt_str == "commit_cards":
+			skip_btn.text = "不投入 · 抽取混乱标记"
+		elif prompt_str == "mulligan_cards":
+			skip_btn.text = "保留全部起手牌 · 开始第 1 回合"
+		else:
+			skip_btn.text = "跳过（不选）"
 		skip_btn.pressed.connect(func() -> void:
 			_emit_answer({"kind": "picked_entities", "entity_ids": []})
 		)
@@ -487,6 +493,16 @@ func _render_window(payload: Dictionary, is_response: bool) -> void:
 		t_lbl.modulate = Color(0.94, 0.80, 0.46)
 		_body_box.add_child(t_lbl)
 
+	var list_host: Control = _body_box
+	if not is_response:
+		var grid: GridContainer = GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 6)
+		_body_box.add_child(grid)
+		list_host = grid
+
 	for item_var: Variant in entries:
 		if not (item_var is Dictionary):
 			continue
@@ -507,16 +523,17 @@ func _render_window(payload: Dictionary, is_response: bool) -> void:
 		if res_cost > 0:
 			cost_parts.append("%d资源" % res_cost)
 		var cost_suffix: String = "" if cost_parts.is_empty() else " （%s）" % " · ".join(cost_parts)
-		var reason_suffix: String = "" if enabled or disabled_reason == "" else "  [不可用: %s]" % disabled_reason
+		var reason_suffix: String = "" if enabled or disabled_reason == "" else "  [%s]" % TabletopCatalog.disabled_reason_label(disabled_reason)
 
 		var btn: Button = Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = "[%s] %s%s%s" % [TabletopCatalog.entry_kind_label(kind_str), title, cost_suffix, reason_suffix]
 		btn.disabled = not enabled
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func() -> void:
 			_emit_answer({"kind": ans_kind, "entry_id": eid})
 		)
-		_body_box.add_child(btn)
+		list_host.add_child(btn)
 
 	if can_pass:
 		var pass_btn: Button = Button.new()

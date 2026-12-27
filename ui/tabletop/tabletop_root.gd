@@ -12,6 +12,7 @@ var _seed_counter: int = 100
 var _status_label: Label
 var _meta_strip_label: Label
 var _auto_mode_opt: OptionButton
+var _debug_bar: HFlowContainer
 
 # Left column: Act/Agenda + SkillTest + Locations
 var _story_box: VBoxContainer
@@ -19,11 +20,13 @@ var _skill_test_panel: PanelContainer
 var _skill_test_label: RichTextLabel
 var _locations_box: VBoxContainer
 
-# Center column: Investigator dashboard + Hand/Play/Threat + InteractionPanel
+# Center column: Investigator dashboard + Hand/Play/Threat + LastTestBanner + InteractionPanel
 var _inv_header_label: RichTextLabel
 var _hand_box: HFlowContainer
 var _play_box: HFlowContainer
 var _threat_box: HFlowContainer
+var _last_test_panel: PanelContainer
+var _last_test_label: Label
 var _interaction_panel: InteractionPanel
 
 # Right column: Card inspector + Chronicle/Audit tabs
@@ -53,27 +56,18 @@ func _boot_rules_bridge() -> void:
 		_set_status("加载 FP IR 失败：%s" % _client.last_error(), Color(0.95, 0.45, 0.40))
 		return
 
+	_client.set_interactive_skill_tests(true)
 	_restart_gathering()
 
 
 func _restart_gathering() -> void:
 	if _client == null or not _client.is_ready():
 		return
-	var res: Dictionary = _client.init_preset_scenario("the_gathering")
+	var res: Dictionary = _client.init_preset_scenario("the_gathering_full")
 	if res.has("_error"):
 		_set_status("初始化剧本失败：%s" % str(res["_error"]), Color(0.95, 0.45, 0.40))
 		return
-	# 立即执行剧本 Setup（将书房放入场面、部署罗兰至书房、其余四地点置于一旁），再拉起战役难度选择
-	var setup_res: Dictionary = _client.trigger_flow(
-		"seq.setup",
-		{"step": "scenario_setup", "scenario_id": "the_gathering"},
-		"",
-		"inv_roland",
-		_next_seed()
-	)
-	if setup_res.has("_error"):
-		_set_status("剧本 Setup 失败：%s" % str(setup_res["_error"]), Color(0.95, 0.45, 0.40))
-		return
+	# 从头开始：1. 先选战役难度 -> 2. 自动布置书房/5资源/抽5张起手牌并进入 Mulligan -> 3. 第1回合调查阶段
 	var camp_res: Dictionary = _client.trigger_flow(
 		"seq.campaign",
 		{"step": "campaign_setup", "campaign_id": "night_of_the_zealot"},
@@ -84,8 +78,8 @@ func _restart_gathering() -> void:
 	if camp_res.has("_error"):
 		_set_status("战役 Setup 失败：%s" % str(camp_res["_error"]), Color(0.95, 0.45, 0.40))
 		return
-	_selected_card_id = "loc_study"
-	_set_status("已加载 %d 条 FP IR · 书房已部署，请先选择战役难度" % _client.ability_count(), Color(0.58, 0.88, 0.66))
+	_selected_card_id = "inv_roland"
+	_set_status("新局已开启（426 条 IR）· 第一步：选择战役难度", Color(0.58, 0.88, 0.66))
 	_refresh_view()
 
 
@@ -146,18 +140,26 @@ func _build_ui() -> void:
 	header.add_child(_auto_mode_opt)
 
 	var restart_btn: Button = Button.new()
-	restart_btn.text = "重开《聚集》"
+	restart_btn.text = "新开一局《聚集》"
 	restart_btn.pressed.connect(_restart_gathering)
 	header.add_child(restart_btn)
 
+	var debug_toggle: Button = Button.new()
+	debug_toggle.text = "调试面板"
+	debug_toggle.pressed.connect(func() -> void:
+		if _debug_bar != null:
+			_debug_bar.visible = not _debug_bar.visible
+	)
+	header.add_child(debug_toggle)
+
 	var sandbox_btn: Button = Button.new()
-	sandbox_btn.text = "返回测卡沙盒"
+	sandbox_btn.text = "测卡沙盒"
 	sandbox_btn.pressed.connect(func() -> void:
 		get_tree().change_scene_to_file("res://ui/sandbox/sandbox.tscn")
 	)
 	header.add_child(sandbox_btn)
 
-	# 2. Global Frame Telemetry + Scenario Progression Strip
+	# 2. Global Frame Telemetry + Optional Collapsible Debug Strip
 	var bar_panel: PanelContainer = _make_panel(Color(0.09, 0.10, 0.14), Color(0.24, 0.27, 0.34))
 	root_v.add_child(bar_panel)
 
@@ -170,18 +172,16 @@ func _build_ui() -> void:
 	_meta_strip_label.modulate = Color(0.84, 0.86, 0.90)
 	bar_v.add_child(_meta_strip_label)
 
-	var drive_row: HFlowContainer = HFlowContainer.new()
-	drive_row.add_theme_constant_override("h_separation", 6)
-	drive_row.add_theme_constant_override("v_separation", 4)
-	bar_v.add_child(drive_row)
+	_debug_bar = HFlowContainer.new()
+	_debug_bar.visible = false
+	_debug_bar.add_theme_constant_override("h_separation", 6)
+	_debug_bar.add_theme_constant_override("v_separation", 4)
+	bar_v.add_child(_debug_bar)
 
-	_add_drive_button(drive_row, "① 战役 Setup", _on_drive_campaign_setup)
-	_add_drive_button(drive_row, "② 剧本 Setup", _on_drive_scenario_setup)
-	_add_drive_button(drive_row, "③ 打开行动窗", _on_drive_action_window)
-	_add_drive_button(drive_row, "④ 推进密谋 1a", _on_drive_advance_agenda1)
-	_add_drive_button(drive_row, "⑤ 推进场景 1a", _on_drive_advance_act1)
-	_add_drive_button(drive_row, "⑥ 召唤食尸鬼祭司", _on_drive_spawn_priest)
-	_add_drive_button(drive_row, "⑦ 击败食尸鬼祭司（结局）", _on_drive_defeat_priest)
+	_add_drive_button(_debug_bar, "[调试] 强推密谋", _on_drive_advance_agenda1)
+	_add_drive_button(_debug_bar, "[调试] 强推场景1a", _on_drive_advance_act1)
+	_add_drive_button(_debug_bar, "[调试] 召唤祭司", _on_drive_spawn_priest)
+	_add_drive_button(_debug_bar, "[调试] 秒杀祭司", _on_drive_defeat_priest)
 
 	# 3. Main 3-Column Body
 	var body: HBoxContainer = HBoxContainer.new()
@@ -270,6 +270,14 @@ func _build_ui() -> void:
 	_threat_box.add_theme_constant_override("v_separation", 6)
 	inv_v.add_child(_threat_box)
 
+	_last_test_panel = _make_panel(Color(0.11, 0.14, 0.19), Color(0.42, 0.62, 0.82))
+	_last_test_panel.visible = false
+	center_col.add_child(_last_test_panel)
+	_last_test_label = Label.new()
+	_last_test_label.add_theme_font_size_override("font_size", 13)
+	_last_test_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_last_test_panel.add_child(_last_test_label)
+
 	_interaction_panel = InteractionPanel.new()
 	_interaction_panel.answer_submitted.connect(_on_interaction_answer_submitted)
 	_interaction_panel.timeout_requested.connect(_on_interaction_timeout_requested)
@@ -345,6 +353,7 @@ func _refresh_view() -> void:
 	_render_story_and_skill_test()
 	_render_locations()
 	_render_investigator_area()
+	_render_last_test_banner()
 	_render_card_inspector()
 	_render_chronicle_and_audit()
 
@@ -366,9 +375,10 @@ func _render_telemetry() -> void:
 	var revealed_var: Variant = chaos.get("revealed_tokens", [])
 	var revealed: PackedStringArray = _to_packed_strings(revealed_var)
 	var rev_str: String = "无" if revealed.is_empty() else ", ".join(revealed)
-	_meta_strip_label.text = "回合 %d · 阶段 %s · 队长：%s · 混乱袋：%d 枚（已揭示：%s）· Gen #%d" % [
+	var phase_zh: String = _phase_label(phase_step)
+	_meta_strip_label.text = "第 %d 回合 · %s · 队长：%s · 混乱袋：%d 枚（已揭示：%s）· Gen #%d" % [
 		round_num,
-		phase_step if phase_step != "" else "调查阶段",
+		phase_zh,
 		TabletopCatalog.entity_title(lead_id, _view_state),
 		bag_count,
 		rev_str,
@@ -490,7 +500,12 @@ func _add_location_card(loc: Dictionary, cards_dict: Dictionary, is_aside: bool)
 	card_panel.add_child(v)
 
 	var state_tag: String = "置于一旁" if is_aside else ("已揭示" if revealed else "未揭示")
+	var top_row: HBoxContainer = HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 6)
+	v.add_child(top_row)
+
 	var hdr_btn: Button = Button.new()
+	hdr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hdr_btn.text = "%s [%s]  线索:%d  毁灭:%d" % [
 		TabletopCatalog.card_title(def_id, loc_id),
@@ -501,7 +516,37 @@ func _add_location_card(loc: Dictionary, cards_dict: Dictionary, is_aside: bool)
 	if is_aside:
 		hdr_btn.modulate = Color(0.72, 0.74, 0.78)
 	hdr_btn.pressed.connect(_select_card.bind(loc_id))
-	v.add_child(hdr_btn)
+	top_row.add_child(hdr_btn)
+
+	# 若当前行动窗允许直接调查或移动到该地点，在地点卡右侧提供快捷按钮
+	if not is_aside:
+		var inv_entry_id: String = "basic:investigate:%s" % loc_id
+		var inv_pi_id: String = _find_enabled_window_entry_interaction_id(inv_entry_id)
+		if inv_pi_id != "":
+			var inv_btn: Button = Button.new()
+			inv_btn.text = "🔍 调查"
+			inv_btn.modulate = Color(0.62, 0.86, 0.98)
+			inv_btn.pressed.connect(func() -> void:
+				_on_interaction_answer_submitted(
+					inv_pi_id,
+					{"kind": "player_window_choice", "entry_id": inv_entry_id}
+				)
+			)
+			top_row.add_child(inv_btn)
+
+		var move_entry_id: String = "basic:move:%s" % loc_id
+		var pending_id: String = _find_enabled_window_entry_interaction_id(move_entry_id)
+		if pending_id != "":
+			var mv_btn: Button = Button.new()
+			mv_btn.text = "→ 移动"
+			mv_btn.modulate = Color(0.55, 0.94, 0.65)
+			mv_btn.pressed.connect(func() -> void:
+				_on_interaction_answer_submitted(
+					pending_id,
+					{"kind": "player_window_choice", "entry_id": move_entry_id}
+				)
+			)
+			top_row.add_child(mv_btn)
 
 	if not conns.is_empty():
 		var conn_names: PackedStringArray = PackedStringArray()
@@ -558,7 +603,58 @@ func _render_investigator_area() -> void:
 
 	_populate_card_pills(_play_box, inv.get("play_card_ids", []) as Array, "（无支援）")
 	_populate_card_pills(_hand_box, inv.get("hand_card_ids", []) as Array, "（无手牌）")
-	_populate_card_pills(_threat_box, inv.get("threat_card_ids", []) as Array, "（无威胁）")
+
+	# 威胁区：展示与调查员交战中的敌人 + 快捷攻击/躲避按钮
+	var eng_var: Variant = _view_state.get("engagements", [])
+	var engs: Array = eng_var as Array if eng_var is Array else []
+	var threat_ids: Array = (inv.get("threat_card_ids", []) as Array).duplicate()
+	var engaged_enemies: Array[String] = []
+	for item_var: Variant in engs:
+		if item_var is Dictionary:
+			var rel: Dictionary = item_var as Dictionary
+			if str(rel.get("investigator_id", "")) == inv_id:
+				engaged_enemies.append(str(rel.get("enemy_id", "")))
+	if engaged_enemies.is_empty() and threat_ids.is_empty():
+		var lbl: Label = Label.new()
+		lbl.text = "（无交战敌人或威胁卡）"
+		lbl.modulate = Color(0.55, 0.58, 0.65)
+		_threat_box.add_child(lbl)
+	else:
+		var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
+		for eid: String in engaged_enemies:
+			var info: Dictionary = cards_dict.get(eid, {}) as Dictionary
+			var edef: String = str(info.get("definition_id", ""))
+			var etoks: Dictionary = info.get("tokens", {}) as Dictionary
+			var edmg: int = int(etoks.get("damage", 0))
+			var exh: bool = bool(info.get("exhausted", false))
+			var ebtn: Button = Button.new()
+			ebtn.text = "☠ %s（伤害:%d%s）" % [TabletopCatalog.card_title(edef, eid), edmg, " · 横置" if exh else ""]
+			ebtn.modulate = Color(0.98, 0.56, 0.52)
+			ebtn.pressed.connect(_select_card.bind(eid))
+			_threat_box.add_child(ebtn)
+
+			var fight_eid: String = "basic:fight:%s" % eid
+			var fight_pi: String = _find_enabled_window_entry_interaction_id(fight_eid)
+			if fight_pi != "":
+				var fbtn: Button = Button.new()
+				fbtn.text = "⚔ 攻击"
+				fbtn.modulate = Color(0.98, 0.72, 0.42)
+				fbtn.pressed.connect(func() -> void:
+					_on_interaction_answer_submitted(fight_pi, {"kind": "player_window_choice", "entry_id": fight_eid})
+				)
+				_threat_box.add_child(fbtn)
+			var evade_eid: String = "basic:evade:%s" % eid
+			var evade_pi: String = _find_enabled_window_entry_interaction_id(evade_eid)
+			if evade_pi != "":
+				var vbtn: Button = Button.new()
+				vbtn.text = "💨 躲避"
+				vbtn.modulate = Color(0.62, 0.88, 0.96)
+				vbtn.pressed.connect(func() -> void:
+					_on_interaction_answer_submitted(evade_pi, {"kind": "player_window_choice", "entry_id": evade_eid})
+				)
+				_threat_box.add_child(vbtn)
+		if not threat_ids.is_empty():
+			_populate_card_pills(_threat_box, threat_ids, "")
 
 
 func _populate_card_pills(container: HFlowContainer, card_ids: Array, empty_text: String) -> void:
@@ -678,6 +774,17 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 	if res.has("_error"):
 		_interaction_panel.show_validation_error(str(res["_error"]))
 		_set_status("提交被内核拒绝：%s" % str(res["_error"]), Color(0.95, 0.48, 0.42))
+		return
+	# 刚选完战役难度 -> 自动执行剧本 Setup（布置书房 + 5资源 + 抽5牌 + 起始调度 Mulligan）!
+	if prev_prompt == "picked_difficulty" and not _client.has_pending_interaction():
+		var setup_step: Dictionary = _client.run_opening_setup(_next_seed())
+		if setup_step.has("_error"):
+			_set_status("剧本开局布置失败：%s" % str(setup_step["_error"]), Color(0.95, 0.48, 0.42))
+			_refresh_view()
+			return
+		_selected_card_id = "loc_study"
+		_set_status("已组装 16 枚混乱袋、布置书房并发放 5 张起手牌 · 请决定是否调度", Color(0.58, 0.88, 0.66))
+		_refresh_view()
 		return
 	_auto_continue_turn_loop(is_end_turn_pass, str(res.get("status", "ok")))
 
@@ -842,6 +949,59 @@ func _clear_children(node: Node) -> void:
 	for child: Node in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+func _render_last_test_banner() -> void:
+	var rem_var: Variant = _view_state.get("remembered", {})
+	var rem: Dictionary = rem_var as Dictionary if rem_var is Dictionary else {}
+	var txt: String = str(rem.get("last_skill_test", ""))
+	if txt == "":
+		_last_test_panel.visible = false
+		return
+	_last_test_panel.visible = true
+	var is_ok: bool = txt.contains("成功")
+	_last_test_label.text = ("✔ 上次检定：" if is_ok else "✘ 上次检定：") + txt
+	_last_test_label.modulate = Color(0.58, 0.94, 0.68) if is_ok else Color(0.98, 0.56, 0.52)
+
+
+func _find_enabled_window_entry_interaction_id(target_entry_id: String) -> String:
+	var pend_var: Variant = _view_state.get("pending_interaction", null)
+	if not (pend_var is Dictionary):
+		return ""
+	var pend: Dictionary = pend_var as Dictionary
+	var payload_var: Variant = pend.get("payload", {})
+	if not (payload_var is Dictionary):
+		return ""
+	var payload: Dictionary = payload_var as Dictionary
+	if str(payload.get("kind", "")) != "player_window":
+		return ""
+	var entries_var: Variant = payload.get("entries", [])
+	if not (entries_var is Array):
+		return ""
+	for item_var: Variant in entries_var as Array:
+		if item_var is Dictionary:
+			var e: Dictionary = item_var as Dictionary
+			if str(e.get("entry_id", "")) == target_entry_id and bool(e.get("enabled", false)):
+				return str(pend.get("interaction_id", ""))
+	return ""
+
+
+func _phase_label(raw: String) -> String:
+	match raw:
+		"SETUP":
+			return "准备阶段（选择难度）"
+		"SETUP_MULLIGAN":
+			return "准备阶段（起手调度）"
+		"INVESTIGATION", "":
+			return "调查阶段"
+		"ENEMY":
+			return "敌军阶段"
+		"UPKEEP":
+			return "补给阶段"
+		"MYTHOS":
+			return "神话阶段"
+		_:
+			return raw
 
 
 func _to_packed_strings(raw: Variant) -> PackedStringArray:

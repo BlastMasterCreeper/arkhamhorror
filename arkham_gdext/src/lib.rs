@@ -139,6 +139,12 @@ impl RulesBridge {
             .is_ok()
     }
 
+    /// Enable interactive ST.2 card-commit prompts during Investigate / Fight skill tests.
+    #[func]
+    fn set_interactive_skill_tests(&mut self, enabled: bool) {
+        self.session.set_interactive_skill_tests(enabled);
+    }
+
     #[func]
     fn open_interaction_json(&mut self, request_json: GString, seed: i64) -> GString {
         match self
@@ -268,6 +274,15 @@ impl RulesBridge {
     #[func]
     fn advance_round_json(&mut self, seed: i64) -> GString {
         match self.session.advance_round_json(seed as u64) {
+            Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    /// Execute full post-difficulty scenario Setup (Study + 5 resources + 5 opening cards + Mulligan PI).
+    #[func]
+    fn run_opening_setup_json(&mut self, seed: i64) -> GString {
+        match self.session.run_opening_setup_json(seed as u64) {
             Ok(s) => GString::from(s.as_str()),
             Err(e) => GString::from(format!("ERR:{e}").as_str()),
         }

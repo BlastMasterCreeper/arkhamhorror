@@ -41,6 +41,7 @@ pub struct RulesSession {
     ir_corpus: IrCorpus,
     ir_exec: Option<IrExecState>,
     active_action_window_inv: Option<String>,
+    interactive_skill_tests: bool,
     pending: Option<PendingAsk>,
     pending_interaction: Option<InteractionRequest>,
     auto_choice_mode: AutoChoiceMode,
@@ -200,6 +201,7 @@ impl RulesSession {
             ir_corpus: IrCorpus::new(),
             ir_exec: None,
             active_action_window_inv: None,
+            interactive_skill_tests: false,
             pending: None,
             pending_interaction: None,
             auto_choice_mode: AutoChoiceMode::Ask,
@@ -256,6 +258,7 @@ impl RulesSession {
     pub fn init_preset_scenario(&mut self, scenario_id: &str) -> Result<ViewStateDto, HostError> {
         let (snap, defs) = match scenario_id {
             "the_gathering" => preset::build_notz_the_gathering(),
+            "the_gathering_full" => preset::build_notz_the_gathering_full(),
             other => {
                 return Err(HostError::Ir(format!(
                     "unknown preset scenario_id: {other}"
@@ -275,6 +278,80 @@ impl RulesSession {
     pub fn init_preset_scenario_json(&mut self, scenario_id: &str) -> Result<String, HostError> {
         let vs = self.init_preset_scenario(scenario_id)?;
         serde_json::to_string(&vs).map_err(|e| HostError::Json(e.to_string()))
+    }
+
+    /// Execute full post-difficulty scenario Setup for *The Gathering*:
+    /// place Study + Roland (`seq.setup(scenario_setup)`), grant 5 starting resources,
+    /// shuffle Roland's 14-card deck, draw 5 opening hand cards, and open optional Mulligan PI!
+    pub fn run_opening_setup(&mut self, seed: u64) -> Result<InteractionStepDto, HostError> {
+        // 1. Place Study & Roland, set aside Hallway/Attic/Cellar/Parlor/Priest/Lita, shuffle encounter deck
+        let mut setup_env = BTreeMap::new();
+        setup_env.insert("step".into(), IrVal::Str("scenario_setup".into()));
+        setup_env.insert("scenario_id".into(), IrVal::Str("the_gathering".into()));
+        let _ = self.trigger_flow("seq.setup", setup_env, "", "inv_roland", seed)?;
+
+        // 2. Grant 5 starting resources to each investigator
+        let inv_ids: Vec<String> = self.snap.data.seats.keys().cloned().collect();
+        for inv_id in &inv_ids {
+            let have = self
+                .snap
+                .region_for_place(inv_id, "resource_pool")
+                .and_then(|r| r.token_stacks.get("resource").copied())
+                .unwrap_or(0);
+            let need = (5 - have).max(0);
+            if need > 0 {
+                if let Some(res_rid) = self.snap.region_id_for_place(inv_id, "resource_pool").cloned() {
+                    let _ = self.commit_intents(&[Intent::TransferToken {
+                        token_type: "resource".into(),
+                        amount: need,
+                        from_region: crate::world::TOKEN_SUPPLY.into(),
+                        to_region: res_rid,
+                    }]);
+                }
+            }
+            // 3. Shuffle investigator deck and draw 5 opening hand cards
+            if let Some(deck_rid) = self
+                .snap
+                .region_id_for_place(inv_id, "investigator_deck")
+                .cloned()
+            {
+                if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
+                    shuffle_slice(&mut reg.card_ids, seed.wrapping_add(31));
+                }
+                let mut draw_env = BTreeMap::new();
+                draw_env.insert("amount".into(), IrVal::Int(5));
+                draw_env.insert("investigator".into(), IrVal::Str(inv_id.clone()));
+                let _ = self.trigger_flow("seq.draw", draw_env, inv_id, inv_id, seed + 1)?;
+            }
+        }
+
+        // 4. Open Mulligan (`PickEntities` optional) on lead investigator's 5 opening hand cards
+        let lead = self.snap.data.framework.lead_investigator_id.clone();
+        let hand_ids: Vec<String> = self
+            .snap
+            .region_for_place(&lead, "hand")
+            .map(|r| r.card_ids.clone())
+            .unwrap_or_default();
+        self.snap.run.framework.step = "SETUP_MULLIGAN".into();
+        let pi_id = format!("pi_mulligan_{}", self.snap.gen + 1);
+        let req = crate::interaction::from_entity_ids(
+            pi_id,
+            lead,
+            "mulligan_cards",
+            "mulligan_cards",
+            &self.snap,
+            &hand_ids,
+            crate::interaction::QuantitySpec::any(),
+            true,
+            false,
+            None,
+        );
+        self.open_interaction(req, seed + 2)
+    }
+
+    pub fn run_opening_setup_json(&mut self, seed: u64) -> Result<String, HostError> {
+        let step = self.run_opening_setup(seed)?;
+        serde_json::to_string(&step).map_err(|e| HostError::Json(e.to_string()))
     }
 
     /// Execute an FP IR flow (`seq.*`), suspending into `pending_interaction` if player input is required.
@@ -355,6 +432,7 @@ impl RulesSession {
     }
 
     fn drive_ir_exec(&mut self, mut exec: IrExecState) -> Result<IrRunOutcome, HostError> {
+        exec.interactive_skill_tests = self.interactive_skill_tests;
         let outcome = exec.drive(
             &mut self.snap,
             &self.defs,
@@ -431,6 +509,10 @@ impl RulesSession {
 
     pub fn set_auto_choice_mode(&mut self, mode: AutoChoiceMode) {
         self.auto_choice_mode = mode;
+    }
+
+    pub fn set_interactive_skill_tests(&mut self, enabled: bool) {
+        self.interactive_skill_tests = enabled;
     }
 
     pub fn set_auto_choice_mode_str(&mut self, mode: &str) -> Result<(), HostError> {
@@ -586,6 +668,49 @@ impl RulesSession {
             };
         }
 
+        // 1b. Opening Mulligan settlement (`prompt == "mulligan_cards"`)
+        if req.prompt == "mulligan_cards" {
+            if let InteractionAnswerPayload::PickedEntities { entity_ids } = &ans.payload {
+                let inv_id = req.decider_id.clone();
+                let count = entity_ids.len();
+                if count > 0 {
+                    if let (Some(hand_rid), Some(deck_rid)) = (
+                        self.snap.region_id_for_place(&inv_id, "hand").cloned(),
+                        self.snap.region_id_for_place(&inv_id, "investigator_deck").cloned(),
+                    ) {
+                        for cid in entity_ids {
+                            let _ = self.commit_intents(&[Intent::MoveCard {
+                                card_id: cid.clone(),
+                                from_region: hand_rid.clone(),
+                                to_region: deck_rid.clone(),
+                            }]);
+                        }
+                        if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
+                            shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 77));
+                        }
+                        let mut draw_env = BTreeMap::new();
+                        draw_env.insert("amount".into(), IrVal::Int(count as i64));
+                        draw_env.insert("investigator".into(), IrVal::Str(inv_id.clone()));
+                        let _ = self.trigger_flow("seq.draw", draw_env, &inv_id, &inv_id, seed + 1)?;
+                    }
+                    self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                        text: format!("起始调度：重抽 {count} 张手牌并洗牌"),
+                        round: self.snap.data.framework.round,
+                    });
+                } else {
+                    self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                        text: "起始调度：保留全部 5 张起手牌".into(),
+                        round: self.snap.data.framework.round,
+                    });
+                }
+            }
+            self.snap.run.framework.step = "INVESTIGATION".into();
+            return Ok(InteractionStepDto::Resolved {
+                gen: self.snap.gen,
+                audit,
+            });
+        }
+
         // 2. Investigation Action PlayerWindow dispatch
         if let Some(inv_id) = self.active_action_window_inv.take() {
             if let InteractionAnswerPayload::PlayerWindowChoice {
@@ -642,13 +767,15 @@ impl RulesSession {
         seed: u64,
     ) -> Result<IrRunOutcome, HostError> {
         if let Some(loc_id) = entry_id.strip_prefix("basic:investigate:") {
-            // Basic Investigate: intellect skill test with ST.7 discover_clue(1)
+            // Basic Investigate: AOO if engaged with ready enemy, then intellect skill test vs location shroud
+            let mut chain = self.build_aoo_statements(inv_id);
+            let shroud = location_shroud(&self.snap, loc_id);
             let mut env = BTreeMap::new();
             env.insert("skill".into(), Value::String("intellect".into()));
             env.insert("test_kind".into(), Value::String("investigation".into()));
             env.insert("investigator".into(), Value::String(inv_id.into()));
             env.insert("location".into(), Value::String(loc_id.into()));
-            env.insert("difficulty".into(), Value::Number(2.into()));
+            env.insert("difficulty".into(), Value::Number(shroud.into()));
             let discover_stmt = IrStmt::Flow(FlowStmt {
                 flow_id: "seq.effect.discover_clue".into(),
                 env: BTreeMap::from([
@@ -672,51 +799,70 @@ impl RulesSession {
                 }],
                 body: Vec::new(),
             });
-            let synthetic = crate::ir::IrAbility {
-                ability_id: "action:investigate".into(),
-                ability_kind: "action".into(),
-                card_code: None,
-                campaign_id: None,
-                scenario_id: None,
-                play_form: None,
-                action_type: Some("investigate".into()),
-                active_zone: None,
-                hook: None,
-                condition: serde_json::json!({ "always": null }),
-                limit: crate::ir::IrLimit::default(),
-                costs: Vec::new(),
-                effects: vec![st_stmt],
-            };
-            let exec = IrExecState::for_ability(&synthetic, loc_id, inv_id, BTreeMap::new(), seed);
+            chain.push(st_stmt);
+            let exec = IrExecState::for_statements(chain, loc_id, inv_id, seed);
             return self.drive_ir_exec(exec);
         }
         if let Some(dest_id) = entry_id.strip_prefix("basic:move:") {
-            let mut env = BTreeMap::new();
-            env.insert("move_kind".into(), IrVal::Str("move_to".into()));
-            env.insert("subject_kind".into(), IrVal::Str("investigator".into()));
-            env.insert("subject".into(), IrVal::Str(inv_id.into()));
-            env.insert("destination".into(), IrVal::Str(dest_id.into()));
-            return self.trigger_flow("seq.effect.move", env, inv_id, inv_id, seed);
+            let mut chain = self.build_aoo_statements(inv_id);
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.effect.move".into(),
+                env: BTreeMap::from([
+                    ("move_kind".into(), Value::String("move_to".into())),
+                    ("subject_kind".into(), Value::String("investigator".into())),
+                    ("subject".into(), Value::String(inv_id.into())),
+                    ("destination".into(), Value::String(dest_id.into())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            }));
+            let exec = IrExecState::for_statements(chain, inv_id, inv_id, seed);
+            return self.drive_ir_exec(exec);
         }
         if entry_id == "basic:draw" {
-            let mut env = BTreeMap::new();
-            env.insert("amount".into(), IrVal::Int(1));
-            env.insert("investigator".into(), IrVal::Str(inv_id.into()));
-            return self.trigger_flow("seq.draw", env, inv_id, inv_id, seed);
+            let mut chain = self.build_aoo_statements(inv_id);
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.draw".into(),
+                env: BTreeMap::from([
+                    ("amount".into(), Value::Number(1.into())),
+                    ("investigator".into(), Value::String(inv_id.into())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            }));
+            let exec = IrExecState::for_statements(chain, inv_id, inv_id, seed);
+            return self.drive_ir_exec(exec);
         }
         if entry_id == "basic:resource" {
-            let mut env = BTreeMap::new();
-            env.insert("amount".into(), IrVal::Int(1));
-            env.insert("investigator".into(), IrVal::Str(inv_id.into()));
-            return self.trigger_flow("seq.effect.gain_resource", env, inv_id, inv_id, seed);
+            let mut chain = self.build_aoo_statements(inv_id);
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.effect.gain_resource".into(),
+                env: BTreeMap::from([
+                    ("amount".into(), Value::Number(1.into())),
+                    ("investigator".into(), Value::String(inv_id.into())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            }));
+            let exec = IrExecState::for_statements(chain, inv_id, inv_id, seed);
+            return self.drive_ir_exec(exec);
         }
         if let Some(enemy_id) = entry_id.strip_prefix("basic:fight:") {
+            let enemy_code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(enemy_id)
+                .map(|c| c.definition_id.as_str())
+                .unwrap_or("");
+            let fight_val = preset::enemy_stats(enemy_code).0;
             let mut env = BTreeMap::new();
             env.insert("skill".into(), Value::String("combat".into()));
             env.insert("test_kind".into(), Value::String("attack".into()));
             env.insert("investigator".into(), Value::String(inv_id.into()));
             env.insert("enemy".into(), Value::String(enemy_id.into()));
-            env.insert("difficulty".into(), Value::Number(4.into()));
+            env.insert("difficulty".into(), Value::Number(fight_val.into()));
             let deal_stmt = IrStmt::Flow(FlowStmt {
                 flow_id: "seq.effect.deal".into(),
                 env: BTreeMap::from([
@@ -740,29 +886,67 @@ impl RulesSession {
                 }],
                 body: Vec::new(),
             });
-            let synthetic = crate::ir::IrAbility {
-                ability_id: "action:fight".into(),
-                ability_kind: "action".into(),
-                card_code: None,
-                campaign_id: None,
-                scenario_id: None,
-                play_form: None,
-                action_type: Some("fight".into()),
-                active_zone: None,
-                hook: None,
-                condition: serde_json::json!({ "always": null }),
-                limit: crate::ir::IrLimit::default(),
-                costs: Vec::new(),
-                effects: vec![st_stmt],
-            };
-            let exec = IrExecState::for_ability(&synthetic, inv_id, inv_id, BTreeMap::new(), seed);
+            let exec = IrExecState::for_statements(vec![st_stmt], inv_id, inv_id, seed);
             return self.drive_ir_exec(exec);
         }
+        if let Some(enemy_id) = entry_id.strip_prefix("basic:evade:") {
+            let enemy_code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(enemy_id)
+                .map(|c| c.definition_id.as_str())
+                .unwrap_or("");
+            let evade_val = preset::enemy_stats(enemy_code).1;
+            let mut env = BTreeMap::new();
+            env.insert("skill".into(), Value::String("agility".into()));
+            env.insert("test_kind".into(), Value::String("evasion_attempt".into()));
+            env.insert("investigator".into(), Value::String(inv_id.into()));
+            env.insert("enemy".into(), Value::String(enemy_id.into()));
+            env.insert("difficulty".into(), Value::Number(evade_val.into()));
+            let evade_stmt = IrStmt::Flow(FlowStmt {
+                flow_id: "seq.effect.evade".into(),
+                env: BTreeMap::from([("enemy".into(), Value::String(enemy_id.into()))]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            });
+            let st_stmt = IrStmt::Flow(FlowStmt {
+                flow_id: "seq.skill_test".into(),
+                env,
+                inserts: vec![FlowInsert {
+                    at: "in_st_7_batch".into(),
+                    body: vec![IrStmt::If(crate::ir::IfStmt {
+                        pred: serde_json::json!({ "success": true }),
+                        then: Box::new(evade_stmt),
+                        else_branch: None,
+                    })],
+                }],
+                body: Vec::new(),
+            });
+            let exec = IrExecState::for_statements(vec![st_stmt], inv_id, inv_id, seed);
+            return self.drive_ir_exec(exec);
+        }
+        if let Some(enemy_id) = entry_id.strip_prefix("basic:engage:") {
+            crate::ir::engage_enemy_world(&mut self.snap, enemy_id, inv_id);
+            return Ok(IrRunOutcome::Done {
+                gen: self.snap.gen,
+                created: true,
+                trace: vec![format!("engage:{enemy_id}")],
+            });
+        }
         if let Some(act_id) = entry_id.strip_prefix("advance:") {
-            if act_id == "c_act1" {
-                // Spend 2 clues from investigator's tokens region to $supply
+            let act_code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(act_id)
+                .map(|c| c.definition_id.as_str())
+                .unwrap_or("");
+            if let Some(need) = preset::act_clue_threshold(act_code) {
                 if let Some(tok_rid) = self.snap.region_id_for_place(inv_id, "tokens").cloned() {
-                    let avail = self.snap.token_on_card(inv_id, "clue").min(2);
+                    let avail = self.snap.token_on_card(inv_id, "clue").min(need);
                     if avail > 0 {
                         let _ = self.commit_intents(&[Intent::TransferToken {
                             token_type: "clue".into(),
@@ -777,59 +961,355 @@ impl RulesSession {
             env.insert("subject".into(), IrVal::Str(act_id.into()));
             return self.trigger_flow("seq.advance", env, act_id, inv_id, seed);
         }
-        if entry_id.starts_with("play:") {
-            // Move played Event from hand -> investigator_discard (or Asset -> play_area)
-            if let Some(from_rid) = self
+        if let Some(asset_id) = entry_id.strip_prefix("play_asset:") {
+            let aoo_stmts = self.build_aoo_statements(inv_id);
+            let code = self
                 .snap
                 .data
                 .board
-                .regions
-                .iter()
-                .find(|(_, r)| r.card_ids.iter().any(|c| c == card_id))
-                .map(|(id, _)| id.clone())
-            {
-                let ctype = self.snap.data.board.cards.get(card_id).map(|c| c.card_type);
-                let dest_place = if ctype == Some(crate::world::CardType::Asset) {
-                    "play_area"
-                } else {
-                    "investigator_discard"
-                };
-                let to_rid = self
-                    .snap
-                    .region_id_for_place(inv_id, dest_place)
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        let rid = format!("{dest_place}_{inv_id}");
-                        self.snap.data.board.regions.entry(rid.clone()).or_insert_with(|| {
-                            crate::world::Region {
-                                id: rid.clone(),
-                                host_card_id: inv_id.into(),
-                                place: dest_place.into(),
-                                ..crate::world::Region::default()
-                            }
-                        });
-                        rid
-                    });
-                if from_rid != to_rid {
-                    let _ = self.commit_intents(&[Intent::MoveCard {
-                        card_id: card_id.into(),
-                        from_region: from_rid,
-                        to_region: to_rid,
-                    }]);
-                }
+                .cards
+                .get(asset_id)
+                .map(|c| c.definition_id.clone())
+                .unwrap_or_default();
+            let cost = preset::card_resource_cost(&code);
+            self.spend_resources(inv_id, cost);
+            self.move_card_between_places(inv_id, asset_id, "play_area");
+            if let Some((tok_kind, amt)) = preset::asset_initial_uses(&code) {
+                let tok_rid = self.ensure_card_tokens_region(asset_id);
+                let _ = self.commit_intents(&[Intent::TransferToken {
+                    token_type: tok_kind.into(),
+                    amount: amt,
+                    from_region: crate::world::TOKEN_SUPPLY.into(),
+                    to_region: tok_rid,
+                }]);
             }
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("打出支援 {code}（花费 {cost} 资源）"),
+                round: self.snap.data.framework.round,
+            });
+            if !aoo_stmts.is_empty() {
+                let exec = IrExecState::for_statements(aoo_stmts, inv_id, inv_id, seed);
+                return self.drive_ir_exec(exec);
+            }
+            return Ok(IrRunOutcome::Done {
+                gen: self.snap.gen,
+                created: true,
+                trace: vec![format!("play_asset:{asset_id}")],
+            });
+        }
+        if entry_id.starts_with("play:") {
+            let code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(card_id)
+                .map(|c| c.definition_id.clone())
+                .unwrap_or_default();
+            let cost = preset::card_resource_cost(&code);
+            self.spend_resources(inv_id, cost);
+            let ctype = self.snap.data.board.cards.get(card_id).map(|c| c.card_type);
+            let dest_place = if ctype == Some(crate::world::CardType::Asset) {
+                "play_area"
+            } else {
+                "investigator_discard"
+            };
+            self.move_card_between_places(inv_id, card_id, dest_place);
         }
         self.trigger_ability(ability_id, card_id, inv_id, BTreeMap::new(), seed)
     }
 
-    /// Perform Upkeep + Next Round transition (ready cards, +1 resource, refill 3 actions,
-    /// round += 1, reset per-round limits, place +1 doom on current Agenda and auto-advance if threshold met).
+    fn spend_resources(&mut self, inv_id: &str, amount: i32) {
+        if amount <= 0 {
+            return;
+        }
+        if let Some(res_rid) = self
+            .snap
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.place == "resource_pool" && r.host_card_id == inv_id)
+            .map(|(id, _)| id.clone())
+        {
+            let _ = self.commit_intents(&[Intent::TransferToken {
+                token_type: "resource".into(),
+                amount,
+                from_region: res_rid,
+                to_region: crate::world::TOKEN_SUPPLY.into(),
+            }]);
+        }
+    }
+
+    fn move_card_between_places(&mut self, inv_id: &str, card_id: &str, dest_place: &str) {
+        let Some(from_rid) = self
+            .snap
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.card_ids.iter().any(|c| c == card_id))
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        let to_rid = self
+            .snap
+            .region_id_for_place(inv_id, dest_place)
+            .cloned()
+            .unwrap_or_else(|| {
+                let rid = format!("{dest_place}_{inv_id}");
+                self.snap
+                    .data
+                    .board
+                    .regions
+                    .entry(rid.clone())
+                    .or_insert_with(|| crate::world::Region {
+                        id: rid.clone(),
+                        host_card_id: inv_id.into(),
+                        place: dest_place.into(),
+                        ..crate::world::Region::default()
+                    });
+                rid
+            });
+        if from_rid != to_rid {
+            let _ = self.commit_intents(&[Intent::MoveCard {
+                card_id: card_id.into(),
+                from_region: from_rid,
+                to_region: to_rid,
+            }]);
+        }
+    }
+
+    fn ensure_card_tokens_region(&mut self, card_id: &str) -> String {
+        self.snap
+            .region_id_for_place(card_id, "tokens")
+            .cloned()
+            .unwrap_or_else(|| {
+                let rid = format!("tokens_{card_id}");
+                self.snap
+                    .data
+                    .board
+                    .regions
+                    .entry(rid.clone())
+                    .or_insert_with(|| crate::world::Region {
+                        id: rid.clone(),
+                        host_card_id: card_id.into(),
+                        place: "tokens".into(),
+                        ..crate::world::Region::default()
+                    });
+                rid
+            })
+    }
+
+    fn build_aoo_statements(&self, inv_id: &str) -> Vec<IrStmt> {
+        let mut stmts = Vec::new();
+        let ready_engaged: Vec<String> = self
+            .snap
+            .data
+            .facts
+            .relations
+            .values()
+            .filter_map(|r| match &r.body {
+                crate::world::RelationBody::Engagement {
+                    enemy_id,
+                    investigator_id,
+                } if investigator_id == inv_id => {
+                    let ready = self
+                        .snap
+                        .data
+                        .board
+                        .cards
+                        .get(enemy_id)
+                        .is_some_and(|c| !c.exhausted);
+                    if ready {
+                        Some(enemy_id.clone())
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            })
+            .collect();
+        for eid in ready_engaged {
+            let code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(&eid)
+                .map(|c| c.definition_id.as_str())
+                .unwrap_or("");
+            let (_, _, dmg, hor, _) = preset::enemy_stats(code);
+            if dmg > 0 {
+                stmts.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.effect.deal".into(),
+                    env: BTreeMap::from([
+                        ("kind".into(), Value::String("damage".into())),
+                        ("amount".into(), Value::Number(dmg.into())),
+                        ("target".into(), Value::String(inv_id.into())),
+                        ("causing_flow".into(), Value::String("seq.enemy.attack".into())),
+                    ]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
+            }
+            if hor > 0 {
+                stmts.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.effect.deal".into(),
+                    env: BTreeMap::from([
+                        ("kind".into(), Value::String("horror".into())),
+                        ("amount".into(), Value::Number(hor.into())),
+                        ("target".into(), Value::String(inv_id.into())),
+                        ("causing_flow".into(), Value::String("seq.enemy.attack".into())),
+                    ]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
+            }
+        }
+        stmts
+    }
+
+    /// Execute complete **Enemy Phase → Upkeep Phase → Mythos Phase** transition,
+    /// returning back to Round N+1 Investigation Phase (suspending cleanly on any
+    /// Enemy Attack `AssignAmounts`, Agenda Advance `PickOption`, or Encounter Treachery Revelation!).
     pub fn advance_round(&mut self, seed: u64) -> Result<IrRunOutcome, HostError> {
-        // 1. Ready all exhausted cards
+        let mut chain: Vec<IrStmt> = Vec::new();
+        let lead = self.snap.data.framework.lead_investigator_id.clone();
+
+        // ==================== Phase 3: Enemy Phase ====================
+        self.snap.run.framework.step = "ENEMY".into();
+        // 3.2 Hunter: ready unengaged Hunter enemies move 1 step toward lead investigator
+        if let Some(inv_loc) = crate::ir::resolve_location_of(&self.snap, &lead) {
+            let hunters: Vec<String> = self
+                .snap
+                .data
+                .board
+                .cards
+                .iter()
+                .filter(|(cid, c)| {
+                    if c.card_type != crate::world::CardType::Enemy || c.exhausted {
+                        return false;
+                    }
+                    let is_h = preset::enemy_stats(&c.definition_id).4;
+                    let in_play = crate::ir::resolve_location_of(&self.snap, cid).is_some();
+                    is_h && in_play && !self.snap.is_engaged_with(cid, &lead)
+                })
+                .map(|(cid, _)| cid.clone())
+                .collect();
+            for hid in hunters {
+                if let Some(cur_loc) = crate::ir::resolve_location_of(&self.snap, &hid) {
+                    if cur_loc != inv_loc {
+                        let best_next = self
+                            .snap
+                            .data
+                            .board
+                            .cards
+                            .get(&cur_loc)
+                            .and_then(|c| {
+                                c.connections
+                                    .iter()
+                                    .filter_map(|n| {
+                                        crate::ir::shortest_location_distance(&self.snap, n, &inv_loc)
+                                            .map(|d| (d, n.clone()))
+                                    })
+                                    .min_by_key(|(d, _)| *d)
+                                    .map(|(_, n)| n)
+                            });
+                        if let Some(next_loc) = best_next {
+                            chain.push(IrStmt::Flow(FlowStmt {
+                                flow_id: "seq.effect.move".into(),
+                                env: BTreeMap::from([
+                                    ("subject".into(), Value::String(hid.clone())),
+                                    ("destination".into(), Value::String(next_loc.clone())),
+                                ]),
+                                inserts: Vec::new(),
+                                body: Vec::new(),
+                            }));
+                            if next_loc == inv_loc {
+                                crate::ir::engage_enemy_world(&mut self.snap, &hid, &lead);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 3.3 Enemy Attacks: every ready engaged enemy attacks Roland
+        let engaged_attackers: Vec<String> = self
+            .snap
+            .data
+            .facts
+            .relations
+            .values()
+            .filter_map(|r| match &r.body {
+                crate::world::RelationBody::Engagement {
+                    enemy_id,
+                    investigator_id,
+                } if investigator_id == &lead => {
+                    let ready = self
+                        .snap
+                        .data
+                        .board
+                        .cards
+                        .get(enemy_id)
+                        .is_some_and(|c| !c.exhausted);
+                    if ready {
+                        Some(enemy_id.clone())
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            })
+            .collect();
+        for eid in engaged_attackers {
+            let code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(&eid)
+                .map(|c| c.definition_id.clone())
+                .unwrap_or_default();
+            let (_, _, dmg, hor, _) = preset::enemy_stats(&code);
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("敌军阶段：{code} 攻击罗兰（{dmg} 伤 / {hor} 恐）"),
+                round: self.snap.data.framework.round,
+            });
+            if dmg > 0 {
+                chain.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.effect.deal".into(),
+                    env: BTreeMap::from([
+                        ("kind".into(), Value::String("damage".into())),
+                        ("amount".into(), Value::Number(dmg.into())),
+                        ("target".into(), Value::String(lead.clone())),
+                        ("causing_flow".into(), Value::String("seq.enemy.attack".into())),
+                    ]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
+            }
+            if hor > 0 {
+                chain.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.effect.deal".into(),
+                    env: BTreeMap::from([
+                        ("kind".into(), Value::String("horror".into())),
+                        ("amount".into(), Value::Number(hor.into())),
+                        ("target".into(), Value::String(lead.clone())),
+                        ("causing_flow".into(), Value::String("seq.enemy.attack".into())),
+                    ]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
+            }
+        }
+
+        // ==================== Phase 4: Upkeep Phase ====================
+        self.snap.run.framework.step = "UPKEEP".into();
         for card in self.snap.data.board.cards.values_mut() {
             card.exhausted = false;
         }
-        // 2. Upkeep: refill 3 actions + +1 resource + draw 1 if deck non-empty
         let inv_ids: Vec<String> = self
             .snap
             .data
@@ -858,54 +1338,225 @@ impl RulesSession {
                     to_region: res_rid,
                 }]);
             }
+            // Draw 1 card in Upkeep (reshuffle discard + 1 direct horror if deck empty)
+            let deck_empty = self
+                .snap
+                .region_for_place(inv_id, "investigator_deck")
+                .map(|r| r.card_ids.is_empty())
+                .unwrap_or(true);
+            if deck_empty {
+                if let (Some(deck_rid), Some(disc_rid)) = (
+                    self.snap.region_id_for_place(inv_id, "investigator_deck").cloned(),
+                    self.snap.region_id_for_place(inv_id, "investigator_discard").cloned(),
+                ) {
+                    let disc_cards: Vec<String> = self
+                        .snap
+                        .data
+                        .board
+                        .regions
+                        .get(&disc_rid)
+                        .map(|r| r.card_ids.clone())
+                        .unwrap_or_default();
+                    if !disc_cards.is_empty() {
+                        for cid in disc_cards {
+                            let _ = self.commit_intents(&[Intent::MoveCard {
+                                card_id: cid,
+                                from_region: disc_rid.clone(),
+                                to_region: deck_rid.clone(),
+                            }]);
+                        }
+                        if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
+                            shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 13));
+                        }
+                        chain.push(IrStmt::Flow(FlowStmt {
+                            flow_id: "seq.effect.deal".into(),
+                            env: BTreeMap::from([
+                                ("kind".into(), Value::String("horror".into())),
+                                ("amount".into(), Value::Number(1.into())),
+                                ("target".into(), Value::String(inv_id.clone())),
+                                ("direct".into(), Value::Bool(true)),
+                            ]),
+                            inserts: Vec::new(),
+                            body: Vec::new(),
+                        }));
+                    }
+                }
+            }
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.draw".into(),
+                env: BTreeMap::from([
+                    ("amount".into(), Value::Number(1.into())),
+                    ("investigator".into(), Value::String(inv_id.clone())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            }));
         }
-        // 3. Reset per-round/per-turn ability limits & advance round counter
         self.snap
             .data
             .limits
             .counters
             .retain(|_, c| c.period != "round" && c.period != "turn");
+
+        // ==================== Phase 1: Mythos Phase (Round N+1) ====================
         self.snap.data.framework.round += 1;
+        self.snap.run.framework.step = "MYTHOS".into();
         self.snap.gen += 1;
 
-        // 4. Mythos 1.2: place +1 doom on current Agenda; auto-advance Agenda 1a at doom >= 3
+        // 1.2 Doom on current Agenda + threshold check
         let agenda_id = self.snap.data.framework.current_agenda_id.clone();
         if !agenda_id.is_empty() {
-            let tok_rid = self
-                .snap
-                .region_id_for_place(&agenda_id, "tokens")
-                .cloned()
-                .unwrap_or_else(|| {
-                    let rid = format!("tokens_{agenda_id}");
-                    self.snap.data.board.regions.entry(rid.clone()).or_insert_with(|| {
-                        crate::world::Region {
-                            id: rid.clone(),
-                            host_card_id: agenda_id.clone(),
-                            place: "tokens".into(),
-                            ..crate::world::Region::default()
-                        }
-                    });
-                    rid
-                });
+            let tok_rid = self.ensure_card_tokens_region(&agenda_id);
             let _ = self.commit_intents(&[Intent::TransferToken {
                 token_type: "doom".into(),
                 amount: 1,
                 from_region: crate::world::TOKEN_SUPPLY.into(),
                 to_region: tok_rid,
             }]);
-            if agenda_id == "c_agenda1" && self.snap.token_on_card(&agenda_id, "doom") >= 3 {
-                let lead = self.snap.data.framework.lead_investigator_id.clone();
-                let mut env = BTreeMap::new();
-                env.insert("subject".into(), IrVal::Str(agenda_id.clone()));
-                return self.trigger_flow("seq.advance", env, &agenda_id, &lead, seed);
+            let ag_code = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(&agenda_id)
+                .map(|c| c.definition_id.as_str())
+                .unwrap_or("");
+            let thresh = preset::agenda_doom_threshold(ag_code);
+            if self.snap.token_on_card(&agenda_id, "doom") >= thresh {
+                chain.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.advance".into(),
+                    env: BTreeMap::from([("subject".into(), Value::String(agenda_id.clone()))]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
             }
         }
 
-        Ok(IrRunOutcome::Done {
-            gen: self.snap.gen,
-            created: true,
-            trace: vec![format!("advance_round:{}", self.snap.data.framework.round)],
-        })
+        // 1.4 Encounter Card Draw for lead investigator (reshuffle encounter_discard if empty)
+        let enc_card_opt = self.draw_top_encounter_card(seed);
+        if let Some(enc_cid) = enc_card_opt {
+            let (enc_code, enc_type) = self
+                .snap
+                .data
+                .board
+                .cards
+                .get(&enc_cid)
+                .map(|c| (c.definition_id.clone(), c.card_type))
+                .unwrap_or((String::new(), crate::world::CardType::Treachery));
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("神话阶段：遭遇牌抽出 {enc_code}"),
+                round: self.snap.data.framework.round,
+            });
+            if enc_type == crate::world::CardType::Enemy {
+                // Flesh-Eater (01118) spawns at revealed Attic if revealed; else at lead's location
+                let spawn_loc = if enc_code == "01118"
+                    && self
+                        .snap
+                        .data
+                        .board
+                        .cards
+                        .get("loc_attic")
+                        .is_some_and(|c| c.face == crate::world::Face::A)
+                {
+                    "loc_attic".to_string()
+                } else {
+                    crate::ir::resolve_location_of(&self.snap, &lead).unwrap_or_default()
+                };
+                chain.push(IrStmt::Flow(FlowStmt {
+                    flow_id: "seq.encounter.spawn".into(),
+                    env: BTreeMap::from([
+                        ("subject".into(), Value::String(enc_cid)),
+                        ("location".into(), Value::String(spawn_loc)),
+                    ]),
+                    inserts: Vec::new(),
+                    body: Vec::new(),
+                }));
+            } else {
+                // Treachery: resolve compiled IR revelation ability, then discard to encounter_discard
+                if let Some(rev_ab) = self
+                    .ir_corpus
+                    .for_card(&enc_code)
+                    .into_iter()
+                    .find(|a| a.ability_kind == "revelation")
+                    .cloned()
+                {
+                    for eff in rev_ab.effects {
+                        chain.push(eff);
+                    }
+                }
+                chain.push(IrStmt::MoveCard(crate::ir::MoveCardStmt {
+                    card: Value::String(enc_cid),
+                    to: Value::String("encounter_discard".into()),
+                    index: None,
+                }));
+            }
+        }
+
+        self.snap.run.framework.step = "INVESTIGATION".into();
+        if chain.is_empty() {
+            return Ok(IrRunOutcome::Done {
+                gen: self.snap.gen,
+                created: true,
+                trace: vec![format!("advance_round:{}", self.snap.data.framework.round)],
+            });
+        }
+        let exec = IrExecState::for_statements(chain, &lead, &lead, seed);
+        self.drive_ir_exec(exec)
+    }
+
+    fn draw_top_encounter_card(&mut self, seed: u64) -> Option<String> {
+        let deck_rid = self
+            .snap
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.place == "encounter_deck")
+            .map(|(id, _)| id.clone())?;
+        let is_empty = self
+            .snap
+            .data
+            .board
+            .regions
+            .get(&deck_rid)
+            .map(|r| r.card_ids.is_empty())
+            .unwrap_or(true);
+        if is_empty {
+            if let Some(disc_rid) = self
+                .snap
+                .data
+                .board
+                .regions
+                .iter()
+                .find(|(_, r)| r.place == "encounter_discard")
+                .map(|(id, _)| id.clone())
+            {
+                let disc_cards: Vec<String> = self
+                    .snap
+                    .data
+                    .board
+                    .regions
+                    .get(&disc_rid)
+                    .map(|r| r.card_ids.clone())
+                    .unwrap_or_default();
+                for cid in disc_cards {
+                    let _ = self.commit_intents(&[Intent::MoveCard {
+                        card_id: cid,
+                        from_region: disc_rid.clone(),
+                        to_region: deck_rid.clone(),
+                    }]);
+                }
+                if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
+                    shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 53));
+                }
+            }
+        }
+        self.snap
+            .data
+            .board
+            .regions
+            .get(&deck_rid)
+            .and_then(|r| r.card_ids.first().cloned())
     }
 
     pub fn advance_round_json(&mut self, seed: u64) -> Result<String, HostError> {
@@ -1093,6 +1744,27 @@ impl RulesSession {
             )),
         }
     }
+}
+
+fn shuffle_slice(items: &mut [String], mut seed: u64) {
+    for i in (1..items.len()).rev() {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let j = (seed as usize) % (i + 1);
+        items.swap(i, j);
+    }
+}
+
+fn location_shroud(snap: &Snapshot, loc_id: &str) -> i32 {
+    let code = snap
+        .data
+        .board
+        .cards
+        .get(loc_id)
+        .map(|c| c.definition_id.as_str())
+        .unwrap_or("");
+    preset::location_shroud(code)
 }
 
 fn parse_ir_env_json(env_json: &str) -> Result<BTreeMap<String, IrVal>, HostError> {

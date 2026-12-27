@@ -79,6 +79,12 @@ func set_auto_choice_mode(mode: String) -> bool:
 	return bool(_bridge.call("set_auto_choice_mode", mode))
 
 
+func set_interactive_skill_tests(enabled: bool) -> void:
+	if _bridge == null:
+		return
+	_bridge.call("set_interactive_skill_tests", enabled)
+
+
 func trigger_flow(
 	flow_id: String,
 	env: Dictionary,
@@ -111,6 +117,10 @@ func open_action_window(investigator_id: String, seed_val: int = 1) -> Dictionar
 
 func advance_round(seed_val: int = 1) -> Dictionary:
 	return _parse_dict_result(_call_str("advance_round_json", [seed_val]))
+
+
+func run_opening_setup(seed_val: int = 1) -> Dictionary:
+	return _parse_dict_result(_call_str("run_opening_setup_json", [seed_val]))
 
 
 func submit_interaction(interaction_id: String, answer_payload: Dictionary) -> Dictionary:
