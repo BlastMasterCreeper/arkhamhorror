@@ -2602,3 +2602,295 @@ fn interactive_reveal_prompts_pause_before_encounter_settle_and_on_chaos_token_r
     assert!(matches!(chaos_done, InteractionStepDto::Resolved { .. }));
     assert!(session.view_state().chaos_bag.revealed_tokens.is_empty());
 }
+
+#[test]
+fn multiple_responses_at_same_timing_window_return_and_continue_responding() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // Study has 2 clues! Put TWO copies of Evidence! (`c_evidence_1`, `c_evidence_2`) in Roland's hand
+    // plus 5 resources -> defeating 1 enemy opens `after seq.effect.defeat` with 3 eligible responses:
+    // Roland `01501:reaction:0`, `c_evidence_1`, and `c_evidence_2`!
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: 5,
+                from_region: "$supply".into(),
+                to_region: "resource_pool_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_evidence_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_evidence_2".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+
+    // Spawn & defeat Ghoul Minion at 2-clue Study
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_enc_ghoul_1","location":"loc_study"}"#,
+            "c_enc_ghoul_1",
+            "inv_roland",
+            10,
+        )
+        .unwrap();
+    let kill_out = session
+        .trigger_flow_json(
+            "seq.effect.deal",
+            r#"{"kind":"damage","amount":2,"target":"c_enc_ghoul_1"}"#,
+            "inv_roland",
+            "inv_roland",
+            11,
+        )
+        .unwrap();
+
+    // Response pass #1: MUST offer Roland + Evidence! #1 + Evidence! #2 (3 responses!)
+    let rw1 = match kill_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected 1st ResponseWindow, got {other:?}"),
+    };
+    let ev1_eid = match &rw1.payload {
+        InteractionPayload::ResponseWindow { entries, .. } => {
+            assert_eq!(entries.len(), 3, "Expected 3 responses (Roland + 2x Evidence!), got {entries:?}");
+            entries
+                .iter()
+                .find(|e| e.card_id == "c_evidence_1")
+                .unwrap()
+                .entry_id
+                .clone()
+        }
+        other => panic!("expected ResponseWindow, got {other:?}"),
+    };
+
+    // Trigger Evidence! #1 -> discovers clue #1 (1 clue remains at Study) -> MUST RETURN to `after seq.effect.defeat`!
+    let step2 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: rw1.interaction_id,
+            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                entry_id: Some(ev1_eid),
+            },
+        })
+        .unwrap();
+    let rw2 = match step2 {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected timing-window RETURN with remaining responses, got {other:?}"),
+    };
+    let roland_eid = match &rw2.payload {
+        InteractionPayload::ResponseWindow { entries, .. } => {
+            assert_eq!(
+                entries.len(),
+                2,
+                "After c_evidence_1 resolved, timing window must return with Roland + c_evidence_2 (got {entries:?})"
+            );
+            assert!(!entries.iter().any(|e| e.card_id == "c_evidence_1"));
+            entries
+                .iter()
+                .find(|e| e.ability_id == "01501:reaction:0")
+                .unwrap()
+                .entry_id
+                .clone()
+        }
+        other => panic!("expected 2nd ResponseWindow, got {other:?}"),
+    };
+
+    // Trigger Roland's reaction -> discovers clue #2 (0 clues now remain at Study!) ->
+    // Returning to `after seq.effect.defeat` re-runs L7 validity on `c_evidence_2` -> 0 clues -> window closes cleanly!
+    let step3 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: rw2.interaction_id,
+            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                entry_id: Some(roland_eid),
+            },
+        })
+        .unwrap();
+    assert!(
+        matches!(step3, InteractionStepDto::Resolved { .. }),
+        "Once 0 clues remain, timing return must re-check L7 validity and NOT offer c_evidence_2 (got {step3:?})"
+    );
+    let vs = session.view_state();
+    assert_eq!(vs.investigators[0].clues, 2, "Evidence! #1 + Roland must discover both clues at Study");
+    assert_eq!(vs.investigators[0].resources, 4);
+    assert_eq!(vs.cards["c_evidence_1"].place, "investigator_discard");
+    assert_eq!(vs.cards["c_evidence_2"].place, "hand");
+
+    // =========================================================================
+    // Part 2: Timing-window return inside `SkillTestRuntimePhase::DetermineSuccessAfterWindow`!
+    // Give Study 2 clues again, equip Rabbit's Foot (`01575`) in play and put Look what I found!
+    // (`01579`) in hand. Fail an investigation by 1 (Intellect 3 vs Shroud 2, forced -2 token -> 1 vs 2):
+    // Pass #1 offers BOTH `01575:reaction:0` AND `01579:play:0`.
+    // Trigger `01575:reaction:0` (draws 1 card) -> MUST return to `after seq.skill_test(determine_success)`
+    // still offering `01579:play:0`! Then trigger `01579:play:0` (discovers 2 clues) -> closes cleanly!
+    // =========================================================================
+    {
+        use arkham_rules::world::{Card, CardType, Face};
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "c_rabbits_foot".into(),
+            Card {
+                id: "c_rabbits_foot".into(),
+                definition_id: "01575".into(),
+                card_type: CardType::Asset,
+                owner_id: "inv_roland".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                exhausted: false,
+                ..Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_rabbits_foot".into());
+        snap.data.board.cards.insert(
+            "c_lwif".into(),
+            Card {
+                id: "c_lwif".into(),
+                definition_id: "01579".into(),
+                card_type: CardType::Event,
+                owner_id: "inv_roland".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                exhausted: false,
+                ..Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("hand_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_lwif".into());
+    }
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::TransferToken {
+            token_type: "clue".into(),
+            amount: 2,
+            from_region: "$supply".into(),
+            to_region: "tokens_loc_study".into(),
+        }])
+        .unwrap();
+    let hand_before_rf = session
+        .view_state()
+        .cards
+        .values()
+        .filter(|c| c.place == "hand")
+        .count();
+
+    let inv_out = session
+        .trigger_flow_json(
+            "seq.skill_test",
+            r#"{"skill":"intellect","difficulty":2,"test_kind":"investigation","investigator":"inv_roland","forced_chaos_token":"-2"}"#,
+            "loc_study",
+            "inv_roland",
+            12,
+        )
+        .unwrap();
+    // Skip ST.2 commit if prompted
+    let st_rw1 = match inv_out {
+        IrRunOutcome::NeedInteraction { interaction, .. }
+            if matches!(interaction.payload, InteractionPayload::PickEntities { .. }) =>
+        {
+            match session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: interaction.interaction_id,
+                    payload: InteractionAnswerPayload::PickedEntities {
+                        entity_ids: vec![],
+                    },
+                })
+                .unwrap()
+            {
+                InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+                other => panic!("expected skill test 1st ResponseWindow, got {other:?}"),
+            }
+        }
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected skill test interaction, got {other:?}"),
+    };
+    let rf_eid = match &st_rw1.payload {
+        InteractionPayload::ResponseWindow { entries, .. } => {
+            assert_eq!(
+                entries.len(),
+                2,
+                "Expected BOTH Rabbit's Foot (01575) and Look what I found! (01579), got {entries:?}"
+            );
+            entries
+                .iter()
+                .find(|e| e.ability_id == "01575:reaction:0")
+                .unwrap()
+                .entry_id
+                .clone()
+        }
+        other => panic!("expected ResponseWindow, got {other:?}"),
+    };
+
+    // Resolve Rabbit's Foot -> MUST RETURN to `after seq.skill_test(determine_success)` offering `01579:play:0`!
+    let st_step2 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: st_rw1.interaction_id,
+            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                entry_id: Some(rf_eid),
+            },
+        })
+        .unwrap();
+    let st_rw2 = match st_step2 {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected skill test timing-window RETURN for Look what I found!, got {other:?}"),
+    };
+    let lwif_eid = match &st_rw2.payload {
+        InteractionPayload::ResponseWindow { entries, .. } => {
+            assert_eq!(
+                entries.len(),
+                1,
+                "After Rabbit's Foot resolved, only Look what I found! should remain (got {entries:?})"
+            );
+            assert_eq!(entries[0].ability_id, "01579:play:0");
+            entries[0].entry_id.clone()
+        }
+        other => panic!("expected 2nd skill-test ResponseWindow, got {other:?}"),
+    };
+
+    // Resolve Look what I found! -> discovers 2 clues and finishes skill test cleanly!
+    let st_step3 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: st_rw2.interaction_id,
+            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                entry_id: Some(lwif_eid),
+            },
+        })
+        .unwrap();
+    assert!(
+        matches!(st_step3, InteractionStepDto::Resolved { .. }),
+        "Expected skill test to resolve after all reactions finish, got {st_step3:?}"
+    );
+    let vs2 = session.view_state();
+    assert_eq!(vs2.investigators[0].clues, 4, "Look what I found! must discover 2 more clues");
+    assert_eq!(vs2.cards["c_lwif"].place, "investigator_discard");
+    assert!(vs2.cards["c_rabbits_foot"].exhausted);
+    let hand_after = vs2.cards.values().filter(|c| c.place == "hand").count();
+    assert_eq!(
+        hand_after, hand_before_rf,
+        "Drew 1 card from Rabbit's Foot and discarded 1 card (Look what I found!) -> net hand size unchanged"
+    );
+}

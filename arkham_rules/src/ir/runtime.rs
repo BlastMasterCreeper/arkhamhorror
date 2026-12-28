@@ -123,6 +123,19 @@ enum IrFrame {
         inv_id: String,
         entering_card_id: String,
     },
+    /// Unified timing-window return loop (RR Nested Sequences / ResponseWindow):
+    /// dispatches non-objective Forced/Keyword hooks first, then repeatedly offers
+    /// remaining eligible optional Reactions/Fast-Timing cards after each resolved
+    /// response until the player passes or no valid responses remain, and finally
+    /// runs any deferred `:objective:` hooks at that timing point.
+    ResponseLoop {
+        flow_id: String,
+        step: Option<String>,
+        slot: String,
+        fired: BTreeSet<String>,
+        forced_dispatched: bool,
+        passed: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -501,85 +514,100 @@ impl IrExecState {
                 self.last_created = true;
             }
             PendingSuspension::ResponseWindow { entries, .. } => {
-                if let InteractionAnswerPayload::ResponseWindowChoice {
-                    entry_id: Some(eid),
-                } = &answer.payload
-                {
-                    if let Some(inv) = entries.get(eid).cloned() {
-                        if let Some(ab) = corpus.get(&inv.ability_id) {
-                            self.record_limit_use(snap, ab, &inv.source_card_id);
-                            self.trace.push(format!("reaction:{}", ab.ability_id));
-                            // Fast-timing events played from hand (e.g. `01522` Evidence!, `01523` Dodge)
-                            // must pay their effective resource cost and move from hand to discard!
-                            if ab.play_form.as_deref() == Some("fast_timing")
-                                && !inv.source_card_id.is_empty()
+                match &answer.payload {
+                    InteractionAnswerPayload::ResponseWindowChoice {
+                        entry_id: Some(eid),
+                    } => {
+                        if let Some(inv) = entries.get(eid).cloned() {
+                            // Mark ONLY the chosen reaction as fired in the waiting `ResponseLoop`
+                            // so all OTHER un-triggered reactions remain available upon timing return!
+                            if let Some(IrFrame::ResponseLoop { fired, .. }) = self.frames.last_mut()
                             {
-                                if let Some(card) =
-                                    snap.data.board.cards.get(&inv.source_card_id).cloned()
+                                fired.insert(format!("{}:{}", inv.ability_id, inv.source_card_id));
+                            }
+                            if let Some(ab) = corpus.get(&inv.ability_id) {
+                                self.record_limit_use(snap, ab, &inv.source_card_id);
+                                self.trace.push(format!("reaction:{}", ab.ability_id));
+                                // Fast-timing events played from hand (e.g. `01522` Evidence!, `01523` Dodge)
+                                // must pay their effective resource cost and move from hand to discard!
+                                if ab.play_form.as_deref() == Some("fast_timing")
+                                    && !inv.source_card_id.is_empty()
                                 {
-                                    let base = crate::initiation::default_play_path(
-                                        &inv.source_card_id,
-                                        true,
-                                    );
-                                    let composed = super::constants::compose_card_play_paths(
-                                        snap,
-                                        defs,
-                                        corpus,
-                                        &inv.controller_id,
-                                        &inv.source_card_id,
-                                        base,
-                                    );
-                                    let delta = composed
-                                        .first()
-                                        .map(|p| p.resource_cost_delta)
-                                        .unwrap_or(0);
-                                    let printed = defs
-                                        .get(&card.definition_id)
-                                        .and_then(|p| p.cost)
-                                        .unwrap_or(0);
-                                    let eff_cost =
-                                        crate::initiation::fold_effective_resource_cost(
-                                            &snap.data, printed, delta,
-                                        );
-                                    if eff_cost > 0 {
-                                        let _ = transfer_marker_world(
-                                            snap,
-                                            "resource",
-                                            eff_cost,
-                                            &inv.controller_id,
-                                            TOKEN_SUPPLY,
-                                        );
-                                    }
-                                    if card.card_type == CardType::Event {
-                                        let _ = move_card_to_target(
-                                            snap,
+                                    if let Some(card) =
+                                        snap.data.board.cards.get(&inv.source_card_id).cloned()
+                                    {
+                                        let base = crate::initiation::default_play_path(
                                             &inv.source_card_id,
-                                            "investigator_discard",
+                                            true,
                                         );
+                                        let composed = super::constants::compose_card_play_paths(
+                                            snap,
+                                            defs,
+                                            corpus,
+                                            &inv.controller_id,
+                                            &inv.source_card_id,
+                                            base,
+                                        );
+                                        let delta = composed
+                                            .first()
+                                            .map(|p| p.resource_cost_delta)
+                                            .unwrap_or(0);
+                                        let printed = defs
+                                            .get(&card.definition_id)
+                                            .and_then(|p| p.cost)
+                                            .unwrap_or(0);
+                                        let eff_cost =
+                                            crate::initiation::fold_effective_resource_cost(
+                                                &snap.data, printed, delta,
+                                            );
+                                        if eff_cost > 0 {
+                                            let _ = transfer_marker_world(
+                                                snap,
+                                                "resource",
+                                                eff_cost,
+                                                &inv.controller_id,
+                                                TOKEN_SUPPLY,
+                                            );
+                                        }
+                                        if card.card_type == CardType::Event {
+                                            let _ = move_card_to_target(
+                                                snap,
+                                                &inv.source_card_id,
+                                                "investigator_discard",
+                                            );
+                                        }
                                     }
                                 }
+                                self.frames.push(IrFrame::RestoreHookContext {
+                                    source_card_id: self.env.source_card_id.clone(),
+                                    controller_id: self.env.controller_id.clone(),
+                                    triggerer_id: self.env.triggerer_id.clone(),
+                                });
+                                let host = card_bearer_host(snap, &inv.source_card_id);
+                                self.env.source_card_id = inv.source_card_id;
+                                self.env.controller_id = inv.controller_id;
+                                if !host.is_empty() {
+                                    self.env.triggerer_id = host;
+                                }
+                                let mut stmts = VecDeque::new();
+                                for c in &ab.costs {
+                                    stmts.push_back(c.clone());
+                                }
+                                for e in &ab.effects {
+                                    stmts.push_back(e.clone());
+                                }
+                                self.frames.push(IrFrame::Seq(stmts));
                             }
-                            self.frames.push(IrFrame::RestoreHookContext {
-                                source_card_id: self.env.source_card_id.clone(),
-                                controller_id: self.env.controller_id.clone(),
-                                triggerer_id: self.env.triggerer_id.clone(),
-                            });
-                            let host = card_bearer_host(snap, &inv.source_card_id);
-                            self.env.source_card_id = inv.source_card_id;
-                            self.env.controller_id = inv.controller_id;
-                            if !host.is_empty() {
-                                self.env.triggerer_id = host;
-                            }
-                            let mut stmts = VecDeque::new();
-                            for c in &ab.costs {
-                                stmts.push_back(c.clone());
-                            }
-                            for e in &ab.effects {
-                                stmts.push_back(e.clone());
-                            }
-                            self.frames.push(IrFrame::Seq(stmts));
                         }
                     }
+                    InteractionAnswerPayload::ResponseWindowChoice { entry_id: None } => {
+                        // Player explicitly passed this response window -> mark `passed = true`
+                        // so `ResponseLoop` skips remaining optional responses and runs any deferred objectives!
+                        if let Some(IrFrame::ResponseLoop { passed, .. }) = self.frames.last_mut() {
+                            *passed = true;
+                        }
+                    }
+                    _ => {}
                 }
             }
             PendingSuspension::DealAssign {
@@ -851,6 +879,27 @@ impl IrExecState {
                     entering_card_id,
                 } => {
                     self.exec_slot_reconcile(snap, defs, mode, &inv_id, &entering_card_id);
+                }
+                IrFrame::ResponseLoop {
+                    flow_id,
+                    step,
+                    slot,
+                    mut fired,
+                    forced_dispatched,
+                    passed,
+                } => {
+                    self.step_response_loop(
+                        snap,
+                        defs,
+                        corpus,
+                        mode,
+                        flow_id,
+                        step,
+                        slot,
+                        &mut fired,
+                        forced_dispatched,
+                        passed,
+                    );
                 }
             }
         }
@@ -1875,34 +1924,6 @@ impl IrExecState {
                     self.env = env_backup;
                     return;
                 }
-                // Collect `simultaneous` hooks (when/at)
-                let (forced, optional) = self.collect_hooks(
-                    snap,
-                    defs,
-                    corpus,
-                    &flow_id,
-                    step.as_deref(),
-                    "simultaneous",
-                    fired_reactions,
-                );
-                if !optional.is_empty() {
-                    // Re-push FlowEnvelope in When phase (after optional reaction runs, continue)
-                    for o in &optional {
-                        fired_reactions.insert(format!("{}:{}", o.ability_id, o.source_card_id));
-                    }
-                    self.frames.push(IrFrame::FlowEnvelope {
-                        flow_id: flow_id.clone(),
-                        step: step.clone(),
-                        phase: FlowPhase::When,
-                        env_backup,
-                        inserts,
-                        body,
-                        fired_reactions: fired_reactions.clone(),
-                        cancelled: false,
-                    });
-                    self.open_response_window(snap, mode, &flow_id, step.as_deref(), "when", optional);
-                    return;
-                }
                 self.frames.push(IrFrame::FlowEnvelope {
                     flow_id: flow_id.clone(),
                     step: step.clone(),
@@ -1913,7 +1934,14 @@ impl IrExecState {
                     fired_reactions: BTreeSet::new(),
                     cancelled: false,
                 });
-                self.push_forced_hooks(snap, corpus, forced);
+                self.frames.push(IrFrame::ResponseLoop {
+                    flow_id,
+                    step,
+                    slot: "simultaneous".into(),
+                    fired: fired_reactions.clone(),
+                    forced_dispatched: false,
+                    passed: false,
+                });
             }
             FlowPhase::Resolve => {
                 if cancelled {
@@ -2005,40 +2033,115 @@ impl IrExecState {
                     });
                     snap.run.framework.step = "INVESTIGATION".into();
                 }
-                let (forced, optional) = self.collect_hooks(
-                    snap,
-                    defs,
-                    corpus,
-                    &flow_id,
-                    step.as_deref(),
-                    "after",
-                    fired_reactions,
-                );
-                if !optional.is_empty() {
-                    for o in &optional {
-                        fired_reactions.insert(format!("{}:{}", o.ability_id, o.source_card_id));
-                    }
-                    self.frames.push(IrFrame::FlowEnvelope {
-                        flow_id: flow_id.clone(),
-                        step: step.clone(),
-                        phase: FlowPhase::After,
-                        env_backup,
-                        inserts,
-                        body,
-                        fired_reactions: fired_reactions.clone(),
-                        cancelled: false,
-                    });
-                    self.open_response_window(snap, mode, &flow_id, step.as_deref(), "after", optional);
-                    return;
-                }
-                if !forced.is_empty() {
-                    // Mark forced as already run by restoring env after them
-                    self.frames.push(IrFrame::RestoreEnv(env_backup));
-                    self.push_forced_hooks(snap, corpus, forced);
-                } else {
-                    self.env = env_backup;
-                }
+                self.frames.push(IrFrame::RestoreEnv(env_backup));
+                self.frames.push(IrFrame::ResponseLoop {
+                    flow_id,
+                    step,
+                    slot: "after".into(),
+                    fired: fired_reactions.clone(),
+                    forced_dispatched: false,
+                    passed: false,
+                });
             }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_response_loop(
+        &mut self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+        mode: AutoChoiceMode,
+        flow_id: String,
+        step: Option<String>,
+        slot: String,
+        fired: &mut BTreeSet<String>,
+        forced_dispatched: bool,
+        passed: bool,
+    ) {
+        // If this `simultaneous` (`when`/`would`) loop's immediately enclosing flow was already
+        // cancelled (e.g. Dodge or Cover Up replacement), exit immediately without reading past
+        // unrelated outer FlowEnvelopes or SkillTestSteps.
+        if slot == "simultaneous" {
+            let enclosing_cancelled = self.frames.iter().rev().find_map(|f| match f {
+                IrFrame::FlowEnvelope {
+                    flow_id: fid,
+                    step: fst,
+                    phase: FlowPhase::Resolve,
+                    cancelled,
+                    ..
+                } if *fid == flow_id && *fst == step => Some(*cancelled),
+                IrFrame::FlowEnvelope { .. } | IrFrame::SkillTestStep { .. } => Some(false),
+                _ => None,
+            });
+            if enclosing_cancelled == Some(true) {
+                return;
+            }
+        }
+
+        let (forced, optional) = self.collect_hooks(
+            snap,
+            defs,
+            corpus,
+            &flow_id,
+            step.as_deref(),
+            &slot,
+            fired,
+        );
+
+        // Partition forced hooks into immediate forced/keyword hooks (run BEFORE optional reactions per RR)
+        // vs scenario `:objective:` advancement hooks (deferred until after optional reactions finish at this window).
+        let (objectives, non_objectives): (Vec<HookInvocation>, Vec<HookInvocation>) = forced
+            .into_iter()
+            .partition(|h| h.ability_id.contains(":objective:"));
+
+        if !forced_dispatched && !non_objectives.is_empty() {
+            for h in &non_objectives {
+                fired.insert(format!("{}:{}", h.ability_id, h.source_card_id));
+            }
+            self.frames.push(IrFrame::ResponseLoop {
+                flow_id,
+                step,
+                slot,
+                fired: fired.clone(),
+                forced_dispatched: true,
+                passed,
+            });
+            self.push_forced_hooks(snap, corpus, non_objectives);
+            return;
+        }
+
+        if !passed && !optional.is_empty() && mode == AutoChoiceMode::Ask {
+            // Re-push THIS `ResponseLoop` WITHOUT pre-marking all `optional` entries as fired!
+            // After the player picks ONE reaction and it finishes resolving, execution returns here
+            // and re-collects all remaining valid reactions against the updated world state!
+            let timing_slot_label = if slot == "simultaneous" { "when" } else { "after" };
+            self.frames.push(IrFrame::ResponseLoop {
+                flow_id: flow_id.clone(),
+                step: step.clone(),
+                slot,
+                fired: fired.clone(),
+                forced_dispatched: true,
+                passed: false,
+            });
+            self.open_response_window(
+                snap,
+                mode,
+                &flow_id,
+                step.as_deref(),
+                timing_slot_label,
+                optional,
+            );
+            return;
+        }
+
+        // Finally dispatch any deferred `:objective:` hooks (e.g. Act 3a defeat Ghoul Priest objective)
+        if !objectives.is_empty() {
+            for h in &objectives {
+                fired.insert(format!("{}:{}", h.ability_id, h.source_card_id));
+            }
+            self.push_forced_hooks(snap, corpus, objectives);
         }
     }
 
@@ -3515,28 +3618,24 @@ impl IrExecState {
                     inserts,
                     env_backup,
                 });
-
-                // Offer `after seq.skill_test(step: determine_success)` reactions (e.g. Dr. Milan `01533:reaction:0`!)
-                let (forced, optional) = self.collect_hooks(
-                    snap,
-                    defs,
-                    corpus,
-                    "seq.skill_test",
-                    Some("determine_success"),
-                    "after",
-                    &BTreeSet::new(),
-                );
-                if !optional.is_empty() {
-                    self.open_response_window(
-                        snap,
-                        mode,
-                        "seq.skill_test",
-                        Some("determine_success"),
-                        "after",
-                        optional,
-                    );
-                }
-                self.push_forced_hooks(snap, corpus, forced);
+                // Unified timing-window return loops for `when` (e.g. Lita Chantler `01117:reaction:0`)
+                // and `after` (e.g. Dr. Milan `01533:reaction:0`) `seq.skill_test(step: determine_success)`!
+                self.frames.push(IrFrame::ResponseLoop {
+                    flow_id: "seq.skill_test".into(),
+                    step: Some("determine_success".into()),
+                    slot: "after".into(),
+                    fired: BTreeSet::new(),
+                    forced_dispatched: false,
+                    passed: false,
+                });
+                self.frames.push(IrFrame::ResponseLoop {
+                    flow_id: "seq.skill_test".into(),
+                    step: Some("determine_success".into()),
+                    slot: "simultaneous".into(),
+                    fired: BTreeSet::new(),
+                    forced_dispatched: false,
+                    passed: false,
+                });
             }
             SkillTestRuntimePhase::St7Inserts => {
                 if let Some(st) = snap.run.skill_tests.last_mut() {
@@ -3604,33 +3703,21 @@ impl IrExecState {
                 self.push_forced_hooks(snap, corpus, skill_hooks);
             }
             SkillTestRuntimePhase::St7AfterWindow => {
-                // Fire `after seq.skill_test(step: apply_results)` hooks (e.g. `retaliate:attack`,
-                // `alert:attack` from `docs/fp-keyword-ir.json`!).
-                let (forced, optional) = self.collect_hooks(
-                    snap,
-                    defs,
-                    corpus,
-                    "seq.skill_test",
-                    Some("apply_results"),
-                    "after",
-                    &BTreeSet::new(),
-                );
+                // Unified timing-window return loop for `after seq.skill_test(step: apply_results)`
+                // (e.g. `retaliate:attack`, `alert:attack`, and any optional post-result reactions!).
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::Cleanup,
                     inserts: Vec::new(),
                     env_backup,
                 });
-                if !optional.is_empty() {
-                    self.open_response_window(
-                        snap,
-                        mode,
-                        "seq.skill_test",
-                        Some("apply_results"),
-                        "after",
-                        optional,
-                    );
-                }
-                self.push_forced_hooks(snap, corpus, forced);
+                self.frames.push(IrFrame::ResponseLoop {
+                    flow_id: "seq.skill_test".into(),
+                    step: Some("apply_results".into()),
+                    slot: "after".into(),
+                    fired: BTreeSet::new(),
+                    forced_dispatched: false,
+                    passed: false,
+                });
             }
             SkillTestRuntimePhase::Cleanup => {
                 // Return revealed tokens from this test back to chaos bag tokens & discard committed cards
