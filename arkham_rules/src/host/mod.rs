@@ -47,6 +47,20 @@ pub struct RulesSession {
     pending_interaction: Option<InteractionRequest>,
     auto_choice_mode: AutoChoiceMode,
     interaction_log: Vec<InteractionAuditEntry>,
+    rng_mode: crate::rng::RngMode,
+    undo_stack: Vec<UndoCheckpoint>,
+}
+
+const MAX_UNDO_DEPTH: usize = 64;
+
+#[derive(Clone, Debug)]
+struct UndoCheckpoint {
+    snap: Snapshot,
+    ir_exec: Option<IrExecState>,
+    active_action_window_inv: Option<String>,
+    pending: Option<PendingAsk>,
+    pending_interaction: Option<InteractionRequest>,
+    interaction_log_len: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -172,6 +186,7 @@ pub enum HostError {
     NoPendingAsk,
     NoPendingInteraction,
     InvalidAutoChoiceMode(String),
+    InvalidRngMode(String),
 }
 
 impl std::fmt::Display for HostError {
@@ -185,6 +200,7 @@ impl std::fmt::Display for HostError {
             Self::NoPendingAsk => write!(f, "no pending ask"),
             Self::NoPendingInteraction => write!(f, "no pending interaction"),
             Self::InvalidAutoChoiceMode(m) => write!(f, "invalid auto_choice_mode: {m}"),
+            Self::InvalidRngMode(m) => write!(f, "invalid rng_mode: {m}"),
         }
     }
 }
@@ -195,6 +211,7 @@ impl RulesSession {
     }
 
     pub fn with_snapshot(snap: Snapshot) -> Self {
+        let rng_mode = snap.run.rng.mode;
         Self {
             snap,
             catalog: Catalog::new(),
@@ -208,11 +225,14 @@ impl RulesSession {
             pending_interaction: None,
             auto_choice_mode: AutoChoiceMode::Ask,
             interaction_log: Vec::new(),
+            rng_mode,
+            undo_stack: Vec::new(),
         }
     }
 
     pub fn reset(&mut self) {
         self.snap = Snapshot::default();
+        self.snap.run.rng.mode = self.rng_mode;
         self.catalog = Catalog::new();
         self.defs = DefinitionTable::default();
         self.ir_corpus = IrCorpus::new();
@@ -221,6 +241,7 @@ impl RulesSession {
         self.pending = None;
         self.pending_interaction = None;
         self.interaction_log.clear();
+        self.undo_stack.clear();
     }
 
     pub fn definitions(&self) -> &DefinitionTable {
@@ -293,6 +314,7 @@ impl RulesSession {
             }
         };
         self.snap = snap;
+        self.snap.run.rng = crate::rng::RngState::with_seed(self.rng_mode, crate::rng::DEFAULT_ROOT_SEED);
         let mut merged = fallback_defs;
         merged.merge_from(self.base_defs.clone());
         self.defs = merged;
@@ -301,6 +323,7 @@ impl RulesSession {
         self.ir_exec = None;
         self.active_action_window_inv = None;
         self.interaction_log.clear();
+        self.undo_stack.clear();
         Ok(self.view_state())
     }
 
@@ -344,8 +367,17 @@ impl RulesSession {
                 .region_id_for_place(inv_id, "investigator_deck")
                 .cloned()
             {
+                let mut cards = self
+                    .snap
+                    .data
+                    .board
+                    .regions
+                    .get(&deck_rid)
+                    .map(|r| r.card_ids.clone())
+                    .unwrap_or_default();
+                crate::rng::shuffle_slice_for_snap(&mut self.snap, seed.wrapping_add(31), &mut cards);
                 if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
-                    shuffle_slice(&mut reg.card_ids, seed.wrapping_add(31));
+                    reg.card_ids = cards;
                 }
                 let mut draw_env = BTreeMap::new();
                 draw_env.insert("amount".into(), IrVal::Int(5));
@@ -501,17 +533,90 @@ impl RulesSession {
 
     pub fn load_snapshot_json(&mut self, json: &str) -> Result<(), HostError> {
         self.snap = serde_json::from_str(json).map_err(|e| HostError::Json(e.to_string()))?;
+        self.rng_mode = self.snap.run.rng.mode;
         self.pending = None;
         self.pending_interaction = None;
         self.ir_exec = None;
         self.active_action_window_inv = None;
+        self.undo_stack.clear();
         Ok(())
+    }
+
+    // —— Dual-Mode RNG & Undo Checkpoints ——
+
+    pub fn rng_mode(&self) -> crate::rng::RngMode {
+        self.rng_mode
+    }
+
+    pub fn set_rng_mode(&mut self, mode: crate::rng::RngMode) {
+        self.rng_mode = mode;
+        self.snap.run.rng.mode = mode;
+    }
+
+    pub fn set_rng_mode_str(&mut self, mode: &str) -> Result<(), HostError> {
+        let parsed = crate::rng::RngMode::parse(mode)
+            .ok_or_else(|| HostError::InvalidRngMode(mode.to_string()))?;
+        self.set_rng_mode(parsed);
+        Ok(())
+    }
+
+    /// Set a deterministic root seed for this save (resets RNG cursor to 0).
+    pub fn set_rng_seed(&mut self, seed: u64) {
+        self.snap.run.rng = crate::rng::RngState::with_seed(self.rng_mode, seed);
+    }
+
+    /// Generate and install a fresh OS-entropy root seed for a new game/save (resets cursor to 0).
+    pub fn randomize_rng_seed(&mut self) -> u64 {
+        let seed = crate::rng::fresh_entropy_seed();
+        self.set_rng_seed(seed);
+        seed
+    }
+
+    pub fn undo_depth(&self) -> usize {
+        self.undo_stack.len()
+    }
+
+    fn push_undo_checkpoint(&mut self) {
+        if self.undo_stack.len() >= MAX_UNDO_DEPTH {
+            self.undo_stack.remove(0);
+        }
+        self.undo_stack.push(UndoCheckpoint {
+            snap: self.snap.clone(),
+            ir_exec: self.ir_exec.clone(),
+            active_action_window_inv: self.active_action_window_inv.clone(),
+            pending: self.pending.clone(),
+            pending_interaction: self.pending_interaction.clone(),
+            interaction_log_len: self.interaction_log.len(),
+        });
+    }
+
+    /// Restore the immediately preceding player-decision checkpoint.
+    ///
+    /// - In `FixedPerSave` mode, `snap.run.rng` (`root_seed`, `cursor`) rolls back with the snapshot,
+    ///   so re-running random resolutions yields the exact same result even if non-random actions differ.
+    /// - In `FullRandom` mode, the external entropy stream is NOT rolled back, so re-running rolls fresh outcomes.
+    /// - Preserves the player's currently selected `rng_mode` toggle across undo.
+    pub fn undo(&mut self) -> bool {
+        let Some(cp) = self.undo_stack.pop() else {
+            return false;
+        };
+        self.snap = cp.snap;
+        self.snap.run.rng.mode = self.rng_mode;
+        self.ir_exec = cp.ir_exec;
+        self.active_action_window_inv = cp.active_action_window_inv;
+        self.pending = cp.pending;
+        self.pending_interaction = cp.pending_interaction;
+        self.interaction_log.truncate(cp.interaction_log_len);
+        true
     }
 
     // —— Read-only ViewState & Unified Player Interaction ——
 
     pub fn view_state(&self) -> ViewStateDto {
-        project_view_state(&self.snap, self.pending_interaction.as_ref())
+        let mut dto = project_view_state(&self.snap, self.pending_interaction.as_ref());
+        dto.rng_mode = self.rng_mode;
+        dto.undo_depth = self.undo_stack.len();
+        dto
     }
 
     pub fn view_state_json(&self) -> Result<String, HostError> {
@@ -592,7 +697,12 @@ impl RulesSession {
             }
             PreflightOutcome::NeedPlayer { request } => {
                 if self.auto_choice_mode != AutoChoiceMode::Ask {
-                    let answer = auto_answer(&request, self.auto_choice_mode, seed)
+                    let eff_seed = if self.auto_choice_mode == AutoChoiceMode::Random {
+                        crate::rng::next_u64_for_snap(&mut self.snap, seed)
+                    } else {
+                        seed
+                    };
+                    let answer = auto_answer(&request, self.auto_choice_mode, eff_seed)
                         .map_err(HostError::Interaction)?;
                     let audit = self.record_interaction_resolution(&request, &answer, true, false);
                     Ok(InteractionStepDto::Resolved {
@@ -635,10 +745,12 @@ impl RulesSession {
             .as_ref()
             .ok_or(HostError::NoPendingInteraction)?;
         validate_answer(req, &ans).map_err(HostError::Interaction)?;
+        self.push_undo_checkpoint();
         let req = self.pending_interaction.take().unwrap();
         self.snap.run.focus.open_must_ask_id.clear();
         let audit = self.record_interaction_resolution(&req, &ans, false, false);
-        self.resume_after_interaction(&req, &ans, audit, 0)
+        let fallback_seed = self.snap.run.rng.root_seed;
+        self.resume_after_interaction(&req, &ans, audit, fallback_seed)
     }
 
     pub fn submit_interaction_json(&mut self, ans_json: &str) -> Result<InteractionStepDto, HostError> {
@@ -652,14 +764,21 @@ impl RulesSession {
         &mut self,
         seed: u64,
     ) -> Result<InteractionStepDto, HostError> {
-        let req = self
-            .pending_interaction
-            .take()
-            .ok_or(HostError::NoPendingInteraction)?;
+        if self.pending_interaction.is_none() {
+            return Err(HostError::NoPendingInteraction);
+        }
+        self.push_undo_checkpoint();
+        let req = self.pending_interaction.take().unwrap();
         self.snap.run.focus.open_must_ask_id.clear();
-        let ans = auto_answer(&req, self.auto_choice_mode, seed).map_err(HostError::Interaction)?;
+        let eff_seed = if self.auto_choice_mode == AutoChoiceMode::Random {
+            crate::rng::next_u64_for_snap(&mut self.snap, seed)
+        } else {
+            seed
+        };
+        let ans =
+            auto_answer(&req, self.auto_choice_mode, eff_seed).map_err(HostError::Interaction)?;
         let audit = self.record_interaction_resolution(&req, &ans, true, false);
-        self.resume_after_interaction(&req, &ans, audit, seed)
+        self.resume_after_interaction(&req, &ans, audit, eff_seed)
     }
 
     fn resume_after_interaction(
@@ -719,8 +838,18 @@ impl RulesSession {
                                 to_region: deck_rid.clone(),
                             }]);
                         }
+                        let mut cards = self
+                            .snap
+                            .data
+                            .board
+                            .regions
+                            .get(&deck_rid)
+                            .map(|r| r.card_ids.clone())
+                            .unwrap_or_default();
+                        let fb_seed = seed.wrapping_add(self.snap.gen + 77);
+                        crate::rng::shuffle_slice_for_snap(&mut self.snap, fb_seed, &mut cards);
                         if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
-                            shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 77));
+                            reg.card_ids = cards;
                         }
                         let mut draw_env = BTreeMap::new();
                         draw_env.insert("amount".into(), IrVal::Int(count as i64));
@@ -1489,8 +1618,18 @@ impl RulesSession {
                                 to_region: deck_rid.clone(),
                             }]);
                         }
+                        let mut cards = self
+                            .snap
+                            .data
+                            .board
+                            .regions
+                            .get(&deck_rid)
+                            .map(|r| r.card_ids.clone())
+                            .unwrap_or_default();
+                        let fb_seed = seed.wrapping_add(self.snap.gen + 13);
+                        crate::rng::shuffle_slice_for_snap(&mut self.snap, fb_seed, &mut cards);
                         if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
-                            shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 13));
+                            reg.card_ids = cards;
                         }
                         chain.push(IrStmt::Flow(FlowStmt {
                             flow_id: "seq.effect.deal".into(),
@@ -1669,8 +1808,18 @@ impl RulesSession {
                         to_region: deck_rid.clone(),
                     }]);
                 }
+                let mut cards = self
+                    .snap
+                    .data
+                    .board
+                    .regions
+                    .get(&deck_rid)
+                    .map(|r| r.card_ids.clone())
+                    .unwrap_or_default();
+                let fb_seed = seed.wrapping_add(self.snap.gen + 53);
+                crate::rng::shuffle_slice_for_snap(&mut self.snap, fb_seed, &mut cards);
                 if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
-                    shuffle_slice(&mut reg.card_ids, seed.wrapping_add(self.snap.gen + 53));
+                    reg.card_ids = cards;
                 }
             }
         }
@@ -1866,16 +2015,6 @@ impl RulesSession {
                 "internal: Next leaked past run_to_ask_or_done".into(),
             )),
         }
-    }
-}
-
-fn shuffle_slice(items: &mut [String], mut seed: u64) {
-    for i in (1..items.len()).rev() {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        let j = (seed as usize) % (i + 1);
-        items.swap(i, j);
     }
 }
 

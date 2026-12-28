@@ -85,6 +85,42 @@ func set_interactive_skill_tests(enabled: bool) -> void:
 	_bridge.call("set_interactive_skill_tests", enabled)
 
 
+func set_rng_mode(mode: String) -> bool:
+	if _bridge == null:
+		return false
+	return bool(_bridge.call("set_rng_mode", mode))
+
+
+func rng_mode() -> String:
+	if _bridge == null:
+		return "fixed_per_save"
+	return str(_bridge.call("rng_mode"))
+
+
+func set_rng_seed(seed_val: int) -> void:
+	if _bridge == null:
+		return
+	_bridge.call("set_rng_seed", seed_val)
+
+
+func randomize_rng_seed() -> int:
+	if _bridge == null:
+		return 0
+	return int(_bridge.call("randomize_rng_seed"))
+
+
+func undo() -> bool:
+	if _bridge == null:
+		return false
+	return bool(_bridge.call("undo"))
+
+
+func undo_depth() -> int:
+	if _bridge == null:
+		return 0
+	return int(_bridge.call("undo_depth"))
+
+
 func trigger_flow(
 	flow_id: String,
 	env: Dictionary,

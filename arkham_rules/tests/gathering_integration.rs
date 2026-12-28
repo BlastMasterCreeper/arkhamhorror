@@ -1078,3 +1078,211 @@ fn investigator_can_voluntarily_forfeit_remaining_actions_and_end_turn() {
         "Canonical framework:inv_2_2_2 must forfeit remaining actions via transfer_marker(kind: action)"
     );
 }
+
+#[test]
+fn dual_rng_modes_fixed_per_save_anti_sl_vs_full_random_with_undo() {
+    use arkham_rules::RngMode;
+
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    session.set_rng_mode(RngMode::FixedPerSave);
+    session.set_rng_seed(987654321);
+
+    // Choose Standard difficulty (16-token chaos bag) + opening setup + keep hand
+    let camp = session
+        .trigger_flow_json(
+            "seq.campaign",
+            r#"{"step":"campaign_setup","campaign_id":"night_of_the_zealot"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    let diff_pi = match camp {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected picked_difficulty, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: diff_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("standard".into()),
+            },
+        })
+        .unwrap();
+    let mul_pi = match session.run_opening_setup(2).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected mulligan_cards, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: mul_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+        })
+        .unwrap();
+
+    // Ensure Roland has Deduction in hand to test changing ST.2 commit after Undo
+    let hand_has_ded = session.view_state().investigators[0]
+        .hand_card_ids
+        .iter()
+        .any(|id| id == "c_deduction_1");
+    if !hand_has_ded {
+        let _ = session
+            .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_deduction_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            }])
+            .unwrap();
+    }
+
+    // Helper: run 1 Investigate with given committed cards and return `last_skill_test` string
+    let run_investigate = |s: &mut RulesSession, commit: Vec<String>| -> String {
+        let pw = match s.open_action_window("inv_roland", 10).unwrap() {
+            InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+            other => panic!("expected action window, got {other:?}"),
+        };
+        let st2 = s
+            .submit_interaction(InteractionAnswer {
+                interaction_id: pw.interaction_id,
+                payload: InteractionAnswerPayload::PlayerWindowChoice {
+                    entry_id: Some("basic:investigate:loc_study".into()),
+                },
+            })
+            .unwrap();
+        let commit_pi = match st2 {
+            InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+            other => panic!("expected ST.2 commit_cards, got {other:?}"),
+        };
+        let mut step = s
+            .submit_interaction(InteractionAnswer {
+                interaction_id: commit_pi.interaction_id,
+                payload: InteractionAnswerPayload::PickedEntities { entity_ids: commit },
+            })
+            .unwrap();
+        // Pass any trailing ResponseWindow (e.g. Dr. Milan if in play)
+        while let InteractionStepDto::NeedInteraction { interaction, .. } = step {
+            step = s
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: interaction.interaction_id,
+                    payload: InteractionAnswerPayload::ResponseWindowChoice { entry_id: None },
+                })
+                .unwrap();
+        }
+        s.view_state()
+            .remembered
+            .get("last_skill_test")
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    // Save snapshot JSON right before investigation to also test Save/Reload determinism
+    let saved_json = session.snapshot_json().unwrap();
+    let cursor_before = session.view_state().rng_cursor;
+
+    // 1. FixedPerSave: Investigate (commit 0) -> record drawn chaos token!
+    let res_first = run_investigate(&mut session, vec![]);
+    assert_eq!(
+        session.view_state().rng_cursor,
+        cursor_before + 1,
+        "Chaos token draw must advance save RNG cursor by 1"
+    );
+
+    // 2. Undo back to ST.2 commit (1 undo) -> commit Deduction (+1) instead of 0 ->
+    //    MUST STILL DRAW THE EXACT SAME CHAOS TOKEN (strict anti-SL)!
+    assert!(session.undo());
+    assert_eq!(session.view_state().rng_cursor, cursor_before);
+    let commit_pi_retry = session.pending_interaction().unwrap().clone();
+    assert_eq!(commit_pi_retry.prompt, "commit_cards");
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: commit_pi_retry.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_deduction_1".into()],
+            },
+        })
+        .unwrap();
+    let res_after_commit_change = session
+        .view_state()
+        .remembered
+        .get("last_skill_test")
+        .cloned()
+        .unwrap();
+    // Extract `[token]` substring from `混乱 [xxx]`
+    let extract_tok = |s: &str| -> String {
+        let start = s.find('[').unwrap();
+        let end = s[start..].find(']').unwrap() + start + 1;
+        s[start..end].to_string()
+    };
+    assert_eq!(
+        extract_tok(&res_first),
+        extract_tok(&res_after_commit_change),
+        "FixedPerSave must draw the exact same chaos token after Undo even when changing ST.2 commits"
+    );
+
+    // 3. Undo twice (back to Investigation Action Window before Investigate), take a non-random
+    //    action (`basic:resource`), THEN Investigate -> MUST STILL DRAW THE EXACT SAME CHAOS TOKEN!
+    assert!(session.undo()); // back to ST.2
+    assert!(session.undo()); // back to Investigation Action Window
+    assert_eq!(session.view_state().rng_cursor, cursor_before);
+    let pw_before_res = session.pending_interaction().unwrap().clone();
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_before_res.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:resource".into()),
+            },
+        })
+        .unwrap();
+    assert_eq!(
+        session.view_state().rng_cursor,
+        cursor_before,
+        "Non-random action (Gain Resource) must NOT advance save RNG cursor"
+    );
+    let res_after_non_random = run_investigate(&mut session, vec![]);
+    assert_eq!(
+        extract_tok(&res_first),
+        extract_tok(&res_after_non_random),
+        "FixedPerSave must draw the exact same chaos token even after inserting a non-random action"
+    );
+
+    // 4. Save/Reload determinism: loading `saved_json` reproduces the exact same token too!
+    let mut reloaded = RulesSession::new();
+    assert_eq!(reloaded.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    reloaded.set_interactive_skill_tests(true);
+    let _ = reloaded.init_preset_scenario("the_gathering_full").unwrap();
+    reloaded.load_snapshot_json(&saved_json).unwrap();
+    let res_reloaded = run_investigate(&mut reloaded, vec![]);
+    assert_eq!(res_first, res_reloaded);
+
+    // 5. Switch to `FullRandom` mid-game -> Undo preserves `FullRandom` AND repeated Undo+Retry
+    //    rolls genuinely fresh chaos tokens (does NOT freeze on one token)!
+    session.set_rng_mode(RngMode::FullRandom);
+    assert!(session.undo()); // back to ST.2; mode must remain FullRandom!
+    assert_eq!(session.rng_mode(), RngMode::FullRandom);
+    let mut distinct_tokens = std::collections::BTreeSet::new();
+    for _ in 0..24 {
+        let pi = session.pending_interaction().unwrap().clone();
+        assert_eq!(pi.prompt, "commit_cards");
+        let _ = session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: pi.interaction_id,
+                payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+            })
+            .unwrap();
+        let line = session
+            .view_state()
+            .remembered
+            .get("last_skill_test")
+            .cloned()
+            .unwrap();
+        distinct_tokens.insert(extract_tok(&line));
+        assert!(session.undo());
+    }
+    assert!(
+        distinct_tokens.len() >= 3,
+        "FullRandom after Undo must roll fresh tokens, got only {distinct_tokens:?}"
+    );
+}

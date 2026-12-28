@@ -995,6 +995,18 @@ pub struct ViewStateDto {
     pub chronicle_log: Vec<LogEntry>,
     pub remembered: BTreeMap<String, String>,
     pub pending_interaction: Option<InteractionRequest>,
+    /// Active RNG mode (`fixed_per_save` | `full_random`).
+    #[serde(default)]
+    pub rng_mode: crate::rng::RngMode,
+    /// Save-level root seed (persisted in `Snapshot.run.rng`).
+    #[serde(default)]
+    pub rng_seed: u64,
+    /// Number of deterministic random draws consumed along the current save timeline.
+    #[serde(default)]
+    pub rng_cursor: u64,
+    /// Number of player-decision Undo checkpoints currently available in the session.
+    #[serde(default)]
+    pub undo_depth: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1328,6 +1340,10 @@ pub fn project_view_state(
         chronicle_log: snap.data.facts.chronicle.log.clone(),
         remembered: snap.data.facts.chronicle.remembered.clone(),
         pending_interaction: pending_interaction.cloned(),
+        rng_mode: snap.run.rng.mode,
+        rng_seed: snap.run.rng.root_seed,
+        rng_cursor: snap.run.rng.cursor,
+        undo_depth: 0,
     }
 }
 

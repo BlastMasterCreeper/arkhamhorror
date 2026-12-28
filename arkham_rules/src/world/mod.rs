@@ -76,6 +76,9 @@ pub struct Run {
     pub memory: BTreeMap<String, BTreeMap<String, String>>,
     pub focus: Focus,
     pub timing_phase: String,
+    /// Persisted dual-mode RNG stream state (carried inside every Save / Undo checkpoint).
+    #[serde(default)]
+    pub rng: crate::rng::RngState,
 }
 
 /// Control-plane round cursor (not Data.framework clock scalars).

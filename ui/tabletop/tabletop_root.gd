@@ -13,6 +13,8 @@ var _last_seen_test_str: String = ""
 var _round_pill_lbl: Label
 var _phase_pills: Dictionary = {}
 var _chaos_btn: Button
+var _rng_mode_btn: Button
+var _undo_btn: Button
 var _last_test_pill: PanelContainer
 var _last_test_lbl: Label
 var _status_lbl: Label
@@ -65,6 +67,14 @@ func _ready() -> void:
 	_boot_rules_bridge()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.ctrl_pressed and kev.keycode == KEY_Z:
+			_on_undo_pressed()
+			get_viewport().set_input_as_handled()
+
+
 func _draw() -> void:
 	# Smooth obsidian base (radial lantern glow rendered by GradientTexture2D background node)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.045, 0.062, 0.080))
@@ -95,6 +105,8 @@ func _restart_gathering() -> void:
 	if res.has("_error"):
 		_set_status("初始化剧本失败：%s" % str(res["_error"]), Color(0.96, 0.45, 0.40))
 		return
+	# Generate a fresh random root seed for each new game/save (preserved across Undo in FixedPerSave mode!)
+	var _new_seed: int = _client.randomize_rng_seed()
 	var camp_res: Dictionary = _client.trigger_flow(
 		"seq.campaign",
 		{"step": "campaign_setup", "campaign_id": "night_of_the_zealot"},
@@ -210,15 +222,11 @@ func _build_tabletop_ui() -> void:
 	_last_test_lbl.add_theme_font_size_override("font_size", 12)
 	_last_test_pill.add_child(_last_test_lbl)
 
-	var spacer: Control = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_h.add_child(spacer)
-
 	_status_lbl = Label.new()
 	_status_lbl.add_theme_font_size_override("font_size", 12)
 	_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_status_lbl.clip_text = true
-	_status_lbl.custom_minimum_size = Vector2(140, 0)
+	_status_lbl.custom_minimum_size = Vector2(120, 0)
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_h.add_child(_status_lbl)
@@ -226,6 +234,15 @@ func _build_tabletop_ui() -> void:
 	var log_btn: Button = _make_hud_btn("📜 战报", Color(0.12, 0.15, 0.20), Color(0.42, 0.48, 0.58))
 	log_btn.pressed.connect(func() -> void: _log_drawer.visible = not _log_drawer.visible)
 	top_h.add_child(log_btn)
+
+	_rng_mode_btn = _make_hud_btn("🔒 存档固定", Color(0.11, 0.20, 0.22), Color(0.38, 0.72, 0.78))
+	_rng_mode_btn.pressed.connect(_on_toggle_rng_mode_pressed)
+	top_h.add_child(_rng_mode_btn)
+
+	_undo_btn = _make_hud_btn("↩ 撤回", Color(0.16, 0.17, 0.24), Color(0.52, 0.58, 0.80))
+	_undo_btn.disabled = true
+	_undo_btn.pressed.connect(_on_undo_pressed)
+	top_h.add_child(_undo_btn)
 
 	var dbg_btn: Button = _make_hud_btn("⚙ 调试", Color(0.12, 0.14, 0.18), Color(0.38, 0.42, 0.50))
 	dbg_btn.pressed.connect(func() -> void: _debug_drawer.visible = not _debug_drawer.visible)
@@ -693,6 +710,32 @@ func _render_top_hud() -> void:
 	var bag_count: int = int(chaos.get("pool_count", 0))
 	_chaos_btn.text = "🎲 混乱袋 (%d)" % bag_count
 
+	# RNG Mode Toggle Pill + Undo Button
+	var rng_m: String = str(_view_state.get("rng_mode", "fixed_per_save"))
+	var rng_seed_val: int = int(_view_state.get("rng_seed", 0))
+	var rng_cur: int = int(_view_state.get("rng_cursor", 0))
+	if rng_m == "full_random":
+		_apply_hud_btn_style(
+			_rng_mode_btn,
+			Color(0.24, 0.14, 0.28),
+			Color(0.78, 0.52, 0.94),
+			"🎲 完全随机",
+			"当前模式：完全随机\n每次涉及随机的结算都会使用全新熵源；撤回后重做也会重新随机。\n点击切换为「存档固定乱数」。"
+		)
+	else:
+		_apply_hud_btn_style(
+			_rng_mode_btn,
+			Color(0.11, 0.21, 0.22),
+			Color(0.38, 0.76, 0.80),
+			"🔒 存档固定",
+			"当前模式：存档固定乱数（严防 SL）\n本局种子：%d · 已消耗 %d 次乱数\n撤回后即使改做非随机操作，下一次抽标记/洗牌仍完全一致。\n点击切换为「完全随机」。" % [rng_seed_val, rng_cur]
+		)
+
+	var u_depth: int = int(_view_state.get("undo_depth", 0))
+	_undo_btn.disabled = u_depth <= 0
+	_undo_btn.text = ("↩ 撤回 (%d)" % u_depth) if u_depth > 0 else "↩ 撤回"
+	_undo_btn.tooltip_text = "撤回上一步玩家操作（快捷键 Ctrl+Z，当前可撤回 %d 步）" % u_depth
+
 	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
 	var last_test: String = str(rem.get("last_skill_test", ""))
 	if last_test == "":
@@ -1106,7 +1149,13 @@ func _render_chaos_drawer() -> void:
 
 func _render_chronicle_and_audit() -> void:
 	var log_lines: PackedStringArray = PackedStringArray()
-	log_lines.append("[b]— 剧本战报 —[/b]")
+	var rng_m: String = str(_view_state.get("rng_mode", "fixed_per_save"))
+	var rng_seed_val: int = int(_view_state.get("rng_seed", 0))
+	var rng_cur: int = int(_view_state.get("rng_cursor", 0))
+	var mode_zh: String = "完全随机" if rng_m == "full_random" else "存档固定乱数（严防 SL）"
+	log_lines.append("[b]— 随机系统 —[/b]")
+	log_lines.append("• 模式：[color=#70d8e0]%s[/color] · 种子 [color=#f0d070]%d[/color] · 指针 #%d" % [mode_zh, rng_seed_val, rng_cur])
+	log_lines.append("\n[b]— 剧本战报 —[/b]")
 	var clog: Array = _view_state.get("chronicle_log", []) as Array
 	if clog.is_empty():
 		log_lines.append("（暂无记录）")
@@ -1317,6 +1366,33 @@ func _on_card_unhovered(card_id: String) -> void:
 
 func _on_card_right_clicked(_card_id: String, _definition_id: String) -> void:
 	_preview_popup.toggle_face_if_visible(_view_state)
+
+
+func _on_toggle_rng_mode_pressed() -> void:
+	if _client == null or not _client.is_ready():
+		return
+	var cur_mode: String = _client.rng_mode()
+	var next_mode: String = "full_random" if cur_mode == "fixed_per_save" else "fixed_per_save"
+	if _client.set_rng_mode(next_mode):
+		if next_mode == "full_random":
+			_set_status("已切换为「完全随机」：每次结算均实时重掷，撤回后会重新随机", Color(0.84, 0.66, 0.96))
+		else:
+			_set_status("已切换为「存档固定乱数」：乱数流锁定于存档，撤回重做不改变结果", Color(0.54, 0.88, 0.92))
+		_refresh_view()
+
+
+func _on_undo_pressed() -> void:
+	if _client == null or not _client.is_ready():
+		return
+	if not _client.undo():
+		_set_status("没有可撤回的操作", Color(0.70, 0.74, 0.80))
+		return
+	_last_seen_test_str = ""
+	if _resolution_overlay != null:
+		_resolution_overlay.visible = false
+	var mode_tag: String = "完全随机" if _client.rng_mode() == "full_random" else "存档固定"
+	_set_status("↩ 已撤回上一步操作（当前随机模式：%s）" % mode_tag, Color(0.72, 0.84, 0.98))
+	_refresh_view()
 
 
 func _on_auto_mode_changed(index: int) -> void:
@@ -1538,6 +1614,23 @@ func _make_hud_btn(txt: String, bg: Color, border: Color) -> Button:
 	btn.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
 	btn.add_theme_color_override("font_disabled_color", Color(0.46, 0.50, 0.56))
 	return btn
+
+
+func _apply_hud_btn_style(btn: Button, bg: Color, border: Color, label: String, tip: String) -> void:
+	btn.text = label
+	btn.tooltip_text = tip
+	var n_sb: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	if n_sb != null:
+		n_sb.bg_color = bg
+		n_sb.border_color = border
+	var h_sb: StyleBoxFlat = btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if h_sb != null:
+		h_sb.bg_color = bg.lightened(0.15)
+		h_sb.border_color = border.lightened(0.15)
+	var p_sb: StyleBoxFlat = btn.get_theme_stylebox("pressed") as StyleBoxFlat
+	if p_sb != null:
+		p_sb.bg_color = bg.darkened(0.10)
+		p_sb.border_color = border
 
 
 func _apply_end_turn_btn_style(bg: Color, border: Color, label: String, font_sz: int, tip: String) -> void:

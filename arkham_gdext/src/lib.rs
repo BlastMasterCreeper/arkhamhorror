@@ -145,6 +145,42 @@ impl RulesBridge {
         self.session.set_interactive_skill_tests(enabled);
     }
 
+    /// Set RNG mode (`"fixed_per_save"` or `"full_random"`).
+    #[func]
+    fn set_rng_mode(&mut self, mode: GString) -> bool {
+        self.session.set_rng_mode_str(&mode.to_string()).is_ok()
+    }
+
+    /// Active RNG mode string (`"fixed_per_save"` or `"full_random"`).
+    #[func]
+    fn rng_mode(&self) -> GString {
+        GString::from(self.session.rng_mode().as_str())
+    }
+
+    /// Explicitly set the save's deterministic root seed (resets cursor to 0).
+    #[func]
+    fn set_rng_seed(&mut self, seed: i64) {
+        self.session.set_rng_seed(seed as u64);
+    }
+
+    /// Generate and install a fresh OS-entropy root seed for a new game/save.
+    #[func]
+    fn randomize_rng_seed(&mut self) -> i64 {
+        self.session.randomize_rng_seed() as i64
+    }
+
+    /// Undo back to the immediately preceding player-decision checkpoint.
+    #[func]
+    fn undo(&mut self) -> bool {
+        self.session.undo()
+    }
+
+    /// Number of Undo checkpoints currently available.
+    #[func]
+    fn undo_depth(&self) -> i64 {
+        self.session.undo_depth() as i64
+    }
+
     #[func]
     fn open_interaction_json(&mut self, request_json: GString, seed: i64) -> GString {
         match self

@@ -298,12 +298,12 @@ impl IrExecState {
         id
     }
 
-    fn next_rand(&mut self) -> u64 {
-        self.seed = self
-            .seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        self.seed
+    fn next_auto_seed(&self, snap: &mut Snapshot, mode: AutoChoiceMode) -> u64 {
+        if mode == AutoChoiceMode::Random {
+            crate::rng::next_u64_for_snap(snap, self.seed)
+        } else {
+            self.seed
+        }
     }
 
     /// Resume a suspended execution with a player/timeout [`InteractionAnswer`].
@@ -456,7 +456,7 @@ impl IrExecState {
 
             if let Some(req) = self.pending_interaction().cloned() {
                 if mode != AutoChoiceMode::Ask {
-                    let seed = self.next_rand();
+                    let seed = self.next_auto_seed(snap, mode);
                     match auto_answer(&req, mode, seed) {
                         Ok(ans) => {
                             let pending = self.pending.take().unwrap();
@@ -907,7 +907,7 @@ impl IrExecState {
             }
             Ok(PreflightOutcome::NeedPlayer { request }) => {
                 if mode != AutoChoiceMode::Ask {
-                    let seed = self.next_rand();
+                    let seed = self.next_auto_seed(snap, mode);
                     if let Ok(answer) = auto_answer(&request, mode, seed) {
                         let pend = PendingSuspension::Select {
                             bind_key: sel.bind_key,
@@ -1577,7 +1577,7 @@ impl IrExecState {
                             },
                         };
                         if mode != AutoChoiceMode::Ask {
-                            let seed = self.next_rand();
+                            let seed = self.next_auto_seed(snap, mode);
                             if let Ok(ans) = auto_answer(&req, mode, seed) {
                                 let pend = PendingSuspension::DealAssign {
                                     kind: affliction,
@@ -1695,8 +1695,23 @@ impl IrExecState {
                             .map(IrVal::as_i64)
                             .unwrap_or(1)
                             .max(0) as usize;
+                        let is_random = self
+                            .env
+                            .step_env
+                            .get("random")
+                            .is_some_and(IrVal::as_bool);
                         if let Some(hand) = snap.region_for_place(inv, "hand") {
-                            cards = hand.card_ids.iter().take(amount).cloned().collect();
+                            let mut pool = hand.card_ids.clone();
+                            if is_random {
+                                let take_n = amount.min(pool.len());
+                                for _ in 0..take_n {
+                                    let idx =
+                                        crate::rng::next_bounded_for_snap(snap, self.seed, pool.len());
+                                    cards.push(pool.remove(idx));
+                                }
+                            } else {
+                                cards = pool.into_iter().take(amount).collect();
+                            }
                         }
                     }
                 }
@@ -1756,7 +1771,6 @@ impl IrExecState {
                     .get("region")
                     .map(IrVal::as_id_list)
                     .unwrap_or_default();
-                let seed = self.next_rand();
                 for rt in region_targets {
                     let rid = snap
                         .data
@@ -1766,8 +1780,16 @@ impl IrExecState {
                         .find(|(id, r)| *id == &rt || r.place == rt)
                         .map(|(id, _)| id.clone());
                     if let Some(rid) = rid {
+                        let mut ids = snap
+                            .data
+                            .board
+                            .regions
+                            .get(&rid)
+                            .map(|r| r.card_ids.clone())
+                            .unwrap_or_default();
+                        crate::rng::shuffle_slice_for_snap(snap, self.seed, &mut ids);
                         if let Some(reg) = snap.data.board.regions.get_mut(&rid) {
-                            deterministic_shuffle_vec(&mut reg.card_ids, seed);
+                            reg.card_ids = ids;
                             snap.gen += 1;
                             self.last_created = true;
                         }
@@ -2261,7 +2283,11 @@ impl IrExecState {
                     snap.data.chaos_bag.revealed.push(forced_tok.clone());
                     forced_tok
                 } else if !snap.data.chaos_bag.tokens.is_empty() {
-                    let idx = (self.next_rand() as usize) % snap.data.chaos_bag.tokens.len();
+                    let idx = crate::rng::next_bounded_for_snap(
+                        snap,
+                        self.seed,
+                        snap.data.chaos_bag.tokens.len(),
+                    );
                     let t = snap.data.chaos_bag.tokens.remove(idx);
                     snap.data.chaos_bag.revealed.push(t.clone());
                     t
@@ -3511,16 +3537,6 @@ pub fn chaos_token_kind_str(tok: &ChaosToken) -> &'static str {
         "bless" => "bless",
         "curse" => "curse",
         _ => "number",
-    }
-}
-
-fn deterministic_shuffle_vec(items: &mut [String], mut seed: u64) {
-    for i in (1..items.len()).rev() {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        let j = (seed as usize) % (i + 1);
-        items.swap(i, j);
     }
 }
 

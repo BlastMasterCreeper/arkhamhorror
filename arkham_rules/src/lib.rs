@@ -39,6 +39,7 @@ pub mod prey;
 pub mod priority;
 pub mod query;
 pub mod response;
+pub mod rng;
 pub mod initiation_pool;
 pub mod restriction;
 pub mod scenario;
@@ -297,6 +298,7 @@ pub use slot::{
     validate_discard_selection, with_entering, AssignCtx, SeatFilter, SlotBoard,
     SlotDiscardChoiceRequest, SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
 };
+pub use rng::{RngMode, RngState};
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,
     DirectivePayload, Face, Facts, Feasibility, Focus, Framework, FrameworkCursor, GatePayload,
