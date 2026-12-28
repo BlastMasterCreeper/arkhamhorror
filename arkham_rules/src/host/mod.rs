@@ -444,6 +444,7 @@ impl RulesSession {
         investigator_id: &str,
         seed: u64,
     ) -> Result<InteractionStepDto, HostError> {
+        self.snap.run.framework.step = "INVESTIGATION".into();
         let pi_id = format!("pw_action_{}_{}", investigator_id, self.snap.gen + 1);
         let req = build_action_window(
             &self.snap,
@@ -574,11 +575,15 @@ impl RulesSession {
         seed: u64,
     ) -> Result<InteractionStepDto, HostError> {
         match preflight_request(&req).map_err(HostError::Interaction)? {
-            PreflightOutcome::FailedEmpty { reason } => Ok(InteractionStepDto::FailedEmpty {
-                gen: self.snap.gen,
-                reason,
-            }),
+            PreflightOutcome::FailedEmpty { reason } => {
+                self.pending_interaction = None;
+                Ok(InteractionStepDto::FailedEmpty {
+                    gen: self.snap.gen,
+                    reason,
+                })
+            }
             PreflightOutcome::AutoConfirmed { answer } => {
+                self.pending_interaction = None;
                 let audit = self.record_interaction_resolution(&req, &answer, false, true);
                 Ok(InteractionStepDto::Resolved {
                     gen: self.snap.gen,
@@ -1544,8 +1549,8 @@ impl RulesSession {
             }
         }
 
-        self.snap.run.framework.step = "INVESTIGATION".into();
         if chain.is_empty() {
+            self.snap.run.framework.step = "INVESTIGATION".into();
             return Ok(IrRunOutcome::Done {
                 gen: self.snap.gen,
                 created: true,
@@ -1553,7 +1558,11 @@ impl RulesSession {
             });
         }
         let exec = IrExecState::for_statements(chain, &lead, &lead, seed);
-        self.drive_ir_exec(exec)
+        let outcome = self.drive_ir_exec(exec)?;
+        if !matches!(outcome, IrRunOutcome::NeedInteraction { .. }) {
+            self.snap.run.framework.step = "INVESTIGATION".into();
+        }
+        Ok(outcome)
     }
 
     fn draw_top_encounter_card(&mut self, seed: u64) -> Option<String> {

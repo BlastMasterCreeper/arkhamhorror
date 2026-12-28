@@ -901,4 +901,25 @@ fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardco
         "encounter_discard",
         "Flesh-Eater must discard when Attic is unrevealed via 01118:spawn:0"
     );
+
+    // 4. Exhausting all actions with no remaining fast/free actions:
+    // `open_action_window` auto-passes (`Resolved { auto_confirmed: true }`), signaling UI to advance round!
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::SetSeatActions {
+            investigator_id: "inv_roland".into(),
+            actions_remaining: 0,
+        }])
+        .unwrap();
+    let empty_pw = session.open_action_window("inv_roland", 50).unwrap();
+    match empty_pw {
+        InteractionStepDto::Resolved { audit, .. } => {
+            assert!(audit.auto_confirmed);
+            assert_eq!(
+                audit.answer,
+                InteractionAnswerPayload::PlayerWindowChoice { entry_id: None }
+            );
+        }
+        other => panic!("expected auto-pass Resolved when 0 actions & 0 free/fast entries, got {other:?}"),
+    }
+    assert!(!session.has_pending_interaction());
 }

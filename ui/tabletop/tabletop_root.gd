@@ -970,9 +970,19 @@ func _render_player_cockpit() -> void:
 
 func _render_action_dock() -> void:
 	_clear_children(_action_dock_box)
+	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
+	var has_resolution: bool = rem.has("scenario_resolution")
+	var invs: Array = _view_state.get("investigators", []) as Array
+	var has_loc: bool = not invs.is_empty() and str((invs[0] as Dictionary).get("location_id", "")) != ""
 	var pend_var: Variant = _view_state.get("pending_interaction", null)
 	if not (pend_var is Dictionary):
-		_end_turn_btn.disabled = true
+		# Defensive fallback: if in play with no pending modal/window, allow direct phase advance!
+		_end_turn_btn.disabled = has_resolution or not has_loc
+		var et_idle: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("normal") as StyleBoxFlat
+		if et_idle != null and not _end_turn_btn.disabled:
+			et_idle.bg_color = Color(0.56, 0.40, 0.12)
+			et_idle.border_color = Color(0.98, 0.84, 0.36)
+			_end_turn_btn.text = "✨ 推进至下一回合 ⏭"
 		return
 	var pend: Dictionary = pend_var as Dictionary
 	var pi_id: String = str(pend.get("interaction_id", ""))
@@ -1028,7 +1038,6 @@ func _render_action_dock() -> void:
 	# Style End Turn Button brightly when 0 actions left!
 	var can_pass: bool = bool(payload.get("can_pass", true))
 	_end_turn_btn.disabled = not can_pass
-	var invs: Array = _view_state.get("investigators", []) as Array
 	var acts_left: int = 1
 	if not invs.is_empty() and invs[0] is Dictionary:
 		acts_left = int((invs[0] as Dictionary).get("actions_remaining", 0))
@@ -1145,9 +1154,12 @@ func _on_hand_card_clicked(card_id: String, _def_id: String) -> void:
 
 func _on_end_turn_pressed() -> void:
 	var pi_id: String = _active_player_window_id()
-	if pi_id == "":
+	if pi_id != "":
+		_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
 		return
-	_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
+	# Fallback when no player_window is open (e.g. auto-passed empty window)
+	if not _client.has_pending_interaction():
+		_advance_to_next_round()
 
 
 func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Dictionary) -> void:
@@ -1205,29 +1217,51 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void
 		return
 
 	if end_turn_passed:
-		var adv_res: Dictionary = _client.advance_round(_next_seed())
-		if adv_res.has("_error"):
-			_set_status("回合推进失败：%s" % str(adv_res["_error"]), Color(0.96, 0.48, 0.42))
-			_refresh_view()
-			return
-		if _client.has_pending_interaction():
-			_set_status("敌军 / 神话阶段触发交互！请处理", Color(0.96, 0.72, 0.42))
-			_refresh_view()
-			return
-		var _pw_next: Dictionary = _client.open_action_window("inv_roland", _next_seed())
-		_set_status("已完成敌军、补给与神话阶段，进入新回合！", Color(0.58, 0.90, 0.68))
-		_refresh_view()
+		_advance_to_next_round()
 		return
 
 	var invs: Array = vs_now.get("investigators", []) as Array
-	var has_loc: bool = not invs.is_empty() and str((invs[0] as Dictionary).get("location_id", "")) != ""
-	if has_loc:
-		var _pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
-		var left_acts: int = int((invs[0] as Dictionary).get("actions_remaining", 0))
+	if invs.is_empty() or not (invs[0] is Dictionary):
+		_refresh_view()
+		return
+	var inv0: Dictionary = invs[0] as Dictionary
+	var has_loc: bool = str(inv0.get("location_id", "")) != ""
+	var is_eliminated: bool = bool(inv0.get("eliminated", false)) or bool(inv0.get("resigned", false))
+	if has_loc and not is_eliminated:
+		var pw: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+		var pw_status: String = str(pw.get("status", ""))
+		# When 0 actions remain AND no free/fast actions exist, preflight auto-passes (`status == "resolved"`).
+		# Automatically advance through Enemy -> Upkeep -> Mythos -> Next Round!
+		if pw_status == "resolved":
+			_advance_to_next_round()
+			return
+		var left_acts: int = int(inv0.get("actions_remaining", 0))
 		if left_acts > 0:
 			_set_status("剩余 %d 点行动 · 可直接点击手牌或地点操作" % left_acts, Color(0.62, 0.90, 0.72))
 		else:
-			_set_status("行动点已用尽 · 点击右下角「结束本回合」进入下一回合", Color(0.96, 0.82, 0.44))
+			_set_status("行动点已用尽 · 仍有快速/免费操作可用，或点右下角「结束本回合」", Color(0.96, 0.82, 0.44))
+	_refresh_view()
+
+
+func _advance_to_next_round() -> void:
+	var adv_res: Dictionary = _client.advance_round(_next_seed())
+	if adv_res.has("_error"):
+		_set_status("回合推进失败：%s" % str(adv_res["_error"]), Color(0.96, 0.48, 0.42))
+		_refresh_view()
+		return
+	if _client.has_pending_interaction():
+		_set_status("行动耗尽，已自动推进至敌军 / 神话阶段 · 请处理交互", Color(0.96, 0.72, 0.42))
+		_refresh_view()
+		return
+	var vs_after: Dictionary = _client.fetch_view_state()
+	var rem_after: Dictionary = vs_after.get("remembered", {}) as Dictionary
+	if rem_after.has("scenario_resolution"):
+		_set_status("剧本已抵达结局：%s" % str(rem_after["scenario_resolution"]), Color(0.96, 0.84, 0.46))
+		_refresh_view()
+		return
+	var _pw_next: Dictionary = _client.open_action_window("inv_roland", _next_seed())
+	var new_round: int = int(vs_after.get("round", 1))
+	_set_status("行动耗尽，已自动完成敌军/补给/神话阶段，进入第 %d 回合！" % new_round, Color(0.58, 0.90, 0.68))
 	_refresh_view()
 
 
