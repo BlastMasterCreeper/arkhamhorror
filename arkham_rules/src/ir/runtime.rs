@@ -3052,6 +3052,21 @@ pub fn build_action_window(
             "no_actions_remaining".into()
         },
     });
+    // Voluntary forfeit of remaining actions to end turn (AHC LCG Investigation 2.2.1 -> 2.2.2).
+    // Only emitted while `actions_left > 0` so an empty 0-action window still auto-passes cleanly.
+    if has_action {
+        entries.push(WindowEntryDto {
+            entry_id: "basic:end_turn".into(),
+            card_id: String::new(),
+            ability_id: "action:end_turn".into(),
+            kind: "basic_action".into(),
+            label: format!("Forfeit {actions_left} action(s) & End Turn"),
+            action_cost: actions_left as u32,
+            resource_cost: 0,
+            enabled: true,
+            disabled_reason: String::new(),
+        });
+    }
 
     // 2. Playable hand cards (Assets + Events from IrCorpus, enforcing printed resource cost)
     let cur_resources: i32 = snap
@@ -3367,6 +3382,43 @@ fn transfer_marker_world(
 ) -> bool {
     if amount <= 0 {
         return false;
+    }
+    // Special case: investigator action budget (`kind == "action"`, e.g. framework:inv_2_2 / inv_2_2_2)
+    if kind == "action" {
+        let mut changed = false;
+        if let Some(seat) = snap.data.seats.get(from) {
+            let next_actions = (seat.actions_remaining - amount).max(0);
+            if next_actions != seat.actions_remaining {
+                if let Ok((next, rep)) = commit(
+                    snap.clone(),
+                    &[Intent::SetSeatActions {
+                        investigator_id: from.to_string(),
+                        actions_remaining: next_actions,
+                    }],
+                ) {
+                    *snap = next;
+                    changed |= rep.created;
+                }
+            }
+        }
+        if let Some(seat) = snap.data.seats.get(to) {
+            if !seat.eliminated && !seat.resigned {
+                let next_actions = seat.actions_remaining.saturating_add(amount);
+                if next_actions != seat.actions_remaining {
+                    if let Ok((next, rep)) = commit(
+                        snap.clone(),
+                        &[Intent::SetSeatActions {
+                            investigator_id: to.to_string(),
+                            actions_remaining: next_actions,
+                        }],
+                    ) {
+                        *snap = next;
+                        changed |= rep.created;
+                    }
+                }
+            }
+        }
+        return changed;
     }
     // Special case: chaos bag token add/remove
     if to == "chaos_bag" {

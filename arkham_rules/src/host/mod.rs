@@ -747,57 +747,73 @@ impl RulesSession {
 
         // 2. Investigation Action PlayerWindow dispatch
         if let Some(inv_id) = self.active_action_window_inv.take() {
-            if let InteractionAnswerPayload::PlayerWindowChoice {
-                entry_id: Some(entry_id),
-            } = &ans.payload
-            {
-                if let InteractionPayload::PlayerWindow { entries, .. } = &req.payload {
-                    if let Some(entry) = entries.iter().find(|e| e.entry_id == *entry_id) {
-                        if entry.action_cost > 0 {
-                            if let Some(seat) = self.snap.data.seats.get_mut(&inv_id) {
-                                seat.actions_remaining =
-                                    (seat.actions_remaining - entry.action_cost as i32).max(0);
-                            }
-                            let action_kind = if entry_id.starts_with("basic:move:") {
-                                Some("move")
-                            } else if entry_id.starts_with("basic:fight:") {
-                                Some("fight")
-                            } else if entry_id.starts_with("basic:evade:") {
-                                Some("evade")
-                            } else {
-                                None
-                            };
-                            if let Some(ak) = action_kind {
-                                let (_, limit_keys) = crate::ir::constant_first_action_extra_cost(
-                                    &self.snap,
-                                    &self.defs,
-                                    &self.ir_corpus,
-                                    &inv_id,
-                                    ak,
-                                );
-                                for lk in limit_keys {
-                                    self.snap.data.limits.counters.insert(
-                                        lk.clone(),
-                                        crate::world::LimitCounter {
-                                            limit_key: lk,
-                                            used: 1,
-                                            period: "turn".into(),
-                                            ..crate::world::LimitCounter::default()
-                                        },
-                                    );
+            match &ans.payload {
+                InteractionAnswerPayload::PlayerWindowChoice { entry_id: None } => {
+                    self.forfeit_investigator_actions_and_log(&inv_id);
+                }
+                InteractionAnswerPayload::PlayerWindowChoice {
+                    entry_id: Some(entry_id),
+                } if entry_id == "basic:end_turn" => {
+                    self.forfeit_investigator_actions_and_log(&inv_id);
+                }
+                InteractionAnswerPayload::PlayerWindowChoice {
+                    entry_id: Some(entry_id),
+                } => {
+                    if let InteractionPayload::PlayerWindow { entries, .. } = &req.payload {
+                        if let Some(entry) = entries.iter().find(|e| e.entry_id == *entry_id) {
+                            if entry.action_cost > 0 {
+                                if let Some(seat) = self.snap.data.seats.get_mut(&inv_id) {
+                                    seat.actions_remaining =
+                                        (seat.actions_remaining - entry.action_cost as i32).max(0);
+                                }
+                                let action_kind = if entry_id.starts_with("basic:move:") {
+                                    Some("move")
+                                } else if entry_id.starts_with("basic:fight:") {
+                                    Some("fight")
+                                } else if entry_id.starts_with("basic:evade:") {
+                                    Some("evade")
+                                } else {
+                                    None
+                                };
+                                if let Some(ak) = action_kind {
+                                    let (_, limit_keys) =
+                                        crate::ir::constant_first_action_extra_cost(
+                                            &self.snap,
+                                            &self.defs,
+                                            &self.ir_corpus,
+                                            &inv_id,
+                                            ak,
+                                        );
+                                    for lk in limit_keys {
+                                        self.snap.data.limits.counters.insert(
+                                            lk.clone(),
+                                            crate::world::LimitCounter {
+                                                limit_key: lk,
+                                                used: 1,
+                                                period: "turn".into(),
+                                                ..crate::world::LimitCounter::default()
+                                            },
+                                        );
+                                    }
                                 }
                             }
-                        }
-                        let outcome =
-                            self.dispatch_action_window_entry(&inv_id, entry_id, &entry.card_id, &entry.ability_id, seed)?;
-                        if let IrRunOutcome::NeedInteraction { interaction, .. } = outcome {
-                            return Ok(InteractionStepDto::NeedInteraction {
-                                gen: self.snap.gen,
-                                interaction,
-                            });
+                            let outcome = self.dispatch_action_window_entry(
+                                &inv_id,
+                                entry_id,
+                                &entry.card_id,
+                                &entry.ability_id,
+                                seed,
+                            )?;
+                            if let IrRunOutcome::NeedInteraction { interaction, .. } = outcome {
+                                return Ok(InteractionStepDto::NeedInteraction {
+                                    gen: self.snap.gen,
+                                    interaction,
+                                });
+                            }
                         }
                     }
                 }
+                _ => {}
             }
             return Ok(InteractionStepDto::Resolved {
                 gen: self.snap.gen,
@@ -819,6 +835,27 @@ impl RulesSession {
             gen: self.snap.gen,
             audit,
         })
+    }
+
+    fn forfeit_investigator_actions_and_log(&mut self, inv_id: &str) -> i32 {
+        let forfeited = self
+            .snap
+            .data
+            .seats
+            .get(inv_id)
+            .map(|s| s.actions_remaining)
+            .unwrap_or(0);
+        if forfeited > 0 {
+            let _ = self.commit_intents(&[Intent::SetSeatActions {
+                investigator_id: inv_id.to_string(),
+                actions_remaining: 0,
+            }]);
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("调查阶段：主动放弃剩余 {forfeited} 点行动，结束本回合"),
+                round: self.snap.data.framework.round,
+            });
+        }
+        forfeited
     }
 
     fn dispatch_action_window_entry(
@@ -1237,6 +1274,23 @@ impl RulesSession {
         let lead = self.snap.data.framework.lead_investigator_id.clone();
 
         // ==================== End of Investigation Turn (universal `seq.investigation(turn_ends)` hooks) ====================
+        // Fallback when framework IR isn't loaded: ensure remaining actions are zeroed before round transition.
+        if self.ir_corpus.get("framework:inv_2_2_2").is_none() {
+            let forfeit_intents: Vec<Intent> = self
+                .snap
+                .data
+                .seats
+                .iter()
+                .filter(|(_, s)| s.actions_remaining > 0)
+                .map(|(id, _)| Intent::SetSeatActions {
+                    investigator_id: id.clone(),
+                    actions_remaining: 0,
+                })
+                .collect();
+            if !forfeit_intents.is_empty() {
+                let _ = self.commit_intents(&forfeit_intents);
+            }
+        }
         chain.push(IrStmt::Flow(FlowStmt {
             flow_id: "seq.investigation".into(),
             env: BTreeMap::from([("step".into(), Value::String("turn_ends".into()))]),
@@ -1392,9 +1446,6 @@ impl RulesSession {
             .map(|(id, _)| id.clone())
             .collect();
         for inv_id in &inv_ids {
-            if let Some(seat) = self.snap.data.seats.get_mut(inv_id) {
-                seat.actions_remaining = 3;
-            }
             if let Some(res_rid) = self
                 .snap
                 .data
@@ -1547,6 +1598,17 @@ impl RulesSession {
                     body: Vec::new(),
                 }));
             }
+        }
+
+        // ==================== Phase 2 (Round N+1): Investigation Turn Begins (refill 3 actions) ====================
+        // Refill at the end of `chain` so actions remain 0 throughout turn_ends / Enemy / Upkeep / Mythos prompts!
+        for inv_id in &inv_ids {
+            chain.push(IrStmt::TransferMarker(crate::ir::TransferMarkerStmt {
+                kind: Value::String("action".into()),
+                amount: Value::Number(3.into()),
+                from: Value::String(crate::world::TOKEN_SUPPLY.into()),
+                to: Value::String(inv_id.clone()),
+            }));
         }
 
         if chain.is_empty() {

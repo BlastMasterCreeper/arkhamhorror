@@ -499,6 +499,7 @@ const ABILITY_LABELS: Dictionary = {
 	"01564:play:0": "飞蛾扑火 · 抽 1 遭遇并发现 2 线索",
 	"action:draw": "抽取 1 张卡牌",
 	"action:gain_resource": "获得 1 点资源",
+	"action:end_turn": "放弃剩余行动 · 结束回合",
 }
 
 const RESOURCE_LABELS: Dictionary = {

@@ -428,9 +428,9 @@ func _build_tabletop_ui() -> void:
 	_hand_fan.card_clicked.connect(_on_hand_card_clicked)
 	center_cock.add_child(_hand_fan)
 
-	# Right: Action Dock & Prominent End Turn Button (214px)
+	# Right: Action Dock & Prominent End Turn / Forfeit Button (228px)
 	var dock_panel: PanelContainer = _make_styled_panel(Color(0.06, 0.078, 0.105, 0.92), Color(0.36, 0.30, 0.20), 1, 8, 8, 8, 6, 6)
-	dock_panel.custom_minimum_size = Vector2(216, 0)
+	dock_panel.custom_minimum_size = Vector2(228, 0)
 	cock_h.add_child(dock_panel)
 
 	var dock_v: VBoxContainer = VBoxContainer.new()
@@ -978,11 +978,14 @@ func _render_action_dock() -> void:
 	if not (pend_var is Dictionary):
 		# Defensive fallback: if in play with no pending modal/window, allow direct phase advance!
 		_end_turn_btn.disabled = has_resolution or not has_loc
-		var et_idle: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("normal") as StyleBoxFlat
-		if et_idle != null and not _end_turn_btn.disabled:
-			et_idle.bg_color = Color(0.56, 0.40, 0.12)
-			et_idle.border_color = Color(0.98, 0.84, 0.36)
-			_end_turn_btn.text = "✨ 推进至下一回合 ⏭"
+		if not _end_turn_btn.disabled:
+			_apply_end_turn_btn_style(
+				Color(0.56, 0.40, 0.12),
+				Color(0.98, 0.84, 0.36),
+				"✨ 推进至下一回合 ⏭",
+				13,
+				"立即推进至敌军 / 补给 / 神话阶段"
+			)
 		return
 	var pend: Dictionary = pend_var as Dictionary
 	var pi_id: String = str(pend.get("interaction_id", ""))
@@ -996,14 +999,18 @@ func _render_action_dock() -> void:
 		return
 
 	var entries: Array = payload.get("entries", []) as Array
+	var has_forfeit_entry: bool = false
 	for item_var: Variant in entries:
 		if not (item_var is Dictionary):
 			continue
 		var entry: Dictionary = item_var as Dictionary
 		var eid: String = str(entry.get("entry_id", ""))
 		var kind_s: String = str(entry.get("kind", ""))
-		# Hand plays are highlighted right on the HandFan; keep dock clean with non-play actions + disabled hints
+		# Hand plays live on HandFan; `basic:end_turn` lives on the dedicated pinned bottom button!
 		if kind_s == "play":
+			continue
+		if eid == "basic:end_turn":
+			has_forfeit_entry = bool(entry.get("enabled", false))
 			continue
 		var ab_id: String = str(entry.get("ability_id", ""))
 		var cid: String = str(entry.get("card_id", ""))
@@ -1035,22 +1042,37 @@ func _render_action_dock() -> void:
 		btn.pressed.connect(func() -> void: _on_window_entry_direct(pi_id, eid))
 		_action_dock_box.add_child(btn)
 
-	# Style End Turn Button brightly when 0 actions left!
+	# Style End Turn / Voluntary Action Forfeit button clearly for both states!
 	var can_pass: bool = bool(payload.get("can_pass", true))
-	_end_turn_btn.disabled = not can_pass
-	var acts_left: int = 1
+	var can_end_turn: bool = has_forfeit_entry or can_pass
+	_end_turn_btn.disabled = not can_end_turn
+	var acts_left: int = 0
 	if not invs.is_empty() and invs[0] is Dictionary:
 		acts_left = int((invs[0] as Dictionary).get("actions_remaining", 0))
-	var et_st: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	if et_st != null:
-		if acts_left <= 0 and can_pass:
-			et_st.bg_color = Color(0.56, 0.40, 0.12)
-			et_st.border_color = Color(0.98, 0.84, 0.36)
-			_end_turn_btn.text = "✨ 结束本回合 ⏭"
-		else:
-			et_st.bg_color = Color(0.18, 0.16, 0.14)
-			et_st.border_color = Color(0.56, 0.48, 0.30)
-			_end_turn_btn.text = "结束本回合 ⏭"
+	if acts_left <= 0 and can_pass:
+		_apply_end_turn_btn_style(
+			Color(0.56, 0.40, 0.12),
+			Color(0.98, 0.84, 0.36),
+			"✨ 结束本回合 ⏭",
+			14,
+			"跳过剩余快速/免费窗口，立即结束调查回合并推进至敌军 / 补给 / 神话阶段"
+		)
+	elif acts_left > 0 and can_end_turn:
+		_apply_end_turn_btn_style(
+			Color(0.32, 0.22, 0.11),
+			Color(0.88, 0.68, 0.34),
+			"⏭ 放弃剩余 %d 行动 · 结束回合" % acts_left,
+			12,
+			"主动放弃当前剩余的 %d 点行动并立即结束调查回合（不触发借机攻击），直接推进至敌军 / 补给 / 神话阶段" % acts_left
+		)
+	else:
+		_apply_end_turn_btn_style(
+			Color(0.18, 0.16, 0.14),
+			Color(0.56, 0.48, 0.30),
+			"结束本回合 ⏭",
+			13,
+			""
+		)
 
 
 func _render_chaos_drawer() -> void:
@@ -1155,11 +1177,15 @@ func _on_hand_card_clicked(card_id: String, _def_id: String) -> void:
 func _on_end_turn_pressed() -> void:
 	var pi_id: String = _active_player_window_id()
 	if pi_id != "":
-		_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
+		var enabled_map: Dictionary = _enabled_window_entries()
+		if enabled_map.has("basic:end_turn"):
+			_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": "basic:end_turn"})
+		else:
+			_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
 		return
 	# Fallback when no player_window is open (e.g. auto-passed empty window)
 	if not _client.has_pending_interaction():
-		_advance_to_next_round()
+		_advance_to_next_round(0, false)
 
 
 func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Dictionary) -> void:
@@ -1167,11 +1193,17 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 	var pend_var: Variant = _view_state.get("pending_interaction", null)
 	if pend_var is Dictionary:
 		prev_prompt = str((pend_var as Dictionary).get("prompt", ""))
+	var acts_before: int = 0
+	var invs_before: Array = _view_state.get("investigators", []) as Array
+	if not invs_before.is_empty() and invs_before[0] is Dictionary:
+		acts_before = int((invs_before[0] as Dictionary).get("actions_remaining", 0))
+	var ans_eid: Variant = answer_payload.get("entry_id", null)
 	var is_end_turn_pass: bool = (
 		prev_prompt == "investigation_action_window"
 		and str(answer_payload.get("kind", "")) == "player_window_choice"
-		and answer_payload.get("entry_id", null) == null
+		and (ans_eid == null or str(ans_eid) == "basic:end_turn")
 	)
+	var forfeited_acts: int = acts_before if is_end_turn_pass else 0
 	var res: Dictionary = _client.submit_interaction(interaction_id, answer_payload)
 	if res.has("_error"):
 		_interaction_panel.show_validation_error(str(res["_error"]))
@@ -1187,7 +1219,7 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 		_set_status("已部署书房并抽取 5 张起手牌 · 请决定是否调度", Color(0.62, 0.90, 0.70))
 		_refresh_view()
 		return
-	_auto_continue_turn_loop(is_end_turn_pass, str(res.get("status", "ok")))
+	_auto_continue_turn_loop(is_end_turn_pass, str(res.get("status", "ok")), forfeited_acts)
 
 
 func _on_interaction_timeout_requested() -> void:
@@ -1195,15 +1227,20 @@ func _on_interaction_timeout_requested() -> void:
 	var pend_var: Variant = _view_state.get("pending_interaction", null)
 	if pend_var is Dictionary:
 		prev_prompt = str((pend_var as Dictionary).get("prompt", ""))
+	var acts_before: int = 0
+	var invs_before: Array = _view_state.get("investigators", []) as Array
+	if not invs_before.is_empty() and invs_before[0] is Dictionary:
+		acts_before = int((invs_before[0] as Dictionary).get("actions_remaining", 0))
 	var is_end_turn_pass: bool = prev_prompt == "investigation_action_window"
+	var forfeited_acts: int = acts_before if is_end_turn_pass else 0
 	var res: Dictionary = _client.resolve_timeout(_next_seed())
 	if res.has("_error"):
 		_set_status("默认处理失败：%s" % str(res["_error"]), Color(0.96, 0.48, 0.42))
 		return
-	_auto_continue_turn_loop(is_end_turn_pass, "timeout_default")
+	_auto_continue_turn_loop(is_end_turn_pass, "timeout_default", forfeited_acts)
 
 
-func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void:
+func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String, forfeited_acts: int = 0) -> void:
 	if _client.has_pending_interaction():
 		_set_status("等待玩家抉择 · %s" % status_tag, Color(0.94, 0.82, 0.46))
 		_refresh_view()
@@ -1217,7 +1254,7 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void
 		return
 
 	if end_turn_passed:
-		_advance_to_next_round()
+		_advance_to_next_round(forfeited_acts, false)
 		return
 
 	var invs: Array = vs_now.get("investigators", []) as Array
@@ -1233,24 +1270,29 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String) -> void
 		# When 0 actions remain AND no free/fast actions exist, preflight auto-passes (`status == "resolved"`).
 		# Automatically advance through Enemy -> Upkeep -> Mythos -> Next Round!
 		if pw_status == "resolved":
-			_advance_to_next_round()
+			_advance_to_next_round(0, true)
 			return
 		var left_acts: int = int(inv0.get("actions_remaining", 0))
 		if left_acts > 0:
-			_set_status("剩余 %d 点行动 · 可直接点击手牌或地点操作" % left_acts, Color(0.62, 0.90, 0.72))
+			_set_status("剩余 %d 点行动 · 操作地点/手牌，或放弃行动结束回合" % left_acts, Color(0.62, 0.90, 0.72))
 		else:
 			_set_status("行动点已用尽 · 仍有快速/免费操作可用，或点右下角「结束本回合」", Color(0.96, 0.82, 0.44))
 	_refresh_view()
 
 
-func _advance_to_next_round() -> void:
+func _advance_to_next_round(forfeited_acts: int = 0, auto_advanced: bool = false) -> void:
 	var adv_res: Dictionary = _client.advance_round(_next_seed())
 	if adv_res.has("_error"):
 		_set_status("回合推进失败：%s" % str(adv_res["_error"]), Color(0.96, 0.48, 0.42))
 		_refresh_view()
 		return
+	var lead_msg: String = "已结束调查回合"
+	if forfeited_acts > 0:
+		lead_msg = "已主动放弃剩余 %d 点行动并结束回合" % forfeited_acts
+	elif auto_advanced:
+		lead_msg = "行动耗尽，已自动推进"
 	if _client.has_pending_interaction():
-		_set_status("行动耗尽，已自动推进至敌军 / 神话阶段 · 请处理交互", Color(0.96, 0.72, 0.42))
+		_set_status("%s · 进入敌军 / 神话阶段，请处理交互" % lead_msg, Color(0.96, 0.72, 0.42))
 		_refresh_view()
 		return
 	var vs_after: Dictionary = _client.fetch_view_state()
@@ -1261,7 +1303,7 @@ func _advance_to_next_round() -> void:
 		return
 	var _pw_next: Dictionary = _client.open_action_window("inv_roland", _next_seed())
 	var new_round: int = int(vs_after.get("round", 1))
-	_set_status("行动耗尽，已自动完成敌军/补给/神话阶段，进入第 %d 回合！" % new_round, Color(0.58, 0.90, 0.68))
+	_set_status("%s · 已完成敌军/补给/神话阶段，进入第 %d 回合！" % [lead_msg, new_round], Color(0.58, 0.90, 0.68))
 	_refresh_view()
 
 
@@ -1496,6 +1538,24 @@ func _make_hud_btn(txt: String, bg: Color, border: Color) -> Button:
 	btn.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
 	btn.add_theme_color_override("font_disabled_color", Color(0.46, 0.50, 0.56))
 	return btn
+
+
+func _apply_end_turn_btn_style(bg: Color, border: Color, label: String, font_sz: int, tip: String) -> void:
+	_end_turn_btn.text = label
+	_end_turn_btn.tooltip_text = tip
+	_end_turn_btn.add_theme_font_size_override("font_size", font_sz)
+	var et_norm: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	if et_norm != null:
+		et_norm.bg_color = bg
+		et_norm.border_color = border
+	var et_hov: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if et_hov != null:
+		et_hov.bg_color = bg.lightened(0.15)
+		et_hov.border_color = border.lightened(0.15)
+	var et_prs: StyleBoxFlat = _end_turn_btn.get_theme_stylebox("pressed") as StyleBoxFlat
+	if et_prs != null:
+		et_prs.bg_color = bg.darkened(0.10)
+		et_prs.border_color = border
 
 
 func _clear_children(node: Node) -> void:

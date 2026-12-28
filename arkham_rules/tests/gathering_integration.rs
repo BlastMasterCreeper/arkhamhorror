@@ -923,3 +923,158 @@ fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardco
     }
     assert!(!session.has_pending_interaction());
 }
+
+#[test]
+fn investigator_can_voluntarily_forfeit_remaining_actions_and_end_turn() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+
+    // Setup Study + Roland (starts with 3 actions)
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // 1. Open action window with 3 actions: must expose `basic:end_turn` (`action_cost == 3`, enabled)
+    let pw1 = match session.open_action_window("inv_roland", 2).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window with 3 actions, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw1.payload {
+        let et = entries
+            .iter()
+            .find(|e| e.entry_id == "basic:end_turn")
+            .expect("basic:end_turn must be offered when actions_remaining > 0");
+        assert!(et.enabled);
+        assert_eq!(et.action_cost, 3);
+    } else {
+        panic!("expected PlayerWindow payload");
+    }
+
+    // Spend 1 action (gain resource) -> 2 actions left, spawn an engaged ready enemy to verify NO AOO on end_turn!
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw1.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:resource".into()),
+            },
+        })
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_enc_rats_1","location":"loc_study"}"#,
+            "c_enc_rats_1",
+            "inv_roland",
+            3,
+        )
+        .unwrap();
+    let dmg_before = session.view_state().investigators[0].damage;
+    assert_eq!(session.view_state().investigators[0].actions_remaining, 2);
+
+    // 2. Choose `basic:end_turn` while 2 actions remain:
+    //    - Immediately forfeits 2 actions -> `actions_remaining == 0`
+    //    - Does NOT provoke Attack of Opportunity from engaged Swarm of Rats!
+    //    - Logs voluntary forfeiture in Chronicle!
+    let pw2 = match session.open_action_window("inv_roland", 4).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window with 2 actions, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw2.payload {
+        let et = entries.iter().find(|e| e.entry_id == "basic:end_turn").unwrap();
+        assert_eq!(et.action_cost, 2);
+    }
+    let end_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw2.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:end_turn".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(end_step, InteractionStepDto::Resolved { .. }));
+    let vs_forfeited = session.view_state();
+    assert_eq!(
+        vs_forfeited.investigators[0].actions_remaining, 0,
+        "basic:end_turn must immediately forfeit remaining actions to 0"
+    );
+    assert_eq!(
+        vs_forfeited.investigators[0].damage, dmg_before,
+        "Voluntarily ending turn must NOT provoke Attack of Opportunity"
+    );
+    assert!(
+        vs_forfeited
+            .chronicle_log
+            .iter()
+            .any(|e| e.text.contains("主动放弃剩余 2 点行动")),
+        "Chronicle must log voluntary forfeiture of remaining actions"
+    );
+
+    // 3. Advance round: during Enemy/Mythos suspension `actions_remaining` stays 0,
+    //    and once Round 2 Investigation begins it refills cleanly to 3!
+    let mut round_out = session.advance_round(5).unwrap();
+    while let IrRunOutcome::NeedInteraction { .. } = round_out {
+        assert_eq!(
+            session.view_state().investigators[0].actions_remaining, 0,
+            "actions_remaining must stay 0 while resolving Enemy/Mythos prompts"
+        );
+        let step = session.resolve_interaction_timeout(6).unwrap();
+        round_out = match step {
+            InteractionStepDto::NeedInteraction { interaction, gen } => {
+                IrRunOutcome::NeedInteraction { gen, interaction }
+            }
+            InteractionStepDto::Resolved { gen, .. } => IrRunOutcome::Done {
+                gen,
+                created: true,
+                trace: vec![],
+            },
+            InteractionStepDto::FailedEmpty { gen, reason } => IrRunOutcome::Halt { gen, reason },
+        };
+    }
+    let vs_r2 = session.view_state();
+    assert_eq!(vs_r2.round, 2);
+    assert_eq!(vs_r2.investigators[0].actions_remaining, 3);
+
+    // 4. Passing (`entry_id: None`) while 3 actions remain ALSO cleanly forfeits to 0!
+    let pw_r2 = match session.open_action_window("inv_roland", 7).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected Round 2 action window, got {other:?}"),
+    };
+    let pass_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_r2.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice { entry_id: None },
+        })
+        .unwrap();
+    assert!(matches!(pass_step, InteractionStepDto::Resolved { .. }));
+    assert_eq!(session.view_state().investigators[0].actions_remaining, 0);
+
+    // 5. Direct `seq.investigation(step: turn_ends)` triggers canonical `framework:inv_2_2_2`
+    //    via `transfer_marker(kind: "action")` to forfeit remaining actions!
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::SetSeatActions {
+            investigator_id: "inv_roland".into(),
+            actions_remaining: 2,
+        }])
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.investigation",
+            r#"{"step":"turn_ends"}"#,
+            "",
+            "inv_roland",
+            8,
+        )
+        .unwrap();
+    assert_eq!(
+        session.view_state().investigators[0].actions_remaining, 0,
+        "Canonical framework:inv_2_2_2 must forfeit remaining actions via transfer_marker(kind: action)"
+    );
+}
