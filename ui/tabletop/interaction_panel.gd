@@ -324,19 +324,21 @@ func _build_mulligan_modal(payload: Dictionary) -> void:
 	cards_row.add_theme_constant_override("separation", 14)
 	_modal_vbox.add_child(cards_row)
 
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
 	for item_var: Variant in cands:
 		if not (item_var is Dictionary):
 			continue
 		var item: Dictionary = item_var as Dictionary
 		var eid: String = str(item.get("entity_id", ""))
 		var def_id: String = str(item.get("definition_id", ""))
+		var cinfo: Dictionary = cards_dict.get(eid, {}) as Dictionary
+		var raw_type: String = str(cinfo.get("card_type", ""))
 		var cw: CardWidget = CardWidget.new()
 		cw.hover_lift_px = 10.0
 		cw.hover_scale = 1.04
 		cards_row.add_child(cw)
 		cw.setup(eid, def_id, _art_cache, Vector2(142, 198), false, true)
-		var cost: int = TabletopCatalog.card_cost(def_id)
-		cw.set_corner_badges(("%d 费" % cost) if cost >= 0 else "技能", Color(0.14, 0.22, 0.34, 0.94), "", Color.TRANSPARENT)
+		cw.set_corner_badges(TabletopCatalog.card_hand_corner_badge(def_id, raw_type), Color(0.14, 0.22, 0.34, 0.94), "", Color.TRANSPARENT)
 		_wire_card_hover(cw)
 		cw.card_clicked.connect(func(_c: String, _d: String) -> void:
 			_toggle_pick_card(eid, 0, -1, true, "↻ 重抽", Color(0.76, 0.44, 0.14, 0.96))
@@ -392,12 +394,25 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	var st: Dictionary = st_var as Dictionary if st_var is Dictionary else {}
 	var skill_raw: String = str(st.get("skill", "intellect"))
 	var skill_name: String = TabletopCatalog.skill_zh(skill_raw)
+	var src_cid: String = str(st.get("source_card_id", ""))
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
+	var src_info: Dictionary = cards_dict.get(src_cid, {}) as Dictionary
+	var src_def: String = str(src_info.get("definition_id", ""))
+	var src_type: String = str(src_info.get("card_type", ""))
+	var is_encounter_test: bool = src_def != "" and (src_type == "treachery" or src_type == "enemy")
 
-	_build_header_strip(
-		"技能检定 · ST.2",
-		"%s检定 · 投入手牌" % skill_name,
-		"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「致命打击」成功攻击额外 +1 伤害。"
-	)
+	if is_encounter_test:
+		_build_header_strip(
+			"遭遇显现 · ST.2",
+			"%s · %s检定" % [TabletopCatalog.card_title(src_def, src_cid), skill_name],
+			"你抽到了遭遇牌「%s」，正在结算其显现检定；点击下方手牌可投入图标（悬停左侧卡面可看完整译文）。" % TabletopCatalog.card_title(src_def, src_cid)
+		)
+	else:
+		_build_header_strip(
+			"技能检定 · ST.2",
+			"%s检定 · 投入手牌" % skill_name,
+			"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「致命打击」成功攻击额外 +1 伤害。"
+		)
 
 	_st_equation_label = RichTextLabel.new()
 	_st_equation_label.bbcode_enabled = true
@@ -405,13 +420,28 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_st_equation_label.add_theme_font_size_override("normal_font_size", 16)
 	_modal_vbox.add_child(_st_equation_label)
 
+	var stage_row: HBoxContainer = HBoxContainer.new()
+	stage_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage_row.add_theme_constant_override("separation", 18)
+	_modal_vbox.add_child(stage_row)
+
+	if is_encounter_test:
+		var src_cw: CardWidget = CardWidget.new()
+		src_cw.hover_scale = 1.05
+		stage_row.add_child(src_cw)
+		src_cw.setup(src_cid, src_def, _art_cache, Vector2(106, 148), false, true)
+		src_cw.set_visual_flags(true, Color(0.92, 0.34, 0.44), false, false)
+		src_cw.set_corner_badges("显现", Color(0.56, 0.14, 0.24, 0.96), "", Color.TRANSPARENT)
+		_wire_card_hover(src_cw)
+
 	var cands: Array = payload.get("candidates", []) as Array
 	if not cands.is_empty():
 		var cards_row: HFlowContainer = HFlowContainer.new()
 		cards_row.alignment = FlowContainer.ALIGNMENT_CENTER
+		cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL if is_encounter_test else Control.SIZE_SHRINK_CENTER
 		cards_row.add_theme_constant_override("h_separation", 10)
 		cards_row.add_theme_constant_override("v_separation", 8)
-		_modal_vbox.add_child(cards_row)
+		stage_row.add_child(cards_row)
 
 		for item_var: Variant in cands:
 			if not (item_var is Dictionary):

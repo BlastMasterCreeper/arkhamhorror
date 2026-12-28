@@ -227,6 +227,7 @@ pub fn begin(snap: &mut Snapshot, req: SkillTestRequest) {
     snap.run.skill_tests.push(SkillTest {
         test_id: req.test_id,
         investigator_id: req.investigator_id,
+        source_card_id: String::new(),
         skill: req.skill,
         difficulty: req.difficulty,
         committed_ids: Vec::new(),

@@ -396,6 +396,7 @@ impl RulesSession {
                 let mut draw_env = BTreeMap::new();
                 draw_env.insert("amount".into(), IrVal::Int(5));
                 draw_env.insert("investigator".into(), IrVal::Str(inv_id.clone()));
+                draw_env.insert("opening_draw".into(), IrVal::Bool(true));
                 let _ = self.trigger_flow("seq.draw", draw_env, inv_id, inv_id, seed + 1)?;
             }
         }
@@ -871,6 +872,7 @@ impl RulesSession {
                         let mut draw_env = BTreeMap::new();
                         draw_env.insert("amount".into(), IrVal::Int(count as i64));
                         draw_env.insert("investigator".into(), IrVal::Str(inv_id.clone()));
+                        draw_env.insert("opening_draw".into(), IrVal::Bool(true));
                         let _ = self.trigger_flow("seq.draw", draw_env, &inv_id, &inv_id, seed + 1)?;
                     }
                     self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
@@ -1992,40 +1994,19 @@ impl RulesSession {
             }
         }
 
-        // 1.4 Encounter Card Draw for lead investigator (reshuffle encounter_discard if empty)
-        let enc_card_opt = self.draw_top_encounter_card(seed);
-        if let Some(enc_cid) = enc_card_opt {
-            let (enc_code, enc_type) = self
-                .snap
-                .data
-                .board
-                .cards
-                .get(&enc_cid)
-                .map(|c| (c.definition_id.clone(), c.card_type))
-                .unwrap_or((String::new(), crate::world::CardType::Treachery));
-            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
-                text: format!("神话阶段：遭遇牌抽出 {enc_code}"),
-                round: self.snap.data.framework.round,
-            });
-            if enc_type == crate::world::CardType::Enemy {
-                chain.push(IrStmt::Flow(FlowStmt {
-                    flow_id: "seq.encounter.spawn".into(),
-                    env: BTreeMap::from([("subject".into(), Value::String(enc_cid))]),
-                    inserts: Vec::new(),
-                    body: Vec::new(),
-                }));
-            } else {
-                chain.push(IrStmt::Flow(FlowStmt {
-                    flow_id: "seq.encounter.reveal".into(),
-                    env: BTreeMap::from([
-                        ("subject".into(), Value::String(enc_cid)),
-                        ("investigator".into(), Value::String(lead.clone())),
-                    ]),
-                    inserts: Vec::new(),
-                    body: Vec::new(),
-                }));
-            }
-        }
+        // 1.4 Encounter Card Draw for lead investigator via unified `seq.draw(source: "encounter_deck")`
+        // (handles empty-deck reshuffle, limbo transit, Enemy spawn, and Treachery revelation!)
+        chain.push(IrStmt::Flow(FlowStmt {
+            flow_id: "seq.draw".into(),
+            env: BTreeMap::from([
+                ("amount".into(), Value::Number(1.into())),
+                ("investigator".into(), Value::String(lead.clone())),
+                ("source".into(), Value::String("encounter_deck".into())),
+                ("phase".into(), Value::String("mythos".into())),
+            ]),
+            inserts: Vec::new(),
+            body: Vec::new(),
+        }));
 
         // ==================== Phase 2 (Round N+1): Investigation Turn Begins (refill 3 actions) ====================
         // Refill at the end of `chain` so actions remain 0 throughout turn_ends / Enemy / Upkeep / Mythos prompts!
@@ -2052,71 +2033,6 @@ impl RulesSession {
             self.snap.run.framework.step = "INVESTIGATION".into();
         }
         Ok(outcome)
-    }
-
-    fn draw_top_encounter_card(&mut self, seed: u64) -> Option<String> {
-        let deck_rid = self
-            .snap
-            .data
-            .board
-            .regions
-            .iter()
-            .find(|(_, r)| r.place == "encounter_deck")
-            .map(|(id, _)| id.clone())?;
-        let is_empty = self
-            .snap
-            .data
-            .board
-            .regions
-            .get(&deck_rid)
-            .map(|r| r.card_ids.is_empty())
-            .unwrap_or(true);
-        if is_empty {
-            if let Some(disc_rid) = self
-                .snap
-                .data
-                .board
-                .regions
-                .iter()
-                .find(|(_, r)| r.place == "encounter_discard")
-                .map(|(id, _)| id.clone())
-            {
-                let disc_cards: Vec<String> = self
-                    .snap
-                    .data
-                    .board
-                    .regions
-                    .get(&disc_rid)
-                    .map(|r| r.card_ids.clone())
-                    .unwrap_or_default();
-                for cid in disc_cards {
-                    let _ = self.commit_intents(&[Intent::MoveCard {
-                        card_id: cid,
-                        from_region: disc_rid.clone(),
-                        to_region: deck_rid.clone(),
-                    }]);
-                }
-                let mut cards = self
-                    .snap
-                    .data
-                    .board
-                    .regions
-                    .get(&deck_rid)
-                    .map(|r| r.card_ids.clone())
-                    .unwrap_or_default();
-                let fb_seed = seed.wrapping_add(self.snap.gen + 53);
-                crate::rng::shuffle_slice_for_snap(&mut self.snap, fb_seed, &mut cards);
-                if let Some(reg) = self.snap.data.board.regions.get_mut(&deck_rid) {
-                    reg.card_ids = cards;
-                }
-            }
-        }
-        self.snap
-            .data
-            .board
-            .regions
-            .get(&deck_rid)
-            .and_then(|r| r.card_ids.first().cloned())
     }
 
     pub fn advance_round_json(&mut self, seed: u64) -> Result<String, HostError> {

@@ -75,8 +75,8 @@ func render_hand(items: Array[Dictionary]) -> void:
 		else:
 			cw.set_visual_flags(false, Color.WHITE, false, false)
 
-		var cost: int = TabletopCatalog.card_cost(def_id)
-		var tl_txt: String = ("%d 费" % cost) if cost >= 0 else "技能"
+		var card_type: String = str(item.get("card_type", ""))
+		var tl_txt: String = TabletopCatalog.card_hand_corner_badge(def_id, card_type)
 		cw.set_corner_badges(
 			tl_txt,
 			Color(0.14, 0.22, 0.34, 0.92),

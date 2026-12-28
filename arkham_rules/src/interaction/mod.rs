@@ -1064,6 +1064,8 @@ pub struct EngagementViewDto {
 pub struct SkillTestViewDto {
     pub test_id: String,
     pub investigator_id: String,
+    #[serde(default)]
+    pub source_card_id: String,
     pub skill: String,
     pub difficulty: i32,
     pub base_skill: i32,
@@ -1280,6 +1282,7 @@ pub fn project_view_state(
         SkillTestViewDto {
             test_id: st.test_id.clone(),
             investigator_id: st.investigator_id.clone(),
+            source_card_id: st.source_card_id.clone(),
             skill: st.skill.clone(),
             difficulty: st.difficulty,
             base_skill: st.base_skill,

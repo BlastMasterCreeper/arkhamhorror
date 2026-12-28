@@ -1022,6 +1022,7 @@ func _render_player_cockpit() -> void:
 		hand_items.append({
 			"card_id": hid,
 			"definition_id": hdef,
+			"card_type": str(hinfo.get("card_type", "")),
 			"playable": playable,
 			"selectable": false,
 			"selected": false,
@@ -1477,11 +1478,17 @@ func _compact_test_summary(raw: String, ok: bool) -> String:
 	var icon: String = "✔ " if ok else "✘ "
 	var compact: String = raw
 	compact = compact.replace("investigation · intellect", "%s 调查" % ArkhamIcons.bb("intellect", 14))
-	compact = compact.replace("fight · combat", "%s 搏斗" % ArkhamIcons.bb("combat", 14))
+	compact = compact.replace("fight · combat", "%s 战斗" % ArkhamIcons.bb("combat", 14))
 	compact = compact.replace("evade · agility", "%s 躲避" % ArkhamIcons.bb("agility", 14))
-	compact = compact.replace("treachery · willpower", "%s 意志" % ArkhamIcons.bb("willpower", 14))
-	compact = compact.replace("treachery · agility", "%s 敏捷" % ArkhamIcons.bb("agility", 14))
 	compact = compact.replace("parley · intellect", "%s 谈判" % ArkhamIcons.bb("intellect", 14))
+	compact = compact.replace("treachery · willpower", "%s 意志" % ArkhamIcons.bb("willpower", 14))
+	compact = compact.replace("treachery · intellect", "%s 智力" % ArkhamIcons.bb("intellect", 14))
+	compact = compact.replace("treachery · combat", "%s 战斗" % ArkhamIcons.bb("combat", 14))
+	compact = compact.replace("treachery · agility", "%s 敏捷" % ArkhamIcons.bb("agility", 14))
+	compact = compact.replace("skill_test · willpower", "%s 意志" % ArkhamIcons.bb("willpower", 14))
+	compact = compact.replace("skill_test · intellect", "%s 智力" % ArkhamIcons.bb("intellect", 14))
+	compact = compact.replace("skill_test · combat", "%s 战斗" % ArkhamIcons.bb("combat", 14))
+	compact = compact.replace("skill_test · agility", "%s 敏捷" % ArkhamIcons.bb("agility", 14))
 	compact = compact.replace("基础", "")
 	compact = compact.replace(" 投入+0", "")
 	compact = compact.replace("混乱", "")

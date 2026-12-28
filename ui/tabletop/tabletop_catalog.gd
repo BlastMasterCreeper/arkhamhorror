@@ -662,6 +662,16 @@ static func card_cost(definition_id: String) -> int:
 	return int(info.get("cost", -1))
 
 
+static func card_hand_corner_badge(definition_id: String, raw_type: String = "") -> String:
+	var cost: int = card_cost(definition_id)
+	if cost >= 0:
+		return "%d 费" % cost
+	var type_lbl: String = card_type_label(definition_id, raw_type)
+	if raw_type == "skill" or type_lbl == "技能":
+		return "技能"
+	return type_lbl if type_lbl != "" else "卡牌"
+
+
 static func card_shroud(definition_id: String) -> int:
 	var info: Dictionary = card_info(definition_id)
 	return int(info.get("shroud", -1))

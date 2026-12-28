@@ -95,6 +95,7 @@ enum IrFrame {
     PostRevealCleanup {
         card_id: String,
     },
+    SetLastCreated(bool),
     EnterHook(HookInvocation),
     FlowEnvelope {
         flow_id: String,
@@ -502,8 +503,37 @@ impl IrExecState {
                     let in_play =
                         card_zone_of(snap, &card_id).is_some_and(|z| zone_class_of(z) == "in_play");
                     if !in_play {
-                        move_card_to_target(snap, &card_id, "encounter_discard");
+                        let owner = snap
+                            .data
+                            .board
+                            .cards
+                            .get(&card_id)
+                            .map(|c| c.owner_id.clone())
+                            .unwrap_or_default();
+                        if !owner.is_empty() {
+                            let inv_owner = snap
+                                .data
+                                .board
+                                .cards
+                                .iter()
+                                .find(|(_, c)| {
+                                    c.card_type == CardType::Investigator && c.owner_id == owner
+                                })
+                                .map(|(id, _)| id.clone())
+                                .unwrap_or_default();
+                            let dest = if !inv_owner.is_empty() {
+                                ensure_host_region(snap, &inv_owner, "investigator_discard")
+                            } else {
+                                "investigator_discard".to_string()
+                            };
+                            move_card_to_target(snap, &card_id, &dest);
+                        } else {
+                            move_card_to_target(snap, &card_id, "encounter_discard");
+                        }
                     }
+                }
+                IrFrame::SetLastCreated(val) => {
+                    self.last_created = val;
                 }
                 IrFrame::EnterHook(inv) => {
                     let Some(ab) = corpus.get(&inv.ability_id) else {
@@ -1742,24 +1772,186 @@ impl IrExecState {
                     .get("source")
                     .and_then(IrVal::as_str)
                     .unwrap_or("investigator_deck");
-                for _ in 0..amount {
-                    let top_card = if src_kind == "encounter_deck" {
-                        snap.data
-                            .board
-                            .regions
-                            .values()
-                            .find(|r| r.place == "encounter_deck")
-                            .and_then(|r| r.card_ids.first().cloned())
-                    } else {
-                        snap.region_for_place(&inv, "investigator_deck")
-                            .or_else(|| snap.region_for_place(&inv, "deck"))
-                            .and_then(|r| r.card_ids.first().cloned())
-                    };
-                    if let Some(cid) = top_card {
-                        let dest_region = ensure_host_region(snap, &inv, "hand");
-                        if move_card_to_target(snap, &cid, &dest_region) {
+                let opening_draw = self
+                    .env
+                    .step_env
+                    .get("opening_draw")
+                    .is_some_and(IrVal::as_bool);
+                let is_mythos_phase = self
+                    .env
+                    .step_env
+                    .get("phase")
+                    .and_then(IrVal::as_str)
+                    == Some("mythos");
+
+                if src_kind == "encounter_deck" {
+                    if amount > 0 {
+                        if let Some(cid) = draw_top_encounter_card_to_limbo(snap, self.seed) {
+                            let (enc_code, enc_type) = snap
+                                .data
+                                .board
+                                .cards
+                                .get(&cid)
+                                .map(|c| (c.definition_id.clone(), c.card_type))
+                                .unwrap_or((String::new(), CardType::Treachery));
+                            let has_revelation = corpus
+                                .for_card(&enc_code)
+                                .into_iter()
+                                .any(|a| a.ability_kind == "revelation");
+                            let log_prefix = if is_mythos_phase {
+                                "神话阶段：遭遇牌抽出"
+                            } else {
+                                "抽取遭遇牌："
+                            };
+                            snap.data.facts.chronicle.log.push(LogEntry {
+                                text: format!("{log_prefix}{enc_code}"),
+                                round: snap.data.framework.round,
+                            });
                             self.last_created = true;
-                            self.trace.push(format!("draw:{inv}<-{cid}"));
+                            self.trace.push(format!("draw_encounter:{inv}<-{cid}"));
+
+                            // Ensure outer `then` (e.g. Drawn to the Flame) always observes `draw created = true`
+                            // once the encounter card finishes resolving!
+                            self.frames.push(IrFrame::SetLastCreated(true));
+                            if amount > 1 {
+                                let mut rem_env = BTreeMap::new();
+                                rem_env.insert("amount".into(), Value::Number(((amount - 1) as i64).into()));
+                                rem_env.insert("investigator".into(), Value::String(inv.clone()));
+                                rem_env.insert("source".into(), Value::String("encounter_deck".into()));
+                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(FlowStmt {
+                                    flow_id: "seq.draw".into(),
+                                    env: rem_env,
+                                    inserts: Vec::new(),
+                                    body: Vec::new(),
+                                })])));
+                            }
+                            if enc_type == CardType::Enemy {
+                                let mut follow_ups = VecDeque::new();
+                                follow_ups.push_back(IrStmt::Flow(FlowStmt {
+                                    flow_id: "seq.encounter.spawn".into(),
+                                    env: BTreeMap::from([
+                                        ("subject".into(), Value::String(cid.clone())),
+                                        ("investigator".into(), Value::String(inv.clone())),
+                                    ]),
+                                    inserts: Vec::new(),
+                                    body: Vec::new(),
+                                }));
+                                if has_revelation {
+                                    follow_ups.push_back(IrStmt::Flow(FlowStmt {
+                                        flow_id: "seq.encounter.reveal".into(),
+                                        env: BTreeMap::from([
+                                            ("subject".into(), Value::String(cid)),
+                                            ("investigator".into(), Value::String(inv)),
+                                        ]),
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    }));
+                                }
+                                self.frames.push(IrFrame::Seq(follow_ups));
+                            } else {
+                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
+                                    FlowStmt {
+                                        flow_id: "seq.encounter.reveal".into(),
+                                        env: BTreeMap::from([
+                                            ("subject".into(), Value::String(cid)),
+                                            ("investigator".into(), Value::String(inv)),
+                                        ]),
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    },
+                                )])));
+                            }
+                        }
+                    }
+                } else {
+                    for drawn_idx in 0..amount {
+                        let top_card = snap
+                            .region_for_place(&inv, "investigator_deck")
+                            .or_else(|| snap.region_for_place(&inv, "deck"))
+                            .and_then(|r| r.card_ids.first().cloned());
+                        let Some(cid) = top_card else {
+                            break;
+                        };
+                        let (card_code, card_type) = snap
+                            .data
+                            .board
+                            .cards
+                            .get(&cid)
+                            .map(|c| (c.definition_id.clone(), c.card_type))
+                            .unwrap_or((String::new(), CardType::Asset));
+                        let has_revelation = corpus
+                            .for_card(&card_code)
+                            .into_iter()
+                            .any(|a| a.ability_kind == "revelation");
+                        let needs_revelation_or_spawn = !opening_draw
+                            && (matches!(card_type, CardType::Enemy | CardType::Treachery)
+                                || has_revelation);
+                        if needs_revelation_or_spawn {
+                            move_card_to_target(snap, &cid, "limbo");
+                            snap.data.facts.chronicle.log.push(LogEntry {
+                                text: format!("抽取弱点显现：{card_code}"),
+                                round: snap.data.framework.round,
+                            });
+                            self.last_created = true;
+                            self.trace.push(format!("draw_revelation:{inv}<-{cid}"));
+                            self.frames.push(IrFrame::SetLastCreated(true));
+                            let remaining = amount.saturating_sub(drawn_idx + 1);
+                            if remaining > 0 {
+                                let mut rem_env = BTreeMap::new();
+                                rem_env.insert("amount".into(), Value::Number((remaining as i64).into()));
+                                rem_env.insert("investigator".into(), Value::String(inv.clone()));
+                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
+                                    FlowStmt {
+                                        flow_id: "seq.draw".into(),
+                                        env: rem_env,
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    },
+                                )])));
+                            }
+                            if card_type == CardType::Enemy {
+                                let mut follow_ups = VecDeque::new();
+                                follow_ups.push_back(IrStmt::Flow(FlowStmt {
+                                    flow_id: "seq.encounter.spawn".into(),
+                                    env: BTreeMap::from([
+                                        ("subject".into(), Value::String(cid.clone())),
+                                        ("investigator".into(), Value::String(inv.clone())),
+                                    ]),
+                                    inserts: Vec::new(),
+                                    body: Vec::new(),
+                                }));
+                                if has_revelation {
+                                    follow_ups.push_back(IrStmt::Flow(FlowStmt {
+                                        flow_id: "seq.encounter.reveal".into(),
+                                        env: BTreeMap::from([
+                                            ("subject".into(), Value::String(cid)),
+                                            ("investigator".into(), Value::String(inv)),
+                                        ]),
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    }));
+                                }
+                                self.frames.push(IrFrame::Seq(follow_ups));
+                            } else {
+                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
+                                    FlowStmt {
+                                        flow_id: "seq.encounter.reveal".into(),
+                                        env: BTreeMap::from([
+                                            ("subject".into(), Value::String(cid)),
+                                            ("investigator".into(), Value::String(inv)),
+                                        ]),
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    },
+                                )])));
+                            }
+                            break;
+                        } else {
+                            let dest_region = ensure_host_region(snap, &inv, "hand");
+                            if move_card_to_target(snap, &cid, &dest_region) {
+                                self.last_created = true;
+                                self.trace.push(format!("draw:{inv}<-{cid}"));
+                            }
                         }
                     }
                 }
@@ -1828,8 +2020,15 @@ impl IrExecState {
                 } else {
                     let inv = self
                         .env
-                        .resolve_ref(snap, "active_investigator")
-                        .to_memory_string();
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| {
+                            self.env
+                                .resolve_ref(snap, "active_investigator")
+                                .to_memory_string()
+                        });
                     resolve_location_of(snap, &inv)
                 };
                 if !enemy.is_empty() {
@@ -2295,6 +2494,7 @@ impl IrExecState {
         let st = SkillTest {
             test_id: format!("st_{}", snap.gen + 1),
             investigator_id: inv.clone(),
+            source_card_id: self.env.source_card_id.clone(),
             skill: skill.clone(),
             difficulty,
             base_skill,
@@ -3424,6 +3624,64 @@ pub fn build_action_window(
 // ============================================================================
 // World Mutation Helpers (All mutations route through `commit` or clean Board helpers)
 // ============================================================================
+
+fn draw_top_encounter_card_to_limbo(snap: &mut Snapshot, seed: u64) -> Option<String> {
+    let deck_rid = snap
+        .data
+        .board
+        .regions
+        .iter()
+        .find(|(_, r)| r.place == "encounter_deck")
+        .map(|(id, _)| id.clone())?;
+    let is_empty = snap
+        .data
+        .board
+        .regions
+        .get(&deck_rid)
+        .map(|r| r.card_ids.is_empty())
+        .unwrap_or(true);
+    if is_empty {
+        if let Some(disc_rid) = snap
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.place == "encounter_discard")
+            .map(|(id, _)| id.clone())
+        {
+            let disc_cards: Vec<String> = snap
+                .data
+                .board
+                .regions
+                .get(&disc_rid)
+                .map(|r| r.card_ids.clone())
+                .unwrap_or_default();
+            for cid in disc_cards {
+                move_card_to_region_id(snap, &cid, &deck_rid);
+            }
+            let mut cards = snap
+                .data
+                .board
+                .regions
+                .get(&deck_rid)
+                .map(|r| r.card_ids.clone())
+                .unwrap_or_default();
+            let fb_seed = seed.wrapping_add(snap.gen + 53);
+            crate::rng::shuffle_slice_for_snap(snap, fb_seed, &mut cards);
+            if let Some(reg) = snap.data.board.regions.get_mut(&deck_rid) {
+                reg.card_ids = cards;
+            }
+        }
+    }
+    let cid = snap
+        .data
+        .board
+        .regions
+        .get(&deck_rid)
+        .and_then(|r| r.card_ids.first().cloned())?;
+    move_card_to_target(snap, &cid, "limbo");
+    Some(cid)
+}
 
 fn ensure_global_region(snap: &mut Snapshot, place: &str) -> String {
     if let Some((rid, _)) = snap

@@ -1640,3 +1640,183 @@ fn unified_constant_play_path_override_branch_immediate_and_select_work_end_to_e
     assert_eq!(vs_final.investigators[0].actions_remaining, 0);
     assert_eq!(vs_final.investigators[0].resources, 6); // 3 + 3 from Emergency Cache!
 }
+
+#[test]
+fn seq_draw_encounter_never_enters_hand_and_resolves_revelation_or_spawn() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    // Assemble Standard chaos bag & put Drawn to the Flame (`c_flame_1`) + .45 Auto (`c_45_1`, agility +1) in hand
+    session.set_interactive_skill_tests(true);
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_flame_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_45_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+    // Populate a deterministic chaos bag (+0) so skill tests resolve cleanly
+    session.snapshot_mut().data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::numeric(
+        "tok_0", 0,
+    )];
+
+    // Case 1: Put Grasping Hands (`c_enc_hands_1`, 01162, Treachery Agility 3) on top of encounter_deck.
+    // Playing 01564 (Drawn to the Flame) MUST:
+    //   - remove c_enc_hands_1 from encounter_deck (NOT put it into hand!),
+    //   - open ST.2 Agility(3) Revelation skill test with source_card_id == c_enc_hands_1,
+    //   - after ST.2 completes, discard c_enc_hands_1 to encounter_discard AND discover 2 clues at Study!
+    {
+        let enc_reg = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("region_encounter_deck")
+            .unwrap();
+        enc_reg.card_ids.retain(|id| id != "c_enc_hands_1");
+        enc_reg.card_ids.insert(0, "c_enc_hands_1".into());
+    }
+    let pw1 = match session.open_action_window("inv_roland", 20).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let rev_pi = match session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw1.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play:c_flame_1:01564:play:0".into()),
+            },
+        })
+        .unwrap()
+    {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected Grasping Hands Revelation ST.2 PI, got {other:?}"),
+    };
+    assert_eq!(rev_pi.prompt, "commit_cards");
+    let vs_mid = session.view_state();
+    assert!(
+        !vs_mid.investigators[0]
+            .hand_card_ids
+            .contains(&"c_enc_hands_1".to_string()),
+        "Encounter treachery MUST NEVER enter investigator hand!"
+    );
+    assert_eq!(
+        vs_mid.cards["c_enc_hands_1"].place, "limbo",
+        "Encounter treachery must be in limbo while resolving Revelation"
+    );
+    let st_mid = vs_mid
+        .active_skill_test
+        .as_ref()
+        .expect("active_skill_test must be present during Revelation ST.2");
+    assert_eq!(st_mid.source_card_id, "c_enc_hands_1");
+    assert_eq!(st_mid.skill, "agility");
+    assert_eq!(st_mid.difficulty, 3);
+
+    // Commit .45 Auto (agility +1 -> 2 + 1 + 0 = 3 vs 3 -> PASS, 0 damage!)
+    let done_rev = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: rev_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_45_1".into()],
+            },
+        })
+        .unwrap();
+    assert!(matches!(done_rev, InteractionStepDto::Resolved { .. }));
+    let vs_after_hands = session.view_state();
+    assert_eq!(
+        vs_after_hands.cards["c_enc_hands_1"].place, "encounter_discard",
+        "Grasping Hands must discard to encounter_discard after Revelation"
+    );
+    assert!(
+        !vs_after_hands.investigators[0]
+            .hand_card_ids
+            .contains(&"c_enc_hands_1".to_string()),
+        "Grasping Hands must not be in hand after Revelation"
+    );
+    assert_eq!(
+        vs_after_hands.investigators[0].clues, 2,
+        "Drawn to the Flame `then` branch must discover 2 clues after Revelation finishes (even on pass)"
+    );
+
+    // Case 2: Put Frozen in Fear (`c_enc_frozen_1`, 01164, Treachery -> threat_area) on top and draw via `seq.draw`.
+    {
+        let enc_reg = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("region_encounter_deck")
+            .unwrap();
+        enc_reg.card_ids.retain(|id| id != "c_enc_frozen_1");
+        enc_reg.card_ids.insert(0, "c_enc_frozen_1".into());
+    }
+    let _ = session
+        .trigger_flow_json(
+            "seq.draw",
+            r#"{"amount":1,"investigator":"inv_roland","source":"encounter_deck"}"#,
+            "",
+            "inv_roland",
+            21,
+        )
+        .unwrap();
+    let vs_frozen = session.view_state();
+    assert_eq!(
+        vs_frozen.cards["c_enc_frozen_1"].place, "threat_area",
+        "Frozen in Fear must enter threat_area via Revelation, not hand!"
+    );
+    assert!(!vs_frozen.investigators[0]
+        .hand_card_ids
+        .contains(&"c_enc_frozen_1".to_string()));
+
+    // Case 3: Put Ghoul Minion (`c_enc_ghoul_1`, 01160, Enemy) on top and draw via `seq.draw`.
+    {
+        let enc_reg = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("region_encounter_deck")
+            .unwrap();
+        enc_reg.card_ids.retain(|id| id != "c_enc_ghoul_1");
+        enc_reg.card_ids.insert(0, "c_enc_ghoul_1".into());
+    }
+    let _ = session
+        .trigger_flow_json(
+            "seq.draw",
+            r#"{"amount":1,"investigator":"inv_roland","source":"encounter_deck"}"#,
+            "",
+            "inv_roland",
+            22,
+        )
+        .unwrap();
+    let vs_ghoul = session.view_state();
+    assert!(
+        !vs_ghoul.investigators[0]
+            .hand_card_ids
+            .contains(&"c_enc_ghoul_1".to_string()),
+        "Enemy drawn from encounter_deck must NEVER enter hand!"
+    );
+    assert!(
+        vs_ghoul
+            .engagements
+            .iter()
+            .any(|e| e.enemy_id == "c_enc_ghoul_1" && e.investigator_id == "inv_roland"),
+        "Ghoul Minion drawn from encounter_deck must spawn and engage Roland!"
+    );
+}

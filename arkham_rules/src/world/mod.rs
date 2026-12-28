@@ -619,6 +619,8 @@ pub struct St7QueuedResult {
 pub struct SkillTest {
     pub test_id: String,
     pub investigator_id: String,
+    #[serde(default)]
+    pub source_card_id: CardId,
     pub skill: String,
     pub difficulty: i32,
     pub committed_ids: Vec<CardId>,
