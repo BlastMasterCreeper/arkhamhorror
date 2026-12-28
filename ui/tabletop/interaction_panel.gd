@@ -396,7 +396,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_build_header_strip(
 		"技能检定 · ST.2",
 		"%s检定 · 投入手牌" % skill_name,
-		""
+		"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「猛击」成功攻击额外 +1 伤害。"
 	)
 
 	_st_equation_label = RichTextLabel.new()
@@ -424,7 +424,8 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 			cw.hover_scale = 1.05
 			cards_row.add_child(cw)
 			cw.setup(eid, def_id, _art_cache, Vector2(106, 148), false, true)
-			cw.set_corner_badges("+1", Color(0.18, 0.36, 0.54, 0.94), "", Color.TRANSPARENT)
+			var bonus_n: int = TabletopCatalog.card_skill_icon_bonus(def_id, skill_raw)
+			cw.set_corner_badges("+%d" % bonus_n, Color(0.18, 0.36, 0.54, 0.94), "", Color.TRANSPARENT)
 			_wire_card_hover(cw)
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void:
 				_toggle_pick_card(eid, 0, -1, true, "✓ 已投入", Color(0.16, 0.54, 0.34, 0.96))
@@ -450,21 +451,27 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 func _refresh_skill_test_equation() -> void:
 	var st_var: Variant = _current_view.get("active_skill_test", null)
 	var st: Dictionary = st_var as Dictionary if st_var is Dictionary else {}
-	var skill_name: String = TabletopCatalog.skill_zh(str(st.get("skill", "intellect")))
+	var skill_raw: String = str(st.get("skill", "intellect"))
+	var skill_name: String = TabletopCatalog.skill_zh(skill_raw)
 	var base_val: int = int(st.get("base_skill", 0))
 	var diff_val: int = int(st.get("difficulty", 0))
-	var commit_n: int = _selected_entities.size()
-	var total_val: int = base_val + commit_n
+	var commit_cards_n: int = _selected_entities.size()
+	var commit_icons: int = 0
+	for eid: String in _selected_entities:
+		var cw: CardWidget = _pick_widgets.get(eid, null) as CardWidget
+		if cw != null:
+			commit_icons += TabletopCatalog.card_skill_icon_bonus(cw.definition_id, skill_raw)
+	var total_val: int = base_val + commit_icons
 	var diff_delta: int = total_val - diff_val
 	var delta_col: String = "#7de8a2" if diff_delta >= 2 else ("#f2cf66" if diff_delta >= 0 else "#f67870")
 	var sign_s: String = "+%d" % diff_delta if diff_delta >= 0 else str(diff_delta)
 	if _st_equation_label != null:
-		_st_equation_label.text = "[center]基础 %s [b]%d[/b]  +  投入 [color=#f2d16b][b]%d[/b][/color]  =  [b]%d[/b]   VS   难度 [b]%d[/b]   （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
-			skill_name, base_val, commit_n, total_val, diff_val, delta_col, sign_s
+		_st_equation_label.text = "[center]基础 %s [b]%d[/b]  +  投入 [color=#f2d16b][b]+%d[/b][/color]  =  [b]%d[/b]   VS   难度 [b]%d[/b]   （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
+			skill_name, base_val, commit_icons, total_val, diff_val, delta_col, sign_s
 		]
 	if _pick_confirm_btn != null:
-		if commit_n > 0:
-			_pick_confirm_btn.text = "🎲 投入 %d 张并抽取混乱标记" % commit_n
+		if commit_cards_n > 0:
+			_pick_confirm_btn.text = "🎲 投入 %d 张 (+%d) 并抽取混乱标记" % [commit_cards_n, commit_icons]
 		else:
 			_pick_confirm_btn.text = "🎲 不投入 · 直接抽取混乱标记"
 
@@ -804,14 +811,16 @@ func _build_generic_window_modal(prompt: String, payload: Dictionary, is_respons
 
 func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_text: String, tag_col: Color) -> void:
 	var cw: CardWidget = _pick_widgets.get(eid, null) as CardWidget
+	var prompt_s: String = str(_current_request.get("prompt", ""))
+	var st_var: Variant = _current_view.get("active_skill_test", null)
+	var test_skill: String = str((st_var as Dictionary).get("skill", "intellect")) if st_var is Dictionary else "intellect"
 	if _selected_entities.has(eid):
 		_selected_entities.erase(eid)
 		if cw != null:
 			cw.set_visual_flags(false, Color.WHITE, false, false)
 			var def_id: String = cw.definition_id
 			var cost: int = TabletopCatalog.card_cost(def_id)
-			var prompt_s: String = str(_current_request.get("prompt", ""))
-			var tl: String = "+1" if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
+			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
 			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), "", Color.TRANSPARENT)
 	else:
 		if max_n > 0 and _selected_entities.size() >= max_n:
@@ -821,8 +830,7 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 			cw.set_visual_flags(true, Color(0.98, 0.84, 0.32), true, false)
 			var def_id: String = cw.definition_id
 			var cost: int = TabletopCatalog.card_cost(def_id)
-			var prompt_s: String = str(_current_request.get("prompt", ""))
-			var tl: String = "+1" if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
+			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
 			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), tag_text, tag_col)
 
 	var p: String = str(_current_request.get("prompt", ""))

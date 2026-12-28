@@ -618,6 +618,29 @@ static func clue_threshold(definition_id: String) -> int:
 	return int(info.get("clue_threshold", -1))
 
 
+static func card_skill_icon_bonus(definition_id: String, skill: String) -> int:
+	var icons: Dictionary = {
+		"01516": {"agility": 1},
+		"01521": {"combat": 1},
+		"01522": {"intellect": 2},
+		"01525": {"combat": 1},
+		"01533": {"intellect": 1},
+		"01537": {"intellect": 2},
+		"01539": {"intellect": 1},
+		"01564": {"willpower": 1, "intellect": 1},
+		"01588": {},
+		"01589": {"willpower": 2},
+		"01590": {"intellect": 2},
+		"01591": {"combat": 2},
+		"01592": {"agility": 2},
+		"01593": {"wild": 2},
+	}
+	if not icons.has(definition_id):
+		return 1
+	var entry: Dictionary = icons[definition_id] as Dictionary
+	return int(entry.get(skill, 0)) + int(entry.get("wild", 0))
+
+
 static func chaos_token_meta(token_str: String) -> Dictionary:
 	match token_str:
 		"elder_sign":

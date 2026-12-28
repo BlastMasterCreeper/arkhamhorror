@@ -2164,30 +2164,47 @@ impl IrExecState {
                         .map(IrVal::as_bool)
                         .unwrap_or(false);
                 if interactive && mode == AutoChoiceMode::Ask {
-                    let inv_id = snap
+                    let (inv_id, test_skill) = snap
                         .run
                         .skill_tests
                         .last()
-                        .map(|st| st.investigator_id.clone())
+                        .map(|st| (st.investigator_id.clone(), st.skill.clone()))
                         .unwrap_or_default();
-                    let hand_ids: Vec<String> = snap
+                    let eligible_hand_ids: Vec<String> = snap
                         .region_for_place(&inv_id, "hand")
-                        .map(|r| r.card_ids.clone())
+                        .map(|r| {
+                            r.card_ids
+                                .iter()
+                                .filter(|cid| {
+                                    snap.data
+                                        .board
+                                        .cards
+                                        .get(*cid)
+                                        .is_some_and(|c| {
+                                            crate::host::preset::card_skill_icon_bonus(
+                                                &c.definition_id,
+                                                &test_skill,
+                                            ) > 0
+                                        })
+                                })
+                                .cloned()
+                                .collect()
+                        })
                         .unwrap_or_default();
-                    let pi_id = self.alloc_pi_id("commit_cards");
-                    let req = from_entity_ids(
-                        pi_id,
-                        inv_id,
-                        "commit_cards",
-                        "committed_cards",
-                        snap,
-                        &hand_ids,
-                        QuantitySpec::any(),
-                        true,
-                        false,
-                        None,
-                    );
-                    if !hand_ids.is_empty() {
+                    if !eligible_hand_ids.is_empty() {
+                        let pi_id = self.alloc_pi_id("commit_cards");
+                        let req = from_entity_ids(
+                            pi_id,
+                            inv_id,
+                            "commit_cards",
+                            "committed_cards",
+                            snap,
+                            &eligible_hand_ids,
+                            QuantitySpec::any(),
+                            true,
+                            false,
+                            None,
+                        );
                         self.pending = Some(PendingSuspension::SkillTestCommit { request: req });
                     }
                 }
@@ -2267,11 +2284,28 @@ impl IrExecState {
                             }
                         })
                         .unwrap_or_else(|| "0".into());
+                    let commit_icon_sum: i32 = st
+                        .committed_ids
+                        .iter()
+                        .map(|cid| {
+                            snap.data
+                                .board
+                                .cards
+                                .get(cid)
+                                .map(|c| {
+                                    crate::host::preset::card_skill_icon_bonus(
+                                        &c.definition_id,
+                                        &st.skill,
+                                    )
+                                })
+                                .unwrap_or(1)
+                        })
+                        .sum();
                     (
                         st.investigator_id.clone(),
                         st.skill.clone(),
                         st.base_skill,
-                        st.committed_ids.len() as i32,
+                        commit_icon_sum,
                         st.difficulty,
                         st.chaos_modifier,
                         st.auto_fail || tok_auto_fail,
@@ -2412,6 +2446,50 @@ impl IrExecState {
                     .filter(|ins| ins.at == "in_st_7_batch")
                     .flat_map(|ins| ins.body.iter().cloned())
                     .collect();
+
+                // Collect matching `skill` abilities (`seq.skill_test` step=`apply_results`, slot=`resolve`)
+                // on cards committed during ST.2 (e.g., Deduction `01539:skill:0`, Vicious Blow `01525:skill:0`!).
+                let committed_ids: Vec<String> = snap
+                    .run
+                    .skill_tests
+                    .last()
+                    .map(|st| st.committed_ids.clone())
+                    .unwrap_or_default();
+                let mut skill_hooks: Vec<HookInvocation> = Vec::new();
+                for cid in &committed_ids {
+                    let Some(card) = snap.data.board.cards.get(cid) else {
+                        continue;
+                    };
+                    for ab in corpus.for_card(&card.definition_id) {
+                        if ab.ability_kind != "skill" {
+                            continue;
+                        }
+                        let Some(hook) = &ab.hook else {
+                            continue;
+                        };
+                        if hook.flow_id.as_deref() != Some("seq.skill_test")
+                            || hook.step.as_deref() != Some("apply_results")
+                            || hook.slot != "resolve"
+                        {
+                            continue;
+                        }
+                        let mut check_env = self.env.clone();
+                        check_env.source_card_id = cid.clone();
+                        check_env.controller_id = if card.controller_id.is_empty() {
+                            self.env.performing_id.clone()
+                        } else {
+                            card.controller_id.clone()
+                        };
+                        if eval_expr(snap, defs, &check_env, &ab.condition).as_bool() {
+                            skill_hooks.push(HookInvocation {
+                                ability_id: ab.ability_id.clone(),
+                                source_card_id: cid.clone(),
+                                controller_id: check_env.controller_id,
+                            });
+                        }
+                    }
+                }
+
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::Cleanup,
                     inserts: Vec::new(),
@@ -2420,6 +2498,9 @@ impl IrExecState {
                 if !st7_stmts.is_empty() {
                     self.frames.push(IrFrame::Seq(st7_stmts.into()));
                 }
+                // Push committed skill hooks ON TOP of `st7_stmts` so Vicious Blow's `attack_damage +1`
+                // registers BEFORE `seq.effect.deal` and Deduction's `discover_clue` runs in ST.7!
+                self.push_forced_hooks(snap, corpus, skill_hooks);
             }
             SkillTestRuntimePhase::Cleanup => {
                 // Return revealed tokens from this test back to chaos bag tokens & discard committed cards

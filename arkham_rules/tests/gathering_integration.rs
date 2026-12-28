@@ -568,3 +568,143 @@ fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_lo
     assert_eq!(vs4.investigators[0].actions_remaining, 3);
     assert_eq!(vs4.investigators[0].resources, 6); // 5 + 1 upkeep
 }
+
+#[test]
+fn committing_deduction_discovers_extra_clue_and_vicious_blow_deals_extra_damage() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+
+    // Place Study + Roland cleanly (Study has 2 clues, Shroud 2)
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // Move Deduction (01539), Vicious Blow (01525), and Emergency Cache (01588) into Roland's hand
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_deduction_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_vicious_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_ecache_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+
+    // 1. Investigate Study: ST.2 should ONLY offer Intellect-icon cards (`c_deduction_1`), NOT Vicious Blow or Emergency Cache!
+    let pw = session.open_action_window("inv_roland", 10).unwrap();
+    let pw_pi = match pw {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let inv_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_pi.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:investigate:loc_study".into()),
+            },
+        })
+        .unwrap();
+    let commit_pi = match inv_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ST.2 commit window, got {other:?}"),
+    };
+    if let InteractionPayload::PickEntities { candidates, .. } = &commit_pi.payload {
+        let ids: Vec<&str> = candidates.iter().map(|c| c.entity_id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec!["c_deduction_1"],
+            "ST.2 Intellect test must filter to matching skill-icon cards only"
+        );
+    } else {
+        panic!("expected PickEntities for ST.2 commit");
+    }
+
+    // Commit Deduction (`c_deduction_1`): chaos bag is empty (draws 0), base 3 + Deduction 1 = 4 >= 2 -> SUCCESS!
+    // Must discover 2 clues total (1 base + 1 Deduction `01539:skill:0`) and discard Deduction!
+    let after_inv = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: commit_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_deduction_1".into()],
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_inv, InteractionStepDto::Resolved { .. }));
+    let vs_after_inv = session.view_state();
+    assert_eq!(
+        vs_after_inv.investigators[0].clues, 2,
+        "Successful Investigate with committed Deduction must discover 2 clues"
+    );
+    assert_eq!(
+        vs_after_inv
+            .locations
+            .iter()
+            .find(|l| l.card_id == "loc_study")
+            .unwrap()
+            .clues,
+        0
+    );
+    assert_eq!(vs_after_inv.cards["c_deduction_1"].place, "investigator_discard");
+
+    // 2. Spawn Ghoul Priest (HP 5, Fight 4) at Study and Fight committing Vicious Blow (`01525`):
+    // Base Combat 4 + Vicious Blow 1 = 5 >= 4 -> SUCCESS -> must deal 2 damage (1 base + 1 Vicious Blow)!
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_priest","location":"loc_study"}"#,
+            "c_priest",
+            "inv_roland",
+            20,
+        )
+        .unwrap();
+    let pw2 = session.open_action_window("inv_roland", 21).unwrap();
+    let pw2_pi = match pw2 {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let fight_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw2_pi.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:fight:c_priest".into()),
+            },
+        })
+        .unwrap();
+    let fight_commit_pi = match fight_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ST.2 commit window for Fight, got {other:?}"),
+    };
+    let after_fight = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: fight_commit_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_vicious_1".into()],
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_fight, InteractionStepDto::Resolved { .. }));
+    let vs_after_fight = session.view_state();
+    assert_eq!(
+        vs_after_fight.cards["c_priest"].tokens.get("damage").copied().unwrap_or(0),
+        2,
+        "Successful Fight with committed Vicious Blow must deal 2 damage"
+    );
+}

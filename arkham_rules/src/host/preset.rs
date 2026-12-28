@@ -33,6 +33,36 @@ pub fn asset_initial_uses(definition_id: &str) -> Option<(&'static str, i32)> {
     }
 }
 
+/// Number of matching + wild skill icons on a player card for committing to `skill` in ST.2.
+/// Returns 0 if the card cannot legally be committed to a test of `skill`.
+pub fn card_skill_icon_bonus(definition_id: &str, skill: &str) -> i32 {
+    let (w, i, c, a, wild) = match definition_id {
+        "01516" => (0, 0, 0, 1, 0), // .45 Automatic: Agility x1
+        "01521" => (0, 0, 1, 0, 0), // Guard Dog: Combat x1
+        "01522" => (0, 2, 0, 0, 0), // Evidence!: Intellect x2
+        "01525" => (0, 0, 1, 0, 0), // Vicious Blow: Combat x1
+        "01533" => (0, 1, 0, 0, 0), // Dr. Milan Christopher: Intellect x1
+        "01537" => (0, 2, 0, 0, 0), // Working a Hunch: Intellect x2
+        "01539" => (0, 1, 0, 0, 0), // Deduction: Intellect x1
+        "01564" => (1, 1, 0, 0, 0), // Drawn to the Flame: Willpower x1, Intellect x1
+        "01588" => (0, 0, 0, 0, 0), // Emergency Cache: no skill icons (cannot commit)
+        "01589" => (2, 0, 0, 0, 0), // Guts: Willpower x2
+        "01590" => (0, 2, 0, 0, 0), // Perception: Intellect x2
+        "01591" => (0, 0, 2, 0, 0), // Overpower: Combat x2
+        "01592" => (0, 0, 0, 2, 0), // Manual Dexterity: Agility x2
+        "01593" => (0, 0, 0, 0, 2), // Unexpected Courage: Wild x2
+        _ => (0, 0, 0, 0, 1),       // Unknown cards fallback: 1 wild icon
+    };
+    let matching = match skill {
+        "willpower" => w,
+        "intellect" => i,
+        "combat" => c,
+        "agility" => a,
+        _ => 0,
+    };
+    matching + wild
+}
+
 /// Printed enemy stats `(fight, evade, damage, horror, is_hunter)`.
 pub fn enemy_stats(definition_id: &str) -> (i32, i32, i32, i32, bool) {
     match definition_id {
