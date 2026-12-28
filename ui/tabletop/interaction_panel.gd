@@ -16,6 +16,7 @@ signal timeout_requested()
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal card_unhovered(card_id: String)
 signal card_right_clicked(card_id: String, definition_id: String)
+signal card_right_clicked_at(card_id: String, definition_id: String, back_face: bool, screen_pos: Vector2)
 
 var _art_cache: CardArtCache = null
 var _backdrop: ColorRect
@@ -81,6 +82,31 @@ func _process(delta: float) -> void:
 
 func bind_art_cache(cache: CardArtCache) -> void:
 	_art_cache = cache
+
+
+func is_pick_candidate(entity_id: String) -> bool:
+	return visible and _pick_widgets.has(entity_id)
+
+
+func is_pick_selected(entity_id: String) -> bool:
+	return _selected_entities.has(entity_id)
+
+
+func toggle_pick_candidate(entity_id: String) -> void:
+	if not visible or not _pick_widgets.has(entity_id):
+		return
+	var prompt: String = str(_current_request.get("prompt", ""))
+	var payload: Dictionary = _current_request.get("payload", {}) as Dictionary
+	var cands: Array = payload.get("candidates", []) as Array
+	var optional: bool = bool(payload.get("optional", false))
+	var bounds: Vector2i = _quantity_bounds(payload.get("quantity", {}), cands.size())
+	if prompt == "mulligan_cards":
+		_toggle_pick_card(entity_id, 0, -1, true, "↻ 重抽", Color(0.76, 0.44, 0.14, 0.96))
+	elif prompt == "commit_cards":
+		_toggle_pick_card(entity_id, 0, -1, true, "✓ 已投入", Color(0.16, 0.54, 0.34, 0.96))
+		_refresh_skill_test_equation()
+	else:
+		_toggle_pick_card(entity_id, bounds.x, bounds.y, optional, "✓ 已选", Color(0.18, 0.54, 0.36, 0.96))
 
 
 func clear_request() -> void:
@@ -181,9 +207,9 @@ func _build_shell() -> void:
 
 	_top_host = MarginContainer.new()
 	_top_host.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_top_host.offset_top = 56
-	_top_host.add_theme_constant_override("margin_left", 240)
-	_top_host.add_theme_constant_override("margin_right", 220)
+	_top_host.offset_top = 50
+	_top_host.add_theme_constant_override("margin_left", 252)
+	_top_host.add_theme_constant_override("margin_right", 248)
 	_top_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_host)
 
@@ -1025,9 +1051,12 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 
 func _build_response_banner(payload: Dictionary) -> void:
 	var timing: String = TabletopCatalog.timing_label(str(payload.get("timing_label", "")))
-	_build_header_strip("⚡ 响应时点", timing, "以下卡牌满足触发条件，是否立即发动？")
-
 	var entries: Array = payload.get("entries", []) as Array
+	var sub_msg: String = "以下卡牌满足触发条件，是否立即发动？"
+	if entries.size() > 1:
+		sub_msg = "当前时点共有 %d 个可用响应；结算完一个后将自动返回此时点继续响应其余卡牌。" % entries.size()
+	_build_header_strip("⚡ 响应时点", timing, sub_msg, false)
+
 	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
 	var row: HFlowContainer = HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1047,21 +1076,24 @@ func _build_response_banner(payload: Dictionary) -> void:
 		var def_id: String = str(cinfo.get("definition_id", ""))
 
 		var item_box: HBoxContainer = HBoxContainer.new()
-		item_box.add_theme_constant_override("separation", 10)
+		item_box.add_theme_constant_override("separation", 8)
 		row.add_child(item_box)
 
 		if def_id != "":
 			var is_land: bool = TabletopCatalog.is_landscape(def_id)
 			var cw: CardWidget = CardWidget.new()
 			item_box.add_child(cw)
-			cw.setup(cid, def_id, _art_cache, Vector2(138, 98) if is_land else Vector2(82, 114), false, false)
+			cw.setup(cid, def_id, _art_cache, Vector2(126, 90) if is_land else Vector2(74, 102), false, false)
 			cw.set_visual_flags(enabled, Color(0.96, 0.80, 0.32), false, false)
 			_wire_card_hover(cw)
 
 		var title: String = TabletopCatalog.ability_label(ab_id, cid, _current_view, str(entry.get("label", eid)))
 		var btn: Button = _styled_button("⚡ 发动\n%s" % title, Color(0.48, 0.36, 0.12), Color(0.96, 0.80, 0.34))
 		btn.disabled = not enabled
-		btn.custom_minimum_size = Vector2(260, 68)
+		btn.custom_minimum_size = Vector2(214, 66)
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.tooltip_text = title
 		btn.pressed.connect(func() -> void:
 			_emit_answer({"kind": "response_window_choice", "entry_id": eid})
 		)
@@ -1352,6 +1384,9 @@ func _wire_card_hover(cw: CardWidget) -> void:
 	)
 	cw.card_unhovered.connect(func(cid: String) -> void: card_unhovered.emit(cid))
 	cw.card_right_clicked.connect(func(cid: String, did: String) -> void: card_right_clicked.emit(cid, did))
+	cw.card_right_clicked_at.connect(func(cid: String, did: String, bf: bool, pos: Vector2) -> void:
+		card_right_clicked_at.emit(cid, did, bf, pos)
+	)
 
 
 func _emit_answer(answer_payload: Dictionary) -> void:

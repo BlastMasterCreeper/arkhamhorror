@@ -8,6 +8,7 @@ signal card_clicked(card_id: String, definition_id: String)
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal card_unhovered(card_id: String)
 signal card_right_clicked(card_id: String, definition_id: String)
+signal card_right_clicked_at(card_id: String, definition_id: String, back_face: bool, screen_pos: Vector2)
 
 var _art_cache: CardArtCache = null
 var _cards: Array[CardWidget] = []
@@ -33,6 +34,14 @@ func bind_art_cache(cache: CardArtCache) -> void:
 	_art_cache = cache
 
 
+func get_card_widgets() -> Dictionary:
+	var out: Dictionary = {}
+	for cw: CardWidget in _cards:
+		if is_instance_valid(cw) and cw.card_id != "":
+			out[cw.card_id] = cw
+	return out
+
+
 ## items: Array[Dictionary] with keys:
 ##   card_id, definition_id, playable (bool), selectable (bool), selected (bool), badge_text (String), badge_color (Color)
 func render_hand(items: Array[Dictionary]) -> void:
@@ -49,7 +58,7 @@ func render_hand(items: Array[Dictionary]) -> void:
 	if items.is_empty():
 		return
 
-	var card_size: Vector2 = Vector2(114, 158)
+	var card_size: Vector2 = Vector2(100, 140)
 	for i: int in range(items.size()):
 		var item: Dictionary = items[i]
 		var cid: String = str(item.get("card_id", ""))
@@ -87,6 +96,9 @@ func render_hand(items: Array[Dictionary]) -> void:
 		var idx: int = i
 		cw.card_clicked.connect(func(c: String, d: String) -> void: card_clicked.emit(c, d))
 		cw.card_right_clicked.connect(func(c: String, d: String) -> void: card_right_clicked.emit(c, d))
+		cw.card_right_clicked_at.connect(func(c: String, d: String, bf: bool, pos: Vector2) -> void:
+			card_right_clicked_at.emit(c, d, bf, pos)
+		)
 		cw.card_hovered.connect(func(c: String, d: String, bf: bool, rect: Rect2) -> void:
 			_set_hovered_index(idx)
 			card_hovered.emit(c, d, bf, rect)
@@ -108,21 +120,21 @@ func _relayout_existing() -> void:
 	_base_positions.clear()
 	_base_rotations.clear()
 
-	var card_w: float = 114.0
-	var card_h: float = 158.0
-	var avail_w: float = maxf(size.x - 24.0, 320.0)
-	var step: float = 126.0
+	var card_w: float = 100.0
+	var card_h: float = 140.0
+	var avail_w: float = maxf(size.x - 28.0, 320.0)
+	var step: float = 112.0
 	if n > 1:
-		step = minf(126.0, (avail_w - card_w) / float(n - 1))
+		step = minf(112.0, (avail_w - card_w) / float(n - 1))
 	var total_w: float = card_w + step * float(maxi(0, n - 1))
 	var start_x: float = (size.x - total_w) * 0.5
-	var base_y: float = maxf(4.0, size.y - card_h - 6.0)
+	var base_y: float = maxf(16.0, size.y - card_h - 14.0)
 	var mid: float = float(n - 1) * 0.5
 
 	for i: int in range(n):
 		var norm: float = 0.0 if n == 1 else (float(i) - mid) / maxf(1.0, mid)
-		var arc_y: float = absf(norm) * absf(norm) * 8.0
-		var rot_deg: float = norm * minf(5.5, float(n) * 1.0)
+		var arc_y: float = absf(norm) * absf(norm) * 4.0
+		var rot_deg: float = norm * minf(3.8, float(n) * 0.75)
 		var pos: Vector2 = Vector2(start_x + float(i) * step, base_y + arc_y)
 		_base_positions.append(pos)
 		_base_rotations.append(rot_deg)
@@ -146,14 +158,14 @@ func _set_hovered_index(target_idx: int) -> void:
 		var tw: Tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		if i == _hovered_idx:
 			cw.z_index = 60
-			tw.tween_property(cw, "position", Vector2(bp.x, bp.y - 46.0), 0.12)
+			tw.tween_property(cw, "position", Vector2(bp.x, bp.y - 18.0), 0.12)
 			tw.tween_property(cw, "rotation_degrees", 0.0, 0.12)
-			tw.tween_property(cw, "scale", Vector2(1.20, 1.20), 0.12)
+			tw.tween_property(cw, "scale", Vector2(1.12, 1.12), 0.12)
 		else:
 			cw.z_index = 2 + i
 			var nudge_x: float = 0.0
 			if _hovered_idx >= 0:
-				nudge_x = -16.0 if i < _hovered_idx else 16.0
+				nudge_x = -12.0 if i < _hovered_idx else 12.0
 			tw.tween_property(cw, "position", Vector2(bp.x + nudge_x, bp.y), 0.12)
 			tw.tween_property(cw, "rotation_degrees", br, 0.12)
 			tw.tween_property(cw, "scale", Vector2.ONE, 0.12)

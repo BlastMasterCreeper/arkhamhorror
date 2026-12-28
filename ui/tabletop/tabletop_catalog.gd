@@ -927,14 +927,42 @@ static func prompt_label(prompt: String) -> String:
 
 static func timing_label(raw: String) -> String:
 	match raw:
+		"when_seq.skill_test_determine_success":
+			return "即将判定技能检定结果时"
 		"after_seq.skill_test_determine_success":
-			return "技能检定成功后"
+			return "判定技能检定结果后"
+		"after_seq.skill_test_apply_results":
+			return "结算技能检定效果后"
 		"after_seq.effect.defeat":
 			return "击败敌人后"
+		"when_seq.effect.discover_clue":
+			return "即将发现线索时"
+		"after_seq.effect.discover_clue":
+			return "发现线索后"
 		"when_seq.effect.deal":
-			return "即将承受伤害/恐惧"
+			return "即将承受伤害 / 恐惧时"
+		"after_seq.effect.deal":
+			return "承受伤害 / 恐惧后"
+		"when_seq.enemy.attack":
+			return "敌人即将发起攻击时"
+		"after_seq.enemy.attack":
+			return "敌人攻击结算后"
+		"after_seq.effect.evade":
+			return "躲避敌人后"
 		"after_seq.effect.move":
 			return "移动完成后"
+		"when_seq.initiation":
+			return "即将发起能力 / 打出卡牌时"
+		"after_seq.initiation":
+			return "发起能力 / 打出卡牌后"
+		"when_seq.chaos.reveal":
+			return "即将揭示混乱标记时"
+		"after_seq.chaos.reveal":
+			return "揭示混乱标记后"
+		"after_seq.investigation_turn_begins":
+			return "调查员回合开始后"
+		"after_seq.mythos_phase_begins", "after_seq.investigation_phase_begins", "after_seq.enemy_phase_begins", "after_seq.upkeep_phase_begins":
+			return "阶段开始后"
 		_:
 			return raw
 

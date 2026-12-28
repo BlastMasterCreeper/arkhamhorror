@@ -111,7 +111,8 @@ func show_preview(
 			body_lines.append("\n[color=#f0cf72][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
 	_body_lbl.text = "\n".join(body_lines)
-	_hint_lbl.visible = TabletopCatalog.is_double_sided(definition_id)
+	_hint_lbl.text = "提示：右键卡牌可打开操作菜单、放大检视或翻面" if TabletopCatalog.is_double_sided(definition_id) else "提示：右键卡牌可打开操作菜单与放大检视"
+	_hint_lbl.visible = true
 
 	visible = true
 	_root_panel.reset_size()
@@ -244,7 +245,7 @@ func _build() -> void:
 	v.add_child(_body_lbl)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = "提示：右键卡牌可翻看另一面"
+	_hint_lbl.text = "提示：右键卡牌可打开操作菜单与放大检视"
 	_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_hint_lbl.modulate = Color(0.76, 0.66, 0.44)
 	_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
