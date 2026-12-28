@@ -1286,3 +1286,357 @@ fn dual_rng_modes_fixed_per_save_anti_sl_vs_full_random_with_undo() {
         "FullRandom after Undo must roll fresh tokens, got only {distinct_tokens:?}"
     );
 }
+
+#[test]
+fn unified_constant_play_path_override_branch_immediate_and_select_work_end_to_end() {
+    use arkham_rules::world::{Card, CardType, Region, RegionShape};
+
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // =========================================================================
+    // 1. 01132 Easttown (`constant` `rule: play_path`, `mode: override`, Ally -2):
+    //    Put Easttown in play & move Roland there with 1 resource + Guard Dog (3, Ally) + .45 Auto (4, Weapon).
+    // =========================================================================
+    {
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "loc_easttown".into(),
+            Card {
+                id: "loc_easttown".into(),
+                definition_id: "01132".into(),
+                card_type: CardType::Location,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "on_loc_easttown".into(),
+            Region {
+                id: "on_loc_easttown".into(),
+                shape: RegionShape::Flat,
+                host_card_id: "loc_easttown".into(),
+                place: "on".into(),
+                ..Region::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .entry("region_locations".into())
+            .or_insert_with(|| Region {
+                id: "region_locations".into(),
+                shape: RegionShape::Flat,
+                place: "locations".into(),
+                ..Region::default()
+            })
+            .card_ids
+            .push("loc_easttown".into());
+    }
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "inv_roland".into(),
+                from_region: "on_loc_study".into(),
+                to_region: "on_loc_easttown".into(),
+            },
+            arkham_rules::intent::Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: 1,
+                from_region: "$supply".into(),
+                to_region: "resource_pool_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_dog_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_45_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_milan_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+
+    // Guard Dog (printed 3, Ally) -> effective 1 (enabled with 1 resource!); .45 Auto (4, Weapon) -> still 4 (disabled!)
+    let pw = match session.open_action_window("inv_roland", 10).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window in Easttown, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw.payload {
+        let dog = entries.iter().find(|e| e.card_id == "c_dog_1").unwrap();
+        assert!(dog.enabled, "Guard Dog must be playable for 1 resource in Easttown");
+        assert_eq!(dog.resource_cost, 1);
+        let gun = entries.iter().find(|e| e.card_id == "c_45_1").unwrap();
+        assert!(!gun.enabled, ".45 Automatic is not an Ally and stays 4 resources");
+        assert_eq!(gun.resource_cost, 4);
+    } else {
+        panic!("expected PlayerWindow");
+    }
+
+    // Playing Guard Dog resolves directly (Override leaves NO bogus overpay select!) and spends 1 resource!
+    let play_dog = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play_asset:c_dog_1".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(play_dog, InteractionStepDto::Resolved { .. }));
+    let vs1 = session.view_state();
+    assert_eq!(vs1.cards["c_dog_1"].place, "play_area");
+    assert_eq!(vs1.investigators[0].resources, 0);
+
+    // =========================================================================
+    // 2. 01686 Old Book of Lore Lv.3 (`seq.initiation(ability_kind: play, play_form: immediate, cost_delta: -2)`)
+    //    STACKING with 01132 Easttown (`Override -2`):
+    //    Dr. Milan (printed 4, Ally) played via 01686 in Easttown costs `4 - 2 - 2 = 0` resources & 0 actions!
+    // =========================================================================
+    let acts_before_01686 = session.view_state().investigators[0].actions_remaining;
+    let init_out = session
+        .trigger_flow_json(
+            "seq.initiation",
+            r#"{"investigator":"inv_roland","card":"c_milan_1","ability_kind":"play","play_form":"immediate","cost_delta":-2}"#,
+            "c_obol",
+            "inv_roland",
+            11,
+        )
+        .unwrap();
+    assert!(matches!(init_out, IrRunOutcome::Done { .. }));
+    let vs2 = session.view_state();
+    assert_eq!(
+        vs2.cards["c_milan_1"].place, "play_area",
+        "Dr. Milan (cost 4, Ally) must play for 0 resources when stacking 01686 (-2) + Easttown Override (-2)"
+    );
+    assert_eq!(vs2.investigators[0].resources, 0);
+    assert_eq!(vs2.investigators[0].actions_remaining, acts_before_01686);
+
+    // =========================================================================
+    // 3. 01514 Wendy's Amulet (`constant` `rule: play_path`, `mode: branch`, `source_zone: discard_top`):
+    //    Put Wendy's Amulet in play_area and Emergency Cache (`01588`) on top of investigator_discard!
+    // =========================================================================
+    {
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "c_amulet".into(),
+            Card {
+                id: "c_amulet".into(),
+                definition_id: "01514".into(),
+                card_type: CardType::Asset,
+                owner_id: "inv_roland".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_amulet".into());
+    }
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_ecache_1".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "investigator_discard_inv_roland".into(),
+        }])
+        .unwrap();
+    let pw_amulet = match session.open_action_window("inv_roland", 12).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window with Wendy's Amulet, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw_amulet.payload {
+        let top_ev = entries
+            .iter()
+            .find(|e| e.card_id == "c_ecache_1" && e.enabled)
+            .expect("Wendy's Amulet constant play_path(discard_top) must expose top discard event");
+        assert_eq!(top_ev.entry_id, "play:c_ecache_1:01588:play:0");
+    }
+    let played_disc = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_amulet.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play:c_ecache_1:01588:play:0".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(played_disc, InteractionStepDto::Resolved { .. }));
+    assert_eq!(
+        session.view_state().investigators[0].resources, 3,
+        "Playing Emergency Cache from top of discard via Wendy's Amulet must grant +3 resources"
+    );
+
+    // =========================================================================
+    // 4. Chuck-style `constant` `rule: play_path` (`mode: branch`, `extra_cost: exhaust_source`):
+    //    Inject pure IR JSON (zero Rust hardcodes!) granting Fast / -2 / +2 skill_value for Supply events.
+    //    Verify `path_choice` `select` PickOption AND 0-action Fast-branch play!
+    // =========================================================================
+    let chuck_ir = r#"[
+      {
+        "card_code": "99072",
+        "ability_id": "99072:constant:0",
+        "ability_kind": "constant",
+        "condition": { "always": null },
+        "limit": "unlimited",
+        "costs": [],
+        "effects": [
+          {
+            "register": {
+              "bearer": "controller",
+              "lifetime": "while_in_play",
+              "rule": "play_path",
+              "mode": "branch",
+              "path_key": "chuck_fast",
+              "card_type": "event",
+              "trait": "Supply",
+              "play_form": "fast_window",
+              "window": "during_controller_turn",
+              "extra_cost": "exhaust_source"
+            }
+          },
+          {
+            "register": {
+              "bearer": "controller",
+              "lifetime": "while_in_play",
+              "rule": "play_path",
+              "mode": "branch",
+              "path_key": "chuck_cheap",
+              "card_type": "event",
+              "trait": "Supply",
+              "cost_delta": -2,
+              "extra_cost": "exhaust_source"
+            }
+          }
+        ]
+      }
+    ]"#;
+    assert_eq!(session.load_ir_json(chuck_ir, "test_chuck_ir").unwrap(), 1);
+    {
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "c_chuck".into(),
+            Card {
+                id: "c_chuck".into(),
+                definition_id: "99072".into(),
+                card_type: CardType::Asset,
+                owner_id: "inv_roland".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                exhausted: false,
+                ..Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_chuck".into());
+    }
+    // Put second Emergency Cache (Supply event) into hand while Roland has 1 action left -> 3 legal paths -> `path_choice` select!
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_ecache_2".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "hand_inv_roland".into(),
+        }])
+        .unwrap();
+    let pw_chuck = match session.open_action_window("inv_roland", 13).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window with Chuck, got {other:?}"),
+    };
+    let select_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_chuck.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play:c_ecache_2:01588:play:0".into()),
+            },
+        })
+        .unwrap();
+    let path_pi = match select_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected path_choice PickOption select with Chuck ready, got {other:?}"),
+    };
+    assert_eq!(path_pi.prompt, "path_choice:c_ecache_2");
+    let fast_opt_id = match &path_pi.payload {
+        InteractionPayload::PickOption { options, .. } => {
+            assert_eq!(
+                options.len(),
+                3,
+                "Expected default + chuck_fast + chuck_cheap paths, got {options:?}"
+            );
+            options
+                .iter()
+                .find(|o| o.option_id.contains("chuck_fast"))
+                .expect("chuck_fast option must be offered")
+                .option_id
+                .clone()
+        }
+        other => panic!("expected PickOption payload for path_choice, got {other:?}"),
+    };
+
+    // Undo back to action window, set actions_remaining = 0 -> Chuck's Fast branch MUST keep action window open!
+    assert!(session.undo());
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::SetSeatActions {
+            investigator_id: "inv_roland".into(),
+            actions_remaining: 0,
+        }])
+        .unwrap();
+    let pw_zero = match session.open_action_window("inv_roland", 14).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!(
+            "0-action window must stay open when Chuck's Fast branch makes Supply event playable, got {other:?}"
+        ),
+    };
+    // Trigger play at 0 actions -> sole legal path is ability-opened `chuck_fast` (with extra cost Exhaust) -> prompts confirm!
+    let zero_path_pi = match session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_zero.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play:c_ecache_2:01588:play:0".into()),
+            },
+        })
+        .unwrap()
+    {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected sole-extra-cost path_choice confirmation at 0 actions, got {other:?}"),
+    };
+    let after_fast = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: zero_path_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some(fast_opt_id),
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_fast, InteractionStepDto::Resolved { .. }));
+    let vs_final = session.view_state();
+    assert!(
+        vs_final.cards["c_chuck"].exhausted,
+        "Choosing chuck_fast must exhaust Chuck as its additional cost"
+    );
+    assert_eq!(vs_final.investigators[0].actions_remaining, 0);
+    assert_eq!(vs_final.investigators[0].resources, 6); // 3 + 3 from Emergency Cache!
+}

@@ -1996,6 +1996,135 @@ impl IrExecState {
                     self.frames.push(IrFrame::Seq(body.into()));
                 }
             }
+            // Effect-initiated card play (e.g. `01686` Old Book of Lore Lv.3: `ability_kind: play, play_form: immediate, cost_delta: -2`)
+            "seq.initiation"
+                if self
+                    .env
+                    .step_env
+                    .get("ability_kind")
+                    .and_then(IrVal::as_str)
+                    == Some("play") =>
+            {
+                let card_id = self
+                    .env
+                    .step_env
+                    .get("card")
+                    .or_else(|| self.env.step_env.get("subject"))
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let inv = self
+                    .env
+                    .step_env
+                    .get("investigator")
+                    .and_then(IrVal::as_str)
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| self.env.resolve_ref(snap, "controller").to_memory_string());
+                if let Some(card) = snap.data.board.cards.get(&card_id).cloned() {
+                    let cost_delta = self
+                        .env
+                        .step_env
+                        .get("cost_delta")
+                        .map(IrVal::as_i64)
+                        .unwrap_or(0) as i32;
+                    let play_form_str = self
+                        .env
+                        .step_env
+                        .get("play_form")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("immediate");
+                    let base = if play_form_str == "immediate" {
+                        crate::initiation::immediate_play_path(
+                            &card_id,
+                            cost_delta,
+                            Some(self.env.source_card_id.clone()),
+                        )
+                    } else {
+                        let mut p = crate::initiation::default_play_path(
+                            &card_id,
+                            play_form_str == "fast_window",
+                        );
+                        p.resource_cost_delta = cost_delta;
+                        p
+                    };
+                    // Apply all active in-play `Override` transforms (e.g. 01132 Easttown stacks onto 01686!)
+                    let composed = super::constants::compose_card_play_paths(
+                        snap, defs, corpus, &inv, &card_id, base,
+                    );
+                    let chosen = composed.into_iter().next();
+                    if let Some(path) = chosen {
+                        let printed = defs
+                            .get(&card.definition_id)
+                            .and_then(|p| p.cost)
+                            .unwrap_or(0);
+                        let eff_cost = crate::initiation::fold_effective_resource_cost(
+                            &snap.data,
+                            printed,
+                            path.resource_cost_delta,
+                        );
+                        let cur_res = snap
+                            .region_for_place(&inv, "resource_pool")
+                            .or_else(|| {
+                                snap.data.board.regions.values().find(|r| {
+                                    r.place == "resource_pool" && r.host_card_id == inv
+                                })
+                            })
+                            .and_then(|r| r.token_stacks.get("resource").copied())
+                            .unwrap_or(0);
+                        if cur_res >= eff_cost {
+                            if eff_cost > 0 {
+                                let _ = transfer_marker_world(
+                                    snap,
+                                    "resource",
+                                    eff_cost,
+                                    &inv,
+                                    TOKEN_SUPPLY,
+                                );
+                            }
+                            if card.card_type == CardType::Asset {
+                                let _ = move_card_to_target(snap, &card_id, "play_area");
+                                if let Some((tok_kind, amt)) =
+                                    defs.get(&card.definition_id).and_then(|p| p.uses.clone())
+                                {
+                                    let _ = transfer_marker_world(
+                                        snap,
+                                        &tok_kind,
+                                        amt,
+                                        TOKEN_SUPPLY,
+                                        &card_id,
+                                    );
+                                }
+                            } else {
+                                let _ = move_card_to_target(snap, &card_id, "investigator_discard");
+                                if let Some(ab) = corpus
+                                    .for_card(&card.definition_id)
+                                    .iter()
+                                    .find(|a| a.ability_kind == "play")
+                                {
+                                    self.frames.push(IrFrame::RestoreHookContext {
+                                        source_card_id: self.env.source_card_id.clone(),
+                                        controller_id: self.env.controller_id.clone(),
+                                        triggerer_id: self.env.triggerer_id.clone(),
+                                    });
+                                    self.env.source_card_id = card_id.clone();
+                                    self.env.controller_id = inv.clone();
+                                    self.env.triggerer_id = inv.clone();
+                                    let mut stmts = VecDeque::new();
+                                    for c in &ab.costs {
+                                        stmts.push_back(c.clone());
+                                    }
+                                    for e in &ab.effects {
+                                        stmts.push_back(e.clone());
+                                    }
+                                    self.frames.push(IrFrame::Seq(stmts));
+                                }
+                            }
+                            self.trace
+                                .push(format!("play_path_immediate:{card_id}:cost={eff_cost}"));
+                            self.last_created = true;
+                        }
+                    }
+                }
+            }
             // Campaign / Setup / Advance / Resolution / generic flows dispatch `resolve`-slot IR hooks!
             _ => {
                 if flow_id == "seq.advance" {
@@ -2538,11 +2667,14 @@ impl IrExecState {
                         let _ = move_card_to_target(snap, cid, "investigator_discard");
                     }
                 }
-                // Expire `this_skill_test` modifiers
+                // Expire `this_skill_test` & path-scoped skill modifiers
                 snap.data
                     .constraints
                     .policies
-                    .retain(|_, p| p.shell.lifetime != "this_skill_test");
+                    .retain(|_, p| {
+                        p.shell.lifetime != "this_skill_test"
+                            && p.shell.lifetime != "during_subject_resolution_tests"
+                    });
                 snap.gen += 1;
                 self.env = env_backup;
                 self.last_created = true;
@@ -3094,7 +3226,8 @@ pub fn build_action_window(
         });
     }
 
-    // 2. Playable hand cards (Assets + Events from IrCorpus, enforcing printed resource cost)
+    // 2. Playable hand cards + discard-top cards unlocked by `constant` `rule: play_path`
+    //    (evaluates unified Branch + Override path composition via `crate::initiation`!)
     let cur_resources: i32 = snap
         .region_for_place(investigator_id, "resource_pool")
         .or_else(|| {
@@ -3106,74 +3239,107 @@ pub fn build_action_window(
         })
         .and_then(|r| r.token_stacks.get("resource").copied())
         .unwrap_or(0);
-    if let Some(hand) = snap.region_for_place(investigator_id, "hand") {
-        for cid in &hand.card_ids {
-            let Some(card) = snap.data.board.cards.get(cid) else {
+    let is_controller_turn = snap.data.framework.active_investigator_id.is_empty()
+        || snap.data.framework.active_investigator_id == investigator_id;
+    let mut play_candidates: Vec<(String, bool)> = snap
+        .region_for_place(investigator_id, "hand")
+        .map(|h| h.card_ids.iter().map(|id| (id.clone(), false)).collect())
+        .unwrap_or_default();
+    for (disc_cid, _) in
+        super::constants::discard_top_playable_cards(snap, defs, corpus, investigator_id)
+    {
+        if !play_candidates.iter().any(|(id, _)| id == &disc_cid) {
+            play_candidates.push((disc_cid, true));
+        }
+    }
+    for (cid, from_discard) in play_candidates {
+        let Some(card) = snap.data.board.cards.get(&cid) else {
+            continue;
+        };
+        let zone_tag = if from_discard { " [弃牌顶]" } else { "" };
+        if card.card_type == CardType::Asset {
+            let printed_fast = defs.get(&card.definition_id).is_some_and(|p| {
+                p.keywords.iter().any(|k| k.eq_ignore_ascii_case("fast"))
+            });
+            let base_path = crate::initiation::default_play_path(&cid, printed_fast);
+            let (legal, disp_res, disp_act, fail_reason) =
+                super::constants::evaluate_card_play_paths(
+                    snap,
+                    defs,
+                    corpus,
+                    investigator_id,
+                    &cid,
+                    base_path,
+                    cur_resources,
+                    actions_left,
+                    is_controller_turn,
+                );
+            let can_play = !forbid_play && !legal.is_empty();
+            entries.push(WindowEntryDto {
+                entry_id: format!("play_asset:{cid}"),
+                card_id: cid.clone(),
+                ability_id: format!("play_asset:{}", card.definition_id),
+                kind: "play".into(),
+                label: format!("Play Asset {} ({cid}){zone_tag}", card.definition_id),
+                action_cost: disp_act,
+                resource_cost: disp_res,
+                enabled: can_play,
+                disabled_reason: if forbid_play {
+                    "forbid_play_asset_or_event".into()
+                } else if !can_play {
+                    fail_reason
+                } else {
+                    String::new()
+                },
+            });
+            continue;
+        }
+        for ab in corpus.for_card(&card.definition_id) {
+            if ab.ability_kind != "play" || ab.play_form.as_deref() == Some("fast_timing") {
                 continue;
+            }
+            let is_fast = ab.play_form.as_deref() == Some("fast_window");
+            let env = IrEnv {
+                source_card_id: cid.clone(),
+                controller_id: investigator_id.into(),
+                triggerer_id: investigator_id.into(),
+                performing_id: investigator_id.into(),
+                ..IrEnv::default()
             };
-            let res_cost = defs
-                .get(&card.definition_id)
-                .and_then(|p| p.cost)
-                .unwrap_or(0);
-            let res_ok = cur_resources >= res_cost;
-            if card.card_type == CardType::Asset {
-                entries.push(WindowEntryDto {
-                    entry_id: format!("play_asset:{cid}"),
-                    card_id: cid.clone(),
-                    ability_id: format!("play_asset:{}", card.definition_id),
-                    kind: "play".into(),
-                    label: format!("Play Asset {} ({cid})", card.definition_id),
-                    action_cost: 1,
-                    resource_cost: res_cost,
-                    enabled: !forbid_play && has_action && res_ok,
-                    disabled_reason: if forbid_play {
-                        "forbid_play_asset_or_event".into()
-                    } else if !has_action {
-                        "no_actions_remaining".into()
-                    } else if !res_ok {
-                        "not_enough_resources".into()
-                    } else {
-                        String::new()
-                    },
-                });
-                continue;
-            }
-            for ab in corpus.for_card(&card.definition_id) {
-                if ab.ability_kind != "play" || ab.play_form.as_deref() == Some("fast_timing") {
-                    continue;
-                }
-                let is_fast = ab.play_form.as_deref() == Some("fast_window");
-                let env = IrEnv {
-                    source_card_id: cid.clone(),
-                    controller_id: investigator_id.into(),
-                    triggerer_id: investigator_id.into(),
-                    performing_id: investigator_id.into(),
-                    ..IrEnv::default()
-                };
-                let cond_ok = eval_expr(snap, defs, &env, &ab.condition).as_bool();
-                let act_ok = is_fast || has_action;
-                entries.push(WindowEntryDto {
-                    entry_id: format!("play:{cid}:{}", ab.ability_id),
-                    card_id: cid.clone(),
-                    ability_id: ab.ability_id.clone(),
-                    kind: "play".into(),
-                    label: format!("Play {} ({cid})", card.definition_id),
-                    action_cost: if is_fast { 0 } else { 1 },
-                    resource_cost: res_cost,
-                    enabled: !forbid_play && cond_ok && act_ok && res_ok,
-                    disabled_reason: if forbid_play {
-                        "forbid_play_asset_or_event".into()
-                    } else if !act_ok {
-                        "no_actions_remaining".into()
-                    } else if !res_ok {
-                        "not_enough_resources".into()
-                    } else if !cond_ok {
-                        "condition_not_met".into()
-                    } else {
-                        String::new()
-                    },
-                });
-            }
+            let cond_ok = eval_expr(snap, defs, &env, &ab.condition).as_bool();
+            let base_path = crate::initiation::default_play_path(&cid, is_fast);
+            let (legal, disp_res, disp_act, fail_reason) =
+                super::constants::evaluate_card_play_paths(
+                    snap,
+                    defs,
+                    corpus,
+                    investigator_id,
+                    &cid,
+                    base_path,
+                    cur_resources,
+                    actions_left,
+                    is_controller_turn,
+                );
+            let can_play = !forbid_play && cond_ok && !legal.is_empty();
+            entries.push(WindowEntryDto {
+                entry_id: format!("play:{cid}:{}", ab.ability_id),
+                card_id: cid.clone(),
+                ability_id: ab.ability_id.clone(),
+                kind: "play".into(),
+                label: format!("Play {} ({cid}){zone_tag}", card.definition_id),
+                action_cost: disp_act,
+                resource_cost: disp_res,
+                enabled: can_play,
+                disabled_reason: if forbid_play {
+                    "forbid_play_asset_or_event".into()
+                } else if !cond_ok {
+                    "condition_not_met".into()
+                } else if !can_play {
+                    fail_reason
+                } else {
+                    String::new()
+                },
+            });
         }
     }
 

@@ -10042,6 +10042,8 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
                               "key": "searched_card"
                             }
                           },
+                          "ability_kind": "play",
+                          "play_form": "immediate",
                           "cost_delta": -2
                         }
                       }
@@ -11812,8 +11814,10 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
       "register": {
         "bearer": "controller",
         "lifetime": "while_in_play",
-        "rule": "grant_play_from_top_discard",
-        "card_type": "event"
+        "rule": "play_path",
+        "mode": "branch",
+        "card_type": "event",
+        "source_zone": "discard_top"
       }
     }
   ]
@@ -15021,10 +15025,11 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           }
         },
         "lifetime": "while_in_play",
-        "rule": "play_cost_delta",
-        "delta": -2,
+        "rule": "play_path",
+        "mode": "override",
         "card_type": "asset",
-        "trait": "Ally"
+        "trait": "Ally",
+        "cost_delta": -2
       }
     }
   ]

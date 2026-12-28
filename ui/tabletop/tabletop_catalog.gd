@@ -694,6 +694,8 @@ static func prompt_label(prompt: String) -> String:
 		return "时点响应 · %s" % timing_label(timing)
 	if prompt.begins_with("player_window:"):
 		return "玩家窗口 · %s" % prompt.trim_prefix("player_window:")
+	if prompt.begins_with("path_choice:"):
+		return "选择打出路径 · %s" % prompt.trim_prefix("path_choice:")
 	return prompt
 
 

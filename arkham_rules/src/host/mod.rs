@@ -42,6 +42,7 @@ pub struct RulesSession {
     ir_corpus: IrCorpus,
     ir_exec: Option<IrExecState>,
     active_action_window_inv: Option<String>,
+    pending_play_path_choice: Option<PendingPlayPathChoice>,
     interactive_skill_tests: bool,
     pending: Option<PendingAsk>,
     pending_interaction: Option<InteractionRequest>,
@@ -54,10 +55,20 @@ pub struct RulesSession {
 const MAX_UNDO_DEPTH: usize = 64;
 
 #[derive(Clone, Debug)]
+struct PendingPlayPathChoice {
+    interaction_id: String,
+    inv_id: String,
+    card_id: String,
+    ability_id: Option<String>,
+    paths: Vec<(crate::initiation::InitiationPath, i32, u32)>,
+}
+
+#[derive(Clone, Debug)]
 struct UndoCheckpoint {
     snap: Snapshot,
     ir_exec: Option<IrExecState>,
     active_action_window_inv: Option<String>,
+    pending_play_path_choice: Option<PendingPlayPathChoice>,
     pending: Option<PendingAsk>,
     pending_interaction: Option<InteractionRequest>,
     interaction_log_len: usize,
@@ -220,6 +231,7 @@ impl RulesSession {
             ir_corpus: IrCorpus::new(),
             ir_exec: None,
             active_action_window_inv: None,
+            pending_play_path_choice: None,
             interactive_skill_tests: false,
             pending: None,
             pending_interaction: None,
@@ -238,6 +250,7 @@ impl RulesSession {
         self.ir_corpus = IrCorpus::new();
         self.ir_exec = None;
         self.active_action_window_inv = None;
+        self.pending_play_path_choice = None;
         self.pending = None;
         self.pending_interaction = None;
         self.interaction_log.clear();
@@ -322,6 +335,7 @@ impl RulesSession {
         self.pending_interaction = None;
         self.ir_exec = None;
         self.active_action_window_inv = None;
+        self.pending_play_path_choice = None;
         self.interaction_log.clear();
         self.undo_stack.clear();
         Ok(self.view_state())
@@ -538,6 +552,7 @@ impl RulesSession {
         self.pending_interaction = None;
         self.ir_exec = None;
         self.active_action_window_inv = None;
+        self.pending_play_path_choice = None;
         self.undo_stack.clear();
         Ok(())
     }
@@ -584,6 +599,7 @@ impl RulesSession {
             snap: self.snap.clone(),
             ir_exec: self.ir_exec.clone(),
             active_action_window_inv: self.active_action_window_inv.clone(),
+            pending_play_path_choice: self.pending_play_path_choice.clone(),
             pending: self.pending.clone(),
             pending_interaction: self.pending_interaction.clone(),
             interaction_log_len: self.interaction_log.len(),
@@ -604,6 +620,7 @@ impl RulesSession {
         self.snap.run.rng.mode = self.rng_mode;
         self.ir_exec = cp.ir_exec;
         self.active_action_window_inv = cp.active_action_window_inv;
+        self.pending_play_path_choice = cp.pending_play_path_choice;
         self.pending = cp.pending;
         self.pending_interaction = cp.pending_interaction;
         self.interaction_log.truncate(cp.interaction_log_len);
@@ -874,6 +891,40 @@ impl RulesSession {
             });
         }
 
+        // 1c. Pre-initiation play-path `select` (`prompt == "path_choice:{card_id}"`)
+        if self
+            .pending_play_path_choice
+            .as_ref()
+            .is_some_and(|p| p.interaction_id == req.interaction_id)
+        {
+            let ppc = self.pending_play_path_choice.take().unwrap();
+            if let InteractionAnswerPayload::PickedOption { option_id: Some(pid) } = &ans.payload {
+                if let Some((path, eff_res, act_cost)) =
+                    ppc.paths.into_iter().find(|(p, _, _)| p.id == *pid)
+                {
+                    let outcome = self.execute_chosen_play_path(
+                        &ppc.inv_id,
+                        &ppc.card_id,
+                        ppc.ability_id.as_deref(),
+                        &path,
+                        eff_res,
+                        act_cost,
+                        seed,
+                    )?;
+                    if let IrRunOutcome::NeedInteraction { interaction, .. } = outcome {
+                        return Ok(InteractionStepDto::NeedInteraction {
+                            gen: self.snap.gen,
+                            interaction,
+                        });
+                    }
+                }
+            }
+            return Ok(InteractionStepDto::Resolved {
+                gen: self.snap.gen,
+                audit,
+            });
+        }
+
         // 2. Investigation Action PlayerWindow dispatch
         if let Some(inv_id) = self.active_action_window_inv.take() {
             match &ans.payload {
@@ -890,6 +941,21 @@ impl RulesSession {
                 } => {
                     if let InteractionPayload::PlayerWindow { entries, .. } = &req.payload {
                         if let Some(entry) = entries.iter().find(|e| e.entry_id == *entry_id) {
+                            // Play entries defer action/resource/extra cost payment to the chosen `InitiationPath`!
+                            if entry_id.starts_with("play_asset:") || entry_id.starts_with("play:") {
+                                let ability_opt = if entry_id.starts_with("play:") {
+                                    Some(entry.ability_id.as_str())
+                                } else {
+                                    None
+                                };
+                                return self.initiate_card_play_with_paths(
+                                    &inv_id,
+                                    &entry.card_id,
+                                    ability_opt,
+                                    audit,
+                                    seed,
+                                );
+                            }
                             if entry.action_cost > 0 {
                                 if let Some(seat) = self.snap.data.seats.get_mut(&inv_id) {
                                     seat.actions_remaining =
@@ -985,6 +1051,283 @@ impl RulesSession {
             });
         }
         forfeited
+    }
+
+    fn initiate_card_play_with_paths(
+        &mut self,
+        inv_id: &str,
+        card_id: &str,
+        ability_id: Option<&str>,
+        audit: InteractionAuditEntry,
+        seed: u64,
+    ) -> Result<InteractionStepDto, HostError> {
+        let card_code = self
+            .snap
+            .data
+            .board
+            .cards
+            .get(card_id)
+            .map(|c| c.definition_id.clone())
+            .unwrap_or_default();
+        let printed_fast = if let Some(ab_id) = ability_id {
+            self.ir_corpus
+                .get(ab_id)
+                .is_some_and(|ab| ab.play_form.as_deref() == Some("fast_window"))
+        } else {
+            self.defs
+                .get(&card_code)
+                .is_some_and(|p| p.keywords.iter().any(|k| k.eq_ignore_ascii_case("fast")))
+        };
+        let base_path = crate::initiation::default_play_path(card_id, printed_fast);
+        let cur_resources = self
+            .snap
+            .region_for_place(inv_id, "resource_pool")
+            .or_else(|| {
+                self.snap
+                    .data
+                    .board
+                    .regions
+                    .values()
+                    .find(|r| r.place == "resource_pool" && r.host_card_id == inv_id)
+            })
+            .and_then(|r| r.token_stacks.get("resource").copied())
+            .unwrap_or(0);
+        let actions_left = self
+            .snap
+            .data
+            .seats
+            .get(inv_id)
+            .map(|s| s.actions_remaining)
+            .unwrap_or(0);
+        let is_controller_turn = self.snap.data.framework.active_investigator_id.is_empty()
+            || self.snap.data.framework.active_investigator_id == inv_id;
+        let (legal, _, _, _) = crate::ir::evaluate_card_play_paths(
+            &self.snap,
+            &self.defs,
+            &self.ir_corpus,
+            inv_id,
+            card_id,
+            base_path,
+            cur_resources,
+            actions_left,
+            is_controller_turn,
+        );
+        if legal.is_empty() {
+            return Ok(InteractionStepDto::Resolved {
+                gen: self.snap.gen,
+                audit,
+            });
+        }
+        let needs_path_select = legal.len() >= 2
+            || legal[0].0.opened_by.is_some() && !legal[0].0.additional_costs.is_empty();
+        if needs_path_select {
+            let options: Vec<OptionChoiceDto> = legal
+                .iter()
+                .map(|(p, eff_res, act_cost)| {
+                    let mut parts: Vec<String> = Vec::new();
+                    if p.opened_by.is_none() {
+                        parts.push("常规打出".into());
+                    } else {
+                        parts.push(format!("替代路径 ({})", p.id));
+                    }
+                    if *act_cost == 0 {
+                        parts.push("快速 · 0 行动".into());
+                    } else {
+                        parts.push(format!("{act_cost} 行动"));
+                    }
+                    parts.push(format!("{eff_res} 资源"));
+                    for c in &p.additional_costs {
+                        match c {
+                            crate::initiation::AdditionalCost::Exhaust { card_id: src } => {
+                                parts.push(format!("额外费用：横置 {src}"));
+                            }
+                            crate::initiation::AdditionalCost::Uses {
+                                card_id: src,
+                                token_type,
+                                amount,
+                            } => {
+                                parts.push(format!("额外费用：消耗 {src} {amount} {token_type}"));
+                            }
+                        }
+                    }
+                    for sm in &p.skill_modifiers {
+                        parts.push(format!("检定技能值 {:+}", sm.delta));
+                    }
+                    OptionChoiceDto {
+                        option_id: p.id.clone(),
+                        label: parts.join(" · "),
+                        enabled: true,
+                    }
+                })
+                .collect();
+            let default_option_id = legal
+                .iter()
+                .find(|(p, _, _)| p.opened_by.is_none())
+                .map(|(p, _, _)| p.id.clone())
+                .unwrap_or_else(|| legal[0].0.id.clone());
+            let pi_id = format!("pi_path_{}_{}", card_id, self.snap.gen + 1);
+            let req = InteractionRequest {
+                interaction_id: pi_id.clone(),
+                decider_id: inv_id.to_string(),
+                prompt: format!("path_choice:{card_id}"),
+                bind_key: "path_choice".into(),
+                deadline_ms: None,
+                always_prompt: true,
+                payload: InteractionPayload::PickOption {
+                    options,
+                    optional: false,
+                    default_option_id,
+                },
+            };
+            self.pending_play_path_choice = Some(PendingPlayPathChoice {
+                interaction_id: pi_id,
+                inv_id: inv_id.to_string(),
+                card_id: card_id.to_string(),
+                ability_id: ability_id.map(ToString::to_string),
+                paths: legal,
+            });
+            return self.open_interaction(req, seed);
+        }
+
+        let (path, eff_res, act_cost) = legal.into_iter().next().unwrap();
+        let outcome = self.execute_chosen_play_path(
+            inv_id,
+            card_id,
+            ability_id,
+            &path,
+            eff_res,
+            act_cost,
+            seed,
+        )?;
+        if let IrRunOutcome::NeedInteraction { interaction, .. } = outcome {
+            return Ok(InteractionStepDto::NeedInteraction {
+                gen: self.snap.gen,
+                interaction,
+            });
+        }
+        Ok(InteractionStepDto::Resolved {
+            gen: self.snap.gen,
+            audit,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn execute_chosen_play_path(
+        &mut self,
+        inv_id: &str,
+        card_id: &str,
+        ability_id: Option<&str>,
+        path: &crate::initiation::InitiationPath,
+        eff_res: i32,
+        act_cost: u32,
+        seed: u64,
+    ) -> Result<IrRunOutcome, HostError> {
+        // 1. Deduct action cost & commit additional costs + armed skill modifiers
+        let mut intents: Vec<Intent> = Vec::new();
+        if act_cost > 0 {
+            if let Some(seat) = self.snap.data.seats.get(inv_id) {
+                intents.push(Intent::SetSeatActions {
+                    investigator_id: inv_id.to_string(),
+                    actions_remaining: (seat.actions_remaining - act_cost as i32).max(0),
+                });
+            }
+        }
+        for cost in &path.additional_costs {
+            match cost {
+                crate::initiation::AdditionalCost::Exhaust { card_id: src } => {
+                    intents.push(Intent::SetExhausted {
+                        card_id: src.clone(),
+                        exhausted: true,
+                    });
+                }
+                crate::initiation::AdditionalCost::Uses {
+                    card_id: src,
+                    token_type,
+                    amount,
+                } => {
+                    if let Ok(Some(intent)) =
+                        crate::cost::uses_pay_intent(&self.snap, src, token_type, *amount)
+                    {
+                        intents.push(intent);
+                    }
+                }
+            }
+        }
+        for policy in crate::initiation::skill_mod_policies(path) {
+            intents.push(Intent::ConstraintInsert { policy });
+        }
+        if !intents.is_empty() {
+            let _ = self.commit_intents(&intents);
+        }
+
+        // 2. Spend effective resources (with Override + Branch deltas applied!)
+        self.spend_resources(inv_id, eff_res);
+
+        // 3. AOO only applies to non-Fast / non-Immediate plays (`act_cost > 0`)
+        let aoo_stmts = if act_cost > 0 {
+            self.build_aoo_statements(inv_id)
+        } else {
+            Vec::new()
+        };
+
+        let code = self
+            .snap
+            .data
+            .board
+            .cards
+            .get(card_id)
+            .map(|c| c.definition_id.clone())
+            .unwrap_or_default();
+        let ctype = self.snap.data.board.cards.get(card_id).map(|c| c.card_type);
+        let dest_place = if ctype == Some(crate::world::CardType::Asset) {
+            "play_area"
+        } else {
+            "investigator_discard"
+        };
+        self.move_card_between_places(inv_id, card_id, dest_place);
+
+        if ctype == Some(crate::world::CardType::Asset) {
+            if let Some((tok_kind, amt)) = self.defs.get(&code).and_then(|p| p.uses.clone()) {
+                let tok_rid = self.ensure_card_tokens_region(card_id);
+                let _ = self.commit_intents(&[Intent::TransferToken {
+                    token_type: tok_kind,
+                    amount: amt,
+                    from_region: crate::world::TOKEN_SUPPLY.into(),
+                    to_region: tok_rid,
+                }]);
+            }
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("打出支援 {code}（花费 {eff_res} 资源）"),
+                round: self.snap.data.framework.round,
+            });
+            if !aoo_stmts.is_empty() {
+                let exec = IrExecState::for_statements(aoo_stmts, inv_id, inv_id, seed);
+                return self.drive_ir_exec(exec);
+            }
+            return Ok(IrRunOutcome::Done {
+                gen: self.snap.gen,
+                created: true,
+                trace: vec![format!("play_asset:{card_id}:cost={eff_res}")],
+            });
+        }
+
+        if let Some(ab_id) = ability_id {
+            if !aoo_stmts.is_empty() {
+                if let Some(ab) = self.ir_corpus.get(ab_id).cloned() {
+                    let mut chain = aoo_stmts;
+                    chain.extend(ab.costs);
+                    chain.extend(ab.effects);
+                    let exec = IrExecState::for_statements(chain, card_id, inv_id, seed);
+                    return self.drive_ir_exec(exec);
+                }
+            }
+            return self.trigger_ability(ab_id, card_id, inv_id, BTreeMap::new(), seed);
+        }
+        Ok(IrRunOutcome::Done {
+            gen: self.snap.gen,
+            created: true,
+            trace: vec![format!("play_card:{card_id}:cost={eff_res}")],
+        })
     }
 
     fn dispatch_action_window_entry(
@@ -1184,61 +1527,6 @@ impl RulesSession {
             let mut env = BTreeMap::new();
             env.insert("subject".into(), IrVal::Str(act_id.into()));
             return self.trigger_flow("seq.advance", env, act_id, inv_id, seed);
-        }
-        if let Some(asset_id) = entry_id.strip_prefix("play_asset:") {
-            let aoo_stmts = self.build_aoo_statements(inv_id);
-            let code = self
-                .snap
-                .data
-                .board
-                .cards
-                .get(asset_id)
-                .map(|c| c.definition_id.clone())
-                .unwrap_or_default();
-            let cost = self.defs.get(&code).and_then(|p| p.cost).unwrap_or(0);
-            self.spend_resources(inv_id, cost);
-            self.move_card_between_places(inv_id, asset_id, "play_area");
-            if let Some((tok_kind, amt)) = self.defs.get(&code).and_then(|p| p.uses.clone()) {
-                let tok_rid = self.ensure_card_tokens_region(asset_id);
-                let _ = self.commit_intents(&[Intent::TransferToken {
-                    token_type: tok_kind,
-                    amount: amt,
-                    from_region: crate::world::TOKEN_SUPPLY.into(),
-                    to_region: tok_rid,
-                }]);
-            }
-            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
-                text: format!("打出支援 {code}（花费 {cost} 资源）"),
-                round: self.snap.data.framework.round,
-            });
-            if !aoo_stmts.is_empty() {
-                let exec = IrExecState::for_statements(aoo_stmts, inv_id, inv_id, seed);
-                return self.drive_ir_exec(exec);
-            }
-            return Ok(IrRunOutcome::Done {
-                gen: self.snap.gen,
-                created: true,
-                trace: vec![format!("play_asset:{asset_id}")],
-            });
-        }
-        if entry_id.starts_with("play:") {
-            let code = self
-                .snap
-                .data
-                .board
-                .cards
-                .get(card_id)
-                .map(|c| c.definition_id.clone())
-                .unwrap_or_default();
-            let cost = self.defs.get(&code).and_then(|p| p.cost).unwrap_or(0);
-            self.spend_resources(inv_id, cost);
-            let ctype = self.snap.data.board.cards.get(card_id).map(|c| c.card_type);
-            let dest_place = if ctype == Some(crate::world::CardType::Asset) {
-                "play_area"
-            } else {
-                "investigator_discard"
-            };
-            self.move_card_between_places(inv_id, card_id, dest_place);
         }
         self.trigger_ability(ability_id, card_id, inv_id, BTreeMap::new(), seed)
     }

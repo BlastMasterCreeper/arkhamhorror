@@ -420,6 +420,8 @@ FLOW_FRAME_FIELDS: dict[str, set[str]] = {
         "ability_kind",
         "action_type",
         "initiation_kind",
+        "play_form",
+        "cost_delta",
         "limit_remaining",
     },
     "seq.perform": {
@@ -904,6 +906,8 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "difficulty_bind": {"enemy_evade", "enemy_fight", "shroud"},
     "divert": DIVERT_NAMES,
     "duration": DURATIONS,
+    "extra_cost": {"exhaust_source", "spend_use"},
+    "extra_cost_token": TOKEN_KINDS,
     "face": FACES,
     "from_token": CHAOS_SYMBOLS,
     "gate": {"forbid_reaction", "forbid_revelation", "prey_tie_narrow"},
@@ -911,13 +915,14 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "keyword": KEYWORDS,
     "kind": TOKEN_KINDS | CHAOS_SYMBOLS,
     "lifetime": LIFETIMES,
-    "mode": {"attempt", "auto", "effect", "look_at"},
+    "mode": {"attempt", "auto", "branch", "effect", "look_at", "override"},
     "move_kind": {"move", "move_to"},
     "op": {"add", "sub", "mul", "set", "negate"},
     "order": {"player_order"},
     "outcome": {"add_to_hand", "draw"},
     "placement": PLACEMENT_MODES,
     "plan_kind": {"attack_damage", "attack_horror", "discover_clue_amount"},
+    "play_form": {"play_action", "fast_window", "fast_timing", "immediate"},
     "proposition": {"as_if_threat_area", "massive_virtual_engage", "prey_only_target"},
     "reason": REASONS,
     "restriction": {
@@ -948,10 +953,9 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
         "double_negative_chaos_modifiers",
         "dual_act_agenda",
         "first_action_extra_cost",
-        "grant_play_from_top_discard",
         "max_committed_per_test",
         "override_investigation_skill",
-        "play_cost_delta",
+        "play_path",
         "substitute_skill",
         "treat_chaos_token",
     },
@@ -959,6 +963,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "sequence": {"current"},
     "skill": {"willpower", "intellect", "combat", "agility"},
     "source": ZONES | {"scenario_reference_or_elder_sign"},
+    "source_zone": {"hand", "discard_top"},
     "stat": STATS,
     "step": ALL_NAMED_STEPS,
     "subject_kind": SUBJECT_KINDS,
@@ -979,6 +984,7 @@ ENV_KEY_ENUMS: dict[str, set[str]] = {
     "to": ZONES,
     "token": TOKEN_KINDS,
     "treat_as": CHAOS_SYMBOLS,
+    "window": {"any", "during_controller_turn"},
 }
 REGISTER_DISCRIMINATORS = (
     "stat",
@@ -1041,8 +1047,23 @@ REGISTER_RULE_SCHEMAS: dict[str, tuple[set[str], set[str]]] = {
     "treat_chaos_token": ({"from_token", "as_token"}, {"from_token", "as_token"}),
     "override_investigation_skill": ({"skill"}, {"skill"}),
     "substitute_skill": ({"skill", "for_skills"}, {"skill", "for_skills"}),
-    "play_cost_delta": ({"delta"}, {"delta", "card_type", "trait"}),
-    "grant_play_from_top_discard": ({"card_type"}, {"card_type"}),
+    "play_path": (
+        {"mode"},
+        {
+            "mode",
+            "path_key",
+            "card_type",
+            "trait",
+            "source_zone",
+            "play_form",
+            "window",
+            "cost_delta",
+            "extra_cost",
+            "extra_cost_token",
+            "extra_cost_amount",
+            "skill_value_delta",
+        },
+    ),
     "first_action_extra_cost": ({"actions", "extra_actions"}, {"actions", "extra_actions"}),
 }
 UNREGISTER_ALLOWED = {"lifetime", "bearer", "stat", "divert", "gate", "restriction", "investigator", "scope"}
@@ -3289,6 +3310,13 @@ def _validate_register_args(val: dict[str, Any], path: str) -> None:
         _check_reg_enum(val, "as_token", CHAOS_SYMBOLS, path, allow_val=True)
         _check_reg_enum(val, "skill", ENV_KEY_ENUMS["skill"], path, allow_val=True)
         _check_reg_enum(val, "card_type", CARD_TYPES, path, allow_val=True)
+        if val.get("rule") == "play_path":
+            _check_reg_enum(val, "mode", {"branch", "override"}, path)
+            _check_reg_enum(val, "source_zone", ENV_KEY_ENUMS["source_zone"], path)
+            _check_reg_enum(val, "play_form", ENV_KEY_ENUMS["play_form"], path)
+            _check_reg_enum(val, "window", ENV_KEY_ENUMS["window"], path)
+            _check_reg_enum(val, "extra_cost", ENV_KEY_ENUMS["extra_cost"], path)
+            _check_reg_enum(val, "extra_cost_token", TOKEN_KINDS, path)
         if "for_skills" in val:
             if not isinstance(val["for_skills"], list) or not val["for_skills"] or any(
                 s not in ENV_KEY_ENUMS["skill"] for s in val["for_skills"]

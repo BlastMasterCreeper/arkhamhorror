@@ -10,9 +10,11 @@ pub mod runtime;
 pub mod schema;
 
 pub use constants::{
-    card_bearer_host, constant_first_action_extra_cost, effective_enemy_evade,
+    card_bearer_host, collect_play_path_transforms, compose_card_play_paths,
+    constant_first_action_extra_cost, discard_top_playable_cards, effective_enemy_evade,
     effective_enemy_fight, effective_location_shroud, eval_constant_stat_delta,
-    eval_spawn_diversion, has_constant_restriction, is_card_active_in_play,
+    eval_spawn_diversion, evaluate_card_play_paths, has_constant_restriction,
+    is_card_active_in_play,
 };
 pub use eval::{
     card_zone_of, eval_expr, ir_eq, resolve_location_of, shortest_location_distance,
