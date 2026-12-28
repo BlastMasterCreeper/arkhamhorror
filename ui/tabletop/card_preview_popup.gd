@@ -49,17 +49,25 @@ func show_preview(
 	var is_land: bool = TabletopCatalog.is_landscape(definition_id)
 	var art_size: Vector2 = Vector2(356, 250) if is_land else Vector2(252, 354)
 	_art_frame.custom_minimum_size = art_size
-	_info_panel.custom_minimum_size = Vector2(250, art_size.y)
-	_root_panel.custom_minimum_size = Vector2(art_size.x + 280.0, art_size.y + 20.0)
+	_info_panel.custom_minimum_size = Vector2(292, art_size.y)
+	_root_panel.custom_minimum_size = Vector2(art_size.x + 322.0, art_size.y + 20.0)
 
 	var tex: ImageTexture = null
 	if _art_cache != null:
 		tex = _art_cache.get_card_texture(definition_id, back_face)
 	_art_rect.texture = tex
 
-	_title_lbl.text = TabletopCatalog.card_title(definition_id, card_id)
+	_title_lbl.text = TabletopCatalog.card_title(definition_id, card_id, back_face)
+	var sub_zh: String = TabletopCatalog.card_subtitle(definition_id, back_face)
 	var en_name: String = TabletopCatalog.card_en_title(definition_id)
-	_en_lbl.text = en_name if en_name != "" else definition_id
+	var sub_parts: PackedStringArray = PackedStringArray()
+	if sub_zh != "":
+		sub_parts.append(sub_zh)
+	if en_name != "":
+		sub_parts.append(en_name)
+	elif sub_zh == "":
+		sub_parts.append(definition_id)
+	_en_lbl.text = " · ".join(sub_parts)
 	_en_lbl.visible = _en_lbl.text != ""
 
 	var cards_dict: Dictionary = view_state.get("cards", {}) as Dictionary
@@ -107,7 +115,7 @@ func show_preview(
 
 	visible = true
 	_root_panel.reset_size()
-	var total_w: float = maxf(_root_panel.size.x, art_size.x + 280.0)
+	var total_w: float = maxf(_root_panel.size.x, art_size.x + 322.0)
 	var total_h: float = maxf(_root_panel.size.y, art_size.y + 20.0)
 	var vp: Vector2 = get_viewport_rect().size
 
@@ -195,7 +203,7 @@ func _build() -> void:
 	_info_panel.add_child(v)
 
 	_title_lbl = Label.new()
-	_title_lbl.custom_minimum_size = Vector2(224, 0)
+	_title_lbl.custom_minimum_size = Vector2(266, 0)
 	_title_lbl.add_theme_font_size_override("font_size", 18)
 	_title_lbl.modulate = Color(0.96, 0.88, 0.64)
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -203,14 +211,15 @@ func _build() -> void:
 	v.add_child(_title_lbl)
 
 	_en_lbl = Label.new()
-	_en_lbl.custom_minimum_size = Vector2(224, 0)
+	_en_lbl.custom_minimum_size = Vector2(266, 0)
 	_en_lbl.add_theme_font_size_override("font_size", 12)
 	_en_lbl.modulate = Color(0.68, 0.72, 0.78)
+	_en_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_en_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_en_lbl)
 
 	_meta_lbl = Label.new()
-	_meta_lbl.custom_minimum_size = Vector2(224, 0)
+	_meta_lbl.custom_minimum_size = Vector2(266, 0)
 	_meta_lbl.add_theme_font_size_override("font_size", 12)
 	_meta_lbl.modulate = Color(0.60, 0.82, 0.74)
 	_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -227,6 +236,9 @@ func _build() -> void:
 	_body_lbl.scroll_active = true
 	_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body_lbl.add_theme_font_size_override("normal_font_size", 12)
+	_body_lbl.add_theme_font_size_override("bold_font_size", 12)
+	_body_lbl.add_theme_font_size_override("italics_font_size", 11)
+	_body_lbl.add_theme_font_size_override("bold_italics_font_size", 12)
 	_body_lbl.add_theme_color_override("default_color", Color(0.90, 0.89, 0.85))
 	_body_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_body_lbl)

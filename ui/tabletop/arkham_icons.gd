@@ -69,11 +69,11 @@ const DEFAULT_COLORS: Dictionary = {
 	"free": "#f6c94c",
 	"fast": "#f6c94c",
 	"reaction": "#f0c858",
-	"willpower": "#8eb4f8",
-	"intellect": "#f2cf6c",
-	"combat": "#f08078",
-	"agility": "#7de09c",
-	"wild": "#e6e2d8",
+	"willpower": "#42a6e2",
+	"intellect": "#c86cd4",
+	"combat": "#e25a44",
+	"agility": "#3ec484",
+	"wild": "#ebb848",
 	"guardian": "#5aa0e8",
 	"seeker": "#f2b84b",
 	"rogue": "#58c878",
@@ -132,6 +132,13 @@ static func has_icon(icon_name: String) -> bool:
 	return GLYPHS.has(icon_name)
 
 
+static func color_for(icon_name: String, fallback: Color = Color.WHITE) -> Color:
+	var hex: String = str(DEFAULT_COLORS.get(icon_name, ""))
+	if hex != "":
+		return Color.from_string(hex, fallback)
+	return fallback
+
+
 ## 创建单独渲染阿卡姆矢量符号的 Label 节点（支持任意像素字号与颜色）。
 static func make_icon_label(icon_name: String, font_size: int = 16, col: Color = Color.WHITE) -> Label:
 	var lbl: Label = Label.new()
@@ -172,6 +179,9 @@ static func format_bbcode(raw: String, icon_size: int = 0) -> String:
 		"bless", "curse", "frost",
 		"health", "damage", "sanity", "horror",
 		"per_investigator", "unique", "bullet", "mythos", "compass", "tome",
+		"day", "night",
+		"slot_hand", "slot_hand_x2", "slot_body", "slot_ally",
+		"slot_tarot", "slot_accessory", "slot_arcane", "slot_arcane_x2",
 	])
 	for tag: String in tags:
 		var token: String = "[%s]" % tag

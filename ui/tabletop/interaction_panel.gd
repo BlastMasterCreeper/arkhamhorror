@@ -246,7 +246,7 @@ func _build_header_strip(badge_text: String, title_text: String, subtitle_text: 
 
 func _build_difficulty_cover(payload: Dictionary) -> void:
 	_modal_panel.custom_minimum_size = Vector2(780, 0)
-	_build_header_strip("第一幕 · 开局", "狂热者之夜 · 聚集（The Gathering）", "选择本局战役难度，系统将自动组装混乱袋、部署书房并发放罗兰的 5 张起手牌。")
+	_build_header_strip("第一幕 · 开局", "狂热者之夜 · 聚集于此（The Gathering）", "选择本局战役难度，系统将自动组装混乱袋、部署书房并发放罗兰的 5 张起手牌。")
 
 	var split: HBoxContainer = HBoxContainer.new()
 	split.add_theme_constant_override("separation", 20)
@@ -396,7 +396,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_build_header_strip(
 		"技能检定 · ST.2",
 		"%s检定 · 投入手牌" % skill_name,
-		"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「猛击」成功攻击额外 +1 伤害。"
+		"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「致命打击」成功攻击额外 +1 伤害。"
 	)
 
 	_st_equation_label = RichTextLabel.new()

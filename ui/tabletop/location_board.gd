@@ -1,8 +1,8 @@
 class_name LocationBoard
 extends Control
 
-## 第一关《聚集》2D 空间地点棋盘（Node-Graph Tabletop Mat）：
-## 自动按《聚集》真实宅邸拓扑摆放地点卡（单书房居中 / 走廊枢纽 + 阁楼/地下室/客厅星形展开），
+## 第一关《聚集于此》2D 空间地点棋盘（Node-Graph Tabletop Mat）：
+## 自动按《聚集于此》真实宅邸拓扑摆放地点卡（单书房居中 / 走廊枢纽 + 阁楼/地窖/客厅星形展开），
 ## 使用 _draw() 绘制黄铜/翡翠相连路径，并在地点上直绘调查员立牌、未交战敌人、快捷调查/移动按钮。
 
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
@@ -227,7 +227,7 @@ func _rebuild_board() -> void:
 		var eff_shroud: int = shroud + (2 if has_fog else 0)
 		var tl_txt: String = ""
 		if revealed and shroud >= 0:
-			tl_txt = ("隐蔽 %d (+2雾)" % eff_shroud) if has_fog else ("隐蔽 %d" % shroud)
+			tl_txt = ("隐藏 %d (+2雾)" % eff_shroud) if has_fog else ("隐藏 %d" % shroud)
 		elif not revealed:
 			tl_txt = "未揭示"
 		var tr_txt: String = ("[compass] %d" % clues) if clues > 0 else ""
@@ -254,7 +254,7 @@ func _rebuild_board() -> void:
 				"entry_id": inv_eid,
 				"icon": "intellect",
 				"label": "调查",
-				"bg": Color(0.16, 0.46, 0.62, 0.96),
+				"bg": Color(0.38, 0.17, 0.40, 0.96),
 			})
 		if can_move:
 			act_pills.append({
@@ -334,7 +334,7 @@ func _rebuild_board() -> void:
 				var fight_eid: String = "basic:fight:%s" % oid
 				var eng_eid: String = "basic:engage:%s" % oid
 				if active_pi_id != "" and enabled_entries.has(fight_eid):
-					e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.68, 0.24, 0.18, 0.96)})
+					e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.56, 0.18, 0.14, 0.96)})
 				if active_pi_id != "" and enabled_entries.has(eng_eid):
 					e_acts.append({"entry_id": eng_eid, "label": "交战", "bg": Color(0.48, 0.36, 0.16, 0.96)})
 				ow.set_action_pills(e_acts)

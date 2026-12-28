@@ -1,86 +1,193 @@
 class_name CardTextCatalog
 extends RefCounted
 
-## 简中译文字段查找 · 缺译回退 CardRegistry / 英文 imported JSON。
+## 简中译文字段查找 · 以 `ahlcg简中信息录入.xlsx` 导出的 `cards_all.json` 为权威标准，
+## 自动支持前导零卡码（如 "01001" / "01104" / "01121a"）及新版基础卡重印映射（如 "01501" -> "01001"），
+## 缺译时回退 CardRegistry / 英文 imported JSON。
 
 static var _zh: Dictionary = {}
+static var _aliases: Dictionary = {}
 static var _loaded: bool = false
+static var _re_trait: RegEx = null
+static var _re_card_ref: RegEx = null
 
 
 static func ensure_loaded() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	_load_zh("res://data/arkhamdb/translations/zh-cn/pack/core/core_2026_encounter.json")
-	_load_zh("res://data/arkhamdb/translations/zh-cn/pack/core/core_2026.json")
+	if _load_unified("res://data/arkhamdb/translations/zh-cn/cards_all.json"):
+		return
+	_load_zh_array("res://data/arkhamdb/translations/zh-cn/pack/core/core.json")
+	_load_zh_array("res://data/arkhamdb/translations/zh-cn/pack/core/core_2026_encounter.json")
+	_load_zh_array("res://data/arkhamdb/translations/zh-cn/pack/core/core_2026.json")
 
 
-static func _load_zh(path: String) -> void:
+static func _load_unified(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary):
+		return false
+	var root: Dictionary = parsed as Dictionary
+	var cards_var: Variant = root.get("cards", {})
+	if not (cards_var is Dictionary):
+		return false
+	_zh = cards_var as Dictionary
+	var alias_var: Variant = root.get("aliases", {})
+	if alias_var is Dictionary:
+		_aliases = alias_var as Dictionary
+	return not _zh.is_empty()
+
+
+static func _load_zh_array(path: String) -> void:
 	if not FileAccess.file_exists(path):
 		return
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	if parsed is Array:
-		for item in parsed as Array:
+		for item: Variant in parsed as Array:
 			if item is Dictionary:
-				var code := int((item as Dictionary).get("code", 0))
-				if code > 0:
-					_zh[str(code)] = (item as Dictionary).duplicate(true)
+				var d: Dictionary = item as Dictionary
+				var code: String = _normalize_code(str(d.get("code", "")))
+				if code != "":
+					_zh[code] = d.duplicate(true)
+
+
+static func _normalize_code(raw: String) -> String:
+	var s: String = raw.strip_edges()
+	if s == "":
+		return ""
+	if s.is_valid_int() and s.length() < 5:
+		return s.lpad(5, "0")
+	return s
+
+
+static func resolve_code(definition_id: StringName) -> String:
+	ensure_loaded()
+	var key: String = _normalize_code(str(definition_id))
+	if key == "":
+		return ""
+	if _zh.has(key):
+		return key
+	if _aliases.has(key):
+		var target: String = str(_aliases[key])
+		if _zh.has(target):
+			return target
+	# Fallback for unpadded numeric lookup (e.g. "01104" vs "1104")
+	var stripped: String = key.lstrip("0")
+	if stripped != "" and _zh.has(stripped):
+		return stripped
+	return key
 
 
 static func zh_entry(definition_id: StringName) -> Dictionary:
-	ensure_loaded()
-	var key := str(definition_id)
-	# 去掉前导零以外的纯数字 code
+	var key: String = resolve_code(definition_id)
+	if key == "":
+		return {}
 	var raw: Variant = _zh.get(key, {})
 	if raw is Dictionary:
 		return raw as Dictionary
 	return {}
 
 
+static func _strip_unique_star(name_s: String) -> String:
+	if name_s.begins_with("*"):
+		return name_s.substr(1).strip_edges()
+	return name_s
+
+
 static func display_title(definition_id: StringName) -> String:
-	var zh := zh_entry(definition_id)
-	var name_zh := str(zh.get("name", ""))
+	var zh: Dictionary = zh_entry(definition_id)
+	var name_zh: String = _strip_unique_star(str(zh.get("name", "")))
 	if name_zh != "":
 		return name_zh
-	var t := CardRegistry.title(definition_id)
+	var t: String = CardRegistry.title(definition_id)
 	return t if t != "" else str(definition_id)
 
 
-static func display_text(definition_id: StringName, face_b: bool = false) -> String:
-	var zh := zh_entry(definition_id)
+static func display_subname(definition_id: StringName, face_b: bool = false) -> String:
+	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
-		var back_zh := str(zh.get("back_text", ""))
+		var bsn: String = str(zh.get("back_subname", ""))
+		if bsn != "":
+			return bsn
+	return str(zh.get("subname", ""))
+
+
+static func display_traits(definition_id: StringName, face_b: bool = false) -> String:
+	var zh: Dictionary = zh_entry(definition_id)
+	if face_b:
+		var bt: String = str(zh.get("back_traits", ""))
+		if bt != "":
+			return bt
+	return str(zh.get("traits", ""))
+
+
+static func display_text(definition_id: StringName, face_b: bool = false) -> String:
+	var zh: Dictionary = zh_entry(definition_id)
+	if face_b:
+		var back_zh: String = str(zh.get("back_text", ""))
 		if back_zh != "":
 			return back_zh
 		return CardRegistry.back_text(definition_id)
-	var text_zh := str(zh.get("text", ""))
+	var text_zh: String = str(zh.get("text", ""))
 	if text_zh != "":
 		return text_zh
 	return str(CardRegistry.definition_data(definition_id).get("text", ""))
 
 
 static func display_flavor(definition_id: StringName, face_b: bool = false) -> String:
-	var zh := zh_entry(definition_id)
+	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
 		return str(zh.get("back_flavor", ""))
 	return str(zh.get("flavor", ""))
 
 
 static func display_back_name(definition_id: StringName) -> String:
-	var zh := zh_entry(definition_id)
-	var bn := str(zh.get("back_name", ""))
+	var zh: Dictionary = zh_entry(definition_id)
+	var bn: String = _strip_unique_star(str(zh.get("back_name", "")))
 	if bn != "":
 		return bn
 	return CardRegistry.back_name(definition_id)
 
 
-static func to_bbcode(raw: String) -> String:
-	## 清洗 ArkhamDB 标记 → RichTextLabel BBCode，并将规则符号映射为 arkham_icon3.ttf 矢量图标。
-	var s := raw
-	s = ArkhamIcons.format_bbcode(s, 14)
+static func to_bbcode(raw: String, icon_size: int = 14) -> String:
+	## 清洗 Excel / ArkhamDB 标记 → Godot RichTextLabel BBCode，并将规则符号映射为 arkham_icon3.ttf 矢量图标。
+	if raw == "":
+		return ""
+	var s: String = raw
+
+	# 1. Trait double brackets `[[食尸鬼]]` -> `[b][i]食尸鬼[/i][/b]`
+	if s.contains("[["):
+		if _re_trait == null:
+			_re_trait = RegEx.new()
+			_re_trait.compile("\\[\\[([^\\[\\]]+)\\]\\]")
+		s = _re_trait.sub(s, "[b][i]$1[/i][/b]", true)
+
+	# 2. ArkhamDB rule/skill/chaos icon tags -> arkham_icon3.ttf inline glyphs
+	s = ArkhamIcons.format_bbcode(s, icon_size)
+
+	# 3. Core 2026 card-title single brackets `[丹妮拉的扳手]` -> `《丹妮拉的扳手》`
+	#    (Matches brackets containing CJK characters so BBCode tags like [b], [color=...], [font=...] are untouched)
+	if s.contains("["):
+		if _re_card_ref == null:
+			_re_card_ref = RegEx.new()
+			_re_card_ref.compile("\\[([^\\[\\]]*[\\x{4e00}-\\x{9fff}][^\\[\\]]*)\\]")
+		s = _re_card_ref.sub(s, "《$1》", true)
+
+	# 4. HTML tags used in ArkhamDB / Excel -> RichTextLabel BBCode
 	s = s.replace("<b>", "[b]").replace("</b>", "[/b]")
 	s = s.replace("<i>", "[i]").replace("</i>", "[/i]")
+	s = s.replace("<u>", "[u]").replace("</u>", "[/u]")
+	s = s.replace("<center>", "[center]").replace("</center>", "[/center]")
+	s = s.replace("<blockquote>", "[i]").replace("</blockquote>", "[/i]")
+	s = s.replace("<cite>", "[i][color=#a8a296]—— ").replace("</cite>", "[/color][/i]")
+	s = s.replace("<hr>", "\n──────────\n").replace("<hr/>", "\n──────────\n")
+	s = s.replace("<br>", "\n").replace("<br/>", "\n")
 	return s

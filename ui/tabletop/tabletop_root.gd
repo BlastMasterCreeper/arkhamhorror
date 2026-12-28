@@ -1,6 +1,6 @@
 extends Control
 
-## 阿卡姆恐怖 · 第一关《聚集》2D 沉浸式桌面主界面
+## 阿卡姆恐怖 · 第一关《聚集于此》2D 沉浸式桌面主界面
 ## 严格架构：全量画面由只读 ViewStateDto 驱动，全部玩家操作转为 5 类封闭 InteractionAnswer 走 Rust 内核。
 
 var _client: RulesBridgeClient
@@ -117,7 +117,7 @@ func _restart_gathering() -> void:
 	if camp_res.has("_error"):
 		_set_status("战役 Setup 失败：%s" % str(camp_res["_error"]), Color(0.96, 0.45, 0.40))
 		return
-	_set_status("欢迎来到《聚集》· 请选择难度开始调查", Color(0.88, 0.80, 0.52))
+	_set_status("欢迎来到《聚集于此》· 请选择难度开始调查", Color(0.88, 0.80, 0.52))
 	_refresh_view()
 
 
@@ -179,7 +179,7 @@ func _build_tabletop_ui() -> void:
 	top_bar.add_child(top_h)
 
 	var emblem: Label = Label.new()
-	emblem.text = "✦ 聚集 · THE GATHERING"
+	emblem.text = "✦ 聚集于此 · THE GATHERING"
 	emblem.add_theme_font_size_override("font_size", 15)
 	emblem.modulate = Color(0.94, 0.80, 0.46)
 	top_h.add_child(emblem)
@@ -447,7 +447,7 @@ func _build_tabletop_ui() -> void:
 	var threat_hdr_h: HBoxContainer = HBoxContainer.new()
 	threat_hdr_h.add_theme_constant_override("separation", 4)
 	threat_v.add_child(threat_hdr_h)
-	threat_hdr_h.add_child(ArkhamIcons.make_icon_label("combat", 13, Color(0.98, 0.60, 0.56)))
+	threat_hdr_h.add_child(ArkhamIcons.make_icon_label("combat", 13, ArkhamIcons.color_for("combat")))
 	var threat_hdr: Label = _mini_section("威胁区（交战敌人）")
 	threat_hdr.modulate = Color(0.98, 0.64, 0.60)
 	threat_hdr_h.add_child(threat_hdr)
@@ -668,7 +668,7 @@ func _build_resolution_overlay() -> void:
 	btn_row.add_theme_constant_override("separation", 12)
 	v.add_child(btn_row)
 
-	var replay_btn: Button = _make_hud_btn("↻ 再玩一局《聚集》", Color(0.18, 0.46, 0.34), Color(0.48, 0.92, 0.66))
+	var replay_btn: Button = _make_hud_btn("↻ 再玩一局《聚集于此》", Color(0.18, 0.46, 0.34), Color(0.48, 0.92, 0.66))
 	replay_btn.custom_minimum_size = Vector2(200, 40)
 	replay_btn.pressed.connect(_restart_gathering)
 	btn_row.add_child(replay_btn)
@@ -992,9 +992,9 @@ func _render_player_cockpit() -> void:
 			var fight_eid: String = "basic:fight:%s" % eid
 			var evade_eid: String = "basic:evade:%s" % eid
 			if pi_id != "" and enabled_map.has(fight_eid):
-				e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.68, 0.22, 0.16, 0.96)})
+				e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.56, 0.18, 0.14, 0.96)})
 			if pi_id != "" and enabled_map.has(evade_eid):
-				e_acts.append({"entry_id": evade_eid, "icon": "agility", "label": "躲", "bg": Color(0.16, 0.44, 0.56, 0.96)})
+				e_acts.append({"entry_id": evade_eid, "icon": "agility", "label": "躲", "bg": Color(0.10, 0.40, 0.28, 0.96)})
 			ew.set_action_pills(e_acts)
 			ew.action_badge_pressed.connect(func(ent: String) -> void: _on_window_entry_direct(pi_id, ent))
 			_wire_card_hover(ew)
@@ -1218,10 +1218,10 @@ func _render_resolution_if_done() -> void:
 	match res_code:
 		"R1":
 			_resolution_title.text = "🔥 结局 1 · 宅邸化为灰烬"
-			_resolution_body.text = "你听从了丽塔·钱特勒的警告，将吞噬一切的宅邸付之一炬。食尸鬼祭司已伏诛，第一幕《聚集》胜利通关！"
+			_resolution_body.text = "你听从了丽塔·钱德勒的警告，将吞噬一切的宅邸付之一炬。食尸鬼祭司已伏诛，第一幕《聚集于此》胜利通关！"
 		"R2":
 			_resolution_title.text = "🏛 结局 2 · 宅邸仍旧矗立"
-			_resolution_body.text = "你击败了食尸鬼祭司并拒绝烧毁你的家。虽然保住了宅邸，但丽塔对你充满戒心……第一幕《聚集》胜利通关！"
+			_resolution_body.text = "你击败了食尸鬼祭司并拒绝烧毁你的家。虽然保住了宅邸，但丽塔对你充满戒心……第一幕《聚集于此》胜利通关！"
 		"R3_AGENDA_TIMEOUT":
 			_resolution_title.text = "☠ 密谋失控 · 食尸鬼涌出"
 			_resolution_body.text = "毁灭标记已满，成群食尸鬼冲破房屋涌入阿卡姆街道。"
