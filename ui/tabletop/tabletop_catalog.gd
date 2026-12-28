@@ -138,7 +138,7 @@ const NOTZ_CARDS: Dictionary = {
 		"shroud": 2,
 		"printed_clues": 0,
 		"accent": Color(0.36, 0.70, 0.56),
-		"text": "隐蔽值 2 · 初始线索 0。\n行动：撤退（逃离宅邸）。\n行动：与丽塔·钱特勒谈判（智力 4），成功后控制丽塔。",
+		"text": "隐蔽值 2 · 初始线索 0。\n[action] 撤退（逃离宅邸）。\n[action] 与丽塔·钱特勒谈判（[intellect] 4），成功后控制丽塔。",
 		"back_text": "未揭示面：被神秘屏障封锁的客厅。",
 	},
 	"01116": {
@@ -153,7 +153,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 2,
 		"enemy_horror": 2,
 		"accent": Color(0.92, 0.24, 0.24),
-		"text": "食尸鬼 · 怪物 · 类人 · 精英。胜利 2。\n战力 4 / 生命 5 / 躲避 4 · 攻击 2 伤 2 恐。\n猎手，反击。击败它即可推进场景 3a！",
+		"text": "食尸鬼 · 怪物 · 类人 · 精英。胜利 2。\n[combat] 4 / [health] 5 / [agility] 4 · 攻击 2[damage] 2[horror]。\n猎手，反击。击败它即可推进场景 3a！",
 	},
 	"01117": {
 		"title": "丽塔·钱特勒",
@@ -165,7 +165,7 @@ const NOTZ_CARDS: Dictionary = {
 		"health": 3,
 		"sanity": 3,
 		"accent": Color(0.88, 0.72, 0.36),
-		"text": "生命 3 / 神智 3。\n同地点的调查员攻击怪物敌人时 +1 战力；攻击命中时可额外造成 1 点伤害。",
+		"text": "[health] 3 / [sanity] 3。\n同地点的调查员攻击怪物敌人时 +1 [combat]；攻击命中时可额外造成 1 点伤害。",
 	},
 	"01118": {
 		"title": "血肉吞噬者",
@@ -179,7 +179,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 1,
 		"enemy_horror": 2,
 		"accent": Color(0.82, 0.30, 0.26),
-		"text": "生成 —— 已揭示的阁楼（若阁楼未揭示则弃置）。胜利 1。\n战力 4 / 生命 4 / 躲避 1 · 攻击 1 伤 2 恐。",
+		"text": "生成 —— 已揭示的阁楼（若阁楼未揭示则弃置）。胜利 1。\n[combat] 4 / [health] 4 / [agility] 1 · 攻击 1[damage] 2[horror]。",
 	},
 	"01119": {
 		"title": "寒冰食尸鬼",
@@ -193,7 +193,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 2,
 		"enemy_horror": 1,
 		"accent": Color(0.46, 0.68, 0.88),
-		"text": "生成 —— 已揭示的地下室（若地下室未揭示则弃置）。胜利 1。\n战力 3 / 生命 4 / 躲避 4 · 攻击 2 伤 1 恐。",
+		"text": "生成 —— 已揭示的地下室（若地下室未揭示则弃置）。胜利 1。\n[combat] 3 / [health] 4 / [agility] 4 · 攻击 2[damage] 1[horror]。",
 	},
 	"01159": {
 		"title": "鼠群",
@@ -207,7 +207,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 1,
 		"enemy_horror": 0,
 		"accent": Color(0.68, 0.48, 0.34),
-		"text": "猎手。\n战力 1 / 生命 1 / 躲避 3 · 攻击 1 伤 0 恐。",
+		"text": "猎手。\n[combat] 1 / [health] 1 / [agility] 3 · 攻击 1[damage]。",
 	},
 	"01160": {
 		"title": "食尸鬼爪牙",
@@ -221,7 +221,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 1,
 		"enemy_horror": 1,
 		"accent": Color(0.80, 0.32, 0.28),
-		"text": "战力 2 / 生命 2 / 躲避 2 · 攻击 1 伤 1 恐。",
+		"text": "[combat] 2 / [health] 2 / [agility] 2 · 攻击 1[damage] 1[horror]。",
 	},
 	"01161": {
 		"title": "贪婪食尸鬼",
@@ -235,7 +235,7 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 1,
 		"enemy_horror": 1,
 		"accent": Color(0.84, 0.28, 0.26),
-		"text": "战力 3 / 生命 3 / 躲避 3 · 攻击 1 伤 1 恐。",
+		"text": "[combat] 3 / [health] 3 / [agility] 3 · 攻击 1[damage] 1[horror]。",
 	},
 	"01162": {
 		"title": "紧抓之手",
@@ -244,7 +244,7 @@ const NOTZ_CARDS: Dictionary = {
 		"double_sided": false,
 		"landscape": false,
 		"accent": Color(0.68, 0.26, 0.42),
-		"text": "显现 —— 进行敏捷（3）检定，每失败 1 点受到 1 点伤害。",
+		"text": "显现 —— 进行 [agility]（3）检定，每失败 1 点受到 1[damage]。",
 	},
 	"01163": {
 		"title": "腐烂残骸",
@@ -253,7 +253,7 @@ const NOTZ_CARDS: Dictionary = {
 		"double_sided": false,
 		"landscape": false,
 		"accent": Color(0.58, 0.28, 0.68),
-		"text": "显现 —— 进行意志（3）检定，每失败 1 点受到 1 点恐惧。",
+		"text": "显现 —— 进行 [willpower]（3）检定，每失败 1 点受到 1[horror]。",
 	},
 	"01164": {
 		"title": "恐惧冰封",
@@ -262,7 +262,7 @@ const NOTZ_CARDS: Dictionary = {
 		"double_sided": false,
 		"landscape": false,
 		"accent": Color(0.42, 0.62, 0.88),
-		"text": "显现 —— 放入你的威胁区。\n你每回合首次执行移动、搏斗或躲避行动时，需额外消耗 1 点行动。\n强制 —— 在你回合结束时：进行意志（3）检定，若成功则弃置本卡。",
+		"text": "显现 —— 放入你的威胁区。\n你每回合首次执行移动、搏斗或躲避行动时，需额外消耗 1[action]。\n强制 —— 在你回合结束时：进行 [willpower]（3）检定，若成功则弃置本卡。",
 	},
 	"01165": {
 		"title": "刺耳杂音",
@@ -289,7 +289,7 @@ const NOTZ_CARDS: Dictionary = {
 		"double_sided": false,
 		"landscape": false,
 		"accent": Color(0.36, 0.60, 0.76),
-		"text": "显现 —— 进行意志（4）检定。若失败，你必须选择并弃置 1 张你控制的支援牌；若无法弃置，改为受到 2 点伤害。",
+		"text": "显现 —— 进行 [willpower]（4）检定。若失败，你必须选择并弃置 1 张你控制的支援牌；若无法弃置，改为受到 2[damage]。",
 	},
 	"01168": {
 		"title": "遮蔽浓雾",
@@ -313,7 +313,7 @@ const NOTZ_CARDS: Dictionary = {
 		"combat": 4,
 		"agility": 2,
 		"accent": Color(0.28, 0.56, 0.86),
-		"text": "意志 3 / 智力 3 / 战力 4 / 敏捷 2 · 生命 9 / 神智 5。\n反应（每轮限一次）：在你击败一名敌人后，在你的地点发现 1 个线索。\n旧印：+X（X 为你所在地点上的线索数）。",
+		"text": "[guardian] [willpower] 3 / [intellect] 3 / [combat] 4 / [agility] 2 · [health] 9 / [sanity] 5。\n[reaction]（每轮限一次）：在你击败一名敌人后，在你的地点发现 1 个线索。\n[elder_sign] +X（X 为你所在地点上的线索数）。",
 		"back_text": "联邦探员：牌组构筑规则与背景故事。",
 	},
 	"01516": {
@@ -324,7 +324,7 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"cost": 4,
 		"accent": Color(0.28, 0.56, 0.86),
-		"text": "费用 4 · 道具 · 武器 · 枪械 · 使用（4 发弹药）。\n行动：花费 1 弹药进行攻击，本次攻击 +1 战力且额外造成 +1 伤害。",
+		"text": "费用 4 · 道具 · 武器 · 枪械 · 使用（4 发弹药）。\n[action] 花费 1 弹药进行攻击，本次攻击 +1 [combat] 且额外造成 +1 伤害。",
 	},
 	"01521": {
 		"title": "看门狗",
@@ -336,7 +336,7 @@ const NOTZ_CARDS: Dictionary = {
 		"health": 3,
 		"sanity": 1,
 		"accent": Color(0.28, 0.56, 0.86),
-		"text": "费用 3 · 盟友 · 生物 · 生命 3 / 神智 1。\n反应：因敌人攻击将伤害分配到看门狗时，对该敌人造成 1 点伤害。",
+		"text": "费用 3 · 盟友 · 生物 · [health] 3 / [sanity] 1。\n[reaction] 因敌人攻击将伤害分配到看门狗时，对该敌人造成 1 点伤害。",
 	},
 	"01522": {
 		"title": "证据！",
@@ -346,7 +346,7 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"cost": 1,
 		"accent": Color(0.28, 0.56, 0.86),
-		"text": "费用 1 · 快速。在你击败一名敌人后打出：在你的地点发现 1 个线索。",
+		"text": "费用 1 · [fast] 快速。在你击败一名敌人后打出：在你的地点发现 1 个线索。",
 	},
 	"01525": {
 		"title": "猛击",
@@ -356,7 +356,7 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"cost": -1,
 		"accent": Color(0.28, 0.56, 0.86),
-		"text": "技能牌（投入战力 +1）。\n若本次战斗检定成功，攻击额外造成 +1 伤害。",
+		"text": "技能牌（投入 [combat] +1）。\n若本次战斗检定成功，攻击额外造成 +1 伤害。",
 	},
 	"01533": {
 		"title": "米兰·克里斯托弗博士",
@@ -368,7 +368,7 @@ const NOTZ_CARDS: Dictionary = {
 		"health": 1,
 		"sanity": 2,
 		"accent": Color(0.86, 0.62, 0.22),
-		"text": "费用 4 · 盟友 · 密斯卡托尼克 · 生命 1 / 神智 2。\n持续：你 +1 智力。\n反应：在你成功调查后，获得 1 点资源。",
+		"text": "费用 4 · 盟友 · 密斯卡托尼克 · [health] 1 / [sanity] 2。\n持续：你 +1 [intellect]。\n[reaction] 在你成功调查后，获得 1 点资源。",
 	},
 	"01537": {
 		"title": "灵机一动",
@@ -378,7 +378,7 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"cost": 2,
 		"accent": Color(0.86, 0.62, 0.22),
-		"text": "费用 2 · 快速。仅限你的回合打出：在你的地点发现 1 个线索。",
+		"text": "费用 2 · [fast] 快速。仅限你的回合打出：在你的地点发现 1 个线索。",
 	},
 	"01539": {
 		"title": "推理",
@@ -388,7 +388,7 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"cost": -1,
 		"accent": Color(0.86, 0.62, 0.22),
-		"text": "技能牌（投入智力 +1）。\n若本次调查检定成功，在你的地点额外发现 1 个线索。",
+		"text": "技能牌（投入 [intellect] +1）。\n若本次调查检定成功，在你的地点额外发现 1 个线索。",
 	},
 	"01564": {
 		"title": "飞蛾扑火",
@@ -583,9 +583,8 @@ static func card_type_label(definition_id: String, raw_type: String = "") -> Str
 static func card_text(definition_id: String, back_face: bool = false) -> String:
 	if NOTZ_CARDS.has(definition_id):
 		var entry: Dictionary = NOTZ_CARDS[definition_id] as Dictionary
-		if back_face and entry.has("back_text"):
-			return str(entry["back_text"])
-		return str(entry.get("text", ""))
+		var raw_txt: String = str(entry["back_text"]) if (back_face and entry.has("back_text")) else str(entry.get("text", ""))
+		return ArkhamIcons.format_bbcode(raw_txt, 14)
 	if definition_id != "":
 		return CardTextCatalog.to_bbcode(CardTextCatalog.display_text(StringName(definition_id), back_face))
 	return ""
@@ -646,24 +645,30 @@ static func card_skill_icon_bonus(definition_id: String, skill: String) -> int:
 
 static func chaos_token_meta(token_str: String) -> Dictionary:
 	match token_str:
-		"elder_sign":
-			return {"glyph": "★", "name": "旧印", "bg": Color(0.14, 0.42, 0.56), "border": Color(0.46, 0.88, 0.96)}
-		"auto_fail":
-			return {"glyph": "⊗", "name": "自动失败", "bg": Color(0.58, 0.10, 0.12), "border": Color(0.98, 0.34, 0.30)}
+		"elder_sign", "eldersign":
+			return {"glyph": ArkhamIcons.glyph("elder_sign"), "use_icon_font": true, "name": "旧印", "bg": Color(0.14, 0.42, 0.56), "border": Color(0.46, 0.88, 0.96)}
+		"auto_fail", "autofail":
+			return {"glyph": ArkhamIcons.glyph("auto_fail"), "use_icon_font": true, "name": "自动失败", "bg": Color(0.58, 0.10, 0.12), "border": Color(0.98, 0.34, 0.30)}
 		"skull":
-			return {"glyph": "☠", "name": "骷髅", "bg": Color(0.32, 0.22, 0.28), "border": Color(0.86, 0.64, 0.72)}
+			return {"glyph": ArkhamIcons.glyph("skull"), "use_icon_font": true, "name": "骷髅", "bg": Color(0.32, 0.22, 0.28), "border": Color(0.86, 0.64, 0.72)}
 		"cultist":
-			return {"glyph": "☽", "name": "异教徒", "bg": Color(0.16, 0.32, 0.24), "border": Color(0.48, 0.84, 0.62)}
+			return {"glyph": ArkhamIcons.glyph("cultist"), "use_icon_font": true, "name": "异教徒", "bg": Color(0.16, 0.32, 0.24), "border": Color(0.48, 0.84, 0.62)}
 		"tablet":
-			return {"glyph": "▣", "name": "石板", "bg": Color(0.26, 0.28, 0.38), "border": Color(0.68, 0.72, 0.90)}
+			return {"glyph": ArkhamIcons.glyph("tablet"), "use_icon_font": true, "name": "石板", "bg": Color(0.26, 0.28, 0.38), "border": Color(0.68, 0.72, 0.90)}
 		"elder_thing":
-			return {"glyph": "✶", "name": "古神", "bg": Color(0.34, 0.22, 0.44), "border": Color(0.80, 0.56, 0.94)}
+			return {"glyph": ArkhamIcons.glyph("elder_thing"), "use_icon_font": true, "name": "古神", "bg": Color(0.34, 0.22, 0.44), "border": Color(0.80, 0.56, 0.94)}
+		"bless":
+			return {"glyph": ArkhamIcons.glyph("bless"), "use_icon_font": true, "name": "祝福", "bg": Color(0.42, 0.34, 0.12), "border": Color(0.96, 0.84, 0.44)}
+		"curse":
+			return {"glyph": ArkhamIcons.glyph("curse"), "use_icon_font": true, "name": "诅咒", "bg": Color(0.28, 0.14, 0.34), "border": Color(0.76, 0.46, 0.90)}
+		"frost":
+			return {"glyph": ArkhamIcons.glyph("frost"), "use_icon_font": true, "name": "寒霜", "bg": Color(0.14, 0.28, 0.42), "border": Color(0.56, 0.84, 0.98)}
 		"+1", "1":
-			return {"glyph": "+1", "name": "+1", "bg": Color(0.18, 0.38, 0.24), "border": Color(0.54, 0.90, 0.64)}
+			return {"glyph": "+1", "use_icon_font": false, "name": "+1", "bg": Color(0.18, 0.38, 0.24), "border": Color(0.54, 0.90, 0.64)}
 		"0":
-			return {"glyph": "0", "name": "0", "bg": Color(0.24, 0.27, 0.32), "border": Color(0.72, 0.76, 0.82)}
+			return {"glyph": "0", "use_icon_font": false, "name": "0", "bg": Color(0.24, 0.27, 0.32), "border": Color(0.72, 0.76, 0.82)}
 		_:
-			return {"glyph": token_str, "name": token_str, "bg": Color(0.26, 0.20, 0.18), "border": Color(0.78, 0.60, 0.42)}
+			return {"glyph": token_str, "use_icon_font": false, "name": token_str, "bg": Color(0.26, 0.20, 0.18), "border": Color(0.78, 0.60, 0.42)}
 
 
 static func skill_zh(skill: String) -> String:

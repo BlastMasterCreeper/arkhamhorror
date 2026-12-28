@@ -32,9 +32,9 @@ var _zh_ribbon: PanelContainer
 var _zh_label: Label
 var _exhausted_stamp: Label
 var _top_left_badge: PanelContainer
-var _top_left_lbl: Label
+var _top_left_lbl: RichTextLabel
 var _top_right_badge: PanelContainer
-var _top_right_lbl: Label
+var _top_right_lbl: RichTextLabel
 var _bottom_badges: HBoxContainer
 var _action_bar: HBoxContainer
 var _pulse_time: float = 0.0
@@ -111,14 +111,14 @@ func set_corner_badges(top_left_text: String, top_left_bg: Color, top_right_text
 		return
 	if top_left_text != "":
 		_top_left_badge.visible = true
-		_top_left_lbl.text = top_left_text
+		_top_left_lbl.text = ArkhamIcons.format_bbcode(top_left_text, 12)
 		_style_pill(_top_left_badge, top_left_bg, top_left_bg.lightened(0.45))
 	else:
 		_top_left_badge.visible = false
 
 	if top_right_text != "":
 		_top_right_badge.visible = true
-		_top_right_lbl.text = top_right_text
+		_top_right_lbl.text = ArkhamIcons.format_bbcode(top_right_text, 12)
 		_style_pill(_top_right_badge, top_right_bg, top_right_bg.lightened(0.45))
 	else:
 		_top_right_badge.visible = false
@@ -136,11 +136,8 @@ func set_bottom_tokens(badges: Array[Dictionary]) -> void:
 		var bg: Color = b.get("bg", Color(0.18, 0.20, 0.26, 0.94)) as Color
 		var bd: Color = b.get("border", Color(0.75, 0.65, 0.42)) as Color
 		_style_pill(pill, bg, bd)
-		var lbl: Label = Label.new()
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.text = str(b.get("text", ""))
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.modulate = b.get("fg", Color(0.98, 0.96, 0.92)) as Color
+		var lbl: RichTextLabel = _make_badge_rtl(b.get("fg", Color(0.98, 0.96, 0.92)) as Color)
+		lbl.text = ArkhamIcons.format_bbcode(str(b.get("text", "")), 12)
 		pill.add_child(lbl)
 		_bottom_badges.add_child(pill)
 
@@ -155,28 +152,92 @@ func set_action_pills(actions: Array[Dictionary]) -> void:
 	for act: Dictionary in actions:
 		var entry_id: String = str(act.get("entry_id", ""))
 		var label_txt: String = str(act.get("label", ""))
+		var icon_name: String = str(act.get("icon", ""))
 		var bg: Color = act.get("bg", Color(0.18, 0.48, 0.36, 0.95)) as Color
-		var btn: Button = Button.new()
-		btn.text = label_txt
-		btn.add_theme_font_size_override("font_size", 11)
-		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var st: StyleBoxFlat = StyleBoxFlat.new()
-		st.bg_color = bg
-		st.border_color = bg.lightened(0.42)
-		st.set_border_width_all(1)
-		st.set_corner_radius_all(10)
-		st.content_margin_left = 8
-		st.content_margin_right = 8
-		st.content_margin_top = 2
-		st.content_margin_bottom = 2
-		btn.add_theme_stylebox_override("normal", st)
-		var st_h: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-		st_h.bg_color = bg.lightened(0.16)
-		btn.add_theme_stylebox_override("hover", st_h)
-		btn.add_theme_stylebox_override("pressed", st)
-		btn.add_theme_color_override("font_color", Color(0.98, 0.97, 0.93))
-		btn.pressed.connect(func() -> void: action_badge_pressed.emit(entry_id))
-		_action_bar.add_child(btn)
+		if icon_name != "" and ArkhamIcons.has_icon(icon_name):
+			var wrap: PanelContainer = PanelContainer.new()
+			var wst: StyleBoxFlat = StyleBoxFlat.new()
+			wst.bg_color = bg
+			wst.border_color = bg.lightened(0.42)
+			wst.set_border_width_all(1)
+			wst.set_corner_radius_all(10)
+			wst.content_margin_left = 0
+			wst.content_margin_right = 0
+			wst.content_margin_top = 0
+			wst.content_margin_bottom = 0
+			wrap.add_theme_stylebox_override("panel", wst)
+
+			var mg: MarginContainer = MarginContainer.new()
+			mg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mg.add_theme_constant_override("margin_left", 8)
+			mg.add_theme_constant_override("margin_right", 8)
+			mg.add_theme_constant_override("margin_top", 2)
+			mg.add_theme_constant_override("margin_bottom", 2)
+			wrap.add_child(mg)
+
+			var hb: HBoxContainer = HBoxContainer.new()
+			hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hb.alignment = BoxContainer.ALIGNMENT_CENTER
+			hb.add_theme_constant_override("separation", 4)
+			mg.add_child(hb)
+			hb.add_child(ArkhamIcons.make_icon_label(icon_name, 13, Color(0.98, 0.95, 0.84)))
+			var tx: Label = Label.new()
+			tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tx.text = label_txt
+			tx.add_theme_font_size_override("font_size", 11)
+			tx.modulate = Color(0.98, 0.97, 0.93)
+			hb.add_child(tx)
+
+			var hit: Button = Button.new()
+			hit.text = ""
+			hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var hs_n: StyleBoxFlat = StyleBoxFlat.new()
+			hs_n.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+			hs_n.set_corner_radius_all(10)
+			var hs_h: StyleBoxFlat = StyleBoxFlat.new()
+			hs_h.bg_color = Color(1.0, 1.0, 1.0, 0.16)
+			hs_h.set_corner_radius_all(10)
+			hit.add_theme_stylebox_override("normal", hs_n)
+			hit.add_theme_stylebox_override("hover", hs_h)
+			hit.add_theme_stylebox_override("pressed", hs_n)
+			hit.add_theme_stylebox_override("focus", hs_n)
+			hit.pressed.connect(func() -> void: action_badge_pressed.emit(entry_id))
+			wrap.add_child(hit)
+			_action_bar.add_child(wrap)
+		else:
+			var btn: Button = Button.new()
+			btn.text = label_txt
+			btn.add_theme_font_size_override("font_size", 11)
+			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var st: StyleBoxFlat = StyleBoxFlat.new()
+			st.bg_color = bg
+			st.border_color = bg.lightened(0.42)
+			st.set_border_width_all(1)
+			st.set_corner_radius_all(10)
+			st.content_margin_left = 8
+			st.content_margin_right = 8
+			st.content_margin_top = 2
+			st.content_margin_bottom = 2
+			btn.add_theme_stylebox_override("normal", st)
+			var st_h: StyleBoxFlat = st.duplicate() as StyleBoxFlat
+			st_h.bg_color = bg.lightened(0.16)
+			btn.add_theme_stylebox_override("hover", st_h)
+			btn.add_theme_stylebox_override("pressed", st)
+			btn.add_theme_color_override("font_color", Color(0.98, 0.97, 0.93))
+			btn.pressed.connect(func() -> void: action_badge_pressed.emit(entry_id))
+			_action_bar.add_child(btn)
+
+
+func _make_badge_rtl(col: Color) -> RichTextLabel:
+	var rtl: RichTextLabel = RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rtl.add_theme_font_size_override("normal_font_size", 11)
+	rtl.add_theme_color_override("default_color", col)
+	return rtl
 
 
 func _build_visuals() -> void:
@@ -283,10 +344,7 @@ func _build_visuals() -> void:
 	_top_left_badge.visible = false
 	_top_left_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_left_badge)
-	_top_left_lbl = Label.new()
-	_top_left_lbl.add_theme_font_size_override("font_size", 11)
-	_top_left_lbl.modulate = Color(0.98, 0.96, 0.90)
-	_top_left_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_left_lbl = _make_badge_rtl(Color(0.98, 0.96, 0.90))
 	_top_left_badge.add_child(_top_left_lbl)
 
 	_top_right_badge = PanelContainer.new()
@@ -297,10 +355,7 @@ func _build_visuals() -> void:
 	_top_right_badge.visible = false
 	_top_right_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_right_badge)
-	_top_right_lbl = Label.new()
-	_top_right_lbl.add_theme_font_size_override("font_size", 11)
-	_top_right_lbl.modulate = Color(0.98, 0.96, 0.90)
-	_top_right_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_right_lbl = _make_badge_rtl(Color(0.98, 0.96, 0.90))
 	_top_right_badge.add_child(_top_right_lbl)
 
 	_bottom_badges = HBoxContainer.new()

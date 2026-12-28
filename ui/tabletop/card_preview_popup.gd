@@ -90,7 +90,15 @@ func show_preview(
 		for k: Variant in tokens.keys():
 			var amt: int = int(tokens[k])
 			if amt > 0:
-				tok_parts.append("%s ×%d" % [TabletopCatalog.resource_label(str(k)), amt])
+				var ks: String = str(k)
+				var icon_prefix: String = ""
+				if ks == "damage":
+					icon_prefix = ArkhamIcons.bb("damage", 13) + " "
+				elif ks == "horror":
+					icon_prefix = ArkhamIcons.bb("horror", 13) + " "
+				elif ks == "doom":
+					icon_prefix = ArkhamIcons.bb("mythos", 13) + " "
+				tok_parts.append("%s%s ×%d" % [icon_prefix, TabletopCatalog.resource_label(ks), amt])
 		if not tok_parts.is_empty():
 			body_lines.append("\n[color=#f0cf72][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 

@@ -78,21 +78,9 @@ static func display_back_name(definition_id: StringName) -> String:
 
 
 static func to_bbcode(raw: String) -> String:
-	## 轻度清洗 ArkhamDB 标记 → RichTextLabel BBCode。
+	## 清洗 ArkhamDB 标记 → RichTextLabel BBCode，并将规则符号映射为 arkham_icon3.ttf 矢量图标。
 	var s := raw
-	s = s.replace("[action]", "[b]行动[/b] ")
-	s = s.replace("[fast]", "[b]快速[/b] ")
-	s = s.replace("[reaction]", "[b]反应[/b] ")
-	s = s.replace("[willpower]", "意志")
-	s = s.replace("[intellect]", "智力")
-	s = s.replace("[combat]", "战力")
-	s = s.replace("[agility]", "敏捷")
-	s = s.replace("[skull]", "骷髅")
-	s = s.replace("[cultist]", "邪教徒")
-	s = s.replace("[tablet]", "石板")
-	s = s.replace("[elder_thing]", "古神")
-	s = s.replace("[per_investigator]", "每位调查员")
+	s = ArkhamIcons.format_bbcode(s, 14)
 	s = s.replace("<b>", "[b]").replace("</b>", "[/b]")
 	s = s.replace("<i>", "[i]").replace("</i>", "[/i]")
-	s = s.replace("\n", "\n")
 	return s

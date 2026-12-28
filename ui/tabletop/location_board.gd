@@ -230,7 +230,7 @@ func _rebuild_board() -> void:
 			tl_txt = ("隐蔽 %d (+2雾)" % eff_shroud) if has_fog else ("隐蔽 %d" % shroud)
 		elif not revealed:
 			tl_txt = "未揭示"
-		var tr_txt: String = ("🔍 %d" % clues) if clues > 0 else ""
+		var tr_txt: String = ("[compass] %d" % clues) if clues > 0 else ""
 		cw.set_corner_badges(
 			tl_txt,
 			Color(0.38, 0.24, 0.52, 0.96) if has_fog else Color(0.16, 0.19, 0.26, 0.94),
@@ -241,7 +241,7 @@ func _rebuild_board() -> void:
 		var tok_badges: Array[Dictionary] = []
 		if doom > 0:
 			tok_badges.append({
-				"text": "☠ 毁灭 %d" % doom,
+				"text": "[mythos] 毁灭 %d" % doom,
 				"bg": Color(0.46, 0.14, 0.24, 0.95),
 				"border": Color(0.92, 0.42, 0.56),
 			})
@@ -252,7 +252,8 @@ func _rebuild_board() -> void:
 		if can_inv:
 			act_pills.append({
 				"entry_id": inv_eid,
-				"label": "🔍 调查",
+				"icon": "intellect",
+				"label": "调查",
 				"bg": Color(0.16, 0.46, 0.62, 0.96),
 			})
 		if can_move:
@@ -324,16 +325,16 @@ func _rebuild_board() -> void:
 			if is_enemy:
 				var max_hp: int = TabletopCatalog.card_health(odef)
 				ow.set_corner_badges(
-					"☠",
+					"[skull]",
 					Color(0.56, 0.14, 0.16, 0.96),
-					("🩸 %d/%d" % [odmg, max_hp]) if max_hp > 0 else "",
+					("[damage] %d/%d" % [odmg, max_hp]) if max_hp > 0 else "",
 					Color(0.58, 0.16, 0.16, 0.96)
 				)
 				var e_acts: Array[Dictionary] = []
 				var fight_eid: String = "basic:fight:%s" % oid
 				var eng_eid: String = "basic:engage:%s" % oid
 				if active_pi_id != "" and enabled_entries.has(fight_eid):
-					e_acts.append({"entry_id": fight_eid, "label": "⚔ 攻", "bg": Color(0.68, 0.24, 0.18, 0.96)})
+					e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.68, 0.24, 0.18, 0.96)})
 				if active_pi_id != "" and enabled_entries.has(eng_eid):
 					e_acts.append({"entry_id": eng_eid, "label": "交战", "bg": Color(0.48, 0.36, 0.16, 0.96)})
 				ow.set_action_pills(e_acts)
@@ -416,12 +417,20 @@ func _make_investigator_standee() -> PanelContainer:
 	s.content_margin_bottom = 4
 	p.add_theme_stylebox_override("panel", s)
 
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+
+	row.add_child(ArkhamIcons.make_icon_label("guardian", 14, Color(0.98, 0.90, 0.56)))
+
 	var lbl: Label = Label.new()
-	lbl.text = "★ 罗兰"
+	lbl.text = "罗兰"
 	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.modulate = Color(0.98, 0.92, 0.68)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(lbl)
+	row.add_child(lbl)
 	return p
 
 

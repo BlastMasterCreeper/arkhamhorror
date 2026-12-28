@@ -465,9 +465,10 @@ func _refresh_skill_test_equation() -> void:
 	var diff_delta: int = total_val - diff_val
 	var delta_col: String = "#7de8a2" if diff_delta >= 2 else ("#f2cf66" if diff_delta >= 0 else "#f67870")
 	var sign_s: String = "+%d" % diff_delta if diff_delta >= 0 else str(diff_delta)
+	var skill_icon: String = ArkhamIcons.bb(skill_raw, 18)
 	if _st_equation_label != null:
-		_st_equation_label.text = "[center]基础 %s [b]%d[/b]  +  投入 [color=#f2d16b][b]+%d[/b][/color]  =  [b]%d[/b]   VS   难度 [b]%d[/b]   （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
-			skill_name, base_val, commit_icons, total_val, diff_val, delta_col, sign_s
+		_st_equation_label.text = "[center]%s %s [b]%d[/b]  +  投入 [color=#f2d16b][b]+%d[/b][/color]  =  [b]%d[/b]   VS   难度 [b]%d[/b]   （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
+			skill_icon, skill_name, base_val, commit_icons, total_val, diff_val, delta_col, sign_s
 		]
 	if _pick_confirm_btn != null:
 		if commit_cards_n > 0:
@@ -545,6 +546,11 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		var dec_btn: Button = _styled_button(" − ", Color(0.22, 0.24, 0.30), Color(0.50, 0.54, 0.64))
 		dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(dec_btn)
+
+		var kind_icon_name: String = "damage" if res_kind == "damage" else ("horror" if res_kind == "horror" else "")
+		if kind_icon_name != "":
+			var ic_col: Color = Color(0.98, 0.56, 0.50) if res_kind == "damage" else Color(0.76, 0.60, 0.98)
+			ctrl_row.add_child(ArkhamIcons.make_icon_label(kind_icon_name, 18, ic_col))
 
 		var val_lbl: Label = Label.new()
 		val_lbl.custom_minimum_size = Vector2(38, 0)

@@ -16,7 +16,7 @@ var _chaos_btn: Button
 var _rng_mode_btn: Button
 var _undo_btn: Button
 var _last_test_pill: PanelContainer
-var _last_test_lbl: Label
+var _last_test_lbl: RichTextLabel
 var _status_lbl: Label
 var _auto_mode_opt: OptionButton
 
@@ -214,12 +214,16 @@ func _build_tabletop_ui() -> void:
 	)
 	top_h.add_child(_chaos_btn)
 
-	# Last Skill Test Compact Result Chip (text already shortened by _compact_test_summary)
-	_last_test_pill = _make_styled_panel(Color(0.10, 0.16, 0.20, 0.94), Color(0.42, 0.72, 0.86), 1, 10, 10, 10, 2, 2)
+	# Last Skill Test Compact Result Chip (RichTextLabel supports inline arkham_icon3.ttf glyphs!)
+	_last_test_pill = _make_styled_panel(Color(0.10, 0.16, 0.20, 0.94), Color(0.42, 0.72, 0.86), 1, 10, 10, 10, 3, 3)
 	_last_test_pill.visible = false
 	top_h.add_child(_last_test_pill)
-	_last_test_lbl = Label.new()
-	_last_test_lbl.add_theme_font_size_override("font_size", 12)
+	_last_test_lbl = RichTextLabel.new()
+	_last_test_lbl.bbcode_enabled = true
+	_last_test_lbl.fit_content = true
+	_last_test_lbl.scroll_active = false
+	_last_test_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_last_test_lbl.add_theme_font_size_override("normal_font_size", 12)
 	_last_test_pill.add_child(_last_test_lbl)
 
 	_status_lbl = Label.new()
@@ -305,12 +309,26 @@ func _build_tabletop_ui() -> void:
 
 	var enc_pile: PanelContainer = _make_styled_panel(Color(0.18, 0.09, 0.12, 0.92), Color(0.62, 0.28, 0.34), 1, 8, 8, 8, 6, 6)
 	enc_col.add_child(enc_pile)
+	var enc_v: VBoxContainer = VBoxContainer.new()
+	enc_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	enc_v.add_theme_constant_override("separation", 2)
+	enc_pile.add_child(enc_v)
+	var enc_hdr_h: HBoxContainer = HBoxContainer.new()
+	enc_hdr_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	enc_hdr_h.add_theme_constant_override("separation", 4)
+	enc_v.add_child(enc_hdr_h)
+	enc_hdr_h.add_child(ArkhamIcons.make_icon_label("skull", 14, Color(0.94, 0.68, 0.74)))
+	var enc_title: Label = Label.new()
+	enc_title.text = "遭遇牌堆"
+	enc_title.add_theme_font_size_override("font_size", 12)
+	enc_title.modulate = Color(0.95, 0.78, 0.78)
+	enc_hdr_h.add_child(enc_title)
 	_enc_deck_lbl = Label.new()
-	_enc_deck_lbl.text = "☠ 遭遇牌堆\n26 张"
+	_enc_deck_lbl.text = "26 张"
 	_enc_deck_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_enc_deck_lbl.add_theme_font_size_override("font_size", 12)
 	_enc_deck_lbl.modulate = Color(0.95, 0.78, 0.78)
-	enc_pile.add_child(_enc_deck_lbl)
+	enc_v.add_child(_enc_deck_lbl)
 
 	var enc_disc: PanelContainer = _make_styled_panel(Color(0.10, 0.11, 0.15, 0.88), Color(0.32, 0.35, 0.42), 1, 8, 8, 8, 4, 4)
 	enc_col.add_child(enc_disc)
@@ -378,10 +396,10 @@ func _build_tabletop_ui() -> void:
 	stats_grid.add_theme_constant_override("v_separation", 4)
 	inv_col.add_child(stats_grid)
 
-	_health_lbl = _add_stat_chip(stats_grid, Color(0.34, 0.12, 0.14), Color(0.86, 0.36, 0.34), Color(0.98, 0.74, 0.72))
-	_sanity_lbl = _add_stat_chip(stats_grid, Color(0.16, 0.16, 0.34), Color(0.56, 0.54, 0.92), Color(0.84, 0.82, 0.98))
-	_resource_lbl = _add_stat_chip(stats_grid, Color(0.24, 0.20, 0.10), Color(0.86, 0.70, 0.30), Color(0.98, 0.88, 0.58))
-	_clue_lbl = _add_stat_chip(stats_grid, Color(0.10, 0.24, 0.28), Color(0.38, 0.82, 0.88), Color(0.76, 0.96, 0.98))
+	_health_lbl = _add_stat_chip(stats_grid, Color(0.34, 0.12, 0.14), Color(0.86, 0.36, 0.34), Color(0.98, 0.74, 0.72), "health")
+	_sanity_lbl = _add_stat_chip(stats_grid, Color(0.16, 0.16, 0.34), Color(0.56, 0.54, 0.92), Color(0.84, 0.82, 0.98), "sanity")
+	_resource_lbl = _add_stat_chip(stats_grid, Color(0.24, 0.20, 0.10), Color(0.86, 0.70, 0.30), Color(0.98, 0.88, 0.58), "bullet")
+	_clue_lbl = _add_stat_chip(stats_grid, Color(0.10, 0.24, 0.28), Color(0.38, 0.82, 0.88), Color(0.76, 0.96, 0.98), "compass")
 
 	var deck_info_h: HBoxContainer = HBoxContainer.new()
 	deck_info_h.add_theme_constant_override("separation", 8)
@@ -426,9 +444,13 @@ func _build_tabletop_ui() -> void:
 	var threat_v: VBoxContainer = VBoxContainer.new()
 	threat_v.add_theme_constant_override("separation", 3)
 	_threat_panel.add_child(threat_v)
-	var threat_hdr: Label = _mini_section("⚔ 威胁区（交战敌人）")
+	var threat_hdr_h: HBoxContainer = HBoxContainer.new()
+	threat_hdr_h.add_theme_constant_override("separation", 4)
+	threat_v.add_child(threat_hdr_h)
+	threat_hdr_h.add_child(ArkhamIcons.make_icon_label("combat", 13, Color(0.98, 0.60, 0.56)))
+	var threat_hdr: Label = _mini_section("威胁区（交战敌人）")
 	threat_hdr.modulate = Color(0.98, 0.64, 0.60)
-	threat_v.add_child(threat_hdr)
+	threat_hdr_h.add_child(threat_hdr)
 	_threat_cards_box = HBoxContainer.new()
 	_threat_cards_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_threat_cards_box.add_theme_constant_override("separation", 12)
@@ -745,7 +767,7 @@ func _render_top_hud() -> void:
 		var ok: bool = last_test.contains("成功")
 		_last_test_lbl.text = _compact_test_summary(last_test, ok)
 		_last_test_lbl.tooltip_text = last_test
-		_last_test_lbl.modulate = Color(0.62, 0.96, 0.72) if ok else Color(0.98, 0.58, 0.54)
+		_last_test_lbl.add_theme_color_override("default_color", Color(0.62, 0.96, 0.72) if ok else Color(0.98, 0.58, 0.54))
 		var pst: StyleBoxFlat = _last_test_pill.get_theme_stylebox("panel") as StyleBoxFlat
 		if pst != null:
 			pst.bg_color = Color(0.09, 0.22, 0.16, 0.96) if ok else Color(0.26, 0.10, 0.12, 0.96)
@@ -785,7 +807,7 @@ func _render_story_dock() -> void:
 		cw.set_corner_badges(
 			"密谋",
 			Color(0.36, 0.14, 0.22, 0.94),
-			"☠ %d / %d" % [doom, thresh] if thresh > 0 else "☠ %d" % doom,
+			"[mythos] %d / %d" % [doom, thresh] if thresh > 0 else "[mythos] %d" % doom,
 			Color(0.56, 0.14, 0.26, 0.96)
 		)
 		_wire_card_hover(cw)
@@ -807,7 +829,7 @@ func _render_story_dock() -> void:
 		_act_host.add_child(cw)
 		cw.setup(act_id, cdef, _art_cache, Vector2(212, 148), false, true)
 		cw.set_visual_flags(can_adv, Color(0.98, 0.84, 0.32), false, false)
-		var progress_tag: String = ("🔍 %d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
+		var progress_tag: String = ("[compass] %d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
 		cw.set_corner_badges(
 			"场景",
 			Color(0.14, 0.28, 0.42, 0.94),
@@ -815,7 +837,7 @@ func _render_story_dock() -> void:
 			Color(0.14, 0.46, 0.56, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98)
 		)
 		if can_adv:
-			cw.set_action_pills([{"entry_id": adv_eid, "label": "⚡ 推进场景！", "bg": Color(0.68, 0.48, 0.12, 0.98)}])
+			cw.set_action_pills([{"entry_id": adv_eid, "icon": "fast", "label": "推进场景！", "bg": Color(0.68, 0.48, 0.12, 0.98)}])
 			cw.action_badge_pressed.connect(func(eid: String) -> void: _on_window_entry_direct(pi_id, eid))
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, adv_eid))
 		_wire_card_hover(cw)
@@ -837,7 +859,7 @@ func _render_story_dock() -> void:
 			enc_deck_n += 1
 		elif pl == "encounter_discard":
 			enc_disc_n += 1
-	_enc_deck_lbl.text = "☠ 遭遇牌堆\n%d 张" % enc_deck_n
+	_enc_deck_lbl.text = "%d 张" % enc_deck_n
 	_enc_discard_lbl.text = "遭遇弃牌：%d" % enc_disc_n
 
 
@@ -868,13 +890,11 @@ func _render_player_cockpit() -> void:
 	rcw.setup(inv_id, inv_def, _art_cache, Vector2(240, 168), false, false)
 	_wire_card_hover(rcw)
 
-	# 3 Action Pips
+	# 3 Action Pips using official Arkham [action] arrow glyph
 	for i: int in range(3):
 		var lit: bool = i < acts_left
-		var pip: Label = Label.new()
-		pip.text = "◆" if lit else "◇"
-		pip.add_theme_font_size_override("font_size", 18)
-		pip.modulate = Color(0.98, 0.82, 0.34) if lit else Color(0.32, 0.36, 0.44)
+		var pip_col: Color = Color(0.98, 0.82, 0.34) if lit else Color(0.32, 0.36, 0.44)
+		var pip: Label = ArkhamIcons.make_icon_label("action", 19, pip_col)
 		_action_pips_box.add_child(pip)
 	var act_num: Label = Label.new()
 	act_num.text = "%d/3" % acts_left
@@ -882,10 +902,10 @@ func _render_player_cockpit() -> void:
 	act_num.modulate = Color(0.94, 0.86, 0.58) if acts_left > 0 else Color(0.54, 0.58, 0.66)
 	_action_pips_box.add_child(act_num)
 
-	_health_lbl.text = "♥ 生命 %d / %d" % [maxi(0, max_hp - dmg), max_hp]
-	_sanity_lbl.text = "🧠 神智 %d / %d" % [maxi(0, max_san - hor), max_san]
-	_resource_lbl.text = "◈ 资源 %d" % resources
-	_clue_lbl.text = "🔍 线索 %d" % clues
+	_health_lbl.text = "生命 %d / %d" % [maxi(0, max_hp - dmg), max_hp]
+	_sanity_lbl.text = "神智 %d / %d" % [maxi(0, max_san - hor), max_san]
+	_resource_lbl.text = "资源 %d" % resources
+	_clue_lbl.text = "线索 %d" % clues
 	_deck_lbl.text = "玩家牌堆：%d 张" % int(inv.get("deck_count", 0))
 	_discard_lbl.text = "弃牌：%d" % int(inv.get("discard_count", 0))
 
@@ -920,13 +940,13 @@ func _render_player_cockpit() -> void:
 			var ammo: int = int(toks.get("ammo", 0))
 			var admg: int = int(toks.get("damage", 0))
 			var ahor: int = int(toks.get("horror", 0))
-			var tr_tag: String = ("● %d" % ammo) if ammo > 0 else ""
+			var tr_tag: String = ("[bullet] %d" % ammo) if ammo > 0 else ""
 			var tl_tag: String = ""
 			if admg > 0 or ahor > 0:
-				tl_tag = "🩸%d 🧠%d" % [admg, ahor]
+				tl_tag = "[damage]%d [horror]%d" % [admg, ahor]
 			cw.set_corner_badges(tl_tag, Color(0.46, 0.16, 0.18, 0.94), tr_tag, Color(0.56, 0.42, 0.12, 0.96))
 			if can_act:
-				cw.set_action_pills([{"entry_id": activate_eid, "label": "🔫 使用", "bg": Color(0.64, 0.36, 0.12, 0.96)}])
+				cw.set_action_pills([{"entry_id": activate_eid, "icon": "action", "label": "使用", "bg": Color(0.64, 0.36, 0.12, 0.96)}])
 				cw.action_badge_pressed.connect(func(eid: String) -> void: _on_window_entry_direct(pi_id, eid))
 				cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, activate_eid))
 			_wire_card_hover(cw)
@@ -963,18 +983,18 @@ func _render_player_cockpit() -> void:
 			ew.setup(eid, edef, _art_cache, Vector2(64, 88), false, true)
 			ew.set_visual_flags(not eexh, Color(0.96, 0.32, 0.28), false, eexh)
 			ew.set_corner_badges(
-				"☠",
+				"[skull]",
 				Color(0.56, 0.14, 0.16, 0.96),
-				("🩸%d/%d" % [edmg, emax]) if emax > 0 else "",
+				("[damage]%d/%d" % [edmg, emax]) if emax > 0 else "",
 				Color(0.62, 0.16, 0.16, 0.96)
 			)
 			var e_acts: Array[Dictionary] = []
 			var fight_eid: String = "basic:fight:%s" % eid
 			var evade_eid: String = "basic:evade:%s" % eid
 			if pi_id != "" and enabled_map.has(fight_eid):
-				e_acts.append({"entry_id": fight_eid, "label": "⚔攻", "bg": Color(0.68, 0.22, 0.16, 0.96)})
+				e_acts.append({"entry_id": fight_eid, "icon": "combat", "label": "攻", "bg": Color(0.68, 0.22, 0.16, 0.96)})
 			if pi_id != "" and enabled_map.has(evade_eid):
-				e_acts.append({"entry_id": evade_eid, "label": "💨躲", "bg": Color(0.16, 0.44, 0.56, 0.96)})
+				e_acts.append({"entry_id": evade_eid, "icon": "agility", "label": "躲", "bg": Color(0.16, 0.44, 0.56, 0.96)})
 			ew.set_action_pills(e_acts)
 			ew.action_badge_pressed.connect(func(ent: String) -> void: _on_window_entry_direct(pi_id, ent))
 			_wire_card_hover(ew)
@@ -1134,13 +1154,20 @@ func _render_chaos_drawer() -> void:
 		var coin: PanelContainer = _make_styled_panel(
 			meta["bg"] as Color,
 			meta["border"] as Color,
-			2, 18, 8, 8, 4, 4
+			2, 20, 6, 6, 4, 4
 		)
-		coin.custom_minimum_size = Vector2(40, 36)
+		coin.custom_minimum_size = Vector2(42, 40)
 		var l: Label = Label.new()
 		l.text = str(meta["glyph"])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 14)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if bool(meta.get("use_icon_font", false)):
+			var f: Font = ArkhamIcons.icon_font()
+			if f != null:
+				l.add_theme_font_override("font", f)
+			l.add_theme_font_size_override("font_size", 21)
+		else:
+			l.add_theme_font_size_override("font_size", 15)
 		l.modulate = Color(0.98, 0.96, 0.92)
 		l.tooltip_text = str(meta["name"])
 		coin.add_child(l)
@@ -1163,12 +1190,12 @@ func _render_chronicle_and_audit() -> void:
 		for entry_var: Variant in clog:
 			if entry_var is Dictionary:
 				var e: Dictionary = entry_var as Dictionary
-				log_lines.append("• [R%d] %s" % [int(e.get("round", 0)), str(e.get("text", ""))])
+				log_lines.append("• [R%d] %s" % [int(e.get("round", 0)), ArkhamIcons.format_bbcode(str(e.get("text", "")), 13)])
 	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
 	if not rem.is_empty():
 		log_lines.append("\n[b]— 战役记忆 —[/b]")
 		for k: Variant in rem.keys():
-			log_lines.append("• %s = [color=#f0d070]%s[/color]" % [str(k), str(rem[k])])
+			log_lines.append("• %s = [color=#f0d070]%s[/color]" % [str(k), ArkhamIcons.format_bbcode(str(rem[k]), 13)])
 	_chronicle_text.text = "\n".join(log_lines)
 
 	var audit_lines: PackedStringArray = PackedStringArray()
@@ -1449,24 +1476,18 @@ func _run_flow(flow_id: String, env: Dictionary, src: String, ctrl: String) -> v
 func _compact_test_summary(raw: String, ok: bool) -> String:
 	var icon: String = "✔ " if ok else "✘ "
 	var compact: String = raw
-	compact = compact.replace("investigation · intellect", "调查")
-	compact = compact.replace("fight · combat", "搏斗")
-	compact = compact.replace("evade · agility", "躲避")
-	compact = compact.replace("treachery · willpower", "意志")
-	compact = compact.replace("treachery · agility", "敏捷")
-	compact = compact.replace("parley · intellect", "谈判")
-	compact = compact.replace("[elder_sign]", "[★旧印]")
-	compact = compact.replace("[auto_fail]", "[⊗大失败]")
-	compact = compact.replace("[skull]", "[☠骷髅]")
-	compact = compact.replace("[cultist]", "[☽异教]")
-	compact = compact.replace("[tablet]", "[▣石板]")
+	compact = compact.replace("investigation · intellect", "%s 调查" % ArkhamIcons.bb("intellect", 14))
+	compact = compact.replace("fight · combat", "%s 搏斗" % ArkhamIcons.bb("combat", 14))
+	compact = compact.replace("evade · agility", "%s 躲避" % ArkhamIcons.bb("agility", 14))
+	compact = compact.replace("treachery · willpower", "%s 意志" % ArkhamIcons.bb("willpower", 14))
+	compact = compact.replace("treachery · agility", "%s 敏捷" % ArkhamIcons.bb("agility", 14))
+	compact = compact.replace("parley · intellect", "%s 谈判" % ArkhamIcons.bb("intellect", 14))
 	compact = compact.replace("基础", "")
 	compact = compact.replace(" 投入+0", "")
 	compact = compact.replace("混乱", "")
 	compact = compact.replace("总计 ", "")
 	compact = compact.replace("难度 ", "")
-	if compact.length() > 36:
-		compact = compact.substr(0, 35) + "…"
+	compact = ArkhamIcons.format_bbcode(compact, 15)
 	return icon + compact
 
 
@@ -1541,15 +1562,21 @@ func _phase_short(key: String) -> String:
 			return key
 
 
-func _add_stat_chip(parent: Control, bg: Color, border: Color, fg: Color) -> Label:
-	var p: PanelContainer = _make_styled_panel(bg, border, 1, 7, 8, 8, 3, 3)
+func _add_stat_chip(parent: Control, bg: Color, border: Color, fg: Color, icon_name: String = "") -> Label:
+	var p: PanelContainer = _make_styled_panel(bg, border, 1, 7, 6, 6, 3, 3)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	p.add_child(row)
+	if icon_name != "" and ArkhamIcons.has_icon(icon_name):
+		row.add_child(ArkhamIcons.make_icon_label(icon_name, 14, fg))
 	var l: Label = Label.new()
 	l.add_theme_font_size_override("font_size", 12)
 	l.modulate = fg
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(l)
+	row.add_child(l)
 	return l
 
 
