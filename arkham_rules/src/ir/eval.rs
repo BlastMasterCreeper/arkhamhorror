@@ -241,7 +241,8 @@ impl IrEnv {
     }
 }
 
-/// Resolve the location id of an entity (`card_id` itself if it is a Location, else `snap.location_of`).
+/// Resolve the location id of an entity (`card_id` itself if it is a Location, else `snap.location_of`,
+/// following `play_area` / `threat_area` cards to their host investigator's location).
 pub fn resolve_location_of(snap: &Snapshot, entity_id: &str) -> Option<String> {
     if let Some(c) = snap.data.board.cards.get(entity_id) {
         if c.card_type == CardType::Location {
@@ -251,13 +252,18 @@ pub fn resolve_location_of(snap: &Snapshot, entity_id: &str) -> Option<String> {
     if let Some(loc) = snap.location_of(entity_id) {
         return Some(loc.clone());
     }
-    // Also check regions with place == "at" | "location" | "on"
+    // Check regions with place == "at" | "location" | "on", or attached to a host investigator (`play_area` / `threat_area`)
     for reg in snap.data.board.regions.values() {
-        if matches!(reg.place.as_str(), "on" | "at" | "location")
-            && reg.card_ids.iter().any(|cid| cid == entity_id)
-            && !reg.host_card_id.is_empty()
-        {
+        if !reg.card_ids.iter().any(|cid| cid == entity_id) || reg.host_card_id.is_empty() {
+            continue;
+        }
+        if matches!(reg.place.as_str(), "on" | "at" | "location") {
             return Some(reg.host_card_id.clone());
+        }
+        if matches!(reg.place.as_str(), "play_area" | "play" | "threat_area")
+            && reg.host_card_id != entity_id
+        {
+            return resolve_location_of(snap, &reg.host_card_id);
         }
     }
     None
@@ -1166,14 +1172,20 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
         });
     }
 
-    // Filter: `revealed`
+    // Filter: `revealed` (only in-play locations can satisfy `revealed: true` when no explicit zone filter is given)
     if let Some(rev) = spec.get("revealed").and_then(Value::as_bool) {
+        let explicit_zone = spec.get("zones").is_some() || spec.get("in").is_some();
         cands.retain(|id| {
-            snap.data
-                .board
-                .cards
-                .get(id)
-                .is_some_and(|c| (c.face == Face::A) == rev)
+            let in_play_ok = !rev
+                || explicit_zone
+                || card_zone_of(snap, id).is_some_and(|cz| zone_class_of(cz) == "in_play");
+            in_play_ok
+                && snap
+                    .data
+                    .board
+                    .cards
+                    .get(id)
+                    .is_some_and(|c| (c.face == Face::A) == rev)
         });
     }
 

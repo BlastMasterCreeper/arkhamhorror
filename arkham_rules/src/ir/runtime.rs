@@ -22,8 +22,13 @@ use crate::interaction::{
     InteractionAnswer, InteractionAnswerPayload, InteractionError, InteractionPayload,
     InteractionRequest, OptionChoiceDto, PreflightOutcome, QuantitySpec, WindowEntryDto,
 };
+use crate::ir::constants::{
+    card_bearer_host, constant_first_action_extra_cost, effective_enemy_evade,
+    effective_enemy_fight, effective_location_shroud, eval_constant_stat_delta,
+    eval_spawn_diversion, has_constant_restriction, is_card_active_in_play,
+};
 use crate::ir::eval::{
-    card_zone_of, eval_expr, resolve_location_of, zone_matches, IrEnv, IrVal,
+    card_zone_of, eval_expr, resolve_location_of, zone_class_of, zone_matches, IrEnv, IrVal,
 };
 use crate::ir::schema::{FlowInsert, FlowStmt, IrAbility, IrCorpus, IrStmt, SelectStmt};
 use crate::world::{
@@ -85,6 +90,10 @@ enum IrFrame {
     RestoreHookContext {
         source_card_id: String,
         controller_id: String,
+        triggerer_id: String,
+    },
+    PostRevealCleanup {
+        card_id: String,
     },
     EnterHook(HookInvocation),
     FlowEnvelope {
@@ -375,9 +384,14 @@ impl IrExecState {
                             self.frames.push(IrFrame::RestoreHookContext {
                                 source_card_id: self.env.source_card_id.clone(),
                                 controller_id: self.env.controller_id.clone(),
+                                triggerer_id: self.env.triggerer_id.clone(),
                             });
+                            let host = card_bearer_host(snap, &inv.source_card_id);
                             self.env.source_card_id = inv.source_card_id;
                             self.env.controller_id = inv.controller_id;
+                            if !host.is_empty() {
+                                self.env.triggerer_id = host;
+                            }
                             let mut stmts = VecDeque::new();
                             for c in &ab.costs {
                                 stmts.push_back(c.clone());
@@ -478,9 +492,18 @@ impl IrExecState {
                 IrFrame::RestoreHookContext {
                     source_card_id,
                     controller_id,
+                    triggerer_id,
                 } => {
                     self.env.source_card_id = source_card_id;
                     self.env.controller_id = controller_id;
+                    self.env.triggerer_id = triggerer_id;
+                }
+                IrFrame::PostRevealCleanup { card_id } => {
+                    let in_play =
+                        card_zone_of(snap, &card_id).is_some_and(|z| zone_class_of(z) == "in_play");
+                    if !in_play {
+                        move_card_to_target(snap, &card_id, "encounter_discard");
+                    }
                 }
                 IrFrame::EnterHook(inv) => {
                     let Some(ab) = corpus.get(&inv.ability_id) else {
@@ -491,9 +514,14 @@ impl IrExecState {
                     self.frames.push(IrFrame::RestoreHookContext {
                         source_card_id: self.env.source_card_id.clone(),
                         controller_id: self.env.controller_id.clone(),
+                        triggerer_id: self.env.triggerer_id.clone(),
                     });
+                    let host = card_bearer_host(snap, &inv.source_card_id);
                     self.env.source_card_id = inv.source_card_id;
                     self.env.controller_id = inv.controller_id;
+                    if !host.is_empty() {
+                        self.env.triggerer_id = host;
+                    }
                     let mut stmts = VecDeque::new();
                     for c in &ab.costs {
                         stmts.push_back(c.clone());
@@ -1761,9 +1789,11 @@ impl IrExecState {
                     .or_else(|| self.env.step_env.get("spawn_at"))
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                // Resolve either a concrete location card id (`loc_hallway`) or card_code (`01112`)
-                let loc = if !raw_loc.is_empty() && snap.data.board.cards.contains_key(&raw_loc) {
-                    raw_loc
+                // Resolve explicit location or evaluate compiled `instruction` (`divert: "spawn_at"`) from corpus
+                let loc_opt: Option<String> = if !raw_loc.is_empty()
+                    && snap.data.board.cards.contains_key(&raw_loc)
+                {
+                    Some(raw_loc)
                 } else if !raw_loc.is_empty() {
                     snap.data
                         .board
@@ -1771,29 +1801,96 @@ impl IrExecState {
                         .iter()
                         .find(|(_, c)| c.card_type == CardType::Location && c.definition_id == raw_loc)
                         .map(|(id, _)| id.clone())
-                        .unwrap_or_default()
+                } else if let Some(diverted) = eval_spawn_diversion(snap, defs, corpus, &enemy) {
+                    diverted.into_iter().next()
                 } else {
                     let inv = self
                         .env
                         .resolve_ref(snap, "active_investigator")
                         .to_memory_string();
-                    resolve_location_of(snap, &inv).unwrap_or_default()
+                    resolve_location_of(snap, &inv)
                 };
-                if !enemy.is_empty() && !loc.is_empty() && move_card_to_location(snap, &enemy, &loc)
-                {
-                    // Auto-engage living investigator at the spawn location
-                    let inv_here = snap
-                        .data
-                        .seats
-                        .iter()
-                        .filter(|(_, s)| !s.eliminated && !s.resigned)
-                        .map(|(id, _)| id.clone())
-                        .find(|id| resolve_location_of(snap, id).as_deref() == Some(loc.as_str()));
-                    if let Some(inv_id) = inv_here {
-                        engage_enemy_world(snap, &enemy, &inv_id);
+                if !enemy.is_empty() {
+                    if let Some(loc) = loc_opt {
+                        if !loc.is_empty() && move_card_to_location(snap, &enemy, &loc) {
+                            // Auto-engage living investigator at the spawn location
+                            let inv_here = snap
+                                .data
+                                .seats
+                                .iter()
+                                .filter(|(_, s)| !s.eliminated && !s.resigned)
+                                .map(|(id, _)| id.clone())
+                                .find(|id| {
+                                    resolve_location_of(snap, id).as_deref() == Some(loc.as_str())
+                                });
+                            if let Some(inv_id) = inv_here {
+                                engage_enemy_world(snap, &enemy, &inv_id);
+                            }
+                            self.last_created = true;
+                            self.trace.push(format!("spawn:{enemy}@{loc}"));
+                        }
+                    } else {
+                        // Spawn instruction found no valid in-play/revealed target -> discard per AHC rules
+                        if move_card_to_target(snap, &enemy, "encounter_discard") {
+                            let code = snap
+                                .data
+                                .board
+                                .cards
+                                .get(&enemy)
+                                .map(|c| c.definition_id.as_str())
+                                .unwrap_or("");
+                            snap.data.facts.chronicle.log.push(LogEntry {
+                                text: format!("遭遇生成：{code} 无合法在场生成地点，已弃入遭遇弃牌堆"),
+                                round: snap.data.framework.round,
+                            });
+                            self.last_created = true;
+                            self.trace.push(format!("spawn_discard:{enemy}"));
+                        }
                     }
-                    self.last_created = true;
-                    self.trace.push(format!("spawn:{enemy}@{loc}"));
+                }
+            }
+            "seq.encounter.reveal" => {
+                let enc_cid = self
+                    .env
+                    .step_env
+                    .get("subject")
+                    .or_else(|| self.env.step_env.get("card"))
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let inv_id = self
+                    .env
+                    .step_env
+                    .get("investigator")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_else(|| snap.data.framework.lead_investigator_id.clone());
+                if !enc_cid.is_empty() {
+                    let enc_code = snap
+                        .data
+                        .board
+                        .cards
+                        .get(&enc_cid)
+                        .map(|c| c.definition_id.clone())
+                        .unwrap_or_default();
+                    self.frames.push(IrFrame::PostRevealCleanup {
+                        card_id: enc_cid.clone(),
+                    });
+                    if let Some(rev_ab) = corpus
+                        .for_card(&enc_code)
+                        .into_iter()
+                        .find(|a| a.ability_kind == "revelation")
+                        .cloned()
+                    {
+                        self.frames.push(IrFrame::RestoreHookContext {
+                            source_card_id: self.env.source_card_id.clone(),
+                            controller_id: self.env.controller_id.clone(),
+                            triggerer_id: self.env.triggerer_id.clone(),
+                        });
+                        self.env.source_card_id = enc_cid;
+                        self.env.controller_id = inv_id.clone();
+                        self.env.triggerer_id = inv_id;
+                        self.frames.push(IrFrame::Seq(rev_ab.effects.into()));
+                        self.last_created = true;
+                    }
                 }
             }
             "seq.effect.evade" => {
@@ -1870,7 +1967,7 @@ impl IrExecState {
                 }
             }
             "seq.skill_test" => {
-                self.begin_skill_test(snap, defs, inserts, env_backup);
+                self.begin_skill_test(snap, defs, corpus, inserts, env_backup);
             }
             "seq.replace.instead" => {
                 if !body.is_empty() {
@@ -1884,20 +1981,26 @@ impl IrExecState {
                         .env
                         .step_env
                         .get("subject")
-                        .and_then(IrVal::as_str)
-                        .unwrap_or("")
-                        .to_string();
-                    // Empty `seq.advance(env: {})` (e.g. from Ancient Evils 01166): only advance if Agenda doom >= threshold!
+                        .or_else(|| self.env.step_env.get("card"))
+                        .and_then(|v| v.as_id_list().into_iter().next())
+                        .unwrap_or_default();
+                    if !subj.is_empty() && !self.env.step_env.contains_key("subject") {
+                        self.env
+                            .step_env
+                            .insert("subject".into(), IrVal::Str(subj.clone()));
+                    }
+                    // Empty `seq.advance(env: {})` (e.g. from Ancient Evils): only advance if Agenda doom >= threshold!
                     if subj.is_empty() {
                         let ag_id = snap.data.framework.current_agenda_id.clone();
-                        let ag_code = snap
+                        let thresh = snap
                             .data
                             .board
                             .cards
                             .get(&ag_id)
-                            .map(|c| c.definition_id.as_str())
-                            .unwrap_or("");
-                        let thresh = crate::host::preset::agenda_doom_threshold(ag_code);
+                            .and_then(|c| defs.get(&c.definition_id))
+                            .map(|p| p.doom_threshold)
+                            .filter(|&d| d > 0)
+                            .unwrap_or(6);
                         if !ag_id.is_empty() && snap.token_on_card(&ag_id, "doom") >= thresh {
                             subj = ag_id;
                             self.env
@@ -1964,6 +2067,7 @@ impl IrExecState {
         &mut self,
         snap: &mut Snapshot,
         defs: &DefinitionTable,
+        corpus: &IrCorpus,
         inserts: Vec<FlowInsert>,
         env_backup: IrEnv,
     ) {
@@ -1997,14 +2101,7 @@ impl IrExecState {
                     .get("enemy")
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                let code = snap
-                    .data
-                    .board
-                    .cards
-                    .get(&eid)
-                    .map(|c| c.definition_id.as_str())
-                    .unwrap_or("");
-                crate::host::preset::enemy_stats(code).0
+                effective_enemy_fight(snap, defs, corpus, &eid)
             } else if tk == "evasion_attempt" {
                 let eid = self
                     .env
@@ -2012,14 +2109,7 @@ impl IrExecState {
                     .get("enemy")
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                let code = snap
-                    .data
-                    .board
-                    .cards
-                    .get(&eid)
-                    .map(|c| c.definition_id.as_str())
-                    .unwrap_or("");
-                crate::host::preset::enemy_stats(code).1
+                effective_enemy_evade(snap, defs, corpus, &eid)
             } else if tk == "investigation" {
                 let lid = self
                     .env
@@ -2028,37 +2118,12 @@ impl IrExecState {
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .or_else(|| resolve_location_of(snap, &inv))
                     .unwrap_or_default();
-                let code = snap
-                    .data
-                    .board
-                    .cards
-                    .get(&lid)
-                    .map(|c| c.definition_id.as_str())
-                    .unwrap_or("");
-                let fog_bonus = if snap
-                    .data
-                    .board
-                    .regions
-                    .values()
-                    .filter(|r| r.host_card_id == lid && (r.place == "on" || r.place == "at"))
-                    .flat_map(|r| r.card_ids.iter())
-                    .any(|cid| {
-                        snap.data
-                            .board
-                            .cards
-                            .get(cid)
-                            .is_some_and(|c| c.definition_id == "01168")
-                    }) {
-                    2
-                } else {
-                    0
-                };
-                crate::host::preset::location_shroud(code) + fog_bonus
+                effective_location_shroud(snap, defs, corpus, &lid)
             } else {
                 2
             }
         };
-        let mut base_skill = snap
+        let printed_skill = snap
             .data
             .board
             .cards
@@ -2066,36 +2131,15 @@ impl IrExecState {
             .and_then(|c| defs.get(&c.definition_id))
             .and_then(|p| p.skills.get(&skill).copied())
             .unwrap_or(3);
-        // Constant passive bonuses from in-play allies: Dr. Milan (+1 intellect) & Lita (+1 combat)
-        if skill == "intellect" {
-            let has_milan = snap
-                .region_for_place(&inv, "play_area")
-                .is_some_and(|r| {
-                    r.card_ids.iter().any(|cid| {
-                        snap.data
-                            .board
-                            .cards
-                            .get(cid)
-                            .is_some_and(|c| c.definition_id == "01533")
-                    })
-                });
-            // Compact fixture already bakes Milan into 01501 (base 4); full fixture has printed 3
-            if has_milan && base_skill == 3 {
-                base_skill += 1;
-            }
-        }
-        if skill == "combat" {
-            let inv_loc = resolve_location_of(snap, &inv);
-            let has_lita = snap.data.board.cards.iter().any(|(cid, c)| {
-                c.definition_id == "01117"
-                    && (c.controller_id == inv
-                        || (inv_loc.is_some() && resolve_location_of(snap, cid) == inv_loc))
-                    && card_zone_of(snap, cid).is_some_and(|z| zone_matches(z, "play"))
-            });
-            if has_lita {
-                base_skill += 1;
-            }
-        }
+        let constant_skill_delta = eval_constant_stat_delta(
+            snap,
+            defs,
+            corpus,
+            &inv,
+            &format!("skill_{skill}"),
+            &self.env.step_env,
+        );
+        let base_skill = (printed_skill + constant_skill_delta).max(0);
 
         let st = SkillTest {
             test_id: format!("st_{}", snap.gen + 1),
@@ -2180,12 +2224,8 @@ impl IrExecState {
                                         .board
                                         .cards
                                         .get(*cid)
-                                        .is_some_and(|c| {
-                                            crate::host::preset::card_skill_icon_bonus(
-                                                &c.definition_id,
-                                                &test_skill,
-                                            ) > 0
-                                        })
+                                        .and_then(|c| defs.get(&c.definition_id))
+                                        .is_some_and(|p| p.skill_icon_bonus(&test_skill) > 0)
                                 })
                                 .cloned()
                                 .collect()
@@ -2292,13 +2332,9 @@ impl IrExecState {
                                 .board
                                 .cards
                                 .get(cid)
-                                .map(|c| {
-                                    crate::host::preset::card_skill_icon_bonus(
-                                        &c.definition_id,
-                                        &st.skill,
-                                    )
-                                })
-                                .unwrap_or(1)
+                                .and_then(|c| defs.get(&c.definition_id))
+                                .map(|p| p.skill_icon_bonus(&st.skill))
+                                .unwrap_or(0)
                         })
                         .sum();
                     (
@@ -2372,42 +2408,6 @@ impl IrExecState {
                 });
                 self.trace
                     .push(format!("st_result:success={success},mod={modified},diff={difficulty}"));
-
-                // Obscuring Fog (01168): discard after successful investigation at its attached location
-                if success && test_kind_label == "investigation" {
-                    let test_loc = self
-                        .env
-                        .step_env
-                        .get("location")
-                        .and_then(|v| v.as_id_list().into_iter().next())
-                        .or_else(|| resolve_location_of(snap, &self.env.performing_id))
-                        .unwrap_or_default();
-                    let fog_ids: Vec<String> = snap
-                        .data
-                        .board
-                        .regions
-                        .values()
-                        .filter(|r| {
-                            r.host_card_id == test_loc && (r.place == "on" || r.place == "at")
-                        })
-                        .flat_map(|r| r.card_ids.iter())
-                        .filter(|cid| {
-                            snap.data
-                                .board
-                                .cards
-                                .get(*cid)
-                                .is_some_and(|c| c.definition_id == "01168")
-                        })
-                        .cloned()
-                        .collect();
-                    for fid in fog_ids {
-                        move_card_to_target(snap, &fid, "encounter_discard");
-                        snap.data.facts.chronicle.log.push(LogEntry {
-                            text: "遮蔽浓雾（01168）随调查成功消散并进入遭遇弃牌堆".into(),
-                            round: snap.data.framework.round,
-                        });
-                    }
-                }
 
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::St7Inserts,
@@ -2618,10 +2618,7 @@ impl IrExecState {
             // explicitly initiated (except `play_form == fast_timing`, which enters ResponseWindow).
             let is_optional = matches!(ab.ability_kind.as_str(), "reaction" | "free")
                 || ab.play_form.as_deref() == Some("fast_timing");
-            let is_forced_hook = matches!(
-                ab.ability_kind.as_str(),
-                "forced" | "instruction" | "keyword"
-            );
+            let is_forced_hook = matches!(ab.ability_kind.as_str(), "forced" | "keyword");
             if !is_optional && !is_forced_hook {
                 continue;
             }
@@ -2637,6 +2634,10 @@ impl IrExecState {
                 let mut test_env = self.env.clone();
                 test_env.source_card_id = source_card_id.clone();
                 test_env.controller_id = controller_id.clone();
+                let host = card_bearer_host(snap, &source_card_id);
+                if !host.is_empty() {
+                    test_env.triggerer_id = host;
+                }
                 if eval_expr(snap, defs, &test_env, &ab.condition).as_bool() {
                     let inv = HookInvocation {
                         ability_id: ab.ability_id.clone(),
@@ -2700,20 +2701,13 @@ impl IrExecState {
             } else if let Some(az) = &ab.active_zone {
                 zone_matches(zone, az)
             } else {
-                // Cards in play, or active Act/Agenda/Scenario ref, or the current flow subject
-                zone_matches(zone, "play")
-                    || snap.data.framework.current_act_id == *cid
-                    || snap.data.framework.current_agenda_id == *cid
+                is_card_active_in_play(snap, defs, cid)
                     || self
                         .env
                         .step_env
                         .get("subject")
                         .and_then(IrVal::as_str)
                         == Some(cid.as_str())
-                    || card.card_type == CardType::Investigator
-                    || code == "01104"
-                    || code == "01120"
-                    || code == "01142"
             };
             if active {
                 let ctrl = if !card.controller_id.is_empty() {
@@ -2862,40 +2856,29 @@ pub fn build_action_window(
         .map(|s| s.actions_remaining)
         .unwrap_or(0);
     let has_action = actions_left > 0;
-    let has_frozen_penalty = snap
-        .region_for_place(investigator_id, "threat_area")
-        .is_some_and(|r| {
-            r.card_ids.iter().any(|cid| {
-                snap.data
-                    .board
-                    .cards
-                    .get(cid)
-                    .is_some_and(|c| c.definition_id == "01164")
-            })
-        })
-        && !snap
-            .data
-            .limits
-            .counters
-            .contains_key(&format!("frozen_in_fear:{investigator_id}"));
-    let mfe_cost: u32 = if has_frozen_penalty { 2 } else { 1 };
-    let can_mfe = actions_left >= mfe_cost as i32;
-    let has_dissonant_voices = snap
-        .region_for_place(investigator_id, "threat_area")
-        .is_some_and(|r| {
-            r.card_ids.iter().any(|cid| {
-                snap.data
-                    .board
-                    .cards
-                    .get(cid)
-                    .is_some_and(|c| c.definition_id == "01165")
-            })
-        });
+    let move_cost: u32 =
+        1 + constant_first_action_extra_cost(snap, defs, corpus, investigator_id, "move").0;
+    let fight_cost: u32 =
+        1 + constant_first_action_extra_cost(snap, defs, corpus, investigator_id, "fight").0;
+    let evade_cost: u32 =
+        1 + constant_first_action_extra_cost(snap, defs, corpus, investigator_id, "evade").0;
+    let can_move_action = actions_left >= move_cost as i32;
+    let can_fight_action = actions_left >= fight_cost as i32;
+    let can_evade_action = actions_left >= evade_cost as i32;
+    let forbid_play = has_constant_restriction(
+        snap,
+        defs,
+        corpus,
+        investigator_id,
+        "forbid_play_asset_or_event",
+    );
     let cur_loc = resolve_location_of(snap, investigator_id);
     let mut entries = Vec::new();
 
     // 1. Basic actions
     if let Some(loc_id) = &cur_loc {
+        let inv_blocked =
+            has_constant_restriction(snap, defs, corpus, loc_id, "forbid_investigate");
         entries.push(WindowEntryDto {
             entry_id: format!("basic:investigate:{loc_id}"),
             card_id: loc_id.clone(),
@@ -2904,8 +2887,10 @@ pub fn build_action_window(
             label: format!("Investigate ({loc_id})"),
             action_cost: 1,
             resource_cost: 0,
-            enabled: has_action,
-            disabled_reason: if has_action {
+            enabled: has_action && !inv_blocked,
+            disabled_reason: if inv_blocked {
+                "forbid_investigate".into()
+            } else if has_action {
                 String::new()
             } else {
                 "no_actions_remaining".into()
@@ -2919,23 +2904,27 @@ pub fn build_action_window(
                     ability_id: "action:move_blocked".into(),
                     kind: "basic_action".into(),
                     label: "Move (no connected locations)".into(),
-                    action_cost: 1,
+                    action_cost: move_cost,
                     resource_cost: 0,
                     enabled: false,
                     disabled_reason: "no_connected_locations".into(),
                 });
             } else {
                 for dest in &loc_card.connections {
+                    let move_blocked =
+                        has_constant_restriction(snap, defs, corpus, dest, "forbid_move_into");
                     entries.push(WindowEntryDto {
                         entry_id: format!("basic:move:{dest}"),
                         card_id: dest.clone(),
                         ability_id: "action:move".into(),
                         kind: "basic_action".into(),
                         label: format!("Move to {dest}"),
-                        action_cost: mfe_cost,
+                        action_cost: move_cost,
                         resource_cost: 0,
-                        enabled: can_mfe,
-                        disabled_reason: if can_mfe {
+                        enabled: can_move_action && !move_blocked,
+                        disabled_reason: if move_blocked {
+                            "forbid_move_into".into()
+                        } else if can_move_action {
                             String::new()
                         } else {
                             "no_actions_remaining".into()
@@ -2958,10 +2947,10 @@ pub fn build_action_window(
                 ability_id: "action:fight".into(),
                 kind: "basic_action".into(),
                 label: format!("Fight ({cid})"),
-                action_cost: mfe_cost,
+                action_cost: fight_cost,
                 resource_cost: 0,
-                enabled: can_mfe,
-                disabled_reason: if can_mfe {
+                enabled: can_fight_action,
+                disabled_reason: if can_fight_action {
                     String::new()
                 } else {
                     "no_actions_remaining".into()
@@ -2974,10 +2963,10 @@ pub fn build_action_window(
                     ability_id: "action:evade".into(),
                     kind: "basic_action".into(),
                     label: format!("Evade ({cid})"),
-                    action_cost: mfe_cost,
+                    action_cost: evade_cost,
                     resource_cost: 0,
-                    enabled: can_mfe,
-                    disabled_reason: if can_mfe {
+                    enabled: can_evade_action,
+                    disabled_reason: if can_evade_action {
                         String::new()
                     } else {
                         "no_actions_remaining".into()
@@ -3002,7 +2991,7 @@ pub fn build_action_window(
             }
         }
     }
-    // Free Act advancement when living investigators hold enough clues (Act 1a: 2, Act 2a: 3)
+    // Free Act advancement when living investigators hold enough clues (from PrintedProfile::clue_threshold)
     let cur_act_id = snap.data.framework.current_act_id.clone();
     let cur_act_code = snap
         .data
@@ -3011,7 +3000,7 @@ pub fn build_action_window(
         .get(&cur_act_id)
         .map(|c| c.definition_id.as_str())
         .unwrap_or("");
-    if let Some(need_clues) = crate::host::preset::act_clue_threshold(cur_act_code) {
+    if let Some(need_clues) = defs.get(cur_act_code).and_then(|p| p.clue_threshold) {
         let total_clues: i32 = snap
             .data
             .seats
@@ -3081,7 +3070,10 @@ pub fn build_action_window(
             let Some(card) = snap.data.board.cards.get(cid) else {
                 continue;
             };
-            let res_cost = crate::host::preset::card_resource_cost(&card.definition_id);
+            let res_cost = defs
+                .get(&card.definition_id)
+                .and_then(|p| p.cost)
+                .unwrap_or(0);
             let res_ok = cur_resources >= res_cost;
             if card.card_type == CardType::Asset {
                 entries.push(WindowEntryDto {
@@ -3092,9 +3084,9 @@ pub fn build_action_window(
                     label: format!("Play Asset {} ({cid})", card.definition_id),
                     action_cost: 1,
                     resource_cost: res_cost,
-                    enabled: !has_dissonant_voices && has_action && res_ok,
-                    disabled_reason: if has_dissonant_voices {
-                        "dissonant_voices".into()
+                    enabled: !forbid_play && has_action && res_ok,
+                    disabled_reason: if forbid_play {
+                        "forbid_play_asset_or_event".into()
                     } else if !has_action {
                         "no_actions_remaining".into()
                     } else if !res_ok {
@@ -3127,9 +3119,9 @@ pub fn build_action_window(
                     label: format!("Play {} ({cid})", card.definition_id),
                     action_cost: if is_fast { 0 } else { 1 },
                     resource_cost: res_cost,
-                    enabled: !has_dissonant_voices && cond_ok && act_ok && res_ok,
-                    disabled_reason: if has_dissonant_voices {
-                        "dissonant_voices".into()
+                    enabled: !forbid_play && cond_ok && act_ok && res_ok,
+                    disabled_reason: if forbid_play {
+                        "forbid_play_asset_or_event".into()
                     } else if !act_ok {
                         "no_actions_remaining".into()
                     } else if !res_ok {

@@ -708,3 +708,197 @@ fn committing_deduction_discovers_extra_clue_and_vicious_blow_deals_extra_damage
         "Successful Fight with committed Vicious Blow must deal 2 damage"
     );
 }
+
+#[test]
+fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardcodes() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    // Auto-loaded from sibling `data/arkhamdb/pack/core/core_revised.json`!
+    assert_eq!(
+        session.definitions().get("01537").unwrap().skill_icon_bonus("intellect"),
+        2
+    );
+    assert_eq!(
+        session.definitions().get("01516").unwrap().uses,
+        Some(("ammo".into(), 4))
+    );
+    assert!(session.definitions().get("01104").unwrap().is_scenario_ref);
+
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // 1. Universal `seq.encounter.reveal` for Obscuring Fog (01168): attaches to Study, raises shroud 2 -> 4!
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.reveal",
+            r#"{"subject":"c_enc_fog_1","investigator":"inv_roland"}"#,
+            "c_enc_fog_1",
+            "inv_roland",
+            10,
+        )
+        .unwrap();
+    let vs_fog = session.view_state();
+    assert_eq!(vs_fog.cards["c_enc_fog_1"].place, "on");
+    // Study (2) + Fog (2) = 4; Roland printed intellect (3) + Dr. Milan (01533:constant:0 +1) = 4 >= 4 -> SUCCESS!
+    // Move Milan into play_area to prove `01533:constant:0` grants +1 intellect cleanly
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_milan_1".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "play_area_inv_roland".into(),
+        }])
+        .unwrap();
+    // Investigate Study with empty chaos bag (draws 0): 3 + 1 (Milan constant) = 4 vs 2 + 2 (Fog constant) = 4 -> SUCCESS!
+    // Must ALSO automatically trigger `01168:forced:0` discarding Obscuring Fog to encounter_discard!
+    let pw_fog = session.open_action_window("inv_roland", 11).unwrap();
+    let pw_fog_pi = match pw_fog {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let after_fog_inv = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_fog_pi.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:investigate:loc_study".into()),
+            },
+        })
+        .unwrap();
+    // Dr. Milan's `01533:reaction:0` pops in ResponseWindow after successful investigation -> pass it
+    if let InteractionStepDto::NeedInteraction { interaction, .. } = after_fog_inv {
+        let _ = session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: interaction.interaction_id,
+                payload: InteractionAnswerPayload::ResponseWindowChoice { entry_id: None },
+            })
+            .unwrap();
+    }
+    let vs_after_fog = session.view_state();
+    assert_eq!(
+        vs_after_fog.cards["c_enc_fog_1"].place, "encounter_discard",
+        "Obscuring Fog must auto-discard via 01168:forced:0 after successful investigation"
+    );
+    assert_eq!(vs_after_fog.investigators[0].clues, 1);
+
+    // 2. Universal `seq.encounter.reveal` for Dissonant Voices (01165) & Frozen in Fear (01164):
+    // Both land in threat_area_inv_roland, enforce constant rules, and discard via universal forced hooks!
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_ecache_1".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "hand_inv_roland".into(),
+        }])
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.reveal",
+            r#"{"subject":"c_enc_voices_1","investigator":"inv_roland"}"#,
+            "c_enc_voices_1",
+            "inv_roland",
+            20,
+        )
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.reveal",
+            r#"{"subject":"c_enc_frozen_1","investigator":"inv_roland"}"#,
+            "c_enc_frozen_1",
+            "inv_roland",
+            21,
+        )
+        .unwrap();
+    let vs_threats = session.view_state();
+    assert_eq!(vs_threats.cards["c_enc_voices_1"].place, "threat_area");
+    assert_eq!(vs_threats.cards["c_enc_frozen_1"].place, "threat_area");
+
+    // Advance Act 1a so Hallway/Attic/Cellar/Parlor enter play (Parlor starts unrevealed!)
+    let _ = session
+        .trigger_flow_json(
+            "seq.advance",
+            r#"{"subject":"c_act1"}"#,
+            "c_act1",
+            "inv_roland",
+            22,
+        )
+        .unwrap();
+
+    // Check Action Window:
+    // - Play Event (c_ecache_1) MUST be disabled by `forbid_play_asset_or_event` (01165:constant:0)!
+    // - Move to Parlor MUST be disabled by `forbid_move_into` (01115:constant:0 while unrevealed)!
+    // - Move to Attic MUST have `action_cost == 2` from `first_action_extra_cost` (01164:constant:0)!
+    let pw_check = session.open_action_window("inv_roland", 23).unwrap();
+    let pw_pi = match pw_check {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw_pi.payload {
+        let ecache = entries.iter().find(|e| e.card_id == "c_ecache_1").unwrap();
+        assert!(!ecache.enabled);
+        assert_eq!(ecache.disabled_reason, "forbid_play_asset_or_event");
+
+        let move_parlor = entries
+            .iter()
+            .find(|e| e.entry_id == "basic:move:loc_parlor")
+            .unwrap();
+        assert!(!move_parlor.enabled);
+        assert_eq!(move_parlor.disabled_reason, "forbid_move_into");
+
+        let move_attic = entries
+            .iter()
+            .find(|e| e.entry_id == "basic:move:loc_attic")
+            .unwrap();
+        assert_eq!(move_attic.action_cost, 2);
+    } else {
+        panic!("expected PlayerWindow payload");
+    }
+
+    // Universal `seq.investigation(step: turn_ends)` fires `01164:forced:0` (Willpower 3 vs 3, chaos 0 -> SUCCESS -> discards Frozen in Fear!)
+    let _ = session
+        .trigger_flow_json(
+            "seq.investigation",
+            r#"{"step":"turn_ends"}"#,
+            "",
+            "inv_roland",
+            30,
+        )
+        .unwrap();
+    assert_eq!(
+        session.view_state().cards["c_enc_frozen_1"].place,
+        "encounter_discard",
+        "Frozen in Fear must auto-discard via 01164:forced:0 on turn_ends"
+    );
+
+    // Universal `seq.round(step: round_ends)` fires `01165:forced:0` (discards Dissonant Voices!)
+    let _ = session
+        .trigger_flow_json("seq.round", r#"{"step":"round_ends"}"#, "", "inv_roland", 31)
+        .unwrap();
+    assert_eq!(
+        session.view_state().cards["c_enc_voices_1"].place,
+        "encounter_discard",
+        "Dissonant Voices must auto-discard via 01165:forced:0 on round_ends"
+    );
+
+    // 3. Universal `instruction` (`spawn_at`) for Flesh-Eater (01118:spawn:0):
+    // While Attic is unrevealed (Face::B), Flesh-Eater has no legal spawn -> discarded!
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_enc_flesheater_1"}"#,
+            "c_enc_flesheater_1",
+            "inv_roland",
+            40,
+        )
+        .unwrap();
+    assert_eq!(
+        session.view_state().cards["c_enc_flesheater_1"].place,
+        "encounter_discard",
+        "Flesh-Eater must discard when Attic is unrevealed via 01118:spawn:0"
+    );
+}

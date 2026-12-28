@@ -10,6 +10,8 @@
 use crate::world::{CardType, Data, GainedCharacteristic};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod loader;
+
 /// Gain / printed kind keys (stable strings in [`GainedCharacteristic::kind`]).
 pub const KIND_TRAIT: &str = "trait";
 pub const KIND_KEYWORD: &str = "keyword";
@@ -52,9 +54,30 @@ pub struct PrintedProfile {
     pub keywords: BTreeSet<String>,
     /// Skill / wild icons etc. as stable ids (`"wild"`, `"combat"`, …).
     pub icons: BTreeSet<String>,
+    /// Multiplicity-preserving skill icon counts (`"willpower"`, `"intellect"`, `"combat"`, `"agility"`, `"wild"`).
+    pub icon_counts: BTreeMap<String, i32>,
     /// Printed ability unit ids (thin: opaque strings).
     pub ability_ids: BTreeSet<String>,
     pub card_type: Option<CardType>,
+    /// True for Scenario Reference cards (`type_code == "scenario"`, e.g. `01104`, `01120`, `01142`).
+    pub is_scenario_ref: bool,
+    /// Printed resource cost (`None` for Skills, Locations, Enemies, Acts, Agendas).
+    pub cost: Option<i32>,
+    /// Initial uses `(token_kind, amount)` parsed from `Uses (N <kind>).` (e.g. `("ammo", 4)`).
+    pub uses: Option<(String, i32)>,
+    /// Location printed shroud value.
+    pub shroud: i32,
+    /// Location printed clues (per investigator).
+    pub printed_clues: i32,
+    /// Agenda printed doom threshold.
+    pub doom_threshold: i32,
+    /// Act printed clue threshold (`None` for objective-only acts).
+    pub clue_threshold: Option<i32>,
+    /// Enemy printed combat stats.
+    pub enemy_fight: i32,
+    pub enemy_evade: i32,
+    pub enemy_damage: i32,
+    pub enemy_horror: i32,
     /// Enemy Prey – instruction (① parameter; not a keyword).
     pub prey: Option<crate::prey::PreyInstruction>,
     /// Investigator printed skill values (`agility`, `combat`, …).
@@ -73,6 +96,30 @@ pub struct PrintedProfile {
     pub sanity: i32,
     /// Weakness card (subtype / ArkhamDB `is_weakness`) — not a keyword mount.
     pub is_weakness: bool,
+}
+
+impl PrintedProfile {
+    /// Total matching + wild skill icons for committing this card to a test of `skill`.
+    pub fn skill_icon_bonus(&self, skill: &str) -> i32 {
+        if !self.icon_counts.is_empty() {
+            let matching = self.icon_counts.get(skill).copied().unwrap_or(0);
+            let wild = self.icon_counts.get("wild").copied().unwrap_or(0);
+            matching + wild
+        } else if !self.icons.is_empty() {
+            let matching = i32::from(self.icons.contains(skill));
+            let wild = i32::from(self.icons.contains("wild"));
+            matching + wild
+        } else {
+            0
+        }
+    }
+
+    /// True if the card carries the printed `hunter` keyword.
+    pub fn is_hunter(&self) -> bool {
+        self.keywords
+            .iter()
+            .any(|k| k.eq_ignore_ascii_case("hunter"))
+    }
 }
 
 /// Printed experience level / pips (0 if missing).

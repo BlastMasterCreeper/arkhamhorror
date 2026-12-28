@@ -446,6 +446,7 @@ const PROMPT_LABELS: Dictionary = {
 	"commit_cards": "技能检定 · 投入手牌（ST.2）",
 	"picked_enemy": "选择目标敌人",
 	"picked_asset": "墓穴寒意 · 选择弃置的支援",
+	"advance_choice": "场景推进确认",
 	"upgrade_action": "幕间经验升级",
 	"investigation_action_window": "调查阶段 · 行动窗",
 }
@@ -465,6 +466,7 @@ const OPTION_LABELS: Dictionary = {
 	"horror": "恐惧",
 	"physical": "肉体创伤",
 	"mental": "精神创伤",
+	"advance": "花费线索 · 立即推进场景",
 	"skip": "跳过",
 }
 
@@ -788,6 +790,12 @@ static func disabled_reason_label(reason: String) -> String:
 			return "资源不足"
 		"dissonant_voices":
 			return "受「刺耳杂音」封印"
+		"forbid_play_asset_or_event":
+			return "禁止打出支援/事件"
+		"forbid_move_into":
+			return "屏障封锁：不可进入"
+		"forbid_investigate":
+			return "被封锁：不可调查"
 		"no_ammo":
 			return "无弹药"
 		"no_enemy_here":

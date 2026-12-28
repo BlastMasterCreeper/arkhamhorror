@@ -1,0 +1,298 @@
+//! Data-driven loader populating [`DefinitionTable`] (`PrintedProfile`) directly
+//! from standard ArkhamDB JSON card arrays (`data/arkhamdb/pack/core/*.json`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::{DefinitionTable, PrintedProfile};
+use crate::world::CardType;
+
+impl DefinitionTable {
+    /// Merge entries from `other` into `self` (keys in `other` overwrite existing entries).
+    pub fn merge_from(&mut self, other: DefinitionTable) {
+        for (code, profile) in other.by_id {
+            self.by_id.insert(code, profile);
+        }
+    }
+
+    /// Parse a standard ArkhamDB JSON array of card objects into `self`.
+    pub fn load_arkhamdb_json_str(&mut self, json: &str) -> Result<usize, String> {
+        let arr: Vec<Value> = serde_json::from_str(json)
+            .map_err(|e| format!("arkhamdb json parse error: {e}"))?;
+        let mut count = 0usize;
+        for item in &arr {
+            let Some(code) = item.get("code").and_then(Value::as_str) else {
+                continue;
+            };
+            if code.is_empty() {
+                continue;
+            }
+            let profile = parse_arkhamdb_card(item);
+            self.insert(code.to_string(), profile);
+            count += 1;
+        }
+        Ok(count)
+    }
+
+    /// Load every `*.json` card pack file inside `dir` (sorted deterministically).
+    pub fn load_arkhamdb_dir(&mut self, dir: &Path) -> Result<usize, String> {
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .map_err(|e| format!("read_dir {}: {e}", dir.display()))?
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|ext| ext == "json"))
+            .collect();
+        entries.sort();
+        let mut total = 0usize;
+        for path in entries {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| format!("read {}: {e}", path.display()))?;
+            if let Ok(n) = self.load_arkhamdb_json_str(&text) {
+                total += n;
+            }
+        }
+        Ok(total)
+    }
+}
+
+pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
+    let type_code = v.get("type_code").and_then(Value::as_str).unwrap_or("");
+    let is_scenario_ref = type_code == "scenario";
+    let card_type = match type_code {
+        "investigator" => Some(CardType::Investigator),
+        "asset" | "scenario" => Some(CardType::Asset),
+        "event" => Some(CardType::Event),
+        "skill" => Some(CardType::Skill),
+        "enemy" => Some(CardType::Enemy),
+        "treachery" => Some(CardType::Treachery),
+        "location" => Some(CardType::Location),
+        "act" => Some(CardType::Act),
+        "agenda" => Some(CardType::Agenda),
+        _ => None,
+    };
+
+    let title = v
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+
+    let mut traits = BTreeSet::new();
+    if let Some(raw_traits) = v.get("traits").and_then(Value::as_str) {
+        for part in raw_traits.split('.') {
+            let trimmed = part.trim();
+            if !trimmed.is_empty() {
+                traits.insert(trimmed.to_string());
+            }
+        }
+    }
+
+    let text = v.get("text").and_then(Value::as_str).unwrap_or("");
+    let keywords = parse_keywords_from_text(text);
+    let uses = parse_uses_from_text(text);
+
+    let mut skills = BTreeMap::new();
+    let mut icon_counts = BTreeMap::new();
+    let mut icons = BTreeSet::new();
+    let skill_fields = [
+        ("skill_willpower", "willpower"),
+        ("skill_intellect", "intellect"),
+        ("skill_combat", "combat"),
+        ("skill_agility", "agility"),
+        ("skill_wild", "wild"),
+    ];
+    for (json_key, stat_key) in skill_fields {
+        if let Some(val) = v.get(json_key).and_then(Value::as_i64) {
+            let n = val as i32;
+            if n > 0 {
+                if type_code == "investigator" {
+                    if stat_key != "wild" {
+                        skills.insert(stat_key.to_string(), n);
+                    }
+                } else {
+                    icon_counts.insert(stat_key.to_string(), n);
+                    icons.insert(stat_key.to_string());
+                }
+            }
+        }
+    }
+
+    let cost = v.get("cost").and_then(Value::as_i64).map(|n| n as i32);
+    let health = v.get("health").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let sanity = v.get("sanity").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let shroud = v.get("shroud").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let clues_raw = v.get("clues").and_then(Value::as_i64).map(|n| n as i32);
+    let printed_clues = if type_code == "location" {
+        clues_raw.unwrap_or(0)
+    } else {
+        0
+    };
+    let clue_threshold = if type_code == "act" {
+        clues_raw.filter(|&c| c > 0)
+    } else {
+        None
+    };
+    let doom_threshold = if type_code == "agenda" {
+        v.get("doom").and_then(Value::as_i64).unwrap_or(0) as i32
+    } else {
+        0
+    };
+    let enemy_fight = v.get("enemy_fight").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let enemy_evade = v.get("enemy_evade").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let enemy_damage = v.get("enemy_damage").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let enemy_horror = v.get("enemy_horror").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let victory = v.get("victory").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let vengeance = v.get("vengeance").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let experience = v.get("xp").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let is_weakness = v
+        .get("subtype_code")
+        .and_then(Value::as_str)
+        .is_some_and(|s| s == "weakness" || s == "basicweakness")
+        || v.get("is_weakness").and_then(Value::as_bool).unwrap_or(false);
+
+    PrintedProfile {
+        traits,
+        keywords,
+        icons,
+        icon_counts,
+        ability_ids: BTreeSet::new(),
+        card_type,
+        is_scenario_ref,
+        cost,
+        uses,
+        shroud,
+        printed_clues,
+        doom_threshold,
+        clue_threshold,
+        enemy_fight,
+        enemy_evade,
+        enemy_damage,
+        enemy_horror,
+        prey: None,
+        skills,
+        title,
+        victory,
+        vengeance,
+        experience,
+        health,
+        sanity,
+        is_weakness,
+    }
+}
+
+fn parse_keywords_from_text(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    const KNOWN: &[&str] = &[
+        "Hunter",
+        "Retaliate",
+        "Aloof",
+        "Massive",
+        "Peril",
+        "Surge",
+        "Fast",
+        "Permanent",
+        "Exceptional",
+        "Hidden",
+        "Alert",
+        "Patrol",
+    ];
+    for line in text.lines() {
+        let clean = line.replace("<b>", "").replace("</b>", "");
+        for seg in clean.split('.') {
+            let tok = seg.trim();
+            for &kw in KNOWN {
+                if tok.eq_ignore_ascii_case(kw) {
+                    out.insert(kw.to_ascii_lowercase());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn parse_uses_from_text(text: &str) -> Option<(String, i32)> {
+    let idx = text.find("Uses (")?;
+    let rest = &text[idx + 6..];
+    let end = rest.find(')')?;
+    let inner = rest[..end].trim();
+    let mut parts = inner.split_whitespace();
+    let count: i32 = parts.next()?.parse().ok()?;
+    let raw_kind = parts.next()?.to_ascii_lowercase();
+    let norm_kind = match raw_kind.as_str() {
+        "charges" => "charge".to_string(),
+        "supplies" => "supply".to_string(),
+        "secrets" => "secret".to_string(),
+        "resources" => "resource".to_string(),
+        "offerings" => "offering".to_string(),
+        "evidence" => "evidence".to_string(),
+        other => other.trim_end_matches('s').to_string(),
+    };
+    let norm_kind = if raw_kind == "ammo" {
+        "ammo".to_string()
+    } else {
+        norm_kind
+    };
+    Some((norm_kind, count))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_core_revised_json_into_printed_profiles() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("data")
+            .join("arkhamdb")
+            .join("pack")
+            .join("core")
+            .join("core_revised.json");
+        let mut defs = DefinitionTable::default();
+        let raw = std::fs::read_to_string(&path).expect("core_revised.json present");
+        let n = defs.load_arkhamdb_json_str(&raw).unwrap();
+        assert!(n >= 200, "expected >= 200 core cards, got {n}");
+
+        let roland = defs.get("01501").unwrap();
+        assert_eq!(roland.health, 9);
+        assert_eq!(roland.sanity, 5);
+        assert_eq!(roland.skills.get("combat"), Some(&4));
+
+        let pistol = defs.get("01516").unwrap();
+        assert_eq!(pistol.cost, Some(4));
+        assert_eq!(pistol.uses, Some(("ammo".into(), 4)));
+        assert_eq!(pistol.skill_icon_bonus("agility"), 1);
+        assert_eq!(pistol.skill_icon_bonus("intellect"), 0);
+
+        let hunch = defs.get("01537").unwrap();
+        assert_eq!(hunch.cost, Some(2));
+        assert_eq!(hunch.skill_icon_bonus("intellect"), 2);
+
+        let ecache = defs.get("01588").unwrap();
+        assert_eq!(ecache.cost, Some(0));
+        assert_eq!(ecache.skill_icon_bonus("intellect"), 0);
+
+        let study = defs.get("01111").unwrap();
+        assert_eq!(study.shroud, 2);
+        assert_eq!(study.printed_clues, 2);
+
+        let priest = defs.get("01116").unwrap();
+        assert_eq!(priest.enemy_fight, 4);
+        assert_eq!(priest.enemy_evade, 4);
+        assert_eq!(priest.enemy_damage, 2);
+        assert_eq!(priest.enemy_horror, 2);
+        assert!(priest.is_hunter());
+        assert!(priest.keywords.contains("retaliate"));
+
+        let scenario_ref = defs.get("01104").unwrap();
+        assert!(scenario_ref.is_scenario_ref);
+
+        let agenda1 = defs.get("01105").unwrap();
+        assert_eq!(agenda1.doom_threshold, 3);
+
+        let act1 = defs.get("01108").unwrap();
+        assert_eq!(act1.clue_threshold, Some(2));
+    }
+}

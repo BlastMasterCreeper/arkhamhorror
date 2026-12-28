@@ -10,105 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::characteristic::{DefinitionTable, PrintedProfile};
 use crate::world::{Board, Card, CardType, Data, Face, Framework, Region, RegionShape, Seat, Snapshot};
 
-/// Printed resource cost for Core / NotZ player cards.
-pub fn card_resource_cost(definition_id: &str) -> i32 {
-    match definition_id {
-        "01516" => 4, // .45 Automatic
-        "01521" => 3, // Guard Dog
-        "01533" => 4, // Dr. Milan Christopher
-        "01537" => 2, // Working a Hunch
-        "01522" => 1, // Evidence!
-        "01588" => 0, // Emergency Cache
-        "01564" => 0, // Drawn to the Flame
-        "01524" => 2, // Physical Training
-        _ => 0,
-    }
-}
-
-/// Initial uses `(token_kind, amount)` when an Asset enters play.
-pub fn asset_initial_uses(definition_id: &str) -> Option<(&'static str, i32)> {
-    match definition_id {
-        "01516" => Some(("ammo", 4)),
-        _ => None,
-    }
-}
-
-/// Number of matching + wild skill icons on a player card for committing to `skill` in ST.2.
-/// Returns 0 if the card cannot legally be committed to a test of `skill`.
-pub fn card_skill_icon_bonus(definition_id: &str, skill: &str) -> i32 {
-    let (w, i, c, a, wild) = match definition_id {
-        "01516" => (0, 0, 0, 1, 0), // .45 Automatic: Agility x1
-        "01521" => (0, 0, 1, 0, 0), // Guard Dog: Combat x1
-        "01522" => (0, 2, 0, 0, 0), // Evidence!: Intellect x2
-        "01525" => (0, 0, 1, 0, 0), // Vicious Blow: Combat x1
-        "01533" => (0, 1, 0, 0, 0), // Dr. Milan Christopher: Intellect x1
-        "01537" => (0, 2, 0, 0, 0), // Working a Hunch: Intellect x2
-        "01539" => (0, 1, 0, 0, 0), // Deduction: Intellect x1
-        "01564" => (1, 1, 0, 0, 0), // Drawn to the Flame: Willpower x1, Intellect x1
-        "01588" => (0, 0, 0, 0, 0), // Emergency Cache: no skill icons (cannot commit)
-        "01589" => (2, 0, 0, 0, 0), // Guts: Willpower x2
-        "01590" => (0, 2, 0, 0, 0), // Perception: Intellect x2
-        "01591" => (0, 0, 2, 0, 0), // Overpower: Combat x2
-        "01592" => (0, 0, 0, 2, 0), // Manual Dexterity: Agility x2
-        "01593" => (0, 0, 0, 0, 2), // Unexpected Courage: Wild x2
-        _ => (0, 0, 0, 0, 1),       // Unknown cards fallback: 1 wild icon
-    };
-    let matching = match skill {
-        "willpower" => w,
-        "intellect" => i,
-        "combat" => c,
-        "agility" => a,
-        _ => 0,
-    };
-    matching + wild
-}
-
-/// Printed enemy stats `(fight, evade, damage, horror, is_hunter)`.
-pub fn enemy_stats(definition_id: &str) -> (i32, i32, i32, i32, bool) {
-    match definition_id {
-        "01116" => (4, 4, 2, 2, true),  // Ghoul Priest (Hunter, Retaliate)
-        "01118" => (4, 1, 1, 2, false), // Flesh-Eater
-        "01119" => (3, 4, 2, 1, false), // Icy Ghoul
-        "01159" => (1, 3, 1, 0, true),  // Swarm of Rats (Hunter)
-        "01160" => (2, 2, 1, 1, false), // Ghoul Minion
-        "01161" => (3, 3, 1, 1, false), // Ravenous Ghoul
-        _ => (3, 3, 1, 1, false),
-    }
-}
-
-/// Printed location shroud value.
-pub fn location_shroud(definition_id: &str) -> i32 {
-    match definition_id {
-        "01111" => 2, // Study
-        "01112" => 1, // Hallway
-        "01113" => 1, // Attic
-        "01114" => 4, // Cellar
-        "01115" => 2, // Parlor
-        _ => 2,
-    }
-}
-
-/// Printed Agenda doom threshold.
-pub fn agenda_doom_threshold(definition_id: &str) -> i32 {
-    match definition_id {
-        "01105" => 3,  // Agenda 1a
-        "01106" => 7,  // Agenda 2a
-        "01107" => 10, // Agenda 3a
-        _ => 6,
-    }
-}
-
-/// Printed Act clue threshold (for single investigator; None = objective-only advance).
-pub fn act_clue_threshold(definition_id: &str) -> Option<i32> {
-    match definition_id {
-        "01108" => Some(2), // Act 1a: Trapped (2 per investigator)
-        "01109" => Some(3), // Act 2a: The Barrier (3 per investigator)
-        "01110" => None,    // Act 3a: Objective (defeat Ghoul Priest)
-        _ => None,
-    }
-}
-
 /// Shared printed card profiles for Night of the Zealot + Revised Core player/encounter cards.
+/// Used as an offline fallback when `data/arkhamdb/pack/core/core_revised.json` is not loaded.
 pub fn build_notz_definitions() -> DefinitionTable {
     let mut defs = DefinitionTable::default();
 
@@ -129,10 +32,95 @@ pub fn build_notz_definitions() -> DefinitionTable {
         },
     );
     defs.insert(
+        "01104",
+        PrintedProfile {
+            title: "The Gathering".into(),
+            card_type: Some(CardType::Asset),
+            is_scenario_ref: true,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01105",
+        PrintedProfile {
+            title: "What's Going On?!".into(),
+            card_type: Some(CardType::Agenda),
+            doom_threshold: 3,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01106",
+        PrintedProfile {
+            title: "Rise of the Ghouls".into(),
+            card_type: Some(CardType::Agenda),
+            doom_threshold: 7,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01107",
+        PrintedProfile {
+            title: "They're Getting Out!".into(),
+            card_type: Some(CardType::Agenda),
+            doom_threshold: 10,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01108",
+        PrintedProfile {
+            title: "Trapped".into(),
+            card_type: Some(CardType::Act),
+            clue_threshold: Some(2),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01109",
+        PrintedProfile {
+            title: "The Barrier".into(),
+            card_type: Some(CardType::Act),
+            clue_threshold: Some(3),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01110",
+        PrintedProfile {
+            title: "What Have You Done?".into(),
+            card_type: Some(CardType::Act),
+            clue_threshold: None,
+            ..PrintedProfile::default()
+        },
+    );
+    for &(code, title, shroud, clues) in &[
+        ("01111", "Study", 2, 2),
+        ("01112", "Hallway", 1, 0),
+        ("01113", "Attic", 1, 2),
+        ("01114", "Cellar", 4, 2),
+        ("01115", "Parlor", 2, 0),
+    ] {
+        defs.insert(
+            code,
+            PrintedProfile {
+                title: title.into(),
+                card_type: Some(CardType::Location),
+                shroud,
+                printed_clues: clues,
+                ..PrintedProfile::default()
+            },
+        );
+    }
+    defs.insert(
         "01516",
         PrintedProfile {
             title: ".45 Automatic".into(),
             card_type: Some(CardType::Asset),
+            cost: Some(4),
+            uses: Some(("ammo".into(), 4)),
+            icons: BTreeSet::from(["agility".into()]),
+            icon_counts: BTreeMap::from([("agility".into(), 1)]),
             traits: BTreeSet::from(["Item".into(), "Weapon".into(), "Firearm".into()]),
             ..PrintedProfile::default()
         },
@@ -142,8 +130,11 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Dr. Milan Christopher".into(),
             card_type: Some(CardType::Asset),
+            cost: Some(4),
             health: 1,
             sanity: 2,
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 1)]),
             traits: BTreeSet::from(["Ally".into(), "Miskatonic".into()]),
             ..PrintedProfile::default()
         },
@@ -153,9 +144,58 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Guard Dog".into(),
             card_type: Some(CardType::Asset),
+            cost: Some(3),
             health: 3,
             sanity: 1,
+            icons: BTreeSet::from(["combat".into()]),
+            icon_counts: BTreeMap::from([("combat".into(), 1)]),
             traits: BTreeSet::from(["Ally".into(), "Creature".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01522",
+        PrintedProfile {
+            title: "Evidence!".into(),
+            card_type: Some(CardType::Event),
+            cost: Some(1),
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 2)]),
+            traits: BTreeSet::from(["Insight".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01537",
+        PrintedProfile {
+            title: "Working a Hunch".into(),
+            card_type: Some(CardType::Event),
+            cost: Some(2),
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 2)]),
+            traits: BTreeSet::from(["Insight".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01564",
+        PrintedProfile {
+            title: "Drawn to the Flame".into(),
+            card_type: Some(CardType::Event),
+            cost: Some(0),
+            icons: BTreeSet::from(["willpower".into(), "intellect".into()]),
+            icon_counts: BTreeMap::from([("willpower".into(), 1), ("intellect".into(), 1)]),
+            traits: BTreeSet::from(["Insight".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01588",
+        PrintedProfile {
+            title: "Emergency Cache".into(),
+            card_type: Some(CardType::Event),
+            cost: Some(0),
+            traits: BTreeSet::from(["Supply".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -176,6 +216,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Ghoul Priest".into(),
             card_type: Some(CardType::Enemy),
             health: 5,
+            enemy_fight: 4,
+            enemy_evade: 4,
+            enemy_damage: 2,
+            enemy_horror: 2,
             victory: 2,
             keywords: BTreeSet::from(["hunter".into(), "retaliate".into()]),
             traits: BTreeSet::from([
@@ -193,6 +237,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Flesh-Eater".into(),
             card_type: Some(CardType::Enemy),
             health: 4,
+            enemy_fight: 4,
+            enemy_evade: 1,
+            enemy_damage: 1,
+            enemy_horror: 2,
             victory: 1,
             traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
             ..PrintedProfile::default()
@@ -204,6 +252,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Icy Ghoul".into(),
             card_type: Some(CardType::Enemy),
             health: 4,
+            enemy_fight: 3,
+            enemy_evade: 4,
+            enemy_damage: 2,
+            enemy_horror: 1,
             victory: 1,
             traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
             ..PrintedProfile::default()
@@ -215,6 +267,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Swarm of Rats".into(),
             card_type: Some(CardType::Enemy),
             health: 1,
+            enemy_fight: 1,
+            enemy_evade: 3,
+            enemy_damage: 1,
+            enemy_horror: 0,
             keywords: BTreeSet::from(["hunter".into()]),
             traits: BTreeSet::from(["Creature".into()]),
             ..PrintedProfile::default()
@@ -226,6 +282,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Ghoul Minion".into(),
             card_type: Some(CardType::Enemy),
             health: 2,
+            enemy_fight: 2,
+            enemy_evade: 2,
+            enemy_damage: 1,
+            enemy_horror: 1,
             traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
             ..PrintedProfile::default()
         },
@@ -236,6 +296,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Ravenous Ghoul".into(),
             card_type: Some(CardType::Enemy),
             health: 3,
+            enemy_fight: 3,
+            enemy_evade: 3,
+            enemy_damage: 1,
+            enemy_horror: 1,
             traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
             ..PrintedProfile::default()
         },
@@ -246,6 +310,7 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Vicious Blow".into(),
             card_type: Some(CardType::Skill),
             icons: BTreeSet::from(["combat".into()]),
+            icon_counts: BTreeMap::from([("combat".into(), 1)]),
             ..PrintedProfile::default()
         },
     );
@@ -255,6 +320,7 @@ pub fn build_notz_definitions() -> DefinitionTable {
             title: "Deduction".into(),
             card_type: Some(CardType::Skill),
             icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 1)]),
             ..PrintedProfile::default()
         },
     );
