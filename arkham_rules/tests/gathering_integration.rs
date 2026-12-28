@@ -2493,3 +2493,112 @@ fn ability_validity_dry_run_blocks_roland_evidence_hunch_at_zero_clues_and_check
         panic!("expected ResponseWindow payload");
     }
 }
+
+#[test]
+fn interactive_reveal_prompts_pause_before_encounter_settle_and_on_chaos_token_reveal() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    session.set_interactive_reveal_prompts(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // 1. Put Ancient Evils (`01166`) on top of encounter_deck and draw -> MUST pause on `encounter_reveal:c_enc_evils_1`
+    //    BEFORE placing doom on Agenda 1a!
+    {
+        let enc = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("region_encounter_deck")
+            .unwrap();
+        enc.card_ids.retain(|id| id != "c_enc_evils_1");
+        enc.card_ids.insert(0, "c_enc_evils_1".into());
+    }
+    let enc_out = session
+        .trigger_flow_json(
+            "seq.draw",
+            r#"{"amount":1,"investigator":"inv_roland","source":"encounter_deck"}"#,
+            "",
+            "inv_roland",
+            10,
+        )
+        .unwrap();
+    let enc_pi = match enc_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected encounter_reveal confirmation pause, got {other:?}"),
+    };
+    assert_eq!(enc_pi.prompt, "encounter_reveal:c_enc_evils_1");
+    assert_eq!(
+        session.view_state().cards["c_agenda1"]
+            .tokens
+            .get("doom")
+            .copied()
+            .unwrap_or(0),
+        0,
+        "Doom must NOT be placed before player confirms encounter_reveal!"
+    );
+
+    // Confirm encounter_reveal -> Ancient Evils settles, places 1 doom, and discards to encounter_discard!
+    let enc_done = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: enc_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("resolve".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(enc_done, InteractionStepDto::Resolved { .. }));
+    let vs_evils = session.view_state();
+    assert_eq!(vs_evils.cards["c_agenda1"].tokens.get("doom").copied(), Some(1));
+    assert_eq!(vs_evils.cards["c_enc_evils_1"].place, "encounter_discard");
+
+    // 2. Investigate Study with forced `elder_sign` chaos token -> pauses on `chaos_token_reveal`
+    //    with revealed token still visible in chaos_bag and structured `last_chaos_reveal` JSON!
+    session.snapshot_mut().data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::symbol(
+        "tok_es",
+        "eldersign",
+    )];
+    let st_out = session
+        .trigger_flow_json(
+            "seq.skill_test",
+            r#"{"skill":"intellect","difficulty":2,"investigator":"inv_roland","test_kind":"investigation"}"#,
+            "loc_study",
+            "inv_roland",
+            20,
+        )
+        .unwrap();
+    let chaos_pi = match st_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected chaos_token_reveal confirmation pause, got {other:?}"),
+    };
+    assert_eq!(chaos_pi.prompt, "chaos_token_reveal");
+    let vs_mid = session.view_state();
+    assert_eq!(vs_mid.chaos_bag.revealed_tokens, vec!["eldersign"]);
+    let reveal_json: serde_json::Value =
+        serde_json::from_str(vs_mid.remembered.get("last_chaos_reveal").unwrap()).unwrap();
+    assert_eq!(reveal_json["token"], "elder_sign");
+    assert_eq!(reveal_json["success"], true);
+    assert_eq!(reveal_json["modified"], 5); // base 3 + Roland elder_sign (+2 clues at Study) = 5!
+
+    // Confirm chaos_token_reveal -> finishes ST.8 cleanup & returns elder_sign to bag!
+    let chaos_done = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: chaos_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("continue".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(chaos_done, InteractionStepDto::Resolved { .. }));
+    assert!(session.view_state().chaos_bag.revealed_tokens.is_empty());
+}

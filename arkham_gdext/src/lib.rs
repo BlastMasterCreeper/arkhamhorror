@@ -145,6 +145,12 @@ impl RulesBridge {
         self.session.set_interactive_skill_tests(enabled);
     }
 
+    /// Enable interactive confirmation buffers on Encounter/Weakness draw & Chaos Token reveal.
+    #[func]
+    fn set_interactive_reveal_prompts(&mut self, enabled: bool) {
+        self.session.set_interactive_reveal_prompts(enabled);
+    }
+
     /// Set RNG mode (`"fixed_per_save"` or `"full_random"`).
     #[func]
     fn set_rng_mode(&mut self, mode: GString) -> bool {

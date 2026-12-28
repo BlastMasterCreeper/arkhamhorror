@@ -529,6 +529,7 @@ const PROMPT_LABELS: Dictionary = {
 	"attack_order": "敌军阶段 · 选择率先攻击的敌人",
 	"mulligan_cards": "起始手牌调度（Mulligan）",
 	"commit_cards": "技能检定 · 投入手牌（ST.2）",
+	"chaos_token_reveal": "揭示混乱标记（ST.3）",
 	"picked_enemy": "选择目标敌人",
 	"picked_asset": "地窖寒风 · 选择弃置的支援",
 	"advance_choice": "场景推进确认",
@@ -919,6 +920,8 @@ static func prompt_label(prompt: String) -> String:
 		return "玩家窗口 · %s" % prompt.trim_prefix("player_window:")
 	if prompt.begins_with("path_choice:"):
 		return "选择打出路径 · %s" % prompt.trim_prefix("path_choice:")
+	if prompt.begins_with("encounter_reveal:"):
+		return "遭遇牌揭示"
 	return prompt
 
 

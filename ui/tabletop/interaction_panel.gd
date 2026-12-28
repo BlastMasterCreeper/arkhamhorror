@@ -53,6 +53,21 @@ func _ready() -> void:
 	clear_request()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or _current_request.is_empty():
+		return
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			var prompt: String = str(_current_request.get("prompt", ""))
+			if prompt == "chaos_token_reveal":
+				_emit_answer({"kind": "picked_option", "option_id": "continue"})
+				get_viewport().set_input_as_handled()
+			elif prompt.begins_with("encounter_reveal:"):
+				_emit_answer({"kind": "picked_option", "option_id": "resolve"})
+				get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	if _deadline_total_sec <= 0.0 or _current_request.is_empty():
 		return
@@ -125,6 +140,10 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 		"pick_option":
 			if prompt == "picked_difficulty":
 				_build_difficulty_cover(payload)
+			elif prompt == "chaos_token_reveal":
+				_build_chaos_reveal_modal()
+			elif prompt.begins_with("encounter_reveal:"):
+				_build_encounter_reveal_modal(prompt.trim_prefix("encounter_reveal:"))
 			else:
 				_build_story_option_modal(prompt, payload)
 		"pick_entities":
@@ -197,7 +216,7 @@ func _mount_modal(top_dock: bool) -> void:
 	_modal_panel.custom_minimum_size = Vector2(680, 0) if top_dock else Vector2(640, 0)
 
 
-func _build_header_strip(badge_text: String, title_text: String, subtitle_text: String = "") -> void:
+func _build_header_strip(badge_text: String, title_text: String, subtitle_text: String = "", show_timeout_btn: bool = true) -> void:
 	var hdr: HBoxContainer = HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 10)
 	_modal_vbox.add_child(hdr)
@@ -212,10 +231,11 @@ func _build_header_strip(badge_text: String, title_text: String, subtitle_text: 
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title_lbl)
 
-	var timeout_btn: Button = _styled_button("默认 / 跳过", Color(0.18, 0.20, 0.26), Color(0.46, 0.50, 0.60))
-	timeout_btn.add_theme_font_size_override("font_size", 11)
-	timeout_btn.pressed.connect(func() -> void: timeout_requested.emit())
-	hdr.add_child(timeout_btn)
+	if show_timeout_btn:
+		var timeout_btn: Button = _styled_button("默认 / 跳过", Color(0.18, 0.20, 0.26), Color(0.46, 0.50, 0.60))
+		timeout_btn.add_theme_font_size_override("font_size", 11)
+		timeout_btn.pressed.connect(func() -> void: timeout_requested.emit())
+		hdr.add_child(timeout_btn)
 
 	if subtitle_text != "":
 		var sub: Label = Label.new()
@@ -301,6 +321,375 @@ func _build_difficulty_cover(payload: Dictionary) -> void:
 			_emit_answer({"kind": "picked_option", "option_id": oid})
 		)
 		opts_col.add_child(card_btn)
+
+
+# =============================================================================
+# Case A2: Encounter / Weakness Draw Confirmation Buffer Modal
+# =============================================================================
+
+func _build_encounter_reveal_modal(card_id: String) -> void:
+	_modal_panel.custom_minimum_size = Vector2(740, 0)
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
+	var cinfo: Dictionary = cards_dict.get(card_id, {}) as Dictionary
+	var def_id: String = str(cinfo.get("definition_id", ""))
+	var raw_type: String = str(cinfo.get("card_type", ""))
+	var title: String = TabletopCatalog.card_title(def_id, card_id, false)
+	var en_title: String = TabletopCatalog.card_en_title(def_id)
+	var type_lbl: String = TabletopCatalog.card_type_label(def_id, raw_type)
+	var is_enemy: bool = (raw_type == "enemy")
+	var is_weak: bool = def_id in ["01507", "01596", "01597", "01598", "01599", "01600"]
+
+	var badge_icon: String = "mythos" if is_weak else "skull"
+	var badge_txt: String = "弱点揭示" if is_weak else ("遭遇敌人" if is_enemy else "遭遇牌揭示")
+	var accent_col: Color = Color(0.88, 0.42, 0.34) if is_enemy else (Color(0.86, 0.56, 0.24) if is_weak else Color(0.76, 0.34, 0.56))
+
+	var hdr: HBoxContainer = HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	_modal_vbox.add_child(hdr)
+
+	var badge_p: PanelContainer = PanelContainer.new()
+	var bs: StyleBoxFlat = StyleBoxFlat.new()
+	bs.bg_color = Color(0.30, 0.11, 0.16)
+	bs.border_color = accent_col
+	bs.set_border_width_all(1)
+	bs.set_corner_radius_all(10)
+	bs.content_margin_left = 10
+	bs.content_margin_right = 10
+	bs.content_margin_top = 4
+	bs.content_margin_bottom = 4
+	badge_p.add_theme_stylebox_override("panel", bs)
+	var bh: HBoxContainer = HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 6)
+	badge_p.add_child(bh)
+	bh.add_child(ArkhamIcons.make_icon_label(badge_icon, 16, accent_col.lightened(0.25)))
+	var bl: Label = Label.new()
+	bl.text = badge_txt
+	bl.add_theme_font_size_override("font_size", 13)
+	bl.modulate = Color(0.98, 0.90, 0.84)
+	bh.add_child(bl)
+	hdr.add_child(badge_p)
+
+	var title_lbl: Label = Label.new()
+	title_lbl.text = "%s  ·  %s" % [title, type_lbl]
+	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.modulate = Color(0.98, 0.94, 0.86)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title_lbl)
+
+	var sub_lbl: Label = Label.new()
+	sub_lbl.text = "你刚刚抽到了这张牌，请先确认牌面信息，再结算其显现或生成效果。"
+	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.modulate = Color(0.76, 0.80, 0.86)
+	_modal_vbox.add_child(sub_lbl)
+
+	_deadline_bar = ProgressBar.new()
+	_deadline_bar.visible = false
+	_modal_vbox.add_child(_deadline_bar)
+	_error_label = Label.new()
+	_error_label.visible = false
+	_modal_vbox.add_child(_error_label)
+
+	var split: HBoxContainer = HBoxContainer.new()
+	split.add_theme_constant_override("separation", 20)
+	_modal_vbox.add_child(split)
+
+	var cw: CardWidget = CardWidget.new()
+	cw.hover_scale = 1.03
+	split.add_child(cw)
+	cw.setup(card_id, def_id, _art_cache, Vector2(214, 298), false, false)
+	cw.set_visual_flags(true, accent_col, false, false)
+	_wire_card_hover(cw)
+	cw.pivot_offset = Vector2(107, 149)
+	cw.scale = Vector2(0.86, 0.86)
+	var pop_tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop_tw.tween_property(cw, "scale", Vector2.ONE, 0.24)
+
+	var info_col: VBoxContainer = VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override("separation", 8)
+	split.add_child(info_col)
+
+	if en_title != "":
+		var en_lbl: Label = Label.new()
+		en_lbl.text = en_title
+		en_lbl.add_theme_font_size_override("font_size", 12)
+		en_lbl.modulate = Color(0.62, 0.66, 0.74)
+		info_col.add_child(en_lbl)
+
+	var body_panel: PanelContainer = PanelContainer.new()
+	body_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var bps: StyleBoxFlat = StyleBoxFlat.new()
+	bps.bg_color = Color(0.05, 0.065, 0.09, 0.92)
+	bps.border_color = Color(0.28, 0.30, 0.38, 0.82)
+	bps.set_border_width_all(1)
+	bps.set_corner_radius_all(8)
+	bps.content_margin_left = 14
+	bps.content_margin_right = 14
+	bps.content_margin_top = 12
+	bps.content_margin_bottom = 12
+	body_panel.add_theme_stylebox_override("panel", bps)
+	info_col.add_child(body_panel)
+
+	var body_rt: RichTextLabel = RichTextLabel.new()
+	body_rt.bbcode_enabled = true
+	body_rt.fit_content = true
+	body_rt.scroll_active = true
+	body_rt.custom_minimum_size = Vector2(400, 190)
+	body_rt.add_theme_font_size_override("normal_font_size", 14)
+	body_rt.add_theme_color_override("default_color", Color(0.92, 0.91, 0.86))
+	var full_text: String = TabletopCatalog.card_text(def_id, false)
+	body_rt.text = full_text if full_text != "" else "（准备结算卡牌效果）"
+	body_panel.add_child(body_rt)
+
+	var footer: HBoxContainer = HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 12)
+	_modal_vbox.add_child(footer)
+
+	var btn_label: String = "确认遭遇 · 生成敌人（空格 / 回车）" if is_enemy else "确认遭遇 · 结算显现（空格 / 回车）"
+	var ok_btn: Button = _styled_button(btn_label, Color(0.52, 0.22, 0.16) if is_enemy else Color(0.46, 0.30, 0.12), accent_col.lightened(0.18))
+	ok_btn.custom_minimum_size = Vector2(310, 44)
+	ok_btn.add_theme_font_size_override("font_size", 14)
+	ok_btn.pressed.connect(func() -> void:
+		_emit_answer({"kind": "picked_option", "option_id": "resolve"})
+	)
+	footer.add_child(ok_btn)
+
+
+# =============================================================================
+# Case A3: Chaos Token Reveal Dramatic Stage (with arkham_icon3.ttf Vector Coin!)
+# =============================================================================
+
+func _build_chaos_reveal_modal() -> void:
+	_modal_panel.custom_minimum_size = Vector2(700, 0)
+	var rem: Dictionary = _current_view.get("remembered", {}) as Dictionary
+	var raw_json: String = str(rem.get("last_chaos_reveal", ""))
+	var info: Dictionary = {}
+	if raw_json != "":
+		var parsed: Variant = JSON.parse_string(raw_json)
+		if parsed is Dictionary:
+			info = parsed as Dictionary
+
+	var tok_str: String = str(info.get("token", "0"))
+	var skill_raw: String = str(info.get("skill", "intellect"))
+	var test_kind: String = str(info.get("test_kind", "skill_test"))
+	var base_skill: int = int(info.get("base_skill", 0))
+	var commit_bonus: int = int(info.get("commit_bonus", 0))
+	var extra_skill: int = int(info.get("extra_skill", 0))
+	var chaos_mod: int = int(info.get("chaos_modifier", 0))
+	var modified: int = int(info.get("modified", 0))
+	var difficulty: int = int(info.get("difficulty", 0))
+	var success: bool = bool(info.get("success", false))
+	var auto_fail: bool = bool(info.get("auto_fail", false))
+	var fail_by: int = int(info.get("fail_by", 0))
+	var src_cid: String = str(info.get("source_card_id", ""))
+
+	var meta: Dictionary = TabletopCatalog.chaos_token_meta(tok_str)
+	var tok_bg: Color = meta.get("bg", Color(0.24, 0.24, 0.30)) as Color
+	var tok_border: Color = meta.get("border", Color(0.76, 0.72, 0.62)) as Color
+	var tok_name: String = str(meta.get("name", tok_str))
+	var use_icon_font: bool = bool(meta.get("use_icon_font", false))
+	var tok_glyph: String = str(meta.get("glyph", tok_str))
+
+	var test_zh: String = _test_kind_zh(test_kind)
+	var skill_zh: String = TabletopCatalog.skill_zh(skill_raw)
+	var src_title: String = TabletopCatalog.entity_title(src_cid, _current_view) if src_cid != "" else ""
+	var hdr_title: String = "%s · %s检定" % [test_zh, skill_zh]
+	if src_title != "" and src_title != src_cid:
+		hdr_title += "（%s）" % src_title
+	_build_header_strip("ST.3 揭示混乱标记", hdr_title, "", false)
+
+	var stage: HBoxContainer = HBoxContainer.new()
+	stage.add_theme_constant_override("separation", 24)
+	stage.alignment = BoxContainer.ALIGNMENT_CENTER
+	_modal_vbox.add_child(stage)
+
+	# Left: Giant 120x120 Circular Chaos Coin rendered with arkham_icon3.ttf!
+	var coin_col: VBoxContainer = VBoxContainer.new()
+	coin_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	coin_col.add_theme_constant_override("separation", 6)
+	stage.add_child(coin_col)
+
+	var coin: PanelContainer = PanelContainer.new()
+	coin.custom_minimum_size = Vector2(120, 120)
+	var cs: StyleBoxFlat = StyleBoxFlat.new()
+	cs.bg_color = tok_bg
+	cs.border_color = tok_border
+	cs.set_border_width_all(4)
+	cs.set_corner_radius_all(60)
+	cs.shadow_size = 18
+	cs.shadow_color = Color(tok_border.r, tok_border.g, tok_border.b, 0.45)
+	coin.add_theme_stylebox_override("panel", cs)
+	coin_col.add_child(coin)
+
+	var coin_lbl: Label = Label.new()
+	coin_lbl.text = tok_glyph
+	coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coin_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coin_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if use_icon_font:
+		var f: Font = ArkhamIcons.icon_font()
+		if f != null:
+			coin_lbl.add_theme_font_override("font", f)
+		coin_lbl.add_theme_font_size_override("font_size", 62)
+	else:
+		coin_lbl.add_theme_font_size_override("font_size", 42)
+	coin_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92))
+	coin.add_child(coin_lbl)
+
+	coin.pivot_offset = Vector2(60, 60)
+	coin.scale = Vector2(0.45, 0.45)
+	var coin_tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	coin_tw.tween_property(coin, "scale", Vector2.ONE, 0.28)
+
+	var coin_cap: Label = Label.new()
+	coin_cap.text = tok_name
+	coin_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_cap.add_theme_font_size_override("font_size", 14)
+	coin_cap.modulate = tok_border.lightened(0.22)
+	coin_col.add_child(coin_cap)
+
+	var right_col: VBoxContainer = VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	right_col.add_theme_constant_override("separation", 10)
+	stage.add_child(right_col)
+
+	var headline_rt: RichTextLabel = RichTextLabel.new()
+	headline_rt.bbcode_enabled = true
+	headline_rt.fit_content = true
+	headline_rt.scroll_active = false
+	headline_rt.add_theme_font_size_override("normal_font_size", 18)
+	var tok_inline: String = ArkhamIcons.bb(tok_str, 22) if use_icon_font else "[b][color=#f4df9a]%s[/color][/b]" % tok_glyph
+	headline_rt.text = "抽出标记：%s  [b]%s[/b]" % [tok_inline, tok_name]
+	right_col.add_child(headline_rt)
+
+	var eq_panel: PanelContainer = PanelContainer.new()
+	var eqs: StyleBoxFlat = StyleBoxFlat.new()
+	eqs.bg_color = Color(0.05, 0.07, 0.10, 0.94)
+	eqs.border_color = Color(0.30, 0.34, 0.44, 0.85)
+	eqs.set_border_width_all(1)
+	eqs.set_corner_radius_all(8)
+	eqs.content_margin_left = 14
+	eqs.content_margin_right = 14
+	eqs.content_margin_top = 10
+	eqs.content_margin_bottom = 10
+	eq_panel.add_theme_stylebox_override("panel", eqs)
+	right_col.add_child(eq_panel)
+
+	var eq_rt: RichTextLabel = RichTextLabel.new()
+	eq_rt.bbcode_enabled = true
+	eq_rt.fit_content = true
+	eq_rt.scroll_active = false
+	eq_rt.add_theme_font_size_override("normal_font_size", 15)
+	var sk_bb: String = ArkhamIcons.bb(skill_raw, 18)
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append("%s %s [b]%d[/b]" % [sk_bb, skill_zh, base_skill])
+	if commit_bonus != 0:
+		parts.append("投入 [color=#f2d16b][b]+%d[/b][/color]" % commit_bonus)
+	if extra_skill != 0:
+		var es_sign: String = "+%d" % extra_skill if extra_skill > 0 else str(extra_skill)
+		var es_col: String = "#7de8a2" if extra_skill > 0 else "#f48880"
+		parts.append("效果修正 [color=%s][b]%s[/b][/color]" % [es_col, es_sign])
+	if auto_fail:
+		parts.append("混乱 %s [color=#ff6a62][b](归零)[/b][/color]" % ArkhamIcons.bb("auto_fail", 18))
+	elif not use_icon_font:
+		var cm_s: String = "+%d" % chaos_mod if chaos_mod > 0 else str(chaos_mod)
+		var cm_col: String = "#7de8a2" if chaos_mod >= 0 else "#f4a878"
+		parts.append("混乱 [color=%s][b]%s[/b][/color]" % [cm_col, cm_s])
+	else:
+		parts.append("混乱 %s" % ArkhamIcons.bb(tok_str, 18))
+
+	var eq_str: String = "  +  ".join(parts)
+	eq_str += "\n总计 [b][font_size=18]%d[/font_size][/b]   VS   难度 [b][font_size=18]%d[/font_size][/b]" % [modified, difficulty]
+	eq_rt.text = eq_str
+	eq_panel.add_child(eq_rt)
+
+	var sym_note: String = _chaos_symbol_effect_bbcode(tok_str)
+	if sym_note != "":
+		var note_rt: RichTextLabel = RichTextLabel.new()
+		note_rt.bbcode_enabled = true
+		note_rt.fit_content = true
+		note_rt.scroll_active = false
+		note_rt.add_theme_font_size_override("normal_font_size", 13)
+		note_rt.add_theme_color_override("default_color", Color(0.84, 0.82, 0.74))
+		note_rt.text = sym_note
+		right_col.add_child(note_rt)
+
+	var verdict_p: PanelContainer = PanelContainer.new()
+	var vs_box: StyleBoxFlat = StyleBoxFlat.new()
+	vs_box.bg_color = Color(0.10, 0.28, 0.18, 0.96) if success else Color(0.34, 0.10, 0.12, 0.96)
+	vs_box.border_color = Color(0.46, 0.92, 0.64) if success else Color(0.98, 0.40, 0.36)
+	vs_box.set_border_width_all(2)
+	vs_box.set_corner_radius_all(8)
+	vs_box.content_margin_left = 14
+	vs_box.content_margin_right = 14
+	vs_box.content_margin_top = 8
+	vs_box.content_margin_bottom = 8
+	verdict_p.add_theme_stylebox_override("panel", vs_box)
+	right_col.add_child(verdict_p)
+
+	var verdict_rt: RichTextLabel = RichTextLabel.new()
+	verdict_rt.bbcode_enabled = true
+	verdict_rt.fit_content = true
+	verdict_rt.scroll_active = false
+	verdict_rt.add_theme_font_size_override("normal_font_size", 16)
+	if success:
+		verdict_rt.text = "[center][color=#7ef2a6][b]✔ 检定成功！（%d ≥ %d）[/b][/color][/center]" % [modified, difficulty]
+	elif auto_fail:
+		verdict_rt.text = "[center]%s [color=#ff726a][b]自动失败！（差 %d 点）[/b][/color][/center]" % [ArkhamIcons.bb("auto_fail", 19), fail_by]
+	else:
+		verdict_rt.text = "[center][color=#ff8a80][b]✘ 检定失败（差 %d 点）[/b][/color][/center]" % fail_by
+	verdict_p.add_child(verdict_rt)
+
+	var footer: HBoxContainer = HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	_modal_vbox.add_child(footer)
+
+	var ok_btn: Button = _styled_button(
+		"▶ 确认结果并继续（空格 / 回车）",
+		Color(0.16, 0.44, 0.32) if success else Color(0.46, 0.22, 0.18),
+		Color(0.50, 0.92, 0.68) if success else Color(0.94, 0.50, 0.44)
+	)
+	ok_btn.custom_minimum_size = Vector2(300, 42)
+	ok_btn.add_theme_font_size_override("font_size", 14)
+	ok_btn.pressed.connect(func() -> void:
+		_emit_answer({"kind": "picked_option", "option_id": "continue"})
+	)
+	footer.add_child(ok_btn)
+
+
+func _test_kind_zh(kind_s: String) -> String:
+	match kind_s:
+		"investigation":
+			return "调查"
+		"attack", "fight":
+			return "攻击"
+		"evasion_attempt", "evade":
+			return "躲避"
+		"parley":
+			return "谈判"
+		_:
+			return "技能"
+
+
+func _chaos_symbol_effect_bbcode(tok_str: String) -> String:
+	match tok_str:
+		"auto_fail", "autofail":
+			return "%s [b]自动失败[/b]：修正后技能值视为 0，本次检定自动失败。" % ArkhamIcons.bb("auto_fail", 15)
+		"elder_sign", "eldersign":
+			return "%s [b]罗兰旧印效果[/b]：+X，X 等于你所在地点的线索数量。" % ArkhamIcons.bb("elder_sign", 15)
+		"skull":
+			return "%s [b]骷髅效果[/b]：-X，X 等于你所在地点的食尸鬼敌人数量。" % ArkhamIcons.bb("skull", 15)
+		"cultist":
+			return "%s [b]异教徒效果[/b]：-1。若你失败，受到 1 点[horror]恐惧。" % ArkhamIcons.bb("cultist", 15)
+		"tablet":
+			return "%s [b]石板效果[/b]：-2。若你所在地有食尸鬼敌人，受到 1 点[damage]伤害。" % ArkhamIcons.bb("tablet", 15)
+		"elder_thing":
+			return "%s [b]古神效果[/b]：触发当前剧本参考卡上的古神符号效果。" % ArkhamIcons.bb("elder_thing", 15)
+		_:
+			return ""
 
 
 # =============================================================================

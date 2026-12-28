@@ -130,6 +130,7 @@ enum SkillTestRuntimePhase {
     AfterSt1Inserts,
     St2CommitWindow,
     RevealAndSymbols,
+    DetermineSuccessAndPrompt,
     DetermineSuccessAfterWindow,
     St7Inserts,
     St7AfterWindow,
@@ -157,6 +158,10 @@ enum PendingSuspension {
     SkillTestCommit {
         request: InteractionRequest,
     },
+    /// Player confirmation pause (Encounter/Weakness Reveal buffer & Chaos Token Reveal banner).
+    ConfirmAck {
+        request: InteractionRequest,
+    },
     SlotDiscard {
         inv_id: String,
         board: crate::slot::SlotBoard,
@@ -181,6 +186,9 @@ pub struct IrExecState {
     /// When true, EVERY `seq.skill_test` (including Treachery Revelations & .45 Automatic)
     /// pauses at ST.2 to let the player commit hand cards.
     pub interactive_skill_tests: bool,
+    /// When true, pauses with a confirmation prompt right when an Encounter/Weakness card is drawn
+    /// (before Revelation/Spawn settles) and right after a Chaos Token is revealed (before ST.7/ST.8).
+    pub interactive_reveal_prompts: bool,
     /// Dry-run flags used by `check_ability_validity` (L6 cost payable & L7 effect potential).
     dry_run_mode: bool,
     dry_run_checking_costs: bool,
@@ -241,6 +249,7 @@ impl IrExecState {
             pending: None,
             used_limits: BTreeMap::new(),
             interactive_skill_tests: false,
+            interactive_reveal_prompts: false,
             dry_run_mode: false,
             dry_run_checking_costs: false,
             dry_run_aborted: false,
@@ -285,6 +294,7 @@ impl IrExecState {
             used_limits: BTreeMap::new(),
             current_flow_id: String::new(),
             interactive_skill_tests: false,
+            interactive_reveal_prompts: false,
             dry_run_mode: false,
             dry_run_checking_costs: false,
             dry_run_aborted: false,
@@ -322,6 +332,7 @@ impl IrExecState {
             used_limits: BTreeMap::new(),
             current_flow_id: String::new(),
             interactive_skill_tests: false,
+            interactive_reveal_prompts: false,
             dry_run_mode: false,
             dry_run_checking_costs: false,
             dry_run_aborted: false,
@@ -342,6 +353,7 @@ impl IrExecState {
             used_limits: BTreeMap::new(),
             current_flow_id: String::new(),
             interactive_skill_tests: false,
+            interactive_reveal_prompts: false,
             dry_run_mode: true,
             dry_run_checking_costs: checking_costs,
             dry_run_aborted: false,
@@ -383,6 +395,7 @@ impl IrExecState {
             | PendingSuspension::ResponseWindow { request, .. }
             | PendingSuspension::DealAssign { request, .. }
             | PendingSuspension::SkillTestCommit { request }
+            | PendingSuspension::ConfirmAck { request }
             | PendingSuspension::SlotDiscard { request, .. } => request,
         })
     }
@@ -426,6 +439,7 @@ impl IrExecState {
             | PendingSuspension::ResponseWindow { request, .. }
             | PendingSuspension::DealAssign { request, .. }
             | PendingSuspension::SkillTestCommit { request }
+            | PendingSuspension::ConfirmAck { request }
             | PendingSuspension::SlotDiscard { request, .. } => request,
         };
         validate_answer(req, answer)?;
@@ -592,6 +606,9 @@ impl IrExecState {
                     self.trace
                         .push(format!("st2_commit:{}", entity_ids.join(",")));
                 }
+            }
+            PendingSuspension::ConfirmAck { request } => {
+                self.trace.push(format!("confirm_ack:{}", request.prompt));
             }
             PendingSuspension::SlotDiscard { inv_id, .. } => {
                 if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
@@ -3003,20 +3020,37 @@ impl IrExecState {
                 if flow_id == "seq.advance" && forced.iter().any(|h| h.ability_id != "framework:agenda_advance") {
                     forced.retain(|h| h.ability_id != "framework:agenda_advance");
                 }
-                // Log encounter draw when `framework:resolve_drawn` runs on an encounter card
+                // Log encounter draw & optionally pause for player reveal confirmation BEFORE Revelation/Spawn settles!
+                let mut pending_encounter_reveal: Option<(String, String)> = None;
                 if flow_id == "seq.draw" && step == Some("resolve_drawn") {
                     if let Some(cid) = self.env.step_env.get("subject").and_then(IrVal::as_str) {
                         if let Some(c) = snap.data.board.cards.get(cid) {
-                            if matches!(c.card_type, CardType::Enemy | CardType::Treachery)
+                            let is_enc_or_rev = matches!(c.card_type, CardType::Enemy | CardType::Treachery)
+                                || crate::characteristic::is_weakness(snap, defs, cid)
                                 || corpus
                                     .for_card(&c.definition_id)
                                     .into_iter()
-                                    .any(|a| a.ability_kind == "revelation")
-                            {
+                                    .any(|a| a.ability_kind == "revelation");
+                            if is_enc_or_rev {
                                 snap.data.facts.chronicle.log.push(LogEntry {
                                     text: format!("抽取遭遇牌：{}", c.definition_id),
                                     round: snap.data.framework.round,
                                 });
+                                if self.interactive_reveal_prompts
+                                    && !self.dry_run_mode
+                                    && mode == AutoChoiceMode::Ask
+                                {
+                                    let inv_id = self
+                                        .env
+                                        .step_env
+                                        .get("investigator")
+                                        .and_then(IrVal::as_str)
+                                        .map(ToString::to_string)
+                                        .unwrap_or_else(|| {
+                                            snap.data.framework.lead_investigator_id.clone()
+                                        });
+                                    pending_encounter_reveal = Some((cid.to_string(), inv_id));
+                                }
                             }
                         }
                     }
@@ -3046,6 +3080,27 @@ impl IrExecState {
                     self.push_forced_hooks(snap, corpus, forced);
                 } else if !body.is_empty() {
                     self.frames.push(IrFrame::Seq(body.into()));
+                }
+                if let Some((cid, inv_id)) = pending_encounter_reveal {
+                    let pi_id = self.alloc_pi_id("encounter_reveal");
+                    let req = InteractionRequest {
+                        interaction_id: pi_id,
+                        decider_id: inv_id,
+                        prompt: format!("encounter_reveal:{cid}"),
+                        bind_key: String::new(),
+                        deadline_ms: None,
+                        always_prompt: true,
+                        payload: InteractionPayload::PickOption {
+                            options: vec![OptionChoiceDto {
+                                option_id: "resolve".into(),
+                                label: "确认并结算".into(),
+                                enabled: true,
+                            }],
+                            optional: false,
+                            default_option_id: "resolve".into(),
+                        },
+                    };
+                    self.pending = Some(PendingSuspension::ConfirmAck { request: req });
                 }
             }
         }
@@ -3277,9 +3332,9 @@ impl IrExecState {
                 }
                 self.trace.push(format!("chaos_reveal:{tok_kind}"));
 
-                // Next phase determines success after symbol hooks execute
+                // Next phase determines success after symbol hooks execute (and optionally pauses to display the revealed chaos token!)
                 self.frames.push(IrFrame::SkillTestStep {
-                    phase: SkillTestRuntimePhase::DetermineSuccessAfterWindow,
+                    phase: SkillTestRuntimePhase::DetermineSuccessAndPrompt,
                     inserts,
                     env_backup,
                 });
@@ -3297,9 +3352,9 @@ impl IrExecState {
                 );
                 self.push_forced_hooks(snap, corpus, sym_hooks);
             }
-            SkillTestRuntimePhase::DetermineSuccessAfterWindow => {
+            SkillTestRuntimePhase::DetermineSuccessAndPrompt => {
                 // Compute modified skill (base + committed cards + folded skill_value + typed skill modifiers + chaos)
-                let (inv_id, skill_key, base_skill, commit_bonus, difficulty, chaos_mod, auto_fail, tok_label) = {
+                let (inv_id, source_card_id, skill_key, base_skill, commit_bonus, difficulty, chaos_mod, auto_fail, tok_label) = {
                     let st = snap.run.skill_tests.last().unwrap();
                     let tok_ref = snap.data.chaos_bag.revealed.last();
                     let tok_auto_fail =
@@ -3332,6 +3387,7 @@ impl IrExecState {
                         .sum();
                     (
                         st.investigator_id.clone(),
+                        st.source_card_id.clone(),
                         st.skill.clone(),
                         st.base_skill,
                         commit_icon_sum,
@@ -3390,6 +3446,26 @@ impl IrExecState {
                 let summary = format!(
                     "{test_kind_label} · {skill_key} 基础{base_skill} 投入+{commit_bonus} 修正{extra_skill:+} 混乱[{tok_label}] → 总计 {modified} vs 难度 {difficulty} · {verdict}"
                 );
+                let reveal_payload = serde_json::json!({
+                    "token": tok_label,
+                    "chaos_modifier": chaos_mod,
+                    "extra_skill": extra_skill,
+                    "skill": skill_key,
+                    "test_kind": test_kind_label,
+                    "source_card_id": source_card_id,
+                    "base_skill": base_skill,
+                    "commit_bonus": commit_bonus,
+                    "modified": modified,
+                    "difficulty": difficulty,
+                    "success": success,
+                    "auto_fail": auto_fail,
+                    "fail_by": fail_by,
+                });
+                snap.data
+                    .facts
+                    .chronicle
+                    .remembered
+                    .insert("last_chaos_reveal".into(), reveal_payload.to_string());
                 snap.data
                     .facts
                     .chronicle
@@ -3402,6 +3478,38 @@ impl IrExecState {
                 self.trace
                     .push(format!("st_result:success={success},mod={modified},diff={difficulty}"));
 
+                self.frames.push(IrFrame::SkillTestStep {
+                    phase: SkillTestRuntimePhase::DetermineSuccessAfterWindow,
+                    inserts,
+                    env_backup,
+                });
+
+                if self.interactive_reveal_prompts
+                    && !self.dry_run_mode
+                    && mode == AutoChoiceMode::Ask
+                {
+                    let pi_id = self.alloc_pi_id("chaos_reveal");
+                    let req = InteractionRequest {
+                        interaction_id: pi_id,
+                        decider_id: inv_id,
+                        prompt: "chaos_token_reveal".into(),
+                        bind_key: String::new(),
+                        deadline_ms: None,
+                        always_prompt: true,
+                        payload: InteractionPayload::PickOption {
+                            options: vec![OptionChoiceDto {
+                                option_id: "continue".into(),
+                                label: "确认结果并继续".into(),
+                                enabled: true,
+                            }],
+                            optional: false,
+                            default_option_id: "continue".into(),
+                        },
+                    };
+                    self.pending = Some(PendingSuspension::ConfirmAck { request: req });
+                }
+            }
+            SkillTestRuntimePhase::DetermineSuccessAfterWindow => {
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::St7Inserts,
                     inserts,

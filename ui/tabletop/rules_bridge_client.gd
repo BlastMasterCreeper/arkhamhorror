@@ -85,6 +85,12 @@ func set_interactive_skill_tests(enabled: bool) -> void:
 	_bridge.call("set_interactive_skill_tests", enabled)
 
 
+func set_interactive_reveal_prompts(enabled: bool) -> void:
+	if _bridge == null:
+		return
+	_bridge.call("set_interactive_reveal_prompts", enabled)
+
+
 func set_rng_mode(mode: String) -> bool:
 	if _bridge == null:
 		return false

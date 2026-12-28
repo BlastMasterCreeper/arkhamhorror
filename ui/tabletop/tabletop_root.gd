@@ -92,6 +92,7 @@ func _boot_rules_bridge() -> void:
 		return
 
 	_client.set_interactive_skill_tests(true)
+	_client.set_interactive_reveal_prompts(true)
 	_restart_gathering()
 
 
@@ -1319,7 +1320,15 @@ func _on_interaction_timeout_requested() -> void:
 
 func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String, forfeited_acts: int = 0) -> void:
 	if _client.has_pending_interaction():
-		_set_status("等待玩家抉择 · %s" % status_tag, Color(0.94, 0.82, 0.46))
+		var vs_p: Dictionary = _client.fetch_view_state()
+		var p_var: Variant = vs_p.get("pending_interaction", null)
+		var p_name: String = str((p_var as Dictionary).get("prompt", "")) if p_var is Dictionary else ""
+		if p_name.begins_with("encounter_reveal:"):
+			_set_status("遭遇牌已揭示 · 请确认牌面效果后继续", Color(0.96, 0.68, 0.58))
+		elif p_name == "chaos_token_reveal":
+			_set_status("混乱标记已揭示 · 请确认检定结果", Color(0.70, 0.90, 0.98))
+		else:
+			_set_status("等待玩家抉择 · %s" % TabletopCatalog.prompt_label(p_name if p_name != "" else status_tag), Color(0.94, 0.82, 0.46))
 		_refresh_view()
 		return
 
@@ -1478,7 +1487,9 @@ func _compact_test_summary(raw: String, ok: bool) -> String:
 	var icon: String = "✔ " if ok else "✘ "
 	var compact: String = raw
 	compact = compact.replace("investigation · intellect", "%s 调查" % ArkhamIcons.bb("intellect", 14))
+	compact = compact.replace("attack · combat", "%s 攻击" % ArkhamIcons.bb("combat", 14))
 	compact = compact.replace("fight · combat", "%s 战斗" % ArkhamIcons.bb("combat", 14))
+	compact = compact.replace("evasion_attempt · agility", "%s 躲避" % ArkhamIcons.bb("agility", 14))
 	compact = compact.replace("evade · agility", "%s 躲避" % ArkhamIcons.bb("agility", 14))
 	compact = compact.replace("parley · intellect", "%s 谈判" % ArkhamIcons.bb("intellect", 14))
 	compact = compact.replace("treachery · willpower", "%s 意志" % ArkhamIcons.bb("willpower", 14))

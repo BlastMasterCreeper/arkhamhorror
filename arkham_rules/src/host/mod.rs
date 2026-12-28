@@ -44,6 +44,7 @@ pub struct RulesSession {
     active_action_window_inv: Option<String>,
     pending_play_path_choice: Option<PendingPlayPathChoice>,
     interactive_skill_tests: bool,
+    interactive_reveal_prompts: bool,
     pending: Option<PendingAsk>,
     pending_interaction: Option<InteractionRequest>,
     auto_choice_mode: AutoChoiceMode,
@@ -233,6 +234,7 @@ impl RulesSession {
             active_action_window_inv: None,
             pending_play_path_choice: None,
             interactive_skill_tests: false,
+            interactive_reveal_prompts: false,
             pending: None,
             pending_interaction: None,
             auto_choice_mode: AutoChoiceMode::Ask,
@@ -504,6 +506,7 @@ impl RulesSession {
 
     fn drive_ir_exec(&mut self, mut exec: IrExecState) -> Result<IrRunOutcome, HostError> {
         exec.interactive_skill_tests = self.interactive_skill_tests;
+        exec.interactive_reveal_prompts = self.interactive_reveal_prompts;
         let outcome = exec.drive(
             &mut self.snap,
             &self.defs,
@@ -660,6 +663,10 @@ impl RulesSession {
 
     pub fn set_interactive_skill_tests(&mut self, enabled: bool) {
         self.interactive_skill_tests = enabled;
+    }
+
+    pub fn set_interactive_reveal_prompts(&mut self, enabled: bool) {
+        self.interactive_reveal_prompts = enabled;
     }
 
     pub fn set_auto_choice_mode_str(&mut self, mode: &str) -> Result<(), HostError> {
