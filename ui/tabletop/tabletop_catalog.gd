@@ -179,7 +179,35 @@ const NOTZ_CARDS: Dictionary = {
 		"enemy_damage": 1,
 		"enemy_horror": 2,
 		"accent": Color(0.82, 0.30, 0.26),
-		"text": "生成 —— 已揭示的阁楼。胜利 1。\n战力 4 / 生命 4 / 躲避 1 · 攻击 1 伤 2 恐。",
+		"text": "生成 —— 已揭示的阁楼（若阁楼未揭示则弃置）。胜利 1。\n战力 4 / 生命 4 / 躲避 1 · 攻击 1 伤 2 恐。",
+	},
+	"01119": {
+		"title": "寒冰食尸鬼",
+		"en": "Icy Ghoul",
+		"type": "敌人 · 食尸鬼",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 3,
+		"health": 4,
+		"evade": 4,
+		"enemy_damage": 2,
+		"enemy_horror": 1,
+		"accent": Color(0.46, 0.68, 0.88),
+		"text": "生成 —— 已揭示的地下室（若地下室未揭示则弃置）。胜利 1。\n战力 3 / 生命 4 / 躲避 4 · 攻击 2 伤 1 恐。",
+	},
+	"01159": {
+		"title": "鼠群",
+		"en": "Swarm of Rats",
+		"type": "敌人 · 生物",
+		"double_sided": false,
+		"landscape": false,
+		"fight": 1,
+		"health": 1,
+		"evade": 3,
+		"enemy_damage": 1,
+		"enemy_horror": 0,
+		"accent": Color(0.68, 0.48, 0.34),
+		"text": "猎手。\n战力 1 / 生命 1 / 躲避 3 · 攻击 1 伤 0 恐。",
 	},
 	"01160": {
 		"title": "食尸鬼爪牙",
@@ -227,6 +255,24 @@ const NOTZ_CARDS: Dictionary = {
 		"accent": Color(0.58, 0.28, 0.68),
 		"text": "显现 —— 进行意志（3）检定，每失败 1 点受到 1 点恐惧。",
 	},
+	"01164": {
+		"title": "恐惧冰封",
+		"en": "Frozen in Fear",
+		"type": "诡计 · 恐怖",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.42, 0.62, 0.88),
+		"text": "显现 —— 放入你的威胁区。\n你每回合首次执行移动、搏斗或躲避行动时，需额外消耗 1 点行动。\n强制 —— 在你回合结束时：进行意志（3）检定，若成功则弃置本卡。",
+	},
+	"01165": {
+		"title": "刺耳杂音",
+		"en": "Dissonant Voices",
+		"type": "诡计 · 恐怖",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.68, 0.34, 0.78),
+		"text": "显现 —— 放入你的威胁区。\n你不能打出支援牌或事件牌。\n强制 —— 在本轮结束时：弃置本卡。",
+	},
 	"01166": {
 		"title": "古老的邪恶",
 		"en": "Ancient Evils",
@@ -235,6 +281,24 @@ const NOTZ_CARDS: Dictionary = {
 		"landscape": false,
 		"accent": Color(0.72, 0.20, 0.34),
 		"text": "显现 —— 在当前密谋上放置 1 个毁灭标记（若达到阈值将立即推进密谋）。",
+	},
+	"01167": {
+		"title": "墓穴寒意",
+		"en": "Crypt Chill",
+		"type": "诡计 · 危机",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.36, 0.60, 0.76),
+		"text": "显现 —— 进行意志（4）检定。若失败，你必须选择并弃置 1 张你控制的支援牌；若无法弃置，改为受到 2 点伤害。",
+	},
+	"01168": {
+		"title": "遮蔽浓雾",
+		"en": "Obscuring Fog",
+		"type": "诡计 · 危机",
+		"double_sided": false,
+		"landscape": false,
+		"accent": Color(0.54, 0.60, 0.72),
+		"text": "显现 —— 叠加到你所在地点（每个地点限 1 张）。\n叠加的地点 +2 隐蔽值。\n强制 —— 在叠加的地点调查成功后：弃置本卡。",
 	},
 	"01501": {
 		"title": "罗兰·班克斯",
@@ -381,6 +445,7 @@ const PROMPT_LABELS: Dictionary = {
 	"mulligan_cards": "起始手牌调度（Mulligan）",
 	"commit_cards": "技能检定 · 投入手牌（ST.2）",
 	"picked_enemy": "选择目标敌人",
+	"picked_asset": "墓穴寒意 · 选择弃置的支援",
 	"upgrade_action": "幕间经验升级",
 	"investigation_action_window": "调查阶段 · 行动窗",
 }
@@ -698,6 +763,8 @@ static func disabled_reason_label(reason: String) -> String:
 			return "当前地点无相连通道"
 		"not_enough_resources":
 			return "资源不足"
+		"dissonant_voices":
+			return "受「刺耳杂音」封印"
 		"no_ammo":
 			return "无弹药"
 		"no_enemy_here":

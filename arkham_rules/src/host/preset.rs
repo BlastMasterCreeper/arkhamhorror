@@ -38,6 +38,8 @@ pub fn enemy_stats(definition_id: &str) -> (i32, i32, i32, i32, bool) {
     match definition_id {
         "01116" => (4, 4, 2, 2, true),  // Ghoul Priest (Hunter, Retaliate)
         "01118" => (4, 1, 1, 2, false), // Flesh-Eater
+        "01119" => (3, 4, 2, 1, false), // Icy Ghoul
+        "01159" => (1, 3, 1, 0, true),  // Swarm of Rats (Hunter)
         "01160" => (2, 2, 1, 1, false), // Ghoul Minion
         "01161" => (3, 3, 1, 1, false), // Ravenous Ghoul
         _ => (3, 3, 1, 1, false),
@@ -163,6 +165,28 @@ pub fn build_notz_definitions() -> DefinitionTable {
             health: 4,
             victory: 1,
             traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01119",
+        PrintedProfile {
+            title: "Icy Ghoul".into(),
+            card_type: Some(CardType::Enemy),
+            health: 4,
+            victory: 1,
+            traits: BTreeSet::from(["Humanoid".into(), "Monster".into(), "Ghoul".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01159",
+        PrintedProfile {
+            title: "Swarm of Rats".into(),
+            card_type: Some(CardType::Enemy),
+            health: 1,
+            keywords: BTreeSet::from(["hunter".into()]),
+            traits: BTreeSet::from(["Creature".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -365,16 +389,41 @@ pub fn build_notz_the_gathering_full() -> (Snapshot, DefinitionTable) {
         },
     );
 
-    // Full 8-card Encounter Deck (Ghouls + Grasping Hands + Rotting Remains + Ancient Evils)
+    // Official 26-card Encounter Deck for Scenario I: The Gathering
+    // (The Gathering 2 + Rats 3 + Ghouls 7 + Striking Fear 7 + Ancient Evils 3 + Chilling Cold 4 = 26)
     let enc_spec: &[(&str, &str, CardType)] = &[
-        ("c_enc_ghoul_1", "01160", CardType::Enemy),
-        ("c_enc_hands_1", "01162", CardType::Treachery),
-        ("c_enc_remains_1", "01163", CardType::Treachery),
-        ("c_enc_ravenous_1", "01161", CardType::Enemy),
-        ("c_enc_evils_1", "01166", CardType::Treachery),
-        ("c_enc_ghoul_2", "01160", CardType::Enemy),
+        // The Gathering (torch): Flesh-Eater x1, Icy Ghoul x1
         ("c_enc_flesheater_1", "01118", CardType::Enemy),
+        ("c_enc_icyghoul_1", "01119", CardType::Enemy),
+        // Rats (rats): Swarm of Rats x3
+        ("c_enc_rats_1", "01159", CardType::Enemy),
+        ("c_enc_rats_2", "01159", CardType::Enemy),
+        ("c_enc_rats_3", "01159", CardType::Enemy),
+        // Ghouls (ghouls): Ghoul Minion x3, Ravenous Ghoul x1, Grasping Hands x3
+        ("c_enc_ghoul_1", "01160", CardType::Enemy),
+        ("c_enc_ghoul_2", "01160", CardType::Enemy),
+        ("c_enc_ghoul_3", "01160", CardType::Enemy),
+        ("c_enc_ravenous_1", "01161", CardType::Enemy),
+        ("c_enc_hands_1", "01162", CardType::Treachery),
         ("c_enc_hands_2", "01162", CardType::Treachery),
+        ("c_enc_hands_3", "01162", CardType::Treachery),
+        // Striking Fear (striking_fear): Rotting Remains x3, Frozen in Fear x2, Dissonant Voices x2
+        ("c_enc_remains_1", "01163", CardType::Treachery),
+        ("c_enc_remains_2", "01163", CardType::Treachery),
+        ("c_enc_remains_3", "01163", CardType::Treachery),
+        ("c_enc_frozen_1", "01164", CardType::Treachery),
+        ("c_enc_frozen_2", "01164", CardType::Treachery),
+        ("c_enc_voices_1", "01165", CardType::Treachery),
+        ("c_enc_voices_2", "01165", CardType::Treachery),
+        // Ancient Evils (ancient_evils): Ancient Evils x3
+        ("c_enc_evils_1", "01166", CardType::Treachery),
+        ("c_enc_evils_2", "01166", CardType::Treachery),
+        ("c_enc_evils_3", "01166", CardType::Treachery),
+        // Chilling Cold (chilling_cold): Crypt Chill x2, Obscuring Fog x2
+        ("c_enc_chill_1", "01167", CardType::Treachery),
+        ("c_enc_chill_2", "01167", CardType::Treachery),
+        ("c_enc_fog_1", "01168", CardType::Treachery),
+        ("c_enc_fog_2", "01168", CardType::Treachery),
     ];
     let mut enc_ids = Vec::new();
     for &(cid, code, ctype) in enc_spec {
@@ -419,6 +468,15 @@ pub fn build_notz_the_gathering_full() -> (Snapshot, DefinitionTable) {
             id: "play_area_inv_roland".into(),
             host_card_id: "inv_roland".into(),
             place: "play_area".into(),
+            ..Region::default()
+        },
+    );
+    regions.insert(
+        "threat_area_inv_roland".into(),
+        Region {
+            id: "threat_area_inv_roland".into(),
+            host_card_id: "inv_roland".into(),
+            place: "threat_area".into(),
             ..Region::default()
         },
     );

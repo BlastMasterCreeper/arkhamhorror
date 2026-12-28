@@ -289,7 +289,7 @@ func _build_tabletop_ui() -> void:
 	var enc_pile: PanelContainer = _make_styled_panel(Color(0.18, 0.09, 0.12, 0.92), Color(0.62, 0.28, 0.34), 1, 8, 8, 8, 6, 6)
 	enc_col.add_child(enc_pile)
 	_enc_deck_lbl = Label.new()
-	_enc_deck_lbl.text = "☠ 遭遇牌堆\n8 张"
+	_enc_deck_lbl.text = "☠ 遭遇牌堆\n26 张"
 	_enc_deck_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_enc_deck_lbl.add_theme_font_size_override("font_size", 12)
 	_enc_deck_lbl.modulate = Color(0.95, 0.78, 0.78)
@@ -899,12 +899,13 @@ func _render_player_cockpit() -> void:
 	if engaged_ids.is_empty() and threat_ids.is_empty():
 		_threat_panel.custom_minimum_size = Vector2(180, 0)
 		var safe_l: Label = Label.new()
-		safe_l.text = "（无交战敌人）"
+		safe_l.text = "（无交战敌人或持续诡计）"
 		safe_l.add_theme_font_size_override("font_size", 12)
 		safe_l.modulate = Color(0.56, 0.52, 0.56)
 		_threat_cards_box.add_child(safe_l)
 	else:
-		_threat_panel.custom_minimum_size = Vector2(clampf(110.0 + float(engaged_ids.size()) * 116.0, 220.0, 380.0), 0)
+		var total_threats: int = engaged_ids.size() + threat_ids.size()
+		_threat_panel.custom_minimum_size = Vector2(clampf(110.0 + float(total_threats) * 96.0, 220.0, 420.0), 0)
 		for eid: String in engaged_ids:
 			var einfo: Dictionary = cards_dict.get(eid, {}) as Dictionary
 			var edef: String = str(einfo.get("definition_id", ""))
@@ -934,6 +935,17 @@ func _render_player_cockpit() -> void:
 			ew.set_action_pills(e_acts)
 			ew.action_badge_pressed.connect(func(ent: String) -> void: _on_window_entry_direct(pi_id, ent))
 			_wire_card_hover(ew)
+		for tid_var: Variant in threat_ids:
+			var tid: String = str(tid_var)
+			var tinfo: Dictionary = cards_dict.get(tid, {}) as Dictionary
+			var tdef: String = str(tinfo.get("definition_id", ""))
+			var tw_card: CardWidget = CardWidget.new()
+			tw_card.hover_scale = 1.06
+			_threat_cards_box.add_child(tw_card)
+			tw_card.setup(tid, tdef, _art_cache, Vector2(64, 88), false, true)
+			tw_card.set_visual_flags(true, Color(0.76, 0.36, 0.86), false, false)
+			tw_card.set_corner_badges("⚠", Color(0.46, 0.16, 0.56, 0.96), "", Color.TRANSPARENT)
+			_wire_card_hover(tw_card)
 
 	# Arched Interactive HandFan
 	var hand_ids: Array = inv.get("hand_card_ids", []) as Array

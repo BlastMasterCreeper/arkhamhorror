@@ -447,6 +447,15 @@ fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_lo
     assert_eq!(vs0.investigators[0].hand_card_ids.len(), 0);
     assert_eq!(vs0.investigators[0].deck_count, 14);
     assert_eq!(vs0.investigators[0].resources, 0);
+    let enc_deck_count = vs0
+        .cards
+        .values()
+        .filter(|c| c.place == "encounter_deck")
+        .count();
+    assert_eq!(
+        enc_deck_count, 26,
+        "The Gathering official encounter deck must contain 26 cards"
+    );
 
     // 1. Choose campaign difficulty (`standard`) -> 16-token Standard chaos bag
     let camp = session

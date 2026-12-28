@@ -724,6 +724,21 @@ impl RulesSession {
                                 seat.actions_remaining =
                                     (seat.actions_remaining - entry.action_cost as i32).max(0);
                             }
+                            if entry.action_cost >= 2
+                                && (entry_id.starts_with("basic:move:")
+                                    || entry_id.starts_with("basic:fight:")
+                                    || entry_id.starts_with("basic:evade:"))
+                            {
+                                self.snap.data.limits.counters.insert(
+                                    format!("frozen_in_fear:{inv_id}"),
+                                    crate::world::LimitCounter {
+                                        limit_key: format!("frozen_in_fear:{inv_id}"),
+                                        used: 1,
+                                        period: "turn".into(),
+                                        ..crate::world::LimitCounter::default()
+                                    },
+                                );
+                            }
                         }
                         let outcome =
                             self.dispatch_action_window_entry(&inv_id, entry_id, &entry.card_id, &entry.ability_id, seed)?;
@@ -1178,6 +1193,50 @@ impl RulesSession {
         let mut chain: Vec<IrStmt> = Vec::new();
         let lead = self.snap.data.framework.lead_investigator_id.clone();
 
+        // ==================== End of Turn: Frozen in Fear (01164) Willpower(3) ====================
+        let frozen_cards: Vec<String> = self
+            .snap
+            .region_for_place(&lead, "threat_area")
+            .map(|r| {
+                r.card_ids
+                    .iter()
+                    .filter(|cid| {
+                        self.snap
+                            .data
+                            .board
+                            .cards
+                            .get(*cid)
+                            .is_some_and(|c| c.definition_id == "01164")
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        for fcid in frozen_cards {
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.skill_test".into(),
+                env: BTreeMap::from([
+                    ("skill".into(), Value::String("willpower".into())),
+                    ("test_kind".into(), Value::String("treachery".into())),
+                    ("difficulty".into(), Value::Number(3.into())),
+                    ("investigator".into(), Value::String(lead.clone())),
+                ]),
+                inserts: vec![FlowInsert {
+                    at: "in_st_7_batch".into(),
+                    body: vec![IrStmt::If(crate::ir::IfStmt {
+                        pred: serde_json::json!({ "success": true }),
+                        then: Box::new(IrStmt::MoveCard(crate::ir::MoveCardStmt {
+                            card: Value::String(fcid),
+                            to: Value::String("encounter_discard".into()),
+                            index: None,
+                        })),
+                        else_branch: None,
+                    })],
+                }],
+                body: Vec::new(),
+            }));
+        }
+
         // ==================== Phase 3: Enemy Phase ====================
         self.snap.run.framework.step = "ENEMY".into();
         // 3.2 Hunter: ready unengaged Hunter enemies move 1 step toward lead investigator
@@ -1392,6 +1451,42 @@ impl RulesSession {
                 body: Vec::new(),
             }));
         }
+        // Discard Dissonant Voices (01165) from threat areas at end of round
+        let mut voices_cards: Vec<(String, String)> = Vec::new();
+        for (rid, r) in &self.snap.data.board.regions {
+            if r.place == "threat_area" {
+                for cid in &r.card_ids {
+                    if self
+                        .snap
+                        .data
+                        .board
+                        .cards
+                        .get(cid)
+                        .is_some_and(|c| c.definition_id == "01165")
+                    {
+                        voices_cards.push((cid.clone(), rid.clone()));
+                    }
+                }
+            }
+        }
+        if let Some(enc_disc_rid) = self
+            .snap
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.place == "encounter_discard")
+            .map(|(id, _)| id.clone())
+        {
+            for (vcid, from_rid) in voices_cards {
+                let _ = self.commit_intents(&[Intent::MoveCard {
+                    card_id: vcid,
+                    from_region: from_rid,
+                    to_region: enc_disc_rid.clone(),
+                }]);
+            }
+        }
+
         self.snap
             .data
             .limits
@@ -1448,31 +1543,106 @@ impl RulesSession {
                 round: self.snap.data.framework.round,
             });
             if enc_type == crate::world::CardType::Enemy {
-                // Flesh-Eater (01118) spawns at revealed Attic if revealed; else at lead's location
-                let spawn_loc = if enc_code == "01118"
-                    && self
+                // Official Spawn instructions: Flesh-Eater (01118) -> revealed Attic; Icy Ghoul (01119) -> revealed Cellar.
+                // Per AHC rules, if a Spawn target location is not in play / unrevealed, the enemy is discarded instead.
+                let spawn_opt: Option<String> = if enc_code == "01118" {
+                    let attic_in_play_revealed = self
                         .snap
                         .data
                         .board
                         .cards
                         .get("loc_attic")
                         .is_some_and(|c| c.face == crate::world::Face::A)
-                {
-                    "loc_attic".to_string()
+                        && self
+                            .snap
+                            .data
+                            .board
+                            .regions
+                            .values()
+                            .any(|r| r.place == "play" && r.card_ids.iter().any(|x| x == "loc_attic"));
+                    if attic_in_play_revealed {
+                        Some("loc_attic".to_string())
+                    } else {
+                        None
+                    }
+                } else if enc_code == "01119" {
+                    let cellar_in_play_revealed = self
+                        .snap
+                        .data
+                        .board
+                        .cards
+                        .get("loc_cellar")
+                        .is_some_and(|c| c.face == crate::world::Face::A)
+                        && self
+                            .snap
+                            .data
+                            .board
+                            .regions
+                            .values()
+                            .any(|r| r.place == "play" && r.card_ids.iter().any(|x| x == "loc_cellar"));
+                    if cellar_in_play_revealed {
+                        Some("loc_cellar".to_string())
+                    } else {
+                        None
+                    }
                 } else {
-                    crate::ir::resolve_location_of(&self.snap, &lead).unwrap_or_default()
+                    Some(crate::ir::resolve_location_of(&self.snap, &lead).unwrap_or_default())
                 };
+                if let Some(spawn_loc) = spawn_opt {
+                    chain.push(IrStmt::Flow(FlowStmt {
+                        flow_id: "seq.encounter.spawn".into(),
+                        env: BTreeMap::from([
+                            ("subject".into(), Value::String(enc_cid)),
+                            ("location".into(), Value::String(spawn_loc)),
+                        ]),
+                        inserts: Vec::new(),
+                        body: Vec::new(),
+                    }));
+                } else {
+                    self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                        text: format!("神话阶段：{enc_code} 的生成地点尚未揭示，直接弃入遭遇弃牌堆"),
+                        round: self.snap.data.framework.round,
+                    });
+                    chain.push(IrStmt::MoveCard(crate::ir::MoveCardStmt {
+                        card: Value::String(enc_cid),
+                        to: Value::String("encounter_discard".into()),
+                        index: None,
+                    }));
+                }
+            } else if enc_code == "01164" || enc_code == "01165" {
+                // Threat-area Treacheries: Frozen in Fear (01164) & Dissonant Voices (01165)
+                let threat_rid = format!("threat_area_{lead}");
+                self.snap
+                    .data
+                    .board
+                    .regions
+                    .entry(threat_rid.clone())
+                    .or_insert_with(|| crate::world::Region {
+                        id: threat_rid.clone(),
+                        host_card_id: lead.clone(),
+                        place: "threat_area".into(),
+                        ..crate::world::Region::default()
+                    });
+                chain.push(IrStmt::MoveCard(crate::ir::MoveCardStmt {
+                    card: Value::String(enc_cid),
+                    to: Value::String(threat_rid),
+                    index: None,
+                }));
+            } else if enc_code == "01168" {
+                // Location-attached Treachery: Obscuring Fog (01168) -> attach to current location (limit 1)
+                let inv_loc = crate::ir::resolve_location_of(&self.snap, &lead).unwrap_or_default();
                 chain.push(IrStmt::Flow(FlowStmt {
-                    flow_id: "seq.encounter.spawn".into(),
+                    flow_id: "seq.effect.attach".into(),
                     env: BTreeMap::from([
-                        ("subject".into(), Value::String(enc_cid)),
-                        ("location".into(), Value::String(spawn_loc)),
+                        ("card".into(), Value::String(enc_cid)),
+                        ("target".into(), Value::String(inv_loc)),
+                        ("limit_per_location".into(), Value::Number(1.into())),
                     ]),
                     inserts: Vec::new(),
                     body: Vec::new(),
                 }));
             } else {
-                // Treachery: resolve compiled IR revelation ability, then discard to encounter_discard
+                // Instant Treachery (01162/01163/01166/01167): resolve compiled IR revelation ability, then discard
                 if let Some(rev_ab) = self
                     .ir_corpus
                     .for_card(&enc_code)
@@ -1764,7 +1934,25 @@ fn location_shroud(snap: &Snapshot, loc_id: &str) -> i32 {
         .get(loc_id)
         .map(|c| c.definition_id.as_str())
         .unwrap_or("");
-    preset::location_shroud(code)
+    let fog_bonus = if snap
+        .data
+        .board
+        .regions
+        .values()
+        .filter(|r| r.host_card_id == loc_id && (r.place == "on" || r.place == "at"))
+        .flat_map(|r| r.card_ids.iter())
+        .any(|cid| {
+            snap.data
+                .board
+                .cards
+                .get(cid)
+                .is_some_and(|c| c.definition_id == "01168")
+        }) {
+        2
+    } else {
+        0
+    };
+    preset::location_shroud(code) + fog_bonus
 }
 
 fn parse_ir_env_json(env_json: &str) -> Result<BTreeMap<String, IrVal>, HostError> {

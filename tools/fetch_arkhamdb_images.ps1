@@ -28,11 +28,17 @@ $Cards = @(
     @{ code = "01116"; back = $false }, # Ghoul Priest
     @{ code = "01117"; back = $false }, # Lita Chantler
     @{ code = "01118"; back = $false }, # Flesh-Eater
+    @{ code = "01119"; back = $false }, # Icy Ghoul
+    @{ code = "01159"; back = $false }, # Swarm of Rats
     @{ code = "01160"; back = $false }, # Ghoul Minion
     @{ code = "01161"; back = $false }, # Ravenous Ghoul
     @{ code = "01162"; back = $false }, # Grasping Hands
     @{ code = "01163"; back = $false }, # Rotting Remains
+    @{ code = "01164"; back = $false }, # Frozen in Fear
+    @{ code = "01165"; back = $false }, # Dissonant Voices
     @{ code = "01166"; back = $false }, # Ancient Evils
+    @{ code = "01167"; back = $false }, # Crypt Chill
+    @{ code = "01168"; back = $false }, # Obscuring Fog
     @{ code = "01501"; back = $true },  # Roland Banks
     @{ code = "01516"; back = $false }, # .45 Automatic
     @{ code = "01521"; back = $false }, # Guard Dog

@@ -217,11 +217,23 @@ func _rebuild_board() -> void:
 			cw.set_visual_flags(false, Color.WHITE, false, false)
 
 		var shroud: int = TabletopCatalog.card_shroud(def_id)
-		var tl_txt: String = ("隐蔽 %d" % shroud) if (revealed and shroud >= 0) else ("未揭示" if not revealed else "")
+		var here_arr_pre: Array = loc.get("card_ids_here", []) as Array
+		var has_fog: bool = false
+		for pre_var: Variant in here_arr_pre:
+			var pre_info: Dictionary = cards_dict.get(str(pre_var), {}) as Dictionary
+			if str(pre_info.get("definition_id", "")) == "01168":
+				has_fog = true
+				break
+		var eff_shroud: int = shroud + (2 if has_fog else 0)
+		var tl_txt: String = ""
+		if revealed and shroud >= 0:
+			tl_txt = ("隐蔽 %d (+2雾)" % eff_shroud) if has_fog else ("隐蔽 %d" % shroud)
+		elif not revealed:
+			tl_txt = "未揭示"
 		var tr_txt: String = ("🔍 %d" % clues) if clues > 0 else ""
 		cw.set_corner_badges(
 			tl_txt,
-			Color(0.16, 0.19, 0.26, 0.94),
+			Color(0.38, 0.24, 0.52, 0.96) if has_fog else Color(0.16, 0.19, 0.26, 0.94),
 			tr_txt,
 			Color(0.12, 0.44, 0.54, 0.96)
 		)

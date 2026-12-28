@@ -1640,13 +1640,17 @@ impl IrExecState {
                 }
             }
             "seq.effect.discard_card" => {
-                let dest = self
+                let raw_dest = self
                     .env
                     .step_env
                     .get("destination")
-                    .and_then(IrVal::as_str)
-                    .unwrap_or("investigator_discard")
-                    .to_string();
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let dest = if raw_dest.is_empty() {
+                    "investigator_discard".to_string()
+                } else {
+                    raw_dest
+                };
                 let mut cards = self
                     .env
                     .step_env
@@ -1811,6 +1815,58 @@ impl IrExecState {
                     snap.gen += 1;
                     self.last_created = true;
                     self.trace.push(format!("evade:{enemy}"));
+                }
+            }
+            "seq.effect.attach" => {
+                let card_id = self
+                    .env
+                    .step_env
+                    .get("card")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_else(|| self.env.source_card_id.clone());
+                let target_id = self
+                    .env
+                    .step_env
+                    .get("target")
+                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .unwrap_or_default();
+                let limit_per_loc = self
+                    .env
+                    .step_env
+                    .get("limit_per_location")
+                    .map(IrVal::as_i64)
+                    .unwrap_or(0);
+                if !card_id.is_empty() && !target_id.is_empty() {
+                    let card_def = snap
+                        .data
+                        .board
+                        .cards
+                        .get(&card_id)
+                        .map(|c| c.definition_id.clone())
+                        .unwrap_or_default();
+                    let loc_rid = ensure_host_region(snap, &target_id, "on");
+                    let already_attached = limit_per_loc > 0
+                        && snap
+                            .data
+                            .board
+                            .regions
+                            .get(&loc_rid)
+                            .is_some_and(|r| {
+                                r.card_ids.iter().filter(|cid| {
+                                    snap.data
+                                        .board
+                                        .cards
+                                        .get(*cid)
+                                        .is_some_and(|c| c.definition_id == card_def)
+                                }).count() as i64
+                                    >= limit_per_loc
+                            });
+                    if already_attached {
+                        move_card_to_target(snap, &card_id, "encounter_discard");
+                    } else if move_card_to_target(snap, &card_id, &loc_rid) {
+                        self.last_created = true;
+                        self.trace.push(format!("attach:{card_id}@{target_id}"));
+                    }
                 }
             }
             "seq.skill_test" => {
@@ -1979,7 +2035,25 @@ impl IrExecState {
                     .get(&lid)
                     .map(|c| c.definition_id.as_str())
                     .unwrap_or("");
-                crate::host::preset::location_shroud(code)
+                let fog_bonus = if snap
+                    .data
+                    .board
+                    .regions
+                    .values()
+                    .filter(|r| r.host_card_id == lid && (r.place == "on" || r.place == "at"))
+                    .flat_map(|r| r.card_ids.iter())
+                    .any(|cid| {
+                        snap.data
+                            .board
+                            .cards
+                            .get(cid)
+                            .is_some_and(|c| c.definition_id == "01168")
+                    }) {
+                    2
+                } else {
+                    0
+                };
+                crate::host::preset::location_shroud(code) + fog_bonus
             } else {
                 2
             }
@@ -2264,6 +2338,42 @@ impl IrExecState {
                 });
                 self.trace
                     .push(format!("st_result:success={success},mod={modified},diff={difficulty}"));
+
+                // Obscuring Fog (01168): discard after successful investigation at its attached location
+                if success && test_kind_label == "investigation" {
+                    let test_loc = self
+                        .env
+                        .step_env
+                        .get("location")
+                        .and_then(|v| v.as_id_list().into_iter().next())
+                        .or_else(|| resolve_location_of(snap, &self.env.performing_id))
+                        .unwrap_or_default();
+                    let fog_ids: Vec<String> = snap
+                        .data
+                        .board
+                        .regions
+                        .values()
+                        .filter(|r| {
+                            r.host_card_id == test_loc && (r.place == "on" || r.place == "at")
+                        })
+                        .flat_map(|r| r.card_ids.iter())
+                        .filter(|cid| {
+                            snap.data
+                                .board
+                                .cards
+                                .get(*cid)
+                                .is_some_and(|c| c.definition_id == "01168")
+                        })
+                        .cloned()
+                        .collect();
+                    for fid in fog_ids {
+                        move_card_to_target(snap, &fid, "encounter_discard");
+                        snap.data.facts.chronicle.log.push(LogEntry {
+                            text: "遮蔽浓雾（01168）随调查成功消散并进入遭遇弃牌堆".into(),
+                            round: snap.data.framework.round,
+                        });
+                    }
+                }
 
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::St7Inserts,
@@ -2671,6 +2781,35 @@ pub fn build_action_window(
         .map(|s| s.actions_remaining)
         .unwrap_or(0);
     let has_action = actions_left > 0;
+    let has_frozen_penalty = snap
+        .region_for_place(investigator_id, "threat_area")
+        .is_some_and(|r| {
+            r.card_ids.iter().any(|cid| {
+                snap.data
+                    .board
+                    .cards
+                    .get(cid)
+                    .is_some_and(|c| c.definition_id == "01164")
+            })
+        })
+        && !snap
+            .data
+            .limits
+            .counters
+            .contains_key(&format!("frozen_in_fear:{investigator_id}"));
+    let mfe_cost: u32 = if has_frozen_penalty { 2 } else { 1 };
+    let can_mfe = actions_left >= mfe_cost as i32;
+    let has_dissonant_voices = snap
+        .region_for_place(investigator_id, "threat_area")
+        .is_some_and(|r| {
+            r.card_ids.iter().any(|cid| {
+                snap.data
+                    .board
+                    .cards
+                    .get(cid)
+                    .is_some_and(|c| c.definition_id == "01165")
+            })
+        });
     let cur_loc = resolve_location_of(snap, investigator_id);
     let mut entries = Vec::new();
 
@@ -2712,10 +2851,10 @@ pub fn build_action_window(
                         ability_id: "action:move".into(),
                         kind: "basic_action".into(),
                         label: format!("Move to {dest}"),
-                        action_cost: 1,
+                        action_cost: mfe_cost,
                         resource_cost: 0,
-                        enabled: has_action,
-                        disabled_reason: if has_action {
+                        enabled: can_mfe,
+                        disabled_reason: if can_mfe {
                             String::new()
                         } else {
                             "no_actions_remaining".into()
@@ -2738,10 +2877,10 @@ pub fn build_action_window(
                 ability_id: "action:fight".into(),
                 kind: "basic_action".into(),
                 label: format!("Fight ({cid})"),
-                action_cost: 1,
+                action_cost: mfe_cost,
                 resource_cost: 0,
-                enabled: has_action,
-                disabled_reason: if has_action {
+                enabled: can_mfe,
+                disabled_reason: if can_mfe {
                     String::new()
                 } else {
                     "no_actions_remaining".into()
@@ -2754,10 +2893,10 @@ pub fn build_action_window(
                     ability_id: "action:evade".into(),
                     kind: "basic_action".into(),
                     label: format!("Evade ({cid})"),
-                    action_cost: 1,
+                    action_cost: mfe_cost,
                     resource_cost: 0,
-                    enabled: has_action,
-                    disabled_reason: if has_action {
+                    enabled: can_mfe,
+                    disabled_reason: if can_mfe {
                         String::new()
                     } else {
                         "no_actions_remaining".into()
@@ -2872,8 +3011,10 @@ pub fn build_action_window(
                     label: format!("Play Asset {} ({cid})", card.definition_id),
                     action_cost: 1,
                     resource_cost: res_cost,
-                    enabled: has_action && res_ok,
-                    disabled_reason: if !has_action {
+                    enabled: !has_dissonant_voices && has_action && res_ok,
+                    disabled_reason: if has_dissonant_voices {
+                        "dissonant_voices".into()
+                    } else if !has_action {
                         "no_actions_remaining".into()
                     } else if !res_ok {
                         "not_enough_resources".into()
@@ -2905,8 +3046,10 @@ pub fn build_action_window(
                     label: format!("Play {} ({cid})", card.definition_id),
                     action_cost: if is_fast { 0 } else { 1 },
                     resource_cost: res_cost,
-                    enabled: cond_ok && act_ok && res_ok,
-                    disabled_reason: if !act_ok {
+                    enabled: !has_dissonant_voices && cond_ok && act_ok && res_ok,
+                    disabled_reason: if has_dissonant_voices {
+                        "dissonant_voices".into()
+                    } else if !act_ok {
                         "no_actions_remaining".into()
                     } else if !res_ok {
                         "not_enough_resources".into()
