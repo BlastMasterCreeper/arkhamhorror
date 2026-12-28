@@ -1024,6 +1024,10 @@ static func disabled_reason_label(reason: String) -> String:
 			return "被封锁：不可调查"
 		"no_ammo":
 			return "无子弹"
+		"cannot_pay_cost":
+			return "无法支付费用"
+		"effect_no_change":
+			return "效果无法改变局势"
 		"no_enemy_here":
 			return "本地点无敌人"
 		"condition_not_met":

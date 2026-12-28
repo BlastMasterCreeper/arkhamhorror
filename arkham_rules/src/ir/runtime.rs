@@ -110,6 +110,8 @@ enum IrFrame {
         body: Vec<IrStmt>,
         /// Reactions already fired during this phase so we do not re-offer the same entry.
         fired_reactions: BTreeSet<String>,
+        /// Set true by `seq.interrupt.cancel` or `seq.replace.instead` in `When` phase to skip `Resolve`.
+        cancelled: bool,
     },
     SkillTestStep {
         phase: SkillTestRuntimePhase,
@@ -179,6 +181,11 @@ pub struct IrExecState {
     /// When true, EVERY `seq.skill_test` (including Treachery Revelations & .45 Automatic)
     /// pauses at ST.2 to let the player commit hand cards.
     pub interactive_skill_tests: bool,
+    /// Dry-run flags used by `check_ability_validity` (L6 cost payable & L7 effect potential).
+    dry_run_mode: bool,
+    dry_run_checking_costs: bool,
+    dry_run_aborted: bool,
+    dry_run_changed: bool,
 }
 
 impl IrExecState {
@@ -224,6 +231,7 @@ impl IrExecState {
                 inserts: Vec::new(),
                 body: Vec::new(),
                 fired_reactions: BTreeSet::new(),
+                cancelled: false,
             }],
             env,
             seed,
@@ -233,6 +241,10 @@ impl IrExecState {
             pending: None,
             used_limits: BTreeMap::new(),
             interactive_skill_tests: false,
+            dry_run_mode: false,
+            dry_run_checking_costs: false,
+            dry_run_aborted: false,
+            dry_run_changed: false,
         }
     }
 
@@ -273,6 +285,10 @@ impl IrExecState {
             used_limits: BTreeMap::new(),
             current_flow_id: String::new(),
             interactive_skill_tests: false,
+            dry_run_mode: false,
+            dry_run_checking_costs: false,
+            dry_run_aborted: false,
+            dry_run_changed: false,
         }
     }
 
@@ -306,6 +322,46 @@ impl IrExecState {
             used_limits: BTreeMap::new(),
             current_flow_id: String::new(),
             interactive_skill_tests: false,
+            dry_run_mode: false,
+            dry_run_checking_costs: false,
+            dry_run_aborted: false,
+            dry_run_changed: false,
+        }
+    }
+
+    /// Build a dry-run execution state from an explicit [`IrEnv`] + statement list (L6 / L7 validity).
+    fn for_dry_run(stmts: Vec<IrStmt>, env: IrEnv, checking_costs: bool) -> Self {
+        Self {
+            frames: vec![IrFrame::Seq(stmts.into())],
+            env,
+            seed: 1,
+            next_pi_seq: 1,
+            last_created: false,
+            trace: Vec::new(),
+            pending: None,
+            used_limits: BTreeMap::new(),
+            current_flow_id: String::new(),
+            interactive_skill_tests: false,
+            dry_run_mode: true,
+            dry_run_checking_costs: checking_costs,
+            dry_run_aborted: false,
+            dry_run_changed: false,
+        }
+    }
+
+    /// Cancel the nearest enclosing `FlowEnvelope` still in `When`/`Resolve` phase
+    /// (used by `seq.interrupt.cancel` and `seq.replace.instead` in `When` windows).
+    fn cancel_enclosing_flow(&mut self) {
+        for frame in self.frames.iter_mut().rev() {
+            if let IrFrame::FlowEnvelope {
+                phase, cancelled, ..
+            } = frame
+            {
+                if matches!(phase, FlowPhase::When | FlowPhase::Resolve) && !*cancelled {
+                    *cancelled = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -439,6 +495,56 @@ impl IrExecState {
                         if let Some(ab) = corpus.get(&inv.ability_id) {
                             self.record_limit_use(snap, ab, &inv.source_card_id);
                             self.trace.push(format!("reaction:{}", ab.ability_id));
+                            // Fast-timing events played from hand (e.g. `01522` Evidence!, `01523` Dodge)
+                            // must pay their effective resource cost and move from hand to discard!
+                            if ab.play_form.as_deref() == Some("fast_timing")
+                                && !inv.source_card_id.is_empty()
+                            {
+                                if let Some(card) =
+                                    snap.data.board.cards.get(&inv.source_card_id).cloned()
+                                {
+                                    let base = crate::initiation::default_play_path(
+                                        &inv.source_card_id,
+                                        true,
+                                    );
+                                    let composed = super::constants::compose_card_play_paths(
+                                        snap,
+                                        defs,
+                                        corpus,
+                                        &inv.controller_id,
+                                        &inv.source_card_id,
+                                        base,
+                                    );
+                                    let delta = composed
+                                        .first()
+                                        .map(|p| p.resource_cost_delta)
+                                        .unwrap_or(0);
+                                    let printed = defs
+                                        .get(&card.definition_id)
+                                        .and_then(|p| p.cost)
+                                        .unwrap_or(0);
+                                    let eff_cost =
+                                        crate::initiation::fold_effective_resource_cost(
+                                            &snap.data, printed, delta,
+                                        );
+                                    if eff_cost > 0 {
+                                        let _ = transfer_marker_world(
+                                            snap,
+                                            "resource",
+                                            eff_cost,
+                                            &inv.controller_id,
+                                            TOKEN_SUPPLY,
+                                        );
+                                    }
+                                    if card.card_type == CardType::Event {
+                                        let _ = move_card_to_target(
+                                            snap,
+                                            &inv.source_card_id,
+                                            "investigator_discard",
+                                        );
+                                    }
+                                }
+                            }
                             self.frames.push(IrFrame::RestoreHookContext {
                                 source_card_id: self.env.source_card_id.clone(),
                                 controller_id: self.env.controller_id.clone(),
@@ -699,6 +805,7 @@ impl IrExecState {
                     inserts,
                     body,
                     mut fired_reactions,
+                    cancelled,
                 } => {
                     self.step_flow_envelope(
                         snap,
@@ -712,6 +819,7 @@ impl IrExecState {
                         inserts,
                         body,
                         &mut fired_reactions,
+                        cancelled,
                     );
                 }
                 IrFrame::SkillTestStep {
@@ -1008,15 +1116,21 @@ impl IrExecState {
                 let amount = eval_expr(snap, defs, &self.env, &tm.amount).as_i64() as i32;
                 let from_ids = self.env.resolve_arg(snap, defs, &tm.from).as_id_list();
                 let to_ids = self.env.resolve_arg(snap, defs, &tm.to).as_id_list();
+                let mut any_transferred = false;
                 if amount > 0 {
                     let from_str = from_ids.first().map(String::as_str).unwrap_or(TOKEN_SUPPLY);
                     for to_str in &to_ids {
                         if transfer_marker_world(snap, &kind, amount, from_str, to_str) {
                             self.last_created = true;
+                            any_transferred = true;
                             self.trace
                                 .push(format!("transfer_marker:{kind}x{amount}:{from_str}->{to_str}"));
                         }
                     }
+                }
+                if !any_transferred && amount > 0 && self.dry_run_checking_costs {
+                    self.dry_run_aborted = true;
+                    self.frames.clear();
                 }
             }
             IrStmt::Register(payload) => {
@@ -1157,6 +1271,12 @@ impl IrExecState {
                     .push(format!("select_empty:{}:{reason}", sel.bind_key));
                 self.bind_memory(snap, &sel.bind_key, IrVal::Null);
                 self.last_created = false;
+                // A failed mandatory selection in dry-run aborts subsequent statements
+                // (e.g. `select(picked_enemy)` empty must NOT fall through to `seq.skill_test`!)
+                if self.dry_run_mode && !sel.optional {
+                    self.dry_run_aborted = true;
+                    self.frames.clear();
+                }
             }
             Ok(PreflightOutcome::AutoConfirmed { answer }) => {
                 let pend = PendingSuspension::Select {
@@ -1380,9 +1500,10 @@ impl IrExecState {
             return;
         }
 
-        // 4e. Restriction / Proposition / Listener-Fire / Skip-Public-Reveal policies (Peril, Hidden, Aloof, Massive, Surge)
+        // 4e. Restriction / Proposition / Rule / Listener-Fire policies (Peril, Hidden, Aloof, Massive, Surge, Mind over Matter)
         if obj.contains_key("restriction")
             || obj.contains_key("proposition")
+            || obj.contains_key("rule")
             || obj.contains_key("listener_fire")
         {
             let bearer_id = obj
@@ -1393,6 +1514,8 @@ impl IrExecState {
                 format!("restriction:{r}")
             } else if let Some(p) = obj.get("proposition").and_then(Value::as_str) {
                 p.to_string()
+            } else if let Some(ru) = obj.get("rule").and_then(Value::as_str) {
+                format!("rule:{ru}")
             } else if let Some(f) = obj.get("fires").and_then(Value::as_str) {
                 format!("listener_fire:{f}")
             } else {
@@ -1486,6 +1609,13 @@ impl IrExecState {
         // 6. Stat / Skill / Attack-Damage modifier (`FoldStat` policy in `snap.data.constraints.policies`)
         let plan_kind = obj.get("plan_kind").and_then(Value::as_str).unwrap_or("");
         if !stat.is_empty() || !plan_kind.is_empty() {
+            // Skill-test-scoped modifiers (e.g. `01517` Physical Training, `01534` Hyperawareness)
+            // have no valid target outside an active skill test!
+            if (duration == "this_skill_test" || lifetime == "this_skill_test")
+                && snap.run.skill_tests.is_empty()
+            {
+                return;
+            }
             let delta = obj
                 .get("value")
                 .map(|v| eval_expr(snap, defs, &self.env, v).as_i64() as i32)
@@ -1702,6 +1832,7 @@ impl IrExecState {
             inserts: flow.inserts,
             body: flow.body,
             fired_reactions: BTreeSet::new(),
+            cancelled: false,
         });
     }
 
@@ -1719,9 +1850,14 @@ impl IrExecState {
         inserts: Vec<FlowInsert>,
         body: Vec<IrStmt>,
         fired_reactions: &mut BTreeSet<String>,
+        cancelled: bool,
     ) {
         match phase {
             FlowPhase::When => {
+                if cancelled {
+                    self.env = env_backup;
+                    return;
+                }
                 // Collect `simultaneous` hooks (when/at)
                 let (forced, optional) = self.collect_hooks(
                     snap,
@@ -1745,6 +1881,7 @@ impl IrExecState {
                         inserts,
                         body,
                         fired_reactions: fired_reactions.clone(),
+                        cancelled: false,
                     });
                     self.open_response_window(snap, mode, &flow_id, step.as_deref(), "when", optional);
                     return;
@@ -1757,10 +1894,15 @@ impl IrExecState {
                     inserts,
                     body,
                     fired_reactions: BTreeSet::new(),
+                    cancelled: false,
                 });
                 self.push_forced_hooks(snap, corpus, forced);
             }
             FlowPhase::Resolve => {
+                if cancelled {
+                    self.env = env_backup;
+                    return;
+                }
                 self.trace.push(match &step {
                     Some(s) => format!("flow:{flow_id}({s})"),
                     None => format!("flow:{flow_id}"),
@@ -1774,10 +1916,15 @@ impl IrExecState {
                     inserts: inserts.clone(),
                     body: body.clone(),
                     fired_reactions: BTreeSet::new(),
+                    cancelled: false,
                 });
                 self.resolve_flow(snap, defs, corpus, mode, &flow_id, step.as_deref(), inserts, body, env_backup);
             }
             FlowPhase::After => {
+                if cancelled {
+                    self.env = env_backup;
+                    return;
+                }
                 // Ensure `seq.mulligan` always shuffles back any set-aside opening weaknesses
                 // even when the player keeps all 5 cards (bypassing `framework:mulligan`'s `then` branch),
                 // and transitions cleanly into INVESTIGATION phase!
@@ -1862,6 +2009,7 @@ impl IrExecState {
                         inserts,
                         body,
                         fired_reactions: fired_reactions.clone(),
+                        cancelled: false,
                     });
                     self.open_response_window(snap, mode, &flow_id, step.as_deref(), "after", optional);
                     return;
@@ -2521,11 +2669,49 @@ impl IrExecState {
                 }
             }
             "seq.skill_test" => {
+                if self.dry_run_mode {
+                    // Initiating a skill test inherently has the potential to change game state
+                    // (chaos bag reveal / ST.2 commits), provided no prior mandatory `select` failed!
+                    self.dry_run_changed = true;
+                    self.last_created = true;
+                    return;
+                }
                 self.begin_skill_test(snap, defs, corpus, inserts, env_backup);
             }
+            "seq.interrupt.cancel" => {
+                self.last_created = true;
+                self.dry_run_changed = true;
+                self.trace.push("interrupt_cancel".into());
+                if !self.dry_run_mode {
+                    self.cancel_enclosing_flow();
+                }
+            }
             "seq.replace.instead" => {
+                if !self.dry_run_mode {
+                    self.cancel_enclosing_flow();
+                }
                 if !body.is_empty() {
                     self.frames.push(IrFrame::Seq(body.into()));
+                }
+            }
+            "seq.effect.search" => {
+                let deck_ids = self
+                    .env
+                    .step_env
+                    .get("deck")
+                    .map(IrVal::as_id_list)
+                    .unwrap_or_default();
+                let has_cards = deck_ids.iter().any(|rid| {
+                    snap.data
+                        .board
+                        .regions
+                        .get(rid)
+                        .or_else(|| snap.data.board.regions.values().find(|r| r.place == *rid))
+                        .is_some_and(|r| !r.card_ids.is_empty())
+                });
+                if has_cards {
+                    self.dry_run_changed = true;
+                    self.last_created = true;
                 }
             }
             // Effect-initiated immediate card play (e.g. `01686` Old Book of Lore Lv.3: `ability_kind: play, play_form: immediate, cost_delta: -2`)
@@ -3717,6 +3903,12 @@ impl IrExecState {
             if !is_optional && !is_forced_hook {
                 continue;
             }
+            // In dry-run mode (L6/L7 validity checking), optional hooks (reactions/fast_timing)
+            // are skipped: prevents infinite recursion and enforces RR (replacement effects like
+            // Cover Up cannot make an otherwise invalid base ability legal!).
+            if self.dry_run_mode && is_optional {
+                continue;
+            }
             let instances = self.active_instances_for_ability(snap, defs, ab, flow_id);
             for (source_card_id, controller_id) in instances {
                 let key = format!("{}:{source_card_id}", ab.ability_id);
@@ -3746,6 +3938,13 @@ impl IrExecState {
                 if eval_expr_with_corpus(snap, defs, Some(corpus), &test_env, &ab.condition)
                     .as_bool()
                 {
+                    // Universal L6 (costs payable) + L7 (effect potential to change game state) validity gate
+                    // for ALL optional player-initiated reactions / free triggers / fast_timing events!
+                    if is_optional
+                        && check_ability_validity(snap, defs, corpus, ab, &test_env).is_err()
+                    {
+                        continue;
+                    }
                     let inv = HookInvocation {
                         ability_id: ab.ability_id.clone(),
                         source_card_id,
@@ -4304,7 +4503,7 @@ pub fn build_action_window(
                 performing_id: investigator_id.into(),
                 ..IrEnv::default()
             };
-            let cond_ok = eval_expr(snap, defs, &env, &ab.condition).as_bool();
+            let cond_ok = eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool();
             let base_path = crate::initiation::default_play_path(&cid, is_fast);
             let (legal, disp_res, disp_act, fail_reason) =
                 super::constants::evaluate_card_play_paths(
@@ -4318,7 +4517,12 @@ pub fn build_action_window(
                     actions_left,
                     is_controller_turn,
                 );
-            let can_play = !forbid_play && cond_ok && !legal.is_empty();
+            let validity = if !forbid_play && cond_ok && !legal.is_empty() {
+                check_ability_validity(snap, defs, corpus, ab, &env)
+            } else {
+                Ok(())
+            };
+            let can_play = !forbid_play && cond_ok && !legal.is_empty() && validity.is_ok();
             entries.push(WindowEntryDto {
                 entry_id: format!("play:{cid}:{}", ab.ability_id),
                 card_id: cid.clone(),
@@ -4332,8 +4536,10 @@ pub fn build_action_window(
                     "forbid_play_asset_or_event".into()
                 } else if !cond_ok {
                     "condition_not_met".into()
-                } else if !can_play {
+                } else if legal.is_empty() {
                     fail_reason
+                } else if let Err(reason) = validity {
+                    reason.into()
                 } else {
                     String::new()
                 },
@@ -4361,24 +4567,15 @@ pub fn build_action_window(
                 performing_id: investigator_id.into(),
                 ..IrEnv::default()
             };
-            let cond_ok = eval_expr(snap, defs, &env, &ab.condition).as_bool();
+            let cond_ok = eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool();
             let act_ok = is_free || has_action;
-            // Check ammo cost and enemy target for weapon abilities like 01516:action:0
-            let ammo_ok = if ab.ability_id == "01516:action:0" {
-                snap.token_on_card(cid, "ammo") >= 1
+            // Universal L6 (costs payable) + L7 (effect potential to change game state) validity gate!
+            let validity = if cond_ok {
+                check_ability_validity(snap, defs, corpus, ab, &env)
             } else {
-                true
+                Ok(())
             };
-            let target_ok = if ab.action_type.as_deref() == Some("fight") {
-                cur_loc.as_ref().is_some_and(|lid| {
-                    snap.data.board.cards.iter().any(|(ecid, ec)| {
-                        ec.card_type == CardType::Enemy
-                            && resolve_location_of(snap, ecid).as_deref() == Some(lid.as_str())
-                    })
-                })
-            } else {
-                true
-            };
+            let enabled = cond_ok && act_ok && validity.is_ok();
             entries.push(WindowEntryDto {
                 entry_id: format!("activate:{cid}:{}", ab.ability_id),
                 card_id: cid.clone(),
@@ -4387,15 +4584,13 @@ pub fn build_action_window(
                 label: format!("{} ({cid})", ab.ability_id),
                 action_cost: if is_free { 0 } else { 1 },
                 resource_cost: 0,
-                enabled: cond_ok && act_ok && ammo_ok && target_ok,
+                enabled,
                 disabled_reason: if !act_ok {
                     "no_actions_remaining".into()
-                } else if !ammo_ok {
-                    "no_ammo".into()
-                } else if !target_ok {
-                    "no_enemy_here".into()
                 } else if !cond_ok {
                     "condition_not_met".into()
+                } else if let Err(reason) = validity {
+                    reason.into()
                 } else {
                     String::new()
                 },
@@ -4417,6 +4612,176 @@ pub fn build_action_window(
             can_pass: true,
         },
     }
+}
+
+/// Universal Arkham Horror LCG ability initiation validity checker (RR "Initiating Abilities"):
+/// - **L6 (Costs Payable)**: verifies fast-timing resource/play-restriction affordability and dry-runs
+///   `ab.costs` on a cloned snapshot to confirm every cost (ammo, supply, resource, exhaust, discard) is payable.
+/// - **L7 (Effect Potential to Change Game State)**: ignoring costs, dry-runs `ab.effects` existentially
+///   across legal choices (`PickOption` / `PickEntities`) on a cloned snapshot; returns `Err("effect_no_change")`
+///   if no legal resolution path can mutate game state (e.g. Roland `01501:reaction:0`, `Evidence!`,
+///   `Working a Hunch` at a 0-clue location, `First Aid` with 0 damage/horror, `Beat Cop` with 0 enemies,
+///   `Cover Up` with 0 clues, `Physical Training` outside a skill test).
+pub fn check_ability_validity(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    ab: &IrAbility,
+    env: &IrEnv,
+) -> Result<(), &'static str> {
+    // ---- L6a: Fast-timing event play restrictions & resource affordability ----
+    if ab.play_form.as_deref() == Some("fast_timing") && !env.source_card_id.is_empty() {
+        let inv_id = &env.controller_id;
+        if has_constant_restriction(snap, defs, corpus, inv_id, "forbid_play_asset_or_event") {
+            return Err("forbid_play_asset_or_event");
+        }
+        let cur_resources = snap
+            .region_for_place(inv_id, "resource_pool")
+            .or_else(|| {
+                snap.data
+                    .board
+                    .regions
+                    .values()
+                    .find(|r| r.place == "resource_pool" && r.host_card_id == *inv_id)
+            })
+            .and_then(|r| r.token_stacks.get("resource").copied())
+            .unwrap_or(0);
+        let actions_left = snap
+            .data
+            .seats
+            .get(inv_id)
+            .map(|s| s.actions_remaining)
+            .unwrap_or(0);
+        let is_controller_turn = snap.data.framework.active_investigator_id.is_empty()
+            || snap.data.framework.active_investigator_id == *inv_id;
+        let base = crate::initiation::default_play_path(&env.source_card_id, true);
+        let (legal, _, _, _) = super::constants::evaluate_card_play_paths(
+            snap,
+            defs,
+            corpus,
+            inv_id,
+            &env.source_card_id,
+            base,
+            cur_resources,
+            actions_left,
+            is_controller_turn,
+        );
+        if legal.is_empty() {
+            return Err("not_enough_resources");
+        }
+    }
+
+    // ---- L6b: Explicit ability costs dry-run (ammo, supplies, exhaust, discard, resources) ----
+    if !ab.costs.is_empty() {
+        let mut cost_snap = snap.clone();
+        let gen_before = cost_snap.gen;
+        let mut cost_exec = IrExecState::for_dry_run(ab.costs.clone(), env.clone(), true);
+        let _ = cost_exec.drive(&mut cost_snap, defs, corpus, AutoChoiceMode::RegistrationOrder);
+        if cost_exec.dry_run_aborted || (cost_snap.gen == gen_before && !cost_exec.last_created) {
+            return Err("cannot_pay_cost");
+        }
+    }
+
+    // ---- L7: Effect potential-to-change-game-state existential dry-run (ignoring costs!) ----
+    if ab.effects.is_empty() {
+        return Err("effect_no_change");
+    }
+    const MAX_BRANCHES: usize = 8;
+    let base_gen = snap.gen;
+    let mut queue: VecDeque<(Snapshot, IrExecState)> = VecDeque::new();
+    queue.push_back((
+        snap.clone(),
+        IrExecState::for_dry_run(ab.effects.clone(), env.clone(), false),
+    ));
+    let mut explored = 0usize;
+
+    while let Some((mut sim_snap, mut exec)) = queue.pop_front() {
+        if explored >= MAX_BRANCHES {
+            break;
+        }
+        explored += 1;
+        match exec.drive(&mut sim_snap, defs, corpus, AutoChoiceMode::Ask) {
+            IrRunOutcome::Done { .. } => {
+                if !exec.dry_run_aborted && (exec.dry_run_changed || sim_snap.gen != base_gen) {
+                    return Ok(());
+                }
+            }
+            IrRunOutcome::NeedInteraction { interaction, .. } => {
+                let mut candidate_answers: Vec<InteractionAnswer> = Vec::new();
+                match &interaction.payload {
+                    InteractionPayload::PickOption { options, .. } => {
+                        for opt in options.iter().filter(|o| o.enabled).take(4) {
+                            candidate_answers.push(InteractionAnswer {
+                                interaction_id: interaction.interaction_id.clone(),
+                                payload: InteractionAnswerPayload::PickedOption {
+                                    option_id: Some(opt.option_id.clone()),
+                                },
+                            });
+                        }
+                    }
+                    InteractionPayload::PickEntities {
+                        candidates,
+                        quantity,
+                        ..
+                    } => {
+                        if quantity.min_bound() <= 1
+                            && quantity.max_bound().map_or(true, |m| m >= 1)
+                        {
+                            for c in candidates.iter().take(4) {
+                                candidate_answers.push(InteractionAnswer {
+                                    interaction_id: interaction.interaction_id.clone(),
+                                    payload: InteractionAnswerPayload::PickedEntities {
+                                        entity_ids: vec![c.entity_id.clone()],
+                                    },
+                                });
+                            }
+                        } else if let Ok(ans) =
+                            auto_answer(&interaction, AutoChoiceMode::RegistrationOrder, 1)
+                        {
+                            candidate_answers.push(ans);
+                        }
+                    }
+                    _ => {
+                        if let Ok(ans) =
+                            auto_answer(&interaction, AutoChoiceMode::RegistrationOrder, 1)
+                        {
+                            candidate_answers.push(ans);
+                        }
+                    }
+                }
+                for ans in candidate_answers {
+                    let mut b_snap = sim_snap.clone();
+                    let mut b_exec = exec.clone();
+                    if let Ok(out) = b_exec.submit_answer(
+                        &mut b_snap,
+                        defs,
+                        corpus,
+                        AutoChoiceMode::Ask,
+                        &ans,
+                    ) {
+                        match out {
+                            IrRunOutcome::Done { .. } => {
+                                if !b_exec.dry_run_aborted
+                                    && (b_exec.dry_run_changed || b_snap.gen != base_gen)
+                                {
+                                    return Ok(());
+                                }
+                            }
+                            IrRunOutcome::NeedInteraction { .. } => {
+                                if queue.len() < MAX_BRANCHES {
+                                    queue.push_back((b_snap, b_exec));
+                                }
+                            }
+                            IrRunOutcome::Halt { .. } => {}
+                        }
+                    }
+                }
+            }
+            IrRunOutcome::Halt { .. } => {}
+        }
+    }
+
+    Err("effect_no_change")
 }
 
 // ============================================================================

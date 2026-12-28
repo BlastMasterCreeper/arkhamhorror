@@ -2220,3 +2220,276 @@ fn framework_ir_hunter_retaliate_upkeep_hand_limit_empty_deck_and_slot_overflow(
         "Upkeep 4.5 must discard down to exact hand limit 8"
     );
 }
+
+#[test]
+fn ability_validity_dry_run_blocks_roland_evidence_hunch_at_zero_clues_and_checks_l6_l7() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // Give Roland 5 resources, put Working a Hunch (`01537`) & Evidence! (`01522`) in hand,
+    // Beat Cop (`01518`), .45 Automatic (`01516`, 0 ammo!), and Flashlight (`01587`, 3 supplies) in play,
+    // and Cover Up (`01507`, 3 clues!) in threat area.
+    // Remove ALL clues from Study -> Study now has 0 clues!
+    {
+        let snap = session.snapshot_mut();
+        snap.data
+            .board
+            .regions
+            .get_mut("tokens_loc_study")
+            .unwrap()
+            .token_stacks
+            .insert("clue".into(), 0);
+        snap.data
+            .board
+            .regions
+            .entry("tokens_c_flashlight_1".into())
+            .or_insert_with(|| arkham_rules::world::Region {
+                id: "tokens_c_flashlight_1".into(),
+                host_card_id: "c_flashlight_1".into(),
+                place: "tokens".into(),
+                ..arkham_rules::world::Region::default()
+            })
+            .token_stacks
+            .insert("supply".into(), 3);
+        snap.data
+            .board
+            .regions
+            .entry("tokens_c_coverup".into())
+            .or_insert_with(|| arkham_rules::world::Region {
+                id: "tokens_c_coverup".into(),
+                host_card_id: "c_coverup".into(),
+                place: "tokens".into(),
+                ..arkham_rules::world::Region::default()
+            })
+            .token_stacks
+            .insert("clue".into(), 3);
+    }
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: 5,
+                from_region: "$supply".into(),
+                to_region: "resource_pool_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_hunch_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_evidence_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_beatcop_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "play_area_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_45_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "play_area_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_flashlight_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "play_area_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_coverup".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "threat_area_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+
+    // 1. At 0-clue Study (with Cover Up in threat area!), spawn & defeat Ghoul Minion:
+    //    NEITHER Roland `01501:reaction:0` NOR Evidence! `01522:play:0` may trigger!
+    //    (Official RR + Cover Up FAQ: 0 clues means `discover_clue` has NO potential to change game state!)
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_enc_ghoul_1","location":"loc_study"}"#,
+            "c_enc_ghoul_1",
+            "inv_roland",
+            10,
+        )
+        .unwrap();
+    let kill_at_zero = session
+        .trigger_flow_json(
+            "seq.effect.deal",
+            r#"{"kind":"damage","amount":2,"target":"c_enc_ghoul_1"}"#,
+            "inv_roland",
+            "inv_roland",
+            11,
+        )
+        .unwrap();
+    assert!(
+        matches!(kill_at_zero, IrRunOutcome::Done { .. }),
+        "At 0-clue location, Roland reaction & Evidence! must NOT open ResponseWindow (got {kill_at_zero:?})"
+    );
+    assert_eq!(session.view_state().investigators[0].clues, 0);
+
+    // 2. Open Action Window at 0-clue Study (0 enemies):
+    //    - Working a Hunch (`01537:play:0`): DISABLED (`effect_no_change`)
+    //    - Beat Cop (`01518:free:0`): DISABLED (`effect_no_change`, 0 enemies)
+    //    - .45 Automatic (`01516:action:0`, 0 ammo): DISABLED (`cannot_pay_cost`)
+    //    - Basic Investigate & Flashlight (3 supplies): STILL ENABLED (skill test allowed at 0 clues!)
+    let pw_zero = match session.open_action_window("inv_roland", 12).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw_zero.payload {
+        let hunch = entries
+            .iter()
+            .find(|e| e.ability_id == "01537:play:0")
+            .expect("Working a Hunch entry");
+        assert!(!hunch.enabled, "Working a Hunch must be disabled at 0-clue location");
+        assert_eq!(hunch.disabled_reason, "effect_no_change");
+
+        let beatcop = entries
+            .iter()
+            .find(|e| e.ability_id == "01518:free:0")
+            .expect("Beat Cop free entry");
+        assert!(!beatcop.enabled, "Beat Cop [free] must be disabled with 0 enemies");
+        assert_eq!(beatcop.disabled_reason, "effect_no_change");
+
+        let pistol = entries
+            .iter()
+            .find(|e| e.ability_id == "01516:action:0")
+            .expect(".45 Automatic action entry");
+        assert!(!pistol.enabled, ".45 Automatic must be disabled with 0 ammo");
+        assert_eq!(pistol.disabled_reason, "cannot_pay_cost");
+
+        let flashlight = entries
+            .iter()
+            .find(|e| e.ability_id == "01587:action:0")
+            .expect("Flashlight action entry");
+        assert!(flashlight.enabled, "Flashlight with 3 supplies must stay enabled at 0-clue location");
+    } else {
+        panic!("expected PlayerWindow");
+    }
+
+    // 3. Place 1 clue on Study & spawn 2nd Ghoul Minion -> Working a Hunch & Beat Cop now ENABLED!
+    //    Defeating the enemy NOW opens ResponseWindow offering BOTH Roland `01501:reaction:0` AND `Evidence!` `01522:play:0`!
+    session
+        .snapshot_mut()
+        .data
+        .board
+        .regions
+        .get_mut("tokens_loc_study")
+        .unwrap()
+        .token_stacks
+        .insert("clue".into(), 1);
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_enc_ghoul_2","location":"loc_study"}"#,
+            "c_enc_ghoul_2",
+            "inv_roland",
+            13,
+        )
+        .unwrap();
+    let pw_one = match session.open_action_window("inv_roland", 14).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    if let InteractionPayload::PlayerWindow { entries, .. } = &pw_one.payload {
+        assert!(entries.iter().any(|e| e.ability_id == "01537:play:0" && e.enabled));
+        assert!(entries.iter().any(|e| e.ability_id == "01518:free:0" && e.enabled));
+    }
+
+    // Defeat 2nd Ghoul Minion with 1 clue on Study -> ResponseWindow MUST offer Roland + Evidence!
+    let kill_at_one = session
+        .trigger_flow_json(
+            "seq.effect.deal",
+            r#"{"kind":"damage","amount":2,"target":"c_enc_ghoul_2"}"#,
+            "inv_roland",
+            "inv_roland",
+            15,
+        )
+        .unwrap();
+    let rw_pi = match kill_at_one {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ResponseWindow at 1-clue Study, got {other:?}"),
+    };
+    if let InteractionPayload::ResponseWindow { entries, .. } = &rw_pi.payload {
+        assert!(entries.iter().any(|e| e.ability_id == "01501:reaction:0"));
+        assert!(entries.iter().any(|e| e.ability_id == "01522:play:0"));
+        // Trigger Evidence! -> pays 1 resource (5 -> 4), discards c_evidence_1,
+        // and Cover Up's `would` reaction (`01507:reaction:0`) is offered to replace discovering the clue!
+        let ev_entry = entries
+            .iter()
+            .find(|e| e.ability_id == "01522:play:0")
+            .unwrap()
+            .entry_id
+            .clone();
+        let after_ev = session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: rw_pi.interaction_id,
+                payload: InteractionAnswerPayload::ResponseWindowChoice {
+                    entry_id: Some(ev_entry),
+                },
+            })
+            .unwrap();
+        // Cover Up (`01507:reaction:0`) `would` replacement window pops! Trigger it -> removes 1 clue from Cover Up!
+        let coverup_pi = match after_ev {
+            InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+            other => panic!("expected Cover Up `would` ResponseWindow, got {other:?}"),
+        };
+        let cu_entry = match &coverup_pi.payload {
+            InteractionPayload::ResponseWindow { entries, .. } => entries
+                .iter()
+                .find(|e| e.ability_id == "01507:reaction:0")
+                .expect("Cover Up reaction must be offered")
+                .entry_id
+                .clone(),
+            other => panic!("expected ResponseWindow, got {other:?}"),
+        };
+        let after_cu = session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: coverup_pi.interaction_id,
+                payload: InteractionAnswerPayload::ResponseWindowChoice {
+                    entry_id: Some(cu_entry),
+                },
+            })
+            .unwrap();
+        // Because Cover Up replaced discovering the clue, Study still has 1 clue, Cover Up dropped 3 -> 2,
+        // and the outer `seq.effect.defeat` after-window may still offer Roland's reaction (pass it if open).
+        if let InteractionStepDto::NeedInteraction { interaction, .. } = after_cu {
+            let _ = session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: interaction.interaction_id,
+                    payload: InteractionAnswerPayload::ResponseWindowChoice { entry_id: None },
+                })
+                .unwrap();
+        }
+        let vs_cu = session.view_state();
+        assert_eq!(vs_cu.investigators[0].resources, 4, "Evidence! must spend 1 resource");
+        assert_eq!(vs_cu.cards["c_evidence_1"].place, "investigator_discard");
+        assert_eq!(
+            vs_cu.cards["c_coverup"].tokens.get("clue").copied(),
+            Some(2),
+            "Cover Up replacement must remove 1 clue from Cover Up (3 -> 2)"
+        );
+        assert_eq!(
+            vs_cu.locations.iter().find(|l| l.card_id == "loc_study").unwrap().clues,
+            1,
+            "Cover Up `seq.replace.instead` must replace (not duplicate) discovering the clue at Study!"
+        );
+    } else {
+        panic!("expected ResponseWindow payload");
+    }
+}
