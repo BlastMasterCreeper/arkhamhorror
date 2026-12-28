@@ -25,10 +25,11 @@ use crate::interaction::{
 use crate::ir::constants::{
     card_bearer_host, constant_first_action_extra_cost, effective_enemy_evade,
     effective_enemy_fight, effective_location_shroud, eval_constant_stat_delta,
-    eval_spawn_diversion, has_constant_restriction, is_card_active_in_play,
+    has_constant_restriction, is_card_active_in_play,
 };
 use crate::ir::eval::{
-    card_zone_of, eval_expr, resolve_location_of, zone_class_of, zone_matches, IrEnv, IrVal,
+    card_zone_of, eval_expr, eval_expr_with_corpus, resolve_location_of, zone_class_of,
+    zone_matches, IrEnv, IrVal,
 };
 use crate::ir::schema::{FlowInsert, FlowStmt, IrAbility, IrCorpus, IrStmt, SelectStmt};
 use crate::world::{
@@ -86,14 +87,17 @@ enum IrFrame {
         remaining: u32,
         body: Vec<IrStmt>,
     },
+    RepeatUntil {
+        until: Value,
+        body: Vec<IrStmt>,
+        iters_left: u32,
+    },
     RestoreEnv(IrEnv),
+    RestoreFlowId(String),
     RestoreHookContext {
         source_card_id: String,
         controller_id: String,
         triggerer_id: String,
-    },
-    PostRevealCleanup {
-        card_id: String,
     },
     SetLastCreated(bool),
     EnterHook(HookInvocation),
@@ -112,6 +116,11 @@ enum IrFrame {
         inserts: Vec<FlowInsert>,
         env_backup: IrEnv,
     },
+    /// Authoritative `crate::slot` overflow exact-cover reconciliation after an Asset enters `play_area`.
+    SlotReconcile {
+        inv_id: String,
+        entering_card_id: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,6 +130,7 @@ enum SkillTestRuntimePhase {
     RevealAndSymbols,
     DetermineSuccessAfterWindow,
     St7Inserts,
+    St7AfterWindow,
     Cleanup,
 }
 
@@ -145,6 +155,11 @@ enum PendingSuspension {
     SkillTestCommit {
         request: InteractionRequest,
     },
+    SlotDiscard {
+        inv_id: String,
+        board: crate::slot::SlotBoard,
+        request: InteractionRequest,
+    },
 }
 
 /// Suspendable execution state of an active FP IR flow or ability.
@@ -159,6 +174,8 @@ pub struct IrExecState {
     pending: Option<PendingSuspension>,
     /// Per-execution ability usage count (backed also by `Snapshot.data.limits`).
     used_limits: BTreeMap<String, u32>,
+    /// Active flow_id on top of the dynamic flow call stack (for `causing_flow` propagation).
+    current_flow_id: String,
     /// When true, EVERY `seq.skill_test` (including Treachery Revelations & .45 Automatic)
     /// pauses at ST.2 to let the player commit hand cards.
     pub interactive_skill_tests: bool,
@@ -184,6 +201,8 @@ impl IrExecState {
             controller_id: controller_id.clone(),
             triggerer_id: controller_id.clone(),
             performing_id: controller_id,
+            causing_flow: String::new(),
+            active_ability_id: String::new(),
             step_env,
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
@@ -191,8 +210,12 @@ impl IrExecState {
         if let Some(subj) = env.step_env.get("card").cloned() {
             env.step_env.entry("subject".into()).or_insert(subj);
         }
+        if let Some(en) = env.step_env.get("enemy").cloned() {
+            env.step_env.entry("subject".into()).or_insert(en);
+        }
         let backup = env.clone();
         Self {
+            current_flow_id: flow_id.clone(),
             frames: vec![IrFrame::FlowEnvelope {
                 flow_id,
                 step,
@@ -226,6 +249,8 @@ impl IrExecState {
             controller_id: controller_id.clone(),
             triggerer_id: controller_id.clone(),
             performing_id: controller_id,
+            causing_flow: String::new(),
+            active_ability_id: ability.ability_id.clone(),
             step_env,
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
@@ -246,6 +271,7 @@ impl IrExecState {
             trace: vec![format!("ability:{}", ability.ability_id)],
             pending: None,
             used_limits: BTreeMap::new(),
+            current_flow_id: String::new(),
             interactive_skill_tests: false,
         }
     }
@@ -263,6 +289,8 @@ impl IrExecState {
             controller_id: controller_id.clone(),
             triggerer_id: controller_id.clone(),
             performing_id: controller_id,
+            causing_flow: String::new(),
+            active_ability_id: String::new(),
             step_env: BTreeMap::new(),
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
@@ -276,8 +304,21 @@ impl IrExecState {
             trace: vec!["stmts".into()],
             pending: None,
             used_limits: BTreeMap::new(),
+            current_flow_id: String::new(),
             interactive_skill_tests: false,
         }
+    }
+
+    /// Append a `crate::slot` overflow exact-cover reconciliation frame onto the top of the stack.
+    pub fn push_slot_reconcile(
+        &mut self,
+        inv_id: impl Into<String>,
+        entering_card_id: impl Into<String>,
+    ) {
+        self.frames.push(IrFrame::SlotReconcile {
+            inv_id: inv_id.into(),
+            entering_card_id: entering_card_id.into(),
+        });
     }
 
     pub fn pending_interaction(&self) -> Option<&InteractionRequest> {
@@ -285,7 +326,8 @@ impl IrExecState {
             PendingSuspension::Select { request, .. }
             | PendingSuspension::ResponseWindow { request, .. }
             | PendingSuspension::DealAssign { request, .. }
-            | PendingSuspension::SkillTestCommit { request } => request,
+            | PendingSuspension::SkillTestCommit { request }
+            | PendingSuspension::SlotDiscard { request, .. } => request,
         })
     }
 
@@ -327,9 +369,24 @@ impl IrExecState {
             PendingSuspension::Select { request, .. }
             | PendingSuspension::ResponseWindow { request, .. }
             | PendingSuspension::DealAssign { request, .. }
-            | PendingSuspension::SkillTestCommit { request } => request,
+            | PendingSuspension::SkillTestCommit { request }
+            | PendingSuspension::SlotDiscard { request, .. } => request,
         };
         validate_answer(req, answer)?;
+        // Authoritative kernel re-validation for `SlotDiscard` exact-cover (43 §3.3.5)
+        if let PendingSuspension::SlotDiscard { board, .. } = pending {
+            if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
+                let chosen: BTreeSet<String> = entity_ids.iter().cloned().collect();
+                let ctx = crate::slot::AssignCtx {
+                    data: &snap.data,
+                    defs,
+                    blanks: None,
+                };
+                crate::slot::validate_discard_selection(board, &ctx, &chosen).map_err(|e| {
+                    InteractionError::InvalidSpec(format!("invalid slot exact cover: {e:?}"))
+                })?;
+            }
+        }
         let pending = self.pending.take().unwrap();
         self.apply_pending_answer(snap, defs, corpus, pending, answer);
         Ok(self.drive(snap, defs, corpus, mode))
@@ -417,7 +474,7 @@ impl IrExecState {
                         .filter(|(_, &v)| v > 0)
                         .map(|(k, &v)| (k.clone(), v as i32))
                         .collect();
-                    self.settle_deal_legs(snap, defs, kind, &legs, &cause_source, &primary_target);
+                    self.settle_deal_legs(snap, defs, corpus, kind, &legs, &cause_source, &primary_target);
                 }
             }
             PendingSuspension::SkillTestCommit { .. } => {
@@ -428,6 +485,32 @@ impl IrExecState {
                     }
                     self.trace
                         .push(format!("st2_commit:{}", entity_ids.join(",")));
+                }
+            }
+            PendingSuspension::SlotDiscard { inv_id, .. } => {
+                if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
+                    let mut codes = Vec::new();
+                    for cid in entity_ids {
+                        if let Some(code) = snap
+                            .data
+                            .board
+                            .cards
+                            .get(cid)
+                            .map(|c| c.definition_id.clone())
+                        {
+                            codes.push(code);
+                        }
+                        let _ = move_card_to_target(snap, cid, "investigator_discard");
+                    }
+                    if !codes.is_empty() {
+                        snap.data.facts.chronicle.log.push(LogEntry {
+                            text: format!("槽位已满：弃置 {}", codes.join("、")),
+                            round: snap.data.framework.round,
+                        });
+                    }
+                    self.trace
+                        .push(format!("slot_discard:{inv_id}:{}", entity_ids.join(",")));
+                    self.last_created = true;
                 }
             }
         }
@@ -490,6 +573,9 @@ impl IrExecState {
                 IrFrame::RestoreEnv(old) => {
                     self.env = old;
                 }
+                IrFrame::RestoreFlowId(old_fid) => {
+                    self.current_flow_id = old_fid;
+                }
                 IrFrame::RestoreHookContext {
                     source_card_id,
                     controller_id,
@@ -498,39 +584,6 @@ impl IrExecState {
                     self.env.source_card_id = source_card_id;
                     self.env.controller_id = controller_id;
                     self.env.triggerer_id = triggerer_id;
-                }
-                IrFrame::PostRevealCleanup { card_id } => {
-                    let in_play =
-                        card_zone_of(snap, &card_id).is_some_and(|z| zone_class_of(z) == "in_play");
-                    if !in_play {
-                        let owner = snap
-                            .data
-                            .board
-                            .cards
-                            .get(&card_id)
-                            .map(|c| c.owner_id.clone())
-                            .unwrap_or_default();
-                        if !owner.is_empty() {
-                            let inv_owner = snap
-                                .data
-                                .board
-                                .cards
-                                .iter()
-                                .find(|(_, c)| {
-                                    c.card_type == CardType::Investigator && c.owner_id == owner
-                                })
-                                .map(|(id, _)| id.clone())
-                                .unwrap_or_default();
-                            let dest = if !inv_owner.is_empty() {
-                                ensure_host_region(snap, &inv_owner, "investigator_discard")
-                            } else {
-                                "investigator_discard".to_string()
-                            };
-                            move_card_to_target(snap, &card_id, &dest);
-                        } else {
-                            move_card_to_target(snap, &card_id, "encounter_discard");
-                        }
-                    }
                 }
                 IrFrame::SetLastCreated(val) => {
                     self.last_created = val;
@@ -541,11 +594,25 @@ impl IrExecState {
                     };
                     self.record_limit_use(snap, ab, &inv.source_card_id);
                     self.trace.push(format!("hook:{}", ab.ability_id));
-                    self.frames.push(IrFrame::RestoreHookContext {
-                        source_card_id: self.env.source_card_id.clone(),
-                        controller_id: self.env.controller_id.clone(),
-                        triggerer_id: self.env.triggerer_id.clone(),
-                    });
+                    let bind_keyword_subject = ab.ability_kind == "keyword"
+                        && !inv.source_card_id.is_empty()
+                        && !self.env.step_env.contains_key("subject");
+                    if bind_keyword_subject {
+                        self.frames.push(IrFrame::RestoreEnv(self.env.clone()));
+                        self.env
+                            .step_env
+                            .insert("subject".into(), IrVal::Str(inv.source_card_id.clone()));
+                        self.env
+                            .step_env
+                            .entry("card".into())
+                            .or_insert_with(|| IrVal::Str(inv.source_card_id.clone()));
+                    } else {
+                        self.frames.push(IrFrame::RestoreHookContext {
+                            source_card_id: self.env.source_card_id.clone(),
+                            controller_id: self.env.controller_id.clone(),
+                            triggerer_id: self.env.triggerer_id.clone(),
+                        });
+                    }
                     let host = card_bearer_host(snap, &inv.source_card_id);
                     self.env.source_card_id = inv.source_card_id;
                     self.env.controller_id = inv.controller_id;
@@ -605,6 +672,25 @@ impl IrExecState {
                     }
                     self.frames.push(IrFrame::Seq(body.into()));
                 }
+                IrFrame::RepeatUntil {
+                    until,
+                    body,
+                    iters_left,
+                } => {
+                    if iters_left == 0
+                        || eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &until)
+                            .as_bool()
+                    {
+                        self.last_created = true;
+                        continue;
+                    }
+                    self.frames.push(IrFrame::RepeatUntil {
+                        until,
+                        body: body.clone(),
+                        iters_left: iters_left - 1,
+                    });
+                    self.frames.push(IrFrame::Seq(body.into()));
+                }
                 IrFrame::FlowEnvelope {
                     flow_id,
                     step,
@@ -635,6 +721,12 @@ impl IrExecState {
                 } => {
                     self.step_skill_test(snap, defs, corpus, mode, phase, inserts, env_backup);
                 }
+                IrFrame::SlotReconcile {
+                    inv_id,
+                    entering_card_id,
+                } => {
+                    self.exec_slot_reconcile(snap, defs, mode, &inv_id, &entering_card_id);
+                }
             }
         }
 
@@ -656,7 +748,95 @@ impl IrExecState {
         stmt: IrStmt,
     ) {
         match stmt {
-            IrStmt::Pass(_) | IrStmt::Empty(_) | IrStmt::ConsumeLimit(_) | IrStmt::PayCosts(_) | IrStmt::ResolveEffects(_) => {}
+            IrStmt::Pass(_) => {
+                // `pass` is an explicit successful no-op so enclosing `then` chains continue.
+                self.last_created = true;
+            }
+            IrStmt::Empty(_) => {
+                // `empty` is an aborted / vacuous step so enclosing `then` chains stop.
+                self.last_created = false;
+            }
+            IrStmt::ConsumeLimit(_) => {
+                if let Some(ab) = self.resolve_initiated_ability(snap, corpus) {
+                    let cid = self
+                        .env
+                        .step_env
+                        .get("card")
+                        .or_else(|| self.env.step_env.get("subject"))
+                        .and_then(IrVal::as_str)
+                        .unwrap_or(&self.env.source_card_id)
+                        .to_string();
+                    self.record_limit_use(snap, &ab, &cid);
+                }
+                self.last_created = true;
+            }
+            IrStmt::PayCosts(_) => {
+                if let Some(ab) = self.resolve_initiated_ability(snap, corpus) {
+                    if !ab.costs.is_empty() {
+                        let cid = self
+                            .env
+                            .step_env
+                            .get("card")
+                            .or_else(|| self.env.step_env.get("subject"))
+                            .and_then(IrVal::as_str)
+                            .unwrap_or(&self.env.source_card_id)
+                            .to_string();
+                        let inv = self
+                            .env
+                            .step_env
+                            .get("investigator")
+                            .and_then(IrVal::as_str)
+                            .map(ToString::to_string)
+                            .unwrap_or_else(|| self.env.controller_id.clone());
+                        self.frames.push(IrFrame::SetLastCreated(true));
+                        self.frames.push(IrFrame::RestoreHookContext {
+                            source_card_id: self.env.source_card_id.clone(),
+                            controller_id: self.env.controller_id.clone(),
+                            triggerer_id: self.env.triggerer_id.clone(),
+                        });
+                        self.env.source_card_id = cid;
+                        self.env.controller_id = inv.clone();
+                        self.env.triggerer_id = inv;
+                        self.frames.push(IrFrame::Seq(ab.costs.into()));
+                    } else {
+                        self.last_created = true;
+                    }
+                } else {
+                    self.last_created = true;
+                }
+            }
+            IrStmt::ResolveEffects(_) => {
+                if let Some(ab) = self.resolve_initiated_ability(snap, corpus) {
+                    let cid = self
+                        .env
+                        .step_env
+                        .get("card")
+                        .or_else(|| self.env.step_env.get("subject"))
+                        .and_then(IrVal::as_str)
+                        .unwrap_or(&self.env.source_card_id)
+                        .to_string();
+                    let inv = self
+                        .env
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| self.env.controller_id.clone());
+                    self.trace.push(format!("perform_effects:{}({cid})", ab.ability_id));
+                    self.frames.push(IrFrame::SetLastCreated(true));
+                    self.frames.push(IrFrame::RestoreHookContext {
+                        source_card_id: self.env.source_card_id.clone(),
+                        controller_id: self.env.controller_id.clone(),
+                        triggerer_id: self.env.triggerer_id.clone(),
+                    });
+                    self.env.source_card_id = cid;
+                    self.env.controller_id = inv.clone();
+                    self.env.triggerer_id = inv;
+                    self.frames.push(IrFrame::Seq(ab.effects.into()));
+                } else {
+                    self.last_created = true;
+                }
+            }
             IrStmt::Seq(list) | IrStmt::Group(list) => {
                 if !list.is_empty() {
                     self.frames.push(IrFrame::Seq(list.into()));
@@ -674,7 +854,8 @@ impl IrExecState {
                 self.exec_stmt(snap, defs, corpus, mode, *t.before);
             }
             IrStmt::If(i) => {
-                let cond = eval_expr(snap, defs, &self.env, &i.pred).as_bool();
+                let cond =
+                    eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &i.pred).as_bool();
                 if cond {
                     self.exec_stmt(snap, defs, corpus, mode, *i.then);
                 } else if let Some(el) = i.else_branch {
@@ -682,16 +863,17 @@ impl IrExecState {
                 }
             }
             IrStmt::Query(q) => {
-                let val = eval_expr(snap, defs, &self.env, &q.val);
+                let val = eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &q.val);
                 self.bind_memory(snap, &q.bind_key, val);
             }
             IrStmt::Repeat(r) => {
                 if let Some(over_expr) = r.over {
-                    let items: VecDeque<IrVal> = eval_expr(snap, defs, &self.env, &over_expr)
-                        .as_id_list()
-                        .into_iter()
-                        .map(IrVal::Str)
-                        .collect();
+                    let items: VecDeque<IrVal> =
+                        eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &over_expr)
+                            .as_id_list()
+                            .into_iter()
+                            .map(IrVal::Str)
+                            .collect();
                     let bind_key = r.bind_key.unwrap_or_else(|| "it".into());
                     if !items.is_empty() {
                         self.frames.push(IrFrame::RepeatOver {
@@ -699,21 +881,33 @@ impl IrExecState {
                             remaining: items,
                             body: r.body,
                         });
+                    } else {
+                        // Vacuous repeat over empty set (e.g. 0 AoO enemies) succeeds cleanly
+                        self.last_created = true;
                     }
                 } else if let Some(times_expr) = r.times {
-                    let n = eval_expr(snap, defs, &self.env, &times_expr)
-                        .as_i64()
-                        .max(0) as u32;
+                    let n =
+                        eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &times_expr)
+                            .as_i64()
+                            .max(0) as u32;
                     if n > 0 {
                         self.frames.push(IrFrame::RepeatTimes {
                             remaining: n,
                             body: r.body,
                         });
+                    } else {
+                        self.last_created = true;
                     }
+                } else if let Some(until_expr) = r.until {
+                    self.frames.push(IrFrame::RepeatUntil {
+                        until: until_expr,
+                        body: r.body,
+                        iters_left: 32,
+                    });
                 }
             }
             IrStmt::Select(sel) => {
-                self.exec_select(snap, defs, mode, sel);
+                self.exec_select(snap, defs, corpus, mode, sel);
             }
             IrStmt::ChronicleLog(cl) => {
                 let text = eval_expr(snap, defs, &self.env, &cl.text).to_memory_string();
@@ -767,18 +961,46 @@ impl IrExecState {
                 }
             }
             IrStmt::MoveCard(mc) => {
-                let card_ids = self.env.resolve_arg(snap, defs, &mc.card).as_id_list();
-                let to_val = self.env.resolve_arg(snap, defs, &mc.to);
+                let card_ids = self
+                    .env
+                    .resolve_arg_with_corpus(snap, defs, Some(corpus), &mc.card)
+                    .as_id_list();
+                let to_val = self
+                    .env
+                    .resolve_arg_with_corpus(snap, defs, Some(corpus), &mc.to);
                 let to_str = to_val.as_str().unwrap_or("");
-                let mut moved = false;
+                let mut moved_events: Vec<(String, String, String)> = Vec::new();
                 for cid in card_ids {
-                    if move_card_to_target(snap, &cid, to_str) {
-                        moved = true;
-                        self.trace.push(format!("move_card:{cid}->{to_str}"));
+                    let origin_rid = card_region_id_of(snap, &cid).unwrap_or_default();
+                    if let Some(dest_rid) = move_card_to_target_resolved(snap, &cid, to_str) {
+                        self.trace.push(format!("move_card:{cid}->{dest_rid}"));
+                        moved_events.push((cid, origin_rid, dest_rid));
                     }
                 }
-                if moved {
+                if !moved_events.is_empty() {
                     self.last_created = true;
+                    // Dispatch `primitive: "move_card", slot: "after"` hooks (e.g. `framework:transit_revelation`,
+                    // `framework:auto_engage`, `hunter:arm`, `retaliate:arm`, `alert:arm`, `massive:*`, `aloof:*`)
+                    // AND check `crate::slot` overflow whenever an Asset enters an investigator's `play_area`!
+                    for (cid, origin_rid, dest_rid) in moved_events.into_iter().rev() {
+                        if let Some(dest_reg) = snap.data.board.regions.get(&dest_rid) {
+                            if matches!(dest_reg.place.as_str(), "play_area" | "play")
+                                && !dest_reg.host_card_id.is_empty()
+                                && snap
+                                    .data
+                                    .board
+                                    .cards
+                                    .get(&cid)
+                                    .is_some_and(|c| c.card_type == CardType::Asset)
+                            {
+                                self.frames.push(IrFrame::SlotReconcile {
+                                    inv_id: dest_reg.host_card_id.clone(),
+                                    entering_card_id: cid.clone(),
+                                });
+                            }
+                        }
+                        self.fire_move_card_after_hooks(snap, defs, corpus, &cid, &origin_rid, &dest_rid);
+                    }
                 }
             }
             IrStmt::TransferMarker(tm) => {
@@ -804,7 +1026,7 @@ impl IrExecState {
                 self.exec_unregister(snap, defs, &payload);
             }
             IrStmt::Flow(flow) => {
-                self.push_flow(snap, defs, flow);
+                self.push_flow(snap, defs, corpus, flow);
             }
         }
     }
@@ -813,6 +1035,7 @@ impl IrExecState {
         &mut self,
         snap: &mut Snapshot,
         defs: &DefinitionTable,
+        corpus: &IrCorpus,
         mode: AutoChoiceMode,
         sel: SelectStmt,
     ) {
@@ -855,12 +1078,14 @@ impl IrExecState {
             let cand_ids = sel
                 .from
                 .as_ref()
-                .map(|f| eval_expr(snap, defs, &self.env, f).as_id_list())
+                .map(|f| eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, f).as_id_list())
                 .unwrap_or_default();
             let qty = match sel.quantity {
                 Some(q) => {
                     if let Some(ex) = q.exact {
-                        let n = eval_expr(snap, defs, &self.env, &ex).as_i64().max(0) as u32;
+                        let n = eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &ex)
+                            .as_i64()
+                            .max(0) as u32;
                         if n == 0 {
                             QuantitySpec::range(0, Some(0))
                         } else {
@@ -869,11 +1094,17 @@ impl IrExecState {
                     } else {
                         let min = q
                             .min
-                            .map(|v| eval_expr(snap, defs, &self.env, &v).as_i64().max(0) as u32)
+                            .map(|v| {
+                                eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &v)
+                                    .as_i64()
+                                    .max(0) as u32
+                            })
                             .unwrap_or(0);
-                        let max = q
-                            .max
-                            .map(|v| eval_expr(snap, defs, &self.env, &v).as_i64().max(0) as u32);
+                        let max = q.max.map(|v| {
+                            eval_expr_with_corpus(snap, defs, Some(corpus), &self.env, &v)
+                                .as_i64()
+                                .max(0) as u32
+                        });
                         QuantitySpec::range(min, max)
                     }
                 }
@@ -1056,6 +1287,167 @@ impl IrExecState {
             return;
         }
 
+        // 4b. Engagement relation (`stat: "engagement"`, e.g. `framework:engage_core`)
+        if stat == "engagement" {
+            let enemy_id = obj
+                .get("enemy")
+                .and_then(|v| {
+                    self.env
+                        .resolve_arg(snap, defs, v)
+                        .as_id_list()
+                        .into_iter()
+                        .next()
+                })
+                .unwrap_or_default();
+            let inv_id = obj
+                .get("investigator")
+                .and_then(|v| {
+                    self.env
+                        .resolve_arg(snap, defs, v)
+                        .as_id_list()
+                        .into_iter()
+                        .next()
+                })
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| self.env.resolve_ref(snap, "controller").to_memory_string());
+            if !enemy_id.is_empty() && !inv_id.is_empty() {
+                engage_enemy_world(snap, &enemy_id, &inv_id);
+                self.last_created = true;
+                self.trace.push(format!("engage:{enemy_id}<->{inv_id}"));
+            }
+            return;
+        }
+
+        // 4c. Investigator killed / insane campaign flags (`framework:eliminate`)
+        if matches!(stat, "killed" | "insane") {
+            let bearers = obj
+                .get("bearer")
+                .map(|b| self.env.resolve_arg(snap, defs, b).as_id_list())
+                .unwrap_or_default();
+            let val = obj
+                .get("value")
+                .map(|v| eval_expr(snap, defs, &self.env, v).as_bool())
+                .unwrap_or(true);
+            for bid in bearers {
+                snap.data
+                    .facts
+                    .chronicle
+                    .remembered
+                    .insert(format!("{stat}:{bid}"), val.to_string());
+                if val {
+                    if let Some(seat) = snap.data.seats.get_mut(&bid) {
+                        seat.eliminated = true;
+                    }
+                }
+                self.last_created = true;
+            }
+            if self.last_created {
+                snap.gen += 1;
+            }
+            return;
+        }
+
+        // 4d. Spawn diversions (`divert: "spawn_at" | "spawn_unengaged" | "spawn_engaged_with_prey"`,
+        //     e.g. `01118:spawn:0`, `01119:spawn:0`, `aloof:spawn_unengaged`, `massive:spawn_at_location`)
+        if let Some(divert_kind) = obj.get("divert").and_then(Value::as_str) {
+            let bearers = obj
+                .get("bearer")
+                .map(|b| self.env.resolve_arg(snap, defs, b).as_id_list())
+                .unwrap_or_else(|| vec![self.env.source_card_id.clone()]);
+            let legal_list = obj
+                .get("spawn_legal")
+                .map(|v| eval_expr(snap, defs, &self.env, v).as_id_list())
+                .unwrap_or_default();
+            let prey_list = obj
+                .get("spawn_prey")
+                .map(|v| eval_expr(snap, defs, &self.env, v).as_id_list())
+                .unwrap_or_default();
+            let slot = snap.run.memory.entry("spawn_divert".into()).or_default();
+            for bid in bearers {
+                if bid.is_empty() {
+                    continue;
+                }
+                slot.insert(format!("{bid}:kind"), divert_kind.to_string());
+                if obj.contains_key("spawn_legal") {
+                    slot.insert(format!("{bid}:legal"), legal_list.join(","));
+                }
+                if obj.contains_key("spawn_prey") {
+                    slot.insert(format!("{bid}:prey"), prey_list.join(","));
+                }
+            }
+            self.last_created = true;
+            self.trace.push(format!("register_divert:{divert_kind}"));
+            return;
+        }
+
+        // 4e. Restriction / Proposition / Listener-Fire / Skip-Public-Reveal policies (Peril, Hidden, Aloof, Massive, Surge)
+        if obj.contains_key("restriction")
+            || obj.contains_key("proposition")
+            || obj.contains_key("listener_fire")
+        {
+            let bearer_id = obj
+                .get("bearer")
+                .and_then(|b| self.env.resolve_arg(snap, defs, b).as_id_list().into_iter().next())
+                .unwrap_or_else(|| self.env.source_card_id.clone());
+            let tag = if let Some(r) = obj.get("restriction").and_then(Value::as_str) {
+                format!("restriction:{r}")
+            } else if let Some(p) = obj.get("proposition").and_then(Value::as_str) {
+                p.to_string()
+            } else if let Some(f) = obj.get("fires").and_then(Value::as_str) {
+                format!("listener_fire:{f}")
+            } else {
+                "policy".to_string()
+            };
+            let except_id = obj
+                .get("except")
+                .and_then(|v| self.env.resolve_arg(snap, defs, v).as_id_list().into_iter().next())
+                .unwrap_or_default();
+            let pid = format!(
+                "ir_pol:{}:{}:{}",
+                if duration.is_empty() { lifetime } else { duration },
+                tag,
+                snap.data.constraints.policies.len() + 1
+            );
+            snap.data.constraints.policies.insert(
+                pid.clone(),
+                Policy {
+                    shell: InfoShell {
+                        id: pid,
+                        source_card_id: self.env.source_card_id.clone(),
+                        subject: if bearer_id.is_empty() {
+                            Subject::Matching {
+                                filter_id: "all".into(),
+                                filter_args: BTreeMap::new(),
+                            }
+                        } else {
+                            Subject::Bound {
+                                card_id: bearer_id.clone(),
+                            }
+                        },
+                        lifetime: if duration.is_empty() {
+                            lifetime.into()
+                        } else {
+                            duration.into()
+                        },
+                        bound_id: bearer_id,
+                    },
+                    body: PolicyBody::FoldStat {
+                        fold: ModifierPayload {
+                            stat: tag.clone(),
+                            op: "flag".into(),
+                            value: 1,
+                            plan_kind: except_id,
+                            ..ModifierPayload::default()
+                        },
+                    },
+                },
+            );
+            snap.gen += 1;
+            self.last_created = true;
+            self.trace.push(format!("register_policy:{tag}"));
+            return;
+        }
+
         // 5. Trauma / XP campaign record updates
         if matches!(stat, "physical_trauma" | "mental_trauma" | "unspent_xp") {
             let bearers = obj
@@ -1190,18 +1582,50 @@ impl IrExecState {
         }
     }
 
-    fn push_flow(&mut self, snap: &mut Snapshot, defs: &DefinitionTable, flow: FlowStmt) {
+    fn push_flow(
+        &mut self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+        flow: FlowStmt,
+    ) {
         let env_backup = self.env.clone();
+        let prev_flow_id = self.current_flow_id.clone();
         let mut next_step_env = BTreeMap::new();
         for (k, raw_v) in &flow.env {
-            let evaluated = self.env.resolve_arg(snap, defs, raw_v);
+            let evaluated = self
+                .env
+                .resolve_arg_with_corpus(snap, defs, Some(corpus), raw_v);
             next_step_env.insert(k.clone(), evaluated);
         }
         if let Some(c) = next_step_env.get("card").cloned() {
             next_step_env.entry("subject".into()).or_insert(c);
         }
+        if let Some(en) = next_step_env.get("enemy").cloned() {
+            next_step_env.entry("subject".into()).or_insert(en);
+        }
         if let Some(s) = next_step_env.get("subject").cloned() {
             next_step_env.entry("card".into()).or_insert(s);
+        }
+        // `framework:enemy_attack` reads `step.target`, whereas callers pass `investigator`
+        if flow.flow_id == "seq.enemy.attack" {
+            if let Some(inv) = next_step_env.get("investigator").cloned() {
+                next_step_env.entry("target".into()).or_insert(inv);
+            }
+        }
+        // `framework:auto_engage` omits `investigator` on `seq.engage`; default from active controller
+        if flow.flow_id == "seq.engage" && !next_step_env.contains_key("investigator") {
+            let ctrl = self.env.resolve_ref(snap, "controller");
+            if ctrl.as_str().is_some_and(|s| !s.is_empty()) {
+                next_step_env.insert("investigator".into(), ctrl);
+            }
+        }
+        // Default `amount = 1` for `seq.draw` when omitted by caller
+        if flow.flow_id == "seq.draw"
+            && !next_step_env.contains_key("step")
+            && !next_step_env.contains_key("amount")
+        {
+            next_step_env.insert("amount".into(), IrVal::Int(1));
         }
         let step = next_step_env
             .get("step")
@@ -1238,14 +1662,38 @@ impl IrExecState {
             }
         }
 
+        // Propagate `causing_flow`: inherit across sub-steps of the SAME `flow_id`
+        // (so `seq.mulligan` -> `seq.draw` -> `seq.draw(draw_card)` preserves `causing_flow = "seq.mulligan"`),
+        // and update when entering a DIFFERENT `flow_id` (so `seq.draw` -> `seq.enter_hand` sees `causing_flow = "seq.draw"`).
+        if !prev_flow_id.is_empty() && prev_flow_id != flow.flow_id {
+            self.env.causing_flow = prev_flow_id.clone();
+        }
+        self.current_flow_id = flow.flow_id.clone();
+
         // Update performing/controller if investigator passed explicitly
         if let Some(inv_id) = next_step_env.get("investigator").and_then(IrVal::as_str) {
             if !inv_id.is_empty() {
                 self.env.performing_id = inv_id.to_string();
+                if matches!(
+                    flow.flow_id.as_str(),
+                    "seq.draw"
+                        | "seq.enter_hand"
+                        | "seq.encounter.spawn"
+                        | "seq.engage"
+                        | "seq.enemy"
+                        | "seq.enemy.attack"
+                        | "seq.upkeep"
+                        | "seq.initiation"
+                        | "seq.perform"
+                        | "seq.mulligan"
+                ) {
+                    self.env.controller_id = inv_id.to_string();
+                }
             }
         }
         self.env.step_env = next_step_env;
 
+        self.frames.push(IrFrame::RestoreFlowId(prev_flow_id));
         self.frames.push(IrFrame::FlowEnvelope {
             flow_id: flow.flow_id,
             step,
@@ -1330,6 +1778,69 @@ impl IrExecState {
                 self.resolve_flow(snap, defs, corpus, mode, &flow_id, step.as_deref(), inserts, body, env_backup);
             }
             FlowPhase::After => {
+                // Ensure `seq.mulligan` always shuffles back any set-aside opening weaknesses
+                // even when the player keeps all 5 cards (bypassing `framework:mulligan`'s `then` branch),
+                // and transitions cleanly into INVESTIGATION phase!
+                if flow_id == "seq.mulligan" {
+                    let inv_id = self
+                        .env
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| self.env.controller_id.clone());
+                    if !inv_id.is_empty() {
+                        let mut leftover: Vec<String> = Vec::new();
+                        for aside_place in ["opening_weakness", "mulligan_aside"] {
+                            if let Some(reg) = snap.region_for_place(&inv_id, aside_place) {
+                                leftover.extend(reg.card_ids.clone());
+                            }
+                        }
+                        if !leftover.is_empty() {
+                            if let Some(deck_rid) =
+                                snap.region_id_for_place(&inv_id, "investigator_deck").cloned()
+                            {
+                                for cid in leftover {
+                                    let _ = move_card_to_region_id(snap, &cid, &deck_rid);
+                                }
+                                let mut ids = snap
+                                    .data
+                                    .board
+                                    .regions
+                                    .get(&deck_rid)
+                                    .map(|r| r.card_ids.clone())
+                                    .unwrap_or_default();
+                                crate::rng::shuffle_slice_for_snap(snap, self.seed, &mut ids);
+                                if let Some(reg) = snap.data.board.regions.get_mut(&deck_rid) {
+                                    reg.card_ids = ids;
+                                    snap.gen += 1;
+                                }
+                            }
+                        }
+                    }
+                    let kept_all = self
+                        .env
+                        .memory
+                        .get("mulligan_cards")
+                        .map(|v| v.as_id_list().is_empty())
+                        .unwrap_or(true);
+                    let msg = if kept_all {
+                        "起始调度：保留全部 5 张起手牌".to_string()
+                    } else {
+                        let n = self
+                            .env
+                            .memory
+                            .get("mulligan_cards")
+                            .map(|v| v.as_id_list().len())
+                            .unwrap_or(0);
+                        format!("起始调度：重抽 {n} 张手牌并洗牌")
+                    };
+                    snap.data.facts.chronicle.log.push(LogEntry {
+                        text: msg,
+                        round: snap.data.framework.round,
+                    });
+                    snap.run.framework.step = "INVESTIGATION".into();
+                }
                 let (forced, optional) = self.collect_hooks(
                     snap,
                     defs,
@@ -1447,21 +1958,35 @@ impl IrExecState {
                     .get("destination")
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
+                let disengage_all = self
+                    .env
+                    .step_env
+                    .get("disengage_all")
+                    .is_some_and(IrVal::as_bool);
                 if !dest.is_empty() {
                     let mut moved_any = false;
+                    let mut enemy_move_events: Vec<(String, String, String)> = Vec::new();
+                    let mut inv_auto_engages: Vec<(String, String)> = Vec::new();
                     for subj in &subjects {
-                        if move_card_to_location(snap, subj, &dest) {
+                        if disengage_all {
+                            snap.data.facts.relations.retain(|_, rel| match &rel.body {
+                                RelationBody::Engagement {
+                                    enemy_id,
+                                    investigator_id,
+                                } => enemy_id != subj && investigator_id != subj,
+                                _ => true,
+                            });
+                        }
+                        let origin_rid = card_region_id_of(snap, subj).unwrap_or_default();
+                        let dest_rid = ensure_host_region(snap, &dest, "on");
+                        if move_card_to_region_id(snap, subj, &dest_rid) {
                             moved_any = true;
                             self.trace.push(format!("move:{subj}->{dest}"));
-                            // If investigator moved, drag engaged enemies along and auto-engage ready enemies at dest
-                            let is_inv = snap
-                                .data
-                                .board
-                                .cards
-                                .get(subj)
-                                .is_some_and(|c| c.card_type == CardType::Investigator);
-                            if is_inv {
-                                let engaged_enemies: Vec<String> = snap
+                            let ctype = snap.data.board.cards.get(subj).map(|c| c.card_type);
+                            if ctype == Some(CardType::Investigator) {
+                                // Enemies in `threat_area_{subj}` follow their host automatically via
+                                // `resolve_location_of`; only relocate engaged enemies sitting on a location.
+                                let engaged_on_loc: Vec<String> = snap
                                     .data
                                     .facts
                                     .relations
@@ -1470,42 +1995,106 @@ impl IrExecState {
                                         RelationBody::Engagement {
                                             enemy_id,
                                             investigator_id,
-                                        } if investigator_id == subj => Some(enemy_id.clone()),
+                                        } if investigator_id == subj
+                                            && card_zone_of(snap, enemy_id) != Some("threat_area") =>
+                                        {
+                                            Some(enemy_id.clone())
+                                        }
                                         _ => None,
                                     })
                                     .collect();
-                                for eid in engaged_enemies {
+                                for eid in engaged_on_loc {
                                     let _ = move_card_to_location(snap, &eid, &dest);
                                 }
+                                // Queue auto-engage for ready unengaged non-Aloof non-Massive enemies at `dest`
                                 let ready_here: Vec<String> = snap
                                     .data
                                     .board
                                     .cards
                                     .iter()
                                     .filter(|(cid, c)| {
-                                        c.card_type == CardType::Enemy
-                                            && !c.exhausted
-                                            && resolve_location_of(snap, cid).as_deref()
-                                                == Some(dest.as_str())
-                                            && !snap.is_engaged_with(cid, subj)
+                                        if c.card_type != CardType::Enemy || c.exhausted {
+                                            return false;
+                                        }
+                                        let at_dest = resolve_location_of(snap, cid).as_deref()
+                                            == Some(dest.as_str());
+                                        let already_eng =
+                                            snap.data.facts.relations.values().any(|r| {
+                                                matches!(
+                                                    &r.body,
+                                                    RelationBody::Engagement { enemy_id, .. }
+                                                        if enemy_id == *cid
+                                                )
+                                            });
+                                        let kws = crate::characteristic::effective_keywords(
+                                            &snap.data, defs, None, cid,
+                                        );
+                                        at_dest
+                                            && !already_eng
+                                            && !kws.contains("aloof")
+                                            && !kws.contains("massive")
                                     })
                                     .map(|(cid, _)| cid.clone())
                                     .collect();
                                 for eid in ready_here {
-                                    engage_enemy_world(snap, &eid, subj);
+                                    inv_auto_engages.push((eid, subj.clone()));
                                 }
+                            } else if ctype == Some(CardType::Enemy) {
+                                enemy_move_events.push((subj.clone(), origin_rid, dest_rid));
                             }
                         }
                     }
                     // Auto-reveal unrevealed location when investigator enters
                     if moved_any {
-                        if let Some(loc_card) = snap.data.board.cards.get_mut(&dest) {
-                            if loc_card.card_type == CardType::Location && loc_card.face == Face::B {
-                                loc_card.face = Face::A;
-                                self.trace.push(format!("reveal_location:{dest}"));
+                        let any_inv_moved = subjects.iter().any(|s| {
+                            snap.data
+                                .board
+                                .cards
+                                .get(s)
+                                .is_some_and(|c| c.card_type == CardType::Investigator)
+                        });
+                        if any_inv_moved {
+                            if let Some(loc_card) = snap.data.board.cards.get_mut(&dest) {
+                                if loc_card.card_type == CardType::Location
+                                    && loc_card.face == Face::B
+                                {
+                                    loc_card.face = Face::A;
+                                    self.trace.push(format!("reveal_location:{dest}"));
+                                }
                             }
                         }
                         self.last_created = true;
+                        // Fire `primitive: move_card, after` hooks for moved enemies (e.g. Hunter walking
+                        // into an investigator's location triggers `framework:auto_engage`!)
+                        for (eid, origin_rid, dest_rid) in enemy_move_events.into_iter().rev() {
+                            self.fire_move_card_after_hooks(
+                                snap,
+                                defs,
+                                corpus,
+                                &eid,
+                                &origin_rid,
+                                &dest_rid,
+                            );
+                        }
+                        // Engage ready enemies at investigator's new location via `seq.engage`
+                        for (eid, inv_id) in inv_auto_engages.into_iter().rev() {
+                            self.push_flow(
+                                snap,
+                                defs,
+                                corpus,
+                                FlowStmt {
+                                    flow_id: "seq.engage".into(),
+                                    env: BTreeMap::from([
+                                        ("mode".into(), Value::String("auto".into())),
+                                        ("placement".into(), Value::String("enter_threat".into())),
+                                        ("enemy".into(), Value::String(eid)),
+                                        ("investigator".into(), Value::String(inv_id)),
+                                    ]),
+                                    inserts: Vec::new(),
+                                    body: Vec::new(),
+                                },
+                            );
+                        }
                     }
                 }
             }
@@ -1628,8 +2217,8 @@ impl IrExecState {
                         return;
                     }
                 }
-                let legs: Vec<(String, i32)> = targets.into_iter().map(|t| (t, amount)).collect();
-                self.settle_deal_legs(snap, defs, affliction, &legs, &cause_source, &primary);
+        let legs: Vec<(String, i32)> = targets.into_iter().map(|t| (t, amount)).collect();
+        self.settle_deal_legs(snap, defs, corpus, affliction, &legs, &cause_source, &primary);
             }
             "seq.effect.heal" => {
                 let kind_str = self
@@ -1713,6 +2302,7 @@ impl IrExecState {
                     .env
                     .step_env
                     .get("card")
+                    .or_else(|| self.env.step_env.get("cards"))
                     .map(IrVal::as_id_list)
                     .unwrap_or_default();
                 if cards.is_empty() {
@@ -1751,216 +2341,17 @@ impl IrExecState {
                     }
                 }
             }
-            "seq.draw" => {
-                let amount = self
-                    .env
-                    .step_env
-                    .get("amount")
-                    .map(IrVal::as_i64)
-                    .unwrap_or(1)
-                    .max(0) as usize;
-                let inv = self
-                    .env
-                    .step_env
-                    .get("investigator")
-                    .and_then(IrVal::as_str)
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| self.env.resolve_ref(snap, "controller").to_memory_string());
-                let src_kind = self
-                    .env
-                    .step_env
-                    .get("source")
-                    .and_then(IrVal::as_str)
-                    .unwrap_or("investigator_deck");
-                let opening_draw = self
-                    .env
-                    .step_env
-                    .get("opening_draw")
-                    .is_some_and(IrVal::as_bool);
-                let is_mythos_phase = self
-                    .env
-                    .step_env
-                    .get("phase")
-                    .and_then(IrVal::as_str)
-                    == Some("mythos");
-
-                if src_kind == "encounter_deck" {
-                    if amount > 0 {
-                        if let Some(cid) = draw_top_encounter_card_to_limbo(snap, self.seed) {
-                            let (enc_code, enc_type) = snap
-                                .data
-                                .board
-                                .cards
-                                .get(&cid)
-                                .map(|c| (c.definition_id.clone(), c.card_type))
-                                .unwrap_or((String::new(), CardType::Treachery));
-                            let has_revelation = corpus
-                                .for_card(&enc_code)
-                                .into_iter()
-                                .any(|a| a.ability_kind == "revelation");
-                            let log_prefix = if is_mythos_phase {
-                                "神话阶段：遭遇牌抽出"
-                            } else {
-                                "抽取遭遇牌："
-                            };
-                            snap.data.facts.chronicle.log.push(LogEntry {
-                                text: format!("{log_prefix}{enc_code}"),
-                                round: snap.data.framework.round,
-                            });
-                            self.last_created = true;
-                            self.trace.push(format!("draw_encounter:{inv}<-{cid}"));
-
-                            // Ensure outer `then` (e.g. Drawn to the Flame) always observes `draw created = true`
-                            // once the encounter card finishes resolving!
-                            self.frames.push(IrFrame::SetLastCreated(true));
-                            if amount > 1 {
-                                let mut rem_env = BTreeMap::new();
-                                rem_env.insert("amount".into(), Value::Number(((amount - 1) as i64).into()));
-                                rem_env.insert("investigator".into(), Value::String(inv.clone()));
-                                rem_env.insert("source".into(), Value::String("encounter_deck".into()));
-                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(FlowStmt {
-                                    flow_id: "seq.draw".into(),
-                                    env: rem_env,
-                                    inserts: Vec::new(),
-                                    body: Vec::new(),
-                                })])));
-                            }
-                            if enc_type == CardType::Enemy {
-                                let mut follow_ups = VecDeque::new();
-                                follow_ups.push_back(IrStmt::Flow(FlowStmt {
-                                    flow_id: "seq.encounter.spawn".into(),
-                                    env: BTreeMap::from([
-                                        ("subject".into(), Value::String(cid.clone())),
-                                        ("investigator".into(), Value::String(inv.clone())),
-                                    ]),
-                                    inserts: Vec::new(),
-                                    body: Vec::new(),
-                                }));
-                                if has_revelation {
-                                    follow_ups.push_back(IrStmt::Flow(FlowStmt {
-                                        flow_id: "seq.encounter.reveal".into(),
-                                        env: BTreeMap::from([
-                                            ("subject".into(), Value::String(cid)),
-                                            ("investigator".into(), Value::String(inv)),
-                                        ]),
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    }));
-                                }
-                                self.frames.push(IrFrame::Seq(follow_ups));
-                            } else {
-                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
-                                    FlowStmt {
-                                        flow_id: "seq.encounter.reveal".into(),
-                                        env: BTreeMap::from([
-                                            ("subject".into(), Value::String(cid)),
-                                            ("investigator".into(), Value::String(inv)),
-                                        ]),
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    },
-                                )])));
-                            }
-                        }
-                    }
-                } else {
-                    for drawn_idx in 0..amount {
-                        let top_card = snap
-                            .region_for_place(&inv, "investigator_deck")
-                            .or_else(|| snap.region_for_place(&inv, "deck"))
-                            .and_then(|r| r.card_ids.first().cloned());
-                        let Some(cid) = top_card else {
-                            break;
-                        };
-                        let (card_code, card_type) = snap
-                            .data
-                            .board
-                            .cards
-                            .get(&cid)
-                            .map(|c| (c.definition_id.clone(), c.card_type))
-                            .unwrap_or((String::new(), CardType::Asset));
-                        let has_revelation = corpus
-                            .for_card(&card_code)
-                            .into_iter()
-                            .any(|a| a.ability_kind == "revelation");
-                        let needs_revelation_or_spawn = !opening_draw
-                            && (matches!(card_type, CardType::Enemy | CardType::Treachery)
-                                || has_revelation);
-                        if needs_revelation_or_spawn {
-                            move_card_to_target(snap, &cid, "limbo");
-                            snap.data.facts.chronicle.log.push(LogEntry {
-                                text: format!("抽取弱点显现：{card_code}"),
-                                round: snap.data.framework.round,
-                            });
-                            self.last_created = true;
-                            self.trace.push(format!("draw_revelation:{inv}<-{cid}"));
-                            self.frames.push(IrFrame::SetLastCreated(true));
-                            let remaining = amount.saturating_sub(drawn_idx + 1);
-                            if remaining > 0 {
-                                let mut rem_env = BTreeMap::new();
-                                rem_env.insert("amount".into(), Value::Number((remaining as i64).into()));
-                                rem_env.insert("investigator".into(), Value::String(inv.clone()));
-                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
-                                    FlowStmt {
-                                        flow_id: "seq.draw".into(),
-                                        env: rem_env,
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    },
-                                )])));
-                            }
-                            if card_type == CardType::Enemy {
-                                let mut follow_ups = VecDeque::new();
-                                follow_ups.push_back(IrStmt::Flow(FlowStmt {
-                                    flow_id: "seq.encounter.spawn".into(),
-                                    env: BTreeMap::from([
-                                        ("subject".into(), Value::String(cid.clone())),
-                                        ("investigator".into(), Value::String(inv.clone())),
-                                    ]),
-                                    inserts: Vec::new(),
-                                    body: Vec::new(),
-                                }));
-                                if has_revelation {
-                                    follow_ups.push_back(IrStmt::Flow(FlowStmt {
-                                        flow_id: "seq.encounter.reveal".into(),
-                                        env: BTreeMap::from([
-                                            ("subject".into(), Value::String(cid)),
-                                            ("investigator".into(), Value::String(inv)),
-                                        ]),
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    }));
-                                }
-                                self.frames.push(IrFrame::Seq(follow_ups));
-                            } else {
-                                self.frames.push(IrFrame::Seq(VecDeque::from([IrStmt::Flow(
-                                    FlowStmt {
-                                        flow_id: "seq.encounter.reveal".into(),
-                                        env: BTreeMap::from([
-                                            ("subject".into(), Value::String(cid)),
-                                            ("investigator".into(), Value::String(inv)),
-                                        ]),
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    },
-                                )])));
-                            }
-                            break;
-                        } else {
-                            let dest_region = ensure_host_region(snap, &inv, "hand");
-                            if move_card_to_target(snap, &cid, &dest_region) {
-                                self.last_created = true;
-                                self.trace.push(format!("draw:{inv}<-{cid}"));
-                            }
-                        }
-                    }
-                }
-            }
             "seq.effect.shuffle" => {
                 let region_targets = self
                     .env
                     .step_env
                     .get("region")
+                    .map(IrVal::as_id_list)
+                    .unwrap_or_default();
+                let from_targets = self
+                    .env
+                    .step_env
+                    .get("from")
                     .map(IrVal::as_id_list)
                     .unwrap_or_default();
                 for rt in region_targets {
@@ -1972,6 +2363,23 @@ impl IrExecState {
                         .find(|(id, r)| *id == &rt || r.place == rt)
                         .map(|(id, _)| id.clone());
                     if let Some(rid) = rid {
+                        // Optional `from`: move all cards from source region(s) or card list into `rid` first
+                        // (used by `framework:draw_card` empty-deck reshuffle & `framework:mulligan`!).
+                        if !from_targets.is_empty() {
+                            let mut to_move: Vec<String> = Vec::new();
+                            for ft in &from_targets {
+                                if let Some(src_reg) = snap.data.board.regions.get(ft).or_else(|| {
+                                    snap.data.board.regions.values().find(|r| r.place == *ft)
+                                }) {
+                                    to_move.extend(src_reg.card_ids.clone());
+                                } else if snap.data.board.cards.contains_key(ft) {
+                                    to_move.push(ft.clone());
+                                }
+                            }
+                            for cid in to_move {
+                                let _ = move_card_to_region_id(snap, &cid, &rid);
+                            }
+                        }
                         let mut ids = snap
                             .data
                             .board
@@ -1988,130 +2396,55 @@ impl IrExecState {
                     }
                 }
             }
-            "seq.encounter.spawn" => {
-                let enemy = self
+            "seq.effect.ready" => {
+                let cards = self
                     .env
                     .step_env
-                    .get("subject")
-                    .or_else(|| self.env.step_env.get("enemy"))
-                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .get("card")
+                    .or_else(|| self.env.step_env.get("subject"))
+                    .map(IrVal::as_id_list)
                     .unwrap_or_default();
-                let raw_loc = self
-                    .env
-                    .step_env
-                    .get("location")
-                    .or_else(|| self.env.step_env.get("spawn_at"))
-                    .and_then(|v| v.as_id_list().into_iter().next())
-                    .unwrap_or_default();
-                // Resolve explicit location or evaluate compiled `instruction` (`divert: "spawn_at"`) from corpus
-                let loc_opt: Option<String> = if !raw_loc.is_empty()
-                    && snap.data.board.cards.contains_key(&raw_loc)
-                {
-                    Some(raw_loc)
-                } else if !raw_loc.is_empty() {
-                    snap.data
-                        .board
-                        .cards
-                        .iter()
-                        .find(|(_, c)| c.card_type == CardType::Location && c.definition_id == raw_loc)
-                        .map(|(id, _)| id.clone())
-                } else if let Some(diverted) = eval_spawn_diversion(snap, defs, corpus, &enemy) {
-                    diverted.into_iter().next()
-                } else {
-                    let inv = self
-                        .env
-                        .step_env
-                        .get("investigator")
-                        .and_then(IrVal::as_str)
-                        .map(ToString::to_string)
-                        .unwrap_or_else(|| {
-                            self.env
-                                .resolve_ref(snap, "active_investigator")
-                                .to_memory_string()
-                        });
-                    resolve_location_of(snap, &inv)
-                };
-                if !enemy.is_empty() {
-                    if let Some(loc) = loc_opt {
-                        if !loc.is_empty() && move_card_to_location(snap, &enemy, &loc) {
-                            // Auto-engage living investigator at the spawn location
-                            let inv_here = snap
-                                .data
-                                .seats
-                                .iter()
-                                .filter(|(_, s)| !s.eliminated && !s.resigned)
-                                .map(|(id, _)| id.clone())
-                                .find(|id| {
-                                    resolve_location_of(snap, id).as_deref() == Some(loc.as_str())
-                                });
-                            if let Some(inv_id) = inv_here {
-                                engage_enemy_world(snap, &enemy, &inv_id);
-                            }
+                for cid in cards {
+                    if let Some(c) = snap.data.board.cards.get_mut(&cid) {
+                        if c.exhausted {
+                            c.exhausted = false;
                             self.last_created = true;
-                            self.trace.push(format!("spawn:{enemy}@{loc}"));
-                        }
-                    } else {
-                        // Spawn instruction found no valid in-play/revealed target -> discard per AHC rules
-                        if move_card_to_target(snap, &enemy, "encounter_discard") {
-                            let code = snap
-                                .data
-                                .board
-                                .cards
-                                .get(&enemy)
-                                .map(|c| c.definition_id.as_str())
-                                .unwrap_or("");
-                            snap.data.facts.chronicle.log.push(LogEntry {
-                                text: format!("遭遇生成：{code} 无合法在场生成地点，已弃入遭遇弃牌堆"),
-                                round: snap.data.framework.round,
-                            });
-                            self.last_created = true;
-                            self.trace.push(format!("spawn_discard:{enemy}"));
+                            self.trace.push(format!("ready:{cid}"));
                         }
                     }
                 }
+                if self.last_created {
+                    snap.gen += 1;
+                }
             }
-            "seq.encounter.reveal" => {
-                let enc_cid = self
+            "seq.effect.exhaust" => {
+                let cards = self
                     .env
                     .step_env
-                    .get("subject")
-                    .or_else(|| self.env.step_env.get("card"))
-                    .and_then(|v| v.as_id_list().into_iter().next())
+                    .get("card")
+                    .or_else(|| self.env.step_env.get("subject"))
+                    .map(IrVal::as_id_list)
                     .unwrap_or_default();
-                let inv_id = self
-                    .env
-                    .step_env
-                    .get("investigator")
-                    .and_then(|v| v.as_id_list().into_iter().next())
-                    .unwrap_or_else(|| snap.data.framework.lead_investigator_id.clone());
-                if !enc_cid.is_empty() {
-                    let enc_code = snap
-                        .data
-                        .board
-                        .cards
-                        .get(&enc_cid)
-                        .map(|c| c.definition_id.clone())
-                        .unwrap_or_default();
-                    self.frames.push(IrFrame::PostRevealCleanup {
-                        card_id: enc_cid.clone(),
-                    });
-                    if let Some(rev_ab) = corpus
-                        .for_card(&enc_code)
-                        .into_iter()
-                        .find(|a| a.ability_kind == "revelation")
-                        .cloned()
-                    {
-                        self.frames.push(IrFrame::RestoreHookContext {
-                            source_card_id: self.env.source_card_id.clone(),
-                            controller_id: self.env.controller_id.clone(),
-                            triggerer_id: self.env.triggerer_id.clone(),
-                        });
-                        self.env.source_card_id = enc_cid;
-                        self.env.controller_id = inv_id.clone();
-                        self.env.triggerer_id = inv_id;
-                        self.frames.push(IrFrame::Seq(rev_ab.effects.into()));
-                        self.last_created = true;
+                for cid in cards {
+                    if let Some(c) = snap.data.board.cards.get_mut(&cid) {
+                        if !c.exhausted {
+                            c.exhausted = true;
+                            self.last_created = true;
+                            self.trace.push(format!("exhaust:{cid}"));
+                        }
                     }
+                }
+                if self.last_created {
+                    snap.gen += 1;
+                }
+            }
+            "seq.chaos.return" => {
+                if !snap.data.chaos_bag.revealed.is_empty() {
+                    let drained: Vec<ChaosToken> =
+                        snap.data.chaos_bag.revealed.drain(..).collect();
+                    snap.data.chaos_bag.tokens.extend(drained);
+                    snap.gen += 1;
+                    self.last_created = true;
                 }
             }
             "seq.effect.evade" => {
@@ -2195,14 +2528,20 @@ impl IrExecState {
                     self.frames.push(IrFrame::Seq(body.into()));
                 }
             }
-            // Effect-initiated card play (e.g. `01686` Old Book of Lore Lv.3: `ability_kind: play, play_form: immediate, cost_delta: -2`)
+            // Effect-initiated immediate card play (e.g. `01686` Old Book of Lore Lv.3: `ability_kind: play, play_form: immediate, cost_delta: -2`)
             "seq.initiation"
                 if self
                     .env
                     .step_env
                     .get("ability_kind")
                     .and_then(IrVal::as_str)
-                    == Some("play") =>
+                    == Some("play")
+                    && self
+                        .env
+                        .step_env
+                        .get("play_form")
+                        .and_then(IrVal::as_str)
+                        == Some("immediate") =>
             {
                 let card_id = self
                     .env
@@ -2292,6 +2631,10 @@ impl IrExecState {
                                         &card_id,
                                     );
                                 }
+                                self.frames.push(IrFrame::SlotReconcile {
+                                    inv_id: inv.clone(),
+                                    entering_card_id: card_id.clone(),
+                                });
                             } else {
                                 let _ = move_card_to_target(snap, &card_id, "investigator_discard");
                                 if let Some(ab) = corpus
@@ -2326,6 +2669,71 @@ impl IrExecState {
             }
             // Campaign / Setup / Advance / Resolution / generic flows dispatch `resolve`-slot IR hooks!
             _ => {
+                // Chronological framework phase / round / limit bookkeeping
+                match (flow_id, step) {
+                    ("seq.mulligan", None) => {
+                        snap.run.framework.step = "SETUP_MULLIGAN".into();
+                    }
+                    ("seq.enemy", Some("phase_begins")) => {
+                        snap.run.framework.step = "ENEMY".into();
+                    }
+                    ("seq.upkeep", Some("phase_begins")) => {
+                        snap.run.framework.step = "UPKEEP".into();
+                    }
+                    ("seq.round", Some("round_ends")) => {
+                        snap.data
+                            .limits
+                            .counters
+                            .retain(|_, c| c.period != "round" && c.period != "turn");
+                    }
+                    ("seq.mythos", Some("phase_begins")) => {
+                        snap.data.framework.round += 1;
+                        snap.run.framework.step = "MYTHOS".into();
+                        snap.gen += 1;
+                    }
+                    ("seq.investigation", Some("phase_begins")) => {
+                        snap.run.framework.step = "INVESTIGATION".into();
+                    }
+                    ("seq.draw", None) => {
+                        // Ensure enclosing `then` chains (e.g. `framework:upkeep_4_4`) still run
+                        // even if a draw was vacuous.
+                        self.frames.push(IrFrame::SetLastCreated(true));
+                    }
+                    ("seq.enemy.attack", None) => {
+                        let eid = self
+                            .env
+                            .step_env
+                            .get("subject")
+                            .and_then(IrVal::as_str)
+                            .unwrap_or("");
+                        let atk_kind = self
+                            .env
+                            .step_env
+                            .get("attack_kind")
+                            .and_then(IrVal::as_str)
+                            .unwrap_or("attack");
+                        if let Some(card) = snap.data.board.cards.get(eid) {
+                            let (dmg, hor) = defs
+                                .get(&card.definition_id)
+                                .map(|p| (p.enemy_damage, p.enemy_horror))
+                                .unwrap_or((1, 1));
+                            let tag = match atk_kind {
+                                "opportunity" => "借机攻击",
+                                "retaliate" => "反击",
+                                "alert" => "警戒攻击",
+                                _ => "敌军攻击",
+                            };
+                            snap.data.facts.chronicle.log.push(LogEntry {
+                                text: format!("{tag}：{}（{dmg} 伤 / {hor} 恐）", card.definition_id),
+                                round: snap.data.framework.round,
+                            });
+                        }
+                        // Ensure `framework:enemy_3_3`'s `Then` always exhausts the enemy after attacking,
+                        // preventing `RepeatUntil` loops when damage & horror are both 0 or canceled!
+                        self.frames.push(IrFrame::SetLastCreated(true));
+                    }
+                    _ => {}
+                }
                 if flow_id == "seq.advance" {
                     let mut subj = self
                         .env
@@ -2395,7 +2803,7 @@ impl IrExecState {
                         });
                     }
                 }
-                let (forced, _) = self.collect_hooks(
+                let (mut forced, _) = self.collect_hooks(
                     snap,
                     defs,
                     corpus,
@@ -2404,6 +2812,50 @@ impl IrExecState {
                     "resolve",
                     &BTreeSet::new(),
                 );
+                // When scenario-specific `seq.advance` hooks handle the card (e.g. 01105/01108/01109/01110),
+                // do not double-run the generic `framework:agenda_advance` template.
+                if flow_id == "seq.advance" && forced.iter().any(|h| h.ability_id != "framework:agenda_advance") {
+                    forced.retain(|h| h.ability_id != "framework:agenda_advance");
+                }
+                // Log encounter draw when `framework:resolve_drawn` runs on an encounter card
+                if flow_id == "seq.draw" && step == Some("resolve_drawn") {
+                    if let Some(cid) = self.env.step_env.get("subject").and_then(IrVal::as_str) {
+                        if let Some(c) = snap.data.board.cards.get(cid) {
+                            if matches!(c.card_type, CardType::Enemy | CardType::Treachery)
+                                || corpus
+                                    .for_card(&c.definition_id)
+                                    .into_iter()
+                                    .any(|a| a.ability_kind == "revelation")
+                            {
+                                snap.data.facts.chronicle.log.push(LogEntry {
+                                    text: format!("抽取遭遇牌：{}", c.definition_id),
+                                    round: snap.data.framework.round,
+                                });
+                            }
+                        }
+                    }
+                    // Guarantee enclosing `then` (e.g. Drawn to the Flame) observes `created = true`
+                    // after `resolve_drawn` completes, regardless of nested Revelation pass/fail.
+                    self.frames.push(IrFrame::SetLastCreated(true));
+                }
+                // Support explicit `location` / `spawn_at` card_id override on `seq.encounter.spawn`
+                if flow_id == "seq.encounter.spawn" {
+                    if let Some(loc_id) = self
+                        .env
+                        .step_env
+                        .get("location")
+                        .and_then(|v| v.as_id_list().into_iter().next())
+                    {
+                        if let Some(loc_card) = snap.data.board.cards.get(&loc_id) {
+                            if loc_card.card_type == CardType::Location {
+                                self.env.step_env.insert(
+                                    "spawn_at".into(),
+                                    IrVal::Str(loc_card.definition_id.clone()),
+                                );
+                            }
+                        }
+                    }
+                }
                 if !forced.is_empty() {
                     self.push_forced_hooks(snap, corpus, forced);
                 } else if !body.is_empty() {
@@ -2846,7 +3298,7 @@ impl IrExecState {
                 }
 
                 self.frames.push(IrFrame::SkillTestStep {
-                    phase: SkillTestRuntimePhase::Cleanup,
+                    phase: SkillTestRuntimePhase::St7AfterWindow,
                     inserts: Vec::new(),
                     env_backup,
                 });
@@ -2856,6 +3308,35 @@ impl IrExecState {
                 // Push committed skill hooks ON TOP of `st7_stmts` so Vicious Blow's `attack_damage +1`
                 // registers BEFORE `seq.effect.deal` and Deduction's `discover_clue` runs in ST.7!
                 self.push_forced_hooks(snap, corpus, skill_hooks);
+            }
+            SkillTestRuntimePhase::St7AfterWindow => {
+                // Fire `after seq.skill_test(step: apply_results)` hooks (e.g. `retaliate:attack`,
+                // `alert:attack` from `docs/fp-keyword-ir.json`!).
+                let (forced, optional) = self.collect_hooks(
+                    snap,
+                    defs,
+                    corpus,
+                    "seq.skill_test",
+                    Some("apply_results"),
+                    "after",
+                    &BTreeSet::new(),
+                );
+                self.frames.push(IrFrame::SkillTestStep {
+                    phase: SkillTestRuntimePhase::Cleanup,
+                    inserts: Vec::new(),
+                    env_backup,
+                });
+                if !optional.is_empty() {
+                    self.open_response_window(
+                        snap,
+                        mode,
+                        "seq.skill_test",
+                        Some("apply_results"),
+                        "after",
+                        optional,
+                    );
+                }
+                self.push_forced_hooks(snap, corpus, forced);
             }
             SkillTestRuntimePhase::Cleanup => {
                 // Return revealed tokens from this test back to chaos bag tokens & discard committed cards
@@ -2886,6 +3367,7 @@ impl IrExecState {
         &mut self,
         snap: &mut Snapshot,
         defs: &DefinitionTable,
+        corpus: &IrCorpus,
         kind: Affliction,
         legs: &[(String, i32)],
         cause_source: &str,
@@ -2945,6 +3427,7 @@ impl IrExecState {
             self.push_flow(
                 snap,
                 defs,
+                corpus,
                 FlowStmt {
                     flow_id: "seq.effect.defeat".into(),
                     env,
@@ -2953,6 +3436,259 @@ impl IrExecState {
                 },
             );
         }
+    }
+
+    fn exec_slot_reconcile(
+        &mut self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        mode: AutoChoiceMode,
+        inv_id: &str,
+        entering_card_id: &str,
+    ) {
+        let board = crate::slot::build_board_from_snapshot(
+            snap,
+            defs,
+            inv_id,
+            if entering_card_id.is_empty() {
+                None
+            } else {
+                Some(entering_card_id)
+            },
+        );
+        let ctx = crate::slot::AssignCtx {
+            data: &snap.data,
+            defs,
+            blanks: None,
+        };
+        let Ok(Some(slot_req)) = crate::slot::offer_slot_discard_choice(&board, &ctx) else {
+            return;
+        };
+        let pool_ids: Vec<String> = slot_req.pool.iter().cloned().collect();
+        let default_ids: Vec<String> = slot_req.default_selection.iter().cloned().collect();
+        let pi_id = self.alloc_pi_id("slot_exact_cover");
+        let mut req = from_entity_ids(
+            pi_id,
+            inv_id.to_string(),
+            "slot_exact_cover",
+            "slot_discard",
+            snap,
+            &pool_ids,
+            QuantitySpec::range(1, Some(pool_ids.len() as u32)),
+            false,
+            false,
+            None,
+        );
+        req.always_prompt = slot_req.requires_prompt;
+        if let InteractionPayload::PickEntities {
+            default_entity_ids,
+            pin_default_on_auto,
+            ..
+        } = &mut req.payload
+        {
+            *default_entity_ids = default_ids;
+            *pin_default_on_auto = true;
+        }
+        if mode != AutoChoiceMode::Ask {
+            let seed = self.next_auto_seed(snap, mode);
+            if let Ok(ans) = auto_answer(&req, mode, seed) {
+                let pend = PendingSuspension::SlotDiscard {
+                    inv_id: inv_id.to_string(),
+                    board,
+                    request: req,
+                };
+                self.apply_pending_answer(snap, defs, &IrCorpus::new(), pend, &ans);
+                return;
+            }
+        }
+        self.pending = Some(PendingSuspension::SlotDiscard {
+            inv_id: inv_id.to_string(),
+            board,
+            request: req,
+        });
+    }
+
+    /// Resolve the concrete card ability targeted by `framework:initiation` / `framework:perform`.
+    fn resolve_initiated_ability(&self, snap: &Snapshot, corpus: &IrCorpus) -> Option<IrAbility> {
+        if let Some(ab_id) = self
+            .env
+            .step_env
+            .get("ability_id")
+            .and_then(IrVal::as_str)
+            .filter(|s| !s.is_empty())
+        {
+            if let Some(ab) = corpus.get(ab_id) {
+                return Some(ab.clone());
+            }
+        }
+        let cid = self
+            .env
+            .step_env
+            .get("card")
+            .or_else(|| self.env.step_env.get("subject"))
+            .and_then(IrVal::as_str)
+            .unwrap_or(&self.env.source_card_id);
+        let kind = self
+            .env
+            .step_env
+            .get("ability_kind")
+            .and_then(IrVal::as_str)
+            .unwrap_or("");
+        if let Some(card) = snap.data.board.cards.get(cid) {
+            if let Some(ab) = corpus
+                .for_card(&card.definition_id)
+                .into_iter()
+                .find(|a| kind.is_empty() || a.ability_kind == kind)
+            {
+                return Some(ab.clone());
+            }
+            // Hidden keyword grants synthetic `hidden:secret_enter_hand` revelation!
+            if kind == "revelation" {
+                if let Some(ab) = corpus.get("hidden:secret_enter_hand") {
+                    return Some(ab.clone());
+                }
+            }
+        }
+        None
+    }
+
+    /// Dispatch `primitive: "move_card", slot: "after"` hooks (`framework:transit_revelation`,
+    /// `framework:auto_engage`, `hunter:arm`, `retaliate:arm`, `alert:arm`, `massive:*`, `aloof:*`).
+    fn fire_move_card_after_hooks(
+        &mut self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+        card_id: &str,
+        origin_rid: &str,
+        dest_rid: &str,
+    ) {
+        let dest_place = snap
+            .data
+            .board
+            .regions
+            .get(dest_rid)
+            .map(|r| r.place.as_str())
+            .unwrap_or("");
+        let dest_host = snap
+            .data
+            .board
+            .regions
+            .get(dest_rid)
+            .map(|r| r.host_card_id.as_str())
+            .unwrap_or("");
+        let candidates = corpus.matching_primitive_hooks("move_card", "after");
+        if candidates.is_empty() {
+            return;
+        }
+
+        let mut hook_env = self.env.clone();
+        hook_env.step_env.clear();
+        hook_env
+            .step_env
+            .insert("subject".into(), IrVal::Str(card_id.into()));
+        hook_env
+            .step_env
+            .insert("card".into(), IrVal::Str(card_id.into()));
+        hook_env
+            .step_env
+            .insert("origin".into(), IrVal::Str(origin_rid.into()));
+        hook_env
+            .step_env
+            .insert("destination".into(), IrVal::Str(dest_rid.into()));
+
+        // Resolve investigator at location when an enemy enters a location (for `framework:auto_engage`)
+        let inv_at_dest: Option<String> = if matches!(dest_place, "on" | "location" | "at")
+            && !dest_host.is_empty()
+        {
+            snap.data
+                .seats
+                .iter()
+                .filter(|(_, s)| !s.eliminated && !s.resigned)
+                .map(|(id, _)| id.clone())
+                .find(|id| resolve_location_of(snap, id).as_deref() == Some(dest_host))
+        } else {
+            None
+        };
+
+        let mut to_fire: Vec<HookInvocation> = Vec::new();
+        for ab in candidates {
+            // Keyword primitive hooks (`hunter:arm`, `retaliate:arm`, `massive:*`, `aloof:*`, etc.)
+            // only bind if `card_id` actually has that effective keyword!
+            if ab.ability_kind == "keyword" && ab.card_code.is_none() {
+                let kw = ab.ability_id.split(':').next().unwrap_or("");
+                let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, card_id);
+                if !kws.iter().any(|k| k.eq_ignore_ascii_case(kw)) {
+                    continue;
+                }
+            }
+            // Guard `framework:auto_engage`: only fires when an unengaged ready enemy enters a LOCATION
+            // containing a living investigator and is NOT suppressed by Aloof or Massive!
+            if ab.ability_id == "framework:auto_engage" {
+                let is_ready_enemy = snap
+                    .data
+                    .board
+                    .cards
+                    .get(card_id)
+                    .is_some_and(|c| c.card_type == CardType::Enemy && !c.exhausted);
+                let already_eng = snap.data.facts.relations.values().any(|r| {
+                    matches!(&r.body, RelationBody::Engagement { enemy_id, .. } if enemy_id == card_id)
+                });
+                let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, card_id);
+                let suppressed = kws.contains("aloof") || kws.contains("massive");
+                if !is_ready_enemy || already_eng || suppressed || inv_at_dest.is_none() {
+                    continue;
+                }
+            }
+            // Card-specific primitive hooks only match their card_code
+            if let Some(code) = &ab.card_code {
+                let matches_code = snap
+                    .data
+                    .board
+                    .cards
+                    .get(card_id)
+                    .is_some_and(|c| &c.definition_id == code);
+                if !matches_code {
+                    continue;
+                }
+            }
+
+            let ctrl = if ab.ability_id == "framework:auto_engage" {
+                inv_at_dest
+                    .clone()
+                    .unwrap_or_else(|| snap.data.framework.lead_investigator_id.clone())
+            } else if !dest_host.is_empty() && snap.data.seats.contains_key(dest_host) {
+                dest_host.to_string()
+            } else if !self.env.controller_id.is_empty() {
+                self.env.controller_id.clone()
+            } else {
+                snap.data.framework.lead_investigator_id.clone()
+            };
+
+            let mut test_env = hook_env.clone();
+            test_env.source_card_id = card_id.into();
+            test_env.controller_id = ctrl.clone();
+            if eval_expr_with_corpus(snap, defs, Some(corpus), &test_env, &ab.condition).as_bool() {
+                to_fire.push(HookInvocation {
+                    ability_id: ab.ability_id.clone(),
+                    source_card_id: card_id.into(),
+                    controller_id: ctrl,
+                });
+            }
+        }
+
+        if to_fire.is_empty() {
+            return;
+        }
+        let env_backup = self.env.clone();
+        self.frames.push(IrFrame::RestoreEnv(env_backup));
+        self.env = hook_env;
+        if let Some(inv_id) = inv_at_dest {
+            self.env
+                .step_env
+                .insert("investigator".into(), IrVal::Str(inv_id));
+        }
+        self.push_forced_hooks(snap, corpus, to_fire);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2976,11 +3712,12 @@ impl IrExecState {
             // explicitly initiated (except `play_form == fast_timing`, which enters ResponseWindow).
             let is_optional = matches!(ab.ability_kind.as_str(), "reaction" | "free")
                 || ab.play_form.as_deref() == Some("fast_timing");
-            let is_forced_hook = matches!(ab.ability_kind.as_str(), "forced" | "keyword");
+            let is_forced_hook =
+                matches!(ab.ability_kind.as_str(), "forced" | "keyword" | "instruction");
             if !is_optional && !is_forced_hook {
                 continue;
             }
-            let instances = self.active_instances_for_ability(snap, defs, ab);
+            let instances = self.active_instances_for_ability(snap, defs, ab, flow_id);
             for (source_card_id, controller_id) in instances {
                 let key = format!("{}:{source_card_id}", ab.ability_id);
                 if already_fired.contains(&key) {
@@ -2992,11 +3729,23 @@ impl IrExecState {
                 let mut test_env = self.env.clone();
                 test_env.source_card_id = source_card_id.clone();
                 test_env.controller_id = controller_id.clone();
+                // For keyword phase hooks (`hunter:move`, `massive:phase_attacks`), bind `step.subject`
+                // to the keyword-bearing card when `step_env` has no explicit subject!
+                if ab.ability_kind == "keyword"
+                    && !source_card_id.is_empty()
+                    && !test_env.step_env.contains_key("subject")
+                {
+                    test_env
+                        .step_env
+                        .insert("subject".into(), IrVal::Str(source_card_id.clone()));
+                }
                 let host = card_bearer_host(snap, &source_card_id);
                 if !host.is_empty() {
                     test_env.triggerer_id = host;
                 }
-                if eval_expr(snap, defs, &test_env, &ab.condition).as_bool() {
+                if eval_expr_with_corpus(snap, defs, Some(corpus), &test_env, &ab.condition)
+                    .as_bool()
+                {
                     let inv = HookInvocation {
                         ability_id: ab.ability_id.clone(),
                         source_card_id,
@@ -3018,13 +3767,57 @@ impl IrExecState {
         snap: &Snapshot,
         defs: &DefinitionTable,
         ab: &IrAbility,
+        flow_id: &str,
     ) -> Vec<(String, String)> {
         // Keyword templates in `fp-keyword-ir.json` (`card_code: None`, `ability_kind: "keyword"`)
-        // only bind to active cards that actually possess that effective keyword!
+        // only bind to cards that ACTUALLY possess that effective keyword AND are in scope!
         if ab.card_code.is_none() && ab.ability_kind == "keyword" {
             let kw_name = ab.ability_id.split(':').next().unwrap_or("");
             let mut out = Vec::new();
+            // Draw/Spawn/Defeat/SkillTest-Attack keyword hooks bind strictly to the subject/enemy card
+            if matches!(
+                flow_id,
+                "seq.draw" | "seq.encounter.spawn" | "seq.effect.defeat" | "seq.skill_test" | "seq.enemy.attack"
+            ) {
+                let target_cid = self
+                    .env
+                    .step_env
+                    .get("enemy")
+                    .or_else(|| self.env.step_env.get("subject"))
+                    .or_else(|| self.env.step_env.get("card"))
+                    .and_then(IrVal::as_str)
+                    .unwrap_or("");
+                if !target_cid.is_empty() {
+                    // For in-play combat keyword hooks (`retaliate:attack`, `alert:attack`, `elusive:flee`),
+                    // defeated/discarded enemies cannot trigger!
+                    let in_play_required =
+                        matches!(flow_id, "seq.skill_test" | "seq.enemy.attack");
+                    if !in_play_required || is_card_active_in_play(snap, defs, target_cid) {
+                        let kws = crate::characteristic::effective_keywords(
+                            &snap.data, defs, None, target_cid,
+                        );
+                        if kws.iter().any(|k| k.eq_ignore_ascii_case(kw_name)) {
+                            let ctrl = snap
+                                .data
+                                .board
+                                .cards
+                                .get(target_cid)
+                                .map(|c| c.controller_id.clone())
+                                .filter(|s| !s.is_empty())
+                                .unwrap_or_else(|| {
+                                    snap.data.framework.lead_investigator_id.clone()
+                                });
+                            out.push((target_cid.to_string(), ctrl));
+                        }
+                    }
+                }
+                return out;
+            }
+            // Phase keyword hooks (`hunter:move`, `massive:phase_attacks`) bind only to IN-PLAY cards!
             for (cid, card) in &snap.data.board.cards {
+                if !is_card_active_in_play(snap, defs, cid) {
+                    continue;
+                }
                 let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, cid);
                 if kws.iter().any(|k| k.eq_ignore_ascii_case(kw_name)) {
                     let ctrl = if !card.controller_id.is_empty() {
@@ -3299,6 +4092,9 @@ pub fn build_action_window(
                 continue;
             }
             let engaged = snap.is_engaged_with(cid, investigator_id);
+            let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, cid);
+            let aloof_blocked = kws.contains("aloof") && !engaged;
+            let is_massive = kws.contains("massive");
             entries.push(WindowEntryDto {
                 entry_id: format!("basic:fight:{cid}"),
                 card_id: cid.clone(),
@@ -3307,14 +4103,16 @@ pub fn build_action_window(
                 label: format!("Fight ({cid})"),
                 action_cost: fight_cost,
                 resource_cost: 0,
-                enabled: can_fight_action,
-                disabled_reason: if can_fight_action {
+                enabled: can_fight_action && !aloof_blocked,
+                disabled_reason: if aloof_blocked {
+                    "forbid_attack_unengaged".into()
+                } else if can_fight_action {
                     String::new()
                 } else {
                     "no_actions_remaining".into()
                 },
             });
-            if engaged && !card.exhausted {
+            if (engaged || is_massive) && !card.exhausted {
                 entries.push(WindowEntryDto {
                     entry_id: format!("basic:evade:{cid}"),
                     card_id: cid.clone(),
@@ -3330,7 +4128,7 @@ pub fn build_action_window(
                         "no_actions_remaining".into()
                     },
                 });
-            } else if !engaged {
+            } else if !engaged && !is_massive {
                 entries.push(WindowEntryDto {
                     entry_id: format!("basic:engage:{cid}"),
                     card_id: cid.clone(),
@@ -3625,62 +4423,13 @@ pub fn build_action_window(
 // World Mutation Helpers (All mutations route through `commit` or clean Board helpers)
 // ============================================================================
 
-fn draw_top_encounter_card_to_limbo(snap: &mut Snapshot, seed: u64) -> Option<String> {
-    let deck_rid = snap
-        .data
+fn card_region_id_of(snap: &Snapshot, card_id: &str) -> Option<String> {
+    snap.data
         .board
         .regions
         .iter()
-        .find(|(_, r)| r.place == "encounter_deck")
-        .map(|(id, _)| id.clone())?;
-    let is_empty = snap
-        .data
-        .board
-        .regions
-        .get(&deck_rid)
-        .map(|r| r.card_ids.is_empty())
-        .unwrap_or(true);
-    if is_empty {
-        if let Some(disc_rid) = snap
-            .data
-            .board
-            .regions
-            .iter()
-            .find(|(_, r)| r.place == "encounter_discard")
-            .map(|(id, _)| id.clone())
-        {
-            let disc_cards: Vec<String> = snap
-                .data
-                .board
-                .regions
-                .get(&disc_rid)
-                .map(|r| r.card_ids.clone())
-                .unwrap_or_default();
-            for cid in disc_cards {
-                move_card_to_region_id(snap, &cid, &deck_rid);
-            }
-            let mut cards = snap
-                .data
-                .board
-                .regions
-                .get(&deck_rid)
-                .map(|r| r.card_ids.clone())
-                .unwrap_or_default();
-            let fb_seed = seed.wrapping_add(snap.gen + 53);
-            crate::rng::shuffle_slice_for_snap(snap, fb_seed, &mut cards);
-            if let Some(reg) = snap.data.board.regions.get_mut(&deck_rid) {
-                reg.card_ids = cards;
-            }
-        }
-    }
-    let cid = snap
-        .data
-        .board
-        .regions
-        .get(&deck_rid)
-        .and_then(|r| r.card_ids.first().cloned())?;
-    move_card_to_target(snap, &cid, "limbo");
-    Some(cid)
+        .find(|(_, r)| r.card_ids.iter().any(|c| c == card_id))
+        .map(|(rid, _)| rid.clone())
 }
 
 fn ensure_global_region(snap: &mut Snapshot, place: &str) -> String {
@@ -3755,8 +4504,16 @@ fn move_card_to_location(snap: &mut Snapshot, card_id: &str, loc_id: &str) -> bo
 }
 
 fn move_card_to_target(snap: &mut Snapshot, card_id: &str, to_target: &str) -> bool {
+    move_card_to_target_resolved(snap, card_id, to_target).is_some()
+}
+
+fn move_card_to_target_resolved(
+    snap: &mut Snapshot,
+    card_id: &str,
+    to_target: &str,
+) -> Option<String> {
     if to_target.is_empty() || !snap.data.board.cards.contains_key(card_id) {
-        return false;
+        return None;
     }
     let to_region = if snap.data.board.regions.contains_key(to_target) {
         to_target.to_string()
@@ -3768,7 +4525,19 @@ fn move_card_to_target(snap: &mut Snapshot, card_id: &str, to_target: &str) -> b
         .is_some_and(|c| c.card_type == CardType::Location)
     {
         ensure_host_region(snap, to_target, "on")
-    } else if matches!(to_target, "hand" | "play_area" | "investigator_discard" | "discard") {
+    } else if let Some((place, host)) = split_dynamic_host_region_id(to_target) {
+        ensure_host_region(snap, host, place)
+    } else if matches!(
+        to_target,
+        "hand"
+            | "play_area"
+            | "threat_area"
+            | "transit"
+            | "opening_weakness"
+            | "mulligan_aside"
+            | "investigator_discard"
+            | "discard"
+    ) {
         let ctrl = snap
             .data
             .board
@@ -3785,7 +4554,104 @@ fn move_card_to_target(snap: &mut Snapshot, card_id: &str, to_target: &str) -> b
     } else {
         ensure_global_region(snap, to_target)
     };
-    move_card_to_region_id(snap, card_id, &to_region)
+    if move_card_to_region_id(snap, card_id, &to_region) {
+        Some(to_region)
+    } else {
+        None
+    }
+}
+
+fn split_dynamic_host_region_id(raw: &str) -> Option<(&'static str, &str)> {
+    for (pref, place) in [
+        ("transit_", "transit"),
+        ("opening_weakness_", "opening_weakness"),
+        ("mulligan_aside_", "mulligan_aside"),
+        ("threat_area_", "threat_area"),
+        ("play_area_", "play_area"),
+        ("hand_", "hand"),
+        ("investigator_deck_", "investigator_deck"),
+        ("investigator_discard_", "investigator_discard"),
+    ] {
+        if let Some(host) = raw.strip_prefix(pref) {
+            if !host.is_empty() {
+                return Some((place, host));
+            }
+        }
+    }
+    None
+}
+
+/// Atomic leave-play cleanup mirroring `crate::zone`: whenever a card transitions from an
+/// `in_play` zone to an `out_of_play` zone, clear its tokens, detach attachments, remove
+/// engagements, expire `while_in_play` policies, and drop spawn-divert flags.
+fn cleanup_on_leave_play(snap: &mut Snapshot, card_id: &str) {
+    // 1. Clear tokens hosted on `card_id`
+    let tok_rids: Vec<String> = snap
+        .data
+        .board
+        .regions
+        .iter()
+        .filter(|(_, r)| r.host_card_id == card_id && r.place == "tokens")
+        .map(|(rid, _)| rid.clone())
+        .collect();
+    for rid in tok_rids {
+        if let Some(reg) = snap.data.board.regions.get_mut(&rid) {
+            reg.token_stacks.clear();
+        }
+    }
+    // 2. Remove engagements involving `card_id`
+    snap.data.facts.relations.retain(|_, rel| match &rel.body {
+        RelationBody::Engagement {
+            enemy_id,
+            investigator_id,
+        } => enemy_id != card_id && investigator_id != card_id,
+        _ => true,
+    });
+    // 3. Expire `while_in_play` policies sourced by or bound to `card_id`
+    snap.data.constraints.policies.retain(|_, p| {
+        !(p.shell.lifetime == "while_in_play"
+            && (p.shell.source_card_id == card_id || p.shell.bound_id == card_id))
+    });
+    // 4. Clear spawn_divert memory for `card_id`
+    if let Some(sd) = snap.run.memory.get_mut("spawn_divert") {
+        let prefix = format!("{card_id}:");
+        sd.retain(|k, _| !k.starts_with(&prefix));
+    }
+    // 5. Reset exhausted state when leaving play
+    if let Some(c) = snap.data.board.cards.get_mut(card_id) {
+        c.exhausted = false;
+    }
+    // 6. Detach any cards attached directly to `card_id` (`on_{card_id}` when `card_id` is not a Location)
+    let is_loc = snap
+        .data
+        .board
+        .cards
+        .get(card_id)
+        .is_some_and(|c| c.card_type == CardType::Location);
+    if !is_loc {
+        let attached: Vec<String> = snap
+            .data
+            .board
+            .regions
+            .values()
+            .filter(|r| r.host_card_id == card_id && r.place == "on")
+            .flat_map(|r| r.card_ids.clone())
+            .collect();
+        for att_id in attached {
+            let dest = if snap
+                .data
+                .board
+                .cards
+                .get(&att_id)
+                .is_some_and(|c| !c.owner_id.is_empty())
+            {
+                "investigator_discard"
+            } else {
+                "encounter_discard"
+            };
+            let _ = move_card_to_target(snap, &att_id, dest);
+        }
+    }
 }
 
 fn move_card_to_region_id(snap: &mut Snapshot, card_id: &str, to_region: &str) -> bool {
@@ -3801,7 +4667,20 @@ fn move_card_to_region_id(snap: &mut Snapshot, card_id: &str, to_region: &str) -
         return false;
     }
 
-    if let Some(from_rid) = from_region {
+    let origin_place = from_region
+        .as_deref()
+        .and_then(|rid| snap.data.board.regions.get(rid))
+        .map(|r| r.place.clone())
+        .unwrap_or_default();
+    let (dest_place, dest_host) = snap
+        .data
+        .board
+        .regions
+        .get(to_region)
+        .map(|r| (r.place.clone(), r.host_card_id.clone()))
+        .unwrap_or_default();
+
+    let moved = if let Some(from_rid) = from_region {
         let intent = Intent::MoveCard {
             card_id: card_id.into(),
             from_region: from_rid,
@@ -3809,18 +4688,43 @@ fn move_card_to_region_id(snap: &mut Snapshot, card_id: &str, to_region: &str) -
         };
         if let Ok((next, rep)) = commit(snap.clone(), &[intent]) {
             *snap = next;
-            return rep.created;
+            rep.created
+        } else {
+            false
         }
-        return false;
-    }
-
-    // Card wasn't in any region yet -> place directly into destination region
-    if let Some(reg) = snap.data.board.regions.get_mut(to_region) {
+    } else if let Some(reg) = snap.data.board.regions.get_mut(to_region) {
         reg.card_ids.push(card_id.into());
         snap.gen += 1;
-        return true;
+        true
+    } else {
+        false
+    };
+
+    if moved {
+        // Atomic leave-play cleanup (`in_play` -> `out_of_play`)
+        if zone_class_of(&origin_place) == "in_play" && zone_class_of(&dest_place) == "out_of_play"
+        {
+            cleanup_on_leave_play(snap, card_id);
+        }
+        // Keep Enemy Engagement relations strictly synchronized with `threat_area`!
+        let is_enemy = snap
+            .data
+            .board
+            .cards
+            .get(card_id)
+            .is_some_and(|c| c.card_type == CardType::Enemy);
+        if is_enemy {
+            if dest_place == "threat_area" && !dest_host.is_empty() {
+                engage_enemy_world(snap, card_id, &dest_host);
+            } else if origin_place == "threat_area" && dest_place != "threat_area" {
+                snap.data.facts.relations.retain(|_, rel| match &rel.body {
+                    RelationBody::Engagement { enemy_id, .. } => enemy_id != card_id,
+                    _ => true,
+                });
+            }
+        }
     }
-    false
+    moved
 }
 
 fn transfer_marker_world(

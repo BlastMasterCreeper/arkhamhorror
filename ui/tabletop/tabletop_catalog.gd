@@ -5,6 +5,138 @@ extends RefCounted
 ## 所有卡牌简中名称、副名称、特性、正文与风味文本均以 `ahlcg简中信息录入.xlsx` 导出的
 ## `CardTextCatalog`（`data/arkhamdb/translations/zh-cn/cards_all.json`）为唯一权威标准。
 
+const CORE_REVISED_PATH := "res://data/arkhamdb/pack/core/core_revised.json"
+
+static var _core_loaded: bool = false
+static var _core_cards: Dictionary = {}
+static var _core_skill_icons: Dictionary = {}
+
+
+static func _faction_accent(faction_code: String) -> Color:
+	match faction_code:
+		"guardian":
+			return Color(0.28, 0.56, 0.86)
+		"seeker":
+			return Color(0.86, 0.62, 0.22)
+		"rogue":
+			return Color(0.24, 0.68, 0.42)
+		"mystic":
+			return Color(0.62, 0.36, 0.82)
+		"survivor":
+			return Color(0.82, 0.34, 0.30)
+		"mythos":
+			return Color(0.68, 0.26, 0.42)
+		_:
+			return Color(0.60, 0.62, 0.66)
+
+
+static func _type_code_zh(type_code: String, subtype_code: String = "") -> String:
+	if subtype_code == "basicweakness":
+		return "基础弱点"
+	if subtype_code == "weakness":
+		return "弱点"
+	match type_code:
+		"investigator":
+			return "调查员"
+		"asset":
+			return "支援"
+		"event":
+			return "事件"
+		"skill":
+			return "技能"
+		"enemy":
+			return "敌人"
+		"treachery":
+			return "诡计"
+		"location":
+			return "地点"
+		"act":
+			return "场景"
+		"agenda":
+			return "密谋"
+		"scenario":
+			return "剧本参考"
+		_:
+			return type_code
+
+
+static func _ensure_core_loaded() -> void:
+	if _core_loaded:
+		return
+	_core_loaded = true
+	if not FileAccess.file_exists(CORE_REVISED_PATH):
+		return
+	var f: FileAccess = FileAccess.open(CORE_REVISED_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Array):
+		return
+	for item_var: Variant in (parsed as Array):
+		if not (item_var is Dictionary):
+			continue
+		var item: Dictionary = item_var as Dictionary
+		var code: String = str(item.get("code", ""))
+		if code == "":
+			continue
+		var tc: String = str(item.get("type_code", ""))
+		var sub: String = str(item.get("subtype_code", ""))
+		var fac: String = str(item.get("faction_code", ""))
+		var info: Dictionary = {
+			"en": str(item.get("name", "")),
+			"type": _type_code_zh(tc, sub),
+			"faction": fac,
+			"double_sided": bool(item.get("double_sided", false)) or tc in ["investigator", "location", "act", "agenda", "scenario"],
+			"landscape": tc in ["investigator", "act", "agenda"],
+			"accent": _faction_accent(fac),
+		}
+		if item.has("cost") and item["cost"] != null:
+			info["cost"] = int(item["cost"])
+		elif tc == "skill":
+			info["cost"] = -1
+		if item.has("health") and item["health"] != null:
+			info["health"] = int(item["health"])
+		if item.has("sanity") and item["sanity"] != null:
+			info["sanity"] = int(item["sanity"])
+		if tc == "investigator":
+			info["willpower"] = int(item.get("skill_willpower", 0))
+			info["intellect"] = int(item.get("skill_intellect", 0))
+			info["combat"] = int(item.get("skill_combat", 0))
+			info["agility"] = int(item.get("skill_agility", 0))
+		else:
+			var sk_map: Dictionary = {}
+			for pair: Array in [
+				["skill_willpower", "willpower"],
+				["skill_intellect", "intellect"],
+				["skill_combat", "combat"],
+				["skill_agility", "agility"],
+				["skill_wild", "wild"],
+			]:
+				var v: Variant = item.get(pair[0], null)
+				if v != null and int(v) > 0:
+					sk_map[pair[1]] = int(v)
+			_core_skill_icons[code] = sk_map
+		if tc == "location":
+			info["shroud"] = int(item.get("shroud", 0))
+			info["printed_clues"] = int(item.get("clues", 0))
+		if tc == "enemy":
+			info["fight"] = int(item.get("enemy_fight", 0))
+			info["evade"] = int(item.get("enemy_evade", 0))
+			info["enemy_damage"] = int(item.get("enemy_damage", 0))
+			info["enemy_horror"] = int(item.get("enemy_horror", 0))
+		if tc == "agenda" and item.get("doom", null) != null:
+			info["doom_threshold"] = int(item["doom"])
+		if tc == "act":
+			var c_val: Variant = item.get("clues", null)
+			info["clue_threshold"] = int(c_val) if c_val != null else -1
+		if item.get("victory", null) != null and int(item["victory"]) > 0:
+			info["victory"] = int(item["victory"])
+		if item.get("slot", null) != null and str(item["slot"]) != "":
+			info["slot"] = str(item["slot"])
+		_core_cards[code] = info
+
+
 const NOTZ_CARDS: Dictionary = {
 	"01104": {
 		"en": "The Gathering",
@@ -393,6 +525,8 @@ const PROMPT_LABELS: Dictionary = {
 	"clue_shares": "分摊线索",
 	"pay_contrib": "共付资源分摊",
 	"slot_exact_cover": "槽位超占 · 选择弃置支援",
+	"discard_to_limit": "手牌超限 · 弃牌至 8 张",
+	"attack_order": "敌军阶段 · 选择率先攻击的敌人",
 	"mulligan_cards": "起始手牌调度（Mulligan）",
 	"commit_cards": "技能检定 · 投入手牌（ST.2）",
 	"picked_enemy": "选择目标敌人",
@@ -429,6 +563,13 @@ const DIFFICULTY_DESCS: Dictionary = {
 }
 
 const ABILITY_LABELS: Dictionary = {
+	"01506:action:0": "罗兰的.38特制手枪 · 花费 1 子弹攻击（+1/+3战斗，+1伤）",
+	"01507:reaction:0": "掩盖罪证 [反应] · 改移除本卡上的 1 个线索",
+	"01518:free:0": "巡警 [免费] · 弃置本卡对当前地点敌人造成 1 点伤害",
+	"01520:action:0": "砍刀 · 攻击（+1战斗，仅与目标交战时+1伤）",
+	"01523:play:0": "闪避 [快速] · 取消一次敌军攻击",
+	"01530:play:0": "放大镜 [快速] · 调查时 +1 智力",
+	"01587:action:0": "手电筒 · 花费 1 补给调查（地点隐藏值 -2）",
 	"01533:reaction:0": "米兰·克里斯托弗博士 [反应] · 成功调查后获得 1 资源",
 	"01501:reaction:0": "罗兰·班克斯 [反应] · 击败敌人后发现 1 线索",
 	"01521:reaction:0": "看门狗 [反应] · 受到敌人攻击伤害时造成 1 点伤害",
@@ -466,9 +607,15 @@ const RESOURCE_LABELS: Dictionary = {
 
 
 static func card_info(definition_id: String) -> Dictionary:
+	_ensure_core_loaded()
+	var base: Dictionary = {}
+	if _core_cards.has(definition_id):
+		base = (_core_cards[definition_id] as Dictionary).duplicate()
 	if NOTZ_CARDS.has(definition_id):
-		return NOTZ_CARDS[definition_id] as Dictionary
-	return {}
+		var overlay: Dictionary = NOTZ_CARDS[definition_id] as Dictionary
+		for k: Variant in overlay.keys():
+			base[k] = overlay[k]
+	return base
 
 
 static func is_landscape(definition_id: String) -> bool:
@@ -609,14 +756,15 @@ static func card_stats_bbcode(definition_id: String, back_face: bool = false) ->
 			parts.append("攻击 %s" % " ".join(atk_parts))
 
 	# Player card cost / soak / skill pips
-	if info.has("cost") and not info.has("willpower"):
-		var cost: int = int(info["cost"])
-		if cost >= 0:
-			parts.append("费用 %d" % cost)
+	if (info.has("cost") or info.has("slot") or info.has("health") or info.has("sanity")) and not info.has("willpower") and not info.has("fight"):
+		if info.has("cost"):
+			var cost: int = int(info["cost"])
+			if cost >= 0:
+				parts.append("费用 %d" % cost)
 		if info.has("health") or info.has("sanity"):
 			parts.append("[health] %d / [sanity] %d" % [int(info.get("health", 0)), int(info.get("sanity", 0))])
-		if CARD_SKILL_ICONS.has(definition_id):
-			var sk_map: Dictionary = CARD_SKILL_ICONS[definition_id] as Dictionary
+		var sk_map: Dictionary = _skill_icons_for(definition_id)
+		if not sk_map.is_empty():
 			var pip_str: String = ""
 			for sk: String in ["willpower", "intellect", "combat", "agility", "wild"]:
 				var cnt: int = int(sk_map.get(sk, 0))
@@ -697,10 +845,19 @@ static func clue_threshold(definition_id: String) -> int:
 	return int(info.get("clue_threshold", -1))
 
 
+static func _skill_icons_for(definition_id: String) -> Dictionary:
+	_ensure_core_loaded()
+	if _core_skill_icons.has(definition_id):
+		return _core_skill_icons[definition_id] as Dictionary
+	if CARD_SKILL_ICONS.has(definition_id):
+		return CARD_SKILL_ICONS[definition_id] as Dictionary
+	return {}
+
+
 static func card_skill_icon_bonus(definition_id: String, skill: String) -> int:
-	if not CARD_SKILL_ICONS.has(definition_id):
-		return 1
-	var entry: Dictionary = CARD_SKILL_ICONS[definition_id] as Dictionary
+	var entry: Dictionary = _skill_icons_for(definition_id)
+	if entry.is_empty():
+		return 0
 	return int(entry.get(skill, 0)) + int(entry.get("wild", 0))
 
 

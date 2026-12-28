@@ -767,7 +767,12 @@ func _build_generic_pick_entities(prompt: String, payload: Dictionary) -> void:
 	var min_n: int = bounds.x
 	var max_n: int = bounds.y
 
-	_build_header_strip("目标选择", TabletopCatalog.prompt_label(prompt), "请点击要选择的卡牌实体：")
+	var sub_txt: String = "请点击要选择的卡牌实体："
+	if prompt == "slot_exact_cover":
+		sub_txt = "槽位已满 · 请选择最少需要弃置的支援牌以腾出对应槽位："
+	elif prompt == "discard_to_limit":
+		sub_txt = "维持阶段手牌超过 8 张上限 · 请选择要弃置的多余手牌："
+	_build_header_strip("目标选择", TabletopCatalog.prompt_label(prompt), sub_txt)
 
 	var row: HFlowContainer = HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -850,13 +855,15 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 	var prompt_s: String = str(_current_request.get("prompt", ""))
 	var st_var: Variant = _current_view.get("active_skill_test", null)
 	var test_skill: String = str((st_var as Dictionary).get("skill", "intellect")) if st_var is Dictionary else "intellect"
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
+	var c_info: Dictionary = cards_dict.get(eid, {}) as Dictionary
+	var raw_type: String = str(c_info.get("card_type", ""))
 	if _selected_entities.has(eid):
 		_selected_entities.erase(eid)
 		if cw != null:
 			cw.set_visual_flags(false, Color.WHITE, false, false)
 			var def_id: String = cw.definition_id
-			var cost: int = TabletopCatalog.card_cost(def_id)
-			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
+			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
 			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), "", Color.TRANSPARENT)
 	else:
 		if max_n > 0 and _selected_entities.size() >= max_n:
@@ -865,8 +872,7 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 		if cw != null:
 			cw.set_visual_flags(true, Color(0.98, 0.84, 0.32), true, false)
 			var def_id: String = cw.definition_id
-			var cost: int = TabletopCatalog.card_cost(def_id)
-			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else (("%d 费" % cost) if cost >= 0 else "技能")
+			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
 			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), tag_text, tag_col)
 
 	var p: String = str(_current_request.get("prompt", ""))

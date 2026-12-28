@@ -6,7 +6,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{DefinitionTable, PrintedProfile};
+use super::{DeckOptionRule, DefinitionTable, PrintedProfile};
+use crate::slot::SlotKind;
 use crate::world::CardType;
 
 impl DefinitionTable {
@@ -146,11 +147,51 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
     let victory = v.get("victory").and_then(Value::as_i64).unwrap_or(0) as i32;
     let vengeance = v.get("vengeance").and_then(Value::as_i64).unwrap_or(0) as i32;
     let experience = v.get("xp").and_then(Value::as_i64).unwrap_or(0) as i32;
-    let is_weakness = v
+    let subtype_code = v
         .get("subtype_code")
         .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let is_weakness = subtype_code
+        .as_deref()
         .is_some_and(|s| s == "weakness" || s == "basicweakness")
         || v.get("is_weakness").and_then(Value::as_bool).unwrap_or(false);
+    let slots = v
+        .get("slot")
+        .and_then(Value::as_str)
+        .map(parse_slots_from_str)
+        .unwrap_or_default();
+    let faction_code = v
+        .get("faction_code")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let faction2_code = v
+        .get("faction2_code")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_ascii_lowercase());
+    let deck_limit = v.get("deck_limit").and_then(Value::as_i64).unwrap_or(2) as i32;
+    let duplicate_of_code = v
+        .get("duplicate_of_code")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let mut restricted_investigators = BTreeSet::new();
+    if let Some(inv_obj) = v
+        .get("restrictions")
+        .and_then(|r| r.get("investigator"))
+        .and_then(Value::as_object)
+    {
+        for (k, val) in inv_obj {
+            restricted_investigators.insert(k.clone());
+            if let Some(s) = val.as_str() {
+                restricted_investigators.insert(s.to_string());
+            }
+        }
+    }
+    let (deck_size, deck_required_cards, deck_random_subtypes) = parse_deck_requirements(v);
+    let deck_options = parse_deck_options(v);
 
     PrintedProfile {
         traits,
@@ -162,6 +203,17 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
         is_scenario_ref,
         cost,
         uses,
+        slots,
+        faction_code,
+        faction2_code,
+        subtype_code,
+        deck_limit,
+        duplicate_of_code,
+        restricted_investigators,
+        deck_size,
+        deck_options,
+        deck_required_cards,
+        deck_random_subtypes,
         shroud,
         printed_clues,
         doom_threshold,
@@ -180,6 +232,124 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
         sanity,
         is_weakness,
     }
+}
+
+pub fn parse_slots_from_str(raw: &str) -> Vec<SlotKind> {
+    let mut out = Vec::new();
+    for seg in raw.split(|c| c == '.' || c == ',') {
+        let part = seg.trim().to_ascii_lowercase();
+        if part.is_empty() {
+            continue;
+        }
+        let (base, count) = if let Some(b) = part.strip_suffix(" x2") {
+            (b.trim(), 2usize)
+        } else if let Some(b) = part.strip_suffix(" x3") {
+            (b.trim(), 3usize)
+        } else {
+            (part.as_str(), 1usize)
+        };
+        let kind = match base {
+            "hand" => Some(SlotKind::Hand),
+            "arcane" => Some(SlotKind::Arcane),
+            "ally" => Some(SlotKind::Ally),
+            "body" => Some(SlotKind::Body),
+            "accessory" => Some(SlotKind::Accessory),
+            "tarot" => Some(SlotKind::Tarot),
+            _ => None,
+        };
+        if let Some(k) = kind {
+            for _ in 0..count {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
+fn parse_deck_requirements(v: &Value) -> (usize, Vec<Vec<String>>, Vec<String>) {
+    let Some(req) = v.get("deck_requirements").and_then(Value::as_object) else {
+        return (0, Vec::new(), Vec::new());
+    };
+    let size = req.get("size").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut required_groups = Vec::new();
+    if let Some(card_obj) = req.get("card").and_then(Value::as_object) {
+        for (primary, alts) in card_obj {
+            let mut group = vec![primary.clone()];
+            if let Some(alt_map) = alts.as_object() {
+                for k in alt_map.keys() {
+                    if !group.contains(k) {
+                        group.push(k.clone());
+                    }
+                }
+            }
+            required_groups.push(group);
+        }
+    }
+    let mut random_subtypes = Vec::new();
+    if let Some(rand_arr) = req.get("random").and_then(Value::as_array) {
+        for item in rand_arr {
+            if item.get("target").and_then(Value::as_str) == Some("subtype") {
+                if let Some(val) = item.get("value").and_then(Value::as_str) {
+                    random_subtypes.push(val.to_string());
+                }
+            }
+        }
+    }
+    (size, required_groups, random_subtypes)
+}
+
+fn parse_deck_options(v: &Value) -> Vec<DeckOptionRule> {
+    let Some(arr) = v.get("deck_options").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let factions: Vec<String> = obj
+            .get("faction")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(|s| s.to_ascii_lowercase())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let traits: Vec<String> = obj
+            .get("trait")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(|s| s.to_ascii_lowercase())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (min_level, max_level) = if let Some(lv) = obj.get("level").and_then(Value::as_object) {
+            (
+                lv.get("min").and_then(Value::as_i64).unwrap_or(0) as i32,
+                lv.get("max").and_then(Value::as_i64).unwrap_or(5) as i32,
+            )
+        } else {
+            (0, 5)
+        };
+        let limit = obj
+            .get("limit")
+            .and_then(Value::as_u64)
+            .map(|n| n as usize);
+        let not_rule = obj.get("not").and_then(Value::as_bool).unwrap_or(false);
+        out.push(DeckOptionRule {
+            factions,
+            traits,
+            min_level,
+            max_level,
+            limit,
+            not_rule,
+        });
+    }
+    out
 }
 
 fn parse_keywords_from_text(text: &str) -> BTreeSet<String> {

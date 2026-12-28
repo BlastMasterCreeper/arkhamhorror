@@ -17,8 +17,8 @@ pub use constants::{
     is_card_active_in_play,
 };
 pub use eval::{
-    card_zone_of, eval_expr, ir_eq, resolve_location_of, shortest_location_distance,
-    zone_class_of, zone_matches, IrEnv, IrVal,
+    card_zone_of, eval_expr, eval_expr_with_corpus, ir_eq, ir_eq_in_snap, resolve_location_of,
+    shortest_location_distance, zone_class_of, zone_matches, IrEnv, IrVal,
 };
 pub use runtime::{
     build_action_window, chaos_token_kind_str, engage_enemy_world, parse_chaos_token, IrExecState,

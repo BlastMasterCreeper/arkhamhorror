@@ -2,12 +2,15 @@
 //!
 //! - `"the_gathering"`: compact vertical-slice fixture used by automated tests.
 //! - `"the_gathering_full"`: complete start-from-scratch Night of the Zealot Scenario I
-//!   (*The Gathering*) with full 14-card Roland deck, 8-card Encounter deck, Act 1a/2a/3a,
-//!   Agenda 1a/2a/3a, 5 locations, Ghoul Priest, and Lita Chantler.
+//!   (*The Gathering*) with Roland's strictly validated 33-card official starter deck
+//!   (30 legal Guardian/Seeker/Neutral lv0 cards + `01506` Roland's .38 Special +
+//!   `01507` Cover Up + 1 Core Basic Weakness), official 26-card Encounter deck,
+//!   Act 1a/2a/3a, Agenda 1a/2a/3a, 5 locations, Ghoul Priest, and Lita Chantler.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::characteristic::{DefinitionTable, PrintedProfile};
+use crate::characteristic::{DeckOptionRule, DefinitionTable, PrintedProfile};
+use crate::slot::SlotKind;
 use crate::world::{Board, Card, CardType, Data, Face, Framework, Region, RegionShape, Seat, Snapshot};
 
 /// Shared printed card profiles for Night of the Zealot + Revised Core player/encounter cards.
@@ -25,9 +28,80 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Roland Banks".into(),
             card_type: Some(CardType::Investigator),
+            faction_code: "guardian".into(),
+            deck_limit: 1,
+            duplicate_of_code: Some("01001".into()),
+            deck_size: 30,
+            deck_options: vec![
+                DeckOptionRule {
+                    factions: vec!["guardian".into(), "neutral".into()],
+                    min_level: 0,
+                    max_level: 5,
+                    ..DeckOptionRule::default()
+                },
+                DeckOptionRule {
+                    factions: vec!["seeker".into()],
+                    min_level: 0,
+                    max_level: 2,
+                    ..DeckOptionRule::default()
+                },
+            ],
+            deck_required_cards: vec![vec!["01006".into()], vec!["01007".into()]],
+            deck_random_subtypes: vec!["basicweakness".into()],
             health: 9,
             sanity: 5,
             skills: roland_skills,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01506",
+        PrintedProfile {
+            title: "Roland's .38 Special".into(),
+            card_type: Some(CardType::Asset),
+            faction_code: "neutral".into(),
+            deck_limit: 1,
+            duplicate_of_code: Some("01006".into()),
+            restricted_investigators: BTreeSet::from(["01001".into()]),
+            cost: Some(3),
+            uses: Some(("ammo".into(), 4)),
+            slots: vec![SlotKind::Hand],
+            icons: BTreeSet::from(["combat".into(), "agility".into(), "wild".into()]),
+            icon_counts: BTreeMap::from([
+                ("combat".into(), 1),
+                ("agility".into(), 1),
+                ("wild".into(), 1),
+            ]),
+            traits: BTreeSet::from(["Item".into(), "Weapon".into(), "Firearm".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01507",
+        PrintedProfile {
+            title: "Cover Up".into(),
+            card_type: Some(CardType::Treachery),
+            faction_code: "neutral".into(),
+            subtype_code: Some("weakness".into()),
+            deck_limit: 1,
+            duplicate_of_code: Some("01007".into()),
+            restricted_investigators: BTreeSet::from(["01001".into()]),
+            is_weakness: true,
+            traits: BTreeSet::from(["Task".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01597",
+        PrintedProfile {
+            title: "Paranoia".into(),
+            card_type: Some(CardType::Treachery),
+            faction_code: "neutral".into(),
+            subtype_code: Some("basicweakness".into()),
+            deck_limit: 2,
+            duplicate_of_code: Some("01097".into()),
+            is_weakness: true,
+            traits: BTreeSet::from(["Madness".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -117,11 +191,62 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: ".45 Automatic".into(),
             card_type: Some(CardType::Asset),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
             cost: Some(4),
             uses: Some(("ammo".into(), 4)),
+            slots: vec![SlotKind::Hand],
             icons: BTreeSet::from(["agility".into()]),
             icon_counts: BTreeMap::from([("agility".into(), 1)]),
             traits: BTreeSet::from(["Item".into(), "Weapon".into(), "Firearm".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01518",
+        PrintedProfile {
+            title: "Beat Cop".into(),
+            card_type: Some(CardType::Asset),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
+            cost: Some(4),
+            slots: vec![SlotKind::Ally],
+            health: 2,
+            sanity: 2,
+            icons: BTreeSet::from(["combat".into()]),
+            icon_counts: BTreeMap::from([("combat".into(), 1)]),
+            traits: BTreeSet::from(["Ally".into(), "Police".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01520",
+        PrintedProfile {
+            title: "Machete".into(),
+            card_type: Some(CardType::Asset),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
+            cost: Some(3),
+            slots: vec![SlotKind::Hand],
+            icons: BTreeSet::from(["combat".into()]),
+            icon_counts: BTreeMap::from([("combat".into(), 1)]),
+            traits: BTreeSet::from(["Item".into(), "Weapon".into(), "Melee".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01530",
+        PrintedProfile {
+            title: "Magnifying Glass".into(),
+            card_type: Some(CardType::Asset),
+            faction_code: "seeker".into(),
+            deck_limit: 2,
+            cost: Some(1),
+            slots: vec![SlotKind::Hand],
+            keywords: BTreeSet::from(["fast".into()]),
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 1)]),
+            traits: BTreeSet::from(["Item".into(), "Tool".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -130,7 +255,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Dr. Milan Christopher".into(),
             card_type: Some(CardType::Asset),
+            faction_code: "seeker".into(),
+            deck_limit: 2,
             cost: Some(4),
+            slots: vec![SlotKind::Ally],
             health: 1,
             sanity: 2,
             icons: BTreeSet::from(["intellect".into()]),
@@ -144,7 +272,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Guard Dog".into(),
             card_type: Some(CardType::Asset),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
             cost: Some(3),
+            slots: vec![SlotKind::Ally],
             health: 3,
             sanity: 1,
             icons: BTreeSet::from(["combat".into()]),
@@ -158,10 +289,28 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Evidence!".into(),
             card_type: Some(CardType::Event),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
             cost: Some(1),
+            keywords: BTreeSet::from(["fast".into()]),
             icons: BTreeSet::from(["intellect".into()]),
             icon_counts: BTreeMap::from([("intellect".into(), 2)]),
             traits: BTreeSet::from(["Insight".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01523",
+        PrintedProfile {
+            title: "Dodge".into(),
+            card_type: Some(CardType::Event),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
+            cost: Some(1),
+            keywords: BTreeSet::from(["fast".into()]),
+            icons: BTreeSet::from(["willpower".into(), "agility".into()]),
+            icon_counts: BTreeMap::from([("willpower".into(), 1), ("agility".into(), 1)]),
+            traits: BTreeSet::from(["Tactic".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -170,7 +319,10 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Working a Hunch".into(),
             card_type: Some(CardType::Event),
+            faction_code: "seeker".into(),
+            deck_limit: 2,
             cost: Some(2),
+            keywords: BTreeSet::from(["fast".into()]),
             icons: BTreeSet::from(["intellect".into()]),
             icon_counts: BTreeMap::from([("intellect".into(), 2)]),
             traits: BTreeSet::from(["Insight".into()]),
@@ -182,6 +334,8 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Drawn to the Flame".into(),
             card_type: Some(CardType::Event),
+            faction_code: "mystic".into(),
+            deck_limit: 2,
             cost: Some(0),
             icons: BTreeSet::from(["willpower".into(), "intellect".into()]),
             icon_counts: BTreeMap::from([("willpower".into(), 1), ("intellect".into(), 1)]),
@@ -190,12 +344,82 @@ pub fn build_notz_definitions() -> DefinitionTable {
         },
     );
     defs.insert(
+        "01587",
+        PrintedProfile {
+            title: "Flashlight".into(),
+            card_type: Some(CardType::Asset),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
+            cost: Some(2),
+            uses: Some(("supply".into(), 3)),
+            slots: vec![SlotKind::Hand],
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 1)]),
+            traits: BTreeSet::from(["Item".into(), "Tool".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
         "01588",
         PrintedProfile {
             title: "Emergency Cache".into(),
             card_type: Some(CardType::Event),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
             cost: Some(0),
             traits: BTreeSet::from(["Supply".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01589",
+        PrintedProfile {
+            title: "Guts".into(),
+            card_type: Some(CardType::Skill),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
+            icons: BTreeSet::from(["willpower".into()]),
+            icon_counts: BTreeMap::from([("willpower".into(), 2)]),
+            traits: BTreeSet::from(["Innate".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01590",
+        PrintedProfile {
+            title: "Perception".into(),
+            card_type: Some(CardType::Skill),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
+            icons: BTreeSet::from(["intellect".into()]),
+            icon_counts: BTreeMap::from([("intellect".into(), 2)]),
+            traits: BTreeSet::from(["Practiced".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01591",
+        PrintedProfile {
+            title: "Overpower".into(),
+            card_type: Some(CardType::Skill),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
+            icons: BTreeSet::from(["combat".into()]),
+            icon_counts: BTreeMap::from([("combat".into(), 2)]),
+            traits: BTreeSet::from(["Practiced".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01593",
+        PrintedProfile {
+            title: "Unexpected Courage".into(),
+            card_type: Some(CardType::Skill),
+            faction_code: "neutral".into(),
+            deck_limit: 2,
+            icons: BTreeSet::from(["wild".into()]),
+            icon_counts: BTreeMap::from([("wild".into(), 2)]),
+            traits: BTreeSet::from(["Innate".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -204,6 +428,9 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Lita Chantler".into(),
             card_type: Some(CardType::Asset),
+            faction_code: "neutral".into(),
+            deck_limit: 1,
+            slots: vec![SlotKind::Ally],
             health: 3,
             sanity: 3,
             traits: BTreeSet::from(["Ally".into()]),
@@ -309,8 +536,11 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Vicious Blow".into(),
             card_type: Some(CardType::Skill),
+            faction_code: "guardian".into(),
+            deck_limit: 2,
             icons: BTreeSet::from(["combat".into()]),
             icon_counts: BTreeMap::from([("combat".into(), 1)]),
+            traits: BTreeSet::from(["Practiced".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -319,8 +549,11 @@ pub fn build_notz_definitions() -> DefinitionTable {
         PrintedProfile {
             title: "Deduction".into(),
             card_type: Some(CardType::Skill),
+            faction_code: "seeker".into(),
+            deck_limit: 2,
             icons: BTreeSet::from(["intellect".into()]),
             icon_counts: BTreeMap::from([("intellect".into(), 1)]),
+            traits: BTreeSet::from(["Practiced".into()]),
             ..PrintedProfile::default()
         },
     );
@@ -350,22 +583,49 @@ pub fn build_notz_the_gathering_full() -> (Snapshot, DefinitionTable) {
         },
     );
 
-    // Roland's 14-card player deck (drawn during Setup + Upkeep)
+    // Roland Banks' strictly validated 33-card official Revised Core starter deck:
+    // 30 legal Guardian (0-5) / Seeker (0-2) / Neutral (0-5) lv0 cards (max 2 copies each)
+    // + 2 required signatures (`01506` Roland's .38 Special, `01507` Cover Up)
+    // + 1 random Core Basic Weakness (`01597` Paranoia). Zero Mystic/illegal cards!
     let deck_spec: &[(&str, &str, CardType)] = &[
-        ("c_ecache_1", "01588", CardType::Event),
+        // Signatures (2)
+        ("c_roland38", "01506", CardType::Asset),
+        ("c_coverup", "01507", CardType::Treachery),
+        // Core Basic Weakness (1)
+        ("c_weakness_1", "01597", CardType::Treachery),
+        // Guardian lv0 (14)
         ("c_45_1", "01516", CardType::Asset),
-        ("c_milan_1", "01533", CardType::Asset),
-        ("c_hunch_1", "01537", CardType::Event),
-        ("c_dog_1", "01521", CardType::Asset),
-        ("c_deduction_1", "01539", CardType::Skill),
-        ("c_evidence_1", "01522", CardType::Event),
-        ("c_vicious_1", "01525", CardType::Skill),
-        ("c_ecache_2", "01588", CardType::Event),
         ("c_45_2", "01516", CardType::Asset),
-        ("c_hunch_2", "01537", CardType::Event),
+        ("c_machete_1", "01520", CardType::Asset),
+        ("c_machete_2", "01520", CardType::Asset),
+        ("c_beatcop_1", "01518", CardType::Asset),
+        ("c_beatcop_2", "01518", CardType::Asset),
+        ("c_dog_1", "01521", CardType::Asset),
         ("c_dog_2", "01521", CardType::Asset),
-        ("c_flame_1", "01564", CardType::Event),
+        ("c_evidence_1", "01522", CardType::Event),
+        ("c_evidence_2", "01522", CardType::Event),
+        ("c_dodge_1", "01523", CardType::Event),
+        ("c_dodge_2", "01523", CardType::Event),
+        ("c_vicious_1", "01525", CardType::Skill),
+        ("c_vicious_2", "01525", CardType::Skill),
+        // Seeker lv0 (8)
+        ("c_milan_1", "01533", CardType::Asset),
+        ("c_milan_2", "01533", CardType::Asset),
+        ("c_magglass_1", "01530", CardType::Asset),
+        ("c_magglass_2", "01530", CardType::Asset),
+        ("c_hunch_1", "01537", CardType::Event),
+        ("c_hunch_2", "01537", CardType::Event),
+        ("c_deduction_1", "01539", CardType::Skill),
         ("c_deduction_2", "01539", CardType::Skill),
+        // Neutral lv0 (8)
+        ("c_flashlight_1", "01587", CardType::Asset),
+        ("c_flashlight_2", "01587", CardType::Asset),
+        ("c_ecache_1", "01588", CardType::Event),
+        ("c_ecache_2", "01588", CardType::Event),
+        ("c_guts_1", "01589", CardType::Skill),
+        ("c_perception_1", "01590", CardType::Skill),
+        ("c_overpower_1", "01591", CardType::Skill),
+        ("c_courage_1", "01593", CardType::Skill),
     ];
     let mut deck_ids = Vec::new();
     for &(cid, code, ctype) in deck_spec {

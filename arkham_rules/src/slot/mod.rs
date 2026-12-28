@@ -399,6 +399,63 @@ pub fn with_entering(board: &SlotBoard, entering: SlotOccupier) -> SlotBoard {
     out
 }
 
+/// Build an investigator's live [`SlotBoard`] directly from [`crate::world::Snapshot`] +
+/// [`DefinitionTable`] (`PrintedProfile::slots` + effective keywords).
+///
+/// If `entering_card_id` is supplied and present in `inv_id`'s `play_area`, it is marked
+/// in `board.deferred` per RR §3.3.3 (prioritize discarding existing assets unless no exact
+/// cover exists without discarding the entering card).
+pub fn build_board_from_snapshot(
+    snap: &crate::world::Snapshot,
+    defs: &DefinitionTable,
+    inv_id: &str,
+    entering_card_id: Option<&str>,
+) -> SlotBoard {
+    let mut board = SlotBoard::with_base_seats();
+    let mut seen = BTreeSet::new();
+    for reg in snap.data.board.regions.values() {
+        let is_inv_play =
+            matches!(reg.place.as_str(), "play_area" | "play") && reg.host_card_id == inv_id;
+        if !is_inv_play {
+            continue;
+        }
+        for cid in &reg.card_ids {
+            if !seen.insert(cid.clone()) {
+                continue;
+            }
+            let Some(card) = snap.data.board.cards.get(cid) else {
+                continue;
+            };
+            if card.card_type != crate::world::CardType::Asset {
+                continue;
+            }
+            let need = defs
+                .get(&card.definition_id)
+                .map(|p| p.slots.clone())
+                .unwrap_or_default();
+            let has_folded_need = ALL_KINDS.iter().any(|&k| {
+                let printed = need.iter().filter(|n| **n == k).count() as i32;
+                query_slot_need(&snap.data, cid, k, printed) > 0
+            });
+            if need.is_empty() && !has_folded_need {
+                continue;
+            }
+            let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, cid);
+            let can_leave = !kws.contains("permanent");
+            board.occupiers.push(SlotOccupier {
+                card_id: cid.clone(),
+                need,
+                can_leave,
+                grants: Vec::new(),
+            });
+            if entering_card_id == Some(cid.as_str()) {
+                board.deferred.insert(cid.clone());
+            }
+        }
+    }
+    board
+}
+
 /// PI request for slot discard (interaction layer — no Data write).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotDiscardChoiceRequest {

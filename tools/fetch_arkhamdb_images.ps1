@@ -40,15 +40,31 @@ $Cards = @(
     @{ code = "01167"; back = $false }, # Crypt Chill
     @{ code = "01168"; back = $false }, # Obscuring Fog
     @{ code = "01501"; back = $true },  # Roland Banks
+    @{ code = "01506"; back = $false }, # Roland's .38 Special
+    @{ code = "01507"; back = $false }, # Cover Up
     @{ code = "01516"; back = $false }, # .45 Automatic
+    @{ code = "01518"; back = $false }, # Beat Cop
+    @{ code = "01520"; back = $false }, # Machete
     @{ code = "01521"; back = $false }, # Guard Dog
     @{ code = "01522"; back = $false }, # Evidence!
+    @{ code = "01523"; back = $false }, # Dodge
     @{ code = "01525"; back = $false }, # Vicious Blow
+    @{ code = "01530"; back = $false }, # Magnifying Glass
     @{ code = "01533"; back = $false }, # Dr. Milan Christopher
     @{ code = "01537"; back = $false }, # Working a Hunch
     @{ code = "01539"; back = $false }, # Deduction
     @{ code = "01564"; back = $false }, # Drawn to the Flame
-    @{ code = "01588"; back = $false }  # Emergency Cache
+    @{ code = "01587"; back = $false }, # Flashlight
+    @{ code = "01588"; back = $false }, # Emergency Cache
+    @{ code = "01589"; back = $false }, # Guts
+    @{ code = "01590"; back = $false }, # Perception
+    @{ code = "01591"; back = $false }, # Overpower
+    @{ code = "01593"; back = $false }, # Unexpected Courage
+    @{ code = "01596"; back = $false }, # Amnesia
+    @{ code = "01597"; back = $false }, # Paranoia
+    @{ code = "01598"; back = $false }, # Haunted
+    @{ code = "01599"; back = $false }, # Psychosis
+    @{ code = "01600"; back = $false }  # Hypochondria
 )
 
 $downloaded = 0

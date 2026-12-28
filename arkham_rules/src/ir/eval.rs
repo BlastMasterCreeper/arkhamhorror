@@ -11,7 +11,8 @@ use serde_json::Value;
 use crate::characteristic::{
     effective_keywords, effective_traits, is_weakness, victory_points, DefinitionTable,
 };
-use crate::world::{CardType, Face, Snapshot};
+use crate::ir::schema::IrCorpus;
+use crate::world::{CardType, Face, PolicyBody, Snapshot};
 
 /// Runtime value produced by FP IR expressions and bound in `IrEnv`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,9 +129,10 @@ impl IrVal {
 }
 
 /// FP IR equality: treats singleton list `[x]` as equal to scalar `x` (because `each_in`
-/// always returns a set while `ref` / `step` hold scalar entity ids).
+/// always returns a set while `ref` / `step` hold scalar entity ids), and treats `Null` as `"none"`.
 pub fn ir_eq(a: &IrVal, b: &IrVal) -> bool {
     match (a, b) {
+        (IrVal::Null, IrVal::Str(s)) | (IrVal::Str(s), IrVal::Null) if s == "none" => true,
         (IrVal::List(l), other) if l.len() == 1 && !matches!(other, IrVal::List(_)) => {
             ir_eq(&l[0], other)
         }
@@ -147,6 +149,25 @@ pub fn ir_eq(a: &IrVal, b: &IrVal) -> bool {
     }
 }
 
+/// Snapshot-aware equality: additionally treats a region id (e.g. `"transit_inv_roland"`) as
+/// equal to its zone place string (e.g. `"transit"`), so `eq(step.destination, "transit")`
+/// and `proj(step.destination, "host")` both work on the same region id value.
+pub fn ir_eq_in_snap(snap: &Snapshot, a: &IrVal, b: &IrVal) -> bool {
+    if ir_eq(a, b) {
+        return true;
+    }
+    let check_region_zone = |rval: &IrVal, zval: &IrVal| -> bool {
+        let (Some(rid), Some(z)) = (rval.as_str(), zval.as_str()) else {
+            return false;
+        };
+        if let Some(reg) = snap.data.board.regions.get(rid) {
+            return zone_matches(&reg.place, z);
+        }
+        false
+    };
+    check_region_zone(a, b) || check_region_zone(b, a)
+}
+
 /// Execution environment for evaluating an IR ability or flow frame.
 #[derive(Clone, Debug, Default)]
 pub struct IrEnv {
@@ -154,6 +175,8 @@ pub struct IrEnv {
     pub controller_id: String,
     pub triggerer_id: String,
     pub performing_id: String,
+    pub causing_flow: String,
+    pub active_ability_id: String,
     pub step_env: BTreeMap<String, IrVal>,
     pub memory: BTreeMap<String, IrVal>,
     pub locals: BTreeMap<String, IrVal>,
@@ -221,6 +244,16 @@ impl IrEnv {
     /// Evaluate a JSON value in statement/env position where bare strings matching ref keywords
     /// (e.g. `"controller"`, `"source"`, `"lead_investigator"`) resolve to their entity ids.
     pub fn resolve_arg(&self, snap: &Snapshot, defs: &DefinitionTable, raw: &Value) -> IrVal {
+        self.resolve_arg_with_corpus(snap, defs, None, raw)
+    }
+
+    pub fn resolve_arg_with_corpus(
+        &self,
+        snap: &Snapshot,
+        defs: &DefinitionTable,
+        corpus: Option<&IrCorpus>,
+        raw: &Value,
+    ) -> IrVal {
         if let Value::String(s) = raw {
             match s.as_str() {
                 "source"
@@ -237,7 +270,7 @@ impl IrEnv {
                 _ => return IrVal::Str(s.clone()),
             }
         }
-        eval_expr(snap, defs, self, raw)
+        eval_expr_with_corpus(snap, defs, corpus, self, raw)
     }
 }
 
@@ -343,6 +376,18 @@ pub fn eval_expr(
     env: &IrEnv,
     expr: &Value,
 ) -> IrVal {
+    eval_expr_with_corpus(snap, defs, None, env, expr)
+}
+
+/// Evaluate any FP IR expression with access to the compiled [`IrCorpus`] (needed for
+/// `proj(..., "has_revelation")` / `proj(..., "has_objective")` etc.).
+pub fn eval_expr_with_corpus(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: Option<&IrCorpus>,
+    env: &IrEnv,
+    expr: &Value,
+) -> IrVal {
     match expr {
         Value::Null => IrVal::Null,
         Value::Bool(b) => IrVal::Bool(*b),
@@ -359,7 +404,7 @@ pub fn eval_expr(
         },
         Value::Array(arr) => IrVal::List(
             arr.iter()
-                .map(|x| eval_expr(snap, defs, env, x))
+                .map(|x| eval_expr_with_corpus(snap, defs, corpus, env, x))
                 .collect(),
         ),
         Value::Object(map) => {
@@ -375,6 +420,17 @@ pub fn eval_expr(
                     None => IrVal::Null,
                 },
                 "step" => match arg.as_str() {
+                    Some("causing_flow") => env
+                        .step_env
+                        .get("causing_flow")
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            if env.causing_flow.is_empty() {
+                                IrVal::Null
+                            } else {
+                                IrVal::Str(env.causing_flow.clone())
+                            }
+                        }),
                     Some(key) => env.step_env.get(key).cloned().unwrap_or(IrVal::Null),
                     None => IrVal::Null,
                 },
@@ -409,18 +465,18 @@ pub fn eval_expr(
                     if arr.len() < 2 {
                         return IrVal::Bool(false);
                     }
-                    let a = eval_expr(snap, defs, env, &arr[0]);
-                    let b = eval_expr(snap, defs, env, &arr[1]);
-                    IrVal::Bool(ir_eq(&a, &b))
+                    let a = eval_expr_with_corpus(snap, defs, corpus, env, &arr[0]);
+                    let b = eval_expr_with_corpus(snap, defs, corpus, env, &arr[1]);
+                    IrVal::Bool(ir_eq_in_snap(snap, &a, &b))
                 }
                 "cmp" => {
                     let left = arg
                         .get("left")
-                        .map(|v| eval_expr(snap, defs, env, v).as_i64())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_i64())
                         .unwrap_or(0);
                     let right = arg
                         .get("right")
-                        .map(|v| eval_expr(snap, defs, env, v).as_i64())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_i64())
                         .unwrap_or(0);
                     let res = match arg.get("op").and_then(Value::as_str).unwrap_or("eq") {
                         "eq" => left == right,
@@ -436,18 +492,18 @@ pub fn eval_expr(
                 "all" => {
                     let ok = arg.as_array().map_or(true, |arr| {
                         arr.iter()
-                            .all(|x| eval_expr(snap, defs, env, x).as_bool())
+                            .all(|x| eval_expr_with_corpus(snap, defs, corpus, env, x).as_bool())
                     });
                     IrVal::Bool(ok)
                 }
                 "any" => {
                     let ok = arg.as_array().map_or(false, |arr| {
                         arr.iter()
-                            .any(|x| eval_expr(snap, defs, env, x).as_bool())
+                            .any(|x| eval_expr_with_corpus(snap, defs, corpus, env, x).as_bool())
                     });
                     IrVal::Bool(ok)
                 }
-                "not" => IrVal::Bool(!eval_expr(snap, defs, env, arg).as_bool()),
+                "not" => IrVal::Bool(!eval_expr_with_corpus(snap, defs, corpus, env, arg).as_bool()),
                 "includes" => {
                     let Some(arr) = arg.as_array() else {
                         return IrVal::Bool(false);
@@ -455,16 +511,29 @@ pub fn eval_expr(
                     if arr.len() < 2 {
                         return IrVal::Bool(false);
                     }
-                    let container = eval_expr(snap, defs, env, &arr[0]);
-                    let elem = eval_expr(snap, defs, env, &arr[1]);
+                    let container = eval_expr_with_corpus(snap, defs, corpus, env, &arr[0]);
+                    let elem = eval_expr_with_corpus(snap, defs, corpus, env, &arr[1]);
                     let needle = elem.as_str().unwrap_or("");
                     match container {
                         IrVal::List(items) => {
-                            IrVal::Bool(items.iter().any(|x| ir_eq(x, &elem)))
+                            // If `container` is a list of region ids (e.g. from `each_in(entity: "region")`),
+                            // check region membership in addition to direct element membership!
+                            let in_region = !needle.is_empty()
+                                && items.iter().any(|it| {
+                                    it.as_str().is_some_and(|rid| {
+                                        snap.data
+                                            .board
+                                            .regions
+                                            .get(rid)
+                                            .is_some_and(|r| r.card_ids.iter().any(|c| c == needle))
+                                    })
+                                });
+                            IrVal::Bool(in_region || items.iter().any(|x| ir_eq(x, &elem)))
                         }
                         IrVal::Str(zone_or_str) => {
-                            // e.g. includes(["limbo", step.subject]) -> check if card is in zone
-                            if let Some(cz) = card_zone_of(snap, needle) {
+                            if let Some(reg) = snap.data.board.regions.get(&zone_or_str) {
+                                IrVal::Bool(reg.card_ids.iter().any(|c| c == needle))
+                            } else if let Some(cz) = card_zone_of(snap, needle) {
                                 IrVal::Bool(zone_matches(cz, &zone_or_str))
                             } else {
                                 IrVal::Bool(zone_or_str == needle)
@@ -478,7 +547,7 @@ pub fn eval_expr(
                         .as_array()
                         .map(|arr| {
                             arr.iter()
-                                .map(|x| eval_expr(snap, defs, env, x).as_i64())
+                                .map(|x| eval_expr_with_corpus(snap, defs, corpus, env, x).as_i64())
                                 .sum()
                         })
                         .unwrap_or(0);
@@ -491,8 +560,8 @@ pub fn eval_expr(
                     if arr.len() < 2 {
                         return IrVal::Int(0);
                     }
-                    let a = eval_expr(snap, defs, env, &arr[0]).as_i64();
-                    let b = eval_expr(snap, defs, env, &arr[1]).as_i64();
+                    let a = eval_expr_with_corpus(snap, defs, corpus, env, &arr[0]).as_i64();
+                    let b = eval_expr_with_corpus(snap, defs, corpus, env, &arr[1]).as_i64();
                     IrVal::Int(a - b)
                 }
                 "mul" => {
@@ -500,18 +569,29 @@ pub fn eval_expr(
                         .as_array()
                         .map(|arr| {
                             arr.iter()
-                                .map(|x| eval_expr(snap, defs, env, x).as_i64())
+                                .map(|x| eval_expr_with_corpus(snap, defs, corpus, env, x).as_i64())
                                 .product()
                         })
                         .unwrap_or(0);
                     IrVal::Int(prod)
                 }
-                "neg" => IrVal::Int(-eval_expr(snap, defs, env, arg).as_i64()),
+                "min" => {
+                    let val = arg
+                        .as_array()
+                        .and_then(|arr| {
+                            arr.iter()
+                                .map(|x| eval_expr_with_corpus(snap, defs, corpus, env, x).as_i64())
+                                .min()
+                        })
+                        .unwrap_or(0);
+                    IrVal::Int(val)
+                }
+                "neg" => IrVal::Int(-eval_expr_with_corpus(snap, defs, corpus, env, arg).as_i64()),
                 "count" => {
                     let set_val = arg
                         .get("set")
-                        .map(|s| eval_expr(snap, defs, env, s))
-                        .unwrap_or_else(|| eval_expr(snap, defs, env, arg));
+                        .map(|s| eval_expr_with_corpus(snap, defs, corpus, env, s))
+                        .unwrap_or_else(|| eval_expr_with_corpus(snap, defs, corpus, env, arg));
                     match set_val {
                         IrVal::List(items) => IrVal::Int(items.len() as i64),
                         IrVal::Map(m) => IrVal::Int(m.len() as i64),
@@ -523,7 +603,7 @@ pub fn eval_expr(
                 "sum" => {
                     let items = arg
                         .get("over")
-                        .map(|o| eval_expr(snap, defs, env, o).as_id_list())
+                        .map(|o| eval_expr_with_corpus(snap, defs, corpus, env, o).as_id_list())
                         .unwrap_or_default();
                     let bind = arg.get("bind").and_then(Value::as_str).unwrap_or("it");
                     let Some(of_expr) = arg.get("of") else {
@@ -533,14 +613,14 @@ pub fn eval_expr(
                     let mut child = env.clone();
                     for id in items {
                         child.locals.insert(bind.to_string(), IrVal::Str(id));
-                        total += eval_expr(snap, defs, &child, of_expr).as_i64();
+                        total += eval_expr_with_corpus(snap, defs, corpus, &child, of_expr).as_i64();
                     }
                     IrVal::Int(total)
                 }
                 "max_val" => {
                     let items = arg
                         .get("over")
-                        .map(|o| eval_expr(snap, defs, env, o).as_id_list())
+                        .map(|o| eval_expr_with_corpus(snap, defs, corpus, env, o).as_id_list())
                         .unwrap_or_default();
                     let bind = arg.get("bind").and_then(Value::as_str).unwrap_or("it");
                     let Some(of_expr) = arg.get("of") else {
@@ -550,16 +630,132 @@ pub fn eval_expr(
                     let mut child = env.clone();
                     for (idx, id) in items.into_iter().enumerate() {
                         child.locals.insert(bind.to_string(), IrVal::Str(id));
-                        let v = eval_expr(snap, defs, &child, of_expr).as_i64();
+                        let v = eval_expr_with_corpus(snap, defs, corpus, &child, of_expr).as_i64();
                         if idx == 0 || v > best {
                             best = v;
                         }
                     }
                     IrVal::Int(best)
                 }
+                "extrema" => {
+                    let items = arg
+                        .get("over")
+                        .map(|o| eval_expr_with_corpus(snap, defs, corpus, env, o).as_id_list())
+                        .unwrap_or_default();
+                    let bind = arg.get("bind").and_then(Value::as_str).unwrap_or("it");
+                    let mode = arg.get("mode").and_then(Value::as_str).unwrap_or("max");
+                    let Some(of_expr) = arg.get("of") else {
+                        return IrVal::List(items.into_iter().map(IrVal::Str).collect());
+                    };
+                    let mut scored: Vec<(String, i64)> = Vec::new();
+                    let mut child = env.clone();
+                    for id in items {
+                        child.locals.insert(bind.to_string(), IrVal::Str(id.clone()));
+                        let v = eval_expr_with_corpus(snap, defs, corpus, &child, of_expr).as_i64();
+                        scored.push((id, v));
+                    }
+                    let target = if mode == "min" {
+                        scored.iter().map(|(_, v)| *v).min()
+                    } else {
+                        scored.iter().map(|(_, v)| *v).max()
+                    };
+                    let out = match target {
+                        Some(t) => scored
+                            .into_iter()
+                            .filter(|(_, v)| *v == t)
+                            .map(|(id, _)| IrVal::Str(id))
+                            .collect(),
+                        None => Vec::new(),
+                    };
+                    IrVal::List(out)
+                }
                 "zone_class" => {
-                    let z = eval_expr(snap, defs, env, arg);
-                    IrVal::Str(zone_class_of(z.as_str().unwrap_or("")).into())
+                    let z = eval_expr_with_corpus(snap, defs, corpus, env, arg);
+                    let raw = z.as_str().unwrap_or("");
+                    let place = snap
+                        .data
+                        .board
+                        .regions
+                        .get(raw)
+                        .map(|r| r.place.as_str())
+                        .unwrap_or(raw);
+                    IrVal::Str(zone_class_of(place).into())
+                }
+                "gate_mounted" => {
+                    // Check if any active restriction gate blocks the current initiation subject/controller
+                    let inv = env
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or(&env.controller_id);
+                    let ab_kind = env
+                        .step_env
+                        .get("ability_kind")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    let blocked = snap.data.constraints.policies.values().any(|p| {
+                        let PolicyBody::FoldStat { fold } = &p.body else {
+                            return false;
+                        };
+                        if fold.stat == "restriction:forbid_play" && ab_kind == "play" {
+                            // Peril exempts the drawer (`except` stored in plan_kind)
+                            fold.plan_kind != inv
+                        } else if fold.stat == "restriction:forbid_trigger"
+                            && matches!(ab_kind, "free" | "reaction")
+                        {
+                            fold.plan_kind != inv
+                        } else {
+                            false
+                        }
+                    });
+                    IrVal::Bool(blocked)
+                }
+                "connected_to" => {
+                    let targets = eval_expr_with_corpus(snap, defs, corpus, env, arg).as_id_list();
+                    let mut reachable = BTreeSet::new();
+                    let mut q = VecDeque::new();
+                    for t in targets {
+                        if let Some(loc) = resolve_location_of(snap, &t) {
+                            if reachable.insert(loc.clone()) {
+                                q.push_back(loc);
+                            }
+                        }
+                    }
+                    // Undirected BFS: include any location that has a path to `targets`
+                    while let Some(cur) = q.pop_front() {
+                        for (lid, c) in &snap.data.board.cards {
+                            if c.card_type == CardType::Location
+                                && (c.connections.iter().any(|x| x == &cur)
+                                    || snap
+                                        .data
+                                        .board
+                                        .cards
+                                        .get(&cur)
+                                        .is_some_and(|cc| cc.connections.iter().any(|x| x == lid)))
+                                && reachable.insert(lid.clone())
+                            {
+                                q.push_back(lid.clone());
+                            }
+                        }
+                    }
+                    IrVal::List(reachable.into_iter().map(IrVal::Str).collect())
+                }
+                "prey_designated_target" => {
+                    let enemy_id = arg
+                        .get("of")
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
+                        .and_then(|v| v.as_str().map(ToString::to_string))
+                        .unwrap_or_default();
+                    let designated = snap
+                        .run
+                        .memory
+                        .get("prey_designated")
+                        .and_then(|m| m.get(&enemy_id))
+                        .cloned();
+                    match designated {
+                        Some(inv) if !inv.is_empty() => IrVal::Str(inv),
+                        _ => IrVal::Null,
+                    }
                 }
                 "success" => {
                     let expected = arg.as_bool().unwrap_or(true);
@@ -587,7 +783,7 @@ pub fn eval_expr(
                     IrVal::Bool(ir_eq(&perf_id, &target_id))
                 }
                 "chronicle_has" => {
-                    let needle = eval_expr(snap, defs, env, arg);
+                    let needle = eval_expr_with_corpus(snap, defs, corpus, env, arg);
                     let text = needle.as_str().unwrap_or("");
                     let found = snap
                         .data
@@ -599,7 +795,7 @@ pub fn eval_expr(
                     IrVal::Bool(found)
                 }
                 "chronicle_count" => {
-                    let sec = eval_expr(snap, defs, env, arg);
+                    let sec = eval_expr_with_corpus(snap, defs, corpus, env, arg);
                     let prefix = format!("[{}]", sec.as_str().unwrap_or(""));
                     let n = snap
                         .data
@@ -612,7 +808,7 @@ pub fn eval_expr(
                     IrVal::Int(n as i64)
                 }
                 "chronicle_entries" => {
-                    let sec = eval_expr(snap, defs, env, arg);
+                    let sec = eval_expr_with_corpus(snap, defs, corpus, env, arg);
                     let prefix = format!("[{}] ", sec.as_str().unwrap_or(""));
                     let entries = snap
                         .data
@@ -624,19 +820,19 @@ pub fn eval_expr(
                         .collect();
                     IrVal::List(entries)
                 }
-                "proj" => eval_proj(snap, defs, env, arg),
-                "char" => eval_char(snap, defs, env, arg),
-                "each_in" => eval_each_in(snap, defs, env, arg),
+                "proj" => eval_proj(snap, defs, corpus, env, arg),
+                "char" => eval_char(snap, defs, corpus, env, arg),
+                "each_in" => eval_each_in(snap, defs, corpus, env, arg),
                 "set" => match arg.as_str() {
                     Some(name) => eval_named_set(snap, name),
-                    None => eval_expr(snap, defs, env, arg),
+                    None => eval_expr_with_corpus(snap, defs, corpus, env, arg),
                 },
                 "set_union" => {
                     let mut seen = BTreeSet::new();
                     let mut out = Vec::new();
                     if let Some(arr) = arg.as_array() {
                         for item in arr {
-                            for id in eval_expr(snap, defs, env, item).as_id_list() {
+                            for id in eval_expr_with_corpus(snap, defs, corpus, env, item).as_id_list() {
                                 if seen.insert(id.clone()) {
                                     out.push(IrVal::Str(id));
                                 }
@@ -652,10 +848,14 @@ pub fn eval_expr(
                     if arr.is_empty() {
                         return IrVal::List(Vec::new());
                     }
-                    let mut acc: Vec<String> = eval_expr(snap, defs, env, &arr[0]).as_id_list();
+                    let mut acc: Vec<String> =
+                        eval_expr_with_corpus(snap, defs, corpus, env, &arr[0]).as_id_list();
                     for next in &arr[1..] {
                         let rhs: BTreeSet<String> =
-                            eval_expr(snap, defs, env, next).as_id_list().into_iter().collect();
+                            eval_expr_with_corpus(snap, defs, corpus, env, next)
+                                .as_id_list()
+                                .into_iter()
+                                .collect();
                         acc.retain(|id| rhs.contains(id));
                     }
                     IrVal::List(acc.into_iter().map(IrVal::Str).collect())
@@ -663,11 +863,11 @@ pub fn eval_expr(
                 "set_diff" => {
                     let base = arg
                         .get("from")
-                        .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
                         .unwrap_or_default();
                     let excl: BTreeSet<String> = arg
                         .get("exclude")
-                        .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
                         .unwrap_or_default()
                         .into_iter()
                         .collect();
@@ -681,7 +881,7 @@ pub fn eval_expr(
                 "filter_where" => {
                     let items = arg
                         .get("over")
-                        .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
                         .unwrap_or_default();
                     let bind = arg.get("bind").and_then(Value::as_str).unwrap_or("it");
                     let Some(pred) = arg.get("pred") else {
@@ -691,31 +891,45 @@ pub fn eval_expr(
                     let mut child = env.clone();
                     for id in items {
                         child.locals.insert(bind.to_string(), IrVal::Str(id.clone()));
-                        if eval_expr(snap, defs, &child, pred).as_bool() {
+                        if eval_expr_with_corpus(snap, defs, corpus, &child, pred).as_bool() {
                             out.push(IrVal::Str(id));
                         }
                     }
                     IrVal::List(out)
                 }
                 "top_card" => {
-                    let reg_ids = eval_expr(snap, defs, env, arg).as_id_list();
+                    let reg_ids = eval_expr_with_corpus(snap, defs, corpus, env, arg).as_id_list();
                     for rid in reg_ids {
                         if let Some(reg) = snap.data.board.regions.get(&rid) {
                             if let Some(top) = reg.card_ids.first() {
                                 return IrVal::Str(top.clone());
                             }
+                        } else if let Some(reg) =
+                            snap.data.board.regions.values().find(|r| r.place == rid)
+                        {
+                            if let Some(top) = reg.card_ids.first() {
+                                return IrVal::Str(top.clone());
+                            }
                         }
+                    }
+                    // If `arg` resolved to a named set (e.g. `"encounter_deck"`), `top_card` returns its first element
+                    if let Some(first_cid) = eval_expr_with_corpus(snap, defs, corpus, env, arg)
+                        .as_id_list()
+                        .into_iter()
+                        .find(|cid| snap.data.board.cards.contains_key(cid))
+                    {
+                        return IrVal::Str(first_cid);
                     }
                     IrVal::Null
                 }
                 "shortest_distance" => {
                     let from_ids = arg
                         .get("from")
-                        .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
                         .unwrap_or_default();
                     let to_ids = arg
                         .get("to")
-                        .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
                         .unwrap_or_default();
                     let mut best: Option<i64> = None;
                     for f in &from_ids {
@@ -786,10 +1000,16 @@ fn eval_named_set(snap: &Snapshot, name: &str) -> IrVal {
     }
 }
 
-fn eval_proj(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) -> IrVal {
+fn eval_proj(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: Option<&IrCorpus>,
+    env: &IrEnv,
+    arg: &Value,
+) -> IrVal {
     let target = arg
         .get("of")
-        .map(|v| eval_expr(snap, defs, env, v))
+        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
         .unwrap_or(IrVal::Null);
     let field = arg.get("field").and_then(Value::as_str).unwrap_or("");
     let Some(id) = target.as_str() else {
@@ -830,6 +1050,101 @@ fn eval_proj(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) 
                 return IrVal::List(ks.into_iter().map(IrVal::Str).collect());
             }
             "is_weakness" => return IrVal::Bool(is_weakness(snap, defs, id)),
+            "has_revelation" => {
+                let has = corpus.is_some_and(|c| {
+                    c.for_card(&card.definition_id)
+                        .into_iter()
+                        .any(|a| a.ability_kind == "revelation")
+                });
+                return IrVal::Bool(has);
+            }
+            "has_objective" => {
+                let has = corpus.is_some_and(|c| {
+                    c.for_card(&card.definition_id)
+                        .into_iter()
+                        .any(|a| a.ability_kind == "objective")
+                });
+                return IrVal::Bool(has);
+            }
+            "hidden" => {
+                let ks = effective_keywords(&snap.data, defs, None, id);
+                return IrVal::Bool(ks.contains("hidden"));
+            }
+            "skip_public_reveal" => {
+                let has_pol = snap.data.constraints.policies.values().any(|p| {
+                    p.shell.bound_id == id
+                        && matches!(&p.body, PolicyBody::FoldStat { fold } if fold.stat == "skip_public_reveal")
+                });
+                let ks = effective_keywords(&snap.data, defs, None, id);
+                return IrVal::Bool(has_pol || ks.contains("hidden"));
+            }
+            "spawn_override" => {
+                let has = snap
+                    .run
+                    .memory
+                    .get("spawn_divert")
+                    .and_then(|m| m.get(&format!("{id}:override")))
+                    .is_some_and(|v| v == "true");
+                return IrVal::Bool(has);
+            }
+            "spawn_divert" => {
+                if let Some(d) = snap
+                    .run
+                    .memory
+                    .get("spawn_divert")
+                    .and_then(|m| m.get(&format!("{id}:kind")))
+                {
+                    return IrVal::Str(d.clone());
+                }
+                return IrVal::Null;
+            }
+            "spawn_legal" => {
+                if let Some(raw) = snap
+                    .run
+                    .memory
+                    .get("spawn_divert")
+                    .and_then(|m| m.get(&format!("{id}:legal")))
+                {
+                    if raw.is_empty() {
+                        return IrVal::List(Vec::new());
+                    }
+                    return IrVal::List(raw.split(',').map(|s| IrVal::Str(s.into())).collect());
+                }
+                return IrVal::List(Vec::new());
+            }
+            "spawn_prey" => {
+                if let Some(raw) = snap
+                    .run
+                    .memory
+                    .get("spawn_divert")
+                    .and_then(|m| m.get(&format!("{id}:prey")))
+                {
+                    if raw.is_empty() {
+                        return IrVal::List(Vec::new());
+                    }
+                    return IrVal::List(raw.split(',').map(|s| IrVal::Str(s.into())).collect());
+                }
+                return IrVal::List(Vec::new());
+            }
+            "spawn_unengaged" => {
+                let has_pol = snap
+                    .run
+                    .memory
+                    .get("spawn_divert")
+                    .and_then(|m| m.get(&format!("{id}:kind")))
+                    .is_some_and(|v| v == "spawn_unengaged");
+                let ks = effective_keywords(&snap.data, defs, None, id);
+                return IrVal::Bool(has_pol || ks.contains("aloof") || ks.contains("massive"));
+            }
+            "has_prey_instruction" | "prey_only_mounted" | "prey_designated_only" => {
+                let has = snap
+                    .run
+                    .memory
+                    .get("prey_flags")
+                    .and_then(|m| m.get(&format!("{id}:{field}")))
+                    .is_some_and(|v| v == "true");
+                return IrVal::Bool(has);
+            }
             "victory" => return IrVal::Int(i64::from(victory_points(defs, &card.definition_id))),
             "engaged" => {
                 let is_eng = snap.data.facts.relations.values().any(|r| match &r.body {
@@ -876,15 +1191,36 @@ fn eval_proj(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) 
             };
             return IrVal::Str(h);
         }
+    } else if field == "host" {
+        for pref in [
+            "transit_",
+            "hand_",
+            "threat_area_",
+            "play_area_",
+            "opening_weakness_",
+            "mulligan_aside_",
+            "investigator_deck_",
+            "investigator_discard_",
+        ] {
+            if let Some(h) = id.strip_prefix(pref) {
+                return IrVal::Str(h.into());
+            }
+        }
     }
 
     IrVal::Null
 }
 
-fn eval_char(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) -> IrVal {
+fn eval_char(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: Option<&IrCorpus>,
+    env: &IrEnv,
+    arg: &Value,
+) -> IrVal {
     let target = arg
         .get("of")
-        .map(|v| eval_expr(snap, defs, env, v))
+        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
         .unwrap_or(IrVal::Null);
     let name = arg.get("name").and_then(Value::as_str).unwrap_or("");
     let Some(id) = target.as_str() else {
@@ -900,6 +1236,21 @@ fn eval_char(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) 
 
     let val: i64 = match name {
         "clues" => i64::from(snap.token_on_card(id, "clue")),
+        "clue_value" => {
+            let base = i64::from(def_profile.map(|p| p.printed_clues).unwrap_or(0));
+            let inv_n = snap
+                .data
+                .seats
+                .values()
+                .filter(|s| !s.eliminated && !s.resigned)
+                .count()
+                .max(1) as i64;
+            base * inv_n
+        }
+        "cost" => i64::from(def_profile.and_then(|p| p.cost).unwrap_or(0)),
+        "doom_threshold" => i64::from(def_profile.map(|p| p.doom_threshold).unwrap_or(0)),
+        "enemy_damage" => i64::from(def_profile.map(|p| p.enemy_damage).unwrap_or(0)),
+        "enemy_horror" => i64::from(def_profile.map(|p| p.enemy_horror).unwrap_or(0)),
         "doom" => i64::from(snap.token_on_card(id, "doom")),
         "damage" => i64::from(snap.token_on_card(id, "damage")),
         "horror" => i64::from(snap.token_on_card(id, "horror")),
@@ -972,7 +1323,65 @@ fn eval_char(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, arg: &Value) 
     IrVal::Int(val)
 }
 
-fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Value) -> IrVal {
+fn eval_each_in(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: Option<&IrCorpus>,
+    env: &IrEnv,
+    spec: &Value,
+) -> IrVal {
+    // Special Hunter helper: `nearest_by_path_from` + `in`
+    if let Some(from_expr) = spec.get("nearest_by_path_from") {
+        let from_locs: Vec<String> = eval_expr_with_corpus(snap, defs, corpus, env, from_expr)
+            .as_id_list()
+            .into_iter()
+            .filter_map(|id| resolve_location_of(snap, &id))
+            .collect();
+        let cand_locs: Vec<String> = spec
+            .get("in")
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|id| resolve_location_of(snap, &id))
+            .collect();
+        let mut best_dist: Option<i64> = None;
+        let mut best_locs: Vec<String> = Vec::new();
+        for cl in cand_locs {
+            let d = from_locs
+                .iter()
+                .filter_map(|fl| shortest_location_distance(snap, fl, &cl))
+                .min();
+            if let Some(dist) = d {
+                match best_dist {
+                    None => {
+                        best_dist = Some(dist);
+                        best_locs = vec![cl];
+                    }
+                    Some(bd) if dist < bd => {
+                        best_dist = Some(dist);
+                        best_locs = vec![cl];
+                    }
+                    Some(bd) if dist == bd => {
+                        if !best_locs.contains(&cl) {
+                            best_locs.push(cl);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        return IrVal::List(best_locs.into_iter().map(IrVal::Str).collect());
+    }
+
+    // Special Prey helper: `prey_redirect` + `in`
+    if spec.get("prey_redirect").is_some() {
+        let cands = spec
+            .get("in")
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
+            .unwrap_or_default();
+        return IrVal::List(cands.into_iter().map(IrVal::Str).collect());
+    }
+
     let entity = spec.get("entity").and_then(Value::as_str).unwrap_or("card");
 
     // Special case: regions
@@ -984,7 +1393,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
             .unwrap_or_default();
         let host_ids: Vec<String> = spec
             .get("host")
-            .map(|h| eval_expr(snap, defs, env, h).as_id_list())
+            .map(|h| eval_expr_with_corpus(snap, defs, corpus, env, h).as_id_list())
             .unwrap_or_default();
         let mut out = Vec::new();
         for (rid, reg) in &snap.data.board.regions {
@@ -1008,6 +1417,26 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
             }
             out.push(IrVal::Str(rid.clone()));
         }
+        // Auto-synthesize canonical per-host dynamic region id (e.g. `transit_inv_roland`,
+        // `opening_weakness_inv_roland`, `mulligan_aside_inv_roland`) so `move_card` creates it lazily!
+        if out.is_empty() && zones.len() == 1 && !host_ids.is_empty() {
+            let z = zones[0];
+            if matches!(
+                z,
+                "transit"
+                    | "opening_weakness"
+                    | "mulligan_aside"
+                    | "hand"
+                    | "threat_area"
+                    | "play_area"
+                    | "investigator_deck"
+                    | "investigator_discard"
+            ) {
+                for hid in host_ids {
+                    out.push(IrVal::Str(format!("{z}_{hid}")));
+                }
+            }
+        }
         return IrVal::List(out);
     }
 
@@ -1015,7 +1444,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
     if entity == "amount_leg" {
         let legs = spec
             .get("in")
-            .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
             .unwrap_or_default();
         return IrVal::List(legs.into_iter().map(IrVal::Str).collect());
     }
@@ -1037,7 +1466,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `card_code`
     if let Some(code_val) = spec.get("card_code") {
-        let code = eval_expr(snap, defs, env, code_val);
+        let code = eval_expr_with_corpus(snap, defs, corpus, env, code_val);
         let target_code = code.as_str().unwrap_or("");
         cands.retain(|id| {
             snap.data
@@ -1055,6 +1484,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
             let ct = eval_proj(
                 snap,
                 defs,
+                corpus,
                 env,
                 &serde_json::json!({ "of": { "lit": id }, "field": "card_type" }),
             );
@@ -1072,7 +1502,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `in` (region id(s) or named zone)
     if let Some(in_val) = spec.get("in") {
-        let in_targets = eval_expr(snap, defs, env, in_val).as_id_list();
+        let in_targets = eval_expr_with_corpus(snap, defs, corpus, env, in_val).as_id_list();
         let mut allowed_cards = BTreeSet::new();
         for t in &in_targets {
             if let Some(reg) = snap.data.board.regions.get(t) {
@@ -1100,7 +1530,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `at` (location match — location card resolves to itself!)
     if let Some(at_val) = spec.get("at") {
-        let at_ids = eval_expr(snap, defs, env, at_val).as_id_list();
+        let at_ids = eval_expr_with_corpus(snap, defs, corpus, env, at_val).as_id_list();
         let target_locs: BTreeSet<String> = at_ids
             .iter()
             .filter_map(|id| resolve_location_of(snap, id))
@@ -1112,7 +1542,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `controlled_by`
     if let Some(cb_val) = spec.get("controlled_by") {
-        let owners: BTreeSet<String> = eval_expr(snap, defs, env, cb_val)
+        let owners: BTreeSet<String> = eval_expr_with_corpus(snap, defs, corpus, env, cb_val)
             .as_id_list()
             .into_iter()
             .collect();
@@ -1129,7 +1559,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `controls` (investigator controls target card or IS target card)
     if let Some(ctrl_val) = spec.get("controls") {
-        let subj_ids = eval_expr(snap, defs, env, ctrl_val).as_id_list();
+        let subj_ids = eval_expr_with_corpus(snap, defs, corpus, env, ctrl_val).as_id_list();
         let controllers: BTreeSet<String> = subj_ids
             .iter()
             .flat_map(|sid| {
@@ -1145,21 +1575,29 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
         cands.retain(|id| controllers.contains(id));
     }
 
-    // Filter: `owns`
+    // Filter: `owns` (ignore empty owner_id so encounter cards never falsely match investigators!)
     if let Some(owns_val) = spec.get("owns") {
-        let subj_ids = eval_expr(snap, defs, env, owns_val).as_id_list();
+        let subj_ids = eval_expr_with_corpus(snap, defs, corpus, env, owns_val).as_id_list();
         let owners: BTreeSet<String> = subj_ids
             .iter()
-            .filter_map(|sid| snap.data.board.cards.get(sid).map(|c| c.owner_id.clone()))
-            .collect();
-        cands.retain(|id| {
-            owners.contains(id)
-                || snap
-                    .data
+            .filter_map(|sid| {
+                snap.data
                     .board
                     .cards
-                    .get(id)
-                    .is_some_and(|c| owners.contains(&c.owner_id))
+                    .get(sid)
+                    .map(|c| c.owner_id.clone())
+                    .filter(|o| !o.is_empty())
+            })
+            .collect();
+        cands.retain(|id| {
+            !owners.is_empty()
+                && (owners.contains(id)
+                    || snap
+                        .data
+                        .board
+                        .cards
+                        .get(id)
+                        .is_some_and(|c| !c.owner_id.is_empty() && owners.contains(&c.owner_id)))
         });
     }
 
@@ -1202,7 +1640,7 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
 
     // Filter: `engaged_with`
     if let Some(ew_val) = spec.get("engaged_with") {
-        let targets: BTreeSet<String> = eval_expr(snap, defs, env, ew_val)
+        let targets: BTreeSet<String> = eval_expr_with_corpus(snap, defs, corpus, env, ew_val)
             .as_id_list()
             .into_iter()
             .collect();
@@ -1231,11 +1669,11 @@ fn eval_each_in(snap: &Snapshot, defs: &DefinitionTable, env: &IrEnv, spec: &Val
     if let Some(sde) = spec.get("shortest_distance_eq") {
         let to_ids = sde
             .get("to")
-            .map(|v| eval_expr(snap, defs, env, v).as_id_list())
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
             .unwrap_or_default();
         let target_dist = sde
             .get("equals")
-            .map(|v| eval_expr(snap, defs, env, v).as_i64())
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_i64())
             .unwrap_or(1);
         cands.retain(|id| {
             let Some(from_loc) = resolve_location_of(snap, id) else {

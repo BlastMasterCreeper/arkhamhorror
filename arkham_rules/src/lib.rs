@@ -16,6 +16,7 @@ pub mod characteristic;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
+pub mod deck;
 pub mod defeat;
 pub mod draw;
 pub mod eligibility;
@@ -95,8 +96,11 @@ pub use characteristic::{
     eval_pred as eval_char_pred, experience_level, filter_cards, has_effective,
     has_effective_keyword, has_effective_trait, has_gained, has_printed, is_weakness,
     printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
-    BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
-    KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+    BlankTable, CharPred, CharacteristicKind, DeckOptionRule, DefinitionTable, PrintedProfile,
+    KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+};
+pub use deck::{
+    validate_deck, validate_snapshot_decks, DeckValidationError, DeckValidationReport,
 };
 pub use eligibility::{
     attack_candidates, hand_discard_candidates, is_attack_candidate, is_hand_discard_candidate,

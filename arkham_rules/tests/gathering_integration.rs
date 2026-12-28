@@ -444,8 +444,19 @@ fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_lo
     assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
     session.set_interactive_skill_tests(true);
     let vs0 = session.init_preset_scenario("the_gathering_full").unwrap();
+    // Strictly validate Roland's 33-card deck against core_revised.json deckbuilding rules!
+    let deck_reports = session
+        .validate_decks()
+        .expect("Roland's starter deck must pass official ArkhamDB deckbuilding validation");
+    assert_eq!(deck_reports.len(), 1);
+    assert_eq!(deck_reports[0].total_cards, 33);
+    assert_eq!(deck_reports[0].counted_deck_size, 30);
+    assert!(
+        !vs0.cards.values().any(|c| c.definition_id == "01564"),
+        "Roland's legal deck must NEVER contain Mystic card 01564 (Drawn to the Flame)"
+    );
     assert_eq!(vs0.investigators[0].hand_card_ids.len(), 0);
-    assert_eq!(vs0.investigators[0].deck_count, 14);
+    assert_eq!(vs0.investigators[0].deck_count, 33);
     assert_eq!(vs0.investigators[0].resources, 0);
     let enc_deck_count = vs0
         .cards
@@ -491,9 +502,16 @@ fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_lo
     assert_eq!(vs1.investigators[0].location_id, "loc_study");
     assert_eq!(vs1.investigators[0].resources, 5);
     assert_eq!(vs1.investigators[0].hand_card_ids.len(), 5);
-    assert_eq!(vs1.investigators[0].deck_count, 9);
+    // Weaknesses (01507 Cover Up, 01597 Paranoia) must NEVER be in opening hand during Mulligan!
+    for cid in &vs1.investigators[0].hand_card_ids {
+        let code = &vs1.cards[cid].definition_id;
+        assert!(
+            code != "01507" && code != "01597",
+            "Opening hand during Mulligan must set aside weaknesses, found {code}"
+        );
+    }
 
-    // Mulligan 1 card -> redraws back to 5 cards and enters INVESTIGATION
+    // Mulligan 1 card -> redraws back to 5 cards, shuffles back any set-aside weaknesses, enters INVESTIGATION
     let first_hand_card = vs1.investigators[0].hand_card_ids[0].clone();
     let after_mul = session
         .submit_interaction(InteractionAnswer {
@@ -507,6 +525,10 @@ fn gathering_full_start_from_scratch_mulligan_asset_play_st2_commit_and_round_lo
     let vs2 = session.view_state();
     assert_eq!(vs2.phase_step, "INVESTIGATION");
     assert_eq!(vs2.investigators[0].hand_card_ids.len(), 5);
+    assert_eq!(
+        vs2.investigators[0].deck_count, 28,
+        "After Mulligan of 33-card deck, 5 cards in hand and 28 cards in deck (including any reshuffled weaknesses)"
+    );
 
     // 3. Action window in Study: shows Investigate + disabled Move hint + playable hand cards
     let pw = match session.open_action_window("inv_roland", 102).unwrap() {
@@ -735,11 +757,11 @@ fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardco
         )
         .unwrap();
 
-    // 1. Universal `seq.encounter.reveal` for Obscuring Fog (01168): attaches to Study, raises shroud 2 -> 4!
+    // 1. Canonical `seq.draw(step: resolve_drawn)` for Obscuring Fog (01168): attaches to Study, raises shroud 2 -> 4!
     let _ = session
         .trigger_flow_json(
-            "seq.encounter.reveal",
-            r#"{"subject":"c_enc_fog_1","investigator":"inv_roland"}"#,
+            "seq.draw",
+            r#"{"step":"resolve_drawn","card":"c_enc_fog_1","investigator":"inv_roland"}"#,
             "c_enc_fog_1",
             "inv_roland",
             10,
@@ -798,8 +820,8 @@ fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardco
         .unwrap();
     let _ = session
         .trigger_flow_json(
-            "seq.encounter.reveal",
-            r#"{"subject":"c_enc_voices_1","investigator":"inv_roland"}"#,
+            "seq.draw",
+            r#"{"step":"resolve_drawn","card":"c_enc_voices_1","investigator":"inv_roland"}"#,
             "c_enc_voices_1",
             "inv_roland",
             20,
@@ -807,8 +829,8 @@ fn universal_ir_constants_forced_spawn_and_reveal_drive_gathering_without_hardco
         .unwrap();
     let _ = session
         .trigger_flow_json(
-            "seq.encounter.reveal",
-            r#"{"subject":"c_enc_frozen_1","investigator":"inv_roland"}"#,
+            "seq.draw",
+            r#"{"step":"resolve_drawn","card":"c_enc_frozen_1","investigator":"inv_roland"}"#,
             "c_enc_frozen_1",
             "inv_roland",
             21,
@@ -1408,6 +1430,7 @@ fn unified_constant_play_path_override_branch_immediate_and_select_work_end_to_e
     // 2. 01686 Old Book of Lore Lv.3 (`seq.initiation(ability_kind: play, play_form: immediate, cost_delta: -2)`)
     //    STACKING with 01132 Easttown (`Override -2`):
     //    Dr. Milan (printed 4, Ally) played via 01686 in Easttown costs `4 - 2 - 2 = 0` resources & 0 actions!
+    //    Because Guard Dog (Ally) is ALREADY in play_area, `crate::slot` MUST prompt `slot_exact_cover`!
     // =========================================================================
     let acts_before_01686 = session.view_state().investigators[0].actions_remaining;
     let init_out = session
@@ -1419,11 +1442,28 @@ fn unified_constant_play_path_override_branch_immediate_and_select_work_end_to_e
             11,
         )
         .unwrap();
-    assert!(matches!(init_out, IrRunOutcome::Done { .. }));
+    let slot_pi = match init_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected slot_exact_cover PI when 2nd Ally enters play_area, got {other:?}"),
+    };
+    assert_eq!(slot_pi.prompt, "slot_exact_cover");
+    let after_slot = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: slot_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_dog_1".into()],
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_slot, InteractionStepDto::Resolved { .. }));
     let vs2 = session.view_state();
     assert_eq!(
         vs2.cards["c_milan_1"].place, "play_area",
         "Dr. Milan (cost 4, Ally) must play for 0 resources when stacking 01686 (-2) + Easttown Override (-2)"
+    );
+    assert_eq!(
+        vs2.cards["c_dog_1"].place, "investigator_discard",
+        "Slot overflow exact-cover discard must discard Guard Dog to investigator_discard"
     );
     assert_eq!(vs2.investigators[0].resources, 0);
     assert_eq!(vs2.investigators[0].actions_remaining, acts_before_01686);
@@ -1655,21 +1695,37 @@ fn seq_draw_encounter_never_enters_hand_and_resolves_revelation_or_spawn() {
             1,
         )
         .unwrap();
-    // Assemble Standard chaos bag & put Drawn to the Flame (`c_flame_1`) + .45 Auto (`c_45_1`, agility +1) in hand
+    // Test fixture: explicitly inject Mystic `01564` (Drawn to the Flame) into hand for testing
+    // `seq.draw(source: encounter_deck)` chaining (it is NOT part of Roland's legal starter deck!).
     session.set_interactive_skill_tests(true);
+    {
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "c_flame_1".into(),
+            arkham_rules::world::Card {
+                id: "c_flame_1".into(),
+                definition_id: "01564".into(),
+                card_type: arkham_rules::world::CardType::Event,
+                owner_id: "P1".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                ..arkham_rules::world::Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("hand_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_flame_1".into());
+    }
     let _ = session
-        .commit_intents(&[
-            arkham_rules::intent::Intent::MoveCard {
-                card_id: "c_flame_1".into(),
-                from_region: "investigator_deck_inv_roland".into(),
-                to_region: "hand_inv_roland".into(),
-            },
-            arkham_rules::intent::Intent::MoveCard {
-                card_id: "c_45_1".into(),
-                from_region: "investigator_deck_inv_roland".into(),
-                to_region: "hand_inv_roland".into(),
-            },
-        ])
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_45_1".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "hand_inv_roland".into(),
+        }])
         .unwrap();
     // Populate a deterministic chaos bag (+0) so skill tests resolve cleanly
     session.snapshot_mut().data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::numeric(
@@ -1818,5 +1874,349 @@ fn seq_draw_encounter_never_enters_hand_and_resolves_revelation_or_spawn() {
             .iter()
             .any(|e| e.enemy_id == "c_enc_ghoul_1" && e.investigator_id == "inv_roland"),
         "Ghoul Minion drawn from encounter_deck must spawn and engage Roland!"
+    );
+}
+
+#[test]
+fn framework_ir_hunter_retaliate_upkeep_hand_limit_empty_deck_and_slot_overflow() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    // Advance Act 1a -> Roland is at Hallway, connected to Attic / Cellar / Parlor
+    let _ = session
+        .trigger_flow_json(
+            "seq.advance",
+            r#"{"subject":"c_act1"}"#,
+            "c_act1",
+            "inv_roland",
+            2,
+        )
+        .unwrap();
+    // Place Ghoul Minion on top of encounter deck so Mythos draw resolves cleanly without extra ST.2
+    {
+        let enc_reg = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("region_encounter_deck")
+            .unwrap();
+        enc_reg.card_ids.retain(|id| id != "c_enc_ghoul_1");
+        enc_reg.card_ids.insert(0, "c_enc_ghoul_1".into());
+    }
+    // 1. Reveal Attic & spawn Ghoul Priest (01116: Hunter + Retaliate, 2 dmg / 2 hor) at Attic while Roland is at Hallway!
+    session.snapshot_mut().data.board.cards.get_mut("loc_attic").unwrap().face = Face::A;
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_priest","location":"loc_attic"}"#,
+            "c_priest",
+            "inv_roland",
+            3,
+        )
+        .unwrap();
+    assert_eq!(session.view_state().cards["c_priest"].place, "on");
+    assert!(!session.view_state().engagements.iter().any(|e| e.enemy_id == "c_priest"));
+
+    // 2. Advance round via pure framework IR:
+    //    - Enemy 3.2 `hunter:move` moves Ghoul Priest Attic -> Hallway + `framework:auto_engage` engages Roland!
+    //    - Enemy 3.3 `framework:enemy_3_3` attacks Roland (2 dmg / 2 hor) and exhausts Ghoul Priest!
+    //    - Upkeep 4.3 `framework:upkeep_4_3` readies Ghoul Priest!
+    //    - Mythos 1.2 + 1.4 places 1 doom on Agenda 1a & draws Ghoul Minion!
+    let mut round_out = session.advance_round(4).unwrap();
+    while let IrRunOutcome::NeedInteraction { .. } = round_out {
+        let step = session.resolve_interaction_timeout(5).unwrap();
+        round_out = match step {
+            InteractionStepDto::NeedInteraction { interaction, gen } => {
+                IrRunOutcome::NeedInteraction { gen, interaction }
+            }
+            InteractionStepDto::Resolved { gen, .. } => IrRunOutcome::Done {
+                gen,
+                created: true,
+                trace: vec![],
+            },
+            InteractionStepDto::FailedEmpty { gen, reason } => IrRunOutcome::Halt { gen, reason },
+        };
+    }
+    let vs_r2 = session.view_state();
+    assert_eq!(vs_r2.round, 2);
+    assert!(
+        vs_r2
+            .engagements
+            .iter()
+            .any(|e| e.enemy_id == "c_priest" && e.investigator_id == "inv_roland"),
+        "hunter:move + framework:auto_engage must move Ghoul Priest from Attic to Hallway and engage Roland"
+    );
+    assert_eq!(vs_r2.cards["c_priest"].place, "threat_area");
+    assert!(
+        !vs_r2.cards["c_priest"].exhausted,
+        "Upkeep 4.3 must ready Ghoul Priest after Enemy 3.3 exhausted it"
+    );
+    assert_eq!(vs_r2.investigators[0].damage, 2, "Ghoul Priest Enemy 3.3 must deal 2 damage");
+    assert_eq!(vs_r2.investigators[0].horror, 2, "Ghoul Priest Enemy 3.3 must deal 2 horror");
+    assert_eq!(vs_r2.cards["c_agenda1"].tokens.get("doom").copied(), Some(1));
+
+    // 3. `retaliate:attack` via `fp-keyword-ir.json`: failed Fight vs ready Ghoul Priest deals +2 dmg / +2 hor!
+    session.snapshot_mut().data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::symbol(
+        "tok_af",
+        "autofail",
+    )];
+    let pw_ret = match session.open_action_window("inv_roland", 6).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let after_ret = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_ret.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:fight:c_priest".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(after_ret, InteractionStepDto::Resolved { .. }));
+    let vs_ret = session.view_state();
+    assert_eq!(
+        vs_ret.investigators[0].damage, 4,
+        "Failed Fight vs Ghoul Priest must trigger retaliate:attack (+2 damage)"
+    );
+    assert_eq!(
+        vs_ret.investigators[0].horror, 4,
+        "Failed Fight vs Ghoul Priest must trigger retaliate:attack (+2 horror)"
+    );
+
+    // 4. `crate::slot` Hand Slot Overflow Exact-Cover (2 Hands base):
+    //    Give Roland 3 Hand assets (.45 Auto x2 + extra Hand weapon) and 15 resources -> playing 3rd Hand weapon
+    //    MUST suspend with `slot_exact_cover`, reject non-minimal 2-card discard, and accept valid 1-card discard!
+    {
+        let snap = session.snapshot_mut();
+        snap.data.board.cards.insert(
+            "c_machete_test".into(),
+            arkham_rules::world::Card {
+                id: "c_machete_test".into(),
+                definition_id: "01520".into(),
+                card_type: arkham_rules::world::CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                ..arkham_rules::world::Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("hand_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_machete_test".into());
+        // Disengage enemies so playing assets doesn't trigger AOO
+        snap.data.facts.relations.clear();
+        snap.data
+            .board
+            .regions
+            .get_mut("threat_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .clear();
+    }
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::TransferToken {
+                token_type: "resource".into(),
+                amount: 15,
+                from_region: "$supply".into(),
+                to_region: "resource_pool_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::SetSeatActions {
+                investigator_id: "inv_roland".into(),
+                actions_remaining: 3,
+            },
+        ])
+        .unwrap();
+    // Move c_45_1 and c_45_2 into play_area directly (2/2 Hands occupied)
+    for cid in ["c_45_1", "c_45_2"] {
+        let from_rid = session
+            .snapshot()
+            .data
+            .board
+            .regions
+            .iter()
+            .find(|(_, r)| r.card_ids.iter().any(|c| c == cid))
+            .map(|(id, _)| id.clone())
+            .unwrap();
+        let _ = session
+            .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+                card_id: cid.into(),
+                from_region: from_rid,
+                to_region: "play_area_inv_roland".into(),
+            }])
+            .unwrap();
+    }
+    // Play 3rd Hand weapon (Machete 01520) via Action Window -> MUST open `slot_exact_cover` PI!
+    let pw_slot = match session.open_action_window("inv_roland", 7).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let slot_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_slot.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play_asset:c_machete_test".into()),
+            },
+        })
+        .unwrap();
+    let slot_pi = match slot_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected slot_exact_cover PI on 3rd Hand asset, got {other:?}"),
+    };
+    assert_eq!(slot_pi.prompt, "slot_exact_cover");
+
+    // Non-exact-cover (discarding BOTH .45 Autos when discarding 1 clears overflow) MUST be rejected and keep PI open!
+    let bad_slot = session.submit_interaction(InteractionAnswer {
+        interaction_id: slot_pi.interaction_id.clone(),
+        payload: InteractionAnswerPayload::PickedEntities {
+            entity_ids: vec!["c_45_1".into(), "c_45_2".into()],
+        },
+    });
+    assert!(
+        bad_slot.is_err(),
+        "Non-minimal discard of 2 one-hand weapons must be rejected by slot exact-cover kernel"
+    );
+    assert!(
+        session.has_pending_interaction(),
+        "Rejected non-exact-cover answer must preserve pending slot_exact_cover PI"
+    );
+
+    // Valid exact cover (discard 1 `.45 Automatic`) resolves cleanly & runs leave-play cleanup!
+    let ok_slot = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: slot_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_45_1".into()],
+            },
+        })
+        .unwrap();
+    assert!(matches!(ok_slot, InteractionStepDto::Resolved { .. }));
+    let vs_slot = session.view_state();
+    assert_eq!(vs_slot.cards["c_45_1"].place, "investigator_discard");
+    assert_eq!(vs_slot.cards["c_45_2"].place, "play_area");
+    assert_eq!(vs_slot.cards["c_machete_test"].place, "play_area");
+
+    // 5. Upkeep 4.5 (`framework:upkeep_4_5`) 8-card hand-size check + Empty Deck Reshuffle Horror (`framework:draw_card`):
+    //    Empty investigator deck -> put 9 non-weakness cards in hand and the rest (non-weakness) in discard!
+    //    Calling `seq.draw(amount: 1)` on empty deck reshuffles discard, draws 1 card, and deals +1 horror!
+    let deck_cards: Vec<String> = session
+        .snapshot()
+        .region_for_place("inv_roland", "investigator_deck")
+        .map(|r| r.card_ids.clone())
+        .unwrap_or_default();
+    let mut intents = Vec::new();
+    let mut moved_to_hand = 0usize;
+    for cid in deck_cards {
+        let is_weak = session
+            .snapshot()
+            .data
+            .board
+            .cards
+            .get(&cid)
+            .is_some_and(|c| c.definition_id == "01507" || c.definition_id == "01597");
+        let dest = if is_weak {
+            "removed_from_game"
+        } else if moved_to_hand < 9 {
+            moved_to_hand += 1;
+            "hand_inv_roland"
+        } else {
+            "investigator_discard_inv_roland"
+        };
+        if dest == "removed_from_game" {
+            session
+                .snapshot_mut()
+                .data
+                .board
+                .regions
+                .entry("region_removed_from_game".into())
+                .or_insert_with(|| arkham_rules::world::Region {
+                    id: "region_removed_from_game".into(),
+                    place: "removed_from_game".into(),
+                    ..arkham_rules::world::Region::default()
+                });
+            intents.push(arkham_rules::intent::Intent::MoveCard {
+                card_id: cid,
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "region_removed_from_game".into(),
+            });
+        } else {
+            intents.push(arkham_rules::intent::Intent::MoveCard {
+                card_id: cid,
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: dest.into(),
+            });
+        }
+    }
+    let _ = session.commit_intents(&intents).unwrap();
+    let horror_before_empty = session.view_state().investigators[0].horror;
+    let hand_before_empty = session.view_state().investigators[0].hand_card_ids.len();
+    assert!(hand_before_empty >= 8);
+    let _ = session
+        .trigger_flow_json(
+            "seq.draw",
+            r#"{"amount":1,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            8,
+        )
+        .unwrap();
+    let vs_after_empty = session.view_state();
+    assert_eq!(
+        vs_after_empty.investigators[0].horror,
+        horror_before_empty + 1,
+        "Drawing from empty player deck must reshuffle discard and deal 1 horror via framework:draw_card"
+    );
+    let hand_now = vs_after_empty.investigators[0].hand_card_ids.len();
+    assert_eq!(hand_now, hand_before_empty + 1);
+
+    // Now invoke `seq.upkeep(step: check_hand_size)` -> MUST prompt `discard_to_limit` for `hand_now - 8` cards!
+    let hs_out = session
+        .trigger_flow_json(
+            "seq.upkeep",
+            r#"{"step":"check_hand_size","investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            9,
+        )
+        .unwrap();
+    let hs_pi = match hs_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected discard_to_limit PI when hand > 8, got {other:?}"),
+    };
+    assert_eq!(hs_pi.prompt, "discard_to_limit");
+    let excess = hand_now - 8;
+    let to_discard: Vec<String> = vs_after_empty.investigators[0]
+        .hand_card_ids
+        .iter()
+        .take(excess)
+        .cloned()
+        .collect();
+    let hs_done = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: hs_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: to_discard,
+            },
+        })
+        .unwrap();
+    assert!(matches!(hs_done, InteractionStepDto::Resolved { .. }));
+    assert_eq!(
+        session.view_state().investigators[0].hand_card_ids.len(),
+        8,
+        "Upkeep 4.5 must discard down to exact hand limit 8"
     );
 }
