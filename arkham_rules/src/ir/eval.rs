@@ -178,6 +178,7 @@ pub struct IrEnv {
     pub causing_flow: String,
     pub active_ability_id: String,
     pub step_env: BTreeMap<String, IrVal>,
+    pub flow_envs: Vec<(String, BTreeMap<String, IrVal>)>,
     pub memory: BTreeMap<String, IrVal>,
     pub locals: BTreeMap<String, IrVal>,
 }
@@ -434,6 +435,30 @@ pub fn eval_expr_with_corpus(
                     Some(key) => env.step_env.get(key).cloned().unwrap_or(IrVal::Null),
                     None => IrVal::Null,
                 },
+                "causing" => {
+                    let land_fid = arg
+                        .get("land")
+                        .and_then(|l| l.get("flow_id"))
+                        .and_then(Value::as_str);
+                    let key = arg.get("step").and_then(Value::as_str).unwrap_or("");
+                    if key.is_empty() {
+                        IrVal::Null
+                    } else {
+                        env.flow_envs
+                            .iter()
+                            .rev()
+                            .find(|(fid, _)| land_fid.is_none_or(|lf| fid == lf))
+                            .and_then(|(_, m)| m.get(key).cloned())
+                            .or_else(|| {
+                                if key == "subject" {
+                                    env.step_env.get("enemy").cloned()
+                                } else {
+                                    env.step_env.get(key).cloned()
+                                }
+                            })
+                            .unwrap_or(IrVal::Null)
+                    }
+                }
                 "memory" => {
                     let key = arg
                         .get("key")

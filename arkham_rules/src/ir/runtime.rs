@@ -123,6 +123,13 @@ enum IrFrame {
         inv_id: String,
         entering_card_id: String,
     },
+    /// Post-Assign damage/horror token write & defeat threshold check (runs AFTER post-Assign `WHEN` window).
+    ApplyDealLegs {
+        kind: Affliction,
+        legs: Vec<(String, i32)>,
+        cause_source: String,
+        primary: String,
+    },
     /// Unified timing-window return loop (RR Nested Sequences / ResponseWindow):
     /// dispatches non-objective Forced/Keyword hooks first, then repeatedly offers
     /// remaining eligible optional Reactions/Fast-Timing cards after each resolved
@@ -232,6 +239,7 @@ impl IrExecState {
             causing_flow: String::new(),
             active_ability_id: String::new(),
             step_env,
+            flow_envs: Vec::new(),
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
         };
@@ -286,6 +294,7 @@ impl IrExecState {
             causing_flow: String::new(),
             active_ability_id: ability.ability_id.clone(),
             step_env,
+            flow_envs: Vec::new(),
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
         };
@@ -331,6 +340,7 @@ impl IrExecState {
             causing_flow: String::new(),
             active_ability_id: String::new(),
             step_env: BTreeMap::new(),
+            flow_envs: Vec::new(),
             memory: BTreeMap::new(),
             locals: BTreeMap::new(),
         };
@@ -632,7 +642,7 @@ impl IrExecState {
                         .filter(|(_, &v)| v > 0)
                         .map(|(k, &v)| (k.clone(), v as i32))
                         .collect();
-                    self.settle_deal_legs(snap, defs, corpus, kind, &legs, &cause_source, &primary_target);
+                    self.queue_deal_settle(kind, legs, cause_source, primary_target);
                 }
             }
             PendingSuspension::SkillTestCommit { .. } => {
@@ -894,6 +904,14 @@ impl IrExecState {
                     entering_card_id,
                 } => {
                     self.exec_slot_reconcile(snap, defs, mode, &inv_id, &entering_card_id);
+                }
+                IrFrame::ApplyDealLegs {
+                    kind,
+                    legs,
+                    cause_source,
+                    primary,
+                } => {
+                    self.settle_deal_legs(snap, defs, corpus, kind, &legs, &cause_source, &primary);
                 }
                 IrFrame::ResponseLoop {
                     flow_id,
@@ -1911,6 +1929,11 @@ impl IrExecState {
         if !prev_flow_id.is_empty() && prev_flow_id != flow.flow_id {
             self.env.causing_flow = prev_flow_id.clone();
         }
+        if !prev_flow_id.is_empty() {
+            self.env
+                .flow_envs
+                .push((prev_flow_id.clone(), env_backup.step_env.clone()));
+        }
         self.current_flow_id = flow.flow_id.clone();
 
         // Update performing/controller if investigator passed explicitly
@@ -2639,6 +2662,29 @@ impl IrExecState {
                     .is_some_and(|c| c.card_type == CardType::Investigator);
 
                 if is_inv && !direct {
+                    // Ensure every controlled soakable Asset in `play_area` (e.g. Allies without `uses`
+                    // or cards put into play by scenario/card effects) has a `tokens` region so
+                    // `assign_candidates_direct` never silently filters it out!
+                    let soak_asset_ids: Vec<String> = snap
+                        .data
+                        .board
+                        .regions
+                        .values()
+                        .filter(|r| r.place == "play_area")
+                        .flat_map(|r| r.card_ids.iter())
+                        .filter(|cid| {
+                            snap.data.board.cards.get(*cid).is_some_and(|c| {
+                                c.controller_id == primary
+                                    && c.card_type != CardType::Investigator
+                                    && card_assign_remaining(snap, defs, cid, affliction) > 0
+                            })
+                        })
+                        .cloned()
+                        .collect();
+                    for aid in soak_asset_ids {
+                        let _ = ensure_host_region(snap, &aid, "tokens");
+                    }
+
                     let cands = assign_candidates_direct(snap, defs, &primary, affliction, false);
                     if cands.len() > 1 {
                         // Multi-target soak available -> suspend via AssignAmounts PI!
@@ -2700,8 +2746,8 @@ impl IrExecState {
                         return;
                     }
                 }
-        let legs: Vec<(String, i32)> = targets.into_iter().map(|t| (t, amount)).collect();
-        self.settle_deal_legs(snap, defs, corpus, affliction, &legs, &cause_source, &primary);
+                let legs: Vec<(String, i32)> = targets.into_iter().map(|t| (t, amount)).collect();
+                self.queue_deal_settle(affliction, legs, cause_source, primary);
             }
             "seq.effect.heal" => {
                 let kind_str = self
@@ -4038,6 +4084,66 @@ impl IrExecState {
                 self.env = env_backup;
                 self.last_created = true;
             }
+        }
+    }
+
+    /// Queue canonical post-Assign timing (`WHEN` / 将承, e.g. Guard Dog `01521:reaction:0`)
+    /// followed by actual damage/horror token placement (`ApplyDealLegs`).
+    fn queue_deal_settle(
+        &mut self,
+        kind: Affliction,
+        legs: Vec<(String, i32)>,
+        cause_source: String,
+        primary: String,
+    ) {
+        let assigned_subjects: Vec<IrVal> = legs
+            .iter()
+            .filter(|(_, amt)| *amt > 0)
+            .map(|(tid, _)| IrVal::Str(tid.clone()))
+            .collect();
+        let total_amt: i64 = legs
+            .iter()
+            .filter(|(_, amt)| *amt > 0)
+            .map(|(_, a)| i64::from(*a))
+            .sum();
+        self.env
+            .step_env
+            .insert("subjects".into(), IrVal::List(assigned_subjects));
+        match kind {
+            Affliction::Damage => {
+                self.env
+                    .step_env
+                    .insert("damage".into(), IrVal::Int(total_amt));
+                self.env
+                    .step_env
+                    .entry("horror".into())
+                    .or_insert(IrVal::Int(0));
+            }
+            Affliction::Horror => {
+                self.env
+                    .step_env
+                    .insert("horror".into(), IrVal::Int(total_amt));
+                self.env
+                    .step_env
+                    .entry("damage".into())
+                    .or_insert(IrVal::Int(0));
+            }
+        }
+        self.frames.push(IrFrame::ApplyDealLegs {
+            kind,
+            legs,
+            cause_source,
+            primary,
+        });
+        if total_amt > 0 && !self.dry_run_mode {
+            self.frames.push(IrFrame::ResponseLoop {
+                flow_id: "seq.effect.deal".into(),
+                step: None,
+                slot: "simultaneous".into(),
+                fired: BTreeSet::new(),
+                forced_dispatched: false,
+                passed: false,
+            });
         }
     }
 
@@ -5561,6 +5667,11 @@ fn move_card_to_region_id(snap: &mut Snapshot, card_id: &str, to_region: &str) -
     };
 
     if moved {
+        // Ensure any card entering `play_area` (e.g. Allies without `uses`, Lita Chantler 01117)
+        // has a `tokens` region so damage/horror assignment recognizes it immediately!
+        if dest_place == "play_area" {
+            let _ = ensure_host_region(snap, card_id, "tokens");
+        }
         // Atomic leave-play cleanup (`in_play` -> `out_of_play`)
         if zone_class_of(&origin_place) == "in_play" && zone_class_of(&dest_place) == "out_of_play"
         {

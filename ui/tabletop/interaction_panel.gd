@@ -1282,13 +1282,22 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 
 		var cinfo: Dictionary = cards_dict.get(tid, {}) as Dictionary
 		var def_id: String = str(cinfo.get("definition_id", ""))
+		var ctoks: Dictionary = cinfo.get("tokens", {}) as Dictionary
 		var is_land: bool = TabletopCatalog.is_landscape(def_id)
 		var csize: Vector2 = Vector2(180, 126) if is_land else Vector2(114, 158)
 		var cw: CardWidget = CardWidget.new()
 		col.add_child(cw)
 		cw.setup(tid, def_id, _art_cache, csize, false, true)
-		var cap_tag: String = "无上限" if max_amt < 0 else "最多 %d" % max_amt
+		var cap_tag: String = "最多 %d" % max_amt
+		if max_amt < 0:
+			var max_stat: int = TabletopCatalog.card_sanity(def_id) if res_kind == "horror" else TabletopCatalog.card_health(def_id)
+			var cur_tok: int = int(ctoks.get("horror" if res_kind == "horror" else "damage", 0))
+			if max_stat > 0:
+				cap_tag = ("神智 %d/%d" if res_kind == "horror" else "生命 %d/%d") % [maxi(0, max_stat - cur_tok), max_stat]
+			else:
+				cap_tag = "调查员承受"
 		cw.set_corner_badges("", Color.TRANSPARENT, cap_tag, Color(0.46, 0.16, 0.22, 0.94))
+		cw.set_physical_tokens(ctoks)
 		_wire_card_hover(cw)
 
 		var ctrl_row: HBoxContainer = HBoxContainer.new()

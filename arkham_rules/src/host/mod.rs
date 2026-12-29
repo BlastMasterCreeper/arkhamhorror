@@ -1328,8 +1328,11 @@ impl RulesSession {
         self.move_card_between_places(inv_id, card_id, dest_place);
 
         if ctype == Some(crate::world::CardType::Asset) {
+            // Always ensure a `tokens` region exists for EVERY Asset entering play so soakable
+            // Allies (Guard Dog 01521, Beat Cop 01518, Dr. Milan 01533, etc.) without `uses`
+            // are recognized by `damage::assign_candidates_direct` for damage/horror assignment!
+            let tok_rid = self.ensure_card_tokens_region(card_id);
             if let Some((tok_kind, amt)) = self.defs.get(&code).and_then(|p| p.uses.clone()) {
-                let tok_rid = self.ensure_card_tokens_region(card_id);
                 let _ = self.commit_intents(&[Intent::TransferToken {
                     token_type: tok_kind,
                     amount: amt,

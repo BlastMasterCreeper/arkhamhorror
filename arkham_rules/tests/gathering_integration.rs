@@ -3306,3 +3306,191 @@ fn paranoia_01597_01097_revelation_discards_all_resources_and_lose_resources_amo
         .unwrap();
     assert_eq!(session.view_state().investigators[0].resources, 0);
 }
+
+#[test]
+fn ally_in_play_prompts_damage_and_horror_assignment_and_triggers_guard_dog_reaction() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+
+    // Setup Study + 5 resources + put Guard Dog (01521, 3H/1S, NO uses!) into Roland's hand
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.gain_resource",
+            r#"{"amount":5,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            2,
+        )
+        .unwrap();
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_dog_1".into(),
+            from_region: "investigator_deck_inv_roland".into(),
+            to_region: "hand_inv_roland".into(),
+        }])
+        .unwrap();
+
+    // 1. Play Guard Dog from hand through normal action window (cost 3 resources)
+    let pw = match session.open_action_window("inv_roland", 3).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let play_dog_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play_asset:c_dog_1".into()),
+            },
+        })
+        .unwrap();
+    assert!(
+        matches!(play_dog_step, InteractionStepDto::Resolved { .. }),
+        "expected Guard Dog to enter play cleanly, got {play_dog_step:?}"
+    );
+    assert_eq!(session.view_state().cards["c_dog_1"].place, "play_area");
+
+    // 2. Spawn Ghoul Priest (2 damage / 2 horror, 5 health) at Study and trigger Enemy Attack!
+    let _ = session
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_priest","location":"loc_study"}"#,
+            "c_priest",
+            "inv_roland",
+            4,
+        )
+        .unwrap();
+    let atk_out = session
+        .trigger_flow_json(
+            "seq.enemy.attack",
+            r#"{"subject":"c_priest","target":"inv_roland","investigator":"inv_roland","attack_kind":"enemy_phase"}"#,
+            "c_priest",
+            "inv_roland",
+            5,
+        )
+        .unwrap();
+
+    // MUST suspend with `assign_damage` offering BOTH Roland (`inv_roland`) AND Guard Dog (`c_dog_1`, max 3)!
+    let dmg_pi = match atk_out {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected assign_damage PI when Guard Dog is in play, got {other:?}"),
+    };
+    assert_eq!(dmg_pi.prompt, "assign_damage");
+    match &dmg_pi.payload {
+        InteractionPayload::AssignAmounts {
+            resource_kind,
+            targets,
+            ..
+        } => {
+            assert_eq!(resource_kind, "damage");
+            assert!(
+                targets.iter().any(|t| t.target_id == "inv_roland"),
+                "assign_damage must include Roland: {targets:?}"
+            );
+            let dog_t = targets
+                .iter()
+                .find(|t| t.target_id == "c_dog_1")
+                .expect("assign_damage MUST include Guard Dog (01521)!");
+            assert_eq!(dog_t.max_amount, Some(3));
+        }
+        other => panic!("expected AssignAmounts payload, got {other:?}"),
+    }
+
+    // 3. Assign 1 damage to Guard Dog + 1 damage to Roland ->
+    //    MUST trigger Guard Dog's post-Assign `when` reaction (`01521:reaction:0`)!
+    let mut allocs_dmg = std::collections::BTreeMap::new();
+    allocs_dmg.insert("c_dog_1".to_string(), 1u32);
+    allocs_dmg.insert("inv_roland".to_string(), 1u32);
+    let after_dmg_assign = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: dmg_pi.interaction_id,
+            payload: InteractionAnswerPayload::AssignedAmounts {
+                allocations: allocs_dmg,
+            },
+        })
+        .unwrap();
+    let dog_rw = match after_dmg_assign {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected Guard Dog 01521:reaction:0 ResponseWindow, got {other:?}"),
+    };
+    let dog_eid = match &dog_rw.payload {
+        InteractionPayload::ResponseWindow { entries, .. } => {
+            let e = entries
+                .iter()
+                .find(|e| e.ability_id == "01521:reaction:0")
+                .expect("Guard Dog reaction 01521:reaction:0 must be offered!");
+            e.entry_id.clone()
+        }
+        other => panic!("expected ResponseWindow for Guard Dog, got {other:?}"),
+    };
+
+    // Trigger Guard Dog reaction -> deals 1 damage to Ghoul Priest, applies 1 dmg to Dog & 1 dmg to Roland,
+    // and then MUST suspend with `assign_horror` (2 horror: Roland + Guard Dog max 1)!
+    let horror_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: dog_rw.interaction_id,
+            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                entry_id: Some(dog_eid),
+            },
+        })
+        .unwrap();
+    let horror_pi = match horror_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected assign_horror PI after damage leg, got {other:?}"),
+    };
+    assert_eq!(horror_pi.prompt, "assign_horror");
+    match &horror_pi.payload {
+        InteractionPayload::AssignAmounts {
+            resource_kind,
+            targets,
+            ..
+        } => {
+            assert_eq!(resource_kind, "horror");
+            let dog_t = targets
+                .iter()
+                .find(|t| t.target_id == "c_dog_1")
+                .expect("assign_horror MUST include Guard Dog (01521)!");
+            assert_eq!(dog_t.max_amount, Some(1));
+        }
+        other => panic!("expected AssignAmounts payload for horror, got {other:?}"),
+    }
+
+    // Assign 1 horror to Guard Dog (defeats it!) + 1 horror to Roland
+    let mut allocs_hor = std::collections::BTreeMap::new();
+    allocs_hor.insert("c_dog_1".to_string(), 1u32);
+    allocs_hor.insert("inv_roland".to_string(), 1u32);
+    let done_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: horror_pi.interaction_id,
+            payload: InteractionAnswerPayload::AssignedAmounts {
+                allocations: allocs_hor,
+            },
+        })
+        .unwrap();
+    assert!(
+        matches!(done_step, InteractionStepDto::Resolved { .. }),
+        "expected enemy attack to finish cleanly, got {done_step:?}"
+    );
+
+    let vs_end = session.view_state();
+    assert_eq!(vs_end.investigators[0].damage, 1, "Roland took 1 damage");
+    assert_eq!(vs_end.investigators[0].horror, 1, "Roland took 1 horror");
+    assert_eq!(
+        vs_end.cards["c_priest"].tokens.get("damage").copied().unwrap_or(0),
+        1,
+        "Guard Dog reaction must have dealt 1 counter-damage to Ghoul Priest!"
+    );
+    assert_eq!(
+        vs_end.cards["c_dog_1"].place, "investigator_discard",
+        "Guard Dog reached 1/1 horror and must be defeated to discard!"
+    );
+}
