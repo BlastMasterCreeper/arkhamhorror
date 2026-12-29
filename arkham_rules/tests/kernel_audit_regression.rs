@@ -1678,5 +1678,34 @@ fn p2_17_18_19_20_eval_filters_prey_index_and_scenarios_ii_iii_presets() {
             1,
         )
         .unwrap();
+    // Verify `01124:forced:1` Your House `divert: "spawn_override"` (caught by corpus_exhaustiveness_gate!)
+    let mut yh = load_full_session("the_midnight_masks");
+    yh.set_auto_choice_mode(AutoChoiceMode::RegistrationOrder);
+    let _ = yh.run_opening_setup(5).unwrap();
+    // House is NOT burned -> `loc_your_house` (`01124`) is in play; move Roland to Rivertown and spawn a Ghoul!
+    let _ = yh
+        .trigger_flow_json(
+            "seq.effect.move",
+            r#"{"subject":"inv_roland","destination":"loc_rivertown"}"#,
+            "",
+            "inv_roland",
+            6,
+        )
+        .unwrap();
+    place_card_in_region(&mut yh, "c_ghoul_yh", "01116", CardType::Enemy, "", "region_encounter_deck");
+    let _ = yh
+        .trigger_flow_json(
+            "seq.encounter.spawn",
+            r#"{"subject":"c_ghoul_yh","enemy":"c_ghoul_yh","investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            7,
+        )
+        .unwrap();
+    assert_eq!(
+        arkham_rules::ir::resolve_location_of(yh.snapshot(), "c_ghoul_yh").as_deref(),
+        Some("loc_your_house"),
+        "Your House (`01124:forced:1` divert: spawn_override) MUST force Ghoul Priest (`01116`) to spawn at Your House!"
+    );
     let _ = (TOKEN_SUPPLY, PrintedProfile::default(), BTreeSet::<String>::new());
 }

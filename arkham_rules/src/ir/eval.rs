@@ -831,6 +831,28 @@ pub fn eval_expr_with_corpus(
                         _ => IrVal::Null,
                     }
                 }
+                "printed_prey" => {
+                    let enemy_id = arg
+                        .get("of")
+                        .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
+                        .and_then(|v| v.as_str().map(ToString::to_string))
+                        .unwrap_or_default();
+                    match crate::prey::prey_of(defs, snap, &enemy_id) {
+                        Some(p) => IrVal::Str(format!("{p:?}")),
+                        None => IrVal::Null,
+                    }
+                }
+                "collected_reactions" => {
+                    let items: Vec<IrVal> = snap
+                        .run
+                        .focus
+                        .response_pool_ids
+                        .iter()
+                        .cloned()
+                        .map(IrVal::Str)
+                        .collect();
+                    IrVal::List(items)
+                }
                 "success" => {
                     let expected = arg.as_bool().unwrap_or(true);
                     let actual = env

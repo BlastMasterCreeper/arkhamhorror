@@ -2198,6 +2198,9 @@ impl IrExecState {
                     continue;
                 }
                 slot.insert(format!("{bid}:kind"), divert_kind.to_string());
+                if divert_kind == "spawn_override" {
+                    slot.insert(format!("{bid}:override"), "true".into());
+                }
                 if obj.contains_key("spawn_legal") {
                     slot.insert(format!("{bid}:legal"), legal_list.join(","));
                 }
