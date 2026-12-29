@@ -1896,12 +1896,26 @@ impl IrExecState {
                 if amount > 0 {
                     let from_str = from_ids.first().map(String::as_str).unwrap_or(TOKEN_SUPPLY);
                     for to_str in &to_ids {
-                        if transfer_marker_world(snap, &kind, amount, from_str, to_str) {
+                        // Official RR "Do as much as you can": non-cost effects discarding card tokens
+                        // to `$supply` (e.g. Cover Up discarding `step.amount` clues when fewer remain)
+                        // discard up to available tokens instead of failing `debit_stack`.
+                        let eff_amount = if !self.dry_run_checking_costs
+                            && to_str == TOKEN_SUPPLY
+                            && from_str != TOKEN_SUPPLY
+                            && kind != "action"
+                            && kind != "resource"
+                            && snap.data.board.cards.contains_key(from_str)
+                        {
+                            amount.min(snap.token_on_card(from_str, &kind))
+                        } else {
+                            amount
+                        };
+                        if eff_amount > 0 && transfer_marker_world(snap, &kind, eff_amount, from_str, to_str) {
                             self.last_created = true;
                             any_transferred = true;
                             transfer_events.push((from_str.to_string(), to_str.clone()));
                             self.trace
-                                .push(format!("transfer_marker:{kind}x{amount}:{from_str}->{to_str}"));
+                                .push(format!("transfer_marker:{kind}x{eff_amount}:{from_str}->{to_str}"));
                             if from_str != TOKEN_SUPPLY
                                 && snap.data.board.cards.contains_key(from_str)
                                 && !zero_token_discards.iter().any(|x| x == from_str)
@@ -1911,6 +1925,18 @@ impl IrExecState {
                                 && snap.token_on_card(from_str, &kind) == 0
                             {
                                 zero_token_discards.push(from_str.to_string());
+                            }
+                            if kind == "clue"
+                                && to_str == TOKEN_SUPPLY
+                                && from_str != TOKEN_SUPPLY
+                                && snap.data.board.cards.contains_key(from_str)
+                            {
+                                let src_tag = card_code_tag(snap, from_str);
+                                let rem = snap.token_on_card(from_str, "clue");
+                                self.push_log(
+                                    snap,
+                                    format!("替代效果：从 {src_tag} 弃置 {eff_amount} 条线索（剩余 {rem}）"),
+                                );
                             }
                             if kind == "doom"
                                 && from_str == TOKEN_SUPPLY
@@ -2742,6 +2768,14 @@ impl IrExecState {
                 .resolve_arg_with_corpus(snap, defs, Some(corpus), raw_v);
             next_step_env.insert(k.clone(), evaluated);
         }
+        // `seq.replace.instead` wraps & replaces the enclosing event; inherit any enclosing
+        // `step_env` fields not explicitly overridden (e.g. `step.amount` for Cover Up `01507`,
+        // `step.attack_damage` for Aquinnah `01582`) so replacement bodies read them directly.
+        if flow.flow_id == "seq.replace.instead" {
+            for (k, v) in &self.env.step_env {
+                next_step_env.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
         if let Some(c) = next_step_env.get("card").cloned() {
             next_step_env.entry("subject".into()).or_insert(c);
         }
@@ -2897,6 +2931,88 @@ impl IrExecState {
                 if cancelled {
                     self.env = env_backup;
                     return;
+                }
+                // Pre-fold `discover_clue_amount` (Deduction `01539`, Rite of Seeking `01689`) and
+                // cap by physical clues available at the location BEFORE `When` (`would`) hooks run!
+                // Ensures Cover Up (`01507`) triggers ONCE for the full batch (e.g. 2 clues), never
+                // triggers at a 0-clue location, and caps at available clues on the location.
+                if flow_id == "seq.effect.discover_clue"
+                    && !self.env.step_env.contains_key("amount_plan")
+                    && !self
+                        .env
+                        .step_env
+                        .get("_clue_amount_resolved")
+                        .is_some_and(IrVal::as_bool)
+                {
+                    let inv = self
+                        .env
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| {
+                            self.env.resolve_ref(snap, "controller").to_memory_string()
+                        });
+                    if !inv.is_empty() {
+                        self.env
+                            .step_env
+                            .entry("investigator".into())
+                            .or_insert_with(|| IrVal::Str(inv.clone()));
+                    }
+                    let loc = self
+                        .env
+                        .step_env
+                        .get("location")
+                        .and_then(|v| v.as_id_list().into_iter().next())
+                        .or_else(|| resolve_location_of(snap, &inv))
+                        .unwrap_or_default();
+                    if !loc.is_empty() {
+                        self.env
+                            .step_env
+                            .insert("location".into(), IrVal::Str(loc.clone()));
+                    }
+                    let mut raw_amount = self
+                        .env
+                        .step_env
+                        .get("amount")
+                        .map(IrVal::as_i64)
+                        .unwrap_or(1) as i32;
+                    if !snap.run.skill_tests.is_empty() {
+                        let bonus =
+                            crate::query::query_stat(&snap.data, 0, "discover_clue_amount");
+                        raw_amount = (raw_amount + bonus).max(0);
+                    }
+                    let blocked_by_engaged = !inv.is_empty()
+                        && snap.data.facts.relations.values().any(|r| match &r.body {
+                            RelationBody::Engagement {
+                                enemy_id,
+                                investigator_id,
+                            } if investigator_id == &inv => has_active_restriction(
+                                snap,
+                                defs,
+                                corpus,
+                                enemy_id,
+                                "forbid_engaged_clues",
+                                Some(&inv),
+                            ),
+                            _ => false,
+                        });
+                    let avail = if loc.is_empty() {
+                        0
+                    } else {
+                        snap.token_on_card(&loc, "clue")
+                    };
+                    let effective_amount = if blocked_by_engaged {
+                        0
+                    } else {
+                        raw_amount.min(avail).max(0)
+                    };
+                    self.env
+                        .step_env
+                        .insert("amount".into(), IrVal::Int(i64::from(effective_amount)));
+                    self.env
+                        .step_env
+                        .insert("_clue_amount_resolved".into(), IrVal::Bool(true));
                 }
                 self.frames.push(IrFrame::FlowEnvelope {
                     flow_id: flow_id.clone(),
@@ -3392,8 +3508,15 @@ impl IrExecState {
                     .get("amount")
                     .map(IrVal::as_i64)
                     .unwrap_or(1) as i32;
-                // Fold `plan_kind: "discover_clue_amount"` (e.g. `01689` Rite of Seeking Lv.4 `+1` clue)
-                if !snap.run.skill_tests.is_empty() {
+                // Fold `plan_kind: "discover_clue_amount"` (Deduction `01539`, Rite of Seeking `01689`)
+                // if not already pre-folded before `FlowPhase::When` in `push_flow`.
+                if !snap.run.skill_tests.is_empty()
+                    && !self
+                        .env
+                        .step_env
+                        .get("_clue_amount_resolved")
+                        .is_some_and(IrVal::as_bool)
+                {
                     let bonus = crate::query::query_stat(&snap.data, 0, "discover_clue_amount");
                     amount = (amount + bonus).max(0);
                 }

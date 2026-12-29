@@ -8524,15 +8524,13 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
   "costs": [],
   "effects": [
     {
-      "flow": {
-        "flow_id": "seq.effect.discover_clue",
-        "env": {
-          "amount": 1,
-          "investigator": "performing",
-          "location": {
-            "step": "location"
-          }
-        }
+      "register": {
+        "bearer": "performing",
+        "lifetime": "duration",
+        "duration": "this_skill_test",
+        "plan_kind": "discover_clue_amount",
+        "op": "add",
+        "value": 1
       }
     }
   ]
@@ -11292,6 +11290,33 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
             }
           }
         ]
+      },
+      {
+        "cmp": {
+          "left": {
+            "step": "amount"
+          },
+          "op": "ge",
+          "right": {
+            "lit": 1
+          }
+        }
+      },
+      {
+        "cmp": {
+          "left": {
+            "char": {
+              "of": {
+                "ref": "source"
+              },
+              "name": "clues"
+            }
+          },
+          "op": "ge",
+          "right": {
+            "lit": 1
+          }
+        }
       }
     ]
   },
@@ -11309,7 +11334,9 @@ Ravenous Ghoul（`01159`）= Hunter 挂载；Swarm of Rats（`01161`）= Prey �
           {
             "transfer_marker": {
               "kind": "clue",
-              "amount": 1,
+              "amount": {
+                "step": "amount"
+              },
               "from": "source",
               "to": "$supply"
             }

@@ -4065,3 +4065,190 @@ fn skill_test_breakdown_exposes_printed_base_itemized_modifiers_difficulty_and_c
         st_inv.difficulty_modifiers
     );
 }
+
+#[test]
+fn cover_up_01507_triggers_once_for_deduction_modified_discovery_and_discards_full_amount() {
+    use arkham_rules::world::{Card, CardType, Face, Region, RegionShape};
+
+    let setup_case = |study_clues: i32, cover_up_clues: i32| -> RulesSession {
+        let mut session = RulesSession::new();
+        assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+        session.set_interactive_skill_tests(true);
+        let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+        let _ = session
+            .trigger_flow_json(
+                "seq.setup",
+                r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+                "",
+                "inv_roland",
+                1,
+            )
+            .unwrap();
+        let _ = session
+            .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_deduction_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            }])
+            .unwrap();
+
+        let snap = session.snapshot_mut();
+        // Set exact clues on Study
+        if let Some(tok_rid) = snap.region_id_for_place("loc_study", "tokens").cloned() {
+            if let Some(reg) = snap.data.board.regions.get_mut(&tok_rid) {
+                if study_clues > 0 {
+                    reg.token_stacks.insert("clue".into(), study_clues);
+                } else {
+                    reg.token_stacks.remove("clue");
+                }
+            }
+        }
+        // Put Cover Up (`01507`) into Roland's threat area with `cover_up_clues` clues
+        let threat_rid = snap
+            .region_id_for_place("inv_roland", "threat_area")
+            .unwrap()
+            .clone();
+        snap.data.board.cards.insert(
+            "c_coverup_t".into(),
+            Card {
+                id: "c_coverup_t".into(),
+                definition_id: "01507".into(),
+                card_type: CardType::Treachery,
+                owner_id: "inv_roland".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut(&threat_rid)
+            .unwrap()
+            .card_ids
+            .push("c_coverup_t".into());
+        let mut cu_toks = std::collections::BTreeMap::new();
+        if cover_up_clues > 0 {
+            cu_toks.insert("clue".to_string(), cover_up_clues);
+        }
+        snap.data.board.regions.insert(
+            "r_tokens_c_coverup_t".into(),
+            Region {
+                id: "r_tokens_c_coverup_t".into(),
+                host_card_id: "c_coverup_t".into(),
+                place: "tokens".into(),
+                shape: RegionShape::Flat,
+                token_stacks: cu_toks,
+                ..Region::default()
+            },
+        );
+        // Guarantee test success (Intellect 3 + Deduction 1 + 0 >= Shroud 2)
+        snap.data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::numeric("tok_0", 0)];
+        session
+    };
+
+    let run_investigate_with_deduction = |session: &mut RulesSession, trigger_cover_up: bool| -> usize {
+        let pw = match session.open_action_window("inv_roland", 10).unwrap() {
+            InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+            other => panic!("expected PlayerWindow, got {other:?}"),
+        };
+        let commit_pi = match session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: pw.interaction_id,
+                payload: InteractionAnswerPayload::PlayerWindowChoice {
+                    entry_id: Some("basic:investigate:loc_study".into()),
+                },
+            })
+            .unwrap()
+        {
+            InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+            other => panic!("expected ST.2 commit_cards, got {other:?}"),
+        };
+        assert_eq!(commit_pi.prompt, "commit_cards");
+        let mut step = session
+            .submit_interaction(InteractionAnswer {
+                interaction_id: commit_pi.interaction_id,
+                payload: InteractionAnswerPayload::PickedEntities {
+                    entity_ids: vec!["c_deduction_1".into()],
+                },
+            })
+            .unwrap();
+        let mut cover_up_prompts = 0usize;
+        while let InteractionStepDto::NeedInteraction { interaction, .. } = step {
+            if let InteractionPayload::ResponseWindow { entries, .. } = &interaction.payload {
+                if let Some(cu) = entries.iter().find(|e| e.ability_id == "01507:reaction:0") {
+                    cover_up_prompts += 1;
+                    step = session
+                        .submit_interaction(InteractionAnswer {
+                            interaction_id: interaction.interaction_id,
+                            payload: InteractionAnswerPayload::ResponseWindowChoice {
+                                entry_id: if trigger_cover_up {
+                                    Some(cu.entry_id.clone())
+                                } else {
+                                    None
+                                },
+                            },
+                        })
+                        .unwrap();
+                    continue;
+                }
+            }
+            panic!("unexpected interaction during Deduction + Cover Up: {interaction:?}");
+        }
+        cover_up_prompts
+    };
+
+    // Case 1: Study=2 clues, Cover Up=3 clues, trigger Cover Up -> prompts ONCE, discards 2 clues (3->1), Study stays 2, Roland stays 0!
+    {
+        let mut s = setup_case(2, 3);
+        let prompts = run_investigate_with_deduction(&mut s, true);
+        assert_eq!(prompts, 1, "Cover Up MUST trigger ONCE (not twice!) for Deduction-modified discovery");
+        let vs = s.view_state();
+        assert_eq!(vs.cards["c_coverup_t"].tokens.get("clue").copied().unwrap_or(0), 1, "Cover Up must discard 2 clues (3 -> 1)");
+        assert_eq!(vs.locations.iter().find(|l| l.card_id == "loc_study").unwrap().clues, 2, "Study clues must remain untouched (2)");
+        assert_eq!(vs.investigators[0].clues, 0, "Roland must discover 0 clues when replaced by Cover Up");
+    }
+
+    // Case 2: Study=2 clues, Cover Up=3 clues, PASS Cover Up -> prompts ONCE, Roland discovers 2 clues (Study 2->0, Roland 0->2)!
+    {
+        let mut s = setup_case(2, 3);
+        let prompts = run_investigate_with_deduction(&mut s, false);
+        assert_eq!(prompts, 1, "Cover Up MUST offer ONCE when passed");
+        let vs = s.view_state();
+        assert_eq!(vs.cards["c_coverup_t"].tokens.get("clue").copied().unwrap_or(0), 3, "Cover Up stays at 3 clues when passed");
+        assert_eq!(vs.locations.iter().find(|l| l.card_id == "loc_study").unwrap().clues, 0);
+        assert_eq!(vs.investigators[0].clues, 2, "Roland discovers both clues in one batch");
+    }
+
+    // Case 3: Study=1 clue left, Cover Up=3 clues, trigger Cover Up -> prompts ONCE, capped at 1 clue (3->2), Study stays 1!
+    {
+        let mut s = setup_case(1, 3);
+        let prompts = run_investigate_with_deduction(&mut s, true);
+        assert_eq!(prompts, 1, "Cover Up triggers ONCE on 1-clue location with Deduction");
+        let vs = s.view_state();
+        assert_eq!(vs.cards["c_coverup_t"].tokens.get("clue").copied().unwrap_or(0), 2, "Cover Up capped at 1 available clue on Study (3 -> 2)");
+        assert_eq!(vs.locations.iter().find(|l| l.card_id == "loc_study").unwrap().clues, 1);
+        assert_eq!(vs.investigators[0].clues, 0);
+    }
+
+    // Case 4: Study=2 clues, Cover Up=1 clue left, trigger Cover Up -> prompts ONCE, discards remaining 1 clue (1->0), Study stays 2!
+    {
+        let mut s = setup_case(2, 1);
+        let prompts = run_investigate_with_deduction(&mut s, true);
+        assert_eq!(prompts, 1, "Cover Up triggers ONCE even when fewer clues remain on Cover Up than discovered");
+        let vs = s.view_state();
+        assert_eq!(vs.cards["c_coverup_t"].tokens.get("clue").copied().unwrap_or(0), 0, "Cover Up discards its remaining 1 clue (1 -> 0)");
+        assert_eq!(vs.locations.iter().find(|l| l.card_id == "loc_study").unwrap().clues, 2);
+        assert_eq!(vs.investigators[0].clues, 0);
+    }
+
+    // Case 5: Study=0 clues, Cover Up=3 clues -> Cover Up MUST NOT trigger at all!
+    {
+        let mut s = setup_case(0, 3);
+        let prompts = run_investigate_with_deduction(&mut s, true);
+        assert_eq!(prompts, 0, "Cover Up MUST NOT trigger when location has 0 clues");
+        let vs = s.view_state();
+        assert_eq!(vs.cards["c_coverup_t"].tokens.get("clue").copied().unwrap_or(0), 3);
+    }
+}

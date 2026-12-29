@@ -3350,10 +3350,13 @@ card "01539" {
     when success
       && test_kind == investigation
     effects {
-      seq.effect.discover_clue(
-        amount: 1,
-        investigator: performing,
-        location: step.location
+      register(
+        bearer: performing,
+        lifetime: duration,
+        duration: this_skill_test,
+        plan_kind: discover_clue_amount,
+        op: add,
+        value: 1
       )
     }
   }
@@ -4323,11 +4326,13 @@ card "01507" {
 
     when step.investigator == controller
       && step.location == controller.location
+      && step.amount >= 1
+      && source.clues >= 1
     effects {
       seq.replace.instead(target_kind: discover_clue, sequence: current) {
         transfer_marker(
           kind: clue,
-          amount: 1,
+          amount: step.amount,
           from: source,
           to: "$supply"
         )
