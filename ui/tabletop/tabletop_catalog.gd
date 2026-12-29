@@ -523,6 +523,7 @@ const PROMPT_LABELS: Dictionary = {
 	"assign_horror": "分配恐惧",
 	"assign_damage": "分配伤害",
 	"deal_shares": "分配伤害 / 恐惧",
+	"cancel_shares": "选择取消伤害 / 恐惧",
 	"clue_shares": "分摊线索",
 	"pay_contrib": "共付资源分摊",
 	"slot_exact_cover": "槽位超占 · 选择弃置支援",
@@ -604,6 +605,9 @@ const RESOURCE_LABELS: Dictionary = {
 	"resource": "资源",
 	"ammo": "子弹",
 	"doom": "毁灭",
+	"cancel_damage": "取消伤害",
+	"cancel_horror": "取消恐惧",
+	"cancel_shares": "取消伤害/恐惧",
 	"cancel_damage_horror": "取消伤害/恐惧",
 }
 

@@ -1922,21 +1922,42 @@ impl IrExecState {
             };
 
             if mode_assign {
-                // If assigning cancel shares against a pending `ApplyDealLegs`, cap each target by its leg amount!
-                let pending_leg_caps: BTreeMap<String, u32> = self
+                // If assigning cancel shares against a pending `ApplyDealLegs`, cap each target by its leg amount
+                // and preserve exact `damage` vs `horror` resource_kind for UI icons & colors!
+                let pending_deal_info: Option<(Affliction, BTreeMap<String, u32>)> = self
                     .frames
                     .iter()
                     .rev()
                     .find_map(|f| match f {
-                        IrFrame::ApplyDealLegs { legs, .. } => Some(
+                        IrFrame::ApplyDealLegs { kind, legs, .. } => Some((
+                            *kind,
                             legs.iter()
                                 .filter(|(_, a)| *a > 0)
                                 .map(|(tid, a)| (tid.clone(), *a as u32))
                                 .collect(),
-                        ),
+                        )),
                         _ => None,
-                    })
+                    });
+                let pending_leg_caps: BTreeMap<String, u32> = pending_deal_info
+                    .as_ref()
+                    .map(|(_, m)| m.clone())
                     .unwrap_or_default();
+                let resource_kind = match sel.bind_key.as_str() {
+                    "cancel_shares" => match pending_deal_info.as_ref().map(|(k, _)| *k) {
+                        Some(Affliction::Horror) => "cancel_horror".to_string(),
+                        Some(Affliction::Damage) => "cancel_damage".to_string(),
+                        None => "cancel_shares".to_string(),
+                    },
+                    "deal_shares" => self
+                        .env
+                        .step_env
+                        .get("kind")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("deal_shares")
+                        .to_string(),
+                    "clue_shares" => "clue".to_string(),
+                    other => other.to_string(),
+                };
                 let targets: Vec<AssignTargetDto> = cand_ids
                     .into_iter()
                     .map(|tid| {
@@ -1961,7 +1982,7 @@ impl IrExecState {
                     deadline_ms: None,
                     always_prompt: false,
                     payload: InteractionPayload::AssignAmounts {
-                        resource_kind: sel.bind_key.clone(),
+                        resource_kind,
                         targets,
                         quantity: qty,
                         optional: sel.optional,

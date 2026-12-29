@@ -1268,6 +1268,20 @@ func _refresh_skill_test_equation() -> void:
 # Case D: Assign Damage / Horror / Clues Modal (Visual Soak Portraits!)
 # =============================================================================
 
+func _assign_visual_kind(prompt: String, res_kind: String) -> String:
+	var rk: String = res_kind.strip_edges().to_lower()
+	var pr: String = prompt.strip_edges().to_lower()
+	if rk.contains("horror") or rk.contains("sanity") or pr.contains("horror"):
+		return "horror"
+	if rk.contains("damage") or rk.contains("health") or pr.contains("damage"):
+		return "damage"
+	if rk.contains("clue") or pr.contains("clue"):
+		return "clue"
+	if rk.contains("resource") or rk.contains("pay") or pr.contains("pay"):
+		return "resource"
+	return ""
+
+
 func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	_modal_panel.custom_minimum_size = Vector2(680, 0)
 	_assign_values.clear()
@@ -1277,23 +1291,79 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	_assign_dec_buttons.clear()
 
 	var res_kind: String = str(payload.get("resource_kind", ""))
-	var res_zh: String = TabletopCatalog.resource_label(res_kind)
+	var vkind: String = _assign_visual_kind(prompt, res_kind)
+	var res_zh: String = TabletopCatalog.resource_label(res_kind if res_kind != "" else vkind)
 	var targets: Array = payload.get("targets", []) as Array
 	var optional: bool = bool(payload.get("optional", false))
 	var bounds: Vector2i = _quantity_bounds(payload.get("quantity", {}), 999)
 	var min_total: int = bounds.x
 	var max_total: int = bounds.y
 
+	# Distinct visual theme per resource kind (Horror = Indigo-Blue, Damage = Crimson-Red, Clue = Teal, Resource = Gold)
+	var accent_border: Color = Color(0.90, 0.74, 0.36, 0.96)
+	var cap_badge_bg: Color = Color(0.34, 0.24, 0.10, 0.94)
+	var val_col: Color = Color(0.98, 0.86, 0.48)
+	var inc_bg: Color = Color(0.40, 0.28, 0.10)
+	var inc_bd: Color = Color(0.92, 0.76, 0.36)
+	var dec_bd: Color = Color(0.54, 0.50, 0.42)
+	var halo_bg: Color = Color(0.22, 0.17, 0.08, 0.94)
+	var halo_bd: Color = Color(0.86, 0.70, 0.34, 0.88)
+	match vkind:
+		"horror":
+			accent_border = Color(0.54, 0.64, 0.98, 0.96)
+			cap_badge_bg = Color(0.14, 0.18, 0.44, 0.95)
+			val_col = Color(0.78, 0.84, 1.0)
+			inc_bg = Color(0.18, 0.24, 0.56)
+			inc_bd = Color(0.56, 0.66, 0.98)
+			dec_bd = Color(0.40, 0.46, 0.74)
+			halo_bg = Color(0.12, 0.16, 0.36, 0.95)
+			halo_bd = Color(0.52, 0.62, 0.96, 0.90)
+		"damage":
+			accent_border = Color(0.92, 0.42, 0.38, 0.96)
+			cap_badge_bg = Color(0.46, 0.14, 0.18, 0.95)
+			val_col = Color(1.0, 0.60, 0.54)
+			inc_bg = Color(0.48, 0.16, 0.18)
+			inc_bd = Color(0.94, 0.44, 0.40)
+			dec_bd = Color(0.60, 0.40, 0.42)
+			halo_bg = Color(0.30, 0.10, 0.12, 0.95)
+			halo_bd = Color(0.92, 0.42, 0.38, 0.90)
+		"clue":
+			accent_border = Color(0.38, 0.86, 0.68, 0.96)
+			cap_badge_bg = Color(0.10, 0.30, 0.24, 0.95)
+			val_col = Color(0.62, 0.96, 0.82)
+			inc_bg = Color(0.14, 0.38, 0.30)
+			inc_bd = Color(0.42, 0.88, 0.72)
+			dec_bd = Color(0.36, 0.56, 0.50)
+			halo_bg = Color(0.08, 0.24, 0.18, 0.95)
+			halo_bd = Color(0.42, 0.88, 0.70, 0.90)
+
+	if _default_panel_style != null:
+		var themed_panel: StyleBoxFlat = _default_panel_style.duplicate() as StyleBoxFlat
+		themed_panel.border_color = accent_border
+		_modal_panel.add_theme_stylebox_override("panel", themed_panel)
+
+	var badge_title: String = "数值分摊"
 	_build_header_strip(
-		"数值分摊",
+		badge_title,
 		TabletopCatalog.prompt_label(prompt),
 		"使用各卡牌下方的「- / +」按钮分配 %s，或点击「一键默认分配」。" % res_zh
 	)
 
+	var status_row: HBoxContainer = HBoxContainer.new()
+	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_row.add_theme_constant_override("separation", 8)
+	_modal_vbox.add_child(status_row)
+
+	var header_tok_tex: Texture2D = TabletopAssets.token(vkind) if vkind != "" else null
+	if header_tok_tex != null:
+		status_row.add_child(TabletopAssets.make_icon_rect(header_tok_tex, Vector2(24, 24)))
+	elif vkind != "" and ArkhamIcons.has_icon(vkind):
+		status_row.add_child(ArkhamIcons.make_icon_label(vkind, 20, val_col))
+
 	_assign_status_label = Label.new()
 	_assign_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_assign_status_label.add_theme_font_size_override("font_size", 14)
-	_modal_vbox.add_child(_assign_status_label)
+	status_row.add_child(_assign_status_label)
 
 	var cards_row: HFlowContainer = HFlowContainer.new()
 	cards_row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1328,13 +1398,17 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		cw.setup(tid, def_id, _art_cache, csize, false, true)
 		var cap_tag: String = "最多 %d" % max_amt
 		if max_amt < 0:
-			var max_stat: int = TabletopCatalog.card_sanity(def_id) if res_kind == "horror" else TabletopCatalog.card_health(def_id)
-			var cur_tok: int = int(ctoks.get("horror" if res_kind == "horror" else "damage", 0))
-			if max_stat > 0:
-				cap_tag = ("神智 %d/%d" if res_kind == "horror" else "生命 %d/%d") % [maxi(0, max_stat - cur_tok), max_stat]
+			if vkind == "horror":
+				var max_san: int = TabletopCatalog.card_sanity(def_id)
+				var cur_hor: int = int(ctoks.get("horror", 0))
+				cap_tag = ("神智 %d/%d" % [maxi(0, max_san - cur_hor), max_san]) if max_san > 0 else "调查员承受"
+			elif vkind == "damage":
+				var max_hp: int = TabletopCatalog.card_health(def_id)
+				var cur_dmg: int = int(ctoks.get("damage", 0))
+				cap_tag = ("生命 %d/%d" % [maxi(0, max_hp - cur_dmg), max_hp]) if max_hp > 0 else "调查员承受"
 			else:
-				cap_tag = "调查员承受"
-		cw.set_corner_badges("", Color.TRANSPARENT, cap_tag, Color(0.46, 0.16, 0.22, 0.94))
+				cap_tag = "无上限"
+		cw.set_corner_badges("", Color.TRANSPARENT, cap_tag, cap_badge_bg, "", vkind)
 		cw.set_physical_tokens(ctoks)
 		_wire_card_hover(cw)
 
@@ -1343,30 +1417,47 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		ctrl_row.add_theme_constant_override("separation", 8)
 		col.add_child(ctrl_row)
 
-		var dec_btn: Button = _styled_button(" − ", Color(0.22, 0.24, 0.30), Color(0.50, 0.54, 0.64))
+		var dec_btn: Button = _styled_button(" − ", Color(0.18, 0.20, 0.28), dec_bd)
 		dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(dec_btn)
 		_assign_dec_buttons[tid] = dec_btn
 
-		var kind_icon_name: String = "damage" if res_kind == "damage" else ("horror" if res_kind == "horror" else ("clue" if res_kind == "clue" else ""))
-		if kind_icon_name != "":
-			var tok_tex: Texture2D = TabletopAssets.token(kind_icon_name)
+		# Themed counter badge pairing the exact token icon (horror brain / damage heart / clue / resource) with the value
+		var val_pill: PanelContainer = PanelContainer.new()
+		var vp_style: StyleBoxFlat = StyleBoxFlat.new()
+		vp_style.bg_color = halo_bg
+		vp_style.border_color = halo_bd
+		vp_style.set_border_width_all(1)
+		vp_style.set_corner_radius_all(8)
+		vp_style.content_margin_left = 8
+		vp_style.content_margin_right = 10
+		vp_style.content_margin_top = 3
+		vp_style.content_margin_bottom = 3
+		val_pill.add_theme_stylebox_override("panel", vp_style)
+		ctrl_row.add_child(val_pill)
+
+		var vp_row: HBoxContainer = HBoxContainer.new()
+		vp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		vp_row.add_theme_constant_override("separation", 6)
+		val_pill.add_child(vp_row)
+
+		if vkind != "":
+			var tok_tex: Texture2D = TabletopAssets.token(vkind)
 			if tok_tex != null:
-				ctrl_row.add_child(TabletopAssets.make_icon_rect(tok_tex, Vector2(22, 22)))
-			else:
-				var ic_col: Color = Color(0.98, 0.56, 0.50) if res_kind == "damage" else Color(0.76, 0.60, 0.98)
-				ctrl_row.add_child(ArkhamIcons.make_icon_label(kind_icon_name, 18, ic_col))
+				vp_row.add_child(TabletopAssets.make_icon_rect(tok_tex, Vector2(26, 26)))
+			elif ArkhamIcons.has_icon(vkind):
+				vp_row.add_child(ArkhamIcons.make_icon_label(vkind, 20, val_col))
 
 		var val_lbl: Label = Label.new()
-		val_lbl.custom_minimum_size = Vector2(38, 0)
+		val_lbl.custom_minimum_size = Vector2(26, 0)
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		val_lbl.add_theme_font_size_override("font_size", 18)
-		val_lbl.modulate = Color(0.98, 0.56, 0.50) if res_kind == "damage" else Color(0.76, 0.60, 0.98)
+		val_lbl.modulate = val_col
 		val_lbl.text = str(min_amt)
-		ctrl_row.add_child(val_lbl)
+		vp_row.add_child(val_lbl)
 		_assign_value_labels[tid] = val_lbl
 
-		var inc_btn: Button = _styled_button(" + ", Color(0.48, 0.18, 0.20), Color(0.92, 0.44, 0.42))
+		var inc_btn: Button = _styled_button(" + ", inc_bg, inc_bd)
 		inc_btn.pressed.connect(_adjust_assign.bind(tid, 1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(inc_btn)
 		_assign_inc_buttons[tid] = inc_btn
