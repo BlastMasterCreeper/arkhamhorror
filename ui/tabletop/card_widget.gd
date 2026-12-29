@@ -153,6 +153,118 @@ func set_corner_badges(
 		_top_right_badge.visible = false
 
 
+func set_physical_tokens(tokens: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	for ch: Node in _bottom_badges.get_children():
+		_bottom_badges.remove_child(ch)
+		ch.queue_free()
+	if tokens.is_empty():
+		return
+
+	var compact: bool = size.x <= 92.0
+	var icon_px: int = 18 if compact else 23
+	var font_px: int = 11 if compact else 13
+	_bottom_badges.offset_top = (-50 if compact else -56) if show_zh_ribbon else (-30 if compact else -36)
+	_bottom_badges.offset_bottom = (-24 if show_zh_ribbon else -4)
+
+	var order: Array[String] = ["clue", "doom", "damage", "horror", "resource", "ammo", "supply", "charge", "secret"]
+	var keys_to_show: Array[String] = []
+	for k: String in order:
+		if int(tokens.get(k, 0)) > 0:
+			keys_to_show.append(k)
+	for raw_k: Variant in tokens.keys():
+		var ks: String = str(raw_k)
+		if not keys_to_show.has(ks) and int(tokens[raw_k]) > 0:
+			keys_to_show.append(ks)
+
+	for ks: String in keys_to_show:
+		var amt: int = int(tokens.get(ks, 0))
+		if amt <= 0:
+			continue
+		var bg: Color = Color(0.06, 0.08, 0.11, 0.92)
+		var bd: Color = Color(0.76, 0.66, 0.42, 0.96)
+		var fg: Color = Color(0.98, 0.96, 0.90)
+		var tok_tex: Texture2D = TabletopAssets.token(ks)
+		var count_txt: String = "×%d" % amt if not compact else "%d" % amt
+		match ks:
+			"clue":
+				bg = Color(0.08, 0.22, 0.14, 0.94)
+				bd = Color(0.56, 0.88, 0.56, 0.98)
+				fg = Color(0.90, 0.98, 0.86)
+			"doom":
+				bg = Color(0.28, 0.06, 0.10, 0.95)
+				bd = Color(0.94, 0.34, 0.40, 0.98)
+				fg = Color(0.99, 0.84, 0.84)
+			"damage":
+				bg = Color(0.32, 0.08, 0.09, 0.95)
+				bd = Color(0.96, 0.40, 0.36, 0.98)
+				fg = Color(0.99, 0.88, 0.86)
+			"horror":
+				bg = Color(0.11, 0.14, 0.32, 0.95)
+				bd = Color(0.56, 0.64, 0.96, 0.98)
+				fg = Color(0.88, 0.92, 0.99)
+			"resource":
+				bg = Color(0.24, 0.17, 0.08, 0.94)
+				bd = Color(0.90, 0.72, 0.34, 0.98)
+				fg = Color(0.99, 0.92, 0.72)
+			"ammo":
+				tok_tex = TabletopAssets.token("resource")
+				bg = Color(0.26, 0.18, 0.08, 0.94)
+				bd = Color(0.92, 0.74, 0.34, 0.96)
+				count_txt = ("弹%d" if compact else "弹药 %d") % amt
+			"supply":
+				tok_tex = TabletopAssets.token("resource")
+				bg = Color(0.24, 0.18, 0.09, 0.94)
+				bd = Color(0.88, 0.72, 0.36, 0.96)
+				count_txt = ("补%d" if compact else "补给 %d") % amt
+			"charge":
+				tok_tex = TabletopAssets.token("resource")
+				bg = Color(0.18, 0.12, 0.30, 0.94)
+				bd = Color(0.76, 0.54, 0.96, 0.96)
+				count_txt = ("充%d" if compact else "充能 %d") % amt
+			"secret":
+				tok_tex = TabletopAssets.token("resource")
+				bg = Color(0.22, 0.18, 0.10, 0.94)
+				bd = Color(0.88, 0.76, 0.42, 0.96)
+				count_txt = ("密%d" if compact else "秘密 %d") % amt
+			_:
+				count_txt = "%s %d" % [TabletopCatalog.resource_label(ks), amt]
+
+		var pill: PanelContainer = PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ps: StyleBoxFlat = StyleBoxFlat.new()
+		ps.bg_color = bg
+		ps.border_color = bd
+		ps.set_border_width_all(1)
+		ps.set_corner_radius_all(11 if not compact else 9)
+		ps.shadow_size = 6
+		ps.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+		ps.content_margin_left = 4 if compact else 6
+		ps.content_margin_right = 5 if compact else 7
+		ps.content_margin_top = 1 if compact else 2
+		ps.content_margin_bottom = 1 if compact else 2
+		pill.add_theme_stylebox_override("panel", ps)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 3 if compact else 4)
+		pill.add_child(row)
+
+		if tok_tex != null:
+			var tr: TextureRect = TabletopAssets.make_icon_rect(tok_tex, Vector2(icon_px, icon_px))
+			row.add_child(tr)
+
+		var lbl: Label = Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.text = count_txt
+		lbl.add_theme_font_size_override("font_size", font_px)
+		lbl.modulate = fg
+		row.add_child(lbl)
+		_bottom_badges.add_child(pill)
+
+
 func set_bottom_tokens(badges: Array[Dictionary]) -> void:
 	if not is_inside_tree():
 		return

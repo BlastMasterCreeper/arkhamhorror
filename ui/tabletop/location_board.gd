@@ -267,25 +267,21 @@ func _rebuild_board() -> void:
 			tl_txt = ("隐藏 %d (+2雾)" % eff_shroud) if has_fog else ("隐藏 %d" % shroud)
 		elif not revealed:
 			tl_txt = "未揭示"
-		var tr_txt: String = ("%d" % clues) if clues > 0 else ""
 		cw.set_corner_badges(
 			tl_txt,
 			Color(0.38, 0.24, 0.52, 0.96) if has_fog else Color(0.16, 0.19, 0.26, 0.94),
-			tr_txt,
-			Color(0.12, 0.40, 0.32, 0.96),
 			"",
-			"clue" if clues > 0 else ""
+			Color.TRANSPARENT
 		)
 
-		var tok_badges: Array[Dictionary] = []
+		# Display ALL physical tokens on this Location directly on the card face (clues, doom, resources, etc.)
+		var loc_cinfo: Dictionary = cards_dict.get(lid, {}) as Dictionary
+		var loc_tokens: Dictionary = (loc_cinfo.get("tokens", {}) as Dictionary).duplicate()
+		if clues > 0:
+			loc_tokens["clue"] = clues
 		if doom > 0:
-			tok_badges.append({
-				"icon": "doom",
-				"text": "毁灭 %d" % doom,
-				"bg": Color(0.46, 0.14, 0.24, 0.95),
-				"border": Color(0.92, 0.42, 0.56),
-			})
-		cw.set_bottom_tokens(tok_badges)
+			loc_tokens["doom"] = doom
+		cw.set_physical_tokens(loc_tokens)
 
 		# Integrated footer action pills (never hang outside or collide!)
 		var act_pills: Array[Dictionary] = []
@@ -384,14 +380,15 @@ func _rebuild_board() -> void:
 			var e_acts: Array[Dictionary] = []
 			if is_enemy:
 				var max_hp: int = TabletopCatalog.card_health(odef)
+				var rem_hp: int = maxi(0, max_hp - odmg)
 				ow.set_corner_badges(
 					"",
-					Color(0.56, 0.14, 0.16, 0.96),
-					("%d/%d" % [odmg, max_hp]) if max_hp > 0 else "",
-					Color(0.58, 0.16, 0.16, 0.96),
-					"skull",
-					"damage" if max_hp > 0 else ""
+					Color(0.42, 0.12, 0.14, 0.96),
+					("HP %d/%d" % [rem_hp, max_hp]) if max_hp > 0 else "",
+					Color(0.48, 0.14, 0.16, 0.96),
+					"skull"
 				)
+				ow.set_physical_tokens(otoks)
 				var fight_eid: String = "basic:fight:%s" % oid
 				var eng_eid: String = "basic:engage:%s" % oid
 				if active_pi_id != "" and enabled_entries.has(fight_eid):
@@ -400,6 +397,9 @@ func _rebuild_board() -> void:
 					e_acts.append({"entry_id": eng_eid, "label": "交战", "bg": Color(0.48, 0.36, 0.16, 0.96)})
 			elif otype == "treachery":
 				ow.set_corner_badges("⚠", Color(0.42, 0.20, 0.54, 0.96), "", Color.TRANSPARENT)
+				ow.set_physical_tokens(otoks)
+			else:
+				ow.set_physical_tokens(otoks)
 
 			if not e_acts.is_empty():
 				var e_row: HBoxContainer = HBoxContainer.new()

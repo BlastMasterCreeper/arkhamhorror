@@ -1006,35 +1006,44 @@ func _render_story_dock() -> void:
 	var enabled_map: Dictionary = _enabled_window_entries()
 	var pi_id: String = _active_player_window_id()
 
-	# Agenda Card Slot (210x138 — zero overhanging buttons!)
+	# Agenda Card Slot (210x138 — plain text threshold only, physical doom tokens rendered ON card when doom > 0!)
 	if agenda_id != "" and cards_dict.has(agenda_id):
 		var ainfo: Dictionary = cards_dict[agenda_id] as Dictionary
 		var adef: String = str(ainfo.get("definition_id", "01105"))
 		var atoks: Dictionary = ainfo.get("tokens", {}) as Dictionary
 		var doom: int = int(atoks.get("doom", 0))
 		var thresh: int = TabletopCatalog.doom_threshold(adef)
+		var total_doom: int = 0
+		for cid_k: Variant in cards_dict.keys():
+			var c_map: Dictionary = cards_dict[cid_k] as Dictionary
+			var c_pl: String = str(c_map.get("place", ""))
+			if c_pl in ["play", "play_area", "locations", "on", "at", "location", "threat_area", "agenda_deck", "act_deck", ""]:
+				total_doom += int((c_map.get("tokens", {}) as Dictionary).get("doom", 0))
+		total_doom = maxi(total_doom, doom)
 
 		var cw: CardWidget = CardWidget.new()
 		cw.hover_scale = 1.03
 		_agenda_host.add_child(cw)
 		cw.setup(agenda_id, adef, _art_cache, Vector2(210, 138), false, true)
 		_rendered_card_widgets[agenda_id] = cw
-		var danger: bool = thresh > 0 and doom >= thresh - 1
+		var danger: bool = thresh > 0 and total_doom >= thresh - 1
 		cw.set_visual_flags(danger, Color(0.94, 0.30, 0.44), false, false)
+		var thresh_txt: String = ("阈值 %d/%d" % [total_doom, thresh]) if thresh > 0 else ("毁灭 %d" % total_doom)
 		cw.set_corner_badges(
 			"密谋",
 			Color(0.36, 0.14, 0.22, 0.94),
-			("%d / %d" % [doom, thresh]) if thresh > 0 else ("%d" % doom),
-			Color(0.50, 0.14, 0.22, 0.96),
-			"",
-			"doom"
+			thresh_txt,
+			Color(0.46, 0.16, 0.24, 0.96)
 		)
+		# Physical doom tokens actually placed ON Agenda appear on the card face ONLY when > 0
+		cw.set_physical_tokens(atoks)
 		_wire_card_hover(cw)
 
-	# Act Card Slot (210x138 + integrated footer button inside VBoxContainer when advanceable!)
+	# Act Card Slot (210x138 — plain text clue threshold only, NO clue token icon on threshold!)
 	if act_id != "" and cards_dict.has(act_id):
 		var cinfo: Dictionary = cards_dict[act_id] as Dictionary
 		var cdef: String = str(cinfo.get("definition_id", "01108"))
+		var ctoks: Dictionary = cinfo.get("tokens", {}) as Dictionary
 		var inv_clues: int = 0
 		var invs: Array = _view_state.get("investigators", []) as Array
 		if not invs.is_empty() and invs[0] is Dictionary:
@@ -1049,15 +1058,14 @@ func _render_story_dock() -> void:
 		cw.setup(act_id, cdef, _art_cache, Vector2(210, 138), false, true)
 		_rendered_card_widgets[act_id] = cw
 		cw.set_visual_flags(can_adv, Color(0.98, 0.84, 0.32), false, false)
-		var progress_tag: String = ("%d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
+		var progress_tag: String = ("线索需求 %d/%d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
 		cw.set_corner_badges(
 			"场景",
 			Color(0.14, 0.28, 0.42, 0.94),
 			progress_tag,
-			Color(0.14, 0.40, 0.32, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98),
-			"",
-			"clue" if clue_req > 0 else ""
+			Color(0.16, 0.32, 0.44, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98)
 		)
+		cw.set_physical_tokens(ctoks)
 		if can_adv:
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, adv_eid))
 			var adv_btn: Button = _make_hud_btn("✦ 推进当前场景！", Color(0.64, 0.46, 0.12), Color(0.98, 0.84, 0.34))
@@ -1167,29 +1175,8 @@ func _render_player_cockpit() -> void:
 			_rendered_card_widgets[cid] = cw
 			cw.set_visual_flags(can_act, Color(0.98, 0.78, 0.32), false, exh)
 
-			var ammo: int = int(toks.get("ammo", 0))
-			var sup: int = int(toks.get("supply", 0))
-			var chg: int = int(toks.get("charge", 0))
-			var admg: int = int(toks.get("damage", 0))
-			var ahor: int = int(toks.get("horror", 0))
-			var tr_tag: String = ""
-			if ammo > 0:
-				tr_tag = "[bullet]%d" % ammo
-			elif sup > 0:
-				tr_tag = "补%d" % sup
-			elif chg > 0:
-				tr_tag = "充%d" % chg
-			var tl_icon: String = ""
-			var tl_tag: String = ""
-			if admg > 0 and ahor > 0:
-				tl_tag = "[damage]%d[horror]%d" % [admg, ahor]
-			elif admg > 0:
-				tl_icon = "damage"
-				tl_tag = "%d" % admg
-			elif ahor > 0:
-				tl_icon = "horror"
-				tl_tag = "%d" % ahor
-			cw.set_corner_badges(tl_tag, Color(0.46, 0.16, 0.18, 0.94), tr_tag, Color(0.56, 0.42, 0.12, 0.96), tl_icon)
+			cw.set_corner_badges("", Color.TRANSPARENT, "", Color.TRANSPARENT)
+			cw.set_physical_tokens(toks)
 
 			if can_act:
 				var first_eid: String = activate_eids[0]
@@ -1249,14 +1236,15 @@ func _render_player_cockpit() -> void:
 			ew.setup(eid, edef, _art_cache, Vector2(80, 104), false, true)
 			_rendered_card_widgets[eid] = ew
 			ew.set_visual_flags(not eexh, Color(0.96, 0.32, 0.28), false, eexh)
+			var rem_hp: int = maxi(0, emax - edmg)
 			ew.set_corner_badges(
 				"",
-				Color(0.56, 0.14, 0.16, 0.96),
-				("%d/%d" % [edmg, emax]) if emax > 0 else "",
-				Color(0.62, 0.16, 0.16, 0.96),
-				"skull",
-				"damage" if emax > 0 else ""
+				Color(0.42, 0.12, 0.14, 0.96),
+				("HP %d/%d" % [rem_hp, emax]) if emax > 0 else "",
+				Color(0.48, 0.14, 0.16, 0.96),
+				"skull"
 			)
+			ew.set_physical_tokens(etoks)
 
 			var fight_eid: String = "basic:fight:%s" % eid
 			var evade_eid: String = "basic:evade:%s" % eid
@@ -1284,8 +1272,6 @@ func _render_player_cockpit() -> void:
 			var tinfo: Dictionary = cards_dict.get(tid, {}) as Dictionary
 			var tdef: String = str(tinfo.get("definition_id", ""))
 			var ttoks: Dictionary = tinfo.get("tokens", {}) as Dictionary
-			var t_clues: int = int(ttoks.get("clue", 0))
-			var t_doom: int = int(ttoks.get("doom", 0))
 			var t_acts: Array[String] = _find_all_activate_entries_for_card(tid, enabled_map)
 
 			var slot_v: VBoxContainer = VBoxContainer.new()
@@ -1299,15 +1285,8 @@ func _render_player_cockpit() -> void:
 			tw_card.setup(tid, tdef, _art_cache, Vector2(80, 104), false, true)
 			_rendered_card_widgets[tid] = tw_card
 			tw_card.set_visual_flags(true, Color(0.76, 0.36, 0.86), false, false)
-			var tr_t: String = ""
-			var tr_t_ic: String = ""
-			if t_clues > 0:
-				tr_t_ic = "clue"
-				tr_t = "%d" % t_clues
-			elif t_doom > 0:
-				tr_t_ic = "doom"
-				tr_t = "%d" % t_doom
-			tw_card.set_corner_badges("⚠", Color(0.46, 0.16, 0.56, 0.96), tr_t, Color(0.16, 0.40, 0.34, 0.96), "", tr_t_ic)
+			tw_card.set_corner_badges("⚠", Color(0.46, 0.16, 0.56, 0.96), "", Color.TRANSPARENT)
+			tw_card.set_physical_tokens(ttoks)
 
 			if pi_id != "" and not t_acts.is_empty():
 				var first_t: String = t_acts[0]
