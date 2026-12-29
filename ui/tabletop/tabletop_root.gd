@@ -606,6 +606,10 @@ func _build_tabletop_ui() -> void:
 	_interaction_panel.bind_art_cache(_art_cache)
 	_interaction_panel.answer_submitted.connect(_on_interaction_answer_submitted)
 	_interaction_panel.timeout_requested.connect(_on_interaction_timeout_requested)
+	_interaction_panel.auto_dwell_showcased.connect(func(cid: String) -> void:
+		if _motion_layer != null:
+			_motion_layer.mark_recently_showcased(cid)
+	)
 	_interaction_panel.card_hovered.connect(_on_card_hovered)
 	_interaction_panel.card_unhovered.connect(_on_card_unhovered)
 	_interaction_panel.card_right_clicked_at.connect(_on_card_right_clicked_at)
@@ -869,11 +873,13 @@ func _trigger_deferred_animations(seq: int) -> void:
 	await get_tree().process_frame
 	if seq != _refresh_seq or not is_inside_tree() or _motion_layer == null:
 		return
+	var modal_up: bool = _interaction_panel != null and _interaction_panel.visible
 	_motion_layer.animate_after_refresh(
 		_view_state,
 		_rendered_card_widgets,
 		_collect_zone_anchors(),
-		_location_board.get_standee_node()
+		_location_board.get_standee_node(),
+		modal_up
 	)
 
 
@@ -1758,6 +1764,24 @@ func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Di
 	if not invs_before.is_empty() and invs_before[0] is Dictionary:
 		acts_before = int((invs_before[0] as Dictionary).get("actions_remaining", 0))
 	var ans_eid: Variant = answer_payload.get("entry_id", null)
+	# Record triggered card/reaction so CardMotionLayer highlights in-place resolution with clear dwell!
+	if _motion_layer != null and ans_eid != null and pend_var is Dictionary:
+		var chosen_id: String = str(ans_eid)
+		var p_payload: Variant = (pend_var as Dictionary).get("payload", {})
+		if p_payload is Dictionary:
+			var p_kind: String = str((p_payload as Dictionary).get("kind", ""))
+			if p_kind in ["player_window", "response_window"]:
+				for e_var: Variant in (p_payload as Dictionary).get("entries", []) as Array:
+					if e_var is Dictionary and str((e_var as Dictionary).get("entry_id", "")) == chosen_id:
+						var e_dict: Dictionary = e_var as Dictionary
+						var ecid: String = str(e_dict.get("card_id", ""))
+						if ecid != "" and (p_kind == "response_window" or chosen_id.begins_with("activate:")):
+							var cdict: Dictionary = _view_state.get("cards", {}) as Dictionary
+							var edef: String = str((cdict.get(ecid, {}) as Dictionary).get("definition_id", ""))
+							var elbl: String = TabletopCatalog.card_title(edef, ecid)
+							var cap: String = ("⚡ 响应结算 · %s" if p_kind == "response_window" else "⚡ 能力发动 · %s") % elbl
+							_motion_layer.record_resolving_card(ecid, edef, cap)
+						break
 	var is_end_turn_pass: bool = (
 		prev_prompt == "investigation_action_window"
 		and str(answer_payload.get("kind", "")) == "player_window_choice"
@@ -1806,9 +1830,9 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String, forfeit
 		var p_var: Variant = vs_p.get("pending_interaction", null)
 		var p_name: String = str((p_var as Dictionary).get("prompt", "")) if p_var is Dictionary else ""
 		if p_name.begins_with("encounter_reveal:"):
-			_set_status("遭遇牌已揭示 · 请确认牌面效果后继续", Color(0.96, 0.68, 0.58))
+			_set_status("遭遇牌揭示 · 正在展示牌面并自动结算…", Color(0.96, 0.68, 0.58))
 		elif p_name == "chaos_token_reveal":
-			_set_status("混乱标记已揭示 · 请确认检定结果", Color(0.70, 0.90, 0.98))
+			_set_status("混乱标记揭示 · 正在展示检定结果并自动继续…", Color(0.70, 0.90, 0.98))
 		else:
 			_set_status("等待玩家抉择 · %s" % TabletopCatalog.prompt_label(p_name if p_name != "" else status_tag), Color(0.94, 0.82, 0.46))
 		_refresh_view()
@@ -1983,6 +2007,10 @@ func _compact_test_plain(raw: String, ok: bool) -> String:
 	c = c.replace("混乱", "")
 	c = c.replace("总计 ", "")
 	c = c.replace("难度 ", "")
+	c = c.replace("[elder_sign]", "[旧印]").replace("[eldersign]", "[旧印]")
+	c = c.replace("[auto_fail]", "[触手]").replace("[autofail]", "[触手]")
+	c = c.replace("[skull]", "[骷髅]").replace("[cultist]", "[异教徒]")
+	c = c.replace("[tablet]", "[石板]").replace("[elder_thing]", "[古神]")
 	return icon + c
 
 

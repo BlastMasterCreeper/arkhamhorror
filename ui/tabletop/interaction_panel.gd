@@ -13,6 +13,7 @@ extends Control
 
 signal answer_submitted(interaction_id: String, answer_payload: Dictionary)
 signal timeout_requested()
+signal auto_dwell_showcased(card_id: String)
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal card_unhovered(card_id: String)
 signal card_right_clicked(card_id: String, definition_id: String)
@@ -31,6 +32,18 @@ var _current_request: Dictionary = {}
 var _current_view: Dictionary = {}
 var _deadline_total_sec: float = 0.0
 var _deadline_left_sec: float = 0.0
+
+# Automatic non-click dwell showcase state (Encounter Reveal & Chaos Token Reveal)
+var _auto_dwell_total: float = 0.0
+var _auto_dwell_left: float = 0.0
+var _auto_dwell_option_id: String = ""
+var _auto_dwell_card_id: String = ""
+var _auto_dwell_finishing: bool = false
+var _auto_dwell_bar: ProgressBar = null
+var _auto_dwell_hint: Label = null
+var _auto_dwell_hover_paused: bool = false
+var _auto_dwell_open_mouse: Vector2 = Vector2.ZERO
+var _auto_dwell_mouse_moved: bool = false
 
 # pick_entities state
 var _selected_entities: Array[String] = []
@@ -57,19 +70,33 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _current_request.is_empty():
 		return
+	# Optional keyboard skip (Space/Enter) only if player explicitly presses a key during auto-dwell
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo and kev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-			var prompt: String = str(_current_request.get("prompt", ""))
-			if prompt == "chaos_token_reveal":
-				_emit_answer({"kind": "picked_option", "option_id": "continue"})
-				get_viewport().set_input_as_handled()
-			elif prompt.begins_with("encounter_reveal:"):
-				_emit_answer({"kind": "picked_option", "option_id": "resolve"})
+			if _auto_dwell_total > 0.0 and not _auto_dwell_finishing:
+				_finish_auto_dwell()
 				get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
+	if _auto_dwell_total > 0.0 and not _current_request.is_empty() and not _auto_dwell_finishing:
+		var mpos: Vector2 = get_viewport().get_mouse_position()
+		if not _auto_dwell_mouse_moved and mpos.distance_to(_auto_dwell_open_mouse) > 14.0:
+			_auto_dwell_mouse_moved = true
+		var hovered: bool = _auto_dwell_mouse_moved and _modal_panel != null and _modal_panel.get_global_rect().has_point(mpos)
+		if hovered != _auto_dwell_hover_paused:
+			_auto_dwell_hover_paused = hovered
+			if _auto_dwell_hint != null:
+				_auto_dwell_hint.text = "已暂留阅读 · 移开鼠标后继续自动结算" if hovered else "展示滞留中 · 即将自动继续（移动鼠标悬停可暂留）"
+				_auto_dwell_hint.modulate = Color(0.96, 0.84, 0.44) if hovered else Color(0.70, 0.78, 0.86)
+		if not _auto_dwell_hover_paused:
+			_auto_dwell_left = maxf(0.0, _auto_dwell_left - delta)
+			if _auto_dwell_bar != null:
+				_auto_dwell_bar.value = (_auto_dwell_left / _auto_dwell_total) * 100.0
+			if _auto_dwell_left <= 0.0:
+				_finish_auto_dwell()
+		return
 	if _deadline_total_sec <= 0.0 or _current_request.is_empty():
 		return
 	_deadline_left_sec = maxf(0.0, _deadline_left_sec - delta)
@@ -78,6 +105,30 @@ func _process(delta: float) -> void:
 	if _deadline_left_sec <= 0.0:
 		_deadline_total_sec = 0.0
 		timeout_requested.emit()
+
+
+func _finish_auto_dwell() -> void:
+	if _auto_dwell_finishing or _auto_dwell_option_id == "":
+		return
+	_auto_dwell_finishing = true
+	var opt_id: String = _auto_dwell_option_id
+	var cid: String = _auto_dwell_card_id
+	var iid: String = str(_current_request.get("interaction_id", ""))
+	if cid != "":
+		auto_dwell_showcased.emit(cid)
+	var tw: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(_modal_panel, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(_modal_panel):
+			_modal_panel.modulate.a = 1.0
+		_auto_dwell_total = 0.0
+		_auto_dwell_left = 0.0
+		_auto_dwell_option_id = ""
+		_auto_dwell_card_id = ""
+		_auto_dwell_finishing = false
+		if iid != "" and str(_current_request.get("interaction_id", "")) == iid:
+			answer_submitted.emit(iid, {"kind": "picked_option", "option_id": opt_id})
+	)
 
 
 func bind_art_cache(cache: CardArtCache) -> void:
@@ -113,6 +164,18 @@ func clear_request() -> void:
 	_current_request = {}
 	_deadline_total_sec = 0.0
 	_deadline_left_sec = 0.0
+	_auto_dwell_total = 0.0
+	_auto_dwell_left = 0.0
+	_auto_dwell_option_id = ""
+	_auto_dwell_card_id = ""
+	_auto_dwell_finishing = false
+	_auto_dwell_hover_paused = false
+	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
+	_auto_dwell_mouse_moved = false
+	_auto_dwell_bar = null
+	_auto_dwell_hint = null
+	if _modal_panel != null:
+		_modal_panel.modulate.a = 1.0
 	visible = false
 	_backdrop.visible = false
 	_clear_children(_modal_vbox)
@@ -129,6 +192,18 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 	_current_view = view_state
 	_clear_children(_modal_vbox)
 	_st_equation_label = null
+	_auto_dwell_total = 0.0
+	_auto_dwell_left = 0.0
+	_auto_dwell_option_id = ""
+	_auto_dwell_card_id = ""
+	_auto_dwell_finishing = false
+	_auto_dwell_hover_paused = false
+	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
+	_auto_dwell_mouse_moved = false
+	_auto_dwell_bar = null
+	_auto_dwell_hint = null
+	if _modal_panel != null:
+		_modal_panel.modulate.a = 1.0
 
 	if request.is_empty():
 		clear_request()
@@ -149,9 +224,11 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 		return
 
 	visible = true
+	var is_auto_showcase: bool = (prompt == "chaos_token_reveal" or prompt.begins_with("encounter_reveal:"))
 	var is_compact_top: bool = (prompt == "commit_cards" or kind == "response_window")
 	_mount_modal(is_compact_top)
 	_backdrop.visible = not is_compact_top
+	_backdrop.color = Color(0.02, 0.03, 0.05, 0.42) if is_auto_showcase else Color(0.02, 0.03, 0.05, 0.72)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_compact_top else Control.MOUSE_FILTER_STOP
 
 	# Deadline setup
@@ -407,7 +484,7 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	hdr.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "你刚刚抽到了这张牌，请先确认牌面信息，再结算其显现或生成效果。"
+	sub_lbl.text = "正在展示抽到的卡牌，滞留结束后自动结算其显现或生成效果。"
 	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.modulate = Color(0.76, 0.80, 0.86)
 	_modal_vbox.add_child(sub_lbl)
@@ -430,9 +507,11 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	cw.set_visual_flags(true, accent_col, false, false)
 	_wire_card_hover(cw)
 	cw.pivot_offset = Vector2(107, 149)
-	cw.scale = Vector2(0.86, 0.86)
-	var pop_tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop_tw.tween_property(cw, "scale", Vector2.ONE, 0.24)
+	cw.scale = Vector2(0.76, 0.76)
+	cw.modulate.a = 0.0
+	var pop_tw: Tween = cw.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	pop_tw.tween_property(cw, "scale", Vector2.ONE, 0.44)
+	pop_tw.tween_property(cw, "modulate:a", 1.0, 0.34)
 
 	var info_col: VBoxContainer = VBoxContainer.new()
 	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -471,19 +550,8 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	body_rt.text = full_text if full_text != "" else "（准备结算卡牌效果）"
 	body_panel.add_child(body_rt)
 
-	var footer: HBoxContainer = HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	footer.add_theme_constant_override("separation", 12)
-	_modal_vbox.add_child(footer)
-
-	var btn_label: String = "确认遭遇 · 生成敌人（空格 / 回车）" if is_enemy else "确认遭遇 · 结算显现（空格 / 回车）"
-	var ok_btn: Button = _styled_button(btn_label, Color(0.52, 0.22, 0.16) if is_enemy else Color(0.46, 0.30, 0.12), accent_col.lightened(0.18))
-	ok_btn.custom_minimum_size = Vector2(310, 44)
-	ok_btn.add_theme_font_size_override("font_size", 14)
-	ok_btn.pressed.connect(func() -> void:
-		_emit_answer({"kind": "picked_option", "option_id": "resolve"})
-	)
-	footer.add_child(ok_btn)
+	# Auto-dwell footer (NO click button required! Hovering card/panel pauses to let player read freely)
+	_build_auto_dwell_footer(2.55, "resolve", card_id, accent_col)
 
 
 # =============================================================================
@@ -580,9 +648,11 @@ func _build_chaos_reveal_modal() -> void:
 		coin.add_child(coin_lbl)
 
 	coin.pivot_offset = Vector2(64, 64)
-	coin.scale = Vector2(0.45, 0.45)
-	var coin_tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	coin_tw.tween_property(coin, "scale", Vector2.ONE, 0.28)
+	coin.scale = Vector2(0.38, 0.38)
+	coin.rotation_degrees = -22.0
+	var coin_tw: Tween = coin.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	coin_tw.tween_property(coin, "scale", Vector2.ONE, 0.54)
+	coin_tw.tween_property(coin, "rotation_degrees", 0.0, 0.54)
 
 	var coin_cap: Label = Label.new()
 	coin_cap.text = tok_name
@@ -684,21 +754,44 @@ func _build_chaos_reveal_modal() -> void:
 		verdict_rt.text = "[center][color=#ff8a80][b]✘ 检定失败（差 %d 点）[/b][/color][/center]" % fail_by
 	verdict_p.add_child(verdict_rt)
 
-	var footer: HBoxContainer = HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	_modal_vbox.add_child(footer)
+	# Auto-dwell footer (NO click button required! Coin & verdict linger clearly then auto-continue)
+	_build_auto_dwell_footer(2.35, "continue", "", Color(0.46, 0.90, 0.64) if success else Color(0.94, 0.48, 0.42))
 
-	var ok_btn: Button = _styled_button(
-		"▶ 确认结果并继续（空格 / 回车）",
-		Color(0.16, 0.44, 0.32) if success else Color(0.46, 0.22, 0.18),
-		Color(0.50, 0.92, 0.68) if success else Color(0.94, 0.50, 0.44)
-	)
-	ok_btn.custom_minimum_size = Vector2(300, 42)
-	ok_btn.add_theme_font_size_override("font_size", 14)
-	ok_btn.pressed.connect(func() -> void:
-		_emit_answer({"kind": "picked_option", "option_id": "continue"})
-	)
-	footer.add_child(ok_btn)
+
+func _build_auto_dwell_footer(duration_sec: float, option_id: String, showcased_card_id: String, accent: Color) -> void:
+	_auto_dwell_total = duration_sec
+	_auto_dwell_left = duration_sec
+	_auto_dwell_option_id = option_id
+	_auto_dwell_card_id = showcased_card_id
+	_auto_dwell_finishing = false
+	_auto_dwell_hover_paused = false
+	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
+	_auto_dwell_mouse_moved = false
+
+	var dwell_v: VBoxContainer = VBoxContainer.new()
+	dwell_v.add_theme_constant_override("separation", 5)
+	_modal_vbox.add_child(dwell_v)
+
+	_auto_dwell_bar = ProgressBar.new()
+	_auto_dwell_bar.custom_minimum_size = Vector2(0, 6)
+	_auto_dwell_bar.show_percentage = false
+	_auto_dwell_bar.value = 100.0
+	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.08, 0.10, 0.14, 0.90)
+	bg_sb.set_corner_radius_all(3)
+	var fg_sb: StyleBoxFlat = StyleBoxFlat.new()
+	fg_sb.bg_color = accent
+	fg_sb.set_corner_radius_all(3)
+	_auto_dwell_bar.add_theme_stylebox_override("background", bg_sb)
+	_auto_dwell_bar.add_theme_stylebox_override("fill", fg_sb)
+	dwell_v.add_child(_auto_dwell_bar)
+
+	_auto_dwell_hint = Label.new()
+	_auto_dwell_hint.text = "展示滞留中 · 即将自动继续（悬停卡牌可暂留）"
+	_auto_dwell_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_auto_dwell_hint.add_theme_font_size_override("font_size", 11)
+	_auto_dwell_hint.modulate = Color(0.70, 0.78, 0.86)
+	dwell_v.add_child(_auto_dwell_hint)
 
 
 func _test_kind_zh(kind_s: String) -> String:

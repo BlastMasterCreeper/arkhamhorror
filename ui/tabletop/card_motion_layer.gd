@@ -1,16 +1,11 @@
 class_name CardMotionLayer
 extends Control
 
-## 原语级卡牌移动与标记变化动画层（纯视觉叠加，MOUSE_FILTER_IGNORE 绝不阻塞点击）：
-## 每次 ViewStateDto 刷新前后捕获实体坐标与区域快照，自动检测：
-## - 抽牌（玩家牌堆 → 手牌，5 张起手牌自动交错发牌）
-## - 调度洗回（手牌 → 玩家牌堆）
-## - 打出卡牌（手牌 → 场上支援 / 弃牌堆）
-## - 遭遇牌生成与结算（遭遇牌堆 → 地点 / 威胁区 / 遭遇弃牌堆）
-## - 交战与躲避（地点 ↔ 威胁区）
-## - 猎手敌人移动与调查员移动（地点 A → 地点 B）
-## - 击败离场（场上 → 遭遇弃牌堆 / 胜利区）
-## - 线索 / 资源 / 伤害 / 恐惧 / 毁灭 增减飘字反馈
+## 原语级卡牌移动、结算滞留与标记变化动画层（纯视觉叠加，MOUSE_FILTER_IGNORE 绝不阻塞点击）：
+## - 放慢全部卡牌飞行与立牌滑行节奏，便于玩家清晰追踪每一步规则结算；
+## - 事件打出 / 支援入场 / 敌人现身 / 敌人击败 / 场上能力发动均配备「入场 → 居中滞留 → 归位」三段式演出；
+## - 自动识别刚刚经过「遭遇揭示滞留」展示过的卡牌，从居中舞台直接优雅飞向落点，避免重复滞留；
+## - 所有 Tween 均绑定到独立视觉替身并配合 WeakRef，快速操作或刷新绝不产生悬空捕获报错。
 
 var _art_cache: CardArtCache = null
 var _prev_cards: Dictionary = {} # card_id -> {region_id, place, def_id, card_type, rect, tokens}
@@ -22,6 +17,10 @@ var _prev_loc_clues: Dictionary = {}
 var _has_snapshot: bool = false
 var _active_ghosts: Array[Node] = []
 var _active_tweens: Array[Tween] = []
+
+# Context hints supplied by TabletopRoot right before a resolution refresh
+var _pending_activation: Dictionary = {} # {card_id, def_id, caption}
+var _recently_showcased: Dictionary = {} # card_id -> timestamp_msec (avoid double dwell after encounter_reveal)
 
 
 func _ready() -> void:
@@ -42,7 +41,26 @@ func reset_history() -> void:
 	_prev_inv_stats.clear()
 	_prev_agenda_doom = -1
 	_prev_loc_clues.clear()
+	_pending_activation.clear()
+	_recently_showcased.clear()
 	_clear_ghosts()
+
+
+## 记录刚刚在遭遇揭示横幅里滞留展示过的卡牌（随后生成或弃置时直接从居中平滑滑向落点，不二次滞留）
+func mark_recently_showcased(card_id: String) -> void:
+	if card_id != "":
+		_recently_showcased[card_id] = Time.get_ticks_msec()
+
+
+## 记录即将结算的卡牌/能力（若该卡未发生区域移动，则在原地触发结算滞留高亮演出）
+func record_resolving_card(card_id: String, definition_id: String, caption: String) -> void:
+	if card_id == "" and definition_id == "":
+		return
+	_pending_activation = {
+		"card_id": card_id,
+		"definition_id": definition_id,
+		"caption": caption,
+	}
 
 
 func _clear_ghosts() -> void:
@@ -56,7 +74,6 @@ func _clear_ghosts() -> void:
 	_active_ghosts.clear()
 
 
-## 在 _refresh_view() 重建 UI 前调用，记录所有卡牌与调查员的当前屏幕位置与状态
 func capture_before_refresh(
 	view_state: Dictionary,
 	widget_rects: Dictionary,
@@ -112,14 +129,15 @@ func capture_before_refresh(
 	_has_snapshot = true
 
 
-## 在新 ViewState 渲染完成并完成一帧布局后调用，自动播放卡牌飞行与标记变化动画
 func animate_after_refresh(
 	new_view: Dictionary,
 	new_widgets: Dictionary,
 	new_zone_anchors: Dictionary,
-	standee_node: Control = null
+	standee_node: Control = null,
+	modal_open: bool = false
 ) -> void:
 	if not _has_snapshot or new_view.is_empty():
+		_pending_activation.clear()
 		return
 
 	var new_rects: Dictionary = {}
@@ -130,6 +148,8 @@ func animate_after_refresh(
 
 	var cards_dict: Dictionary = new_view.get("cards", {}) as Dictionary
 	var moves: Array[Dictionary] = []
+	var moved_card_ids: Dictionary = {}
+	var now_ms: int = Time.get_ticks_msec()
 
 	for cid_var: Variant in cards_dict.keys():
 		var cid: String = str(cid_var)
@@ -143,24 +163,29 @@ func animate_after_refresh(
 		var new_place: String = str(new_c.get("place", ""))
 		var ctype: String = str(new_c.get("card_type", ""))
 
-		# Investigator movement is animated via the dedicated Investigator Standee glide!
 		if ctype == "investigator":
 			continue
-
 		if old_rid == new_rid and old_place == new_place:
 			continue
-
-		# Ignore purely off-board reshuffles/setup where neither end is visible on tabletop
 		if not _is_tabletop_place(old_place) and not _is_tabletop_place(new_place):
 			continue
 
+		var was_showcased: bool = _recently_showcased.has(cid) and (now_ms - int(_recently_showcased[cid])) < 6000
+		if was_showcased:
+			_recently_showcased.erase(cid)
+
 		var from_rect: Rect2 = old_c.get("rect", Rect2()) as Rect2
+		if was_showcased:
+			# Start smoothly from the center showcase stage where the card just lingered!
+			var vp: Vector2 = get_viewport_rect().size
+			from_rect = Rect2(vp * 0.5 - Vector2(80, 112), Vector2(160, 224))
 		var to_rect: Rect2 = _resolve_card_rect(cid, new_place, new_rid, new_rects, new_zone_anchors)
 		if from_rect.size.x < 4.0 or to_rect.size.x < 4.0:
 			continue
 		if from_rect.get_center().distance_to(to_rect.get_center()) < 14.0:
 			continue
 
+		moved_card_ids[cid] = true
 		moves.append({
 			"card_id": cid,
 			"definition_id": str(new_c.get("definition_id", old_c.get("definition_id", ""))),
@@ -170,16 +195,27 @@ func animate_after_refresh(
 			"from_rect": from_rect,
 			"to_rect": to_rect,
 			"dest_widget": new_widgets.get(cid, null),
+			"was_showcased": was_showcased,
 		})
 
-	# Cap excessive bulk moves (e.g., scenario teardown) while keeping opening 5-card deal silky!
+	# Play flights with generous stagger & dramatic dwell on resolution moves!
 	if moves.size() <= 10:
 		for i: int in range(moves.size()):
 			var mv: Dictionary = moves[i]
-			var delay: float = float(i) * 0.048
-			_spawn_card_flight(mv, delay)
+			var delay: float = float(i) * 0.13
+			_spawn_card_flight(mv, delay, modal_open)
 
-	# Animate Investigator Standee glide on location move
+	# If an in-play card triggered an ability/reaction without changing zones, showcase its dwell spotlight!
+	if not _pending_activation.is_empty():
+		var act_cid: String = str(_pending_activation.get("card_id", ""))
+		var act_def: String = str(_pending_activation.get("definition_id", ""))
+		var act_cap: String = str(_pending_activation.get("caption", ""))
+		_pending_activation.clear()
+		if act_cid != "" and not moved_card_ids.has(act_cid):
+			var src_r: Rect2 = new_rects.get(act_cid, new_zone_anchors.get("board_center", Rect2())) as Rect2
+			_spawn_inplace_activation_dwell(act_cid, act_def, act_cap, src_r, modal_open)
+
+	# Animate Investigator Standee glide (slower, graceful 0.68s)
 	var invs: Array = new_view.get("investigators", []) as Array
 	if not invs.is_empty() and invs[0] is Dictionary:
 		var inv: Dictionary = invs[0] as Dictionary
@@ -202,12 +238,12 @@ func animate_after_refresh(
 				)
 				standee_node.position = old_standee_local
 				standee_node.pivot_offset = standee_node.size * 0.5
-				var stw: Tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				stw.tween_property(standee_node, "position", target_pos, 0.34)
-				stw.tween_property(standee_node, "scale", Vector2(1.18, 1.18), 0.14)
-				stw.chain().tween_property(standee_node, "scale", Vector2.ONE, 0.16)
+				var stw: Tween = standee_node.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				stw.tween_property(standee_node, "position", target_pos, 0.68)
+				stw.tween_property(standee_node, "scale", Vector2(1.22, 1.22), 0.28)
+				stw.chain().tween_property(standee_node, "scale", Vector2.ONE, 0.24)
 
-		# Token Delta Floating Popups for Investigator stats
+		# Token Delta Floating Popups (slower, clear 1.65s lifetime)
 		if not _prev_inv_stats.is_empty():
 			var d_clues: int = int(inv.get("clues", 0)) - int(_prev_inv_stats.get("clues", 0))
 			var d_res: int = int(inv.get("resources", 0)) - int(_prev_inv_stats.get("resources", 0))
@@ -265,7 +301,7 @@ func animate_after_refresh(
 			_spawn_delta_popup("-%d HP" % (new_dmg - old_dmg), new_rects[cid] as Rect2, Color(0.98, 0.44, 0.34), "damage")
 
 
-func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
+func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 	var cid: String = str(mv["card_id"])
 	var def_id: String = str(mv["definition_id"])
 	var ctype: String = str(mv["card_type"])
@@ -274,58 +310,111 @@ func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
 	var from_rect: Rect2 = mv["from_rect"] as Rect2
 	var to_rect: Rect2 = mv["to_rect"] as Rect2
 	var dest_w: Variant = mv["dest_widget"]
+	var was_showcased: bool = bool(mv.get("was_showcased", false))
 
-	var from_size: Vector2 = Vector2(
-		clampf(from_rect.size.x, 62.0, 148.0),
-		clampf(from_rect.size.y, 84.0, 204.0)
+	var title_zh: String = TabletopCatalog.card_title(def_id, cid)
+
+	# Classify dramatic resolution moves that deserve a clear Center Stage Dwell!
+	var is_event_resolve: bool = (old_place == "hand" and new_place == "investigator_discard" and ctype == "event")
+	var is_asset_enter: bool = (old_place == "hand" and (new_place == "play_area" or new_place == "play"))
+	var is_enemy_spawn: bool = (
+		not was_showcased
+		and old_place == "encounter_deck"
+		and ctype == "enemy"
+		and new_place in ["on", "at", "location", "threat_area"]
 	)
+	var is_enemy_defeat: bool = (
+		ctype == "enemy"
+		and old_place in ["on", "at", "location", "threat_area"]
+		and new_place in ["encounter_discard", "victory_display"]
+	)
+
+	var dwell_sec: float = 0.0
+	var stage_caption: String = ""
+	var glow_col: Color = Color(0.42, 0.86, 0.96)
+	if is_event_resolve:
+		dwell_sec = 1.15
+		stage_caption = "✨ 结算事件 · %s" % title_zh
+		glow_col = Color(0.98, 0.82, 0.34)
+	elif is_asset_enter:
+		dwell_sec = 0.82
+		stage_caption = "🛡 装备入场 · %s" % title_zh
+		glow_col = Color(0.42, 0.88, 0.98)
+	elif is_enemy_spawn:
+		dwell_sec = 0.90
+		stage_caption = "☠ 敌人现身 · %s" % title_zh
+		glow_col = Color(0.96, 0.34, 0.30)
+	elif is_enemy_defeat:
+		dwell_sec = 0.80
+		stage_caption = "⚔ 已击败 · %s" % title_zh
+		glow_col = Color(0.98, 0.68, 0.28)
+	elif ctype == "enemy" or old_place == "encounter_deck" or new_place == "threat_area":
+		glow_col = Color(0.96, 0.36, 0.32)
+	elif new_place == "play_area" or new_place == "play":
+		glow_col = Color(0.98, 0.82, 0.34)
+	elif new_place.ends_with("discard"):
+		glow_col = Color(0.64, 0.68, 0.78)
+
 	var to_size: Vector2 = Vector2(
-		clampf(to_rect.size.x, 62.0, 148.0),
-		clampf(to_rect.size.y, 84.0, 204.0)
+		clampf(to_rect.size.x, 70.0, 148.0),
+		clampf(to_rect.size.y, 94.0, 204.0)
 	)
+	var from_size: Vector2 = Vector2(
+		clampf(from_rect.size.x, 66.0, 154.0),
+		clampf(from_rect.size.y, 88.0, 214.0)
+	)
+	var render_size: Vector2 = Vector2(146, 204) if dwell_sec > 0.0 else to_size
+
 	var show_back: bool = (old_place == "investigator_deck" and new_place == "investigator_deck")
 	var ghost: CardWidget = CardWidget.new()
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ghost.hover_scale = 1.0
 	ghost.hover_lift_px = 0.0
 	add_child(ghost)
-	ghost.setup(cid, def_id, _art_cache, to_size, show_back, false)
+	ghost.setup(cid, def_id, _art_cache, render_size, show_back, true)
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# Accent trail glow based on move semantics
-	var glow_col: Color = Color(0.42, 0.86, 0.96)
-	if ctype == "enemy" or old_place == "encounter_deck" or new_place == "threat_area":
-		glow_col = Color(0.96, 0.36, 0.32)
-	elif new_place == "play_area" or new_place == "play":
-		glow_col = Color(0.98, 0.82, 0.34)
-	elif new_place.ends_with("discard"):
-		glow_col = Color(0.64, 0.68, 0.78)
 	ghost.set_visual_flags(true, glow_col, false, false)
+
+	var caption_pill: PanelContainer = null
+	if stage_caption != "":
+		caption_pill = _make_stage_caption(stage_caption, glow_col)
+		caption_pill.position = Vector2((render_size.x - 210.0) * 0.5, -34.0)
+		caption_pill.custom_minimum_size = Vector2(210.0, 0.0)
+		caption_pill.modulate.a = 0.0
+		ghost.add_child(caption_pill)
 
 	var start_center: Vector2 = from_rect.get_center()
 	var end_center: Vector2 = to_rect.get_center()
 	var start_scale: Vector2 = Vector2(
-		clampf(from_size.x / maxf(1.0, to_size.x), 0.50, 1.25),
-		clampf(from_size.y / maxf(1.0, to_size.y), 0.50, 1.25)
+		clampf(from_size.x / maxf(1.0, render_size.x), 0.45, 1.20),
+		clampf(from_size.y / maxf(1.0, render_size.y), 0.45, 1.20)
 	)
-	var arc_lift: float = clampf(start_center.distance_to(end_center) * 0.16, 22.0, 88.0)
-	var mid_center: Vector2 = (start_center + end_center) * 0.5 - Vector2(0.0, arc_lift)
-	var tilt_deg: float = clampf((end_center.x - start_center.x) * 0.015, -10.0, 10.0)
+	var end_scale: Vector2 = Vector2(
+		clampf(to_size.x / maxf(1.0, render_size.x), 0.45, 1.15),
+		clampf(to_size.y / maxf(1.0, render_size.y), 0.45, 1.15)
+	)
 
-	ghost.pivot_offset = to_size * 0.5
-	ghost.position = start_center - to_size * 0.5
+	ghost.pivot_offset = render_size * 0.5
+	ghost.position = start_center - render_size * 0.5
 	ghost.scale = start_scale
-	ghost.modulate.a = 0.0 if delay > 0.0 else 0.96
+	ghost.modulate.a = 0.0 if delay > 0.0 else 0.98
 	_active_ghosts.append(ghost)
 
-	# Hide real destination widget until ghost lands (use WeakRef so rapid refreshes never trigger freed lambda captures!)
 	var dest_ref: WeakRef = null
+	var dest_target: Control = null
 	if dest_w is Control and is_instance_valid(dest_w):
-		(dest_w as Control).modulate.a = 0.0
-		dest_ref = weakref(dest_w)
+		var dw_ctrl: Control = dest_w as Control
+		# If the card sits inside a dedicated card-slot VBoxContainer (Play/Threat/Location),
+		# fade the entire slot so its action pills appear cleanly together with the landing card!
+		if dw_ctrl.get_parent() is VBoxContainer and dw_ctrl.get_parent().get_child_count() <= 2:
+			dest_target = dw_ctrl.get_parent() as Control
+		else:
+			dest_target = dw_ctrl
+		dest_target.modulate.a = 0.0
+		dest_ref = weakref(dest_target)
 	var ghost_ref: WeakRef = weakref(ghost)
+	var cap_ref: WeakRef = weakref(caption_pill) if caption_pill != null else null
 
-	var duration: float = 0.32
 	var fade_out_at_end: bool = new_place in ["investigator_deck", "investigator_discard", "encounter_discard", "victory_display", "set_aside"]
 	var tw: Tween = ghost.create_tween()
 	_active_tweens.append(tw)
@@ -334,23 +423,94 @@ func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
 		tw.tween_callback(func() -> void:
 			var g: Object = ghost_ref.get_ref()
 			if g is Control and is_instance_valid(g):
-				(g as Control).modulate.a = 0.96
+				(g as Control).modulate.a = 0.98
 		)
-	tw.tween_method(func(t: float) -> void:
-		var g: Object = ghost_ref.get_ref()
-		if not (g is Control) or not is_instance_valid(g):
-			return
-		var gc: Control = g as Control
-		var ease_t: float = 1.0 - pow(1.0 - t, 3.0)
-		var inv_t: float = 1.0 - ease_t
-		var pos_c: Vector2 = inv_t * inv_t * start_center + 2.0 * inv_t * ease_t * mid_center + ease_t * ease_t * end_center
-		gc.position = pos_c - to_size * 0.5
-		var s_end: Vector2 = Vector2(0.62, 0.62) if fade_out_at_end else Vector2.ONE
-		gc.scale = start_scale.lerp(s_end, ease_t)
-		gc.rotation_degrees = sin(ease_t * PI) * tilt_deg
-		if fade_out_at_end and ease_t > 0.65:
-			gc.modulate.a = clampf(1.0 - (ease_t - 0.65) / 0.35, 0.0, 1.0)
-	, 0.0, 1.0, duration)
+
+	if dwell_sec > 0.0:
+		# 3-Phase Dramatic Resolution Choreography: Fly to Stage -> Dwell -> Glide to Destination!
+		var vp: Vector2 = get_viewport_rect().size
+		var stage_center: Vector2 = Vector2(vp.x * 0.50, vp.y * 0.37)
+		if is_enemy_defeat:
+			stage_center = start_center - Vector2(0.0, 26.0)
+		elif modal_open:
+			# Keep clear of center modal while still highly visible on the left side!
+			stage_center = Vector2(clampf(vp.x * 0.24, 170.0, 360.0), vp.y * 0.42)
+		var stage_scale: Vector2 = Vector2(1.06, 1.06) if not is_enemy_defeat else Vector2(0.92, 0.92)
+		var enter_dur: float = 0.30 if is_enemy_defeat else 0.48
+		var exit_dur: float = 0.56
+
+		# Phase 1: Glide to Showcase Stage
+		var mid1: Vector2 = (start_center + stage_center) * 0.5 - Vector2(0.0, 36.0)
+		tw.tween_method(func(t: float) -> void:
+			var g: Object = ghost_ref.get_ref()
+			if not (g is Control) or not is_instance_valid(g):
+				return
+			var gc: Control = g as Control
+			var e: float = 1.0 - pow(1.0 - t, 3.0)
+			var inv_e: float = 1.0 - e
+			var pc: Vector2 = inv_e * inv_e * start_center + 2.0 * inv_e * e * mid1 + e * e * stage_center
+			gc.position = pc - render_size * 0.5
+			gc.scale = start_scale.lerp(stage_scale, e)
+			gc.rotation_degrees = sin(e * PI) * 4.0
+			if cap_ref != null:
+				var cp: Object = cap_ref.get_ref()
+				if cp is Control and is_instance_valid(cp):
+					(cp as Control).modulate.a = clampf(e * 1.4, 0.0, 1.0)
+		, 0.0, 1.0, enter_dur)
+
+		# Phase 2: Dwell / Linger steadily on stage with gentle breathing pulse!
+		tw.tween_method(func(t: float) -> void:
+			var g: Object = ghost_ref.get_ref()
+			if not (g is Control) or not is_instance_valid(g):
+				return
+			var gc: Control = g as Control
+			var breathe: float = 1.0 + 0.025 * sin(t * PI)
+			gc.scale = stage_scale * breathe
+		, 0.0, 1.0, dwell_sec)
+
+		# Phase 3: Graceful Glide to Final Destination / Discard
+		var mid2: Vector2 = (stage_center + end_center) * 0.5 - Vector2(0.0, 42.0)
+		var final_scale: Vector2 = end_scale * 0.65 if fade_out_at_end else end_scale
+		tw.tween_method(func(t: float) -> void:
+			var g: Object = ghost_ref.get_ref()
+			if not (g is Control) or not is_instance_valid(g):
+				return
+			var gc: Control = g as Control
+			var e: float = t * t * (3.0 - 2.0 * t)
+			var inv_e: float = 1.0 - e
+			var pc: Vector2 = inv_e * inv_e * stage_center + 2.0 * inv_e * e * mid2 + e * e * end_center
+			gc.position = pc - render_size * 0.5
+			gc.scale = stage_scale.lerp(final_scale, e)
+			gc.rotation_degrees = sin(e * PI) * clampf((end_center.x - stage_center.x) * 0.012, -9.0, 9.0)
+			if cap_ref != null:
+				var cp: Object = cap_ref.get_ref()
+				if cp is Control and is_instance_valid(cp):
+					(cp as Control).modulate.a = clampf(1.0 - e * 2.2, 0.0, 1.0)
+			if fade_out_at_end and e > 0.55:
+				gc.modulate.a = clampf(1.0 - (e - 0.55) / 0.45, 0.0, 1.0)
+		, 0.0, 1.0, exit_dur)
+	else:
+		# Graceful slowed single-arc flight (0.68s)
+		var arc_lift: float = clampf(start_center.distance_to(end_center) * 0.17, 26.0, 92.0)
+		var mid_center: Vector2 = (start_center + end_center) * 0.5 - Vector2(0.0, arc_lift)
+		var tilt_deg: float = clampf((end_center.x - start_center.x) * 0.014, -9.0, 9.0)
+		var duration: float = 0.72 if was_showcased else 0.68
+		var s_end: Vector2 = end_scale * 0.62 if fade_out_at_end else end_scale
+		tw.tween_method(func(t: float) -> void:
+			var g: Object = ghost_ref.get_ref()
+			if not (g is Control) or not is_instance_valid(g):
+				return
+			var gc: Control = g as Control
+			var ease_t: float = 1.0 - pow(1.0 - t, 3.0)
+			var inv_t: float = 1.0 - ease_t
+			var pos_c: Vector2 = inv_t * inv_t * start_center + 2.0 * inv_t * ease_t * mid_center + ease_t * ease_t * end_center
+			gc.position = pos_c - render_size * 0.5
+			gc.scale = start_scale.lerp(s_end, ease_t)
+			gc.rotation_degrees = sin(ease_t * PI) * tilt_deg
+			if fade_out_at_end and ease_t > 0.62:
+				gc.modulate.a = clampf(1.0 - (ease_t - 0.62) / 0.38, 0.0, 1.0)
+		, 0.0, 1.0, duration)
+
 	tw.tween_callback(func() -> void:
 		if dest_ref != null:
 			var d: Object = dest_ref.get_ref()
@@ -359,13 +519,120 @@ func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
 				ctrl.modulate.a = 1.0
 				ctrl.pivot_offset = ctrl.size * 0.5
 				var pop: Tween = ctrl.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				ctrl.scale = Vector2(1.08, 1.08)
-				pop.tween_property(ctrl, "scale", Vector2.ONE, 0.14)
+				ctrl.scale = Vector2(1.09, 1.09)
+				pop.tween_property(ctrl, "scale", Vector2.ONE, 0.22)
 		var g: Object = ghost_ref.get_ref()
 		if g is Node and is_instance_valid(g):
 			_active_ghosts.erase(g)
 			(g as Node).queue_free()
 	)
+
+
+## 原地触发能力 / 反应结算时的短时放大滞留演出（无需位移即可清晰看到哪张卡正在结算）
+func _spawn_inplace_activation_dwell(
+	card_id: String,
+	def_id: String,
+	caption: String,
+	src_rect: Rect2,
+	modal_open: bool
+) -> void:
+	if def_id == "":
+		return
+	var is_land: bool = TabletopCatalog.is_landscape(def_id)
+	var render_size: Vector2 = Vector2(196, 138) if is_land else Vector2(138, 192)
+	var ghost: CardWidget = CardWidget.new()
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.hover_scale = 1.0
+	ghost.hover_lift_px = 0.0
+	add_child(ghost)
+	ghost.setup(card_id, def_id, _art_cache, render_size, false, true)
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glow_col: Color = Color(0.98, 0.80, 0.32)
+	ghost.set_visual_flags(true, glow_col, false, false)
+
+	var cap_txt: String = caption if caption != "" else ("⚡ 触发结算 · %s" % TabletopCatalog.card_title(def_id, card_id))
+	var cap_pill: PanelContainer = _make_stage_caption(cap_txt, glow_col)
+	cap_pill.position = Vector2((render_size.x - 220.0) * 0.5, -34.0)
+	cap_pill.custom_minimum_size = Vector2(220.0, 0.0)
+	ghost.add_child(cap_pill)
+
+	var vp: Vector2 = get_viewport_rect().size
+	var start_c: Vector2 = src_rect.get_center() if src_rect.size.x > 4.0 else vp * 0.5
+	var stage_c: Vector2 = Vector2(
+		clampf(start_c.x, render_size.x * 0.6 + 20.0, vp.x - render_size.x * 0.6 - 20.0),
+		clampf(start_c.y - 120.0, 120.0, vp.y * 0.55)
+	)
+	if modal_open:
+		stage_c = Vector2(clampf(vp.x * 0.22, 160.0, 340.0), vp.y * 0.44)
+
+	ghost.pivot_offset = render_size * 0.5
+	ghost.position = start_c - render_size * 0.5
+	ghost.scale = Vector2(0.55, 0.55)
+	ghost.modulate.a = 0.0
+	_active_ghosts.append(ghost)
+	var ghost_ref: WeakRef = weakref(ghost)
+
+	var tw: Tween = ghost.create_tween()
+	_active_tweens.append(tw)
+	tw.tween_method(func(t: float) -> void:
+		var g: Object = ghost_ref.get_ref()
+		if not (g is Control) or not is_instance_valid(g):
+			return
+		var gc: Control = g as Control
+		var e: float = 1.0 - pow(1.0 - t, 3.0)
+		gc.position = start_c.lerp(stage_c, e) - render_size * 0.5
+		gc.scale = Vector2(0.55, 0.55).lerp(Vector2.ONE, e)
+		gc.modulate.a = clampf(e * 1.6, 0.0, 1.0)
+	, 0.0, 1.0, 0.36)
+	tw.tween_method(func(t: float) -> void:
+		var g: Object = ghost_ref.get_ref()
+		if not (g is Control) or not is_instance_valid(g):
+			return
+		var gc: Control = g as Control
+		var s: float = 1.0 + 0.028 * sin(t * PI)
+		gc.scale = Vector2(s, s)
+	, 0.0, 1.0, 1.05)
+	tw.tween_method(func(t: float) -> void:
+		var g: Object = ghost_ref.get_ref()
+		if not (g is Control) or not is_instance_valid(g):
+			return
+		var gc: Control = g as Control
+		var e: float = t * t
+		gc.position = stage_c.lerp(start_c, e) - render_size * 0.5
+		gc.scale = Vector2.ONE.lerp(Vector2(0.68, 0.68), e)
+		gc.modulate.a = clampf(1.0 - e, 0.0, 1.0)
+	, 0.0, 1.0, 0.36)
+	tw.tween_callback(func() -> void:
+		var g: Object = ghost_ref.get_ref()
+		if g is Node and is_instance_valid(g):
+			_active_ghosts.erase(g)
+			(g as Node).queue_free()
+	)
+
+
+func _make_stage_caption(txt: String, col: Color) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st: StyleBoxFlat = StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.065, 0.095, 0.95)
+	st.border_color = col
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(10)
+	st.shadow_size = 10
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", st)
+	var l: Label = Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.text = txt
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 12)
+	l.modulate = col.lightened(0.28)
+	p.add_child(l)
+	return p
 
 
 func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color, icon_name: String = "") -> void:
@@ -374,10 +641,12 @@ func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color, icon_name: 
 	var pill: PanelContainer = PanelContainer.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st: StyleBoxFlat = StyleBoxFlat.new()
-	st.bg_color = Color(0.05, 0.065, 0.095, 0.94)
+	st.bg_color = Color(0.05, 0.065, 0.095, 0.95)
 	st.border_color = col
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(10)
+	st.shadow_size = 8
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
 	st.content_margin_left = 8
 	st.content_margin_right = 10
 	st.content_margin_top = 3
@@ -404,14 +673,16 @@ func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color, icon_name: 
 	add_child(pill)
 	_active_ghosts.append(pill)
 	var pill_ref: WeakRef = weakref(pill)
-	var start_pos: Vector2 = anchor_rect.get_center() - Vector2(36.0, 12.0)
+	var start_pos: Vector2 = anchor_rect.get_center() - Vector2(36.0, 14.0)
 	pill.position = start_pos
 	pill.modulate.a = 0.0
-	var tw: Tween = pill.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw: Tween = pill.create_tween()
 	_active_tweens.append(tw)
-	tw.tween_property(pill, "modulate:a", 1.0, 0.12)
-	tw.tween_property(pill, "position:y", start_pos.y - 26.0, 0.72)
-	tw.chain().tween_property(pill, "modulate:a", 0.0, 0.22)
+	tw.set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pill, "modulate:a", 1.0, 0.22)
+	tw.tween_property(pill, "position:y", start_pos.y - 38.0, 1.25)
+	tw.chain().tween_interval(0.20)
+	tw.chain().tween_property(pill, "modulate:a", 0.0, 0.42)
 	tw.chain().tween_callback(func() -> void:
 		var p: Object = pill_ref.get_ref()
 		if p is Node and is_instance_valid(p):
@@ -467,7 +738,6 @@ func _resolve_card_rect(
 		"set_aside", "victory_display":
 			return zone_anchors.get("set_aside", zone_anchors.get("encounter_discard", Rect2())) as Rect2
 		"on", "location", "at":
-			# Try extracting host location id from region_id (e.g. `on_loc_study` -> `loc_study`)
 			var loc_key: String = region_id.trim_prefix("on_").trim_prefix("at_")
 			if widget_rects.has(loc_key):
 				return widget_rects[loc_key] as Rect2
