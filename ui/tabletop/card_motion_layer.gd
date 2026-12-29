@@ -26,7 +26,8 @@ var _recently_showcased: Dictionary = {} # card_id -> timestamp_msec (avoid doub
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = 185
+	# Stay above all tabletop zones/cards, but below InteractionPanel (z=90) so modals are never occluded!
+	z_index = 80
 
 
 func bind_art_cache(cache: CardArtCache) -> void:
