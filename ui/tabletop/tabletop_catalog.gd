@@ -898,11 +898,36 @@ static func _skill_icons_for(definition_id: String) -> Dictionary:
 	return {}
 
 
-static func card_skill_icon_bonus(definition_id: String, skill: String) -> int:
+static func card_skill_icon_breakdown(definition_id: String, skill: String) -> Dictionary:
 	var entry: Dictionary = _skill_icons_for(definition_id)
 	if entry.is_empty():
-		return 0
-	return int(entry.get(skill, 0)) + int(entry.get("wild", 0))
+		return {"matching": 0, "wild": 0, "total": 0}
+	var matching: int = int(entry.get(skill, 0))
+	var wild: int = int(entry.get("wild", 0))
+	return {"matching": matching, "wild": wild, "total": matching + wild}
+
+
+static func card_skill_icon_bonus(definition_id: String, skill: String) -> int:
+	var bd: Dictionary = card_skill_icon_breakdown(definition_id, skill)
+	return int(bd.get("total", 0))
+
+
+static func format_skill_icons_bb(skill: String, matching: int, wild: int, icon_px: int = 16) -> String:
+	var out: String = ""
+	for _i: int in range(matching):
+		out += ArkhamIcons.bb(skill, icon_px)
+	for _j: int in range(wild):
+		out += ArkhamIcons.bb("wild", icon_px)
+	return out
+
+
+static func format_skill_icons_tags(skill: String, matching: int, wild: int) -> String:
+	var out: String = ""
+	for _i: int in range(matching):
+		out += "[%s]" % skill
+	for _j: int in range(wild):
+		out += "[wild]"
+	return out
 
 
 static func chaos_token_meta(token_str: String) -> Dictionary:

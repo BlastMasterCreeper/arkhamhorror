@@ -615,21 +615,67 @@ pub struct St7QueuedResult {
     pub on_success: bool,
 }
 
+/// One itemized modifier contributing to a skill test's skill value or difficulty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillTestModifierEntry {
+    /// Instance card ID of the source (empty if system/scenario modifier).
+    #[serde(default)]
+    pub source_card_id: CardId,
+    /// Card definition code (e.g. `"01518"` Beat Cop, `"01516"` .45 Automatic, `"01587"` Flashlight).
+    #[serde(default)]
+    pub definition_id: String,
+    /// Modifier category: `"constant"` | `"effect"`.
+    #[serde(default)]
+    pub kind: String,
+    /// Signed numeric delta (e.g. `+1`, `-2`).
+    pub delta: i32,
+}
+
+/// One committed card's skill icon contribution to an active skill test.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommittedCardIconsEntry {
+    pub card_id: CardId,
+    #[serde(default)]
+    pub definition_id: String,
+    pub matching_icons: i32,
+    pub wild_icons: i32,
+    pub total_icons: i32,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SkillTest {
     pub test_id: String,
     pub investigator_id: String,
     #[serde(default)]
     pub source_card_id: CardId,
+    #[serde(default)]
+    pub test_kind: String,
     pub skill: String,
     pub difficulty: i32,
+    #[serde(default)]
+    pub base_difficulty: i32,
+    #[serde(default)]
+    pub difficulty_target_card_id: CardId,
+    #[serde(default)]
+    pub difficulty_modifiers: Vec<SkillTestModifierEntry>,
     pub committed_ids: Vec<CardId>,
+    #[serde(default)]
+    pub committed_icons: Vec<CommittedCardIconsEntry>,
     pub st_step: String,
     pub success: Option<bool>,
     pub fail_by: i32,
+    /// Investigator's printed skill value before any constant/effect modifiers.
+    #[serde(default)]
+    pub printed_base_skill: i32,
     /// Skill before untyped `skill_value` fold (typed folds belong in this base).
     pub base_skill: i32,
-    /// After ST.5 FoldStat `skill_value` (+ chaos_modifier).
+    /// Itemized active constant & effect skill modifiers applying to this test.
+    #[serde(default)]
+    pub skill_modifiers: Vec<SkillTestModifierEntry>,
+    /// Exact sum of `skill_modifiers` deltas.
+    #[serde(default)]
+    pub skill_modifier_total: i32,
+    /// After ST.5 FoldStat `skill_value` (+ chaos_modifier), or live pre-chaos total during ST.1–ST.2.
     pub modified_skill: i32,
     /// Sum of ST.4 symbol modifiers this test.
     pub chaos_modifier: i32,

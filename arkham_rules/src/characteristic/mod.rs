@@ -135,19 +135,25 @@ pub struct PrintedProfile {
 }
 
 impl PrintedProfile {
-    /// Total matching + wild skill icons for committing this card to a test of `skill`.
-    pub fn skill_icon_bonus(&self, skill: &str) -> i32 {
+    /// Returns `(matching_icons, wild_icons)` for committing this card to a test of `skill`.
+    pub fn skill_icon_breakdown(&self, skill: &str) -> (i32, i32) {
         if !self.icon_counts.is_empty() {
             let matching = self.icon_counts.get(skill).copied().unwrap_or(0);
             let wild = self.icon_counts.get("wild").copied().unwrap_or(0);
-            matching + wild
+            (matching, wild)
         } else if !self.icons.is_empty() {
             let matching = i32::from(self.icons.contains(skill));
             let wild = i32::from(self.icons.contains("wild"));
-            matching + wild
+            (matching, wild)
         } else {
-            0
+            (0, 0)
         }
+    }
+
+    /// Total matching + wild skill icons for committing this card to a test of `skill`.
+    pub fn skill_icon_bonus(&self, skill: &str) -> i32 {
+        let (matching, wild) = self.skill_icon_breakdown(skill);
+        matching + wild
     }
 
     /// True if the card carries the printed `hunter` keyword.

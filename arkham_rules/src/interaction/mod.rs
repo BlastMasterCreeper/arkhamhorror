@@ -1134,13 +1134,29 @@ pub struct SkillTestViewDto {
     pub investigator_id: String,
     #[serde(default)]
     pub source_card_id: String,
+    #[serde(default)]
+    pub test_kind: String,
     pub skill: String,
     pub difficulty: i32,
+    #[serde(default)]
+    pub base_difficulty: i32,
+    #[serde(default)]
+    pub difficulty_target_card_id: String,
+    #[serde(default)]
+    pub difficulty_modifiers: Vec<crate::world::SkillTestModifierEntry>,
+    #[serde(default)]
+    pub printed_base_skill: i32,
     pub base_skill: i32,
+    #[serde(default)]
+    pub skill_modifiers: Vec<crate::world::SkillTestModifierEntry>,
+    #[serde(default)]
+    pub skill_modifier_total: i32,
     pub modified_skill: i32,
     pub chaos_modifier: i32,
     pub st_step: String,
     pub committed_ids: Vec<String>,
+    #[serde(default)]
+    pub committed_icons: Vec<crate::world::CommittedCardIconsEntry>,
     pub revealed_tokens: Vec<String>,
     pub success: Option<bool>,
     pub fail_by: i32,
@@ -1347,17 +1363,37 @@ pub fn project_view_state(
                 }
             })
             .collect();
+        let printed_base_skill =
+            if st.printed_base_skill == 0 && st.base_skill > 0 && st.skill_modifiers.is_empty() {
+                st.base_skill
+            } else {
+                st.printed_base_skill
+            };
+        let base_difficulty =
+            if st.base_difficulty == 0 && st.difficulty > 0 && st.difficulty_modifiers.is_empty() {
+                st.difficulty
+            } else {
+                st.base_difficulty
+            };
         SkillTestViewDto {
             test_id: st.test_id.clone(),
             investigator_id: st.investigator_id.clone(),
             source_card_id: st.source_card_id.clone(),
+            test_kind: st.test_kind.clone(),
             skill: st.skill.clone(),
             difficulty: st.difficulty,
+            base_difficulty,
+            difficulty_target_card_id: st.difficulty_target_card_id.clone(),
+            difficulty_modifiers: st.difficulty_modifiers.clone(),
+            printed_base_skill,
             base_skill: st.base_skill,
+            skill_modifiers: st.skill_modifiers.clone(),
+            skill_modifier_total: st.skill_modifier_total,
             modified_skill: st.modified_skill,
             chaos_modifier: st.chaos_modifier,
             st_step: st.st_step.clone(),
             committed_ids: st.committed_ids.clone(),
+            committed_icons: st.committed_icons.clone(),
             revealed_tokens,
             success: st.success,
             fail_by: st.fail_by,

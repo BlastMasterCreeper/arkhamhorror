@@ -63,6 +63,7 @@ var _pick_widgets: Dictionary = {}
 var _pick_confirm_btn: Button = null
 var _pick_status_label: Label = null
 var _st_equation_label: RichTextLabel = null
+var _st_detail_label: RichTextLabel = null
 
 # assign_amounts state
 var _assign_values: Dictionary = {}
@@ -213,7 +214,7 @@ func toggle_pick_candidate(entity_id: String) -> void:
 	if prompt == "mulligan_cards":
 		_toggle_pick_card(entity_id, 0, -1, true, "↻ 重抽", Color(0.76, 0.44, 0.14, 0.96))
 	elif prompt == "commit_cards":
-		_toggle_pick_card(entity_id, 0, -1, true, "✓ 已投入", Color(0.16, 0.54, 0.34, 0.96))
+		_toggle_pick_card(entity_id, 0, -1, true, "✓ 投", Color(0.16, 0.54, 0.34, 0.96))
 		_refresh_skill_test_equation()
 	else:
 		_toggle_pick_card(entity_id, bounds.x, bounds.y, optional, "✓ 已选", Color(0.18, 0.54, 0.36, 0.96))
@@ -242,7 +243,9 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 	_current_request = request.duplicate(true)
 	_current_view = view_state
 	_clear_children(_modal_vbox)
+	_modal_vbox.add_theme_constant_override("separation", 10)
 	_st_equation_label = null
+	_st_detail_label = null
 	_kill_auto_dwell()
 	if _modal_panel != null and _default_panel_style != null:
 		_modal_panel.add_theme_stylebox_override("panel", _default_panel_style)
@@ -871,8 +874,11 @@ func _build_chaos_reveal_modal() -> void:
 	headline_rt.fit_content = true
 	headline_rt.scroll_active = false
 	headline_rt.add_theme_font_size_override("normal_font_size", 18)
-	var tok_inline: String = ArkhamIcons.bb(tok_str, 22) if use_icon_font else "[b][color=#f4df9a]%s[/color][/b]" % tok_glyph
-	headline_rt.text = "抽出标记：%s  [b]%s[/b]" % [tok_inline, tok_name]
+	if use_icon_font:
+		var tok_inline: String = ArkhamIcons.bb(tok_str, 22)
+		headline_rt.text = "抽出标记：%s  [b]%s[/b]" % [tok_inline, tok_name]
+	else:
+		headline_rt.text = "抽出标记：[b][color=#f4df9a]%s[/color][/b]" % tok_name
 	right_col.add_child(headline_rt)
 
 	var eq_panel: PanelContainer = PanelContainer.new()
@@ -888,6 +894,19 @@ func _build_chaos_reveal_modal() -> void:
 	eq_panel.add_theme_stylebox_override("panel", eqs)
 	right_col.add_child(eq_panel)
 
+	var eq_vbox: VBoxContainer = VBoxContainer.new()
+	eq_vbox.add_theme_constant_override("separation", 6)
+	eq_panel.add_child(eq_vbox)
+
+	var inv_id_rev: String = str(info.get("investigator_id", ""))
+	var printed_base_rev: int = int(info.get("printed_base_skill", base_skill))
+	var skill_mods_rev: Array = info.get("skill_modifiers", []) as Array
+	var skill_mod_total_rev: int = int(info.get("skill_modifier_total", extra_skill + (base_skill - printed_base_rev)))
+	var base_diff_rev: int = int(info.get("base_difficulty", difficulty))
+	var diff_target_rev: String = str(info.get("difficulty_target_card_id", ""))
+	var diff_mods_rev: Array = info.get("difficulty_modifiers", []) as Array
+	var committed_icons_rev: Array = info.get("committed_icons", []) as Array
+
 	var eq_rt: RichTextLabel = RichTextLabel.new()
 	eq_rt.bbcode_enabled = true
 	eq_rt.fit_content = true
@@ -895,13 +914,17 @@ func _build_chaos_reveal_modal() -> void:
 	eq_rt.add_theme_font_size_override("normal_font_size", 15)
 	var sk_bb: String = ArkhamIcons.bb(skill_raw, 18)
 	var parts: PackedStringArray = PackedStringArray()
-	parts.append("%s %s [b]%d[/b]" % [sk_bb, skill_zh, base_skill])
+	parts.append("%s %s 基础 [b]%d[/b]" % [sk_bb, skill_zh, printed_base_rev])
+	if skill_mod_total_rev != 0:
+		var sm_sign: String = "+%d" % skill_mod_total_rev if skill_mod_total_rev > 0 else str(skill_mod_total_rev)
+		var sm_col: String = "#7de8a2" if skill_mod_total_rev > 0 else "#f48880"
+		parts.append("修正 [color=%s][b]%s[/b][/color]" % [sm_col, sm_sign])
+	else:
+		parts.append("修正 [color=#8894a4]0[/color]")
 	if commit_bonus != 0:
 		parts.append("投入 [color=#f2d16b][b]+%d[/b][/color]" % commit_bonus)
-	if extra_skill != 0:
-		var es_sign: String = "+%d" % extra_skill if extra_skill > 0 else str(extra_skill)
-		var es_col: String = "#7de8a2" if extra_skill > 0 else "#f48880"
-		parts.append("效果修正 [color=%s][b]%s[/b][/color]" % [es_col, es_sign])
+	else:
+		parts.append("投入 [color=#8894a4]+0[/color]")
 	if auto_fail:
 		parts.append("混乱 %s [color=#ff6a62][b](归零)[/b][/color]" % ArkhamIcons.bb("auto_fail", 18))
 	elif not use_icon_font:
@@ -909,12 +932,47 @@ func _build_chaos_reveal_modal() -> void:
 		var cm_col: String = "#7de8a2" if chaos_mod >= 0 else "#f4a878"
 		parts.append("混乱 [color=%s][b]%s[/b][/color]" % [cm_col, cm_s])
 	else:
-		parts.append("混乱 %s" % ArkhamIcons.bb(tok_str, 18))
+		var sym_mod_s: String = "+%d" % chaos_mod if chaos_mod > 0 else str(chaos_mod)
+		var sym_col: String = "#7de8a2" if chaos_mod >= 0 else "#f4a878"
+		parts.append("混乱 %s [color=%s][b]%s[/b][/color]" % [ArkhamIcons.bb(tok_str, 18), sym_col, sym_mod_s])
 
+	var diff_eq_txt: String = "难度 [b][font_size=18]%d[/font_size][/b]" % difficulty
+	if not diff_mods_rev.is_empty():
+		var d_delta_sum: int = 0
+		for dm_var: Variant in diff_mods_rev:
+			if dm_var is Dictionary:
+				d_delta_sum += int((dm_var as Dictionary).get("delta", 0))
+		var dd_s: String = "+ %d" % d_delta_sum if d_delta_sum > 0 else "- %d" % absi(d_delta_sum)
+		diff_eq_txt += " [color=#96a4b4](基础 %d %s)[/color]" % [base_diff_rev, dd_s]
 	var eq_str: String = "  +  ".join(parts)
-	eq_str += "\n总计 [b][font_size=18]%d[/font_size][/b]   VS   难度 [b][font_size=18]%d[/font_size][/b]" % [modified, difficulty]
+	eq_str += "\n总计 [b][font_size=18]%d[/font_size][/b]   VS   %s" % [modified, diff_eq_txt]
 	eq_rt.text = eq_str
-	eq_panel.add_child(eq_rt)
+	eq_vbox.add_child(eq_rt)
+
+	var rev_div: ColorRect = ColorRect.new()
+	rev_div.custom_minimum_size = Vector2(0, 1)
+	rev_div.color = Color(0.26, 0.31, 0.40, 0.60)
+	eq_vbox.add_child(rev_div)
+
+	var detail_rt: RichTextLabel = RichTextLabel.new()
+	detail_rt.bbcode_enabled = true
+	detail_rt.fit_content = true
+	detail_rt.scroll_active = false
+	detail_rt.add_theme_font_size_override("normal_font_size", 13)
+	detail_rt.text = _format_skill_test_detail_bb(
+		inv_id_rev,
+		skill_raw,
+		test_kind,
+		printed_base_rev,
+		skill_mods_rev,
+		base_diff_rev,
+		difficulty,
+		diff_target_rev,
+		diff_mods_rev,
+		committed_icons_rev,
+		"无"
+	)
+	eq_vbox.add_child(detail_rt)
 
 	var sym_note: String = _chaos_symbol_effect_bbcode(tok_str)
 	if sym_note != "":
@@ -1137,11 +1195,14 @@ func _refresh_mulligan_labels() -> void:
 func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_selected_entities.clear()
 	_pick_widgets.clear()
+	_modal_vbox.add_theme_constant_override("separation", 8)
 
 	var st_var: Variant = _current_view.get("active_skill_test", null)
 	var st: Dictionary = st_var as Dictionary if st_var is Dictionary else {}
 	var skill_raw: String = str(st.get("skill", "intellect"))
 	var skill_name: String = TabletopCatalog.skill_zh(skill_raw)
+	var test_kind: String = str(st.get("test_kind", ""))
+	var test_zh: String = _test_kind_zh(test_kind)
 	var src_cid: String = str(st.get("source_card_id", ""))
 	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
 	var src_info: Dictionary = cards_dict.get(src_cid, {}) as Dictionary
@@ -1153,54 +1214,103 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 		_build_header_strip(
 			"遭遇显现 · ST.2",
 			"%s · %s检定" % [TabletopCatalog.card_title(src_def, src_cid), skill_name],
-			"你抽到了遭遇牌「%s」，正在结算其显现检定；点击下方手牌可投入图标（悬停左侧卡面可看完整译文）。" % TabletopCatalog.card_title(src_def, src_cid)
+			"点击下方手牌即可横向勾选投入图标（悬停卡面可看完整译文）。"
 		)
 	else:
+		var src_suffix: String = ""
+		if src_def != "" and src_type != "investigator":
+			src_suffix = "（%s）" % TabletopCatalog.card_title(src_def, src_cid)
 		_build_header_strip(
 			"技能检定 · ST.2",
-			"%s检定 · 投入手牌" % skill_name,
-			"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「致命打击」成功攻击额外 +1 伤害。"
+			"%s · %s检定%s" % [test_zh, skill_name, src_suffix],
+			"点击下方手牌投入匹配或万能图标；悬停任意卡面可查看完整效果。"
 		)
 
-	var eq_row: HBoxContainer = HBoxContainer.new()
-	eq_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	eq_row.add_theme_constant_override("separation", 8)
-	_modal_vbox.add_child(eq_row)
+	# Unified Breakdown Card (Equation + Printed Base / Modifiers / Difficulty / Committed Icons)
+	var bd_panel: PanelContainer = PanelContainer.new()
+	var bds: StyleBoxFlat = StyleBoxFlat.new()
+	bds.bg_color = Color(0.05, 0.07, 0.10, 0.94)
+	bds.border_color = Color(0.32, 0.38, 0.48, 0.85)
+	bds.set_border_width_all(1)
+	bds.set_corner_radius_all(8)
+	bds.content_margin_left = 14
+	bds.content_margin_right = 14
+	bds.content_margin_top = 8
+	bds.content_margin_bottom = 8
+	bd_panel.add_theme_stylebox_override("panel", bds)
+	_modal_vbox.add_child(bd_panel)
 
-	var sk_tex: Texture2D = TabletopAssets.skill_icon(skill_raw)
-	if sk_tex != null:
-		eq_row.add_child(TabletopAssets.make_icon_rect(sk_tex, Vector2(26, 26)))
+	var bd_vbox: VBoxContainer = VBoxContainer.new()
+	bd_vbox.add_theme_constant_override("separation", 5)
+	bd_panel.add_child(bd_vbox)
 
 	_st_equation_label = RichTextLabel.new()
 	_st_equation_label.bbcode_enabled = true
 	_st_equation_label.fit_content = true
 	_st_equation_label.scroll_active = false
 	_st_equation_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_st_equation_label.add_theme_font_size_override("normal_font_size", 16)
-	eq_row.add_child(_st_equation_label)
+	_st_equation_label.add_theme_font_size_override("normal_font_size", 15)
+	bd_vbox.add_child(_st_equation_label)
 
+	var bd_div: ColorRect = ColorRect.new()
+	bd_div.custom_minimum_size = Vector2(0, 1)
+	bd_div.color = Color(0.24, 0.30, 0.40, 0.58)
+	bd_vbox.add_child(bd_div)
+
+	_st_detail_label = RichTextLabel.new()
+	_st_detail_label.bbcode_enabled = true
+	_st_detail_label.fit_content = true
+	_st_detail_label.scroll_active = false
+	_st_detail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_st_detail_label.add_theme_font_size_override("normal_font_size", 13)
+	bd_vbox.add_child(_st_detail_label)
+
+	# Single-row horizontal card strip (NEVER wraps vertically!)
 	var stage_row: HBoxContainer = HBoxContainer.new()
 	stage_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stage_row.add_theme_constant_override("separation", 18)
+	stage_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_row.add_theme_constant_override("separation", 12)
 	_modal_vbox.add_child(stage_row)
 
 	if is_encounter_test:
 		var src_cw: CardWidget = CardWidget.new()
-		src_cw.hover_scale = 1.05
+		src_cw.hover_scale = 1.04
 		stage_row.add_child(src_cw)
-		src_cw.setup(src_cid, src_def, _art_cache, Vector2(106, 148), false, true)
+		src_cw.setup(src_cid, src_def, _art_cache, Vector2(86, 120), false, true)
 		src_cw.set_visual_flags(true, Color(0.92, 0.34, 0.44), false, false)
 		src_cw.set_corner_badges("显现", Color(0.56, 0.14, 0.24, 0.96), "", Color.TRANSPARENT)
 		_wire_card_hover(src_cw)
 
+		var vsep: ColorRect = ColorRect.new()
+		vsep.custom_minimum_size = Vector2(1, 114)
+		vsep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		vsep.color = Color(0.36, 0.40, 0.50, 0.55)
+		stage_row.add_child(vsep)
+
 	var cands: Array = payload.get("candidates", []) as Array
 	if not cands.is_empty():
-		var cards_row: HFlowContainer = HFlowContainer.new()
-		cards_row.alignment = FlowContainer.ALIGNMENT_CENTER
-		cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL if is_encounter_test else Control.SIZE_SHRINK_CENTER
-		cards_row.add_theme_constant_override("h_separation", 10)
-		cards_row.add_theme_constant_override("v_separation", 8)
-		stage_row.add_child(cards_row)
+		var strip_scroll: ScrollContainer = ScrollContainer.new()
+		strip_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		strip_scroll.custom_minimum_size = Vector2(0, 146)
+		stage_row.add_child(strip_scroll)
+
+		var strip_pad: MarginContainer = MarginContainer.new()
+		strip_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		strip_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		strip_pad.add_theme_constant_override("margin_top", 8)
+		strip_pad.add_theme_constant_override("margin_bottom", 4)
+		strip_pad.add_theme_constant_override("margin_left", 4)
+		strip_pad.add_theme_constant_override("margin_right", 4)
+		strip_scroll.add_child(strip_pad)
+
+		var cards_row: HBoxContainer = HBoxContainer.new()
+		cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cards_row.add_theme_constant_override("separation", 8)
+		strip_pad.add_child(cards_row)
 
 		for item_var: Variant in cands:
 			if not (item_var is Dictionary):
@@ -1209,15 +1319,15 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 			var eid: String = str(item.get("entity_id", ""))
 			var def_id: String = str(item.get("definition_id", ""))
 			var cw: CardWidget = CardWidget.new()
-			cw.hover_lift_px = 6.0
-			cw.hover_scale = 1.05
+			cw.hover_lift_px = 5.0
+			cw.hover_scale = 1.04
 			cards_row.add_child(cw)
-			cw.setup(eid, def_id, _art_cache, Vector2(106, 148), false, true)
-			var bonus_n: int = TabletopCatalog.card_skill_icon_bonus(def_id, skill_raw)
-			cw.set_corner_badges("+%d" % bonus_n, Color(0.18, 0.36, 0.54, 0.94), "", Color.TRANSPARENT, skill_raw)
+			cw.setup(eid, def_id, _art_cache, Vector2(96, 132), false, true)
+			var icon_badge: String = _commit_card_icon_badge_text(def_id, skill_raw)
+			cw.set_corner_badges(icon_badge, Color(0.14, 0.24, 0.38, 0.95), "", Color.TRANSPARENT)
 			_wire_card_hover(cw)
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void:
-				_toggle_pick_card(eid, 0, -1, true, "✓ 已投入", Color(0.16, 0.54, 0.34, 0.96))
+				_toggle_pick_card(eid, 0, -1, true, "✓ 投", Color(0.16, 0.54, 0.34, 0.96))
 				_refresh_skill_test_equation()
 			)
 			_pick_widgets[eid] = cw
@@ -1228,7 +1338,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_modal_vbox.add_child(footer)
 
 	_pick_confirm_btn = _styled_button("🎲 抽取混乱标记（不投入）", Color(0.18, 0.46, 0.34), Color(0.52, 0.92, 0.68))
-	_pick_confirm_btn.custom_minimum_size = Vector2(280, 38)
+	_pick_confirm_btn.custom_minimum_size = Vector2(280, 36)
 	_pick_confirm_btn.pressed.connect(func() -> void:
 		_emit_answer({"kind": "picked_entities", "entity_ids": _selected_entities.duplicate()})
 	)
@@ -1237,28 +1347,197 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 	_refresh_skill_test_equation()
 
 
+func _commit_card_icon_badge_text(def_id: String, skill_raw: String) -> String:
+	var bd: Dictionary = TabletopCatalog.card_skill_icon_breakdown(def_id, skill_raw)
+	var m: int = int(bd.get("matching", 0))
+	var w: int = int(bd.get("wild", 0))
+	var tot: int = int(bd.get("total", 0))
+	var tags: String = TabletopCatalog.format_skill_icons_tags(skill_raw, m, w)
+	if tags != "":
+		return "%s +%d" % [tags, tot]
+	return "+%d" % tot
+
+
+func _format_modifier_list_bb(mods: Array, is_difficulty: bool = false) -> String:
+	if mods.is_empty():
+		return "[color=#7c8898]无[/color]"
+	var chips: PackedStringArray = PackedStringArray()
+	for m_var: Variant in mods:
+		if not (m_var is Dictionary):
+			continue
+		var m: Dictionary = m_var as Dictionary
+		var delta: int = int(m.get("delta", 0))
+		if delta == 0:
+			continue
+		var def_id: String = str(m.get("definition_id", ""))
+		var src_id: String = str(m.get("source_card_id", ""))
+		var label: String = ""
+		if def_id != "":
+			label = TabletopCatalog.card_title(def_id, "")
+		if label == "" and src_id != "":
+			label = TabletopCatalog.entity_title(src_id, _current_view)
+		if label == "":
+			label = "效果修正"
+		var favorable: bool = (delta < 0) if is_difficulty else (delta > 0)
+		var col: String = "#7de8a2" if favorable else "#f6847c"
+		var s_val: String = "+%d" % delta if delta > 0 else str(delta)
+		chips.append("[color=%s][b]%s %s[/b][/color]" % [col, label, s_val])
+	if chips.is_empty():
+		return "[color=#7c8898]无[/color]"
+	return "  ·  ".join(chips)
+
+
+func _format_difficulty_base_bb(test_kind: String, target_cid: String, base_diff: int) -> String:
+	var tgt_title: String = ""
+	if target_cid != "":
+		var resolved: String = TabletopCatalog.entity_title(target_cid, _current_view)
+		if resolved != "" and resolved != target_cid:
+			tgt_title = resolved + " "
+	match test_kind:
+		"investigation":
+			return "%s隐藏值 [b]%d[/b]" % [tgt_title, base_diff]
+		"attack", "fight":
+			return "%s搏斗值 [b]%d[/b]" % [tgt_title, base_diff]
+		"evasion_attempt", "evade":
+			return "%s躲避值 [b]%d[/b]" % [tgt_title, base_diff]
+		_:
+			return "%s基础难度 [b]%d[/b]" % [tgt_title, base_diff]
+
+
+func _format_committed_icons_bb(skill_raw: String, committed_entries: Array, empty_hint: String) -> String:
+	var total_m: int = 0
+	var total_w: int = 0
+	var card_parts: PackedStringArray = PackedStringArray()
+	for entry_var: Variant in committed_entries:
+		if not (entry_var is Dictionary):
+			continue
+		var entry: Dictionary = entry_var as Dictionary
+		var m: int = int(entry.get("matching_icons", 0))
+		var w: int = int(entry.get("wild_icons", 0))
+		if m + w <= 0:
+			continue
+		total_m += m
+		total_w += w
+		var def_id: String = str(entry.get("definition_id", ""))
+		var cid: String = str(entry.get("card_id", ""))
+		var title: String = TabletopCatalog.card_title(def_id, "") if def_id != "" else TabletopCatalog.entity_title(cid, _current_view)
+		var card_icons: String = TabletopCatalog.format_skill_icons_bb(skill_raw, m, w, 14)
+		card_parts.append("%s %s" % [title, card_icons])
+	if total_m + total_w <= 0:
+		return "[color=#7c8898]%s[/color]" % empty_hint
+	var all_icons: String = TabletopCatalog.format_skill_icons_bb(skill_raw, total_m, total_w, 16)
+	var sum_n: int = total_m + total_w
+	return "%s [color=#f2d16b][b](+%d)[/b][/color]  [color=#92a0b2]（%s）[/color]" % [all_icons, sum_n, " · ".join(card_parts)]
+
+
+func _format_skill_test_detail_bb(
+	inv_id: String,
+	skill_raw: String,
+	test_kind: String,
+	printed_base: int,
+	skill_mods: Array,
+	base_diff: int,
+	eff_diff: int,
+	diff_target_cid: String,
+	diff_mods: Array,
+	committed_entries: Array,
+	empty_commit_hint: String
+) -> String:
+	var inv_title: String = TabletopCatalog.entity_title(inv_id, _current_view) if inv_id != "" else "调查员"
+	if inv_title == inv_id:
+		inv_title = "调查员"
+	var sk_bb: String = ArkhamIcons.bb(skill_raw, 15)
+	var diff_line: String = _format_difficulty_base_bb(test_kind, diff_target_cid, base_diff)
+	if not diff_mods.is_empty():
+		diff_line += "  ·  " + _format_modifier_list_bb(diff_mods, true) + "  →  [b]%d[/b]" % eff_diff
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("[color=#94a3b8]基础值：[/color]%s %s [b]%d[/b]    [color=#475569]|[/color]    [color=#94a3b8]难度：[/color]%s" % [sk_bb, inv_title, printed_base, diff_line])
+	lines.append("[color=#94a3b8]修正值：[/color]%s" % _format_modifier_list_bb(skill_mods, false))
+	lines.append("[color=#94a3b8]投入符号：[/color]%s" % _format_committed_icons_bb(skill_raw, committed_entries, empty_commit_hint))
+	return "\n".join(lines)
+
+
 func _refresh_skill_test_equation() -> void:
 	var st_var: Variant = _current_view.get("active_skill_test", null)
 	var st: Dictionary = st_var as Dictionary if st_var is Dictionary else {}
 	var skill_raw: String = str(st.get("skill", "intellect"))
 	var skill_name: String = TabletopCatalog.skill_zh(skill_raw)
-	var base_val: int = int(st.get("base_skill", 0))
+	var test_kind: String = str(st.get("test_kind", ""))
+	var inv_id: String = str(st.get("investigator_id", ""))
+	var legacy_base: int = int(st.get("base_skill", 0))
+	var printed_base: int = int(st.get("printed_base_skill", legacy_base))
+	var skill_mods: Array = st.get("skill_modifiers", []) as Array
+	var skill_mod_total: int = int(st.get("skill_modifier_total", legacy_base - printed_base))
 	var diff_val: int = int(st.get("difficulty", 0))
+	var base_diff: int = int(st.get("base_difficulty", diff_val))
+	var diff_target_cid: String = str(st.get("difficulty_target_card_id", ""))
+	var diff_mods: Array = st.get("difficulty_modifiers", []) as Array
+
+	var committed_entries: Array = []
+	var existing_ci: Variant = st.get("committed_icons", [])
+	if existing_ci is Array:
+		for e_var: Variant in (existing_ci as Array):
+			if e_var is Dictionary:
+				committed_entries.append(e_var)
+
 	var commit_cards_n: int = _selected_entities.size()
 	var commit_icons: int = 0
+	for e_var: Variant in committed_entries:
+		commit_icons += int((e_var as Dictionary).get("total_icons", 0))
 	for eid: String in _selected_entities:
 		var cw: CardWidget = _pick_widgets.get(eid, null) as CardWidget
 		if cw != null:
-			commit_icons += TabletopCatalog.card_skill_icon_bonus(cw.definition_id, skill_raw)
-	var total_val: int = base_val + commit_icons
+			var bd: Dictionary = TabletopCatalog.card_skill_icon_breakdown(cw.definition_id, skill_raw)
+			var tot: int = int(bd.get("total", 0))
+			commit_icons += tot
+			committed_entries.append({
+				"card_id": eid,
+				"definition_id": cw.definition_id,
+				"matching_icons": int(bd.get("matching", 0)),
+				"wild_icons": int(bd.get("wild", 0)),
+				"total_icons": tot,
+			})
+
+	var total_val: int = maxi(0, printed_base + skill_mod_total + commit_icons)
 	var diff_delta: int = total_val - diff_val
 	var delta_col: String = "#7de8a2" if diff_delta >= 2 else ("#f2cf66" if diff_delta >= 0 else "#f67870")
 	var sign_s: String = "+%d" % diff_delta if diff_delta >= 0 else str(diff_delta)
-	var skill_icon: String = ArkhamIcons.bb(skill_raw, 18)
+	var skill_icon: String = ArkhamIcons.bb(skill_raw, 17)
+	var mod_txt: String = ""
+	if skill_mod_total > 0:
+		mod_txt = "[color=#7de8a2][b]+%d[/b][/color]" % skill_mod_total
+	elif skill_mod_total < 0:
+		mod_txt = "[color=#f6847c][b]%d[/b][/color]" % skill_mod_total
+	else:
+		mod_txt = "[color=#8894a4]0[/color]"
+	var commit_txt: String = "[color=#f2d16b][b]+%d[/b][/color]" % commit_icons if commit_icons > 0 else "[color=#8894a4]+0[/color]"
+	var diff_txt: String = "难度 [b]%d[/b]" % diff_val
+	if not diff_mods.is_empty():
+		var dm_sum: int = 0
+		for dm_var: Variant in diff_mods:
+			if dm_var is Dictionary:
+				dm_sum += int((dm_var as Dictionary).get("delta", 0))
+		var dm_s: String = "+ %d" % dm_sum if dm_sum > 0 else "- %d" % absi(dm_sum)
+		diff_txt += " [color=#94a3b8](基础 %d %s)[/color]" % [base_diff, dm_s]
+
 	if _st_equation_label != null:
-		_st_equation_label.text = "[center]%s %s [b]%d[/b]  +  投入 [color=#f2d16b][b]+%d[/b][/color]  =  [b]%d[/b]   VS   难度 [b]%d[/b]   （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
-			skill_icon, skill_name, base_val, commit_icons, total_val, diff_val, delta_col, sign_s
+		_st_equation_label.text = "[center]%s %s：基础 [b]%d[/b]  +  修正 %s  +  投入 %s  =  [b][font_size=17]%d[/font_size][/b]    VS    %s    （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
+			skill_icon, skill_name, printed_base, mod_txt, commit_txt, total_val, diff_txt, delta_col, sign_s
 		]
+	if _st_detail_label != null:
+		_st_detail_label.text = _format_skill_test_detail_bb(
+			inv_id,
+			skill_raw,
+			test_kind,
+			printed_base,
+			skill_mods,
+			base_diff,
+			diff_val,
+			diff_target_cid,
+			diff_mods,
+			committed_entries,
+			"无（点击下方手牌投入）"
+		)
 	if _pick_confirm_btn != null:
 		if commit_cards_n > 0:
 			_pick_confirm_btn.text = "🎲 投入 %d 张 (+%d) 并抽取混乱标记" % [commit_cards_n, commit_icons]
@@ -1670,6 +1949,50 @@ func _build_response_banner(payload: Dictionary) -> void:
 		sub_msg = "当前时点共有 %d 个可用响应；结算完一个后将自动返回此时点继续响应其余卡牌。" % entries.size()
 	_build_header_strip("⚡ 响应时点", timing, sub_msg, false)
 
+	# When responding inside an active skill test (e.g. ST.2 Physical Training / ST.6 Lucky!), show live breakdown!
+	var st_active_var: Variant = _current_view.get("active_skill_test", null)
+	if st_active_var is Dictionary and not (st_active_var as Dictionary).is_empty():
+		var st_r: Dictionary = st_active_var as Dictionary
+		var r_skill: String = str(st_r.get("skill", "intellect"))
+		var r_kind: String = str(st_r.get("test_kind", ""))
+		var r_inv: String = str(st_r.get("investigator_id", ""))
+		var r_pbase: int = int(st_r.get("printed_base_skill", int(st_r.get("base_skill", 0))))
+		var r_mods: Array = st_r.get("skill_modifiers", []) as Array
+		var r_diff: int = int(st_r.get("difficulty", 0))
+		var r_bdiff: int = int(st_r.get("base_difficulty", r_diff))
+		var r_dtgt: String = str(st_r.get("difficulty_target_card_id", ""))
+		var r_dmods: Array = st_r.get("difficulty_modifiers", []) as Array
+		var r_ci: Array = st_r.get("committed_icons", []) as Array
+		var r_mod_tot: int = int(st_r.get("skill_modifier_total", 0))
+		var r_commit_tot: int = 0
+		for e_v: Variant in r_ci:
+			if e_v is Dictionary:
+				r_commit_tot += int((e_v as Dictionary).get("total_icons", 0))
+		var r_panel: PanelContainer = PanelContainer.new()
+		var rps: StyleBoxFlat = StyleBoxFlat.new()
+		rps.bg_color = Color(0.05, 0.07, 0.10, 0.90)
+		rps.border_color = Color(0.32, 0.38, 0.48, 0.80)
+		rps.set_border_width_all(1)
+		rps.set_corner_radius_all(6)
+		rps.content_margin_left = 12
+		rps.content_margin_right = 12
+		rps.content_margin_top = 6
+		rps.content_margin_bottom = 6
+		r_panel.add_theme_stylebox_override("panel", rps)
+		_modal_vbox.add_child(r_panel)
+
+		var r_rt: RichTextLabel = RichTextLabel.new()
+		r_rt.bbcode_enabled = true
+		r_rt.fit_content = true
+		r_rt.scroll_active = false
+		r_rt.add_theme_font_size_override("normal_font_size", 12)
+		var r_total: int = int(st_r.get("modified_skill", maxi(0, r_pbase + r_mod_tot + r_commit_tot)))
+		var r_head: String = "%s 当前检定：总计 [b]%d[/b]  VS  难度 [b]%d[/b]\n" % [ArkhamIcons.bb(r_skill, 15), r_total, r_diff]
+		r_rt.text = r_head + _format_skill_test_detail_bb(
+			r_inv, r_skill, r_kind, r_pbase, r_mods, r_bdiff, r_diff, r_dtgt, r_dmods, r_ci, "无"
+		)
+		r_panel.add_child(r_rt)
+
 	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
 	var row: HFlowContainer = HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1952,7 +2275,8 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 			var tl: String = ""
 			var tl_col: Color = Color(0.14, 0.22, 0.34, 0.94)
 			if prompt_s == "commit_cards":
-				tl = "+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)
+				tl = _commit_card_icon_badge_text(def_id, test_skill)
+				tl_col = Color(0.14, 0.24, 0.38, 0.95)
 			elif prompt_s == "slot_exact_cover":
 				tl = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(def_id))
 				tl_col = Color(0.28, 0.22, 0.12, 0.94)
@@ -1969,7 +2293,8 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 			var tl: String = ""
 			var tl_col: Color = Color(0.14, 0.22, 0.34, 0.94)
 			if prompt_s == "commit_cards":
-				tl = "+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)
+				tl = _commit_card_icon_badge_text(def_id, test_skill)
+				tl_col = Color(0.14, 0.24, 0.38, 0.95)
 			elif prompt_s == "slot_exact_cover":
 				tl = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(def_id))
 				tl_col = Color(0.28, 0.22, 0.12, 0.94)

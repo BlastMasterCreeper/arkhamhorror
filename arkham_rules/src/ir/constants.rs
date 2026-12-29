@@ -93,20 +93,20 @@ fn register_matches_bearer(
     bearers.iter().any(|b| b == target_bearer)
 }
 
-/// Fold all active in-play `constant` stat modifiers (`op: "add" | "sub"`) targeting
+/// Collect itemized active in-play `constant` stat modifiers (`op: "add" | "sub"`) targeting
 /// `bearer_id` for `stat_name` (e.g. `"skill_intellect"`, `"skill_combat"`, `"shroud"`,
-/// `"enemy_fight"`, `"enemy_evade"`, `"sanity"`). Also folds `"all_skills"` for any `"skill_*"` stat.
+/// `"enemy_fight"`, `"enemy_evade"`, `"sanity"`). Also matches `"all_skills"` for any `"skill_*"` stat.
 /// Skips printed constant abilities on cards whose text box is currently blanked.
-pub fn eval_constant_stat_delta(
+pub fn eval_constant_stat_breakdown(
     snap: &Snapshot,
     defs: &DefinitionTable,
     corpus: &IrCorpus,
     bearer_id: &str,
     stat_name: &str,
     step_env: &BTreeMap<String, IrVal>,
-) -> i32 {
+) -> Vec<crate::world::SkillTestModifierEntry> {
     let blanks = build_blank_table(snap, defs, corpus);
-    let mut delta: i32 = 0;
+    let mut entries = Vec::new();
     for (cid, card) in &snap.data.board.cards {
         if !is_card_active_in_play(snap, defs, cid) {
             continue;
@@ -153,14 +153,40 @@ pub fn eval_constant_stat_delta(
                     .map(|v| eval_expr_with_corpus(snap, defs, Some(corpus), &env, v).as_i64() as i32)
                     .unwrap_or(0);
                 let op = reg.get("op").and_then(Value::as_str).unwrap_or("add");
-                match op {
-                    "sub" => delta -= val,
-                    _ => delta += val,
+                let delta = match op {
+                    "sub" => -val,
+                    _ => val,
+                };
+                if delta != 0 {
+                    entries.push(crate::world::SkillTestModifierEntry {
+                        source_card_id: cid.clone(),
+                        definition_id: card.definition_id.clone(),
+                        kind: "constant".into(),
+                        delta,
+                    });
                 }
             }
         }
     }
-    delta
+    entries
+}
+
+/// Fold all active in-play `constant` stat modifiers (`op: "add" | "sub"`) targeting
+/// `bearer_id` for `stat_name` (e.g. `"skill_intellect"`, `"skill_combat"`, `"shroud"`,
+/// `"enemy_fight"`, `"enemy_evade"`, `"sanity"`). Also folds `"all_skills"` for any `"skill_*"` stat.
+/// Skips printed constant abilities on cards whose text box is currently blanked.
+pub fn eval_constant_stat_delta(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    bearer_id: &str,
+    stat_name: &str,
+    step_env: &BTreeMap<String, IrVal>,
+) -> i32 {
+    eval_constant_stat_breakdown(snap, defs, corpus, bearer_id, stat_name, step_env)
+        .into_iter()
+        .map(|e| e.delta)
+        .sum()
 }
 
 /// True if any active in-play `constant` ability OR runtime duration policy registers

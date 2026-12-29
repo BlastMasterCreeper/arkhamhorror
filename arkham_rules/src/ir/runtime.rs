@@ -23,12 +23,12 @@ use crate::interaction::{
 };
 use crate::ir::constants::{
     build_blank_table, card_bearer_host, constant_first_action_extra_cost,
-    discard_if_zero_token_kind, effective_enemy_evade, effective_enemy_fight,
-    effective_health_with_constants, effective_location_connections, effective_location_shroud,
+    discard_if_zero_token_kind, effective_health_with_constants, effective_location_connections,
     effective_sanity_with_constants, effective_substituted_skill, eval_constant_additional_actions,
-    eval_constant_stat_delta, has_active_restriction, has_active_rule, has_constant_restriction,
-    has_double_negative_chaos_modifiers, is_card_active_in_play, is_commit_only_own_test,
-    max_committed_per_test, override_investigation_skill, treat_chaos_token_as,
+    eval_constant_stat_breakdown, has_active_restriction, has_active_rule,
+    has_constant_restriction, has_double_negative_chaos_modifiers, is_card_active_in_play,
+    is_commit_only_own_test, max_committed_per_test, override_investigation_skill,
+    treat_chaos_token_as,
 };
 use crate::ir::eval::{
     card_zone_of, eval_expr, eval_expr_with_corpus, resolve_location_of, zone_class_of,
@@ -36,8 +36,9 @@ use crate::ir::eval::{
 };
 use crate::ir::schema::{FlowInsert, FlowStmt, IrAbility, IrCorpus, IrStmt, SelectStmt};
 use crate::world::{
-    CardType, Face, GainedCharacteristic, InfoShell, LogEntry, ModifierPayload, Policy, PolicyBody,
-    Region, RegionShape, Relation, RelationBody, SkillTest, Snapshot, Subject, TOKEN_SUPPLY,
+    CardType, CommittedCardIconsEntry, Face, GainedCharacteristic, InfoShell, LogEntry,
+    ModifierPayload, Policy, PolicyBody, Region, RegionShape, Relation, RelationBody, SkillTest,
+    SkillTestModifierEntry, Snapshot, Subject, TOKEN_SUPPLY,
 };
 
 const MAX_IR_STEPS: usize = 4096;
@@ -782,8 +783,8 @@ impl IrExecState {
                 if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
                     if let Some(st) = snap.run.skill_tests.last_mut() {
                         st.committed_ids = entity_ids.clone();
-                        st.modified_skill = st.base_skill + entity_ids.len() as i32;
                     }
+                    self.sync_skill_test_breakdown(snap, defs, corpus);
                     if !entity_ids.is_empty() {
                         let tags: Vec<String> = entity_ids
                             .iter()
@@ -4870,15 +4871,64 @@ impl IrExecState {
         }
     }
 
-    fn compute_skill_test_difficulty(
+    fn merge_modifier_entries(
+        entries: Vec<SkillTestModifierEntry>,
+    ) -> Vec<SkillTestModifierEntry> {
+        let mut merged: Vec<SkillTestModifierEntry> = Vec::new();
+        for entry in entries {
+            if entry.delta == 0 {
+                continue;
+            }
+            if let Some(existing) = merged.iter_mut().find(|e| {
+                e.source_card_id == entry.source_card_id
+                    && e.definition_id == entry.definition_id
+                    && e.kind == entry.kind
+            }) {
+                existing.delta += entry.delta;
+            } else {
+                merged.push(entry);
+            }
+        }
+        merged.retain(|e| e.delta != 0);
+        merged
+    }
+
+    fn fold_entries_to_modifier_list(
+        snap: &Snapshot,
+        raw: Vec<(String, i32)>,
+    ) -> Vec<SkillTestModifierEntry> {
+        raw.into_iter()
+            .filter(|(_, delta)| *delta != 0)
+            .map(|(source_card_id, delta)| {
+                let definition_id = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&source_card_id)
+                    .map(|c| c.definition_id.clone())
+                    .unwrap_or_default();
+                SkillTestModifierEntry {
+                    source_card_id,
+                    definition_id,
+                    kind: "effect".into(),
+                    delta,
+                }
+            })
+            .collect()
+    }
+
+    fn compute_skill_test_difficulty_breakdown(
         &self,
         snap: &Snapshot,
         defs: &DefinitionTable,
         corpus: &IrCorpus,
         inv: &str,
-    ) -> i32 {
-        let base_diff = if let Some(d) = self.env.step_env.get("difficulty") {
-            d.as_i64() as i32
+    ) -> (i32, i32, String, Vec<SkillTestModifierEntry>) {
+        let mut mods: Vec<SkillTestModifierEntry> = Vec::new();
+        let (base_diff, target_id, sub_total) = if let Some(d) = self.env.step_env.get("difficulty")
+        {
+            let v = d.as_i64() as i32;
+            (v, self.env.source_card_id.clone(), v)
         } else {
             let tk = self
                 .env
@@ -4893,7 +4943,32 @@ impl IrExecState {
                     .get("enemy")
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                effective_enemy_fight(snap, defs, corpus, &eid)
+                let printed = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&eid)
+                    .and_then(|c| defs.get(&c.definition_id))
+                    .map(|p| if p.enemy_fight > 0 { p.enemy_fight } else { 3 })
+                    .unwrap_or(3);
+                let const_mods = eval_constant_stat_breakdown(
+                    snap,
+                    defs,
+                    corpus,
+                    &eid,
+                    "enemy_fight",
+                    &BTreeMap::new(),
+                );
+                let const_delta: i32 = const_mods.iter().map(|e| e.delta).sum();
+                mods.extend(const_mods);
+                let (folded, fold_raw) = crate::query::query_stat_breakdown(
+                    &snap.data,
+                    printed + const_delta,
+                    "enemy_fight",
+                    Some(&eid),
+                );
+                mods.extend(Self::fold_entries_to_modifier_list(snap, fold_raw));
+                (printed, eid, folded.max(0))
             } else if tk == "evasion_attempt" {
                 let eid = self
                     .env
@@ -4901,7 +4976,32 @@ impl IrExecState {
                     .get("enemy")
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .unwrap_or_default();
-                effective_enemy_evade(snap, defs, corpus, &eid)
+                let printed = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&eid)
+                    .and_then(|c| defs.get(&c.definition_id))
+                    .map(|p| if p.enemy_evade > 0 { p.enemy_evade } else { 3 })
+                    .unwrap_or(3);
+                let const_mods = eval_constant_stat_breakdown(
+                    snap,
+                    defs,
+                    corpus,
+                    &eid,
+                    "enemy_evade",
+                    &BTreeMap::new(),
+                );
+                let const_delta: i32 = const_mods.iter().map(|e| e.delta).sum();
+                mods.extend(const_mods);
+                let (folded, fold_raw) = crate::query::query_stat_breakdown(
+                    &snap.data,
+                    printed + const_delta,
+                    "enemy_evade",
+                    Some(&eid),
+                );
+                mods.extend(Self::fold_entries_to_modifier_list(snap, fold_raw));
+                (printed, eid, folded.max(0))
             } else if tk == "investigation" {
                 let lid = self
                     .env
@@ -4910,12 +5010,146 @@ impl IrExecState {
                     .and_then(|v| v.as_id_list().into_iter().next())
                     .or_else(|| resolve_location_of(snap, inv))
                     .unwrap_or_default();
-                effective_location_shroud(snap, defs, corpus, &lid)
+                let printed = snap
+                    .data
+                    .board
+                    .cards
+                    .get(&lid)
+                    .and_then(|c| defs.get(&c.definition_id))
+                    .map(|p| p.shroud)
+                    .unwrap_or(2);
+                let const_mods = eval_constant_stat_breakdown(
+                    snap,
+                    defs,
+                    corpus,
+                    &lid,
+                    "shroud",
+                    &BTreeMap::new(),
+                );
+                let const_delta: i32 = const_mods.iter().map(|e| e.delta).sum();
+                mods.extend(const_mods);
+                let (folded, fold_raw) = crate::query::query_stat_breakdown(
+                    &snap.data,
+                    printed + const_delta,
+                    "shroud",
+                    Some(&lid),
+                );
+                mods.extend(Self::fold_entries_to_modifier_list(snap, fold_raw));
+                (printed, lid, folded.max(0))
             } else {
-                2
+                (2, String::new(), 2)
             }
         };
-        crate::query::query_stat(&snap.data, base_diff, "difficulty").max(0)
+
+        let (final_diff_raw, diff_folds) =
+            crate::query::query_stat_breakdown(&snap.data, sub_total, "difficulty", None);
+        mods.extend(Self::fold_entries_to_modifier_list(snap, diff_folds));
+        let merged = Self::merge_modifier_entries(mods);
+        (final_diff_raw.max(0), base_diff, target_id, merged)
+    }
+
+    /// Recompute and sync the active [`SkillTest`]'s full itemized breakdown
+    /// (printed base skill, constant + effect skill modifiers, base & modified difficulty,
+    /// and committed card icon counts) onto `snap.run.skill_tests.last_mut()`.
+    /// Returns `(printed_base_skill, constant_delta, extra_skill, commit_bonus)`.
+    fn sync_skill_test_breakdown(
+        &self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+    ) -> (i32, i32, i32, i32) {
+        let Some((inv_id, skill_key, committed_ids, st_step)) = snap.run.skill_tests.last().map(|st| {
+            (
+                st.investigator_id.clone(),
+                st.skill.clone(),
+                st.committed_ids.clone(),
+                st.st_step.clone(),
+            )
+        }) else {
+            return (0, 0, 0, 0);
+        };
+
+        let printed_base_skill = snap
+            .data
+            .board
+            .cards
+            .get(&inv_id)
+            .and_then(|c| defs.get(&c.definition_id))
+            .and_then(|p| p.skills.get(&skill_key).copied())
+            .unwrap_or(3);
+
+        let typed_key = format!("skill_{skill_key}");
+        let const_mods = eval_constant_stat_breakdown(
+            snap,
+            defs,
+            corpus,
+            &inv_id,
+            &typed_key,
+            &self.env.step_env,
+        );
+        let const_delta: i32 = const_mods.iter().map(|e| e.delta).sum();
+
+        let (typed_extra, typed_folds) =
+            crate::query::query_stat_breakdown(&snap.data, 0, &typed_key, Some(&inv_id));
+        let (untyped_extra, untyped_folds) =
+            crate::query::query_stat_breakdown(&snap.data, 0, "skill_value", Some(&inv_id));
+        let (all_extra, all_folds) =
+            crate::query::query_stat_breakdown(&snap.data, 0, "all_skills", Some(&inv_id));
+        let extra_skill = typed_extra + untyped_extra + all_extra;
+
+        let mut all_skill_mods = const_mods;
+        all_skill_mods.extend(Self::fold_entries_to_modifier_list(snap, typed_folds));
+        all_skill_mods.extend(Self::fold_entries_to_modifier_list(snap, untyped_folds));
+        all_skill_mods.extend(Self::fold_entries_to_modifier_list(snap, all_folds));
+        let skill_modifiers = Self::merge_modifier_entries(all_skill_mods);
+        let skill_modifier_total: i32 = skill_modifiers.iter().map(|e| e.delta).sum();
+
+        let (eff_diff, base_diff, diff_target, diff_mods) =
+            self.compute_skill_test_difficulty_breakdown(snap, defs, corpus, &inv_id);
+
+        let mut committed_icons = Vec::with_capacity(committed_ids.len());
+        let mut commit_bonus = 0i32;
+        for cid in &committed_ids {
+            let def_id = snap
+                .data
+                .board
+                .cards
+                .get(cid)
+                .map(|c| c.definition_id.clone())
+                .unwrap_or_default();
+            let (matching_icons, wild_icons) = defs
+                .get(&def_id)
+                .map(|p| p.skill_icon_breakdown(&skill_key))
+                .unwrap_or((0, 0));
+            let total_icons = matching_icons + wild_icons;
+            commit_bonus += total_icons;
+            committed_icons.push(CommittedCardIconsEntry {
+                card_id: cid.clone(),
+                definition_id: def_id,
+                matching_icons,
+                wild_icons,
+                total_icons,
+            });
+        }
+
+        let base_skill = (printed_base_skill + const_delta).max(0);
+        if let Some(st) = snap.run.skill_tests.last_mut() {
+            st.printed_base_skill = printed_base_skill;
+            st.base_skill = base_skill;
+            st.skill_modifiers = skill_modifiers;
+            st.skill_modifier_total = skill_modifier_total;
+            st.difficulty = eff_diff;
+            st.base_difficulty = base_diff;
+            st.difficulty_target_card_id = diff_target;
+            st.difficulty_modifiers = diff_mods;
+            st.committed_icons = committed_icons;
+            if st_step == "ST.1" || st_step == "ST.2" {
+                st.modified_skill =
+                    (printed_base_skill + skill_modifier_total + commit_bonus).max(0);
+            }
+        }
+
+        (printed_base_skill, const_delta, extra_skill, commit_bonus)
     }
 
     fn begin_skill_test(
@@ -4940,14 +5174,15 @@ impl IrExecState {
             .and_then(IrVal::as_str)
             .unwrap_or("intellect")
             .to_string();
-        // Check `rule: override_investigation_skill` (`01152`/`01153`/`01154` Arkham Woods)
-        if self
+        let test_kind = self
             .env
             .step_env
             .get("test_kind")
             .and_then(IrVal::as_str)
-            == Some("investigation")
-        {
+            .unwrap_or("")
+            .to_string();
+        // Check `rule: override_investigation_skill` (`01152`/`01153`/`01154` Arkham Woods)
+        if test_kind == "investigation" {
             let loc_id = self
                 .env
                 .step_env
@@ -4967,25 +5202,6 @@ impl IrExecState {
             .step_env
             .insert("skill".into(), IrVal::Str(skill.clone()));
 
-        let difficulty = self.compute_skill_test_difficulty(snap, defs, corpus, &inv);
-        let printed_skill = snap
-            .data
-            .board
-            .cards
-            .get(&inv)
-            .and_then(|c| defs.get(&c.definition_id))
-            .and_then(|p| p.skills.get(&skill).copied())
-            .unwrap_or(3);
-        let constant_skill_delta = eval_constant_stat_delta(
-            snap,
-            defs,
-            corpus,
-            &inv,
-            &format!("skill_{skill}"),
-            &self.env.step_env,
-        );
-        let base_skill = (printed_skill + constant_skill_delta).max(0);
-
         // Clear per-test symbol / token memory buffers
         snap.run.memory.remove("st_symbols");
         snap.run.memory.remove("st_tokens");
@@ -4994,16 +5210,14 @@ impl IrExecState {
             test_id: format!("st_{}", snap.gen + 1),
             investigator_id: inv.clone(),
             source_card_id: self.env.source_card_id.clone(),
-            skill: skill.clone(),
-            difficulty,
-            base_skill,
-            modified_skill: base_skill,
-            chaos_modifier: 0,
+            test_kind,
+            skill,
             st_step: "ST.1".into(),
             reveal_batch_start: snap.data.chaos_bag.revealed.len(),
             ..SkillTest::default()
         };
         snap.run.skill_tests.push(st);
+        let _ = self.sync_skill_test_breakdown(snap, defs, corpus);
         snap.gen += 1;
         self.env.performing_id = inv;
 
@@ -5020,22 +5234,13 @@ impl IrExecState {
         defs: &DefinitionTable,
         corpus: &IrCorpus,
     ) -> (String, String, String, i32, i32, i32, i32, i32, i32, bool, bool, i32, i32, String) {
-        let inv_for_diff = snap
-            .run
-            .skill_tests
-            .last()
-            .map(|st| st.investigator_id.clone())
-            .unwrap_or_default();
-        let live_diff = self.compute_skill_test_difficulty(snap, defs, corpus, &inv_for_diff);
-        if let Some(st) = snap.run.skill_tests.last_mut() {
-            st.difficulty = live_diff;
-        }
+        let (_printed_base, _const_delta, extra_skill, commit_bonus) =
+            self.sync_skill_test_breakdown(snap, defs, corpus);
         let (
             inv_id,
             source_card_id,
             skill_key,
             base_skill,
-            commit_bonus,
             difficulty,
             raw_chaos_mod,
             raw_auto_fail,
@@ -5062,25 +5267,11 @@ impl IrExecState {
                     })
                     .unwrap_or_else(|| "0".into())
             };
-            let commit_icon_sum: i32 = st
-                .committed_ids
-                .iter()
-                .map(|cid| {
-                    snap.data
-                        .board
-                        .cards
-                        .get(cid)
-                        .and_then(|c| defs.get(&c.definition_id))
-                        .map(|p| p.skill_icon_bonus(&st.skill))
-                        .unwrap_or(0)
-                })
-                .sum();
             (
                 st.investigator_id.clone(),
                 st.source_card_id.clone(),
                 st.skill.clone(),
                 st.base_skill,
-                commit_icon_sum,
                 st.difficulty,
                 st.chaos_modifier,
                 st.auto_fail || tok_auto_fail,
@@ -5111,11 +5302,6 @@ impl IrExecState {
             eff_chaos_mod *= 2;
         }
 
-        let typed_key = format!("skill_{skill_key}");
-        let extra_skill =
-            crate::query::query_stat_for_subject(&snap.data, 0, &typed_key, &inv_id)
-                + crate::query::query_stat_for_subject(&snap.data, 0, "skill_value", &inv_id)
-                + crate::query::query_stat_for_subject(&snap.data, 0, "all_skills", &inv_id);
         let auto_succeed = has_active_rule(
             snap,
             defs,
@@ -5321,6 +5507,9 @@ impl IrExecState {
         if !any_test_relevant || hooks.is_empty() {
             return;
         }
+        // Keep SkillTest breakdown freshly synced before every ST.2 Free Window prompt
+        // (e.g. after spending resources on Physical Training +1)!
+        let _ = self.sync_skill_test_breakdown(snap, defs, corpus);
         // Re-push `SkillTestFreeWindow { passed: false }` so the player can trigger repeatedly
         // (e.g. spend 2 resources on Physical Training for +2 Combat) until clicking Pass!
         self.frames
@@ -5631,18 +5820,12 @@ impl IrExecState {
                 }
             }
             SkillTestRuntimePhase::St2CommitWindow => {
-                // Recompute difficulty AFTER `after_st_1_frame` inserts run (e.g. Flashlight `01587` -2 shroud)!
-                let inv_for_diff = snap
-                    .run
-                    .skill_tests
-                    .last()
-                    .map(|st| st.investigator_id.clone())
-                    .unwrap_or_default();
-                let eff_diff = self.compute_skill_test_difficulty(snap, defs, corpus, &inv_for_diff);
+                // Recompute full breakdown AFTER `after_st_1_frame` inserts run
+                // (e.g. Flashlight `01587` -2 shroud, .45 Automatic `01516` +1 combat, Machete `01520` +1 combat)!
                 if let Some(st) = snap.run.skill_tests.last_mut() {
-                    st.difficulty = eff_diff;
                     st.st_step = "ST.2".into();
                 }
+                let _ = self.sync_skill_test_breakdown(snap, defs, corpus);
                 self.frames.push(IrFrame::SkillTestStep {
                     phase: SkillTestRuntimePhase::St2FreeWindow,
                     inserts,
@@ -5825,19 +6008,53 @@ impl IrExecState {
                 } else {
                     format!("失败(差 {fail_by})")
                 };
+                let (
+                    printed_base_skill,
+                    skill_modifiers,
+                    skill_modifier_total,
+                    base_difficulty,
+                    difficulty_target_card_id,
+                    difficulty_modifiers,
+                    committed_icons,
+                ) = snap
+                    .run
+                    .skill_tests
+                    .last()
+                    .map(|st| {
+                        (
+                            st.printed_base_skill,
+                            st.skill_modifiers.clone(),
+                            st.skill_modifier_total,
+                            st.base_difficulty,
+                            st.difficulty_target_card_id.clone(),
+                            st.difficulty_modifiers.clone(),
+                            st.committed_icons.clone(),
+                        )
+                    })
+                    .unwrap_or_else(|| {
+                        (base_skill, Vec::new(), extra_skill, difficulty, String::new(), Vec::new(), Vec::new())
+                    });
                 let summary = format!(
-                    "{test_kind_label} · {skill_key} 基础{base_skill} 投入+{commit_bonus} 修正{extra_skill:+} 混乱[{tok_label}] → 总计 {modified} vs 难度 {difficulty} · {verdict}"
+                    "{test_kind_label} · {skill_key} 基础{printed_base_skill} 修正{skill_modifier_total:+} 投入+{commit_bonus} 混乱[{tok_label}] → 总计 {modified} vs 难度 {difficulty} · {verdict}"
                 );
                 let reveal_payload = serde_json::json!({
+                    "investigator_id": inv_id,
                     "token": tok_label,
                     "chaos_modifier": chaos_mod,
                     "extra_skill": extra_skill,
                     "skill": skill_key,
                     "test_kind": test_kind_label,
                     "source_card_id": source_card_id,
+                    "printed_base_skill": printed_base_skill,
                     "base_skill": base_skill,
+                    "skill_modifiers": skill_modifiers,
+                    "skill_modifier_total": skill_modifier_total,
                     "commit_bonus": commit_bonus,
+                    "committed_icons": committed_icons,
                     "modified": modified,
+                    "base_difficulty": base_difficulty,
+                    "difficulty_target_card_id": difficulty_target_card_id,
+                    "difficulty_modifiers": difficulty_modifiers,
                     "difficulty": difficulty,
                     "success": success,
                     "auto_fail": auto_fail,

@@ -3771,3 +3771,297 @@ fn flashlight_01587_lowers_location_shroud_by_2_for_this_skill_test_only() {
         "After Flashlight test ends, Study's shroud must revert back to 2!"
     );
 }
+
+#[test]
+fn skill_test_breakdown_exposes_printed_base_itemized_modifiers_difficulty_and_committed_icons() {
+    use arkham_rules::world::{Card, CardType, Face, Region, RegionShape, Relation};
+
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    session.set_interactive_reveal_prompts(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+
+    // Place Beat Cop (01518, constant +1 Combat), .45 Automatic (01516, +1 Combat & +1 dmg),
+    // Dr. Milan Christopher (01533, constant +1 Intellect), and Flashlight (01587, -2 Shroud)
+    // in Roland's play_area, plus Overpower (01591, 2 combat) & Roland's .38 Special (01506, 1 combat + 1 wild) in hand,
+    // and engage a Ghoul Minion (01160, fight 2) at Study (shroud 2).
+    {
+        let snap = session.snapshot_mut();
+        let play_rid = snap
+            .region_id_for_place("inv_roland", "play_area")
+            .unwrap()
+            .clone();
+        let hand_rid = snap
+            .region_id_for_place("inv_roland", "hand")
+            .unwrap()
+            .clone();
+        let study_rid = snap
+            .region_id_for_place("loc_study", "at")
+            .or_else(|| snap.region_id_for_place("loc_study", "on"))
+            .unwrap()
+            .clone();
+
+        for (cid, def_id, ctype, tok) in [
+            ("c_beatcop_t", "01518", CardType::Asset, None),
+            ("c_auto45_t", "01516", CardType::Asset, Some(("ammo", 4))),
+            ("c_milan_t", "01533", CardType::Asset, None),
+            ("c_flash_t", "01587", CardType::Asset, Some(("supply", 3))),
+        ] {
+            snap.data.board.cards.insert(
+                cid.into(),
+                Card {
+                    id: cid.into(),
+                    definition_id: def_id.into(),
+                    card_type: ctype,
+                    owner_id: "inv_roland".into(),
+                    controller_id: "inv_roland".into(),
+                    face: Face::A,
+                    exhausted: false,
+                    connections: Vec::new(),
+                },
+            );
+            snap.data
+                .board
+                .regions
+                .get_mut(&play_rid)
+                .unwrap()
+                .card_ids
+                .push(cid.into());
+            if let Some((tk, amt)) = tok {
+                let mut ts = std::collections::BTreeMap::new();
+                ts.insert(tk.to_string(), amt);
+                let trid = format!("r_tokens_{cid}");
+                snap.data.board.regions.insert(
+                    trid.clone(),
+                    Region {
+                        id: trid,
+                        host_card_id: cid.into(),
+                        place: "tokens".into(),
+                        shape: RegionShape::Flat,
+                        token_stacks: ts,
+                        ..Region::default()
+                    },
+                );
+            }
+        }
+
+        for (cid, def_id, ctype) in [
+            ("c_overpower_t", "01591", CardType::Skill),
+            ("c_38special_t", "01506", CardType::Asset),
+        ] {
+            snap.data.board.cards.insert(
+                cid.into(),
+                Card {
+                    id: cid.into(),
+                    definition_id: def_id.into(),
+                    card_type: ctype,
+                    owner_id: "inv_roland".into(),
+                    controller_id: "inv_roland".into(),
+                    face: Face::A,
+                    exhausted: false,
+                    connections: Vec::new(),
+                },
+            );
+            snap.data
+                .board
+                .regions
+                .get_mut(&hand_rid)
+                .unwrap()
+                .card_ids
+                .push(cid.into());
+        }
+
+        snap.data.board.cards.insert(
+            "e_ghoul_t".into(),
+            Card {
+                id: "e_ghoul_t".into(),
+                definition_id: "01160".into(),
+                card_type: CardType::Enemy,
+                owner_id: "scenario".into(),
+                controller_id: "scenario".into(),
+                face: Face::A,
+                exhausted: false,
+                connections: Vec::new(),
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut(&study_rid)
+            .unwrap()
+            .card_ids
+            .push("e_ghoul_t".into());
+        snap.data.facts.relations.insert(
+            "rel_eng_ghoul_t".into(),
+            Relation::engagement("rel_eng_ghoul_t", "e_ghoul_t", "e_ghoul_t", "inv_roland"),
+        );
+        snap.data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::numeric("tok_m1", -1)];
+    }
+
+    // Part A: Fight Ghoul Minion with .45 Automatic (01516) while Beat Cop (01518) is in play!
+    let pw = match session.open_action_window("inv_roland", 10).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected PlayerWindow, got {other:?}"),
+    };
+    let gun_eid = match &pw.payload {
+        InteractionPayload::PlayerWindow { entries, .. } => entries
+            .iter()
+            .find(|e| e.card_id == "c_auto45_t" && e.ability_id == "01516:action:0" && e.enabled)
+            .expect(".45 Automatic action must be enabled")
+            .entry_id
+            .clone(),
+        other => panic!("expected PlayerWindow, got {other:?}"),
+    };
+    let after_gun = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some(gun_eid),
+            },
+        })
+        .unwrap();
+    let commit_pi = match after_gun {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ST.2 commit_cards, got {other:?}"),
+    };
+    assert_eq!(commit_pi.prompt, "commit_cards");
+
+    let st_dto = session
+        .view_state()
+        .active_skill_test
+        .expect("active_skill_test must be populated at ST.2");
+    assert_eq!(st_dto.test_kind, "attack");
+    assert_eq!(st_dto.skill, "combat");
+    assert_eq!(st_dto.printed_base_skill, 4, "Roland printed Combat is 4");
+    assert_eq!(
+        st_dto.skill_modifier_total, 2,
+        "Beat Cop (+1 constant) + .45 Automatic (+1 effect) = +2"
+    );
+    assert!(
+        st_dto
+            .skill_modifiers
+            .iter()
+            .any(|m| m.definition_id == "01518" && m.kind == "constant" && m.delta == 1),
+        "Missing Beat Cop constant +1 in skill_modifiers: {:?}",
+        st_dto.skill_modifiers
+    );
+    assert!(
+        st_dto
+            .skill_modifiers
+            .iter()
+            .any(|m| m.definition_id == "01516" && m.kind == "effect" && m.delta == 1),
+        "Missing .45 Automatic effect +1 in skill_modifiers: {:?}",
+        st_dto.skill_modifiers
+    );
+    assert_eq!(st_dto.base_difficulty, 2, "Ghoul Minion printed Fight is 2");
+    assert_eq!(st_dto.difficulty, 2);
+    assert_eq!(st_dto.difficulty_target_card_id, "e_ghoul_t");
+    assert_eq!(st_dto.modified_skill, 6, "Pre-commit modified skill = 4 + 2 = 6");
+
+    // Commit Overpower (2 combat) + Roland's .38 Special (1 combat + 1 wild) = +4 icons!
+    let reveal_pi = match session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: commit_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities {
+                entity_ids: vec!["c_overpower_t".into(), "c_38special_t".into()],
+            },
+        })
+        .unwrap()
+    {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected chaos_token_reveal, got {other:?}"),
+    };
+    assert_eq!(reveal_pi.prompt, "chaos_token_reveal");
+
+    let vs_rev = session.view_state();
+    let rev_json: serde_json::Value =
+        serde_json::from_str(vs_rev.remembered.get("last_chaos_reveal").unwrap()).unwrap();
+    assert_eq!(rev_json["printed_base_skill"].as_i64(), Some(4));
+    assert_eq!(rev_json["skill_modifier_total"].as_i64(), Some(2));
+    assert_eq!(rev_json["commit_bonus"].as_i64(), Some(4));
+    assert_eq!(rev_json["chaos_modifier"].as_i64(), Some(-1));
+    assert_eq!(rev_json["modified"].as_i64(), Some(9), "4 + 2 + 4 - 1 = 9");
+    assert_eq!(rev_json["base_difficulty"].as_i64(), Some(2));
+    assert_eq!(rev_json["difficulty"].as_i64(), Some(2));
+    let ci = rev_json["committed_icons"].as_array().unwrap();
+    assert_eq!(ci.len(), 2);
+    assert_eq!(ci[0]["definition_id"].as_str(), Some("01591"));
+    assert_eq!(ci[0]["matching_icons"].as_i64(), Some(2));
+    assert_eq!(ci[0]["wild_icons"].as_i64(), Some(0));
+    assert_eq!(ci[1]["definition_id"].as_str(), Some("01506"));
+    assert_eq!(ci[1]["matching_icons"].as_i64(), Some(1));
+    assert_eq!(ci[1]["wild_icons"].as_i64(), Some(1));
+
+    // Finish combat test (and auto-confirm any reaction/resolution)
+    let mut step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: reveal_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("continue".into()),
+            },
+        })
+        .unwrap();
+    while let InteractionStepDto::NeedInteraction { .. } = step {
+        step = session.resolve_interaction_timeout(11).unwrap();
+    }
+
+    // Part B: Investigate Study (shroud 2) with Flashlight (01587, -2 shroud) & Dr. Milan (01533, +1 intellect)!
+    let pw2 = match session.open_action_window("inv_roland", 12).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected PlayerWindow, got {other:?}"),
+    };
+    let fl_eid = match &pw2.payload {
+        InteractionPayload::PlayerWindow { entries, .. } => entries
+            .iter()
+            .find(|e| e.card_id == "c_flash_t" && e.ability_id == "01587:action:0" && e.enabled)
+            .expect("Flashlight action must be enabled")
+            .entry_id
+            .clone(),
+        other => panic!("expected PlayerWindow, got {other:?}"),
+    };
+    let fl_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw2.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some(fl_eid),
+            },
+        })
+        .unwrap();
+    assert!(matches!(fl_step, InteractionStepDto::NeedInteraction { .. }));
+    let st_inv = session
+        .view_state()
+        .active_skill_test
+        .expect("active_skill_test must exist during Flashlight investigation");
+    assert_eq!(st_inv.test_kind, "investigation");
+    assert_eq!(st_inv.skill, "intellect");
+    assert_eq!(st_inv.printed_base_skill, 3, "Roland printed Intellect is 3");
+    assert_eq!(st_inv.skill_modifier_total, 1, "Dr. Milan constant +1 Intellect");
+    assert!(
+        st_inv
+            .skill_modifiers
+            .iter()
+            .any(|m| m.definition_id == "01533" && m.delta == 1),
+        "Missing Dr. Milan +1 in skill_modifiers: {:?}",
+        st_inv.skill_modifiers
+    );
+    assert_eq!(st_inv.base_difficulty, 2, "Study printed shroud is 2");
+    assert_eq!(st_inv.difficulty, 0, "Flashlight reduces difficulty to 0");
+    assert!(
+        st_inv
+            .difficulty_modifiers
+            .iter()
+            .any(|m| m.definition_id == "01587" && m.delta == -2),
+        "Missing Flashlight -2 in difficulty_modifiers: {:?}",
+        st_inv.difficulty_modifiers
+    );
+}
