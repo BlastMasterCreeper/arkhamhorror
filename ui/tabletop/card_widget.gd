@@ -33,9 +33,12 @@ var _zh_ribbon: PanelContainer
 var _zh_label: Label
 var _exhausted_stamp: Label
 var _top_left_badge: PanelContainer
+var _top_left_icon: TextureRect
 var _top_left_lbl: RichTextLabel
 var _top_right_badge: PanelContainer
+var _top_right_icon: TextureRect
 var _top_right_lbl: RichTextLabel
+var _fallback_frame: TextureRect
 var _bottom_badges: HBoxContainer
 var _action_bar: HBoxContainer
 var _pulse_time: float = 0.0
@@ -108,23 +111,42 @@ func set_visual_flags(p_glowing: bool, p_glow_color: Color, p_selected: bool = f
 		_apply_border_and_exhaust()
 
 
-func set_corner_badges(top_left_text: String, top_left_bg: Color, top_right_text: String, top_right_bg: Color) -> void:
+func set_corner_badges(
+	top_left_text: String,
+	top_left_bg: Color,
+	top_right_text: String,
+	top_right_bg: Color,
+	top_left_icon_name: String = "",
+	top_right_icon_name: String = ""
+) -> void:
 	if not is_inside_tree():
 		return
 	var compact: bool = size.x <= 90.0
 	var fsz: int = 10 if compact else 11
 	var isz: int = 10 if compact else 12
+	var tex_sz: Vector2 = Vector2(13, 13) if compact else Vector2(15, 15)
 	_top_left_lbl.add_theme_font_size_override("normal_font_size", fsz)
 	_top_right_lbl.add_theme_font_size_override("normal_font_size", fsz)
-	if top_left_text != "":
+
+	var tl_tex: Texture2D = TabletopAssets.icon_for_name(top_left_icon_name) if top_left_icon_name != "" else null
+	if top_left_text != "" or tl_tex != null:
 		_top_left_badge.visible = true
+		_top_left_icon.texture = tl_tex
+		_top_left_icon.custom_minimum_size = tex_sz
+		_top_left_icon.visible = tl_tex != null
+		_top_left_lbl.visible = top_left_text != ""
 		_top_left_lbl.text = ArkhamIcons.format_bbcode(top_left_text, isz)
 		_style_pill(_top_left_badge, top_left_bg, top_left_bg.lightened(0.45), compact)
 	else:
 		_top_left_badge.visible = false
 
-	if top_right_text != "":
+	var tr_tex: Texture2D = TabletopAssets.icon_for_name(top_right_icon_name) if top_right_icon_name != "" else null
+	if top_right_text != "" or tr_tex != null:
 		_top_right_badge.visible = true
+		_top_right_icon.texture = tr_tex
+		_top_right_icon.custom_minimum_size = tex_sz
+		_top_right_icon.visible = tr_tex != null
+		_top_right_lbl.visible = top_right_text != ""
 		_top_right_lbl.text = ArkhamIcons.format_bbcode(top_right_text, isz)
 		_style_pill(_top_right_badge, top_right_bg, top_right_bg.lightened(0.45), compact)
 	else:
@@ -143,9 +165,18 @@ func set_bottom_tokens(badges: Array[Dictionary]) -> void:
 		var bg: Color = b.get("bg", Color(0.18, 0.20, 0.26, 0.94)) as Color
 		var bd: Color = b.get("border", Color(0.75, 0.65, 0.42)) as Color
 		_style_pill(pill, bg, bd)
+		var row: HBoxContainer = HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 3)
+		pill.add_child(row)
+		var ic_name: String = str(b.get("icon", ""))
+		var ic_tex: Texture2D = TabletopAssets.icon_for_name(ic_name) if ic_name != "" else null
+		if ic_tex != null:
+			row.add_child(TabletopAssets.make_icon_rect(ic_tex, Vector2(14, 14)))
 		var lbl: RichTextLabel = _make_badge_rtl(b.get("fg", Color(0.98, 0.96, 0.92)) as Color)
 		lbl.text = ArkhamIcons.format_bbcode(str(b.get("text", "")), 12)
-		pill.add_child(lbl)
+		row.add_child(lbl)
 		_bottom_badges.add_child(pill)
 
 
@@ -155,7 +186,8 @@ static func make_action_pill_control(act: Dictionary, on_press: Callable) -> Con
 	var label_txt: String = str(act.get("label", ""))
 	var icon_name: String = str(act.get("icon", ""))
 	var bg: Color = act.get("bg", Color(0.18, 0.48, 0.36, 0.96)) as Color
-	if icon_name != "" and ArkhamIcons.has_icon(icon_name):
+	var icon_tex: Texture2D = TabletopAssets.icon_for_name(icon_name) if icon_name != "" else null
+	if icon_tex != null or (icon_name != "" and ArkhamIcons.has_icon(icon_name)):
 		var wrap: PanelContainer = PanelContainer.new()
 		var wst: StyleBoxFlat = StyleBoxFlat.new()
 		wst.bg_color = bg
@@ -181,7 +213,10 @@ static func make_action_pill_control(act: Dictionary, on_press: Callable) -> Con
 		hb.alignment = BoxContainer.ALIGNMENT_CENTER
 		hb.add_theme_constant_override("separation", 3)
 		mg.add_child(hb)
-		hb.add_child(ArkhamIcons.make_icon_label(icon_name, 12, Color(0.98, 0.95, 0.84)))
+		if icon_tex != null:
+			hb.add_child(TabletopAssets.make_icon_rect(icon_tex, Vector2(14, 14)))
+		else:
+			hb.add_child(ArkhamIcons.make_icon_label(icon_name, 12, Color(0.98, 0.95, 0.84)))
 		var tx: Label = Label.new()
 		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tx.text = label_txt
@@ -299,6 +334,16 @@ func _build_visuals() -> void:
 	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_art_rect)
 
+	_fallback_frame = TextureRect.new()
+	_fallback_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fallback_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fallback_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_fallback_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_fallback_frame.modulate = Color(0.75, 0.75, 0.78, 0.82)
+	_fallback_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fallback_frame.visible = false
+	inner.add_child(_fallback_frame)
+
 	_fallback_box = VBoxContainer.new()
 	_fallback_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fallback_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -353,14 +398,22 @@ func _build_visuals() -> void:
 	_exhausted_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_exhausted_stamp)
 
-	# Corner overlay badges (neatly tucked inside corners so neighboring cards never collide)
+	# Corner overlay badges (with optional real token TextureRect + compact text)
 	_top_left_badge = PanelContainer.new()
 	_top_left_badge.position = Vector2(3, 3)
 	_top_left_badge.visible = false
 	_top_left_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_left_badge)
+	var tl_row: HBoxContainer = HBoxContainer.new()
+	tl_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tl_row.add_theme_constant_override("separation", 3)
+	_top_left_badge.add_child(tl_row)
+	_top_left_icon = TabletopAssets.make_icon_rect(null, Vector2(14, 14))
+	_top_left_icon.visible = false
+	tl_row.add_child(_top_left_icon)
 	_top_left_lbl = _make_badge_rtl(Color(0.98, 0.96, 0.90))
-	_top_left_badge.add_child(_top_left_lbl)
+	tl_row.add_child(_top_left_lbl)
 
 	_top_right_badge = PanelContainer.new()
 	_top_right_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -370,8 +423,16 @@ func _build_visuals() -> void:
 	_top_right_badge.visible = false
 	_top_right_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_right_badge)
+	var tr_row: HBoxContainer = HBoxContainer.new()
+	tr_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tr_row.add_theme_constant_override("separation", 3)
+	_top_right_badge.add_child(tr_row)
+	_top_right_icon = TabletopAssets.make_icon_rect(null, Vector2(14, 14))
+	_top_right_icon.visible = false
+	tr_row.add_child(_top_right_icon)
 	_top_right_lbl = _make_badge_rtl(Color(0.98, 0.96, 0.90))
-	_top_right_badge.add_child(_top_right_lbl)
+	tr_row.add_child(_top_right_lbl)
 
 	_bottom_badges = HBoxContainer.new()
 	_bottom_badges.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -405,10 +466,17 @@ func _refresh_visual_state() -> void:
 	if tex != null:
 		_art_rect.texture = tex
 		_art_rect.visible = true
+		_fallback_frame.visible = false
 		_fallback_box.visible = false
 	else:
 		_art_rect.texture = null
 		_art_rect.visible = false
+		var f_key: String = TabletopCatalog.card_faction(definition_id)
+		var f_tex: Texture2D = TabletopAssets.frame(f_key)
+		if f_tex == null:
+			f_tex = TabletopAssets.frame("treachery")
+		_fallback_frame.texture = f_tex
+		_fallback_frame.visible = f_tex != null
 		_fallback_box.visible = true
 
 	_apply_border_and_exhaust()

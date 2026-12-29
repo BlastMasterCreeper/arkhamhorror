@@ -387,7 +387,11 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	var bh: HBoxContainer = HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 6)
 	badge_p.add_child(bh)
-	bh.add_child(ArkhamIcons.make_icon_label(badge_icon, 16, accent_col.lightened(0.25)))
+	var enc_ic_tex: Texture2D = TabletopAssets.icon_for_name("doom" if is_weak else "skull")
+	if enc_ic_tex != null:
+		bh.add_child(TabletopAssets.make_icon_rect(enc_ic_tex, Vector2(18, 18)))
+	else:
+		bh.add_child(ArkhamIcons.make_icon_label(badge_icon, 16, accent_col.lightened(0.25)))
 	var bl: Label = Label.new()
 	bl.text = badge_txt
 	bl.add_theme_font_size_override("font_size", 13)
@@ -530,41 +534,52 @@ func _build_chaos_reveal_modal() -> void:
 	stage.alignment = BoxContainer.ALIGNMENT_CENTER
 	_modal_vbox.add_child(stage)
 
-	# Left: Giant 120x120 Circular Chaos Coin rendered with arkham_icon3.ttf!
+	# Left: Giant 128x128 Physical Chaos Coin (REAL printed Chaos Token PNG for symbol tokens!)
 	var coin_col: VBoxContainer = VBoxContainer.new()
 	coin_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	coin_col.add_theme_constant_override("separation", 6)
+	coin_col.add_theme_constant_override("separation", 8)
 	stage.add_child(coin_col)
 
+	var coin_tex: Texture2D = TabletopAssets.chaos_token(tok_str)
 	var coin: PanelContainer = PanelContainer.new()
-	coin.custom_minimum_size = Vector2(120, 120)
+	coin.custom_minimum_size = Vector2(128, 128)
 	var cs: StyleBoxFlat = StyleBoxFlat.new()
-	cs.bg_color = tok_bg
+	cs.bg_color = Color(0.04, 0.05, 0.07, 0.72) if coin_tex != null else tok_bg
 	cs.border_color = tok_border
-	cs.set_border_width_all(4)
-	cs.set_corner_radius_all(60)
-	cs.shadow_size = 18
-	cs.shadow_color = Color(tok_border.r, tok_border.g, tok_border.b, 0.45)
+	cs.set_border_width_all(3 if coin_tex != null else 4)
+	cs.set_corner_radius_all(64)
+	cs.shadow_size = 20
+	cs.shadow_color = Color(tok_border.r, tok_border.g, tok_border.b, 0.52)
+	cs.content_margin_left = 4 if coin_tex != null else 0
+	cs.content_margin_right = 4 if coin_tex != null else 0
+	cs.content_margin_top = 4 if coin_tex != null else 0
+	cs.content_margin_bottom = 4 if coin_tex != null else 0
 	coin.add_theme_stylebox_override("panel", cs)
 	coin_col.add_child(coin)
 
-	var coin_lbl: Label = Label.new()
-	coin_lbl.text = tok_glyph
-	coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	coin_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coin_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if use_icon_font:
-		var f: Font = ArkhamIcons.icon_font()
-		if f != null:
-			coin_lbl.add_theme_font_override("font", f)
-		coin_lbl.add_theme_font_size_override("font_size", 62)
+	if coin_tex != null:
+		var coin_img: TextureRect = TabletopAssets.make_icon_rect(coin_tex, Vector2(118, 118))
+		coin_img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		coin_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		coin.add_child(coin_img)
 	else:
-		coin_lbl.add_theme_font_size_override("font_size", 42)
-	coin_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92))
-	coin.add_child(coin_lbl)
+		var coin_lbl: Label = Label.new()
+		coin_lbl.text = tok_glyph
+		coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		coin_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		coin_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if use_icon_font:
+			var f: Font = ArkhamIcons.icon_font()
+			if f != null:
+				coin_lbl.add_theme_font_override("font", f)
+			coin_lbl.add_theme_font_size_override("font_size", 62)
+		else:
+			coin_lbl.add_theme_font_size_override("font_size", 44)
+		coin_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92))
+		coin.add_child(coin_lbl)
 
-	coin.pivot_offset = Vector2(60, 60)
+	coin.pivot_offset = Vector2(64, 64)
 	coin.scale = Vector2(0.45, 0.45)
 	var coin_tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	coin_tw.tween_property(coin, "scale", Vector2.ONE, 0.28)
@@ -829,11 +844,22 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 			"仅显示含匹配图标的手牌；投入「推理」成功调查额外发现 1 线索，投入「致命打击」成功攻击额外 +1 伤害。"
 		)
 
+	var eq_row: HBoxContainer = HBoxContainer.new()
+	eq_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	eq_row.add_theme_constant_override("separation", 8)
+	_modal_vbox.add_child(eq_row)
+
+	var sk_tex: Texture2D = TabletopAssets.skill_icon(skill_raw)
+	if sk_tex != null:
+		eq_row.add_child(TabletopAssets.make_icon_rect(sk_tex, Vector2(26, 26)))
+
 	_st_equation_label = RichTextLabel.new()
 	_st_equation_label.bbcode_enabled = true
 	_st_equation_label.fit_content = true
+	_st_equation_label.scroll_active = false
+	_st_equation_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_st_equation_label.add_theme_font_size_override("normal_font_size", 16)
-	_modal_vbox.add_child(_st_equation_label)
+	eq_row.add_child(_st_equation_label)
 
 	var stage_row: HBoxContainer = HBoxContainer.new()
 	stage_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -870,7 +896,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 			cards_row.add_child(cw)
 			cw.setup(eid, def_id, _art_cache, Vector2(106, 148), false, true)
 			var bonus_n: int = TabletopCatalog.card_skill_icon_bonus(def_id, skill_raw)
-			cw.set_corner_badges("+%d" % bonus_n, Color(0.18, 0.36, 0.54, 0.94), "", Color.TRANSPARENT)
+			cw.set_corner_badges("+%d" % bonus_n, Color(0.18, 0.36, 0.54, 0.94), "", Color.TRANSPARENT, skill_raw)
 			_wire_card_hover(cw)
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void:
 				_toggle_pick_card(eid, 0, -1, true, "✓ 已投入", Color(0.16, 0.54, 0.34, 0.96))
@@ -992,10 +1018,14 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(dec_btn)
 
-		var kind_icon_name: String = "damage" if res_kind == "damage" else ("horror" if res_kind == "horror" else "")
+		var kind_icon_name: String = "damage" if res_kind == "damage" else ("horror" if res_kind == "horror" else ("clue" if res_kind == "clue" else ""))
 		if kind_icon_name != "":
-			var ic_col: Color = Color(0.98, 0.56, 0.50) if res_kind == "damage" else Color(0.76, 0.60, 0.98)
-			ctrl_row.add_child(ArkhamIcons.make_icon_label(kind_icon_name, 18, ic_col))
+			var tok_tex: Texture2D = TabletopAssets.token(kind_icon_name)
+			if tok_tex != null:
+				ctrl_row.add_child(TabletopAssets.make_icon_rect(tok_tex, Vector2(22, 22)))
+			else:
+				var ic_col: Color = Color(0.98, 0.56, 0.50) if res_kind == "damage" else Color(0.76, 0.60, 0.98)
+				ctrl_row.add_child(ArkhamIcons.make_icon_label(kind_icon_name, 18, ic_col))
 
 		var val_lbl: Label = Label.new()
 		val_lbl.custom_minimum_size = Vector2(38, 0)

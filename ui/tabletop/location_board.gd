@@ -267,18 +267,21 @@ func _rebuild_board() -> void:
 			tl_txt = ("隐藏 %d (+2雾)" % eff_shroud) if has_fog else ("隐藏 %d" % shroud)
 		elif not revealed:
 			tl_txt = "未揭示"
-		var tr_txt: String = ("[compass] %d" % clues) if clues > 0 else ""
+		var tr_txt: String = ("%d" % clues) if clues > 0 else ""
 		cw.set_corner_badges(
 			tl_txt,
 			Color(0.38, 0.24, 0.52, 0.96) if has_fog else Color(0.16, 0.19, 0.26, 0.94),
 			tr_txt,
-			Color(0.12, 0.44, 0.54, 0.96)
+			Color(0.12, 0.40, 0.32, 0.96),
+			"",
+			"clue" if clues > 0 else ""
 		)
 
 		var tok_badges: Array[Dictionary] = []
 		if doom > 0:
 			tok_badges.append({
-				"text": "[mythos] 毁灭 %d" % doom,
+				"icon": "doom",
+				"text": "毁灭 %d" % doom,
 				"bg": Color(0.46, 0.14, 0.24, 0.95),
 				"border": Color(0.92, 0.42, 0.56),
 			})
@@ -382,10 +385,12 @@ func _rebuild_board() -> void:
 			if is_enemy:
 				var max_hp: int = TabletopCatalog.card_health(odef)
 				ow.set_corner_badges(
-					"[skull]",
+					"",
 					Color(0.56, 0.14, 0.16, 0.96),
 					("%d/%d" % [odmg, max_hp]) if max_hp > 0 else "",
-					Color(0.58, 0.16, 0.16, 0.96)
+					Color(0.58, 0.16, 0.16, 0.96),
+					"skull",
+					"damage" if max_hp > 0 else ""
 				)
 				var fight_eid: String = "basic:fight:%s" % oid
 				var eng_eid: String = "basic:engage:%s" % oid
@@ -543,7 +548,11 @@ func _make_investigator_standee() -> PanelContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(row)
 
-	row.add_child(ArkhamIcons.make_icon_label("guardian", 14, Color(0.98, 0.90, 0.56)))
+	var cls_tex: Texture2D = TabletopAssets.class_icon("guardian")
+	if cls_tex != null:
+		row.add_child(TabletopAssets.make_icon_rect(cls_tex, Vector2(20, 20)))
+	else:
+		row.add_child(ArkhamIcons.make_icon_label("guardian", 14, Color(0.98, 0.90, 0.56)))
 
 	var lbl: Label = Label.new()
 	lbl.text = "罗兰"

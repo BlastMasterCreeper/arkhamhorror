@@ -50,6 +50,7 @@ var _player_deck_panel: PanelContainer
 var _deck_lbl: Label
 var _player_discard_btn: Button
 var _play_panel: PanelContainer
+var _slot_bar_box: HBoxContainer
 var _play_cards_box: HBoxContainer
 var _threat_panel: PanelContainer
 var _threat_cards_box: HBoxContainer
@@ -243,11 +244,9 @@ func _build_tabletop_ui() -> void:
 		phase_row.add_child(p_pill)
 		_phase_pills[p_key] = {"panel": p_pill, "label": p_lbl}
 
-	# Compact clickable last skill test chip (bounded width so it NEVER pushes buttons!)
+	# Compact clickable last skill test chip (cleanly sized, never collapses to a thin slit!)
 	_last_test_btn = _make_hud_btn("", Color(0.10, 0.18, 0.22), Color(0.42, 0.72, 0.86))
 	_last_test_btn.custom_minimum_size = Vector2(0, 28)
-	_last_test_btn.clip_text = true
-	_last_test_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_last_test_btn.visible = false
 	_last_test_btn.pressed.connect(func() -> void: _log_drawer.visible = true)
 	top_h.add_child(_last_test_btn)
@@ -356,9 +355,13 @@ func _build_tabletop_ui() -> void:
 	_enc_pile_panel.add_child(enc_v)
 	var enc_hdr_h: HBoxContainer = HBoxContainer.new()
 	enc_hdr_h.alignment = BoxContainer.ALIGNMENT_CENTER
-	enc_hdr_h.add_theme_constant_override("separation", 4)
+	enc_hdr_h.add_theme_constant_override("separation", 5)
 	enc_v.add_child(enc_hdr_h)
-	enc_hdr_h.add_child(ArkhamIcons.make_icon_label("skull", 13, Color(0.94, 0.68, 0.74)))
+	var enc_skull_tex: Texture2D = TabletopAssets.chaos_token("skull")
+	if enc_skull_tex != null:
+		enc_hdr_h.add_child(TabletopAssets.make_icon_rect(enc_skull_tex, Vector2(18, 18)))
+	else:
+		enc_hdr_h.add_child(ArkhamIcons.make_icon_label("skull", 13, Color(0.94, 0.68, 0.74)))
 	var enc_title: Label = Label.new()
 	enc_title.text = "遭遇牌堆"
 	enc_title.add_theme_font_size_override("font_size", 11)
@@ -433,16 +436,16 @@ func _build_tabletop_ui() -> void:
 	stats_grid.add_theme_constant_override("v_separation", 5)
 	inv_col.add_child(stats_grid)
 
-	var hp_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.34, 0.12, 0.14), Color(0.86, 0.36, 0.34), Color(0.98, 0.74, 0.72), "health")
+	var hp_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.32, 0.11, 0.13), Color(0.86, 0.36, 0.34), Color(0.98, 0.76, 0.74), "damage")
 	_health_chip = hp_pair["panel"] as PanelContainer
 	_health_lbl = hp_pair["label"] as Label
-	var san_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.16, 0.16, 0.34), Color(0.56, 0.54, 0.92), Color(0.84, 0.82, 0.98), "sanity")
+	var san_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.15, 0.16, 0.32), Color(0.56, 0.54, 0.92), Color(0.86, 0.84, 0.98), "horror")
 	_sanity_chip = san_pair["panel"] as PanelContainer
 	_sanity_lbl = san_pair["label"] as Label
-	var res_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.24, 0.20, 0.10), Color(0.86, 0.70, 0.30), Color(0.98, 0.88, 0.58), "bullet")
+	var res_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.24, 0.19, 0.10), Color(0.86, 0.70, 0.30), Color(0.98, 0.88, 0.58), "resource")
 	_resource_chip = res_pair["panel"] as PanelContainer
 	_resource_lbl = res_pair["label"] as Label
-	var clue_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.10, 0.24, 0.28), Color(0.38, 0.82, 0.88), Color(0.76, 0.96, 0.98), "compass")
+	var clue_pair: Dictionary = _add_stat_chip_pair(stats_grid, Color(0.11, 0.24, 0.19), Color(0.46, 0.84, 0.58), Color(0.84, 0.98, 0.86), "clue")
 	_clue_chip = clue_pair["panel"] as PanelContainer
 	_clue_lbl = clue_pair["label"] as Label
 
@@ -486,7 +489,15 @@ func _build_tabletop_ui() -> void:
 	var play_v: VBoxContainer = VBoxContainer.new()
 	play_v.add_theme_constant_override("separation", 4)
 	_play_panel.add_child(play_v)
-	play_v.add_child(_mini_section("场上支援区（左键发动发光能力 · 右键菜单）"))
+	var play_hdr_h: HBoxContainer = HBoxContainer.new()
+	play_hdr_h.add_theme_constant_override("separation", 8)
+	play_v.add_child(play_hdr_h)
+	var play_hdr_lbl: Label = _mini_section("场上支援区")
+	play_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_hdr_h.add_child(play_hdr_lbl)
+	_slot_bar_box = HBoxContainer.new()
+	_slot_bar_box.add_theme_constant_override("separation", 4)
+	play_hdr_h.add_child(_slot_bar_box)
 	var play_scroll: ScrollContainer = ScrollContainer.new()
 	play_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	play_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -505,9 +516,13 @@ func _build_tabletop_ui() -> void:
 	threat_v.add_theme_constant_override("separation", 4)
 	_threat_panel.add_child(threat_v)
 	var threat_hdr_h: HBoxContainer = HBoxContainer.new()
-	threat_hdr_h.add_theme_constant_override("separation", 4)
+	threat_hdr_h.add_theme_constant_override("separation", 5)
 	threat_v.add_child(threat_hdr_h)
-	threat_hdr_h.add_child(ArkhamIcons.make_icon_label("combat", 13, ArkhamIcons.color_for("combat")))
+	var th_ic: Texture2D = TabletopAssets.skill_icon("combat")
+	if th_ic != null:
+		threat_hdr_h.add_child(TabletopAssets.make_icon_rect(th_ic, Vector2(15, 15)))
+	else:
+		threat_hdr_h.add_child(ArkhamIcons.make_icon_label("combat", 13, ArkhamIcons.color_for("combat")))
 	var threat_hdr: Label = _mini_section("威胁区（交战敌人与持续诡计）")
 	threat_hdr.modulate = Color(0.98, 0.66, 0.62)
 	threat_hdr_h.add_child(threat_hdr)
@@ -749,10 +764,21 @@ func _build_resolution_overlay() -> void:
 	_resolution_overlay.set_anchors_preset(Control.PRESET_CENTER)
 	_resolution_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_resolution_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_resolution_overlay.custom_minimum_size = Vector2(520, 220)
+	_resolution_overlay.custom_minimum_size = Vector2(540, 240)
 	_resolution_overlay.z_index = 130
 	_resolution_overlay.visible = false
 	add_child(_resolution_overlay)
+
+	var res_bg_tex: Texture2D = TabletopAssets.frame("parchment_warm")
+	if res_bg_tex != null:
+		var rbg: TextureRect = TextureRect.new()
+		rbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rbg.texture = res_bg_tex
+		rbg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rbg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		rbg.modulate = Color(1.0, 0.95, 0.86, 0.14)
+		rbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_resolution_overlay.add_child(rbg)
 
 	var v: VBoxContainer = VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -998,8 +1024,10 @@ func _render_story_dock() -> void:
 		cw.set_corner_badges(
 			"密谋",
 			Color(0.36, 0.14, 0.22, 0.94),
-			("毁灭 %d / %d" % [doom, thresh]) if thresh > 0 else ("毁灭 %d" % doom),
-			Color(0.56, 0.14, 0.26, 0.96)
+			("%d / %d" % [doom, thresh]) if thresh > 0 else ("%d" % doom),
+			Color(0.50, 0.14, 0.22, 0.96),
+			"",
+			"doom"
 		)
 		_wire_card_hover(cw)
 
@@ -1021,12 +1049,14 @@ func _render_story_dock() -> void:
 		cw.setup(act_id, cdef, _art_cache, Vector2(210, 138), false, true)
 		_rendered_card_widgets[act_id] = cw
 		cw.set_visual_flags(can_adv, Color(0.98, 0.84, 0.32), false, false)
-		var progress_tag: String = ("[compass] %d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
+		var progress_tag: String = ("%d / %d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
 		cw.set_corner_badges(
 			"场景",
 			Color(0.14, 0.28, 0.42, 0.94),
 			progress_tag,
-			Color(0.14, 0.46, 0.56, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98)
+			Color(0.14, 0.40, 0.32, 0.96) if not can_adv else Color(0.68, 0.50, 0.12, 0.98),
+			"",
+			"clue" if clue_req > 0 else ""
 		)
 		if can_adv:
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, adv_eid))
@@ -1108,6 +1138,7 @@ func _render_player_cockpit() -> void:
 
 	# ── Play Area Assets (each inside a VBoxContainer slot: 76x100 card + dedicated 24px action row!) ──
 	var play_ids: Array = inv.get("play_card_ids", []) as Array
+	_render_equipment_slot_bar(play_ids, cards_dict)
 	if play_ids.is_empty():
 		var empty_l: Label = Label.new()
 		empty_l.text = "（暂无场上支援 · 从下方手牌区左键打出支援卡）"
@@ -1148,14 +1179,17 @@ func _render_player_cockpit() -> void:
 				tr_tag = "补%d" % sup
 			elif chg > 0:
 				tr_tag = "充%d" % chg
+			var tl_icon: String = ""
 			var tl_tag: String = ""
 			if admg > 0 and ahor > 0:
 				tl_tag = "[damage]%d[horror]%d" % [admg, ahor]
 			elif admg > 0:
-				tl_tag = "[damage]%d" % admg
+				tl_icon = "damage"
+				tl_tag = "%d" % admg
 			elif ahor > 0:
-				tl_tag = "[horror]%d" % ahor
-			cw.set_corner_badges(tl_tag, Color(0.46, 0.16, 0.18, 0.94), tr_tag, Color(0.56, 0.42, 0.12, 0.96))
+				tl_icon = "horror"
+				tl_tag = "%d" % ahor
+			cw.set_corner_badges(tl_tag, Color(0.46, 0.16, 0.18, 0.94), tr_tag, Color(0.56, 0.42, 0.12, 0.96), tl_icon)
 
 			if can_act:
 				var first_eid: String = activate_eids[0]
@@ -1216,10 +1250,12 @@ func _render_player_cockpit() -> void:
 			_rendered_card_widgets[eid] = ew
 			ew.set_visual_flags(not eexh, Color(0.96, 0.32, 0.28), false, eexh)
 			ew.set_corner_badges(
-				"[skull]",
+				"",
 				Color(0.56, 0.14, 0.16, 0.96),
 				("%d/%d" % [edmg, emax]) if emax > 0 else "",
-				Color(0.62, 0.16, 0.16, 0.96)
+				Color(0.62, 0.16, 0.16, 0.96),
+				"skull",
+				"damage" if emax > 0 else ""
 			)
 
 			var fight_eid: String = "basic:fight:%s" % eid
@@ -1264,11 +1300,14 @@ func _render_player_cockpit() -> void:
 			_rendered_card_widgets[tid] = tw_card
 			tw_card.set_visual_flags(true, Color(0.76, 0.36, 0.86), false, false)
 			var tr_t: String = ""
+			var tr_t_ic: String = ""
 			if t_clues > 0:
-				tr_t = "[compass]%d" % t_clues
+				tr_t_ic = "clue"
+				tr_t = "%d" % t_clues
 			elif t_doom > 0:
-				tr_t = "[mythos]%d" % t_doom
-			tw_card.set_corner_badges("⚠", Color(0.46, 0.16, 0.56, 0.96), tr_t, Color(0.16, 0.42, 0.52, 0.96))
+				tr_t_ic = "doom"
+				tr_t = "%d" % t_doom
+			tw_card.set_corner_badges("⚠", Color(0.46, 0.16, 0.56, 0.96), tr_t, Color(0.16, 0.40, 0.34, 0.96), "", tr_t_ic)
 
 			if pi_id != "" and not t_acts.is_empty():
 				var first_t: String = t_acts[0]
@@ -1451,27 +1490,34 @@ func _render_chaos_drawer() -> void:
 	for t_var: Variant in toks:
 		var t_str: String = str(t_var)
 		var meta: Dictionary = TabletopCatalog.chaos_token_meta(t_str)
-		var coin: PanelContainer = _make_styled_panel(
-			meta["bg"] as Color,
-			meta["border"] as Color,
-			2, 20, 6, 6, 4, 4
-		)
-		coin.custom_minimum_size = Vector2(42, 40)
-		var l: Label = Label.new()
-		l.text = str(meta["glyph"])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		if bool(meta.get("use_icon_font", false)):
-			var f: Font = ArkhamIcons.icon_font()
-			if f != null:
-				l.add_theme_font_override("font", f)
-			l.add_theme_font_size_override("font_size", 21)
+		var coin_tex: Texture2D = TabletopAssets.chaos_token(t_str)
+		if coin_tex != null:
+			var icon_wrap: PanelContainer = _make_styled_panel(
+				Color(0.05, 0.06, 0.09, 0.65),
+				meta["border"] as Color,
+				1, 22, 2, 2, 2, 2
+			)
+			icon_wrap.custom_minimum_size = Vector2(44, 44)
+			icon_wrap.tooltip_text = str(meta["name"])
+			var tr: TextureRect = TabletopAssets.make_icon_rect(coin_tex, Vector2(38, 38), str(meta["name"]))
+			icon_wrap.add_child(tr)
+			_chaos_tokens_flow.add_child(icon_wrap)
 		else:
+			var coin: PanelContainer = _make_styled_panel(
+				meta["bg"] as Color,
+				meta["border"] as Color,
+				2, 22, 4, 4, 4, 4
+			)
+			coin.custom_minimum_size = Vector2(44, 44)
+			var l: Label = Label.new()
+			l.text = str(meta["glyph"])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.add_theme_font_size_override("font_size", 15)
-		l.modulate = Color(0.98, 0.96, 0.92)
-		l.tooltip_text = str(meta["name"])
-		coin.add_child(l)
-		_chaos_tokens_flow.add_child(coin)
+			l.modulate = Color(0.98, 0.96, 0.92)
+			l.tooltip_text = str(meta["name"])
+			coin.add_child(l)
+			_chaos_tokens_flow.add_child(coin)
 
 
 func _render_chronicle_and_audit() -> void:
@@ -2033,15 +2079,87 @@ func _phase_short(key: String) -> String:
 			return key
 
 
+func _render_equipment_slot_bar(play_ids: Array, cards_dict: Dictionary) -> void:
+	if _slot_bar_box == null:
+		return
+	_clear_children(_slot_bar_box)
+	# Count occupied base equipment slots from live in-play Assets
+	var occ_names: Dictionary = {
+		"hand": [],
+		"ally": [],
+		"body": [],
+		"accessory": [],
+		"arcane": [],
+	}
+	for cid_var: Variant in play_ids:
+		var cid: String = str(cid_var)
+		var cinfo: Dictionary = cards_dict.get(cid, {}) as Dictionary
+		var def_id: String = str(cinfo.get("definition_id", ""))
+		var slot_s: String = TabletopCatalog.card_slot(def_id).strip_edges().to_lower()
+		if slot_s == "":
+			continue
+		var cname: String = TabletopCatalog.card_title(def_id, cid)
+		if slot_s.contains("hand") and slot_s.contains("2"):
+			(occ_names["hand"] as Array).append(cname)
+			(occ_names["hand"] as Array).append(cname)
+		elif slot_s.contains("hand"):
+			(occ_names["hand"] as Array).append(cname)
+		elif slot_s.contains("arcane") and slot_s.contains("2"):
+			(occ_names["arcane"] as Array).append(cname)
+			(occ_names["arcane"] as Array).append(cname)
+		elif slot_s.contains("arcane"):
+			(occ_names["arcane"] as Array).append(cname)
+		elif slot_s.contains("ally"):
+			(occ_names["ally"] as Array).append(cname)
+		elif slot_s.contains("body"):
+			(occ_names["body"] as Array).append(cname)
+		elif slot_s.contains("accessory"):
+			(occ_names["accessory"] as Array).append(cname)
+
+	var base_slots: Array[Dictionary] = [
+		{"key": "hand", "cap": 2, "zh": "手部"},
+		{"key": "ally", "cap": 1, "zh": "盟友"},
+		{"key": "body", "cap": 1, "zh": "身体"},
+		{"key": "accessory", "cap": 1, "zh": "饰品"},
+		{"key": "arcane", "cap": 2, "zh": "法术"},
+	]
+	for spec: Dictionary in base_slots:
+		var skey: String = str(spec["key"])
+		var cap: int = int(spec["cap"])
+		var zh: String = str(spec["zh"])
+		var used_arr: Array = occ_names.get(skey, []) as Array
+		var tex: Texture2D = TabletopAssets.slot_icon(skey)
+		if tex == null:
+			continue
+		for idx: int in range(cap):
+			var filled: bool = idx < used_arr.size()
+			var holder: String = str(used_arr[idx]) if filled else ""
+			var tip: String = ("%s槽位（已装备：%s）" % [zh, holder]) if filled else ("%s槽位（空闲）" % zh)
+			var chip: PanelContainer = _make_styled_panel(
+				Color(0.24, 0.20, 0.10, 0.94) if filled else Color(0.08, 0.10, 0.13, 0.65),
+				Color(0.94, 0.78, 0.34, 0.95) if filled else Color(0.24, 0.28, 0.34, 0.55),
+				1, 11, 2, 2, 2, 2
+			)
+			chip.custom_minimum_size = Vector2(22, 22)
+			chip.tooltip_text = tip
+			var tr: TextureRect = TabletopAssets.make_icon_rect(tex, Vector2(18, 18), tip)
+			tr.modulate = Color(1.0, 1.0, 1.0, 1.0) if filled else Color(0.68, 0.72, 0.78, 0.42)
+			chip.add_child(tr)
+			_slot_bar_box.add_child(chip)
+
+
 func _add_stat_chip_pair(parent: Control, bg: Color, border: Color, fg: Color, icon_name: String = "") -> Dictionary:
 	var p: PanelContainer = _make_styled_panel(bg, border, 1, 7, 6, 6, 3, 3)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 5)
 	p.add_child(row)
-	if icon_name != "" and ArkhamIcons.has_icon(icon_name):
+	var tex: Texture2D = TabletopAssets.icon_for_name(icon_name) if icon_name != "" else null
+	if tex != null:
+		row.add_child(TabletopAssets.make_icon_rect(tex, Vector2(19, 19)))
+	elif icon_name != "" and ArkhamIcons.has_icon(icon_name):
 		row.add_child(ArkhamIcons.make_icon_label(icon_name, 14, fg))
 	var l: Label = Label.new()
 	l.add_theme_font_size_override("font_size", 12)

@@ -10,6 +10,8 @@ var _hbox: HBoxContainer
 var _art_frame: PanelContainer
 var _art_rect: TextureRect
 var _info_panel: PanelContainer
+var _class_icon: TextureRect
+var _slot_icon: TextureRect
 var _title_lbl: Label
 var _en_lbl: Label
 var _meta_lbl: Label
@@ -58,6 +60,13 @@ func show_preview(
 	_art_rect.texture = tex
 
 	_title_lbl.text = TabletopCatalog.card_title(definition_id, card_id, back_face)
+	var cls_tex: Texture2D = TabletopAssets.class_icon(TabletopCatalog.card_faction(definition_id))
+	_class_icon.texture = cls_tex
+	_class_icon.visible = cls_tex != null
+	var slot_raw: String = TabletopCatalog.card_slot(definition_id)
+	var slot_tex: Texture2D = TabletopAssets.slot_icon(slot_raw) if slot_raw != "" else null
+	_slot_icon.texture = slot_tex
+	_slot_icon.visible = slot_tex != null
 	var sub_zh: String = TabletopCatalog.card_subtitle(definition_id, back_face)
 	var en_name: String = TabletopCatalog.card_en_title(definition_id)
 	var sub_parts: PackedStringArray = PackedStringArray()
@@ -203,13 +212,26 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 5)
 	_info_panel.add_child(v)
 
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_theme_constant_override("separation", 6)
+	v.add_child(title_row)
+
+	_class_icon = TabletopAssets.make_icon_rect(null, Vector2(24, 24))
+	_class_icon.visible = false
+	title_row.add_child(_class_icon)
+
 	_title_lbl = Label.new()
-	_title_lbl.custom_minimum_size = Vector2(266, 0)
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.add_theme_font_size_override("font_size", 18)
 	_title_lbl.modulate = Color(0.96, 0.88, 0.64)
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(_title_lbl)
+	title_row.add_child(_title_lbl)
+
+	_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(24, 24))
+	_slot_icon.visible = false
+	title_row.add_child(_slot_icon)
 
 	_en_lbl = Label.new()
 	_en_lbl.custom_minimum_size = Vector2(266, 0)

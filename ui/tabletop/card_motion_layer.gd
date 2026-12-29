@@ -217,25 +217,29 @@ func animate_after_refresh(
 				_spawn_delta_popup(
 					("%+d 线索" % d_clues),
 					new_zone_anchors.get("stat_clues", Rect2()) as Rect2,
-					Color(0.46, 0.94, 0.98) if d_clues > 0 else Color(0.76, 0.72, 0.58)
+					Color(0.46, 0.94, 0.98) if d_clues > 0 else Color(0.76, 0.72, 0.58),
+					"clue"
 				)
 			if d_res != 0:
 				_spawn_delta_popup(
 					("%+d 资源" % d_res),
 					new_zone_anchors.get("stat_resources", Rect2()) as Rect2,
-					Color(0.98, 0.84, 0.40) if d_res > 0 else Color(0.86, 0.66, 0.44)
+					Color(0.98, 0.84, 0.40) if d_res > 0 else Color(0.86, 0.66, 0.44),
+					"resource"
 				)
 			if d_dmg != 0:
 				_spawn_delta_popup(
 					("%+d 伤害" % d_dmg),
 					new_zone_anchors.get("stat_health", Rect2()) as Rect2,
-					Color(0.98, 0.42, 0.38) if d_dmg > 0 else Color(0.54, 0.94, 0.66)
+					Color(0.98, 0.42, 0.38) if d_dmg > 0 else Color(0.54, 0.94, 0.66),
+					"damage"
 				)
 			if d_hor != 0:
 				_spawn_delta_popup(
 					("%+d 恐惧" % d_hor),
 					new_zone_anchors.get("stat_sanity", Rect2()) as Rect2,
-					Color(0.76, 0.56, 0.98) if d_hor > 0 else Color(0.54, 0.94, 0.66)
+					Color(0.76, 0.56, 0.98) if d_hor > 0 else Color(0.54, 0.94, 0.66),
+					"horror"
 				)
 
 	# Agenda Doom Delta Popup
@@ -245,7 +249,7 @@ func animate_after_refresh(
 		var d_doom: int = new_doom - _prev_agenda_doom
 		if d_doom > 0:
 			var a_rect: Rect2 = new_rects.get(agenda_id, new_zone_anchors.get("agenda", Rect2())) as Rect2
-			_spawn_delta_popup("+%d 毁灭" % d_doom, a_rect, Color(0.98, 0.38, 0.52))
+			_spawn_delta_popup("+%d 毁灭" % d_doom, a_rect, Color(0.98, 0.38, 0.52), "doom")
 
 	# Enemy Damage Delta Popups
 	for cid_var: Variant in cards_dict.keys():
@@ -258,7 +262,7 @@ func animate_after_refresh(
 		var old_dmg: int = int(((_prev_cards[cid] as Dictionary).get("tokens", {}) as Dictionary).get("damage", 0))
 		var new_dmg: int = int((new_c.get("tokens", {}) as Dictionary).get("damage", 0))
 		if new_dmg > old_dmg and new_rects.has(cid):
-			_spawn_delta_popup("-%d HP" % (new_dmg - old_dmg), new_rects[cid] as Rect2, Color(0.98, 0.44, 0.34))
+			_spawn_delta_popup("-%d HP" % (new_dmg - old_dmg), new_rects[cid] as Rect2, Color(0.98, 0.44, 0.34), "damage")
 
 
 func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
@@ -364,7 +368,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float) -> void:
 	)
 
 
-func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color) -> void:
+func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color, icon_name: String = "") -> void:
 	if anchor_rect.size.x < 4.0:
 		return
 	var pill: PanelContainer = PanelContainer.new()
@@ -374,18 +378,28 @@ func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color) -> void:
 	st.border_color = col
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(10)
-	st.content_margin_left = 10
+	st.content_margin_left = 8
 	st.content_margin_right = 10
 	st.content_margin_top = 3
 	st.content_margin_bottom = 3
 	pill.add_theme_stylebox_override("panel", st)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	pill.add_child(row)
+
+	var ic_tex: Texture2D = TabletopAssets.icon_for_name(icon_name) if icon_name != "" else null
+	if ic_tex != null:
+		row.add_child(TabletopAssets.make_icon_rect(ic_tex, Vector2(18, 18)))
 
 	var lbl: Label = Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.text = txt
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.modulate = col.lightened(0.22)
-	pill.add_child(lbl)
+	row.add_child(lbl)
 
 	add_child(pill)
 	_active_ghosts.append(pill)

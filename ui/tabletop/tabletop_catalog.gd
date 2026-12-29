@@ -87,6 +87,7 @@ static func _ensure_core_loaded() -> void:
 			"en": str(item.get("name", "")),
 			"type": _type_code_zh(tc, sub),
 			"faction": fac,
+			"slot": str(item.get("real_slot", item.get("slot", ""))),
 			"double_sided": bool(item.get("double_sided", false)) or tc in ["investigator", "location", "act", "agenda", "scenario"],
 			"landscape": tc in ["investigator", "act", "agenda"],
 			"accent": _faction_accent(fac),
@@ -639,6 +640,39 @@ static func card_accent(definition_id: String) -> Color:
 	if info.has("accent"):
 		return info["accent"] as Color
 	return Color(0.58, 0.50, 0.36)
+
+
+static func card_faction(definition_id: String) -> String:
+	var info: Dictionary = card_info(definition_id)
+	return str(info.get("faction", "")).to_lower()
+
+
+static func card_slot(definition_id: String) -> String:
+	var info: Dictionary = card_info(definition_id)
+	return str(info.get("slot", ""))
+
+
+static func card_slot_zh(slot_raw: String) -> String:
+	var k: String = slot_raw.strip_edges().to_lower()
+	match k:
+		"hand":
+			return "单手槽位"
+		"hand x2", "2hand":
+			return "双手槽位"
+		"arcane":
+			return "法术槽位"
+		"arcane x2", "2arcane":
+			return "双法术槽位"
+		"ally":
+			return "盟友槽位"
+		"body":
+			return "身体槽位"
+		"accessory":
+			return "饰品槽位"
+		"head":
+			return "头部槽位"
+		_:
+			return slot_raw
 
 
 static func card_title(definition_id: String, fallback_id: String = "", back_face: bool = false) -> String:

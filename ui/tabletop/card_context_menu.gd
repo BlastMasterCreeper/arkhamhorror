@@ -24,6 +24,8 @@ var _insp_center: CenterContainer
 var _insp_panel: PanelContainer
 var _insp_art_frame: PanelContainer
 var _insp_art_rect: TextureRect
+var _insp_class_icon: TextureRect
+var _insp_slot_icon: TextureRect
 var _insp_title_lbl: Label
 var _insp_sub_lbl: Label
 var _insp_meta_lbl: Label
@@ -269,6 +271,15 @@ func _refresh_inspector_contents() -> void:
 	_insp_art_rect.texture = tex
 
 	_insp_title_lbl.text = TabletopCatalog.card_title(_insp_def_id, _insp_card_id, _insp_back)
+	var cls_tex: Texture2D = TabletopAssets.class_icon(TabletopCatalog.card_faction(_insp_def_id))
+	_insp_class_icon.texture = cls_tex
+	_insp_class_icon.visible = cls_tex != null
+	var slot_raw: String = TabletopCatalog.card_slot(_insp_def_id)
+	var slot_tex: Texture2D = TabletopAssets.slot_icon(slot_raw) if slot_raw != "" else null
+	_insp_slot_icon.texture = slot_tex
+	_insp_slot_icon.visible = slot_tex != null
+	if slot_raw != "":
+		_insp_slot_icon.tooltip_text = TabletopCatalog.card_slot_zh(slot_raw)
 	var sub_parts: PackedStringArray = PackedStringArray()
 	var sub_zh: String = TabletopCatalog.card_subtitle(_insp_def_id, _insp_back)
 	var en_name: String = TabletopCatalog.card_en_title(_insp_def_id)
@@ -508,11 +519,24 @@ func _build_inspector_modal() -> void:
 	right_v.add_theme_constant_override("separation", 6)
 	split.add_child(right_v)
 
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	right_v.add_child(title_row)
+
+	_insp_class_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
+	_insp_class_icon.visible = false
+	title_row.add_child(_insp_class_icon)
+
 	_insp_title_lbl = Label.new()
+	_insp_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_insp_title_lbl.add_theme_font_size_override("font_size", 22)
 	_insp_title_lbl.modulate = Color(0.98, 0.90, 0.64)
 	_insp_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_v.add_child(_insp_title_lbl)
+	title_row.add_child(_insp_title_lbl)
+
+	_insp_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
+	_insp_slot_icon.visible = false
+	title_row.add_child(_insp_slot_icon)
 
 	_insp_sub_lbl = Label.new()
 	_insp_sub_lbl.add_theme_font_size_override("font_size", 13)
